@@ -19,7 +19,7 @@ One row per section of [the v1 PRD](../../../archive/v1/tohe-PRD.md). Verdicts: 
 
 | v1 § | Section | Proposal | Verdict | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | Vision | | undecided | |
+| 1 | Vision | | undecided | Owner 2026-12-07: in-app browser testing (Zalo, Messenger, Facebook) "ko cần làm". v1 vision §1 item 2 names in-app browsers as a must; confirm whether that leaves the vision `[A]` |
 | 2 | Principles and non-goals | | undecided | Q-002 |
 | 3 | Audience and actors | | undecided | Q-001, Q-004 |
 | 4 | Surfaces | | undecided | |

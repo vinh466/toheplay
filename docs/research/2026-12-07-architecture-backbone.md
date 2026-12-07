@@ -207,6 +207,8 @@ The public pages, the app and the games are static builds behind a reverse proxy
 | C. Prisma 7/8 | Mature tooling | 8.0 is in RC now. Heavier. Its own schema language. |
 
 **Recommendation: A**, with Drizzle pinned exactly, and Kysely as the fallback if 1.0 brings breaking churn.
+
+**Decided:** Kysely (owner, 2026-12-07), see ADR-0003.
 - Jobs: **pg-boss**, so no Redis. It carries the email outbox, retention cleanup and roll-ups.
 - Domain events between modules go through an outbox table.
 
@@ -218,6 +220,10 @@ The public pages, the app and the games are static builds behind a reverse proxy
 | B. Own sessions with `@oslojs` + `arctic` + SimpleWebAuthn | Full control; the model maps 1:1 to the spec. | More security-critical code to own. `arctic` has had no release for 18 months. |
 
 **Recommendation: A, behind our own `identity` interface**, so B stays possible. Spike S2 decides.
+
+**Superseded** by [the auth research note](2026-12-07-auth-options.md), which the owner asked for on 2026-12-07.
+It found that `arctic` and most of `@oslojs/*` are now deprecated, and it recommends our own module on maintained
+primitives.
 
 ### 3.6 Rooms and determinism
 
@@ -267,7 +273,7 @@ The public pages, the app and the games are static builds behind a reverse proxy
 
 | Spike | Question | Time box |
 | --- | --- | --- |
-| S1 | In-app browsers (Zalo, Messenger, Facebook) on Android and iPhone: do the service worker, IndexedDB and the cross-host iframe with `postMessage` work? | 1 day, real devices |
+| S1 | In-app browsers (Zalo, Messenger, Facebook) on Android and iPhone: do the service worker, IndexedDB and the cross-host iframe with `postMessage` work? Dropped by the owner on 2026-12-07 ("ko cần làm"). | 1 day, real devices |
 | S2 | Can Better Auth carry linking by subject, the security stamp, step-up, no-discovery timing, and device profiles that move into an account? | 1 day |
 | S3 | Can a rules module run unchanged in the browser, in a Node worker and under the kit, replaying 1,000 moves deterministically with `Math.random` and `Date.now` throwing? | 1 day |
 | S4 | Astro + SPA against React Router v8 on the Galaxy A55: JS shipped and time to first paint for a Discover page and for `/play` | 0.5 day |
