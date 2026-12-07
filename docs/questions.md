@@ -72,3 +72,93 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 - The v1 PRD names "game creators, human or AI" (§10). If people outside the owner's control can ship a game, its
   pure rules module cannot run in the API process: `node:vm` is not a security boundary `[T]`, so it would need
   process-level isolation. Until this is answered, ADR-0002 allows first-party rules only.
+
+Q-011 to Q-020 were raised on 2026-12-07 by the K7 builder while drafting the
+[identity spec](architecture/identity.md), whose §12 lists the default each one keeps until it is answered.
+
+### Q-011: Child profiles and the age gate
+
+- **Status:** open
+- **Raised:** 2026-12-07, K7 builder, identity spec §2.1; v1 PRD L130, L319, L350–363. Depends on Q-001.
+- v1 had child profiles (an age band, never an account), a 16+ confirmation at sign-up, an age-filtered catalog,
+  "play with outsiders" off by default, and under-16 device profiles continuing with a parent's permission. Does the
+  rebuild keep child profiles? If so: which age bands, how age is stated or checked at sign-up, and how a parent
+  confirms permission for an under-16 device profile?
+- Options: (1) no child profiles, 16+ confirmation only; (2) v1's child profiles as they were; (3) a reduced set.
+
+### Q-012: Registration modes and sign-in method switches
+
+- **Status:** open
+- **Raised:** 2026-12-07, K7 builder, identity spec §4.3, §4.7; v1 PRD L330–331. Related to Q-004.
+- v1 let the operator set registration to open, invite-code only or closed at run time, and switch each sign-in
+  method off. Does the rebuild keep these switches? Switching a method off also changes which "ways in" count when a
+  user unlinks a provider or removes a password (spec §4.7).
+
+### Q-013: Proof of work before an email code
+
+- **Status:** open
+- **Raised:** 2026-12-07, K7 builder, identity spec §6; v1 PRD L332, L389.
+- v1 had optional proof of work before an email code was sent, behind a console switch, with a 5-minute token. Keep
+  it? If so, it is built on `node:crypto` (no library in ADR-0004 covers it), and its cost on a weak phone needs a
+  budget.
+
+### Q-014: Single-factor player accounts against ASVS level 2
+
+- **Status:** open
+- **Raised:** 2026-12-07, K7 builder, identity spec §9 (ASVS 5.0 V6.3.3, V7.1.1).
+- ASVS 5.0 level 2 asks for multi-factor authentication or a documented rationale. Player accounts sign in with one
+  factor (email code, password or OAuth), and NIST SP 800-63B-4 says email "SHALL NOT be used for out-of-band
+  authentication". Which target applies to players?
+- Options: (1) accept single factor for players with the rationale in the spec (low-value data, step-up for every
+  account change); (2) offer optional TOTP or passkeys to players; (3) target ASVS level 1 for players and level 2 for
+  the console and Studio.
+
+### Q-015: Breached-password check
+
+- **Status:** open
+- **Raised:** 2026-12-07, K7 builder, identity spec §4.4 (ASVS 5.0 V6.2.12).
+- ASVS level 2 asks that new passwords be checked against breached passwords. Options: (1) a call to the Have I Been
+  Pwned range API (sends the first 5 hex characters of a SHA-1; an outside service on the sign-up path); (2) a larger
+  list bundled with the API; (3) none, recorded as a gap.
+
+### Q-016: Staff and Studio identities, TOTP recovery and the setup token
+
+- **Status:** open
+- **Raised:** 2026-12-07, K7 builder, identity spec §2.1, §4.9; v1 PRD L133–134, L151, L614, L683–686.
+- Are console staff and Studio members ordinary accounts with roles, or separate identities? Does Studio sign-in
+  require TOTP, or only approvals (v1 L614)? What proves console step-up level 2? How does a staff member who lost
+  their TOTP device get back in (ASVS V6.4.4), and are there backup codes? How is the first owner's one-time setup
+  token issued (v1 L686)?
+
+### Q-017: Profile PIN against manage PIN
+
+- **Status:** open
+- **Raised:** 2026-12-07, K7 builder, identity spec §4.8; v1 PRD L128, L352–353, L386–387.
+- v1 names a 6-digit manage PIN (step-up level 1, guarding profile management and the switch from a child's profile
+  to an adult's) and an optional 4-digit profile PIN, which is only "rate-limited". What does the profile PIN guard,
+  and is it still needed?
+
+### Q-018: Move or merge a device profile
+
+- **Status:** open
+- **Raised:** 2026-12-07, K7 builder, identity spec §3.4, §4.5; v1 PRD L340.
+- v1 says "a merged id stays reachable as an alias", but not when a device profile is merged into an existing profile
+  instead of moved in with its own id. Is merge offered (always, or only when the account already has 5 profiles)?
+  How do saves and scores of the two profiles combine? The second part belongs to the `saves` and `runs` specs.
+
+### Q-019: Can a first OAuth sign-in create an account?
+
+- **Status:** open
+- **Raised:** 2026-12-07, K7 builder, identity spec §4.6; v1 PRD L323–327.
+- v1 lists Google, GitHub and generic OIDC as ways to sign in, linked by subject, never by email. It does not say what
+  happens when an unknown subject signs in.
+- Options: (1) no: show "not linked" and offer email-code sign-in, then link in settings; (2) yes, but only after an
+  email code to an address the user types, so the provider's email is never trusted; (3) yes, trusting the provider's
+  verified email (rejected by the spec's threat model, TH-02).
+
+### Q-020: The 7 days before an account is deleted
+
+- **Status:** open
+- **Raised:** 2026-12-07, K7 builder, identity spec §4.12; v1 PRD L342–344.
+- v1 deletes an account 7 days after the request, then waits for an admin. During those 7 days: can the user sign in
+  and cancel? Do sessions end at the request? Do the account's profiles stay on boards and at tables?
