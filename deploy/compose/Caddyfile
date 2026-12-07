@@ -1,0 +1,46 @@
+# Local dev reverse proxy: one origin per host, as in prod (ADR-0002). HTTPS from Caddy's internal CA, because
+# __Host- and Secure cookies need a secure context (identity spec §5.2). Trusting the root: docs/guides/development.md.
+{
+	admin off
+	default_bind 127.0.0.1
+	https_port {$TOHE_HTTPS_PORT:8443}
+	# HTTPS only: no HTTP-to-HTTPS redirect listener. http_port only keeps Caddy off port 80.
+	http_port 8480
+	auto_https disable_redirects
+	local_certs
+	skip_install_trust
+}
+
+(stack_check) {
+	handle /__stack {
+		respond "ok" 200
+	}
+}
+
+toheplay.localhost {
+	tls internal
+	import stack_check
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:{$TOHE_API_PORT:7100}
+	}
+	handle /ws* {
+		reverse_proxy 127.0.0.1:{$TOHE_API_PORT:7100}
+	}
+	@play path /play /play/*
+	handle @play {
+		reverse_proxy 127.0.0.1:{$TOHE_PLAY_PORT:7300}
+	}
+	handle {
+		reverse_proxy 127.0.0.1:{$TOHE_SITE_PORT:7200}
+	}
+}
+
+games.toheplay.localhost {
+	tls internal
+	import stack_check
+
+	handle {
+		reverse_proxy 127.0.0.1:{$TOHE_GAMES_PORT:7400}
+	}
+}

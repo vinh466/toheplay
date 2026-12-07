@@ -24,3 +24,12 @@ Append-only. Newest last.
 - **2026-12-07.** K2 opened. The master chose Caddy with its internal CA for local HTTPS (identity spec §5.2 left the
   tool to K2), hosts `toheplay.localhost` and `games.toheplay.localhost`, and ports off 80, 443 and 5432. K2 changes
   no lockfile, so one lockfile packet may run beside it.
+- **2026-12-07.** K2 built by `builder` at effort medium. Rounds 1 and 2 changed nothing: the harness pinned the
+  worker to the master's worktree, which had moved on (see `docs/lessons.md`). Round 3 ran in its own worktree and
+  passed every check. The master re-ran `pnpm verify`, `compose config`, `caddy validate`, and `stack:up`, the
+  `/__stack` and `/api/x` calls, `select version()` and `stack:reset`; the other projects' containers were unchanged.
+  Images: `postgres:19.0-alpine` and `caddy:2.11.9-alpine` (Docker Hub, 2026-12-07). Accepted deviations:
+  - Caddy's `http_port` is fixed at 8480 with redirects off, so no HTTP listener opens; not an env value.
+  - Extra global options `local_certs` and `skip_install_trust`.
+  - `stack.ts` passes `-p toheplay`, which beats `COMPOSE_PROJECT_NAME`; `up`, `down` and `reset` ignore extra
+    arguments, so `--remove-orphans` cannot slip in.

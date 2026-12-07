@@ -12,3 +12,8 @@ area; they are not copied here.
   contradicted the ADRs (v1 PRD §22.8), and an owner decision on UAT never reached the spec (§22.3). The rebuild keeps
   status only in `plans/`, records owner decisions in the change that acts on them, and checks IDs and links in CI.
   Evidence: ADR-0001.
+- **2026-12-07. A worker is pinned to the worktree its master stands in.** The K2 builder was told to work in another
+  worktree; once the master entered a third one, every command of the worker was refused, twice, and `EnterWorktree`
+  could not move it. Spawn a worker that must run beside the master's own work with `isolation: worktree` and have it
+  fetch its packet branch, or keep the master in the worker's worktree until it reports. Evidence:
+  [M0 log](plans/m0-walking-skeleton/log.md), K2.
