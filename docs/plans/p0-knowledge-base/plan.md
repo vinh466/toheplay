@@ -8,7 +8,7 @@ A repository where every kind of knowledge has one home and drift fails a check,
 
 - In: ADR-0001; `AGENTS.md` and tool adapters; the docs skeleton; templates; the v1 PRD archived read-only; the open
   questions register seeded from v1 PRD §22; `scripts/check-docs.ts` and its CI workflow.
-- Out: product content (P1), stack choices (P2), a GitHub remote (owner's call).
+- Out: product content (P1), stack choices (P2).
 
 ## Done when
 

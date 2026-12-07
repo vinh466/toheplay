@@ -10,3 +10,5 @@ Append-only. Newest last.
 - **2026-12-07.** Repository initialised. v1 PRD copied to `archive/v1/tohe-PRD.md` (sha256 `3c774874…108b`, same as
   the source file). Skeleton, templates, `questions.md` (Q-001–Q-008 from v1 PRD §22), `check-docs.ts` and CI added.
   No GitHub remote yet.
+- **2026-12-07.** Owner: create the remote and merge P0 through a PR. Private repository `vinh466/toheplay` created
+  (private by default `[A]`; can be made public later).
