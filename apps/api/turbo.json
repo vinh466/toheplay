@@ -7,13 +7,15 @@
       "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
     },
     "dev": {
+      "dependsOn": ["^build"],
       "passThroughEnv": [
         "DATABASE_URL",
         "TOHE_API_HOST",
         "TOHE_API_PORT",
         "LOG_LEVEL",
         "TOHE_PLAYERS_ORIGIN",
-        "TOHE_TRUSTED_PROXY_HOPS"
+        "TOHE_TRUSTED_PROXY_HOPS",
+        "TOHE_KNOWN_GAMES"
       ]
     }
   }

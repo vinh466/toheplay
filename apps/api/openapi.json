@@ -103,6 +103,113 @@
       "Empty": {
         "type": "object",
         "properties": {}
+      },
+      "SaveList": {
+        "type": "object",
+        "properties": {
+          "saves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaveSummary"
+            }
+          }
+        },
+        "required": ["saves"]
+      },
+      "SaveSummary": {
+        "type": "object",
+        "properties": {
+          "gameId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Starts at 1; each stored push adds 1."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bytes": {
+            "type": "integer"
+          }
+        },
+        "required": ["gameId", "revision", "updatedAt", "bytes"]
+      },
+      "Save": {
+        "type": "object",
+        "properties": {
+          "gameId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Starts at 1; each stored push adds 1."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "data": {
+            "description": "Any JSON value but null, within the game budget, at most 64 levels deep, with no own __proto__ key (Game Contract §8)."
+          }
+        },
+        "required": ["gameId", "revision", "updatedAt", "bytes"]
+      },
+      "SavePushed": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Starts at 1; each stored push adds 1."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["revision", "updatedAt"]
+      },
+      "SaveConflict": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": ["conflict"]
+          },
+          "revision": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "description": "Starts at 1; each stored push adds 1."
+          },
+          "updatedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        },
+        "required": ["error", "revision", "updatedAt"],
+        "description": "The current revision, or nulls when the server has no save."
+      },
+      "PushSave": {
+        "type": "object",
+        "properties": {
+          "baseRevision": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The server revision this save descends from; null for the first save."
+          },
+          "data": {
+            "description": "Any JSON value but null, within the game budget, at most 64 levels deep, with no own __proto__ key (Game Contract §8)."
+          }
+        },
+        "required": ["baseRevision"]
       }
     },
     "parameters": {}
@@ -341,6 +448,239 @@
           },
           "429": {
             "description": "Too many profile changes on this device; Retry-After is set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TryLater"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`unavailable`: the rate-limit store cannot be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/saves/{profileId}": {
+      "get": {
+        "tags": ["saves"],
+        "summary": "A profile's saves, without their data: what to pull.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+              "description": "A profile of this device (a UUIDv4); a profile of another device answers 404."
+            },
+            "required": true,
+            "description": "A profile of this device (a UUIDv4); a profile of another device answers 404.",
+            "name": "profileId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every save of the profile, by game id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the profile id is not a UUIDv4.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the profile is not this device’s (or there is no such save).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/saves/{profileId}/{gameId}": {
+      "get": {
+        "tags": ["saves"],
+        "summary": "One save, with its data.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+              "description": "A profile of this device (a UUIDv4); a profile of another device answers 404."
+            },
+            "required": true,
+            "description": "A profile of this device (a UUIDv4); a profile of another device answers 404.",
+            "name": "profileId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The game's manifest id.",
+              "example": "hello"
+            },
+            "required": true,
+            "description": "The game's manifest id.",
+            "name": "gameId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The save as stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Save"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the profile id is not a UUIDv4.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the profile is not this device’s (or there is no such save).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["saves"],
+        "summary": "Store a save on top of baseRevision (compare-and-set).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+              "description": "A profile of this device (a UUIDv4); a profile of another device answers 404."
+            },
+            "required": true,
+            "description": "A profile of this device (a UUIDv4); a profile of another device answers 404.",
+            "name": "profileId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The game's manifest id.",
+              "example": "hello"
+            },
+            "required": true,
+            "description": "The game's manifest id.",
+            "name": "gameId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored: the new revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavePushed"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request` (the body’s shape) or `invalid_save` (the data, Game Contract §8).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: not JSON, wrong Origin, or a cross-site Sec-Fetch-Site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the profile is not this device’s, or the game is not known.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: baseRevision is not the current revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveConflict"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`too_large`: over the game’s save budget, or a body over 1 MiB + 4 KiB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many pushes for this profile; Retry-After is set.",
             "content": {
               "application/json": {
                 "schema": {

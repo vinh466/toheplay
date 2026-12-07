@@ -15,6 +15,7 @@
     "@hono/node-server": "catalog:",
     "@hono/zod-openapi": "catalog:",
     "@opentelemetry/api": "catalog:",
+    "@toheplay/contract": "workspace:*",
     "hono": "catalog:",
     "kysely": "catalog:",
     "pg": "catalog:",

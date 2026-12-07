@@ -2,6 +2,7 @@
 // API rolls out in prod (ADR-0005). Runs every module's migrations, then installs or upgrades pg-boss's schema with
 // every queue and schedule (K8 I3). Exits 0 when everything is up to date, 1 on any failure.
 import { identityMigrations } from './modules/identity/index.ts';
+import { savesMigrations } from './modules/saves/index.ts';
 import { type Config, ConfigError, loadConfig } from './platform/config.ts';
 import { createDb } from './platform/db.ts';
 import { installJobs } from './platform/jobs.ts';
@@ -10,7 +11,7 @@ import { type ModuleMigrations, runMigrations } from './platform/migrations.ts';
 import { scheduledQueues } from './queues.ts';
 
 // Every module with tables, in the order they migrate. A module comes after the modules it depends on.
-const modules: readonly ModuleMigrations[] = [identityMigrations];
+const modules: readonly ModuleMigrations[] = [identityMigrations, savesMigrations];
 
 async function main(): Promise<number> {
   let config: Config;

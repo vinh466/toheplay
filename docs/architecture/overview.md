@@ -59,7 +59,7 @@ events, and a dependency check in CI enforces this (ADR-0002).
 | --- | --- |
 | `identity` | Accounts, device profiles, player profiles, sessions, step-up, OAuth links, TOTP, agent tokens, rate limits (ADR-0004) |
 | `catalog` | Games, versions, manifests |
-| `saves` | Per-game saves and their sync |
+| `saves` | Per-game saves and their sync ([save sync](contracts/save-sync.md)) |
 | `runs` | Scores, runs, boards, ranked replay |
 | `rooms` | Tables, seats, turns, bots, replays |
 | `entries` | Table codes and share links |

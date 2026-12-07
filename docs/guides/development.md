@@ -184,22 +184,27 @@ Read from the environment at start. `pnpm dev` and `pnpm db:migrate` load the ro
 | `LOG_LEVEL` | `info` | pino level: `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 | `TOHE_PLAYERS_ORIGIN` | none, required by the API | The exact `Origin` a state-changing request on the players' host must carry ([identity §5.3](../architecture/identity.md#53-csrf-and-origin-checks-new-m0)): `https://`, host and port, no path. Keep its port in step with `TOHE_HTTPS_PORT` |
 | `TOHE_TRUSTED_PROXY_HOPS` | none, required by the API | How many proxies in front of the API append to `X-Forwarded-For` (N in [identity §6](../architecture/identity.md#6-rate-limits-and-lockouts)); dev has one, Caddy. A wrong N trusts a forged address or keys every client by the proxy's |
+| `TOHE_KNOWN_GAMES` | empty: no game | The games the API accepts saves for until the `catalog` module exists ([save sync §5](../architecture/contracts/save-sync.md#5-limits)): a comma-separated list of `id` or `id:saveBytes`, the budget `DEFAULT_SAVE_BYTES` (64 KiB) when left out and at most 1 MiB. Give each game its manifest's budget. Dev: `hello`. Empty, every push answers `404` and the API logs a warning at start |
 
 Without `DATABASE_URL` the API and the migrations refuse to start and name the variable; a bad value of any variable
 is refused the same way. The API also refuses to start without `TOHE_PLAYERS_ORIGIN` and `TOHE_TRUSTED_PROXY_HOPS`,
 which have no default because a wrong value is a security fault; the migrations do not need them. `.env.example` has
-the dev values (`https://toheplay.localhost:8443` and `1`, for Caddy): copy it to `.env` once. K9 turns both into
-chart values.
+the dev values (`https://toheplay.localhost:8443` and `1`, for Caddy) and `TOHE_KNOWN_GAMES=hello`: copy it to `.env`
+once. K9 turns all three into chart values.
 
 ### Run it
 
 ```sh
 pnpm stack:up        # PostgreSQL and Caddy
+pnpm build           # the workspace packages the API imports (@toheplay/contract), to their dist/
 pnpm db:migrate      # every module's migrations, then exit
 pnpm dev             # the API on 127.0.0.1:7100, behind https://toheplay.localhost:8443/api/
 curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/api/health/ready
 ```
 
+- **Build the packages first.** The API imports `@toheplay/contract` from its `dist/`. `pnpm dev` builds it first
+  (Turborepo's `^build`); `pnpm db:migrate` does not, so run `pnpm build` once after a fresh clone and after changing
+  `packages/contract`.
 - **The API never migrates on start.** `pnpm db:migrate` (`pnpm --filter @toheplay/api migrate`) is the only way the
   schema changes in dev, as the migration Job is in prod ([ADR-0005](../decisions/0005-environments-and-delivery.md)).
   It runs every module's migrations, then installs or upgrades pg-boss's schema `pgboss` with every job queue and
@@ -218,7 +223,8 @@ curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/api/health/rea
 
 Every error is JSON, `{"error":"<code>"}`: `404 not_found` for an unknown path, `400 invalid_request` for a request
 that fails a route's schema, `403 forbidden` for a state-changing request without JSON or the configured `Origin`
-(identity §5.3, on every route), `413 too_large` for a body over 16 KiB, `500 internal` with no detail. Every answer
+(identity §5.3, on every route), `413 too_large` for a body over 16 KiB (1 MiB + 4 KiB under `/api/saves/`,
+[save sync §5](../architecture/contracts/save-sync.md#5-limits)), `500 internal` with no detail. Every answer
 carries `Cache-Control: no-store`.
 
 ### OpenAPI document

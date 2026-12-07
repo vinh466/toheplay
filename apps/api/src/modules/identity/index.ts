@@ -9,12 +9,16 @@ import type { Logger } from '../../platform/logger.ts';
 import type { Outbox } from '../../platform/outbox.ts';
 import { IDENTITY_SCHEMA, identityDb } from './db.ts';
 import { DeviceProfiles, type ResolvedProfile } from './device-profiles.ts';
-import { createIdentityLimiters, type IdentityLimiters } from './limiter.ts';
+import { createIdentityLimiters, type IdentityLimiters, type LimitOutcome } from './limiter.ts';
 import { emptyNameFilter, type NameFilter } from './names.ts';
 import { identityRoutes } from './routes.ts';
 
 export type { ResolvedProfile } from './device-profiles.ts';
+export type { LimitOutcome } from './limiter.ts';
+export { SAVE_PUSH_POINTS, SAVE_PUSH_WINDOW_SECONDS } from './limiter.ts';
 export { identityMigrations } from './migrations/index.ts';
+// The pattern of a profile id (a UUIDv4, §4.1), for other modules' OpenAPI path parameters.
+export { UUID_V4_PATTERN as PROFILE_ID_PATTERN } from './routes.ts';
 
 // Events (§3.10), written to identity.outbox in the transaction of the change. Subscribe with
 // `outbox.subscribe<ProfileDeletedEvent>(PROFILE_DELETED, '<module>.<what>', handler)`; handlers are idempotent.
@@ -48,6 +52,9 @@ export interface IdentityModule {
   // otherwise. It is also the request's proof of use: it keeps the device and the profile from retention and renews
   // the device cookie (§3.1, §3.3, §5.2). Call it on every request that acts as a profile.
   resolveProfile(c: Context, profileId: string): Promise<ResolvedProfile>;
+  // One point of the save-push limit (§6, `save_push:<profile id>`; packet K11, V6). Call it only with a profile the
+  // resolver returned. `unavailable` means the store cannot be reached: the caller fails closed with 503.
+  limitSavePush(profileId: string): Promise<LimitOutcome>;
   // The retention job's work, also run by the job `identity.retention`.
   runRetention(): Promise<{ readonly profiles: number; readonly devices: number }>;
 }
@@ -55,12 +62,13 @@ export interface IdentityModule {
 export function createIdentity(deps: IdentityDependencies): IdentityModule {
   const db = identityDb(deps.db);
   deps.outbox.addSource(IDENTITY_SCHEMA);
+  const limiters = deps.limiters ?? createIdentityLimiters(deps.db);
   const profiles = new DeviceProfiles({
     db,
     logger: deps.logger,
     clock: deps.clock,
     outbox: deps.outbox,
-    limiters: deps.limiters ?? createIdentityLimiters(deps.db),
+    limiters,
     nameFilter: deps.nameFilter ?? emptyNameFilter,
     trustedProxyHops: deps.trustedProxyHops,
   });
@@ -70,6 +78,7 @@ export function createIdentity(deps: IdentityDependencies): IdentityModule {
   return {
     routes: identityRoutes(profiles),
     resolveProfile: (c, profileId) => profiles.resolveProfile(c, profileId),
+    limitSavePush: (profileId) => limiters.savePush.consume(profileId),
     runRetention: () => profiles.runRetention(),
   };
 }

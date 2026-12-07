@@ -3,7 +3,7 @@
 // `new HTTPException(status, { message: '<code>' })`; a message that is not a snake_case code is replaced by the
 // status's generic code, so no free text reaches a client.
 import { OpenAPIHono } from '@hono/zod-openapi';
-import type { Context, MiddlewareHandler } from 'hono';
+import type { Context, Env, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { getCookie, setCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
@@ -31,8 +31,9 @@ function genericCode(status: number): string {
 
 // A router for a group of routes (the platform's, or a module's routes.ts), mounted with `app.route()`. Always create
 // routers here: a request that fails a route's Zod schema then answers 400 {"error":"invalid_request"} everywhere.
-export function createRouter(): OpenAPIHono {
-  return new OpenAPIHono({
+// `E` types the context variables a module's route middleware sets (`c.set`, `c.var`).
+export function createRouter<E extends Env = Env>(): OpenAPIHono<E> {
+  return new OpenAPIHono<E>({
     defaultHook: (result, c) => {
       if (!result.success) return c.json({ error: 'invalid_request' }, 400);
     },

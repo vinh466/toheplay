@@ -149,3 +149,21 @@ Append-only. Newest last.
   make two devices, and the browser keeps one cookie; the other profile sits on a device nobody holds until
   retention removes it. The hub sends its **first** state-changing request alone and waits for the cookie before
   any other.
+- **2026-12-07.** K11 built by `builder` at effort high in 1 round, stacked on K8 (PR #14). The builder ran
+  `pnpm verify` with the integration tests (28 new in `saves.int`, among them a concurrent push and delete that
+  fails with the advisory lock removed), and through Caddy: create a profile `201`, push `hello` `200` (revision 1,
+  data holding `\u0000` and a lone surrogate), push on base 1 `200` (revision 2), read back equal, stale base `409`,
+  no `Origin` `403`, unknown game `404`, no cookie `404`, 2 MiB `413`; deleting the profile emptied its saves through
+  the outbox; then `stack:reset`. The master re-ran `pnpm install --frozen-lockfile` and `pnpm verify` (15 tasks,
+  238 tests, api 125). The lockfile gains only the workspace link to `@toheplay/contract`. Choices inside V1–V8:
+  - A push runs the resolver, the known-game check and one point of the push limit before its body is parsed, so
+    every admitted push costs a point whatever its outcome; a malformed profile id on a push answers `404`, on a
+    read `400`.
+  - A stored push answers `200`, the first one too. `TOHE_KNOWN_GAMES` is optional and empty by default (the API
+    logs a warning); a malformed list stops `migrate` and the API. Reads do not check the list.
+    `saves.deleted_profiles` is kept forever.
+  - Dev now runs `pnpm build` once before `db:migrate`, because the API imports `@toheplay/contract`'s `dist/`;
+    K9's API image must build the contract first.
+  - The master added the `save_push` row to identity §6. The spec's open points stay in
+    [save sync §8](../../architecture/contracts/save-sync.md) for K5's packet; none blocks M0.
+  ADR-0004 guardrail 3: a `reviewer` at effort high reads the diff, then the owner.

@@ -1,8 +1,10 @@
 // Identity's rate limits (identity spec §6), on rate-limiter-flexible's Postgres store in identity.rate_limits, on
-// the API's pool. M0 has two:
+// the API's pool. Rate limits are identity's (ADR-0004), also when another module needs one. M0 has three:
 // - device creation, key `ip_device:<ip>`, 30 per 3600 s `[A]` (Q-021);
 // - profile churn, key `profile_churn:<device id>`, 30 per 86400 s `[new] [A]`: one point per profile a device creates
-//   or deletes (not on replays), so a device cannot cycle profile ids without bound.
+//   or deletes (not on replays), so a device cannot cycle profile ids without bound;
+// - save pushes, key `save_push:<profile id>`, 60 per 600 s `[A]` (packet K11, V6): one point per push the `saves`
+//   module accepts for a profile the device owns, so re-pushing large saves cannot churn the database.
 //
 // The table is created by identity's migration, so the limiters run with `tableCreated: true` and create nothing on
 // start. When the store cannot be reached, the caller answers 503 (fail closed).
@@ -15,6 +17,8 @@ export const DEVICE_CREATION_POINTS = 30;
 export const DEVICE_CREATION_WINDOW_SECONDS = 3_600;
 export const PROFILE_CHURN_POINTS = 30;
 export const PROFILE_CHURN_WINDOW_SECONDS = 86_400;
+export const SAVE_PUSH_POINTS = 60;
+export const SAVE_PUSH_WINDOW_SECONDS = 600;
 const LIMITER_TABLE = 'rate_limits';
 
 export type LimitOutcome =
@@ -32,6 +36,8 @@ export interface IdentityLimiters {
   readonly deviceCreation: Limiter;
   // Keyed by the device id.
   readonly profileChurn: Limiter;
+  // Keyed by the profile id; consumed by the `saves` module through IdentityModule.limitSavePush.
+  readonly savePush: Limiter;
 }
 
 // The library calls `client.query({ text, values, name? })` and reads `rows` (and `rowCount` on delete). This adapter
@@ -75,5 +81,6 @@ export function createIdentityLimiters(db: Database): IdentityLimiters {
   return {
     deviceCreation: createLimiter(db, 'ip_device', DEVICE_CREATION_POINTS, DEVICE_CREATION_WINDOW_SECONDS),
     profileChurn: createLimiter(db, 'profile_churn', PROFILE_CHURN_POINTS, PROFILE_CHURN_WINDOW_SECONDS),
+    savePush: createLimiter(db, 'save_push', SAVE_PUSH_POINTS, SAVE_PUSH_WINDOW_SECONDS),
   };
 }

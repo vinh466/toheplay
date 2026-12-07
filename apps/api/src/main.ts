@@ -31,7 +31,11 @@ const jobs = new Jobs(config.databaseUrl, scheduledQueues, logger);
 const { http } = buildApp({
   db,
   logger,
-  settings: { playersOrigin: config.playersOrigin, trustedProxyHops: config.trustedProxyHops },
+  settings: {
+    playersOrigin: config.playersOrigin,
+    trustedProxyHops: config.trustedProxyHops,
+    knownGames: config.knownGames,
+  },
   outbox,
   jobs,
 });

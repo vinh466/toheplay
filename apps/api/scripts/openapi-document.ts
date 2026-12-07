@@ -1,5 +1,6 @@
 // The API's OpenAPI document, built from the routes without a database. Written to openapi.json by
 // scripts/openapi.ts; test/openapi-file.test.ts fails when the checked-in file is out of date.
+import { DEFAULT_SAVE_BYTES } from '@toheplay/contract';
 import { DummyDriver, Kysely, PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler } from 'kysely';
 import { pino } from 'pino';
 import { buildApp } from '../src/app.ts';
@@ -23,7 +24,11 @@ export function expectedOpenApiDocument(): unknown {
   const { http } = buildApp({
     db: offlineDb(),
     logger: pino({ level: 'silent' }),
-    settings: { playersOrigin: 'https://toheplay.localhost:8443', trustedProxyHops: 1 },
+    settings: {
+      playersOrigin: 'https://toheplay.localhost:8443',
+      trustedProxyHops: 1,
+      knownGames: [{ id: 'hello', saveBytes: DEFAULT_SAVE_BYTES }],
+    },
   });
   return http.getOpenAPI31Document({
     openapi: '3.1.0',

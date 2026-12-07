@@ -1,10 +1,11 @@
-// A throwaway PostgreSQL with identity migrated, the app built on it with a fake clock, a recording subscriber of
+// A throwaway PostgreSQL with every module migrated, the app built on it with a fake clock, a recording subscriber of
 // identity.profile_deleted (the "fake outbox reader" of identity spec §10), and a small client that keeps the device
 // cookie like a browser does.
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'kysely';
 import { type App, buildApp } from '../../src/app.ts';
 import { identityMigrations, PROFILE_DELETED, type ProfileDeletedEvent } from '../../src/modules/identity/index.ts';
+import { savesMigrations } from '../../src/modules/saves/index.ts';
 import { createDb, type Database } from '../../src/platform/db.ts';
 import { runMigrations } from '../../src/platform/migrations.ts';
 import { Outbox } from '../../src/platform/outbox.ts';
@@ -32,7 +33,7 @@ export interface Harness {
 export async function startHarness(): Promise<Harness> {
   const container = await startPostgres();
   const db = createDb(container.getConnectionUri(), silentLogger);
-  await runMigrations(db, [identityMigrations], silentLogger);
+  await runMigrations(db, [identityMigrations, savesMigrations], silentLogger);
   let now = T0;
   const clock = () => new Date(now.getTime());
   const outbox = new Outbox(db, silentLogger, clock);
