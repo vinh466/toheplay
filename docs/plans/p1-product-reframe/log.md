@@ -17,3 +17,14 @@ Append-only. Newest last.
   - Lấp Ô lists "a streak leaderboard" (§18) beside "a missed day never removes a stamp".
   - v1's release words assumed the owner deploys; with prod run by the infra team (ADR-0005), who gives the prod word
     is open.
+- **2026-12-07.** The owner accepted the five first decisions as proposed: "ok hết, merge và làm đi".
+  - Q-001: option 2, 16+ players first, family as a later layer.
+  - §1–§3: §1 **upgrade** (v1's vision with three edits: in-app browsers best effort, not a must; a go/no-go test
+    about a player, not a child; streaks as Q-002), §2 **keep**, §3 **upgrade**. Q-002: option 2. Q-004
+    (communities) stays open; §3's proposal to drop them waits for it.
+  - Q-006: option 1, cut 1 is the MVP; accounts and cross-device sync are the first NEXT milestone.
+  - Q-007: option 2; §18 **upgrade**.
+  - §5.5: a game opened once plays offline at MVP; how it is built is decided before K5 starts.
+
+  The other rows keep their proposals and stay `undecided`. Next in P1: `vision.md` through an ADR (§1–§2 verdicts),
+  then the requirements of the MVP areas.

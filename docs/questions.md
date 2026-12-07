@@ -10,7 +10,7 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 
 ### Q-001: Who is the primary player?
 
-- **Status:** open
+- **Status:** resolved (2026-12-07). Option 2: 16+ players first, family as a later layer.
 - The product targets players aged 16+ (v1-ADR-0057), but most v1 games declare ages 3+ and several design rules
   target young children. Who is the primary player of the platform, and of each game?
 - **Options** (added 2026-12-07 by a `builder` for P1):
@@ -23,10 +23,12 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 - **Proposal:** option 2. v1 moved from family-first to a 16+ shelf after the owner found prod "khá là AI" (v1 PRD
   §21.1), and a separate family app was rejected (§21.2). Option 2 keeps that and costs nothing at MVP, which has no
   accounts `[A]`.
+- **Resolution:** the owner accepted the proposal (option 2), 2026-12-07: "ok hết, merge và làm đi". See
+  [the P1 log](plans/p1-product-reframe/log.md).
 
 ### Q-002: Are daily streaks allowed?
 
-- **Status:** open
+- **Status:** resolved (2026-12-07). Option 2: count days, never consecutive days; a missed day never removes anything.
 - v1's Ghép Khối daily has a consecutive-day streak; Lấp Ô and Chạm Ghép say a missed day never takes anything away.
   The principle is "no streaks that punish". Which rule is the platform's?
 - **Options** (added 2026-12-07 by a `builder` for P1):
@@ -39,6 +41,8 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
   4. **Each game chooses.** No platform rule; the conflict v1 had (ADR-0001, failure 3) stays possible.
 - **Proposal:** option 2. It is the only one that keeps v1's daily modes and the principle "no streaks that punish"
   (v1 PRD §2) at once, and two of the three v1 dailies already follow it.
+- **Resolution:** the owner accepted the proposal (option 2), 2026-12-07: "ok hết, merge và làm đi". See
+  [the P1 log](plans/p1-product-reframe/log.md).
 
 ### Q-003: Is there a UAT stage?
 
@@ -86,7 +90,8 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 
 ### Q-006: What is the MVP?
 
-- **Status:** open
+- **Status:** resolved (2026-12-07). Option 1: cut 1 is the MVP; cut 2 (accounts and sync across devices) is the
+  first NEXT milestone.
 - Which areas form the first release? A possible cut `[A]` from the extraction: (1) shelf and play, device profiles,
   offline saves, public pages, Game Contract; (2) accounts and sync; (3) rooms and boards; (4) Studio and console.
 - **Options** (added 2026-12-07 by a `builder` for P1):
@@ -100,10 +105,13 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 - **Proposal:** option 1, with cut 2 as the first NEXT milestone. M0 already builds every boundary it needs
   (M0 plan, ADR-0002 growth path), and ADR-0004 orders identity "smallest first". Each later cut adds modules without
   changing the shape (ADR-0002). See the P1 triage proposals in [the P1 plan](plans/p1-product-reframe/plan.md).
+- **Resolution:** the owner accepted the proposal (option 1), 2026-12-07: "ok hết, merge và làm đi". See
+  [the P1 log](plans/p1-product-reframe/log.md).
 
 ### Q-007: Which games come back?
 
-- **Status:** open
+- **Status:** resolved (2026-12-07). Option 2: Ghép Khối, Chạm Ghép and Lấp Ô, plus `hello` as the technical
+  reference; Tiến Lên next, with rooms.
 - All seven v1 games, or a subset? Ghép Khối was the reference real game and Chạm Chấm the minimal one.
 - **Options** (added 2026-12-07 by a `builder` for P1):
   1. **All seven.** Tiến Lên needs rooms (online), Vườn Rau the Studio's pack, and Vân Du Ký is the largest game
@@ -114,6 +122,8 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
      (v1 PRD §21.2).
 - **Proposal:** option 2 `[A]`. Three solo games fill the shelf at MVP without pulling accounts, rooms or the Studio
   forward. Not verified: the cost of porting each v1 game to the new contract, since no v1 game code was read.
+- **Resolution:** the owner accepted the proposal (option 2), 2026-12-07: "ok hết, merge và làm đi". See
+  [the P1 log](plans/p1-product-reframe/log.md).
 
 ### Q-008: Where things stood in v1
 
