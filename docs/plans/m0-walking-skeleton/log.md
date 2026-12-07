@@ -40,3 +40,62 @@ Append-only. Newest last.
 - **2026-12-07.** The owner merged K2 (PR #6) and accepted packets K3 and K4 as written, G1–G7 and A1–A5 included
   ("ok chốt merge"). K2 is done; K4 starts (it is first in the lockfile queue); K3 follows K4; K6 waits for its
   packet.
+- **2026-12-07.** K4 built by `builder` at effort high in 2 rounds, reviewed by `reviewer` at effort high: no
+  critical; 2 high, 7 medium, 7 low, some nits. Round 2 fixed, before merge:
+  - H1: readers strip unknown fields and read any error code, senders are exact, so optional additions keep the
+    protocol number;
+  - H2: the spec now says a sandboxed frame can navigate itself and that the hub binds a session to one document. How
+    is Q-023, decided before K5 builds the hub;
+  - M1–M5: a 1 MiB cap on the save budget (v1), raw-input size and depth checks (the `__proto__` bypass and a
+    deep-nesting throw), save scope across versions, length limits;
+  - L1, L2, L4, L6 and the nits.
+  The master spot-checked the save-data check and the reader/sender split, and re-ran `pnpm install
+  --frozen-lockfile` and `pnpm verify`. Left for later packets, each to be named in its packet:
+  - K5: a shared helper that classifies a refused save (M6); save flood control (L7); the Q-023 binding;
+  - K8: U+0000 and lone surrogates against `jsonb` (L5); the server enforces the same save limits;
+  - K9/K10: `Content-Security-Policy: sandbox allow-scripts; frame-ancestors` on game files (M7);
+  - K10: a `save()` timeout or a check that the hub answers every save (L3); in browsers, the CORS answer, the
+    `#hub=` flow, `"*"` reaching the frame, self-navigation, and the pinned Mulberry32 vectors.
+- **2026-12-07.** K3 built by `builder` at effort high in 1 round, on top of the K4 branch so it did not wait for PR #8
+  (both change the lockfile). The builder ran the full round: `pnpm verify` with the integration tests, `stack:up`,
+  `db:migrate`, `dev`, `/api/health/ready` through Caddy (200), `stack:reset`; the forbidden boundary fixture fails.
+  The master reviewed the diff and re-ran `pnpm install --frozen-lockfile` and `pnpm verify` (15 tasks, 142 tests;
+  no test container left behind, the other projects' containers unchanged). Versions (npm, 2026-12-07): hono 4.13.23,
+  `@hono/node-server` 2.1.11, `@hono/zod-openapi` 1.6.4, kysely 0.29.9, pg 8.23.1, pino 10.4.0,
+  `@testcontainers/postgresql` 12.2.2. Deviations the master accepted, inside the packet:
+  - `allowBuilds` in `pnpm-workspace.yaml` **denies** the install scripts of `cpu-features`, `protobufjs` and `ssh2`
+    (transitive, through Testcontainers), which pnpm 12 refuses to leave undecided; the tests pass without them.
+  - Every API error is `{"error": "<snake_case code>"}`, the identity spec's shape; a 5xx never carries detail. The
+    503 of `/api/health/ready` is `{"status": "unavailable"}`. Both are now in `openapi.json`.
+  - The boundary fixtures run under `node --test` from `pnpm check:boundaries`; the check also refuses `#` subpath
+    imports and computed `import()`, which it cannot follow.
+  - The integration tests read the Postgres image tag from `deploy/compose/compose.yaml`: one source.
+  - Migrations are a static record per module, run with a Kysely bound to the module's schema; raw `sql` names its
+    schema itself (`apps/api/src/modules/README.md`).
+- **2026-12-07.** The owner handed the master the day-to-day calls: "ok giờ bạn tự làm việc, chốt các giả định an
+  toàn mang tính hiệu quả và nâng cấp lẫn ổn định, đến các quyết định chặn thì báo tôi, làm đi". T3 decisions and
+  packet reads stay with the owner (working-with-agents guide); the master settles what sits inside an accepted
+  packet. Packets written for the owner:
+  - **K8** (T3): device profiles as the identity spec marks [M0], plus the outbox and jobs that K3 left out but the
+    spec assumes (identity §3.11 says K3 provides the outbox `[A]`). Decisions I1–I7.
+  - **K11** (T3, new): saves were in K8's row, but no document specifies the server side of saves, so they get their
+    own packet and the first save-sync spec. Decisions V1–V8. K5 now depends on K11. K3's packet still says "K8
+    then only adds the `identity` and `saves` modules"; it is accepted and stays as written.
+  - **K10** (T2, with one T3 point, C5: whether games may use WebAssembly, inline styles and blob workers).
+    Decisions C1–C5.
+
+  A `reviewer` at effort high read the three packets before the owner: no critical; 4 high, 8 medium, 11 low, 4
+  nits, all applied. The highs: retention would have deleted players who only sync saves (the resolver now marks
+  use and renews the cookie); K10's CSP hid a contract rule (now C5); K11 needs K4 and a lockfile turn; no body
+  limit before JSON parsing (now a platform limit, raised only on the save route).
+
+  Lockfile queue (proposed): K3 (built, PR #10), then K10 or K6, whichever the owner accepts first, then K8, then K11.
+- **2026-12-07.** The owner accepted K4 and asked the master to merge: "ok hết, merge và làm đi". The Game Contract
+  is `accepted`, with the builder's choices inside G1–G7. Q-023 is resolved with option 1, a `MessagePort` in `init`;
+  the SDK and the hub move to it in K5, before any game build ships. K4 is done (PR #8).
+- **2026-12-07.** Same message: the owner accepted K3 with the deviations logged above. `main` was merged into the K3
+  branch (squash merges, so no rewrite of a pushed branch), and K3 is done (PR #10).
+- **2026-12-07.** Same message: the owner accepted packets K8 (I1–I7), K11 (V1–V8) and K10 (C1–C5) as written. C5
+  is the T3 point: games may use WebAssembly (`'wasm-unsafe-eval'`), inline styles and blob workers; K10 writes it
+  into Game Contract §11. I7 and V8: the accepted packets are the decision records, no new ADR. Lockfile queue, with
+  the critical path first: K8 (next), K11, then K6 and K10 while the K5 packet is read, then K5, then K9.

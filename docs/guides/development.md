@@ -40,6 +40,8 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 | `pnpm test` | Vitest in every package (`turbo run test`). |
 | `pnpm build` | Build every package to its `dist/` (`turbo run build`). |
 | `pnpm check:docs` | The knowledge-base check of ADR-0001 (`node scripts/check-docs.ts`). |
+| `pnpm check:boundaries` | The API's module boundary check (`scripts/check-boundaries.ts`), after its fixture tests. |
+| `pnpm db:migrate` | Run every API module's migrations against `DATABASE_URL`; see [API](#api). |
 
 `node scripts/check-docs.ts --fix` regenerates the ADR index, `docs/decisions/README.md`. Never edit that file by hand.
 
@@ -50,12 +52,15 @@ In order, stopping at the first failure:
 1. `biome check`: formatting, lint and import order for the whole repository, except `archive/`, `dist/`, `.turbo/`,
    the generated ADR index and the lockfile. Markdown is linted but not reformatted. `biome check --write` applies the
    safe fixes.
-2. `turbo run typecheck test build`: in every package, in dependency order. A package's `typecheck` and `test` wait
-   for the `build` of the packages it depends on.
-3. `node scripts/check-docs.ts`.
+2. `pnpm check:boundaries`: the fixture tests of `scripts/check-boundaries.ts` (`node --test`), then the check itself
+   on `apps/api/src`. The rule is in [apps/api/src/modules/README.md](../../apps/api/src/modules/README.md#the-boundary-rule).
+3. `turbo run typecheck test build`: in every package, in dependency order. A package's `typecheck` and `test` wait
+   for the `build` of the packages it depends on. The API's tests include its integration tests, which need Docker
+   (see [API](#api)).
+4. `node scripts/check-docs.ts`.
 
 CI (`.github/workflows/ci.yml`) runs `pnpm install --frozen-lockfile`, then `pnpm verify`, on every pull request and
-on every push to `main`.
+on every push to `main`. GitHub's runners have Docker, so the integration tests run there too.
 
 ## TypeScript
 
@@ -155,9 +160,76 @@ makes a new one, and you trust it again (remove the old one by its name, `tohepl
 ### PostgreSQL version
 
 PostgreSQL 19 **[A]**: the newest stable major on 2026-12-07, pinned to its minor in `deploy/compose/compose.yaml`;
-tests are to use the same image tag. It is an assumption because prod's PostgreSQL belongs to the infra team
-(ADR-0005), and which major prod runs is open
+the API's integration tests read the image tag from that file, so both always run the same one. It is an assumption
+because prod's PostgreSQL belongs to the infra team (ADR-0005), and which major prod runs is open
 ([Q-022](../questions.md#q-022-which-postgresql-major-does-prod-run)).
+
+## API
+
+`apps/api` (`@toheplay/api`) is the one server process ([ADR-0002](../decisions/0002-architecture-backbone.md)). How
+its modules are laid out, and the boundary rule, are in
+[apps/api/src/modules/README.md](../../apps/api/src/modules/README.md); how the schema is migrated is in the
+architecture overview, [Data and migrations](../architecture/overview.md#data-and-migrations).
+
+### Configuration
+
+Read from the environment at start. `pnpm dev` and `pnpm db:migrate` load the root `.env` first when it exists
+(`node --env-file-if-exists`); a variable already set in the shell wins over the file.
+
+| Variable | Default | What |
+| --- | --- | --- |
+| `DATABASE_URL` | none, required | `postgres://` URL. `.env.example` has the dev stack's |
+| `TOHE_API_HOST` | `127.0.0.1` | Address the server listens on |
+| `TOHE_API_PORT` | `7100` | Port; Caddy proxies `/api/*` and `/ws*` to it |
+| `LOG_LEVEL` | `info` | pino level: `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
+
+Without `DATABASE_URL` the API and the migrations refuse to start and name the variable. Copy `.env.example` to `.env`
+once.
+
+### Run it
+
+```sh
+pnpm stack:up        # PostgreSQL and Caddy
+pnpm db:migrate      # every module's migrations, then exit
+pnpm dev             # the API on 127.0.0.1:7100, behind https://toheplay.localhost:8443/api/
+curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/api/health/ready
+```
+
+- **The API never migrates on start.** `pnpm db:migrate` (`pnpm --filter @toheplay/api migrate`) is the only way the
+  schema changes in dev, as the migration Job is in prod ([ADR-0005](../decisions/0005-environments-and-delivery.md)).
+  It exits 1 on any failure.
+- **`pnpm dev` does not reload.** It runs `src/main.ts` with Node's type stripping and no file watcher, because the
+  development host runs out of inotify watches. Stop it (`Ctrl+C`) and start it again after a change.
+- Logs are JSON lines on stdout (pino).
+
+### Health
+
+| Route | Answers |
+| --- | --- |
+| `GET /api/health` | `200 {"status":"ok"}` while the process runs. Never touches the database |
+| `GET /api/health/ready` | `200 {"status":"ok"}` when the database answers `select 1` within 2 s, otherwise `503 {"status":"unavailable"}` |
+
+Every error is JSON, `{"error":"<code>"}`: `404 not_found` for an unknown path, `400 invalid_request` for a request
+that fails a route's schema, `500 internal` with no detail.
+
+### OpenAPI document
+
+`apps/api/openapi.json` is generated from the routes and checked in: a change to the API shows in the diff
+([ADR-0002](../decisions/0002-architecture-backbone.md), rule 2). After changing a route, regenerate it:
+
+```sh
+pnpm --filter @toheplay/api openapi
+```
+
+A test fails while the checked-in file is out of date.
+
+### Tests
+
+`pnpm --filter @toheplay/api test` runs the unit tests (`*.test.ts`) and the integration tests (`*.int.test.ts`)
+together. **The integration tests need Docker:** each file starts its own throwaway PostgreSQL through Testcontainers,
+with the image `deploy/compose/compose.yaml` pins, and never uses the dev stack's database. Without Docker they fail
+with a message that says so. Testcontainers finds Docker through `DOCKER_HOST` or the default socket; Turborepo passes
+`DOCKER_*` and `TESTCONTAINERS_*` through to the tests.
 
 ## Watchers
 

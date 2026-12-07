@@ -1,0 +1,41 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #1a1a1a;
+  background: #fbf8f1;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+}
+
+main {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  padding: 1rem;
+  text-align: center;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+button {
+  min-width: 8rem;
+  min-height: 8rem;
+  border: 0;
+  border-radius: 50%;
+  font-size: 2.5rem;
+  color: #ffffff;
+  background: #1f5f8b;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  background: #6b6b6b;
+}
