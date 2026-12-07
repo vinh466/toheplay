@@ -144,3 +144,8 @@ Append-only. Newest last.
   Ordering: an event with no subscriber still writes nothing (round 1). The first delivery is K9, after K5 and so
   after K11, so `saves` subscribes to `identity.profile_deleted` before any profile exists outside dev.
   ADR-0004 guardrail 3: the owner reads the pull request and merges it.
+- **2026-12-07.** Input to K5's packet, from the K8 review: a create without a device cookie makes the device row
+  and its cookie (identity §4.1 step 3) before the profile transaction (step 4), so two such creates sent at once
+  make two devices, and the browser keeps one cookie; the other profile sits on a device nobody holds until
+  retention removes it. The hub sends its **first** state-changing request alone and waits for the cookie before
+  any other.
