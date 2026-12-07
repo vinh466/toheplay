@@ -1,7 +1,7 @@
-// The identity module's HTTP routes (packet K8, decision I1), all under /api/identity. Every route passes the CSRF and
-// origin checks of §5.3 (a GET is let through, since it never changes state).
+// The identity module's HTTP routes (packet K8, decision I1), all under /api/identity. The CSRF and origin checks of
+// §5.3 run for every state-changing request of the app, in platform/http.ts.
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
-import { createRouter, requireSameOrigin } from '../../platform/http.ts';
+import { createRouter } from '../../platform/http.ts';
 import type { DeviceProfiles } from './device-profiles.ts';
 import { AVATARS, NAME_INPUT_MAX_LENGTH } from './names.ts';
 
@@ -51,7 +51,7 @@ const create = createRoute({
     403: json(ErrorBody, '`forbidden`: not JSON, wrong Origin, or a cross-site Sec-Fetch-Site.'),
     409: json(ErrorBody, '`profile_id_taken` (owned elsewhere or retired) or `device_full` (5 profiles).'),
     413: json(ErrorBody, '`too_large`.'),
-    429: json(TryLater, 'Too many devices created from this address; Retry-After is set.'),
+    429: json(TryLater, 'Too many devices from this address, or profile changes on this device; Retry-After is set.'),
     503: json(ErrorBody, '`unavailable`: the rate-limit store cannot be reached.'),
   },
 });
@@ -70,21 +70,27 @@ const remove = createRoute({
   tags: ['identity'],
   summary: 'Delete a profile of this device at once; its id is retired.',
   request: {
-    params: z.object({ profileId: z.string().openapi({ param: { name: 'profileId', in: 'path' } }) }),
+    params: z.object({
+      profileId: z
+        .string()
+        .regex(new RegExp(UUID_V4_PATTERN))
+        .openapi({ param: { name: 'profileId', in: 'path' }, description: 'A UUIDv4.' }),
+    }),
     body: { required: true, content: { 'application/json': { schema: z.object({}).openapi('Empty') } } },
   },
   responses: {
     204: { description: 'Deleted.' },
+    400: json(ErrorBody, '`invalid_request`: the profile id is not a UUIDv4.'),
     403: json(ErrorBody, '`forbidden`.'),
     404: json(ErrorBody, '`not_found`: no such profile on this device.'),
     413: json(ErrorBody, '`too_large`.'),
+    429: json(TryLater, 'Too many profile changes on this device; Retry-After is set.'),
+    503: json(ErrorBody, '`unavailable`: the rate-limit store cannot be reached.'),
   },
 });
 
-export function identityRoutes(profiles: DeviceProfiles, playersOrigin: string): OpenAPIHono {
-  const router = createRouter();
-  router.use('/identity/*', requireSameOrigin(playersOrigin));
-  return router
+export function identityRoutes(profiles: DeviceProfiles): OpenAPIHono {
+  return createRouter()
     .openapi(create, async (c) => {
       const body = c.req.valid('json');
       const outcome = await profiles.create(c, body);
@@ -108,7 +114,17 @@ export function identityRoutes(profiles: DeviceProfiles, playersOrigin: string):
     })
     .openapi(list, async (c) => c.json({ profiles: await profiles.list(c) }, 200))
     .openapi(remove, async (c) => {
-      await profiles.delete(c, c.req.valid('param').profileId);
-      return c.body(null, 204);
+      const outcome = await profiles.delete(c, c.req.valid('param').profileId);
+      switch (outcome.kind) {
+        case 'deleted':
+          return c.body(null, 204);
+        case 'not_found':
+          return c.json({ error: 'not_found' }, 404);
+        case 'limited':
+          c.header('Retry-After', String(outcome.retryAfterSeconds));
+          return c.json({ error: 'try_later' as const, retryAfter: outcome.retryAfterSeconds }, 429);
+        case 'unavailable':
+          return c.json({ error: 'unavailable' }, 503);
+      }
     });
 }

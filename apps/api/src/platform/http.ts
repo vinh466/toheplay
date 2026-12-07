@@ -52,6 +52,8 @@ export interface BodyLimitOverride {
 }
 
 export interface HttpAppOptions {
+  // The exact Origin every state-changing request must carry (TOHE_PLAYERS_ORIGIN; identity §5.3).
+  readonly allowedOrigin: string;
   readonly bodyLimitOverrides?: readonly BodyLimitOverride[];
 }
 
@@ -65,9 +67,17 @@ export function bodyLimitFor(path: string, overrides: readonly BodyLimitOverride
 }
 
 // The app: routers are mounted on it, under /api. Fetch through this object, which carries the error handlers.
-export function createHttpApp(logger: Logger, options: HttpAppOptions = {}): HttpApp {
+// Every request under /api, whatever router serves it, passes in this order: `Cache-Control: no-store` on its answer
+// (API answers are per device and never cached), the CSRF and origin checks of identity §5.3 (state-changing methods
+// only), then the request-body limit.
+export function createHttpApp(logger: Logger, options: HttpAppOptions): HttpApp {
   const app = createRouter().basePath('/api');
   const overrides = options.bodyLimitOverrides ?? [];
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('Cache-Control', 'no-store');
+  });
+  app.use('*', requireSameOrigin(options.allowedOrigin));
   const tooLarge = (c: Context) => c.json({ error: 'too_large' }, 413);
   const limits = new Map<number, MiddlewareHandler>();
   app.use('*', (c, next) => {
@@ -94,7 +104,7 @@ export function createHttpApp(logger: Logger, options: HttpAppOptions = {}): Htt
   return app;
 }
 
-// The CSRF and origin checks of identity §5.3, for every route of a router that changes state. GET, HEAD and OPTIONS
+// The CSRF and origin checks of identity §5.3, applied by createHttpApp to every request. GET, HEAD and OPTIONS
 // pass (a GET never changes state, and no route answers a CORS preflight); any other method must carry
 // `Content-Type: application/json`, an `Origin` equal to `allowedOrigin` (configured, never derived from Host), and,
 // when present, `Sec-Fetch-Site: same-origin`. Otherwise 403 {"error":"forbidden"}.

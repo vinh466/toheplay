@@ -14,7 +14,8 @@ export const JOBS_SCHEMA = 'pgboss';
 export const JOBS_POOL_MAX = 4;
 // The migrate entry point needs only a couple of connections for a few statements.
 const INSTALL_POOL_MAX = 2;
-const STOP_TIMEOUT_MS = 8_000;
+// Waited for running jobs on stop; kept under the API's 10 s shutdown grace (main.ts).
+export const JOBS_STOP_TIMEOUT_MS = 7_000;
 
 // A queue a module owns, with the cron expression that fills it. Names are '<module>.<job>'.
 export interface ScheduledQueue {
@@ -76,7 +77,7 @@ export async function installJobs(
       logger.info({ queue: queue.name, cron: queue.cron, tz: 'UTC' }, 'migrate: job queue and schedule ready');
     }
   } finally {
-    await boss.stop({ graceful: true, timeout: STOP_TIMEOUT_MS });
+    await boss.stop({ graceful: true, timeout: JOBS_STOP_TIMEOUT_MS });
   }
 }
 
@@ -160,7 +161,7 @@ export class Jobs implements JobRegistry {
       return;
     }
     this.#started = false;
-    await this.#boss.stop({ graceful: true, timeout: STOP_TIMEOUT_MS });
+    await this.#boss.stop({ graceful: true, timeout: JOBS_STOP_TIMEOUT_MS });
     this.#logger.info('jobs: stopped');
   }
 }

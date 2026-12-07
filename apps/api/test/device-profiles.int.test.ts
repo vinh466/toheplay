@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RETENTION_DAYS } from '../src/modules/identity/device-profiles.ts';
-import { DEVICE_CREATION_POINTS } from '../src/modules/identity/limiter.ts';
+import { DEVICE_CREATION_POINTS, PROFILE_CHURN_POINTS } from '../src/modules/identity/limiter.ts';
 import {
   type CallResult,
   call,
@@ -358,6 +358,8 @@ describe('device-profiles.int', () => {
   });
 
   it('answers 503 on identity routes that need the limiter when its store is unreachable', async () => {
+    const kept = randomUUID();
+    const cookie = await newDevice(h.app, kept);
     const devices = await count(h.db, 'devices');
     await sql`alter table identity.rate_limits rename to rate_limits_away`.execute(h.db);
     try {
@@ -365,6 +367,14 @@ describe('device-profiles.int', () => {
       expect(refused).toMatchObject({ status: 503, body: { error: 'unavailable' } });
       expect(refused.setDevice).toBeUndefined();
       expect(await count(h.db, 'devices')).toBe(devices);
+      // The profile-churn limit on a known device fails closed too, and changes nothing.
+      const onDevice = randomUUID();
+      expect(await createProfile(h.app, onDevice, { cookie })).toMatchObject({ status: 503 });
+      expect(await profileOwner(h.db, onDevice)).toBeUndefined();
+      expect(await deleteProfile(h.app, kept, cookie)).toMatchObject({ status: 503, body: { error: 'unavailable' } });
+      expect(await profileOwner(h.db, kept)).toEqual(expect.any(String));
+      // A replay needs no point, so it still answers.
+      expect((await createProfile(h.app, kept, { cookie })).status).toBe(200);
     } finally {
       await sql`alter table identity.rate_limits_away rename to rate_limits`.execute(h.db);
     }
@@ -383,5 +393,54 @@ describe('device-profiles.int', () => {
     await h.outbox.dispatchOnce();
     expect(h.deleted).toEqual([profileId]);
     expect((await listProfiles(h.app, cookie)).body).toEqual({ profiles: [] });
+  });
+
+  it('limits profile churn per device: creates and deletes that change a row, not replays', async () => {
+    const first = randomUUID();
+    const cookie = await newDevice(h.app, first); // 1 point
+    for (let i = 0; i < (PROFILE_CHURN_POINTS - 2) / 2; i += 1) {
+      const id = randomUUID();
+      expect((await createProfile(h.app, id, { cookie })).status).toBe(201);
+      expect((await deleteProfile(h.app, id, cookie)).status).toBe(204);
+    }
+    const last = randomUUID();
+    expect((await createProfile(h.app, last, { cookie })).status).toBe(201); // point 30
+    expect((await createProfile(h.app, last, { cookie })).status).toBe(200); // a replay takes none
+
+    const deleteRefused = await deleteProfile(h.app, last, cookie);
+    expect(deleteRefused).toMatchObject({ status: 429, body: { error: 'try_later', retryAfter: expect.any(Number) } });
+    expect(Number(deleteRefused.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(await profileOwner(h.db, last)).toEqual(expect.any(String));
+    const createRefused = await createProfile(h.app, randomUUID(), { cookie });
+    expect(createRefused).toMatchObject({ status: 429, body: { error: 'try_later' } });
+    expect(((await listProfiles(h.app, cookie)).body as { profiles: unknown[] }).profiles).toHaveLength(2);
+    // Another device is not affected.
+    const other = await newDevice(h.app, randomUUID());
+    expect((await createProfile(h.app, randomUUID(), { cookie: other })).status).toBe(201);
+  });
+
+  it('a delete and a create of the same profile id from two devices at once: the id ends retired, never re-owned', async () => {
+    const other = await newDevice(h.app, randomUUID());
+    for (let round = 0; round < 10; round += 1) {
+      const profileId = randomUUID();
+      const owner = await newDevice(h.app, profileId);
+      const [deleted, created] = await Promise.all([
+        deleteProfile(h.app, profileId, owner),
+        createProfile(h.app, profileId, { cookie: other }),
+      ]);
+      expect(deleted.status, `round ${round}`).toBe(204);
+      expect(created, `round ${round}`).toMatchObject({ status: 409, body: { error: 'profile_id_taken' } });
+      expect(await profileOwner(h.db, profileId)).toBeUndefined();
+      const { rows } = await sql<{ n: string }>`
+        select count(*) as n from identity.retired_ids where value = ${profileId}`.execute(h.db);
+      expect(Number(rows[0]?.n)).toBe(1);
+    }
+  });
+
+  it('answers with Cache-Control: no-store', async () => {
+    const created = await createProfile(h.app, randomUUID());
+    expect(created.headers.get('cache-control')).toBe('no-store');
+    const listed = await listProfiles(h.app, created.setDevice);
+    expect(listed.headers.get('cache-control')).toBe('no-store');
   });
 });

@@ -1,18 +1,21 @@
 // The API process: `pnpm dev` in development, the API image in prod. It never migrates (A2) and never installs the
 // pg-boss schema (K8 I3): run `migrate` first; without it the API refuses to start.
 import { serve } from '@hono/node-server';
-import { buildApp, scheduledQueues } from './app.ts';
-import { ConfigError, loadConfig } from './platform/config.ts';
+import { buildApp } from './app.ts';
+import { ConfigError, loadApiConfig } from './platform/config.ts';
 import { createDb } from './platform/db.ts';
 import { Jobs, JobsError } from './platform/jobs.ts';
 import { createLogger } from './platform/logger.ts';
 import { Outbox } from './platform/outbox.ts';
+import { scheduledQueues } from './queues.ts';
 
+// The whole stop fits in this: the server, the outbox (at most OUTBOX_STOP_TIMEOUT_MS, 5 s) and the jobs (at most
+// JOBS_STOP_TIMEOUT_MS, 7 s) stop in parallel, then the pool closes.
 const SHUTDOWN_GRACE_MS = 10_000;
 
 function readConfig() {
   try {
-    return loadConfig();
+    return loadApiConfig();
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
     console.error(`api: ${error.message}`);
@@ -52,19 +55,19 @@ let stopping = false;
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
   if (stopping) return;
   stopping = true;
+  const started = Date.now();
   logger.info({ signal }, 'api: shutting down');
   setTimeout(() => {
     logger.error('api: shutdown took too long, exiting');
     process.exit(1);
   }, SHUTDOWN_GRACE_MS).unref();
-  await new Promise<void>((resolve) => {
+  const serverClosed = new Promise<void>((resolve) => {
     server.close(() => resolve());
     if ('closeIdleConnections' in server) server.closeIdleConnections();
   });
-  await outbox.stop();
-  await jobs.stop();
+  await Promise.all([serverClosed, outbox.stop(), jobs.stop()]);
   await db.destroy();
-  logger.info('api: stopped');
+  logger.info({ ms: Date.now() - started }, 'api: stopped');
 }
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {

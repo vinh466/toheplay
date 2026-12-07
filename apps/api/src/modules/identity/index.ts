@@ -9,7 +9,7 @@ import type { Logger } from '../../platform/logger.ts';
 import type { Outbox } from '../../platform/outbox.ts';
 import { IDENTITY_SCHEMA, identityDb } from './db.ts';
 import { DeviceProfiles, type ResolvedProfile } from './device-profiles.ts';
-import { createDeviceCreationLimiter, type DeviceCreationLimiter } from './limiter.ts';
+import { createIdentityLimiters, type IdentityLimiters } from './limiter.ts';
 import { emptyNameFilter, type NameFilter } from './names.ts';
 import { identityRoutes } from './routes.ts';
 
@@ -35,11 +35,10 @@ export interface IdentityDependencies {
   readonly clock: Clock;
   readonly outbox: Outbox;
   readonly jobs: JobRegistry;
-  // TOHE_PLAYERS_ORIGIN and TOHE_TRUSTED_PROXY_HOPS (§5.3, §6).
-  readonly playersOrigin: string;
+  // TOHE_TRUSTED_PROXY_HOPS (§6). The origin check of §5.3 runs in platform/http.ts.
   readonly trustedProxyHops: number;
   readonly nameFilter?: NameFilter;
-  readonly limiter?: DeviceCreationLimiter;
+  readonly limiters?: IdentityLimiters;
 }
 
 export interface IdentityModule {
@@ -61,7 +60,7 @@ export function createIdentity(deps: IdentityDependencies): IdentityModule {
     logger: deps.logger,
     clock: deps.clock,
     outbox: deps.outbox,
-    limiter: deps.limiter ?? createDeviceCreationLimiter(deps.db),
+    limiters: deps.limiters ?? createIdentityLimiters(deps.db),
     nameFilter: deps.nameFilter ?? emptyNameFilter,
     trustedProxyHops: deps.trustedProxyHops,
   });
@@ -69,7 +68,7 @@ export function createIdentity(deps: IdentityDependencies): IdentityModule {
     await profiles.runRetention();
   });
   return {
-    routes: identityRoutes(profiles, deps.playersOrigin),
+    routes: identityRoutes(profiles),
     resolveProfile: (c, profileId) => profiles.resolveProfile(c, profileId),
     runRetention: () => profiles.runRetention(),
   };

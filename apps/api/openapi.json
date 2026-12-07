@@ -230,7 +230,7 @@
             }
           },
           "429": {
-            "description": "Too many devices created from this address; Retry-After is set.",
+            "description": "Too many devices from this address, or profile changes on this device; Retry-After is set.",
             "content": {
               "application/json": {
                 "schema": {
@@ -275,9 +275,12 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+              "description": "A UUIDv4."
             },
             "required": true,
+            "description": "A UUIDv4.",
             "name": "profileId",
             "in": "path"
           }
@@ -295,6 +298,16 @@
         "responses": {
           "204": {
             "description": "Deleted."
+          },
+          "400": {
+            "description": "`invalid_request`: the profile id is not a UUIDv4.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
             "description": "`forbidden`.",
@@ -318,6 +331,26 @@
           },
           "413": {
             "description": "`too_large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many profile changes on this device; Retry-After is set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TryLater"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`unavailable`: the rate-limit store cannot be reached.",
             "content": {
               "application/json": {
                 "schema": {

@@ -1,16 +1,13 @@
 // Builds the whole HTTP app: the platform's routes, then each module's routes, through their index.ts. Modules
 // register their outbox sources, subscriptions and job handlers here, in dependency order.
-import { createIdentity, type IdentityModule, identityQueues } from './modules/identity/index.ts';
+import { createIdentity, type IdentityModule } from './modules/identity/index.ts';
 import { type Clock, systemClock } from './platform/clock.ts';
 import type { Database } from './platform/db.ts';
 import { healthRoutes } from './platform/health.ts';
 import { createHttpApp, type HttpApp } from './platform/http.ts';
-import type { JobRegistry, ScheduledQueue } from './platform/jobs.ts';
+import type { JobRegistry } from './platform/jobs.ts';
 import type { Logger } from './platform/logger.ts';
-import { OUTBOX_CLEANUP_QUEUE, Outbox, outboxQueues } from './platform/outbox.ts';
-
-// Every scheduled queue of the app: `migrate` installs them, the API works on them.
-export const scheduledQueues: readonly ScheduledQueue[] = [...outboxQueues, ...identityQueues];
+import { OUTBOX_CLEANUP_QUEUE, Outbox } from './platform/outbox.ts';
 
 export interface AppSettings {
   // TOHE_PLAYERS_ORIGIN: the exact Origin of the players' host (identity §5.3).
@@ -45,7 +42,7 @@ export function buildApp({ db, logger, settings, clock = systemClock, outbox, jo
     logger.info({ deleted }, 'outbox: clean-up done');
   });
 
-  const http = createHttpApp(logger);
+  const http = createHttpApp(logger, { allowedOrigin: settings.playersOrigin });
   http.route('/', healthRoutes(db, logger));
 
   const identity = createIdentity({
@@ -54,7 +51,6 @@ export function buildApp({ db, logger, settings, clock = systemClock, outbox, jo
     clock,
     outbox: events,
     jobs,
-    playersOrigin: settings.playersOrigin,
     trustedProxyHops: settings.trustedProxyHops,
   });
   http.route('/', identity.routes);

@@ -122,3 +122,25 @@ Append-only. Newest last.
     commit before the profile transaction (§4.1 steps 3–4), so a `409` may carry `Set-Cookie`; lone surrogates in a
     name answer `400 invalid_name`; delete answers `204`.
   ADR-0004 guardrail 3: a `reviewer` at effort high reads the diff, then the owner.
+- **2026-12-07.** K8 review and round 2. A `reviewer` at effort high read the round-1 diff against identity, the
+  packet and ADR-0004: no critical or high finding. The `builder` (effort high, round 2) applied the medium and low
+  findings; the master re-ran `pnpm install --frozen-lockfile` and `pnpm verify` (15 tasks, 198 tests, api 85, the
+  integration tests included). Changes, and what they supersede in the round-1 entry above:
+  - `createHttpApp` puts `Cache-Control: no-store` on every API answer and runs the CSRF and origin checks of
+    identity §5.3 on every state-changing request, whatever router serves it, before the 16 KiB body limit. A later
+    module cannot forget them.
+  - The API now **refuses to start** without `TOHE_PLAYERS_ORIGIN` and `TOHE_TRUSTED_PROXY_HOPS` (no dev defaults);
+    `migrate` still runs without them. `.env.example` carries the dev values.
+  - `@opentelemetry/api` 1.10.0 is **declared** in `apps/api` and pinned in the catalog, instead of riding in as
+    pg-boss's peer: the API loads it, so it is named where it is loaded. Same version, no new code in the lockfile.
+  - Device-profile churn: `profile_churn:<device id>`, 30 per 24 h `[A]`, one point per create that adds a row or
+    delete that removes one (identity §6). It caps create-delete loops that would refill the 3-profile limit.
+  - Outbox: a handler that does not settle within 20 s `[A]` counts as a failed attempt; stopping waits at most
+    5 s. Jobs stop within 7 s `[A]`, and the API stops both in parallel. `emit` takes the module's transaction type.
+  - Authentication treats a device deleted under a live cookie as no device; IPv4-mapped IPv6 addresses written
+    in hex are normalised before rate-limit keys are built; the OpenAPI document lists `400`, `429` and `503` and
+    the UUID pattern on delete; identity §3.11 and §5.3 gained notes on events per subscriber and bookkeeping
+    touches.
+  Ordering: an event with no subscriber still writes nothing (round 1). The first delivery is K9, after K5 and so
+  after K11, so `saves` subscribes to `identity.profile_deleted` before any profile exists outside dev.
+  ADR-0004 guardrail 3: the owner reads the pull request and merges it.

@@ -94,14 +94,15 @@ I2 and I3, accepted by the owner on 2026-12-07). The code is `apps/api/src/platf
 - **Outbox (I2).** A module that emits events owns a `<schema>.outbox` table, in the shape `outbox.ts` documents, and
   writes an event in the same transaction as the change. Event types are `<module>.<event>`; their payload types live
   in the emitting module's `index.ts`. One row is written per subscriber registered at that moment, so delivery is
-  tracked per subscriber.
+  tracked per subscriber, and an event with no subscriber writes nothing.
 - **Dispatcher.** In the API process (one replica, ADR-0002 rule 6): every second it claims up to 50 due rows with
   `FOR UPDATE SKIP LOCKED`, counting the attempt and moving the row's next attempt to its back-off time, then calls the
   in-process subscriber and marks the row processed. Delivery is at least once (a crash between the handler and the
   mark delivers again after the back-off), so handlers are idempotent; the event id is the same on every delivery. A
   failing delivery backs off from 30 s, doubling, at most 1 h, and stops after 10 attempts with an `error` log naming
   the event id and the subscriber `[A]`; the row stays, with `failed_at` and `last_error`. One failing subscriber never
-  re-runs another.
+  re-runs another. A handler that has not settled after 20 s counts as a failed attempt (below the 30 s lease, so a
+  slow handler never runs twice at once), and stopping waits at most 5 s for the pass in progress `[A]`.
 - **Jobs (I3).** pg-boss, in its own schema `pgboss` on the API's database, with its own pool of 4 connections `[A]`.
   Only the `migrate` entry point installs or upgrades that schema, creates every queue (`partition: false`) and stores
   every cron schedule, in UTC. The API starts pg-boss with `migrate: false` and refuses to start, naming

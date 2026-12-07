@@ -47,6 +47,20 @@ export const OUTBOX_RETENTION_DAYS = 7;
 // so it must stay well above any handler's running time.
 const BACKOFF_BASE_MS = 30_000;
 const BACKOFF_MAX_MS = 60 * 60_000;
+// A handler that has not settled after this counts as a failed attempt. It stays below the first lease (BACKOFF_BASE_MS),
+// so a slow handler never runs twice at once. The timed-out call is not cancelled: handlers are idempotent.
+export const OUTBOX_HANDLER_TIMEOUT_MS = 20_000;
+// stop() waits at most this for the pass in progress; a row it leaves claimed comes back after its back-off.
+export const OUTBOX_STOP_TIMEOUT_MS = 5_000;
+
+// A Kysely transaction of any schema binding. A root Kysely has `isTransaction: boolean`, so it does not fit: an
+// event can only be written inside the transaction of its change.
+export type OutboxTransaction = QueryExecutorProvider & { readonly isTransaction: true };
+
+export interface OutboxOptions {
+  readonly handlerTimeoutMs?: number;
+  readonly stopTimeoutMs?: number;
+}
 const LAST_ERROR_MAX_LENGTH = 1_000;
 
 // The daily clean-up of processed rows, at 03:45 UTC; its handler is `cleanup()`.
@@ -107,7 +121,12 @@ export class Outbox {
   #tick: Promise<void> | undefined;
   #running = false;
 
-  constructor(db: Database, logger: Logger, clock: Clock = systemClock) {
+  readonly #handlerTimeoutMs: number;
+  readonly #stopTimeoutMs: number;
+
+  constructor(db: Database, logger: Logger, clock: Clock = systemClock, options: OutboxOptions = {}) {
+    this.#handlerTimeoutMs = options.handlerTimeoutMs ?? OUTBOX_HANDLER_TIMEOUT_MS;
+    this.#stopTimeoutMs = options.stopTimeoutMs ?? OUTBOX_STOP_TIMEOUT_MS;
     this.#db = db;
     this.#logger = logger;
     this.#clock = clock;
@@ -135,7 +154,7 @@ export class Outbox {
 
   // Writes `event` into its module's outbox, one row per subscriber, inside the caller's transaction `tx`. Returns
   // the event id.
-  async emit<E extends OutboxEvent>(tx: QueryExecutorProvider, event: E): Promise<string> {
+  async emit<E extends OutboxEvent>(tx: OutboxTransaction, event: E): Promise<string> {
     const schema = this.#sourceOf(event.type);
     const eventId = randomUUID();
     const subscribers = [...(this.#subscribers.get(event.type)?.keys() ?? [])];
@@ -159,13 +178,23 @@ export class Outbox {
     );
   }
 
-  // Stops polling and waits for the delivery in progress, if any. A claimed row not yet marked is delivered again
-  // after its back-off by the next process.
+  // Stops polling and waits for the pass in progress, at most the stop timeout. A claimed row not yet marked is
+  // delivered again after its back-off by the next process.
   async stop(): Promise<void> {
     this.#running = false;
     clearTimeout(this.#timer);
     this.#timer = undefined;
-    await this.#tick;
+    const tick = this.#tick;
+    if (tick !== undefined) {
+      const settled = await raceTimeout(
+        tick.then(() => true),
+        this.#stopTimeoutMs,
+      );
+      if (settled === undefined) {
+        this.#logger.warn({ waitedMs: this.#stopTimeoutMs }, 'outbox: stopped with a pass still running');
+        return;
+      }
+    }
     this.#logger.info('outbox: dispatcher stopped');
   }
 
@@ -228,7 +257,16 @@ export class Outbox {
     const handler = this.#subscribers.get(row.type)?.get(row.subscriber);
     try {
       if (handler === undefined) throw new Error('no such subscriber in this process');
-      await handler({ eventId: row.eventId, type: row.type, payload: row.payload, attempt: row.attempts });
+      const run = handler({ eventId: row.eventId, type: row.type, payload: row.payload, attempt: row.attempts });
+      const done = await raceTimeout(
+        run.then(() => true),
+        this.#handlerTimeoutMs,
+      );
+      if (done === undefined) {
+        // Late failures of the abandoned call are only logged.
+        run.catch((error: unknown) => this.#logger.warn({ ...fields, err: error }, 'outbox: timed-out handler failed'));
+        throw new Error(`handler timed out after ${this.#handlerTimeoutMs} ms`);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (row.attempts >= OUTBOX_MAX_ATTEMPTS) {
@@ -295,4 +333,18 @@ export class Outbox {
 
 function truncate(message: string): string {
   return message.length > LAST_ERROR_MAX_LENGTH ? message.slice(0, LAST_ERROR_MAX_LENGTH) : message;
+}
+
+// `promise`'s value, or undefined once `ms` has passed first. The timer never keeps the process alive.
+async function raceTimeout<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+    timer.unref();
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

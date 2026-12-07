@@ -8,10 +8,12 @@ import {
   createRouter,
   DEFAULT_BODY_LIMIT_BYTES,
   readHostCookie,
-  requireSameOrigin,
   setHostCookie,
 } from '../src/platform/http.ts';
 import { silentLogger } from './support/silent-logger.ts';
+
+const ORIGIN = 'https://toheplay.localhost:8443';
+const JSON_POST = { 'content-type': 'application/json', origin: ORIGIN };
 
 const echo = createRoute({
   method: 'post',
@@ -34,7 +36,7 @@ function app() {
   router.get('/crash', () => {
     throw new Error('secret detail');
   });
-  const http = createHttpApp(silentLogger);
+  const http = createHttpApp(silentLogger, { allowedOrigin: ORIGIN });
   http.route('/', router);
   return http;
 }
@@ -46,13 +48,13 @@ async function call(path: string, init?: RequestInit) {
 
 describe('JSON errors', () => {
   it('serves the routes under /api', async () => {
-    const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"n":1}' };
+    const init = { method: 'POST', headers: JSON_POST, body: '{"n":1}' };
     expect(await call('/api/echo', init)).toEqual({ status: 200, body: { n: 1 } });
     expect(await call('/echo', init)).toEqual({ status: 404, body: { error: 'not_found' } });
   });
 
   it('answers a request that fails the schema with 400 invalid_request', async () => {
-    const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"n":"one"}' };
+    const init = { method: 'POST', headers: JSON_POST, body: '{"n":"one"}' };
     expect(await call('/api/echo', init)).toEqual({ status: 400, body: { error: 'invalid_request' } });
   });
 
@@ -82,7 +84,7 @@ describe('request-body limit', () => {
       parsed += 1;
       return c.json({ size: (await c.req.text()).length }, 200);
     });
-    const http = createHttpApp(silentLogger, { bodyLimitOverrides: overrides });
+    const http = createHttpApp(silentLogger, { allowedOrigin: ORIGIN, bodyLimitOverrides: overrides });
     http.route('/', router);
     return { http, parsed: () => parsed };
   }
@@ -91,7 +93,7 @@ describe('request-body limit', () => {
 
   it('answers 413 too_large before the handler reads a body over 16 KiB', async () => {
     const { http, parsed } = limitedApp();
-    const headers = { 'content-type': 'application/json' };
+    const headers = JSON_POST;
     const ok = await http.request('/api/small', { method: 'POST', headers, body: json(DEFAULT_BODY_LIMIT_BYTES) });
     expect(ok.status).toBe(200);
     expect(parsed()).toBe(1);
@@ -122,7 +124,7 @@ describe('request-body limit', () => {
       { pathPrefix: '/api/big/upload', maxBytes: 32 * 1024 },
     ]);
     const send = (path: string, bytes: number) =>
-      http.request(path, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'a'.repeat(bytes) });
+      http.request(path, { method: 'POST', headers: JSON_POST, body: 'a'.repeat(bytes) });
     expect((await send('/api/big/upload', 32 * 1024)).status).toBe(200);
     expect((await send('/api/big/upload', 32 * 1024 + 1)).status).toBe(413);
     expect((await send('/api/small', 16 * 1024 + 1)).status).toBe(413);
@@ -132,14 +134,12 @@ describe('request-body limit', () => {
   });
 });
 
-describe('requireSameOrigin', () => {
-  const ORIGIN = 'https://toheplay.localhost:8443';
+describe('the CSRF and origin checks of createHttpApp', () => {
   function guarded() {
     const router = createRouter();
-    router.use('*', requireSameOrigin(ORIGIN));
     router.post('/change', (c) => c.json({ ok: true }, 200));
     router.get('/read', (c) => c.json({ ok: true }, 200));
-    const http = createHttpApp(silentLogger);
+    const http = createHttpApp(silentLogger, { allowedOrigin: ORIGIN });
     http.route('/', router);
     return http;
   }
@@ -170,9 +170,47 @@ describe('requireSameOrigin', () => {
     expect(await post(headers)).toEqual({ status: 403, body: { error: 'forbidden' } });
   });
 
+  it('guards a router mounted later that sets up no check of its own, for every state-changing method', async () => {
+    const http = createHttpApp(silentLogger, { allowedOrigin: ORIGIN });
+    const later = createRouter();
+    let ran = 0;
+    later.on(['POST', 'PUT', 'PATCH', 'DELETE'], '/later', (c) => {
+      ran += 1;
+      return c.json({ ok: true }, 200);
+    });
+    http.route('/', later);
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      const bare = await http.request('/api/later', { method, headers: { 'content-type': 'application/json' } });
+      expect(bare.status, method).toBe(403);
+      expect(await bare.json()).toEqual({ error: 'forbidden' });
+    }
+    expect(ran).toBe(0);
+    expect((await http.request('/api/later', { method: 'POST', headers: JSON_POST, body: '{}' })).status).toBe(200);
+  });
+
   it('ignores the Host header', async () => {
     const headers = { 'content-type': 'application/json', origin: 'https://evil.example', host: 'evil.example' };
     expect((await post(headers)).status).toBe(403);
+  });
+});
+
+describe('Cache-Control', () => {
+  it('is no-store on every /api answer: success, error, refusal and not found', async () => {
+    const router = createRouter();
+    router.get('/ok', (c) => c.json({ ok: true }, 200));
+    router.get('/boom', () => {
+      throw new Error('boom');
+    });
+    const http = createHttpApp(silentLogger, { allowedOrigin: ORIGIN });
+    http.route('/', router);
+    const answers = [
+      await http.request('/api/ok'),
+      await http.request('/api/boom'),
+      await http.request('/api/ok', { method: 'POST' }),
+      await http.request('/api/nowhere'),
+    ];
+    expect(answers.map((r) => r.status)).toEqual([200, 500, 403, 404]);
+    for (const answer of answers) expect(answer.headers.get('cache-control')).toBe('no-store');
   });
 });
 
@@ -183,7 +221,7 @@ describe('setHostCookie', () => {
       setHostCookie(c, 'tohe_test', 'v', 60);
       return c.json({ value: readHostCookie(c, 'tohe_test') ?? null }, 200);
     });
-    const http = createHttpApp(silentLogger);
+    const http = createHttpApp(silentLogger, { allowedOrigin: ORIGIN });
     http.route('/', router);
     const response = await http.request('/api/cookie', {
       headers: { cookie: '__Host-tohe_test=old; tohe_test=plain' },

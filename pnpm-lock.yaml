@@ -192,6 +192,9 @@ catalogs:
     '@hono/zod-openapi':
       specifier: 1.6.4
       version: 1.6.4
+    '@opentelemetry/api':
+      specifier: 1.10.0
+      version: 1.10.0
     '@testcontainers/postgresql':
       specifier: 12.2.2
       version: 12.2.2
@@ -254,6 +257,9 @@ importers:
       '@hono/zod-openapi':
         specifier: 'catalog:'
         version: 1.6.4(hono@4.13.23)(zod@4.6.7)
+      '@opentelemetry/api':
+        specifier: 'catalog:'
+        version: 1.10.0
       hono:
         specifier: 'catalog:'
         version: 4.13.23

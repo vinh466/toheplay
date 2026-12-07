@@ -421,7 +421,9 @@ Written to the outbox in the same transaction as the change (ADR-0002, rule 1) [
 
 M0 has no `sessions` and no `accounts`, so T-06 checks only devices, profiles, `retired_ids` and events; its session
 part is added by the packet that creates `sessions`. Events are written to `identity.outbox` in the transaction of the
-change and delivered by the platform's dispatcher (K8, I2); K3 did not provide an outbox, K8 did.
+change and delivered by the platform's dispatcher (K8, I2); K3 did not provide an outbox, K8 did. An event is stored
+once per subscriber registered when it is emitted, so an event with no subscriber writes nothing
+([overview, Events and jobs](overview.md#events-and-jobs)).
 
 ## 4. Flows
 
@@ -787,6 +789,10 @@ ASVS V3.5.1–V3.5.3 [V]. M0 applies all of them to its routes:
      (ADR-0005), never derived from the request's `Host` header, which a proxy or ingress may rewrite.
 4. `SameSite=Lax` is the third layer.
 
+Bookkeeping is not a state change in this sense [new]: any authenticated request, a `GET` included, may update
+`last_seen_at` or `last_used_at` (at most once per 24 h) and renew the device cookie's Max-Age (§3.1, §3.3, §5.2). It
+changes nothing a player can see.
+
 ### 5.4 Rotation, idle and absolute expiry
 
 - **Rotation** (same `sessions.id`, new token): at sign-in, at TOTP verification, at step-up, on password change, email
@@ -829,6 +835,7 @@ Implemented with `rate-limiter-flexible`'s Postgres store on the API's pool (ADR
 | Per IP, PIN or parent gate [v1 L388] | `ip_pin:<ip>` | 10 / 60 s | — | `429` |
 | Profile renames: 5 per 24 h, moderators unlimited [v1 L391] | `rename:<profile id>` | 5 / 86400 s | — | `429` |
 | Device creation **[M0]** | `ip_device:<ip>` | 30 / 3600 s [A] (Q-021) | — | `429`; the Play app keeps playing locally and retries with back-off (§4.1 step 6) |
+| Device-profile churn **[M0]** [new] | `profile_churn:<device id>` | 30 / 86400 s [A]; one point per create that adds a row and per delete that removes one, none for a replay | — | `429 {error: "try_later", retryAfter}`; a store failure answers `503` as below |
 | TOTP, per pending session [new] | pending session counter | 5 wrong | Session deleted | `401` |
 | TOTP, per account [new] | `totp_fail:<account id>` | 5 consecutive wrong, reset by a right code | 15 min per 5; disabled at 20 (§4.9) | `429`; audited with `alert: true`; notice to the email |
 | Proof of work before a code [v1 L332, L389] | — | — | — | Q-013 |

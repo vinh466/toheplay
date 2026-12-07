@@ -182,12 +182,14 @@ Read from the environment at start. `pnpm dev` and `pnpm db:migrate` load the ro
 | `TOHE_API_HOST` | `127.0.0.1` | Address the server listens on |
 | `TOHE_API_PORT` | `7100` | Port; Caddy proxies `/api/*` and `/ws*` to it |
 | `LOG_LEVEL` | `info` | pino level: `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
-| `TOHE_PLAYERS_ORIGIN` | `https://toheplay.localhost:8443` | The exact `Origin` a state-changing request on the players' host must carry ([identity §5.3](../architecture/identity.md#53-csrf-and-origin-checks-new-m0)): `https://`, host and port, no path. Keep its port in step with `TOHE_HTTPS_PORT` |
-| `TOHE_TRUSTED_PROXY_HOPS` | `1` | How many proxies in front of the API append to `X-Forwarded-For` (N in [identity §6](../architecture/identity.md#6-rate-limits-and-lockouts)); dev has one, Caddy. A wrong N trusts a forged address or keys every client by the proxy's |
+| `TOHE_PLAYERS_ORIGIN` | none, required by the API | The exact `Origin` a state-changing request on the players' host must carry ([identity §5.3](../architecture/identity.md#53-csrf-and-origin-checks-new-m0)): `https://`, host and port, no path. Keep its port in step with `TOHE_HTTPS_PORT` |
+| `TOHE_TRUSTED_PROXY_HOPS` | none, required by the API | How many proxies in front of the API append to `X-Forwarded-For` (N in [identity §6](../architecture/identity.md#6-rate-limits-and-lockouts)); dev has one, Caddy. A wrong N trusts a forged address or keys every client by the proxy's |
 
 Without `DATABASE_URL` the API and the migrations refuse to start and name the variable; a bad value of any variable
-is refused the same way. Copy `.env.example` to `.env` once. K9 turns `TOHE_PLAYERS_ORIGIN` and
-`TOHE_TRUSTED_PROXY_HOPS` into chart values.
+is refused the same way. The API also refuses to start without `TOHE_PLAYERS_ORIGIN` and `TOHE_TRUSTED_PROXY_HOPS`,
+which have no default because a wrong value is a security fault; the migrations do not need them. `.env.example` has
+the dev values (`https://toheplay.localhost:8443` and `1`, for Caddy): copy it to `.env` once. K9 turns both into
+chart values.
 
 ### Run it
 
@@ -215,7 +217,9 @@ curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/api/health/rea
 | `GET /api/health/ready` | `200 {"status":"ok"}` when the database answers `select 1` within 2 s, otherwise `503 {"status":"unavailable"}` |
 
 Every error is JSON, `{"error":"<code>"}`: `404 not_found` for an unknown path, `400 invalid_request` for a request
-that fails a route's schema, `500 internal` with no detail.
+that fails a route's schema, `403 forbidden` for a state-changing request without JSON or the configured `Origin`
+(identity §5.3, on every route), `413 too_large` for a body over 16 KiB, `500 internal` with no detail. Every answer
+carries `Cache-Control: no-store`.
 
 ### OpenAPI document
 

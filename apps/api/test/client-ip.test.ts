@@ -36,6 +36,11 @@ describe('client-ip', () => {
 
     // Normalised forms: IPv4-mapped IPv6 is IPv4; brackets and zones dropped; IPv6 spelled one way.
     expect(clientIp({ forwardedFor: undefined, socketAddress: '::ffff:192.0.2.1', trustedHops: 0 })).toBe('192.0.2.1');
+    expect(clientIp({ forwardedFor: '::ffff:102:304', socketAddress: undefined, trustedHops: 1 })).toBe('1.2.3.4');
+    expect(clientIp({ forwardedFor: '::FFFF:c000:0201', socketAddress: undefined, trustedHops: 1 })).toBe('192.0.2.1');
+    expect(ipKey(clientIp({ forwardedFor: '::ffff:102:304', socketAddress: undefined, trustedHops: 1 }))).toBe(
+      '1.2.3.4',
+    );
     expect(clientIp({ forwardedFor: '[2001:db8::1]', socketAddress: undefined, trustedHops: 1 })).toBe(
       '2001:db8:0:0:0:0:0:1',
     );

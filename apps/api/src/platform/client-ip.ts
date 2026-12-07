@@ -61,11 +61,14 @@ function normaliseAddress(raw: string): string | undefined {
   if (zone !== -1) value = value.slice(0, zone);
   if (isIPv4(value)) return value;
   if (!isIPv6(value)) return undefined;
-  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(value);
-  if (mapped?.[1] !== undefined && isIPv4(mapped[1])) return mapped[1];
-  return expandIPv6(value)
-    .map((group) => group.replace(/^0+(?=.)/, ''))
-    .join(':');
+  const groups = expandIPv6(value);
+  // An IPv4-mapped address (::ffff:a.b.c.d, also written in hex, ::ffff:0102:0304) is that IPv4 address.
+  if (groups.slice(0, 5).every((group) => group === '0000') && groups[5] === 'ffff') {
+    const high = Number.parseInt(groups[6] ?? '0', 16);
+    const low = Number.parseInt(groups[7] ?? '0', 16);
+    return [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.');
+  }
+  return groups.map((group) => group.replace(/^0+(?=.)/, '')).join(':');
 }
 
 // Eight lower-case groups of four hex digits. Input must already pass isIPv6.
