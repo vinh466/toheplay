@@ -1,0 +1,43 @@
+# Local dev dependencies (ADR-0005). Run through `pnpm stack:*` (scripts/stack.ts), which loads the root .env.
+# Every port binds to 127.0.0.1; the defaults avoid the ports taken on the owner's machine (80, 443, 5432).
+name: toheplay
+
+services:
+  postgres:
+    # Newest stable major, pinned to the minor. Which major prod runs is Q-022 (docs/questions.md).
+    image: postgres:19.0-alpine
+    environment:
+      POSTGRES_USER: toheplay
+      POSTGRES_PASSWORD: toheplay
+      POSTGRES_DB: toheplay
+    ports:
+      - "127.0.0.1:${TOHE_PG_PORT:-55432}:5432"
+    volumes:
+      # PostgreSQL 18+ images keep PGDATA in a major-specific directory below /var/lib/postgresql.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U toheplay -d toheplay"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    # Host networking, so Caddy reaches the dev servers on the host's 127.0.0.1. The Caddyfile binds it to
+    # 127.0.0.1 only and keeps it off ports 80, 443 and 2019.
+    network_mode: host
+    environment:
+      TOHE_HTTPS_PORT: ${TOHE_HTTPS_PORT:-8443}
+      TOHE_API_PORT: ${TOHE_API_PORT:-7100}
+      TOHE_SITE_PORT: ${TOHE_SITE_PORT:-7200}
+      TOHE_PLAY_PORT: ${TOHE_PLAY_PORT:-7300}
+      TOHE_GAMES_PORT: ${TOHE_GAMES_PORT:-7400}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:
