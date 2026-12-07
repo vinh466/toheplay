@@ -1,0 +1,33 @@
+---
+// `/`: the list of games (packet K6, S1).
+import Page from '../layouts/Page.astro';
+import { absoluteUrl, SITE_NAME } from '../lib/head.ts';
+import { siteGames } from '../lib/site-games.ts';
+
+const games = siteGames();
+const description =
+  'Tò He: những trò chơi nhỏ, chơi ngay trên trình duyệt điện thoại. Không quảng cáo, không theo dõi.';
+const jsonLd = {
+  '@type': 'WebSite',
+  name: SITE_NAME,
+  description,
+  url: absoluteUrl('/', Astro.site),
+  inLanguage: 'vi',
+};
+---
+
+<Page title={SITE_NAME} description={description} path="/" jsonLd={jsonLd}>
+  <main>
+    <h1>{SITE_NAME}</h1>
+    <p>Những trò chơi nhỏ, chơi ngay trên trình duyệt.</p>
+    <ul>
+      {
+        games.map(({ entry, manifest }) => (
+          <li>
+            <a href={`/games/${entry.id}/`}>{manifest.title.vi}</a>: {entry.hook}
+          </li>
+        ))
+      }
+    </ul>
+  </main>
+</Page>

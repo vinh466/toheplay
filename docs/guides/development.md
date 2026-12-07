@@ -231,6 +231,48 @@ with the image `deploy/compose/compose.yaml` pins, and never uses the dev stack'
 with a message that says so. Testcontainers finds Docker through `DOCKER_HOST` or the default socket; Turborepo passes
 `DOCKER_*` and `TESTCONTAINERS_*` through to the tests.
 
+## Site
+
+`apps/site` (`@toheplay/site`) is the Discover zone at `/` on the players' host: a static Astro build
+([ADR-0006](../decisions/0006-stack-baseline.md)) with no client-side JavaScript. Its pages and checks were set in
+[packet K6](../plans/m0-walking-skeleton/packets/k6-site-app.md).
+
+### Run it
+
+```sh
+pnpm stack:up
+pnpm --filter @toheplay/site dev    # astro dev on 127.0.0.1:7200, polling, behind https://toheplay.localhost:8443/
+curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/games/hello/
+```
+
+| Variable | Default | What |
+| --- | --- | --- |
+| `SITE_URL` | `https://toheplay.localhost:8443` | Astro's `site`: the base of the canonical and Open Graph URLs |
+| `TOHE_SITE_PORT` | `7200` | Port of the dev server; Caddy proxies everything that is not `/api`, `/ws` or `/play` to it |
+
+Astro's telemetry is off in every script (`ASTRO_TELEMETRY_DISABLED=1`). Started from a shell that is not a terminal
+(an agent, a script), `astro dev` 7 detaches and prints its pid; stop it with
+`pnpm --filter @toheplay/site exec astro dev stop`.
+
+### Games and their pages
+
+A game gets a page at `/games/<id>/` from a content entry, `apps/site/src/content/games/<id>.ts` (the hook and up to
+three lines of how to play), listed in `src/content/games/index.ts`. The title comes from the game's manifest,
+`games/<id>/game.json`. The build validates the manifest against the Game Contract (`@toheplay/contract`) and fails
+when it is missing, invalid, or has an id other than its entry's.
+
+### Build
+
+`pnpm --filter @toheplay/site build` runs, in order:
+
+1. `astro build` to `apps/site/dist/`.
+2. `scripts/check-pages.ts`: fails the build unless every page has a non-empty `<title>`, one meta description, one
+   absolute canonical link, `og:title`, `og:description` and an absolute `og:url`, exactly one `<h1>`, and JSON-LD
+   that parses, with `"@context": "https://schema.org"` and an `@type`.
+3. `scripts/measure-js.ts`: writes the JavaScript each page ships (inline scripts, script files and their static
+   imports; raw and gzip bytes) to `apps/site/dist/budget.json`, and prints it. It measures only; there is no limit
+   yet.
+
 ## Watchers
 
 Watchers poll: the development host runs out of inotify watches. Start every dev server or file watcher with:
