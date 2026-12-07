@@ -104,3 +104,20 @@ Append-only. Newest last.
   the critical path first: K8 (next), K11, then K6 and K10 while the K5 packet is read, then K5, then K9.
 - **2026-12-07.** Same message: the owner accepted packet K6 (S1–S5) as written (PR #7). It waits its turn in the
   lockfile queue, after K8 and K11.
+- **2026-12-07.** K6 built by `builder` at effort medium in 1 round, from `main`. The builder ran `pnpm verify`,
+  showed both build checks failing on purpose (a page without a description fails `check-pages`; a manifest id that
+  differs from its content entry fails the build) and, through Caddy, `GET /games/hello/` `200` with the `<h1>`;
+  then `stack:reset`. The master re-ran `pnpm install --frozen-lockfile` and `pnpm verify` (18 tasks, site 29 tests;
+  `check-pages` 2 pages pass; both pages ship 0 bytes of JavaScript). Versions (npm, 2026-12-07): astro 7.4.14,
+  published 2026-12-01; the lockfile gains 160 packages, all under astro (among them `sharp` with prebuilt
+  binaries), and passes the supply-chain policy. Choices inside S1–S5:
+  - `apps/site/turbo.json` makes `games/*/game.json` an input of the site's build and tests, so a cached build
+    cannot skip the id check.
+  - `apps/site/biome.json` turns off `noUnusedVariables` and `noUnusedImports` for `.astro` files only: Biome lints
+    an `.astro` file's frontmatter without its template, so every import the template uses looked unused. Both
+    rules still apply to `.ts` files.
+  - `ASTRO_TELEMETRY_DISABLED=1` in `dev` and `build`. The content checks also refuse a duplicate entry, an empty
+    hook and how-to-play lines outside 1–3. The hello page copy is a placeholder `[A]`.
+  - `astro check` is not used, so `.astro` files are not type-checked; it would need `@astrojs/check`, a new
+    dependency. Deferred `[A]`: pages hold no logic, which lives in type-checked `.ts` files.
+  - The "Chơi ngay" link is `/play/hello`; K5 serves that path.

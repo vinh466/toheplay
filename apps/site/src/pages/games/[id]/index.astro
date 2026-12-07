@@ -1,0 +1,42 @@
+---
+// `/games/<id>/`: one page per game, from its content entry and its manifest (packet K6, S1 and S3).
+import type { GetStaticPaths } from 'astro';
+import Page from '../../../layouts/Page.astro';
+import type { SiteGame } from '../../../lib/games.ts';
+import { absoluteUrl } from '../../../lib/head.ts';
+import { siteGames } from '../../../lib/site-games.ts';
+
+export const getStaticPaths = (() =>
+  siteGames().map((game) => ({ params: { id: game.entry.id }, props: { game } }))) satisfies GetStaticPaths;
+
+interface Props {
+  game: SiteGame;
+}
+
+const { entry, manifest } = Astro.props.game;
+const title = manifest.title.vi;
+const path = `/games/${entry.id}/`;
+const jsonLd = {
+  '@type': 'VideoGame',
+  name: title,
+  description: entry.hook,
+  url: absoluteUrl(path, Astro.site),
+  inLanguage: 'vi',
+  gamePlatform: 'Web browser',
+  applicationCategory: 'Game',
+  isAccessibleForFree: true,
+};
+---
+
+<Page title={title} description={entry.hook} path={path} jsonLd={jsonLd}>
+  <main>
+    <p><a href="/">Tò He</a></p>
+    <h1>{title}</h1>
+    <p>{entry.hook}</p>
+    <p><a href={`/play/${entry.id}`}>Chơi ngay</a></p>
+    <h2>Cách chơi</h2>
+    <ol>
+      {entry.howToPlay.map((line) => <li>{line}</li>)}
+    </ol>
+  </main>
+</Page>
