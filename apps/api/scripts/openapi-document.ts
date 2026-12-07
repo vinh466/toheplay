@@ -1,0 +1,28 @@
+// The API's OpenAPI document, built from the routes without a database. Written to openapi.json by
+// scripts/openapi.ts; test/openapi-file.test.ts fails when the checked-in file is out of date.
+import { DummyDriver, Kysely, PostgresAdapter, PostgresIntrospector, PostgresQueryCompiler } from 'kysely';
+import { pino } from 'pino';
+import { buildApp } from '../src/app.ts';
+import type { Database } from '../src/platform/db.ts';
+
+export const openApiFile = new URL('../openapi.json', import.meta.url);
+
+// Compiles queries but never connects: building the routes needs a Kysely, describing them needs no database.
+function offlineDb(): Database {
+  return new Kysely({
+    dialect: {
+      createAdapter: () => new PostgresAdapter(),
+      createDriver: () => new DummyDriver(),
+      createIntrospector: (db) => new PostgresIntrospector(db),
+      createQueryCompiler: () => new PostgresQueryCompiler(),
+    },
+  });
+}
+
+export function expectedOpenApiDocument(): unknown {
+  const app = buildApp({ db: offlineDb(), logger: pino({ level: 'silent' }) });
+  return app.getOpenAPI31Document({
+    openapi: '3.1.0',
+    info: { title: 'Tò He API', version: '0.0.0' },
+  });
+}

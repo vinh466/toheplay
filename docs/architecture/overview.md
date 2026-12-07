@@ -67,6 +67,25 @@ events, and a dependency check in CI enforces this (ADR-0002).
 | `notify` | Email outbox |
 | `audit` | Append-only audit log |
 
+## Data and migrations
+
+[ADR-0003](../decisions/0003-data-access-kysely.md) left migrations and database types to the walking skeleton (its
+"Not decided here"). The skeleton's API packet settled them, accepted by the owner on 2026-12-07
+([K3](../plans/m0-walking-skeleton/packets/k3-api-skeleton.md#decisions), A1–A3):
+
+- **Migrations (A1).** Kysely's `Migrator`, with migrations written in TypeScript. Each module migrates its own schema,
+  named after the module, and keeps its own history tables (`kysely_migration`, `kysely_migration_lock`) in that
+  schema. The runner, `apps/api/src/platform/migrations.ts`, runs the modules one after the other in a fixed order
+  (`apps/api/src/migrate.ts`) and stops at the first failure; a module's pending migrations run in one transaction.
+- **When they run (A2).** Only through the separate `migrate` entry point: the migration Job before the API rolls out
+  in prod ([ADR-0005](../decisions/0005-environments-and-delivery.md)), `pnpm db:migrate` in dev. The API never
+  migrates on start.
+- **Database types (A3).** Written by hand, in each module's `db.ts`, next to its migrations. `kysely-codegen` would
+  be a dependency outside [ADR-0006](../decisions/0006-stack-baseline.md); revisit when the tables grow.
+
+The API holds one Kysely on one `pg` pool. It knows no tables; a module binds it to its schema and its types. The
+layout of a module is in [apps/api/src/modules/README.md](../../apps/api/src/modules/README.md).
+
 ## Environments
 
 The decision is ADR-0005.
