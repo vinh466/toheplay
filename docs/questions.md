@@ -10,44 +10,120 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 
 ### Q-001: Who is the primary player?
 
-- **Status:** open
+- **Status:** resolved (2026-12-07). Option 2: 16+ players first, family as a later layer.
 - The product targets players aged 16+ (v1-ADR-0057), but most v1 games declare ages 3+ and several design rules
   target young children. Who is the primary player of the platform, and of each game?
+- **Options** (added 2026-12-07 by a `builder` for P1):
+  1. **16+ only.** No child layer at all. The smallest product; drops v1's child rules and the `/family` page for
+     good.
+  2. **16+ first, family as a later layer** (v1-ADR-0057, v1 PRD §3). Child profiles wait for Q-011; each game keeps
+     its own age. Matches the identity spec's default (§12: no child profiles).
+  3. **Families with young children first.** Child safety (v1 PRD §6.3) becomes MVP, and the voice and look change.
+     Reverses v1's lesson that a family-first front read as for children (v1 PRD §21.1–2).
+- **Proposal:** option 2. v1 moved from family-first to a 16+ shelf after the owner found prod "khá là AI" (v1 PRD
+  §21.1), and a separate family app was rejected (§21.2). Option 2 keeps that and costs nothing at MVP, which has no
+  accounts `[A]`.
+- **Resolution:** the owner accepted the proposal (option 2), 2026-12-07: "ok hết, merge và làm đi". See
+  [the P1 log](plans/p1-product-reframe/log.md).
 
 ### Q-002: Are daily streaks allowed?
 
-- **Status:** open
+- **Status:** resolved (2026-12-07). Option 2: count days, never consecutive days; a missed day never removes anything.
 - v1's Ghép Khối daily has a consecutive-day streak; Lấp Ô and Chạm Ghép say a missed day never takes anything away.
   The principle is "no streaks that punish". Which rule is the platform's?
+- **Options** (added 2026-12-07 by a `builder` for P1):
+  1. **No streaks.** No daily counters at all. Simplest; Ghép Khối loses "Ca hôm nay"'s streak and Lấp Ô its streak
+     board (v1 PRD §18).
+  2. **Count days, never consecutive days.** A daily may count days played, stamps or badges, and a missed day never
+     removes anything (Lấp Ô's stamps, Chạm Ghép's monthly badge, v1 PRD §18). Ghép Khối's streak becomes a count.
+  3. **Consecutive streaks shown, with nothing tied to them.** Keeps Ghép Khối as is; a reset still reads as a loss
+     `[A]`.
+  4. **Each game chooses.** No platform rule; the conflict v1 had (ADR-0001, failure 3) stays possible.
+- **Proposal:** option 2. It is the only one that keeps v1's daily modes and the principle "no streaks that punish"
+  (v1 PRD §2) at once, and two of the three v1 dailies already follow it.
+- **Resolution:** the owner accepted the proposal (option 2), 2026-12-07: "ok hết, merge và làm đi". See
+  [the P1 log](plans/p1-product-reframe/log.md).
 
 ### Q-003: Is there a UAT stage?
 
 - **Status:** open
 - The v1 spec says UAT holds real family data and gates every prod release. The owner set UAT aside on 2026-10-24 to
   test on prod while pre-launch, and the spec never recorded it. Does the rebuild keep a UAT stage?
+- **Options** (added 2026-12-07 by a `builder` for P1):
+  1. **No UAT before launch.** Dev, CI and prod (ADR-0005); pre-launch testing on prod, as the owner did in v1. A
+     prod-like check runs on a throwaway k3d or kind cluster (ADR-0005). Revisit at the public launch.
+  2. **A UAT stage on the infra team's k3s.** Prod runs only what ran on UAT (v1-ADR-0041). A second namespace,
+     database and hosts for the infra team to run, and one more release step.
+  3. **Short-lived preview stacks per PR.** Highest infra cost; nothing in v1 or the rebuild asks for it.
+- **Proposal:** option 1, with "public launch" written down as the trigger to reopen it `[A]`. It matches what the
+  owner did on 2026-10-24 (v1 PRD §22.3), and before launch prod holds no real players' data `[A]`. The chart already
+  makes a second stage cheap to add later (ADR-0005).
 
 ### Q-004: Communities and invite codes
 
 - **Status:** open
 - Communities and invite codes exist in v1 (v1-ADR-0028), but joining one from an entry was never built. Keep,
   simplify or drop?
+- **Options** (added 2026-12-07 by a `builder` for P1):
+  1. **Drop both.** Boards are the account's own and the whole server's; registration is open (identity spec §12
+     default for Q-012). Least to build and moderate.
+  2. **Keep invite codes only, as a registration gate.** No community boards. Useful only if the owner wants a closed
+     launch (Q-012).
+  3. **Keep v1's communities and build joining from an entry.** A third board, a new entry kind and console pages
+     (v1 PRD §7, §9, §13).
+- **Proposal:** option 1 for now, reopened if a closed launch is wanted `[A]`. Invites were removed and brought back
+  once already in v1 (v1 PRD §21.3), and no rebuild source asks for community boards.
 
 ### Q-005: Status page and email subdomain
 
 - **Status:** open
 - v1 docs list the steps for `status.` and `notify.` but do not confirm they were live. Are they in the rebuild, and
   when?
+- **Options** (added 2026-12-07 by a `builder` for P1):
+  1. **Each with the area that needs it.** `notify.` with the first email packet (accounts, NEXT); a status page at
+     the public launch. DNS for both is the infra team's (ADR-0005), so each is a request to them.
+  2. **Both before the MVP.** Nothing at MVP sends email (no accounts), so `notify.` would sit unused.
+  3. **Neither.** Rely on the infra team's monitoring (ADR-0005); players see no status when Tò He is down, and email
+     shares the main domain's reputation.
+- **Proposal:** option 1. It follows the order of the areas (v1 PRD §15 ties `notify.` to email) and adds no work to
+  the MVP `[A]`.
 
 ### Q-006: What is the MVP?
 
-- **Status:** open
+- **Status:** resolved (2026-12-07). Option 1: cut 1 is the MVP; cut 2 (accounts and sync across devices) is the
+  first NEXT milestone.
 - Which areas form the first release? A possible cut `[A]` from the extraction: (1) shelf and play, device profiles,
   offline saves, public pages, Game Contract; (2) accounts and sync; (3) rooms and boards; (4) Studio and console.
+- **Options** (added 2026-12-07 by a `builder` for P1):
+  1. **Cut 1 only:** shelf and play, device profiles, offline saves, public pages, the Game Contract, plus the games of
+     Q-007 and error telemetry. Progress stays on one device (v1 PRD §5.6); no public names, boards or tables, so no
+     console is needed.
+  2. **Cuts 1 and 2:** adds email-code accounts and sync across devices, so the player's loop step 3 (keep progress
+     in an account, v1 PRD §1) works at launch. Adds email (`notify.`, Q-005) and the identity work after K8.
+  3. **Cuts 1 to 3:** close to v1 without the Studio. Adds rooms, boards, ranked replay and a minimal console for
+     moderation (ADR-0005: prod is never patched by hand).
+- **Proposal:** option 1, with cut 2 as the first NEXT milestone. M0 already builds every boundary it needs
+  (M0 plan, ADR-0002 growth path), and ADR-0004 orders identity "smallest first". Each later cut adds modules without
+  changing the shape (ADR-0002). See the P1 triage proposals in [the P1 plan](plans/p1-product-reframe/plan.md).
+- **Resolution:** the owner accepted the proposal (option 1), 2026-12-07: "ok hết, merge và làm đi". See
+  [the P1 log](plans/p1-product-reframe/log.md).
 
 ### Q-007: Which games come back?
 
-- **Status:** open
+- **Status:** resolved (2026-12-07). Option 2: Ghép Khối, Chạm Ghép and Lấp Ô, plus `hello` as the technical
+  reference; Tiến Lên next, with rooms.
 - All seven v1 games, or a subset? Ghép Khối was the reference real game and Chạm Chấm the minimal one.
+- **Options** (added 2026-12-07 by a `builder` for P1):
+  1. **All seven.** Tiến Lên needs rooms (online), Vườn Rau the Studio's pack, and Vân Du Ký is the largest game
+     (v1 PRD §18), so the MVP grows to Q-006 option 3 or more.
+  2. **The solo DOM games:** Ghép Khối, Chạm Ghép and Lấp Ô, plus `hello` as the technical reference. None needs
+     accounts or rooms; board-style games on DOM stay small (v1 PRD §19, §21.7). Tiến Lên next, with rooms.
+  3. **Ghép Khối and `hello` only.** Proves the contract on one real game; a shelf of one or two games looks empty
+     (v1 PRD §21.2).
+- **Proposal:** option 2 `[A]`. Three solo games fill the shelf at MVP without pulling accounts, rooms or the Studio
+  forward. Not verified: the cost of porting each v1 game to the new contract, since no v1 game code was read.
+- **Resolution:** the owner accepted the proposal (option 2), 2026-12-07: "ok hết, merge và làm đi". See
+  [the P1 log](plans/p1-product-reframe/log.md).
 
 ### Q-008: Where things stood in v1
 
@@ -55,6 +131,13 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 - v1's "Where things stand" table in `surfaces.md` contradicts the rows above it and the surface-v2 log. The
   extraction treats ADRs and plan logs as more recent. Does anything in the rebuild depend on settling this, or can it
   be closed as historical?
+- **Options** (added 2026-12-07 by a `builder` for P1):
+  1. **Close as historical.** The rebuild specifies `/` from the P1 verdicts, not from v1's state (AGENTS.md: the v1
+     PRD is an input, not the spec).
+  2. **Settle it** by reading v1's surface-v2 log and ADRs. Costs a scout run; its answer would change no P1 verdict
+     `[A]`.
+- **Proposal:** option 1. No P1 proposal depends on what v1 had finished on `/`; the triage of v1 PRD §5.3 takes the
+  ADRs as the source, as the extraction did (v1 PRD §22.8).
 
 ### Q-009: Where does prod run?
 
@@ -72,6 +155,15 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 - The v1 PRD names "game creators, human or AI" (§10). If people outside the owner's control can ship a game, its
   pure rules module cannot run in the API process: `node:vm` is not a security boundary `[T]`, so it would need
   process-level isolation. Until this is answered, ADR-0002 allows first-party rules only.
+- **Options** (added 2026-12-07 by a `builder` for P1):
+  1. **First-party only, for good.** Written into `vision.md` as a non-goal. Games still come from the owner's own
+     agents (v1 PRD §1 item 4).
+  2. **First-party for now; reopen with an ADR before the first outside game.** Today's ADR-0002 rule. Outside games
+     would then need process-level isolation for rules, a review step and conformance as a gate.
+  3. **Open to outside creators soon.** Isolation, a review queue, licences and moderation for creators become work
+     before rooms and ranked runs can host their rules.
+- **Proposal:** option 2. It costs nothing now, leaves the door open, and no source asks for outside creators beyond
+  v1's wording "game creators, human or AI" (v1 PRD §10) `[A]`.
 
 Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 [identity spec](architecture/identity.md), whose §12 lists the default each one keeps until it is answered.
