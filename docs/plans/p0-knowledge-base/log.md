@@ -12,3 +12,5 @@ Append-only. Newest last.
   No GitHub remote yet.
 - **2026-12-07.** Owner: create the remote and merge P0 through a PR. Private repository `vinh466/toheplay` created
   (private by default `[A]`; can be made public later).
+- **2026-12-07.** Owner: make the repository public ("repo public nha"). Done after a scan found no emails, tokens or
+  keys in the tree.
