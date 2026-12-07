@@ -1,7 +1,7 @@
 ---
 id: ARCH-game-contract
 title: Game Contract, protocol 1
-status: proposed
+status: accepted
 date: 2026-12-07
 sources:
   - docs/plans/m0-walking-skeleton/packets/k4-game-contract.md
@@ -241,11 +241,10 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 - **The hub** accepts a message only when `event.source` is its own iframe's `contentWindow`; `event.origin` is
   `"null"` for a sandboxed game and proves nothing.
 - **The hub must bind a session to one game document**, because a game that navigates its frame (§6.1) would
-  otherwise reach the session that `init` opened. How is open in [Q-023](../../questions.md#q-023-how-the-hub-binds-a-game-session-to-one-document):
-  - (a) the hub transfers a `MessagePort` in `init`, and all later traffic goes over that port; a new document never
-    holds it. Recommended;
-  - (b) the hub ends the session on the iframe's second `load` event. This leaves a race: a message the new document
-    posts before `load` fires still passes.
+  otherwise reach the session that `init` opened. The hub transfers a `MessagePort` in `init`, and all later traffic
+  goes over that port; a new document never holds it (owner, 2026-12-07,
+  [Q-023](../../questions.md#q-023-how-the-hub-binds-a-game-session-to-one-document)). The SDK and the hub move to the
+  port in K5, inside protocol 1, before any game build ships; K10 checks the browser behaviour `[U]`.
 - **The hub posts to the game with target origin `"*"`.** An opaque origin cannot be named, as with `data:` URLs:
   "Because `data:` URLs have opaque origins, in order to send messages to a context with a `data:` URL, you must
   specify `"*"`" ([MDN, `postMessage`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage)). So the

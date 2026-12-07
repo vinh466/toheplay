@@ -200,7 +200,7 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-023: How the hub binds a game session to one document
 
-- **Status:** open
+- **Status:** resolved (2026-12-07). Option 1, a `MessagePort` transferred in `init`. See Game Contract §6.2.
 - **Raised:** 2026-12-07, `reviewer` of K4 (finding H2); Game Contract §6.2.
 - A sandboxed game frame can still navigate itself (HTML spec, sandboxed navigation browsing context flag). The new
   document keeps the opaque origin and the same `WindowProxy`, so it passes the hub's `event.source` check, and the
@@ -213,3 +213,6 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
      before `load` fires.
 - The default until answered: option 1, built when K5 (the hub) starts, before any game build ships. Changing the
   transport after a game ships would need a new protocol number.
+- **Resolution:** the owner accepted option 1 with the rest of the M0 packets, 2026-12-07: "ok hết, merge và làm đi".
+  The SDK and the hub move to the port in K5, inside protocol 1, before any game build ships; K10's probe records the
+  browser behaviour. Logged in [the M0 log](plans/m0-walking-skeleton/log.md).

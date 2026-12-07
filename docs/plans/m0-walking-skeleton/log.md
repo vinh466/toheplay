@@ -72,3 +72,8 @@ Append-only. Newest last.
   - The integration tests read the Postgres image tag from `deploy/compose/compose.yaml`: one source.
   - Migrations are a static record per module, run with a Kysely bound to the module's schema; raw `sql` names its
     schema itself (`apps/api/src/modules/README.md`).
+- **2026-12-07.** The owner accepted K4 and asked the master to merge: "ok hết, merge và làm đi". The Game Contract
+  is `accepted`, with the builder's choices inside G1–G7. Q-023 is resolved with option 1, a `MessagePort` in `init`;
+  the SDK and the hub move to it in K5, before any game build ships. K4 is done (PR #8).
+- **2026-12-07.** Same message: the owner accepted K3 with the deviations logged above. `main` was merged into the K3
+  branch (squash merges, so no rewrite of a pushed branch), and K3 is done (PR #10).
