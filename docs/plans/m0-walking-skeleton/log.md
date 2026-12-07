@@ -15,3 +15,5 @@ Append-only. Newest last.
   - One `!` became `?? ''` in `check-docs.ts`.
   - Biome's `preset: recommended`.
   Turborepo shares its cache across worktrees in the main checkout's `.turbo/`, which is now ignored.
+- **2026-12-07.** The owner approved K1 and K7 in chat ("3 và 4 tôi ok nha, merge đi ivaf tiếp tục"). K1 merged as
+  PR #3.
