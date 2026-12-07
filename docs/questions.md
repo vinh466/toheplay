@@ -197,3 +197,22 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
   (Testcontainers) should run the same major, so features and migrations behave the same.
 - Options: (1) the infra team's current major; (2) the newest stable major, pinned in `deploy/compose/compose.yaml`.
 - The default until answered: (2), and Testcontainers uses the same image tag.
+
+### Q-023: How the hub binds a game session to one document
+
+- **Status:** resolved (2026-12-07). Option 1, a `MessagePort` transferred in `init`. See Game Contract §6.2.
+- **Raised:** 2026-12-07, `reviewer` of K4 (finding H2); Game Contract §6.2.
+- A sandboxed game frame can still navigate itself (HTML spec, sandboxed navigation browsing context flag). The new
+  document keeps the opaque origin and the same `WindowProxy`, so it passes the hub's `event.source` check, and the
+  hub's posts to `"*"` reach it. A page the game links to could then post `save` and overwrite the player's save.
+- Options:
+  1. **A `MessagePort` transferred in `init`.** All traffic after `init` uses the port, which stays with the document
+     that received it. Recommended by the reviewer and the master. The SDK and the hub both change; the browser
+     behaviour is `[U]` until K10 checks it.
+  2. **End the session on the iframe's second `load` event.** Smaller change, but the new document's scripts can post
+     before `load` fires.
+- The default until answered: option 1, built when K5 (the hub) starts, before any game build ships. Changing the
+  transport after a game ships would need a new protocol number.
+- **Resolution:** the owner accepted option 1 with the rest of the M0 packets, 2026-12-07: "ok hết, merge và làm đi".
+  The SDK and the hub move to the port in K5, inside protocol 1, before any game build ships; K10's probe records the
+  browser behaviour. Logged in [the M0 log](plans/m0-walking-skeleton/log.md).

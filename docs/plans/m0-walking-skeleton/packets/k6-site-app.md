@@ -20,6 +20,9 @@ replaced spike S4, ADR-0006).
 
 ## Decisions
 
+Proposed by the master and accepted by the owner as written (2026-12-07, after reading PR #7: "ok hết, merge và
+làm đi").
+
 Proposed by the master (2026-12-07); the owner reads them with this packet.
 
 | # | Point | Decision | Why |
