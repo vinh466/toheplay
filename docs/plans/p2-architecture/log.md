@@ -20,3 +20,11 @@ Append-only. Newest last.
     the deprecation flags.
   - Recommendation: our own `identity` module on maintained primitives, with Better Auth as the fallback. Waiting for
     the owner's decision.
+- **2026-12-07.** Owner decisions:
+  - Identity: "chọn module tự viết với stack mà cộng đồng phổ biến" → ADR-0004. Libraries were picked by npm weekly
+    downloads, which the master checked: `otplib` over `otpauth`, `argon2` over `@node-rs/argon2`.
+  - Architecture: "kiến trúc ok nha, dùng nó để bắt đầu đi" → ADR-0002 accepted. ADR-0006 records the rest of the
+    stack table as approved `[A]`; `vite-plugin-pwa` (8.2M a week, v2.0 on 2026-10-03) replaces Serwist (46k).
+  - Hosting: "local ta sẽ có docker docker compose để start dev, còn prod sẽ là k3s, chúng ta chỉ cung cấp chart,
+    infra team sẽ phụ trách infra" → ADR-0005, Q-009 resolved.
+  - `docs/architecture/overview.md` written. P2 done; M0 (walking skeleton) starts.

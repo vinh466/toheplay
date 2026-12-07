@@ -24,34 +24,33 @@ architecture question on its path.
 
 ## ADR queue
 
-The proposals come from the research note. The owner decides each one; every ADR here is T3.
+Every ADR here is T3, and the owner decided each one.
 
-| # | Decision | Proposal | Needs first |
-| --- | --- | --- | --- |
-| ADR-0002 | Backbone shape | Modular monolith, static apps, games as sandboxed guests | owner review |
-| next | Monorepo and toolchain | pnpm 12 + catalogs, Turborepo, TypeScript 7, Biome 2, Vitest 5, Playwright | — |
-| next | Front-end frameworks | Astro (Discover) + Vite React 19 SPA (Play) | S4 |
-| next | API and contract | Hono + @hono/zod-openapi + Zod 4; OpenAPI checked in | — |
-| ADR-0003 | Data access | **Accepted:** PostgreSQL + Kysely (owner, 2026-12-07). Migrations, types and jobs (pg-boss proposed) settled in the skeleton packet | — |
-| next | Identity | Own `identity` module on maintained primitives (`openid-client`, `jose`, `otpauth`, `@node-rs/argon2`, `node:crypto`); Better Auth as fallback. See [auth research](../../research/2026-12-07-auth-options.md) | owner decision, then S2 |
-| next | Rooms and rules runtime | Own runtime on `ws`; pure rules in worker threads | S3 |
-| next | Offline and service worker | Dexie + own sync; Serwist | — |
-| next | Deploy | OCI images, Docker Compose + Caddy reference | Q-009 |
+| ADR | Decision | Outcome |
+| --- | --- | --- |
+| ADR-0002 | Backbone shape | Accepted: modular monolith, static apps, games as sandboxed guests |
+| ADR-0003 | Data access | Accepted: PostgreSQL + Kysely |
+| ADR-0004 | Identity | Accepted: our own module; `openid-client`, `jose`, `otplib`, `argon2`, `rate-limiter-flexible`, `node:crypto` |
+| ADR-0005 | Environments and delivery | Accepted: Docker Compose for dev; images + Helm chart for k3s, run by the infra team |
+| ADR-0006 | Stack baseline (toolchain, front-end, API, jobs, rooms, offline) | Accepted `[A]`: the stack table read as approved with the architecture; `vite-plugin-pwa` replaces Serwist |
 
 ## Spikes
 
-| Spike | Question | Time box | State |
-| --- | --- | --- | --- |
-| S1 | In-app browsers: service worker, IndexedDB, cross-host iframe | 1 day, real devices (owner's phones) | dropped by the owner (2026-12-07) |
-| S2 | Own identity module: device profile → email-code account keeping the id, session rotation and security stamp, enumeration-safe timing, GitHub via `openid-client` | 1 day | waits for the owner's decision on identity |
-| S3 | Deterministic rules in browser, Node worker and kit | 1 day | not started |
-| S4 | Astro + SPA vs React Router v8 on the Galaxy A55 | 0.5 day | not started |
+| Spike | Question | Outcome |
+| --- | --- | --- |
+| S1 | In-app browsers | Dropped by the owner (2026-12-07) |
+| S2 | Own identity module end to end | Moved into M0: device profiles first; the rest with the identity spec |
+| S3 | Deterministic rules in the browser, a Node worker and the kit | Moved into M0 (`packages/rules` packet) |
+| S4 | Astro + SPA against React Router framework mode | Became a budget check in M0 (ADR-0006) |
+
+Game Contract v2 also moves to M0: the skeleton defines the minimal protocol it needs (handshake, save, pause). The
+full contract follows P1.
 
 ## Done when
 
-- ADR-0002 and every ADR in the queue is accepted or rejected.
-- `docs/architecture/overview.md` describes the accepted shape.
-- The walking skeleton has a packet.
+- ADR-0002 and every ADR in the queue is accepted or rejected. Done.
+- `docs/architecture/overview.md` describes the accepted shape. Done.
+- The walking skeleton has a plan with packets. Done: [m0-walking-skeleton](../m0-walking-skeleton/plan.md).
 
 ## Log
 

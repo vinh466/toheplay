@@ -58,7 +58,8 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 
 ### Q-009: Where does prod run?
 
-- **Status:** open
+- **Status:** resolved (2026-12-07). Prod runs on k3s, operated by the infra team. This repo delivers images and a
+  Helm chart, and local dev uses Docker Compose. See ADR-0005.
 - **Raised:** 2026-12-07, master, while drafting ADR-0002.
 - The reference deploy can be Docker Compose with Caddy, or the k3s this machine already runs (v1 used
   Kubernetes/Helm with Caddy). Which host runs prod, and is it shared with other projects? This decides the deploy

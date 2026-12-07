@@ -1,0 +1,62 @@
+# M0 — Walking skeleton
+
+## Goal
+
+The thinnest working slice that crosses every boundary of ADR-0002:
+
+1. A Discover page for one game.
+2. `/play` loads that game from `games.` in a sandboxed iframe.
+3. The game completes the handshake and calls `save()` while offline.
+4. The save reaches the API and PostgreSQL as a device profile once the network is back.
+
+It ships with CI, a minimal conformance check, a local dev stack, images and a Helm chart.
+After M0 every later area is "add a module or a package", never "change the shape".
+
+## Scope
+
+- **In:**
+  - the monorepo and toolchain (ADR-0006);
+  - Docker Compose for dev (ADR-0005);
+  - the API skeleton with Kysely and migrations;
+  - a minimal Game Contract (handshake, save, pause);
+  - the SDK, the pure rules package and one minimal game;
+  - the Play app with offline saves and sync;
+  - the Site app with one page;
+  - the identity spec, and device profiles only;
+  - Dockerfiles and the chart.
+- **Out:**
+  - accounts, OAuth, TOTP;
+  - rooms, boards, ranked runs;
+  - Studio, console;
+  - i18n beyond the placeholder, design tokens;
+  - everything P1 has not decided.
+
+## Packets
+
+Packets that change the lockfile run one at a time, in this order. Docs-only packets may run alongside.
+
+| Packet | Goal | Main paths | Tier | Depends on | State |
+| --- | --- | --- | --- | --- | --- |
+| [K1](packets/k1-foundation.md) | Monorepo, toolchain, `pnpm verify`, CI | root config, `packages/contract` (stub), `.github/workflows/` | T2 | — | active |
+| [K7](packets/k7-identity-spec.md) | Identity spec: model, flows, threat model, ASVS checklist, test plan | `docs/architecture/identity.md` | T3 (owner reads) | — | active |
+| K2 | Local dev stack: Compose with Postgres (project `toheplay`, not port 5432), `.env.example`, dev guide | `deploy/compose/`, root scripts | T1 | K1 | not started |
+| K3 | API skeleton: Hono + zod-openapi, health, Kysely, migrations, module layout, boundary check, OpenAPI checked in, Testcontainers test | `apps/api/`, `scripts/` | T2 | K1, K2 | not started |
+| K4 | Game Contract (minimal), `game-sdk`, `rules` (seeded RNG; same rules run in a Node worker), `games/hello` | `packages/contract`, `packages/game-sdk`, `packages/rules`, `games/hello`, `docs/architecture/contracts/` | T3 (contract) | K1 | not started |
+| K8 | Device profiles and save sync: `identity` (device profiles only) and `saves` modules, endpoints | `apps/api/src/modules/{identity,saves}` | T3 | K3, K7 accepted | not started |
+| K5 | Play app: SPA, PWA, sandboxed game host with origin checks, Dexie, sync (pull ≤ 2.5 s, never overwrite unpushed) | `apps/play/` | T2 | K4, K8 | not started |
+| K6 | Site app: one game page, metadata check at build, JS budget measurement (former S4) | `apps/site/` | T2 | K1 | not started |
+| K10 | Minimal conformance: `games/hello` under Playwright with the production CSP; handshake ≤ 10 s; no outside requests | `packages/game-kit/` | T2 | K4 | not started |
+| K9 | Delivery: Dockerfiles (`api`, `web`, `games`), Helm chart, CI builds images and runs `helm lint`/`template` | `deploy/`, `.github/workflows/` | T2 | K3, K5, K6 | not started |
+
+## Done when
+
+- From a clean clone on Node 26:
+  - `pnpm install --frozen-lockfile` and `pnpm verify` pass;
+  - `pnpm dev` with the Compose stack plays `games/hello` from the Site page through `/play`;
+  - a save made offline reaches Postgres after reconnecting.
+- CI is green: verify, conformance, image builds, chart lint.
+- The JS budget for the Site page and for `/play` is measured and logged.
+
+## Log
+
+See [log.md](log.md).

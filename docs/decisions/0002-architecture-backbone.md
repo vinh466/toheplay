@@ -1,7 +1,7 @@
 ---
 id: ADR-0002
 title: Architecture backbone: modular monolith with games as sandboxed guests
-status: proposed
+status: accepted
 date: 2026-12-07
 deciders: owner
 supersedes: none
@@ -38,7 +38,9 @@ sources:
 3. One full-stack framework for everything: mixes the indexed and non-indexed zones, the offline SPA, the API and
    WebSockets, and fits the separate games host poorly.
 
-## Decision (proposed)
+## Decision
+
+Accepted by the owner on 2026-12-07: "kiến trúc ok nha, dùng nó để bắt đầu đi".
 
 ### Shape
 
