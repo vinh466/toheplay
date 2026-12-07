@@ -1,7 +1,7 @@
 ---
 id: ARCH-identity
 title: Identity: model, flows, sessions and threat model
-status: proposed
+status: accepted
 date: 2026-12-07
 sources:
   - archive/v1/tohe-PRD.md
@@ -57,7 +57,10 @@ and order live in [the M0 plan](../plans/m0-walking-skeleton/plan.md), never her
 | D2 | Player session 90 days sliding, no absolute limit stated [v1 L370] | 90 days sliding **plus a 365-day absolute limit** [new] | ASVS V7.3.2 (L2) requires an absolute maximum lifetime [V] |
 | D3 | Console and Studio: 12 h, not sliding [v1 L372]; no idle limit stated | 12 h absolute **plus a 30-minute idle limit** [new] | ASVS V7.3.1 (L2) requires an inactivity timeout; NIST SP 800-63B-4 says the AAL2 inactivity timeout SHOULD be at most 1 hour [V] |
 | D4 | Security stamp checked every 5 minutes [v1 L370] | Checked **on every request**; 5 minutes stays as the ceiling for any future cache [new] | The session row is read on every request anyway (§5.4), so the check is free and stricter |
-| D5 | 10 wrong passwords **lock the account** for 5 min [v1 L385] | 10 consecutive wrong passwords lock **only password sign-in** for that address for 5 min; email code and OAuth still work [new] | A whole-account lock lets anyone who knows an address lock its owner out (ASVS V6.1.1 asks to prevent malicious lockout) [V]. The owner decides between the two readings |
+| D5 | 10 wrong passwords **lock the account** for 5 min [v1 L385] | 10 consecutive wrong passwords lock **only password sign-in** for that address for 5 min; email code and OAuth still work [new] | A whole-account lock lets anyone who knows an address lock its owner out (ASVS V6.1.1 asks to prevent malicious lockout) [V] |
+
+The owner accepted the spec with D1–D5 as written, D5 included (2026-12-07: "3 và 4 tôi ok nha, merge đi ivaf
+tiếp tục"). The open questions in §12 stay open; their defaults apply until they are answered.
 
 Everything else marked `[new]` fills a gap v1 leaves open (a format, a key, a lifetime nobody stated); it does not
 contradict a v1 rule.

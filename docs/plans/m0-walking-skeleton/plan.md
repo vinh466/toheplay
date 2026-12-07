@@ -38,7 +38,7 @@ Packets that change the lockfile run one at a time, in this order. Docs-only pac
 | Packet | Goal | Main paths | Tier | Depends on | State |
 | --- | --- | --- | --- | --- | --- |
 | [K1](packets/k1-foundation.md) | Monorepo, toolchain, `pnpm verify`, CI | root config, `packages/contract` (stub), `.github/workflows/` | T2 | — | done (2026-12-07) |
-| [K7](packets/k7-identity-spec.md) | Identity spec: model, flows, threat model, ASVS checklist, test plan | `docs/architecture/identity.md` | T3 (owner reads) | — | active |
+| [K7](packets/k7-identity-spec.md) | Identity spec: model, flows, threat model, ASVS checklist, test plan | `docs/architecture/identity.md` | T3 (owner reads) | — | done (2026-12-07) |
 | K2 | Local dev stack: Compose with Postgres (project `toheplay`, not port 5432), `.env.example`, dev guide | `deploy/compose/`, root scripts | T1 | K1 | not started |
 | K3 | API skeleton: Hono + zod-openapi, health, Kysely, migrations, module layout, boundary check, OpenAPI checked in, Testcontainers test | `apps/api/`, `scripts/` | T2 | K1, K2 | not started |
 | K4 | Game Contract (minimal), `game-sdk`, `rules` (seeded RNG; same rules run in a Node worker), `games/hello` | `packages/contract`, `packages/game-sdk`, `packages/rules`, `games/hello`, `docs/architecture/contracts/` | T3 (contract) | K1 | not started |

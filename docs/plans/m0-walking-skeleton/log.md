@@ -17,3 +17,7 @@ Append-only. Newest last.
   Turborepo shares its cache across worktrees in the main checkout's `.turbo/`, which is now ignored.
 - **2026-12-07.** The owner approved K1 and K7 in chat ("3 và 4 tôi ok nha, merge đi ivaf tiếp tục"). K1 merged as
   PR #3.
+- **2026-12-07.** K7 built by `builder` at effort high in 2 rounds, reviewed by `reviewer` at effort high (no
+  critical; 4 high, 10 medium, 13 low, 9 nits, all fixed in round 2). The owner accepted the spec with D1–D5 (same
+  message as above); `docs/architecture/identity.md` is now `accepted` and merged as PR #4. Q-011 to Q-021 stay open;
+  the §12 defaults apply until they are answered. K8 is unblocked on the identity side.
