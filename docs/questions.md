@@ -188,3 +188,12 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
   keeps playing locally and retries later, so a player loses nothing but the server copy for a while. Which number?
 - Options: (1) keep 30/h; (2) a higher number for IPv4 only; (3) no per-IP limit, relying on the 90-day clean-up and
   a global ceiling.
+
+### Q-022: Which PostgreSQL major does prod run?
+
+- **Status:** open
+- **Raised:** 2026-12-07, master, packet K2 (local dev stack).
+- Prod's PostgreSQL belongs to the infra team (ADR-0005), so the major version is theirs. Dev (Compose) and tests
+  (Testcontainers) should run the same major, so features and migrations behave the same.
+- Options: (1) the infra team's current major; (2) the newest stable major, pinned in `deploy/compose/compose.yaml`.
+- The default until answered: (2), and Testcontainers uses the same image tag.

@@ -21,3 +21,6 @@ Append-only. Newest last.
   critical; 4 high, 10 medium, 13 low, 9 nits, all fixed in round 2). The owner accepted the spec with D1–D5 (same
   message as above); `docs/architecture/identity.md` is now `accepted` and merged as PR #4. Q-011 to Q-021 stay open;
   the §12 defaults apply until they are answered. K8 is unblocked on the identity side.
+- **2026-12-07.** K2 opened. The master chose Caddy with its internal CA for local HTTPS (identity spec §5.2 left the
+  tool to K2), hosts `toheplay.localhost` and `games.toheplay.localhost`, and ports off 80, 443 and 5432. K2 changes
+  no lockfile, so one lockfile packet may run beside it.
