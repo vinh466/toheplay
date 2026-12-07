@@ -56,3 +56,6 @@ Append-only. Newest last.
   - K9/K10: `Content-Security-Policy: sandbox allow-scripts; frame-ancestors` on game files (M7);
   - K10: a `save()` timeout or a check that the hub answers every save (L3); in browsers, the CORS answer, the
     `#hub=` flow, `"*"` reaching the frame, self-navigation, and the pinned Mulberry32 vectors.
+- **2026-12-07.** The owner accepted K4 and asked the master to merge: "ok hết, merge và làm đi". The Game Contract
+  is `accepted`, with the builder's choices inside G1–G7. Q-023 is resolved with option 1, a `MessagePort` in `init`;
+  the SDK and the hub move to it in K5, before any game build ships. K4 is done.
