@@ -1,0 +1,57 @@
+// The game manifest, `game.json`, protocol 1. Spec: docs/architecture/contracts/game-contract.md §3.
+import * as z from 'zod/mini';
+import { DEFAULT_SAVE_BYTES, PROTOCOL_VERSION } from './constants.ts';
+
+/** Kebab-case: lower-case letters and digits in groups joined by single hyphens. */
+export const GAME_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Semantic Versioning 2.0.0, the pattern published at https://semver.org (no leading `v`). */
+export const SEMVER_PATTERN =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
+
+/**
+ * A relative path to an HTML file inside the game's folder: segments of letters, digits, `.`, `_` and `-`, joined by
+ * `/`. No segment starts with a dot, so `.`, `..` and hidden files are refused, and so are absolute paths, schemes,
+ * queries and fragments.
+ */
+export const ENTRY_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\.html$/;
+
+/** The capabilities protocol 1 knows. A game declares the ones it uses; the hub refuses the others. */
+export const CAPABILITIES = ['save'] as const;
+export type Capability = (typeof CAPABILITIES)[number];
+
+export const gameIdSchema = z.string().check(z.regex(GAME_ID_PATTERN));
+export const gameVersionSchema = z.string().check(z.regex(SEMVER_PATTERN));
+
+export const manifestSchema = z.strictObject({
+  id: gameIdSchema,
+  version: gameVersionSchema,
+  protocol: z.literal(PROTOCOL_VERSION),
+  entry: z.string().check(z.regex(ENTRY_PATTERN)),
+  title: z.strictObject({
+    vi: z.string().check(z.minLength(1)),
+    en: z.string().check(z.minLength(1)),
+  }),
+  capabilities: z
+    .array(z.enum(CAPABILITIES))
+    .check(z.refine((list) => new Set(list).size === list.length, { message: 'capabilities must not repeat' })),
+  budgets: z._default(
+    z.strictObject({
+      saveBytes: z._default(z.int().check(z.gte(1)), DEFAULT_SAVE_BYTES),
+    }),
+    { saveBytes: DEFAULT_SAVE_BYTES },
+  ),
+});
+
+/** A manifest as written in `game.json`: optional fields may be left out. */
+export type GameManifestInput = z.input<typeof manifestSchema>;
+/** A parsed manifest, with defaults applied. */
+export type GameManifest = z.output<typeof manifestSchema>;
+
+/** The JSON Schema of `game.json`, as checked in at `schema/game-manifest.schema.json`. */
+export function manifestJsonSchema(): Record<string, unknown> {
+  return {
+    ...z.toJSONSchema(manifestSchema, { io: 'input', target: 'draft-2020-12' }),
+    title: 'Tò He game manifest (game.json), protocol 1',
+  };
+}
