@@ -40,6 +40,9 @@ Append-only. Newest last.
 - **2026-12-07.** The owner merged K2 (PR #6) and accepted packets K3 and K4 as written, G1–G7 and A1–A5 included
   ("ok chốt merge"). K2 is done; K4 starts (it is first in the lockfile queue); K3 follows K4; K6 waits for its
   packet.
+- **2026-12-07.** K4 started: `builder` at effort high, in its own worktree. Packet K6 (Site app, T2) written for the
+  owner to read (S1–S5). K6 now also depends on K4, because the game page validates `games/hello/game.json`; it runs
+  after K3 in the lockfile queue.
 - **2026-12-07.** K4 built by `builder` at effort high in 2 rounds, reviewed by `reviewer` at effort high: no
   critical; 2 high, 7 medium, 7 low, some nits. Round 2 fixed, before merge:
   - H1: readers strip unknown fields and read any error code, senders are exact, so optional additions keep the
@@ -99,3 +102,5 @@ Append-only. Newest last.
   is the T3 point: games may use WebAssembly (`'wasm-unsafe-eval'`), inline styles and blob workers; K10 writes it
   into Game Contract §11. I7 and V8: the accepted packets are the decision records, no new ADR. Lockfile queue, with
   the critical path first: K8 (next), K11, then K6 and K10 while the K5 packet is read, then K5, then K9.
+- **2026-12-07.** Same message: the owner accepted packet K6 (S1–S5) as written (PR #7). It waits its turn in the
+  lockfile queue, after K8 and K11.

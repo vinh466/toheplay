@@ -46,7 +46,7 @@ it. Docs-only packets may run alongside.
 | [K8](packets/k8-device-profiles.md) | Device profiles: the `identity` module (M0 part of the identity spec), the per-module outbox and pg-boss jobs | `apps/api/src/modules/identity`, `apps/api/src/platform` | T3 | K3, K7 accepted | next (accepted 2026-12-07) |
 | [K11](packets/k11-save-sync.md) | Saves: the `saves` module, its endpoints and the save-sync spec | `apps/api/src/modules/saves`, `docs/architecture/contracts/save-sync.md` | T3 | K4, K8 | not started (accepted 2026-12-07) |
 | K5 | Play app: SPA, PWA, sandboxed game host with origin checks, Dexie, sync (pull ≤ 2.5 s, never overwrite unpushed) | `apps/play/` | T2 | K4, K11 | not started |
-| K6 | Site app: one game page, metadata check at build, JS budget measurement (former S4) | `apps/site/` | T2 | K1 | not started |
+| [K6](packets/k6-site-app.md) | Site app: one game page, metadata check at build, JS budget measurement (former S4) | `apps/site/` | T2 | K1, K4 (manifest) | not started (accepted 2026-12-07) |
 | [K10](packets/k10-conformance.md) | Minimal conformance: `games/hello` under Playwright with the production CSP; handshake ≤ 10 s; no outside requests | `packages/game-kit/` | T2 (C5: T3) | K4 | not started (accepted 2026-12-07) |
 | K9 | Delivery: Dockerfiles (`api`, `web`, `games`), Helm chart, CI builds images and runs `helm lint`/`template` | `deploy/`, `.github/workflows/` | T2 | K3, K5, K6 | not started |
 
