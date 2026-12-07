@@ -28,3 +28,7 @@ Append-only. Newest last.
 
   The other rows keep their proposals and stay `undecided`. Next in P1: `vision.md` through an ADR (§1–§2 verdicts),
   then the requirements of the MVP areas.
+- **2026-12-07.** ADR-0007 (product vision) and `docs/product/vision.md` drafted for the owner, both `proposed`, by a
+  `builder` at effort high, one round, from the verdicts above. The master kept "with synced saves" in the first
+  go/no-go test: the verdict changed only "a child" to "a player". When the owner accepts ADR-0007, both move to
+  `accepted`.
