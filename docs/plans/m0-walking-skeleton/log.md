@@ -40,3 +40,22 @@ Append-only. Newest last.
 - **2026-12-07.** The owner merged K2 (PR #6) and accepted packets K3 and K4 as written, G1–G7 and A1–A5 included
   ("ok chốt merge"). K2 is done; K4 starts (it is first in the lockfile queue); K3 follows K4; K6 waits for its
   packet.
+- **2026-12-07.** K4 built by `builder` at effort high in 2 rounds, reviewed by `reviewer` at effort high: no
+  critical; 2 high, 7 medium, 7 low, some nits. Round 2 fixed, before merge:
+  - H1: readers strip unknown fields and read any error code, senders are exact, so optional additions keep the
+    protocol number;
+  - H2: the spec now says a sandboxed frame can navigate itself and that the hub binds a session to one document. How
+    is Q-023, decided before K5 builds the hub;
+  - M1–M5: a 1 MiB cap on the save budget (v1), raw-input size and depth checks (the `__proto__` bypass and a
+    deep-nesting throw), save scope across versions, length limits;
+  - L1, L2, L4, L6 and the nits.
+  The master spot-checked the save-data check and the reader/sender split, and re-ran `pnpm install
+  --frozen-lockfile` and `pnpm verify`. Left for later packets, each to be named in its packet:
+  - K5: a shared helper that classifies a refused save (M6); save flood control (L7); the Q-023 binding;
+  - K8: U+0000 and lone surrogates against `jsonb` (L5); the server enforces the same save limits;
+  - K9/K10: `Content-Security-Policy: sandbox allow-scripts; frame-ancestors` on game files (M7);
+  - K10: a `save()` timeout or a check that the hub answers every save (L3); in browsers, the CORS answer, the
+    `#hub=` flow, `"*"` reaching the frame, self-navigation, and the pinned Mulberry32 vectors.
+- **2026-12-07.** The owner accepted K4 and asked the master to merge: "ok hết, merge và làm đi". The Game Contract
+  is `accepted`, with the builder's choices inside G1–G7. Q-023 is resolved with option 1, a `MessagePort` in `init`;
+  the SDK and the hub move to it in K5, before any game build ships. K4 is done.

@@ -40,7 +40,7 @@ The decision is ADR-0002: a modular monolith, two static web apps, and games as 
 | `apps/site` | Discover zone: public game pages, SEO metadata checked at build time | Astro, static |
 | `apps/play` | The hub: offline PWA; hosts games in sandboxed iframes; IndexedDB first, then sync | Vite, React, React Router, Dexie, vite-plugin-pwa |
 | `apps/api` | HTTP API, WebSocket rooms, jobs; one process, one replica | Hono, @hono/zod-openapi, Zod, Kysely, pg-boss, ws |
-| `packages/contract` | Game Contract: manifest schema, `postMessage` protocol, versions N and N−1 | Zod |
+| `packages/contract` | Game Contract: manifest schema, `postMessage` protocol, versions N and N−1 ([spec](contracts/game-contract.md)) | Zod (`zod/mini`) |
 | `packages/game-sdk` | The SDK a game imports | `zod/mini`, no other dependencies |
 | `packages/game-kit` | Conformance: fake hub, production CSP, deterministic checks | Playwright |
 | `packages/rules` | Pure rules interface and seeded RNG; runs in the browser, in API worker threads and in the kit | plain TS |
