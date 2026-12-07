@@ -308,3 +308,37 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 - **Resolution:** the owner accepted option 1 with the rest of the M0 packets, 2026-12-07: "ok hết, merge và làm đi".
   The SDK and the hub move to the port in K5, inside protocol 1, before any game build ships; K10's probe records the
   browser behaviour. Logged in [the M0 log](plans/m0-walking-skeleton/log.md).
+
+### Q-024: How does a game opened once play offline?
+
+- **Status:** open
+- **Raised:** 2026-12-07, master, from the P1 verdict on v1 PRD §5.5 (a game opened once plays offline at MVP) and the
+  spike in [the offline game files note](research/2026-12-07-offline-game-files.md).
+- Facts, measured in Chromium 159 and WebKit 27.2 with `games/hello` (the note, §3–§4): a game in
+  `sandbox="allow-scripts"` has an opaque origin, and no service worker serves it, neither the hub's nor one on the
+  games host. The HTTP cache (`immutable`) served it offline, with no guarantee. Two approaches played it offline in
+  both engines: the hub storing and inlining the game in `srcdoc`, and a per-game origin with `allow-same-origin` and
+  the game's own service worker.
+- Options (costs and risks in the note, §5–§6):
+  1. **HTTP cache only.** No change; no guarantee, so "offline" is best effort.
+  2. **The hub stores and inlines the game** (A3). Keeps the opaque-origin sandbox. Every game build must be one
+     module graph with its assets inlined and must not fetch its own files; the CSP moves into a meta tag, which
+     cannot carry `sandbox` or `frame-ancestors` and needs `script-src data:`; online and offline paths differ unless
+     the hub always inlines.
+  3. **A per-game origin** with `allow-same-origin` and the game's own service worker (B), on **a registrable domain
+     of its own** (`<id>.<games domain>`), so a game cannot toss cookies to the players' host. Games keep the normal
+     web platform (WebAssembly, audio, fetching their own files) and a header CSP. The browser no longer enforces
+     "persist only through `save()`"; the conformance kit checks it instead. Needs an ADR (ADR-0002 shape, Game
+     Contract G4, §6, §11), a second domain with wildcard DNS and TLS from the infra team, and a service worker the
+     SDK or kit provides.
+  4. **Offline game files after MVP.** Option 1 as a free bonus, not promised; decide 2 or 3 with more data. Reverses
+     the §5.5 verdict.
+- **Proposals:**
+  - The spike's `builder`: option 2, after measuring on a real iPhone and a bigger game; option 3 as the fallback.
+  - The master: option 3 `[A]`. Option 2 puts a build rule on every future game, which works against "technology
+    freedom for each game" (vision) and against engines that ship WebAssembly; option 3 is the platform's normal
+    model, with one code path. Its cost is mostly delivery (a domain, a wildcard certificate), paid once. The lost
+    browser guarantee concerns where a game keeps its own state, not the hub's data: the game stays cross-origin to
+    the hub and sandboxed from navigation and pop-ups. Games are first-party (Q-010).
+- **Until answered:** K5's packet waits for it, because the hub's frame and the games host depend on it. M0 needs no
+  offline game files (its done-when loads the game online, then saves offline), so nothing built so far changes.
