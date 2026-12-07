@@ -56,3 +56,19 @@ Append-only. Newest last.
   - K9/K10: `Content-Security-Policy: sandbox allow-scripts; frame-ancestors` on game files (M7);
   - K10: a `save()` timeout or a check that the hub answers every save (L3); in browsers, the CORS answer, the
     `#hub=` flow, `"*"` reaching the frame, self-navigation, and the pinned Mulberry32 vectors.
+- **2026-12-07.** K3 built by `builder` at effort high in 1 round, on top of the K4 branch so it did not wait for PR #8
+  (both change the lockfile). The builder ran the full round: `pnpm verify` with the integration tests, `stack:up`,
+  `db:migrate`, `dev`, `/api/health/ready` through Caddy (200), `stack:reset`; the forbidden boundary fixture fails.
+  The master reviewed the diff and re-ran `pnpm install --frozen-lockfile` and `pnpm verify` (15 tasks, 142 tests;
+  no test container left behind, the other projects' containers unchanged). Versions (npm, 2026-12-07): hono 4.13.23,
+  `@hono/node-server` 2.1.11, `@hono/zod-openapi` 1.6.4, kysely 0.29.9, pg 8.23.1, pino 10.4.0,
+  `@testcontainers/postgresql` 12.2.2. Deviations the master accepted, inside the packet:
+  - `allowBuilds` in `pnpm-workspace.yaml` **denies** the install scripts of `cpu-features`, `protobufjs` and `ssh2`
+    (transitive, through Testcontainers), which pnpm 12 refuses to leave undecided; the tests pass without them.
+  - Every API error is `{"error": "<snake_case code>"}`, the identity spec's shape; a 5xx never carries detail. The
+    503 of `/api/health/ready` is `{"status": "unavailable"}`. Both are now in `openapi.json`.
+  - The boundary fixtures run under `node --test` from `pnpm check:boundaries`; the check also refuses `#` subpath
+    imports and computed `import()`, which it cannot follow.
+  - The integration tests read the Postgres image tag from `deploy/compose/compose.yaml`: one source.
+  - Migrations are a static record per module, run with a Kysely bound to the module's schema; raw `sql` names its
+    schema itself (`apps/api/src/modules/README.md`).
