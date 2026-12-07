@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from '../src/platform/config.ts';
+import { ConfigError, loadApiConfig, loadConfig } from '../src/platform/config.ts';
 
 const DATABASE_URL = 'postgres://user:secret-password@127.0.0.1:55432/toheplay';
 
@@ -10,6 +10,8 @@ describe('loadConfig', () => {
       host: '127.0.0.1',
       port: 7100,
       logLevel: 'info',
+      playersOrigin: undefined,
+      trustedProxyHops: undefined,
     });
   });
 
@@ -20,8 +22,17 @@ describe('loadConfig', () => {
         TOHE_API_HOST: '0.0.0.0',
         TOHE_API_PORT: '8080',
         LOG_LEVEL: 'debug',
+        TOHE_PLAYERS_ORIGIN: 'https://tohe.example',
+        TOHE_TRUSTED_PROXY_HOPS: '2',
       }),
-    ).toEqual({ databaseUrl: 'postgresql://db.internal/tohe', host: '0.0.0.0', port: 8080, logLevel: 'debug' });
+    ).toEqual({
+      databaseUrl: 'postgresql://db.internal/tohe',
+      host: '0.0.0.0',
+      port: 8080,
+      logLevel: 'debug',
+      playersOrigin: 'https://tohe.example',
+      trustedProxyHops: 2,
+    });
   });
 
   it('requires DATABASE_URL', () => {
@@ -38,6 +49,13 @@ describe('loadConfig', () => {
     ['TOHE_API_PORT', 'http'],
     ['TOHE_API_HOST', ''],
     ['LOG_LEVEL', 'verbose'],
+    ['TOHE_PLAYERS_ORIGIN', 'http://toheplay.localhost:8443'],
+    ['TOHE_PLAYERS_ORIGIN', 'https://toheplay.localhost:8443/'],
+    ['TOHE_PLAYERS_ORIGIN', 'https://toheplay.localhost:8443/play'],
+    ['TOHE_PLAYERS_ORIGIN', 'toheplay.localhost'],
+    ['TOHE_TRUSTED_PROXY_HOPS', '-1'],
+    ['TOHE_TRUSTED_PROXY_HOPS', '1.5'],
+    ['TOHE_TRUSTED_PROXY_HOPS', '11'],
   ])('rejects %s=%j', (name, value) => {
     expect(() => loadConfig({ DATABASE_URL, [name]: value })).toThrow(
       new RegExp(`^invalid configuration:\\n  ${name}:`),
@@ -53,5 +71,20 @@ describe('loadConfig', () => {
     }
     expect(message).toMatch(/DATABASE_URL/);
     expect(message).not.toMatch(/secret-password/);
+  });
+});
+
+describe('loadApiConfig', () => {
+  it('requires TOHE_PLAYERS_ORIGIN and TOHE_TRUSTED_PROXY_HOPS, which migrate does not need', () => {
+    expect(() => loadApiConfig({ DATABASE_URL })).toThrow(
+      /^invalid configuration:\n {2}TOHE_PLAYERS_ORIGIN: required by the API\n {2}TOHE_TRUSTED_PROXY_HOPS: required/,
+    );
+    expect(() => loadApiConfig({ DATABASE_URL, TOHE_TRUSTED_PROXY_HOPS: '1' })).toThrow(/TOHE_PLAYERS_ORIGIN/);
+    expect(() => loadApiConfig({ DATABASE_URL, TOHE_PLAYERS_ORIGIN: 'https://tohe.example' })).toThrow(
+      /TOHE_TRUSTED_PROXY_HOPS/,
+    );
+    expect(
+      loadApiConfig({ DATABASE_URL, TOHE_PLAYERS_ORIGIN: 'https://tohe.example', TOHE_TRUSTED_PROXY_HOPS: '0' }),
+    ).toMatchObject({ playersOrigin: 'https://tohe.example', trustedProxyHops: 0 });
   });
 });

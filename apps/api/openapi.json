@@ -25,6 +25,84 @@
           }
         },
         "required": ["status"]
+      },
+      "DeviceProfile": {
+        "type": "object",
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string"
+          }
+        },
+        "required": ["profileId", "name", "avatar"]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": ["error"]
+      },
+      "TryLater": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": ["try_later"]
+          },
+          "retryAfter": {
+            "type": "integer"
+          }
+        },
+        "required": ["error", "retryAfter"]
+      },
+      "CreateDeviceProfile": {
+        "type": "object",
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+            "description": "A UUIDv4 the client generated (crypto.randomUUID()).",
+            "example": "3f1c2a8e-5b7d-4e2f-9a1b-6c8d0e2f4a6b"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "Normalised (NFC, controls stripped, trimmed) to 1–64 code points; empty gets a name."
+          },
+          "avatar": {
+            "$ref": "#/components/schemas/Avatar"
+          }
+        },
+        "required": ["profileId"]
+      },
+      "Avatar": {
+        "type": "string",
+        "enum": ["avatar-1", "avatar-2", "avatar-3", "avatar-4", "avatar-5", "avatar-6", "avatar-7", "avatar-8"]
+      },
+      "DeviceProfileList": {
+        "type": "object",
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceProfile"
+            }
+          }
+        },
+        "required": ["profiles"]
+      },
+      "Empty": {
+        "type": "object",
+        "properties": {}
       }
     },
     "parameters": {}
@@ -69,6 +147,214 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HealthUnavailable"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/device-profiles": {
+      "post": {
+        "tags": ["identity"],
+        "summary": "Create a device profile with the id the client generated; creates the device and its cookie if needed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeviceProfile"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A replay from the same device: the profile as stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceProfile"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created. Sets __Host-tohe_dev when the request had no valid device cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`, `invalid_name` or `name_refused`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: not JSON, wrong Origin, or a cross-site Sec-Fetch-Site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`profile_id_taken` (owned elsewhere or retired) or `device_full` (5 profiles).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`too_large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many devices from this address, or profile changes on this device; Retry-After is set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TryLater"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`unavailable`: the rate-limit store cannot be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["identity"],
+        "summary": "This device's profiles; empty without a valid device cookie (no device is created).",
+        "responses": {
+          "200": {
+            "description": "The profiles of this device, oldest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceProfileList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/device-profiles/{profileId}/delete": {
+      "post": {
+        "tags": ["identity"],
+        "summary": "Delete a profile of this device at once; its id is retired.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+              "description": "A UUIDv4."
+            },
+            "required": true,
+            "description": "A UUIDv4.",
+            "name": "profileId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "400": {
+            "description": "`invalid_request`: the profile id is not a UUIDv4.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such profile on this device.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`too_large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many profile changes on this device; Retry-After is set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TryLater"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`unavailable`: the rate-limit store cannot be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

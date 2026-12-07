@@ -2,8 +2,8 @@
 
 Each folder here is one module, a bounded context of [ADR-0002](../../../../docs/decisions/0002-architecture-backbone.md)
 (rule 1). The list of modules and what each owns is in the
-[architecture overview](../../../../docs/architecture/overview.md#api-modules). There is no module yet; K8 adds
-`identity` and `saves`.
+[architecture overview](../../../../docs/architecture/overview.md#api-modules). Built so far: `identity` (device
+profiles, K8).
 
 ## Layout
 
@@ -28,6 +28,11 @@ modules/<name>/
 - **Registering.** `src/migrate.ts` lists every module's migrations in the order they run, a module after the modules
   it depends on; `src/app.ts` mounts every module's routes. The API never migrates on start: `pnpm db:migrate` in dev,
   the migration Job in prod.
+- **Events and jobs** ([Events and jobs](../../../../docs/architecture/overview.md#events-and-jobs)). A module that
+  emits events copies the outbox table of `platform/outbox.ts` into its migrations, calls `outbox.addSource('<name>')`
+  and exports its event types from `index.ts`; a subscriber calls `outbox.subscribe` while the app is built. A module
+  with scheduled jobs exports its queues from `index.ts` (listed in `scheduledQueues` of `src/app.ts`) and registers
+  their handlers on the `JobRegistry`.
 - **Types.** `db.ts` holds the tables' Kysely types, by hand, next to the migrations that make them. The module binds
   the platform's Kysely to them: `db.withSchema('saves').withTables<SavesTables>()`.
 
