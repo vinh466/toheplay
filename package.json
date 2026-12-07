@@ -1,0 +1,22 @@
+{
+  "name": "toheplay",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "scripts": {
+    "verify": "biome check && turbo run typecheck test build && node scripts/check-docs.ts",
+    "check:docs": "node scripts/check-docs.ts",
+    "format": "biome format --write",
+    "lint": "biome lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "build": "turbo run build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "turbo": "catalog:"
+  }
+}
