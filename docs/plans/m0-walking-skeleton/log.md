@@ -21,6 +21,10 @@ Append-only. Newest last.
   critical; 4 high, 10 medium, 13 low, 9 nits, all fixed in round 2). The owner accepted the spec with D1–D5 (same
   message as above); `docs/architecture/identity.md` is now `accepted` and merged as PR #4. Q-011 to Q-021 stay open;
   the §12 defaults apply until they are answered. K8 is unblocked on the identity side.
+- **2026-12-07.** Packets K3 (API skeleton, T2) and K4 (Game Contract, T3) written for the owner to read. K3 settles
+  ADR-0003's open migration and database-type choices (A1–A5); K4 proposes protocol 1 (G1–G7). Both change the
+  lockfile, so they run one at a time, K4 first (K5 and K10 need it), then K3 once K2 is merged. K6 waits its turn
+  in the lockfile queue.
 - **2026-12-07.** K2 opened. The master chose Caddy with its internal CA for local HTTPS (identity spec §5.2 left the
   tool to K2), hosts `toheplay.localhost` and `games.toheplay.localhost`, and ports off 80, 443 and 5432. K2 changes
   no lockfile, so one lockfile packet may run beside it.
@@ -33,3 +37,6 @@ Append-only. Newest last.
   - Extra global options `local_certs` and `skip_install_trust`.
   - `stack.ts` passes `-p toheplay`, which beats `COMPOSE_PROJECT_NAME`; `up`, `down` and `reset` ignore extra
     arguments, so `--remove-orphans` cannot slip in.
+- **2026-12-07.** The owner merged K2 (PR #6) and accepted packets K3 and K4 as written, G1–G7 and A1–A5 included
+  ("ok chốt merge"). K2 is done; K4 starts (it is first in the lockfile queue); K3 follows K4; K6 waits for its
+  packet.
