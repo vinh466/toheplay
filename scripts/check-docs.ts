@@ -10,8 +10,8 @@
 //   4. Every relative Markdown link points at a file that exists.
 //   5. docs/decisions/README.md matches the generated ADR index.
 
-import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
-import { join, dirname, relative, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -76,9 +76,16 @@ for (const [file, text] of texts) {
     seenIds.set(fm.id, file);
   }
   if (file.startsWith('docs/decisions/')) {
-    const expected = /^(\d{4})-/.exec(file.split('/').pop()!)?.[1];
+    const expected = /^(\d{4})-/.exec(file.split('/').pop() ?? '')?.[1];
     if (!expected || fm.id !== `ADR-${expected}`) problems.push(`${file}: id must be ADR-<number in file name>`);
-    adrs.push({ id: fm.id, title: fm.title, status: fm.status, date: fm.date, supersedes: fm.supersedes ?? 'none', file });
+    adrs.push({
+      id: fm.id,
+      title: fm.title,
+      status: fm.status,
+      date: fm.date,
+      supersedes: fm.supersedes ?? 'none',
+      file,
+    });
   }
 }
 

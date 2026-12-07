@@ -49,5 +49,6 @@ is its rebuild on full-stack Node.js / TypeScript (owner, 2026-12-07). The v1 pr
 - An ADR is needed for anything expensive to reverse; see ADR-0001 for the threshold.
 - English for docs, code and commits; Vietnamese for player-facing copy.
 - Every PR has a `Docs:` line.
-- Run `node scripts/check-docs.ts` before every commit (Node ≥ 23.6). `--fix` regenerates the ADR index. Never edit
-  generated files by hand; never weaken a check to make it pass.
+- Run `pnpm verify` before every commit (Node 26; see [docs/guides/development.md](docs/guides/development.md)).
+  `node scripts/check-docs.ts --fix` regenerates the ADR index. Never edit generated files by hand; never weaken a
+  check to make it pass.
