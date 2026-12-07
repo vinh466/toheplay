@@ -40,3 +40,15 @@ Append-only. Newest last.
 - **2026-12-07.** The owner merged K2 (PR #6) and accepted packets K3 and K4 as written, G1–G7 and A1–A5 included
   ("ok chốt merge"). K2 is done; K4 starts (it is first in the lockfile queue); K3 follows K4; K6 waits for its
   packet.
+- **2026-12-07.** The owner handed the master the day-to-day calls: "ok giờ bạn tự làm việc, chốt các giả định an
+  toàn mang tính hiệu quả và nâng cấp lẫn ổn định, đến các quyết định chặn thì báo tôi, làm đi". T3 decisions and
+  packet reads stay with the owner (working-with-agents guide); the master settles what sits inside an accepted
+  packet. Packets written for the owner:
+  - **K8** (T3): device profiles as the identity spec marks [M0], plus the outbox and jobs that K3 left out but the
+    spec assumes (identity §3.11 says K3 provides the outbox `[A]`). Decisions I1–I5.
+  - **K11** (T3, new): saves were in K8's row, but no document specifies the server side of saves, so they get their
+    own packet and the first save-sync spec. Decisions V1–V6. K5 now depends on K11.
+  - **K10** (T2): the conformance kit and the one source of the game files' production headers. Decisions C1–C4.
+
+  Proposed lockfile queue: K3 (building), then K10 or K6, whichever the owner accepts first, then K8. K11 adds no
+  dependency, so it may run once K8 is merged.
