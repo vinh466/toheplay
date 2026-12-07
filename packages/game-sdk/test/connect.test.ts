@@ -1,14 +1,24 @@
-import type { GameMessage } from '@toheplay/contract';
+import { exactGameMessageSchema, type GameMessage, MAX_SAVE_BYTES } from '@toheplay/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connect, GameSdkError, HELLO_INTERVAL_MS, type Port } from '../src/index.ts';
+
+/** Every hub of the current test; afterEach checks that the SDK sent each of them only exact messages. */
+const hubs: FakeHub[] = [];
 
 /** A fake hub on the other end of the port. Messages are cloned, as `postMessage` does. */
 class FakeHub implements Port {
   readonly received: GameMessage[] = [];
+  readonly inexact: unknown[] = [];
   private readonly listeners = new Set<(data: unknown) => void>();
 
+  constructor() {
+    hubs.push(this);
+  }
+
   post(message: GameMessage): void {
-    this.received.push(structuredClone(message));
+    const copy = structuredClone(message);
+    if (!exactGameMessageSchema(MAX_SAVE_BYTES).safeParse(copy).success) this.inexact.push(copy);
+    this.received.push(copy);
   }
 
   onMessage(listener: (data: unknown) => void): () => void {
@@ -53,6 +63,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  for (const hub of hubs.splice(0)) expect(hub.inexact).toEqual([]);
 });
 
 describe('the handshake', () => {
@@ -81,7 +93,8 @@ describe('the handshake', () => {
     const hub = new FakeHub();
     const pending = connect({ manifest, port: hub });
     hub.send({ ...init, protocol: 2 });
-    hub.send({ ...init, extra: true });
+    hub.send({ ...init, seed: -1 });
+    hub.send({ ...init, type: 'start' });
     hub.send({ tohe: true, type: 'pause' });
     hub.send('init');
     expect(hub.types()).toEqual(['hello']);
@@ -102,6 +115,54 @@ describe('the handshake', () => {
     await vi.advanceTimersByTimeAsync(HELLO_INTERVAL_MS * 4);
     expect(hub.received).toHaveLength(sent);
     expect(hub.listening()).toBe(0);
+  });
+
+  it('takes an init with fields from a newer hub, and drops them', async () => {
+    const hub = new FakeHub();
+    const pending = connect({ manifest, port: hub });
+    hub.send({ ...init, theme: 'dark', telemetry: { level: 1 } });
+    const session = await pending;
+    expect(session).toMatchObject({ seed: 1234, lastSave: { taps: 3 }, locale: 'vi', muted: true });
+    expect(hub.types()).toEqual(['hello', 'ready']);
+  });
+
+  it('completes when the port answers hello synchronously', async () => {
+    const listeners: ((data: unknown) => void)[] = [];
+    const sent: string[] = [];
+    const port: Port = {
+      post: (message) => {
+        sent.push(message.type);
+        if (message.type === 'hello') for (const listener of listeners) listener(init);
+      },
+      onMessage: (listener) => {
+        listeners.push(listener);
+        return () => {};
+      },
+    };
+    await expect(connect({ manifest, port })).resolves.toMatchObject({ seed: 1234 });
+    await vi.advanceTimersByTimeAsync(HELLO_INTERVAL_MS * 4);
+    expect(sent).toEqual(['hello', 'ready']);
+  });
+
+  it('fails and stops retrying when posting hello throws', async () => {
+    let posts = 0;
+    let listening = 0;
+    const port: Port = {
+      post: () => {
+        posts += 1;
+        throw new Error('detached');
+      },
+      onMessage: () => {
+        listening += 1;
+        return () => {
+          listening -= 1;
+        };
+      },
+    };
+    await expect(connect({ manifest, port })).rejects.toThrow('detached');
+    await vi.advanceTimersByTimeAsync(HELLO_INTERVAL_MS * 4);
+    expect(posts).toBe(1);
+    expect(listening).toBe(0);
   });
 
   it('answers only the first init', async () => {
@@ -128,8 +189,24 @@ describe('pause and resume', () => {
     hub.send({ tohe: true, type: 'resume' });
     stopPause();
     hub.send({ tohe: true, type: 'pause' });
+    hub.send({ tohe: true, type: 'pause', reason: 'from a newer hub' });
     hub.send({ tohe: true, type: 'pause', extra: 1 });
-    expect(calls).toEqual(['pause', 'pause 2', 'resume', 'pause 2']);
+    hub.send({ tohe: 1, type: 'pause' });
+    expect(calls).toEqual(['pause', 'pause 2', 'resume', 'pause 2', 'pause 2', 'pause 2']);
+  });
+
+  it('calls every listener even when one throws, and reports the error', async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal('reportError', reportError);
+    const { hub, session } = await connected();
+    const calls: string[] = [];
+    session.onPause(() => {
+      throw new Error('game bug');
+    });
+    session.onPause(() => calls.push('second'));
+    expect(() => hub.send({ tohe: true, type: 'pause' })).not.toThrow();
+    expect(calls).toEqual(['second']);
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'game bug' }));
   });
 });
 
@@ -172,7 +249,30 @@ describe('save', () => {
     const { hub, session } = await connected();
     await expect(session.save(null)).rejects.toMatchObject({ code: 'invalid' });
     await expect(session.save({ when: new Date(0) } as never)).rejects.toMatchObject({ code: 'invalid' });
+    await expect(session.save(JSON.parse('{"__proto__": 1}'))).rejects.toMatchObject({ code: 'invalid' });
     expect(hub.types()).toEqual(['hello', 'ready']);
+  });
+
+  it('rejects deep data, never throws: 65 and 10,000 levels', async () => {
+    const { budgets: _, ...withoutBudgets } = manifest;
+    const { hub, session } = await connected(new FakeHub(), withoutBudgets);
+    for (const depth of [65, 10_000]) {
+      let deep: unknown = 0;
+      for (let i = 0; i < depth; i++) deep = [deep];
+      let result: Promise<void> | undefined;
+      expect(() => {
+        result = session.save(deep as never);
+      }).not.toThrow();
+      await expect(result).rejects.toMatchObject({ code: 'invalid' });
+    }
+    expect(hub.types()).toEqual(['hello', 'ready']);
+  });
+
+  it('maps an error code it does not know to save-failed, so save always settles', async () => {
+    const { hub, session } = await connected();
+    const saving = session.save({ taps: 1 });
+    hub.send({ tohe: true, type: 'saved', requestId: '1', ok: false, error: 'rate-limited', retryAfter: 5 });
+    await expect(saving).rejects.toMatchObject({ name: 'GameSdkError', code: 'save-failed' });
   });
 
   it('refuses to save when the manifest does not declare save', async () => {

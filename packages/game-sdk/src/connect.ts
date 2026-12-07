@@ -3,12 +3,13 @@ import {
   HANDSHAKE_TIMEOUT_MS,
   type HelloMessage,
   hubMessageSchema,
+  inspectSaveData,
   type JsonValue,
   type Locale,
   manifestSchema,
   PROTOCOL_VERSION,
-  saveDataSchema,
-  saveSize,
+  SAVE_ERROR_CODES,
+  type SaveErrorCode,
 } from '@toheplay/contract';
 import { GameSdkError } from './errors.ts';
 import { browserPort, type Port } from './port.ts';
@@ -30,11 +31,11 @@ export interface ConnectOptions {
 export interface Session {
   /** The seed for all of the game's randomness: a 32-bit unsigned integer. */
   readonly seed: number;
-  /** The last save, or `null` when there is none. */
+  /** The last save of this game, possibly from an earlier version, or `null` when there is none. */
   readonly lastSave: JsonValue | null;
   readonly locale: Locale;
   readonly muted: boolean;
-  /** Saves `data`. Resolves when the hub has stored it; rejects with a `GameSdkError`. */
+  /** Saves `data`. Resolves when the hub has stored it; rejects with a `GameSdkError`, never throws. */
   save(data: JsonValue): Promise<void>;
   /** Calls `callback` on every `pause`; returns a function that stops it. */
   onPause(callback: () => void): () => void;
@@ -42,9 +43,20 @@ export interface Session {
   onResume(callback: () => void): () => void;
 }
 
+/** Reports an error thrown by a game's callback without stopping the other callbacks. */
+function report(error: unknown): void {
+  if (typeof globalThis.reportError === 'function') globalThis.reportError(error);
+  else console.error(error);
+}
+
+function isSaveErrorCode(code: string): code is SaveErrorCode {
+  return (SAVE_ERROR_CODES as readonly string[]).includes(code);
+}
+
 /**
  * Connects to the hub: sends `hello` until `init` arrives, answers `ready`, and resolves with the session. Rejects with
- * `handshake-timeout` after 10 s. Spec: docs/architecture/contracts/game-contract.md §5.
+ * `handshake-timeout` after 10 s. Register `onPause` and `onResume` right after `await connect()`, before any other
+ * `await`, and no `pause` is missed. Spec: docs/architecture/contracts/game-contract.md §5.
  */
 export function connect(options: ConnectOptions): Promise<Session> {
   const parsed = manifestSchema.safeParse(options.manifest);
@@ -64,22 +76,23 @@ export function connect(options: ConnectOptions): Promise<Session> {
   let lastRequest = 0;
   let connected = false;
 
-  const save = (data: JsonValue): Promise<void> => {
-    if (!canSave) return Promise.reject(new GameSdkError('not-declared', 'the manifest does not declare "save"'));
-    if (!saveDataSchema.safeParse(data).success) {
-      return Promise.reject(new GameSdkError('invalid', 'save data must be JSON and not null'));
+  const save = async (data: JsonValue): Promise<void> => {
+    if (!canSave) throw new GameSdkError('not-declared', 'the manifest does not declare "save"');
+    const problem = inspectSaveData(data, manifest.budgets.saveBytes);
+    if (problem === 'too-large') {
+      throw new GameSdkError('too-large', `save data is over the budget of ${manifest.budgets.saveBytes} bytes`);
     }
-    const size = saveSize(data);
-    if (size > manifest.budgets.saveBytes) {
-      return Promise.reject(
-        new GameSdkError('too-large', `save data is ${size} bytes, over the budget of ${manifest.budgets.saveBytes}`),
-      );
-    }
+    if (problem) throw new GameSdkError('invalid', 'save data must be JSON, not null, and within the depth limit');
     lastRequest += 1;
     const requestId = String(lastRequest);
     return new Promise((resolve, reject) => {
       pending.set(requestId, { resolve, reject });
-      port.post({ tohe: true, type: 'save', requestId, data });
+      try {
+        port.post({ tohe: true, type: 'save', requestId, data });
+      } catch (error) {
+        pending.delete(requestId);
+        reject(error);
+      }
     });
   };
 
@@ -90,6 +103,16 @@ export function connect(options: ConnectOptions): Promise<Session> {
     };
   };
 
+  const notify = (listeners: Set<() => void>) => {
+    for (const callback of [...listeners]) {
+      try {
+        callback();
+      } catch (error) {
+        report(error);
+      }
+    }
+  };
+
   return new Promise((resolve, reject) => {
     const hello: HelloMessage = {
       tohe: true,
@@ -98,8 +121,24 @@ export function connect(options: ConnectOptions): Promise<Session> {
       id: manifest.id,
       version: manifest.version,
     };
+    let retry: ReturnType<typeof setInterval> | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let stop = () => {};
+    const fail = (error: unknown) => {
+      clearInterval(retry);
+      clearTimeout(timeout);
+      stop();
+      reject(error);
+    };
+    const sendHello = () => {
+      try {
+        port.post(hello);
+      } catch (error) {
+        fail(error);
+      }
+    };
 
-    const stop = port.onMessage((data) => {
+    stop = port.onMessage((data) => {
       const result = hubMessageSchema.safeParse(data);
       if (!result.success) return;
       const message = result.data;
@@ -126,18 +165,20 @@ export function connect(options: ConnectOptions): Promise<Session> {
         if (!request) return;
         pending.delete(message.requestId);
         if (message.ok) request.resolve();
-        else request.reject(new GameSdkError(message.error, `the hub refused the save: ${message.error}`));
+        else {
+          const code = isSaveErrorCode(message.error) ? message.error : 'save-failed';
+          request.reject(new GameSdkError(code, `the hub refused the save: ${message.error}`));
+        }
         return;
       }
-      for (const callback of message.type === 'pause' ? pauseListeners : resumeListeners) callback();
+      notify(message.type === 'pause' ? pauseListeners : resumeListeners);
     });
 
-    const retry = setInterval(() => port.post(hello), HELLO_INTERVAL_MS);
-    const timeout = setTimeout(() => {
-      clearInterval(retry);
-      stop();
-      reject(new GameSdkError('handshake-timeout', `no init from the hub within ${HANDSHAKE_TIMEOUT_MS} ms`));
-    }, HANDSHAKE_TIMEOUT_MS);
-    port.post(hello);
+    retry = setInterval(sendHello, HELLO_INTERVAL_MS);
+    timeout = setTimeout(
+      () => fail(new GameSdkError('handshake-timeout', `no init from the hub within ${HANDSHAKE_TIMEOUT_MS} ms`)),
+      HANDSHAKE_TIMEOUT_MS,
+    );
+    sendHello();
   });
 }

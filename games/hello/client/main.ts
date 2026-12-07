@@ -12,6 +12,7 @@ const copy = {
     saveFailed: 'Chưa lưu được lần chạm này.',
     noHub: 'Hãy mở trò chơi này từ Tò He.',
     timeout: 'Không kết nối được với Tò He.',
+    broken: 'Trò chơi này bị lỗi, không chạy được.',
   },
   en: {
     target: (n: number) => `Tap ${n} times.`,
@@ -20,6 +21,7 @@ const copy = {
     saveFailed: 'This tap is not saved yet.',
     noHub: 'Open this game from Tò He.',
     timeout: 'Could not connect to Tò He.',
+    broken: 'This game is broken and cannot start.',
   },
 } satisfies Record<Locale, Record<string, unknown>>;
 
@@ -70,5 +72,6 @@ function play(session: Session): void {
 
 connect({ manifest }).then(play, (error: unknown) => {
   const text = copy.vi;
-  status.textContent = error instanceof GameSdkError && error.code === 'no-hub' ? text.noHub : text.timeout;
+  const code = error instanceof GameSdkError ? error.code : undefined;
+  status.textContent = code === 'no-hub' ? text.noHub : code === 'handshake-timeout' ? text.timeout : text.broken;
 });

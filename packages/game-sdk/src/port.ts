@@ -18,8 +18,13 @@ export type PortWindow = Pick<Window, 'location' | 'parent' | 'addEventListener'
  */
 export function hubOriginFromHash(hash: string): string | undefined {
   const value = new URLSearchParams(hash.replace(/^#/, '')).get('hub');
-  if (!value || !URL.canParse(value)) return undefined;
-  const url = new URL(value);
+  if (!value) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value); // not URL.canParse: older Safari lacks it
+  } catch {
+    return undefined;
+  }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
   return url.origin === value ? value : undefined;
 }

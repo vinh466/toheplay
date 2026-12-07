@@ -4,10 +4,12 @@
   "properties": {
     "id": {
       "type": "string",
+      "maxLength": 64,
       "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
     },
     "version": {
       "type": "string",
+      "maxLength": 64,
       "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$"
     },
     "protocol": {
@@ -23,11 +25,13 @@
       "properties": {
         "vi": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 80
         },
         "en": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 80
         }
       },
       "required": ["vi", "en"],
@@ -38,7 +42,8 @@
       "items": {
         "type": "string",
         "enum": ["save"]
-      }
+      },
+      "uniqueItems": true
     },
     "budgets": {
       "default": {
@@ -50,7 +55,7 @@
           "default": 65536,
           "type": "integer",
           "minimum": 1,
-          "maximum": 9007199254740991
+          "maximum": 1048576
         }
       },
       "additionalProperties": false

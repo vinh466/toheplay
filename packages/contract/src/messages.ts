@@ -1,121 +1,83 @@
 // The postMessage protocol, protocol 1. Spec: docs/architecture/contracts/game-contract.md §4.
+//
+// Two sets of schemas (§4.1, §10):
+// - readers (`gameMessageSchema`, `hubMessageSchema`, …) are tolerant: they strip unknown fields and read
+//   `saved.error` as any string, so an old receiver keeps working when a newer sender adds optional things;
+// - exact schemas (`exactGameMessageSchema`, `exactHubMessageSchema`) refuse anything not listed: a sender must send
+//   exactly these, and tests and the conformance kit check it.
 import * as z from 'zod/mini';
-import { DEFAULT_SAVE_BYTES, PROTOCOL_VERSION } from './constants.ts';
+import { DEFAULT_SAVE_BYTES, MAX_SAVE_BYTES, PROTOCOL_VERSION } from './constants.ts';
 import { gameIdSchema, gameVersionSchema } from './manifest.ts';
-
-/** Any JSON value. */
-export type JsonValue = z.infer<ReturnType<typeof z.json>>;
+import { saveDataSchema } from './save-data.ts';
 
 /** The locales a game is told to use. */
 export const LOCALES = ['vi', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 
-/** Why the hub refused a save. */
+/** Why the hub refused a save. A reader accepts any string here; new codes may be added without a new protocol. */
 export const SAVE_ERROR_CODES = ['invalid', 'too-large', 'not-declared', 'storage-failed'] as const;
 export type SaveErrorCode = (typeof SAVE_ERROR_CODES)[number];
-
-/** Length of a string in UTF-8 bytes, without relying on `TextEncoder`. */
-function utf8Length(text: string): number {
-  let bytes = 0;
-  for (const char of text) {
-    const code = char.codePointAt(0) ?? 0;
-    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
-  }
-  return bytes;
-}
-
-/** The size a save counts against the budget: the UTF-8 bytes of its JSON text. */
-export function saveSize(data: JsonValue): number {
-  return utf8Length(JSON.stringify(data));
-}
-
-/** Save data: any JSON value except `null`, which `init` uses for "no save". */
-export const saveDataSchema = z
-  .json()
-  .check(z.refine((value) => value !== null, { message: 'save data must not be null' }));
-
-/** Save data that fits a budget in bytes. */
-export function saveDataWithin(saveBytes: number) {
-  return saveDataSchema.check(
-    z.refine((value) => saveSize(value) <= saveBytes, { message: `save data is over ${saveBytes} bytes` }),
-  );
-}
 
 const marker = z.literal(true);
 const requestId = z.string().check(z.minLength(1), z.maxLength(64));
 
-// Game → hub.
+// The fields of each message, shared by the tolerant and the exact schemas.
 
-export const helloMessageSchema = z.strictObject({
+const helloFields = {
   tohe: marker,
   type: z.literal('hello'),
   protocol: z.literal(PROTOCOL_VERSION),
   id: gameIdSchema,
   version: gameVersionSchema,
-});
-
-export const readyMessageSchema = z.strictObject({
+};
+const readyFields = { tohe: marker, type: z.literal('ready') };
+const saveFields = (saveBytes: number) => ({
   tohe: marker,
-  type: z.literal('ready'),
+  type: z.literal('save'),
+  requestId,
+  data: saveDataSchema(saveBytes),
 });
-
-/** A `save` whose data fits `saveBytes`. */
-export function saveMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
-  return z.strictObject({
-    tohe: marker,
-    type: z.literal('save'),
-    requestId,
-    data: saveDataWithin(saveBytes),
-  });
-}
-
-/** Every message a game may send, for a game whose save budget is `saveBytes`. */
-export function createGameMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
-  return z.discriminatedUnion('type', [helloMessageSchema, readyMessageSchema, saveMessageSchema(saveBytes)]);
-}
-
-/** Every message a game may send, with the default save budget. */
-export const gameMessageSchema = createGameMessageSchema();
-
-// Hub → game.
-
-export const initMessageSchema = z.strictObject({
+const initFields = {
   tohe: marker,
   type: z.literal('init'),
   protocol: z.literal(PROTOCOL_VERSION),
   seed: z.uint32(),
-  save: z.nullable(saveDataSchema),
+  save: z.nullable(saveDataSchema(MAX_SAVE_BYTES)),
   locale: z.enum(LOCALES),
   muted: z.boolean(),
-});
+};
+const savedOkFields = { tohe: marker, type: z.literal('saved'), requestId, ok: z.literal(true) };
+const savedErrorFields = { tohe: marker, type: z.literal('saved'), requestId, ok: z.literal(false) };
+const pauseFields = { tohe: marker, type: z.literal('pause') };
+const resumeFields = { tohe: marker, type: z.literal('resume') };
 
+// Readers: tolerant.
+
+export const helloMessageSchema = z.object(helloFields);
+export const readyMessageSchema = z.object(readyFields);
+
+/** A `save` whose data fits `saveBytes`. */
+export function saveMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
+  return z.object(saveFields(saveBytes));
+}
+
+/** What the hub reads from a game whose save budget is `saveBytes`. */
+export function createGameMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
+  return z.discriminatedUnion('type', [helloMessageSchema, readyMessageSchema, saveMessageSchema(saveBytes)]);
+}
+
+/** What the hub reads from a game, with the default save budget. */
+export const gameMessageSchema = createGameMessageSchema();
+
+export const initMessageSchema = z.object(initFields);
 export const savedMessageSchema = z.discriminatedUnion('ok', [
-  z.strictObject({
-    tohe: marker,
-    type: z.literal('saved'),
-    requestId,
-    ok: z.literal(true),
-  }),
-  z.strictObject({
-    tohe: marker,
-    type: z.literal('saved'),
-    requestId,
-    ok: z.literal(false),
-    error: z.enum(SAVE_ERROR_CODES),
-  }),
+  z.object(savedOkFields),
+  z.object({ ...savedErrorFields, error: z.string() }),
 ]);
+export const pauseMessageSchema = z.object(pauseFields);
+export const resumeMessageSchema = z.object(resumeFields);
 
-export const pauseMessageSchema = z.strictObject({
-  tohe: marker,
-  type: z.literal('pause'),
-});
-
-export const resumeMessageSchema = z.strictObject({
-  tohe: marker,
-  type: z.literal('resume'),
-});
-
-/** Every message the hub may send. */
+/** What a game reads from the hub. */
 export const hubMessageSchema = z.discriminatedUnion('type', [
   initMessageSchema,
   savedMessageSchema,
@@ -123,12 +85,38 @@ export const hubMessageSchema = z.discriminatedUnion('type', [
   resumeMessageSchema,
 ]);
 
+// Exact: what a sender must send.
+
+/** Exactly the messages a game may send, for a save budget of `saveBytes`. */
+export function exactGameMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
+  return z.discriminatedUnion('type', [
+    z.strictObject(helloFields),
+    z.strictObject(readyFields),
+    z.strictObject(saveFields(saveBytes)),
+  ]);
+}
+
+/** Exactly the messages the hub may send. */
+export const exactHubMessageSchema = z.discriminatedUnion('type', [
+  z.strictObject(initFields),
+  z.discriminatedUnion('ok', [
+    z.strictObject(savedOkFields),
+    z.strictObject({ ...savedErrorFields, error: z.enum(SAVE_ERROR_CODES) }),
+  ]),
+  z.strictObject(pauseFields),
+  z.strictObject(resumeFields),
+]);
+
 export type HelloMessage = z.output<typeof helloMessageSchema>;
 export type ReadyMessage = z.output<typeof readyMessageSchema>;
 export type SaveMessage = z.output<ReturnType<typeof saveMessageSchema>>;
-export type GameMessage = z.output<typeof gameMessageSchema>;
+/** A message a game sends. */
+export type GameMessage = z.output<ReturnType<typeof exactGameMessageSchema>>;
 export type InitMessage = z.output<typeof initMessageSchema>;
 export type SavedMessage = z.output<typeof savedMessageSchema>;
 export type PauseMessage = z.output<typeof pauseMessageSchema>;
 export type ResumeMessage = z.output<typeof resumeMessageSchema>;
+/** A hub message as a game reads it: `saved.error` may be a code this version does not know. */
 export type HubMessage = z.output<typeof hubMessageSchema>;
+/** A message the hub sends. */
+export type ExactHubMessage = z.output<typeof exactHubMessageSchema>;

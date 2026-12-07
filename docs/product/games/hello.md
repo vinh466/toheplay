@@ -38,7 +38,7 @@ One: solo, offline. No scores, no rooms.
 ## Budgets
 
 - **Save:** the state is under 30 bytes of JSON, far inside the default save budget of 64 KiB.
-- **Size:** about 36 kB of JavaScript (12 kB gzipped), measured locally with Vite 8.4.1 on 2026-12-07; almost all
+- **Size:** about 38 kB of JavaScript (12 kB gzipped), measured locally with Vite 8.4.1 on 2026-12-07; almost all
   of it is the SDK and `zod/mini`. No budget is set yet `[A]`.
 - **Weak phone:** not measured yet.
 

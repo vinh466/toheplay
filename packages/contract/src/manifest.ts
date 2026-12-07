@@ -1,6 +1,6 @@
 // The game manifest, `game.json`, protocol 1. Spec: docs/architecture/contracts/game-contract.md §3.
 import * as z from 'zod/mini';
-import { DEFAULT_SAVE_BYTES, PROTOCOL_VERSION } from './constants.ts';
+import { DEFAULT_SAVE_BYTES, MAX_SAVE_BYTES, PROTOCOL_VERSION } from './constants.ts';
 
 /** Kebab-case: lower-case letters and digits in groups joined by single hyphens. */
 export const GAME_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -20,8 +20,18 @@ export const ENTRY_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-
 export const CAPABILITIES = ['save'] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
-export const gameIdSchema = z.string().check(z.regex(GAME_ID_PATTERN));
-export const gameVersionSchema = z.string().check(z.regex(SEMVER_PATTERN));
+/** Length limits `[A]`: chosen, not measured. */
+export const MAX_ID_LENGTH = 64;
+export const MAX_VERSION_LENGTH = 64;
+export const MAX_TITLE_LENGTH = 80;
+
+export const gameIdSchema = z.string().check(z.maxLength(MAX_ID_LENGTH), z.regex(GAME_ID_PATTERN));
+export const gameVersionSchema = z.string().check(z.maxLength(MAX_VERSION_LENGTH), z.regex(SEMVER_PATTERN));
+const titleSchema = z.string().check(z.minLength(1), z.maxLength(MAX_TITLE_LENGTH));
+
+const capabilitiesSchema = z
+  .array(z.enum(CAPABILITIES))
+  .check(z.refine((list) => new Set(list).size === list.length, { message: 'capabilities must not repeat' }));
 
 export const manifestSchema = z.strictObject({
   id: gameIdSchema,
@@ -29,15 +39,13 @@ export const manifestSchema = z.strictObject({
   protocol: z.literal(PROTOCOL_VERSION),
   entry: z.string().check(z.regex(ENTRY_PATTERN)),
   title: z.strictObject({
-    vi: z.string().check(z.minLength(1)),
-    en: z.string().check(z.minLength(1)),
+    vi: titleSchema,
+    en: titleSchema,
   }),
-  capabilities: z
-    .array(z.enum(CAPABILITIES))
-    .check(z.refine((list) => new Set(list).size === list.length, { message: 'capabilities must not repeat' })),
+  capabilities: capabilitiesSchema,
   budgets: z._default(
     z.strictObject({
-      saveBytes: z._default(z.int().check(z.gte(1)), DEFAULT_SAVE_BYTES),
+      saveBytes: z._default(z.int().check(z.gte(1), z.lte(MAX_SAVE_BYTES)), DEFAULT_SAVE_BYTES),
     }),
     { saveBytes: DEFAULT_SAVE_BYTES },
   ),
@@ -51,7 +59,14 @@ export type GameManifest = z.output<typeof manifestSchema>;
 /** The JSON Schema of `game.json`, as checked in at `schema/game-manifest.schema.json`. */
 export function manifestJsonSchema(): Record<string, unknown> {
   return {
-    ...z.toJSONSchema(manifestSchema, { io: 'input', target: 'draft-2020-12' }),
+    ...z.toJSONSchema(manifestSchema, {
+      io: 'input',
+      target: 'draft-2020-12',
+      // A refinement has no JSON Schema form; say what the uniqueness check means.
+      override: (context) => {
+        if (context.zodSchema === capabilitiesSchema) context.jsonSchema.uniqueItems = true;
+      },
+    }),
     title: 'Tò He game manifest (game.json), protocol 1',
   };
 }
