@@ -72,3 +72,21 @@ Append-only. Newest last.
   - The integration tests read the Postgres image tag from `deploy/compose/compose.yaml`: one source.
   - Migrations are a static record per module, run with a Kysely bound to the module's schema; raw `sql` names its
     schema itself (`apps/api/src/modules/README.md`).
+- **2026-12-07.** The owner handed the master the day-to-day calls: "ok giờ bạn tự làm việc, chốt các giả định an
+  toàn mang tính hiệu quả và nâng cấp lẫn ổn định, đến các quyết định chặn thì báo tôi, làm đi". T3 decisions and
+  packet reads stay with the owner (working-with-agents guide); the master settles what sits inside an accepted
+  packet. Packets written for the owner:
+  - **K8** (T3): device profiles as the identity spec marks [M0], plus the outbox and jobs that K3 left out but the
+    spec assumes (identity §3.11 says K3 provides the outbox `[A]`). Decisions I1–I7.
+  - **K11** (T3, new): saves were in K8's row, but no document specifies the server side of saves, so they get their
+    own packet and the first save-sync spec. Decisions V1–V8. K5 now depends on K11. K3's packet still says "K8
+    then only adds the `identity` and `saves` modules"; it is accepted and stays as written.
+  - **K10** (T2, with one T3 point, C5: whether games may use WebAssembly, inline styles and blob workers).
+    Decisions C1–C5.
+
+  A `reviewer` at effort high read the three packets before the owner: no critical; 4 high, 8 medium, 11 low, 4
+  nits, all applied. The highs: retention would have deleted players who only sync saves (the resolver now marks
+  use and renews the cookie); K10's CSP hid a contract rule (now C5); K11 needs K4 and a lockfile turn; no body
+  limit before JSON parsing (now a platform limit, raised only on the save route).
+
+  Lockfile queue (proposed): K3 (built, PR #10), then K10 or K6, whichever the owner accepts first, then K8, then K11.
