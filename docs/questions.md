@@ -55,3 +55,20 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 - v1's "Where things stand" table in `surfaces.md` contradicts the rows above it and the surface-v2 log. The
   extraction treats ADRs and plan logs as more recent. Does anything in the rebuild depend on settling this, or can it
   be closed as historical?
+
+### Q-009: Where does prod run?
+
+- **Status:** resolved (2026-12-07). Prod runs on k3s, operated by the infra team. This repo delivers images and a
+  Helm chart, and local dev uses Docker Compose. See ADR-0005.
+- **Raised:** 2026-12-07, master, while drafting ADR-0002.
+- The reference deploy can be Docker Compose with Caddy, or the k3s this machine already runs (v1 used
+  Kubernetes/Helm with Caddy). Which host runs prod, and is it shared with other projects? This decides the deploy
+  ADR.
+
+### Q-010: Will third parties build games?
+
+- **Status:** open
+- **Raised:** 2026-12-07, master, while drafting ADR-0002.
+- The v1 PRD names "game creators, human or AI" (§10). If people outside the owner's control can ship a game, its
+  pure rules module cannot run in the API process: `node:vm` is not a security boundary `[T]`, so it would need
+  process-level isolation. Until this is answered, ADR-0002 allows first-party rules only.
