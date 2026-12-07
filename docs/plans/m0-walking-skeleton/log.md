@@ -40,3 +40,6 @@ Append-only. Newest last.
 - **2026-12-07.** The owner merged K2 (PR #6) and accepted packets K3 and K4 as written, G1–G7 and A1–A5 included
   ("ok chốt merge"). K2 is done; K4 starts (it is first in the lockfile queue); K3 follows K4; K6 waits for its
   packet.
+- **2026-12-07.** K4 started: `builder` at effort high, in its own worktree. Packet K6 (Site app, T2) written for the
+  owner to read (S1–S5). K6 now also depends on K4, because the game page validates `games/hello/game.json`; it runs
+  after K3 in the lockfile queue.

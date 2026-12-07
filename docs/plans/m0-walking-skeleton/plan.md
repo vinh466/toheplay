@@ -44,7 +44,7 @@ Packets that change the lockfile run one at a time, in this order. Docs-only pac
 | [K4](packets/k4-game-contract.md) | Game Contract (minimal), `game-sdk`, `rules` (seeded RNG; same rules run in a Node worker), `games/hello` | `packages/contract`, `packages/game-sdk`, `packages/rules`, `games/hello`, `docs/architecture/contracts/` | T3 (contract) | K1 | active |
 | K8 | Device profiles and save sync: `identity` (device profiles only) and `saves` modules, endpoints | `apps/api/src/modules/{identity,saves}` | T3 | K3, K7 accepted | not started |
 | K5 | Play app: SPA, PWA, sandboxed game host with origin checks, Dexie, sync (pull ≤ 2.5 s, never overwrite unpushed) | `apps/play/` | T2 | K4, K8 | not started |
-| K6 | Site app: one game page, metadata check at build, JS budget measurement (former S4) | `apps/site/` | T2 | K1 | not started |
+| [K6](packets/k6-site-app.md) | Site app: one game page, metadata check at build, JS budget measurement (former S4) | `apps/site/` | T2 | K1, K4 (manifest) | blocked (owner reads the packet) |
 | K10 | Minimal conformance: `games/hello` under Playwright with the production CSP; handshake ≤ 10 s; no outside requests | `packages/game-kit/` | T2 | K4 | not started |
 | K9 | Delivery: Dockerfiles (`api`, `web`, `games`), Helm chart, CI builds images and runs `helm lint`/`template` | `deploy/`, `.github/workflows/` | T2 | K3, K5, K6 | not started |
 
