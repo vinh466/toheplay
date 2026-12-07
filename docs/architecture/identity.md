@@ -24,10 +24,15 @@ and order live in [the M0 plan](../plans/m0-walking-skeleton/plan.md), never her
 
 - **The model is taken from v1** ([v1 PRD](../../archive/v1/tohe-PRD.md) §3, §6, §7, §12, §13) and is subject to P1.
   P1 may cut parts; the data model is laid out so that what M0 builds does not have to be redone.
-- **M0 builds only device profiles**: §3.1 (`devices`), §3.3 (`profiles`, device-owned rows only), flow §4.1, the
-  device cookie (§5.2), the per-IP limit on device creation (§6) and tests T-01 to T-04, T-06 and T-08. Everything
-  else is specified now and built later, one PR per step (ADR-0004, guardrail 4): the move into an account (T-05) comes
-  with email-code accounts, the transfer code (T-07) when P1 keeps it. Sections and rows built in M0 carry **[M0]**.
+- **M0 builds only device profiles.** Sections and rows built in M0 carry **[M0]**:
+  - tables (§3.11): `identity.devices`, `identity.profiles`, `identity.retired_ids`, and the limiter table;
+  - flow §4.1, with client-generated profile ids so a first visit works offline;
+  - the device cookie (§5.2), the CSRF and origin checks (§5.3) on every M0 route, the client-IP derivation and the
+    per-IP limit on device creation (§6);
+  - the `identity.profile_deleted` event (§3.10);
+  - tests T-01 to T-04, T-06, T-08, T-11, T-12 and T-62.
+- Everything else is specified now and built later, one PR per step (ADR-0004, guardrail 4). The move into an account
+  (T-05) comes with email-code accounts; the transfer code (T-07) comes when P1 keeps it.
 - **Tags used on every rule:**
 
 | Tag | Meaning |
@@ -52,6 +57,7 @@ and order live in [the M0 plan](../plans/m0-walking-skeleton/plan.md), never her
 | D2 | Player session 90 days sliding, no absolute limit stated [v1 L370] | 90 days sliding **plus a 365-day absolute limit** [new] | ASVS V7.3.2 (L2) requires an absolute maximum lifetime [V] |
 | D3 | Console and Studio: 12 h, not sliding [v1 L372]; no idle limit stated | 12 h absolute **plus a 30-minute idle limit** [new] | ASVS V7.3.1 (L2) requires an inactivity timeout; NIST SP 800-63B-4 says the AAL2 inactivity timeout SHOULD be at most 1 hour [V] |
 | D4 | Security stamp checked every 5 minutes [v1 L370] | Checked **on every request**; 5 minutes stays as the ceiling for any future cache [new] | The session row is read on every request anyway (§5.4), so the check is free and stricter |
+| D5 | 10 wrong passwords **lock the account** for 5 min [v1 L385] | 10 consecutive wrong passwords lock **only password sign-in** for that address for 5 min; email code and OAuth still work [new] | A whole-account lock lets anyone who knows an address lock its owner out (ASVS V6.1.1 asks to prevent malicious lockout) [V]. The owner decides between the two readings |
 
 Everything else marked `[new]` fills a gap v1 leaves open (a format, a key, a lifetime nobody stated); it does not
 contradict a v1 rule.
@@ -66,7 +72,7 @@ contradict a v1 rule.
 | **Device profile** **[M0]** | A player profile owned by a device, not an account. No email, no public ID, no public board, no age [v1 L126] | At most 5 per device [v1 L126, L392]. Unused ones are deleted after 90 days [v1 L392]. Results never reach public boards [v1 L405]. It can move into an account **keeping its id** [v1 L126, L339], or to another device with a transfer code [v1 L339] |
 | **Account** | A person who signs in. One verified email that nobody else sees [v1 L127, L402] | Owns 1–5 player profiles; the first is created with the account; the last cannot be removed [v1 L127] |
 | **Player profile** | One player: a free, non-unique name of at most 64 characters, an avatar, an optional PIN. Saves and scores belong to the profile [v1 L128] | Renames: 5 per 24 h, moderators unlimited [v1 L391]. Offensive names refused [v1 L338] |
-| **Public ID** | 12 digits with a check digit, shown as `1234 5678 9012`; never changes; an address, not a secret and not a way to sign in [v1 L129] | Only account-owned profiles have one [v1 L126, L129]. Never reused [new] |
+| **Public ID** | 12 digits with a check digit, shown as `1234 5678 9012`; never changes; an address, not a secret and not a way to sign in [v1 L129] | Only account-owned profiles have one [v1 L126, L129]. Never reused: a deleted one goes to `retired_ids` (§3.11) [new] |
 | **Child profile** | A profile with an age band, never an account; the account owner acts as parent [v1 L130, L350–363] | **Open: Q-011.** The data model reserves a nullable `age_band` column and nothing else |
 | **Agent** | A named, token-holding automated user with closed scopes [v1 L135, L668–677] | §4.11 |
 | **Staff, Studio member** | Platform roles in the console; contributor and reviewer roles in the Studio [v1 L133–134, L685] | Roles belong to the console and Studio modules (later). Whether staff are ordinary accounts: **open, Q-016** |
@@ -101,7 +107,8 @@ v1 fixes the shape (12 digits, a check digit, grouped 4-4-4) [v1 L129] but not t
    - The check digit is the final interim digit. Running the full 12 digits through the table gives 0 for a valid ID.
    - Checked locally on 2026-12-07: `572` gives check digit 4 (the published example), `12345678901` gives `8`, and all
      2,358,126 single-digit and adjacent-swap mutations of 20,000 random IDs were detected.
-3. Insert; on a unique-index conflict draw again (at most 5 tries, then fail loudly). The space is 9 × 10¹⁰.
+3. Insert; if the value is taken by a profile or listed in `retired_ids`, draw again (at most 5 tries, then fail
+   loudly). The space is 9 × 10¹⁰.
 4. Input accepts digits with any spaces or dashes; it strips them, then checks length 12 and the check digit before
    any database read. A wrong check digit answers like an unknown ID (§7).
 
@@ -142,15 +149,19 @@ All tables live in the Postgres schema `identity`, accessed with Kysely (ADR-000
 
 | Secret | Entropy | Stored as | Why |
 | --- | --- | --- | --- |
-| Device credential, session token, agent token, OAuth state, OAuth binding token | 256 bits from `crypto.randomBytes(32)` | SHA-256, `bytea` (32 bytes) | ≥ 112 bits, so a plain hash is enough (ASVS V6.5.2) [V] |
-| Email code (6 digits), transfer code (8 characters) | 20 and 40 bits | HMAC-SHA-256 under the server key `IDENTITY_CODE_KEY`, over `purpose ‖ attempt id ‖ code` | Short codes must not be brute-forced from a database dump; the key never sits in the database |
-| Manage PIN (6 digits), profile PIN (4 digits) | 20 and 13 bits | Argon2id over `HMAC-SHA-256(IDENTITY_PIN_KEY, owner id ‖ PIN)` | Argon2id is the password hash (ASVS V11.4.2); the keyed pre-hash stops an offline search of the tiny PIN space from a dump alone |
+| Device credential, session token, agent token, OAuth state, OAuth binding token, sign-up, reset and TOTP-enrolment tokens | 256 bits from `crypto.randomBytes(32)` | SHA-256, `bytea` (32 bytes) | ≥ 112 bits. ASVS V6.5.2 sets that threshold for a plain hash of lookup secrets; these are not lookup secrets, and the same threshold is applied by analogy [V] |
+| Email code (6 digits) | 20 bits | HMAC-SHA-256 under `IDENTITY_CODE_KEY`, over the length-prefixed fields (`"email"`, attempt id, code) | A short code must not be brute-forced from a database dump; the key never sits in the database |
+| Transfer code (8 characters) | 40 bits | HMAC-SHA-256 under `IDENTITY_CODE_KEY`, over the length-prefixed fields (`"transfer"`, code) | No attempt id exists at redeem time, so the MAC must be computable from the code alone to be looked up (§4.2) |
+| Manage PIN (6 digits), profile PIN (4 digits) | 20 and 13 bits | Argon2id over `HMAC-SHA-256(IDENTITY_PIN_KEY, length-prefixed (owner id, PIN))` | Argon2id is the password hash (ASVS V11.4.2); the keyed pre-hash stops an offline search of the tiny PIN space from a dump alone |
 | Password | User-chosen | Argon2id PHC string from `argon2` | ASVS V11.4.2 [V]; OWASP ranks Argon2id first [T] |
 | TOTP seed | 160 bits | AES-256-GCM ciphertext under `IDENTITY_TOTP_KEY` | A TOTP seed must be recoverable to verify, so it cannot be hashed |
-| PKCE `code_verifier` | 256 bits | Plain, for at most 10 minutes, then deleted | It must be sent to the token endpoint; it is useless without the authorization code |
+| PKCE `code_verifier`, OIDC `nonce` | 256 bits each | Plain, for at most 10 minutes, then deleted | Both must be handed to `openid-client` as they are (the verifier goes to the token endpoint; the nonce is compared with the ID token's claim). Each is useless without the authorization code |
 
-- Keys come from Kubernetes Secrets by reference (ADR-0005), 32 random bytes each. Every MAC and ciphertext row
-  carries a `key_id smallint`, so a key can be rotated without breaking live rows [new].
+- **Length prefix** [new]: every MAC input is a sequence of fields, each written as a 4-byte big-endian length then
+  its UTF-8 bytes, so no two different field lists produce the same input.
+- Keys come from Kubernetes Secrets by reference (ADR-0005), 32 random bytes each. Every MAC, keyed hash and
+  ciphertext row carries a `key_id smallint`, so a key can be rotated without breaking live rows [new]. While two keys
+  are live, a lookup by MAC computes it under each live key and matches any of them (`code_mac = ANY($macs)`).
 - Lookups by a token use its hash on a unique index; the comparison happens in the index, so a timing difference
   reveals nothing about the secret [new]. MAC comparisons outside an index use `crypto.timingSafeEqual` [new].
 
@@ -166,6 +177,8 @@ All tables live in the Postgres schema `identity`, accessed with Kysely (ADR-000
 - Index: `(last_seen_at)` for the retention job.
 - Retention: deleted with its profiles when `last_seen_at` is older than 90 days [v1 L392]. Deleting a device deletes
   every session row created on it (`sessions.device_id` ON DELETE CASCADE) [new].
+- A device row is created by the first call that reaches the server without a valid device cookie, never earlier: a
+  first visit offline has no device row, only profiles the client created locally (§4.1) [new].
 - No user agent, IP or fingerprint is stored [new]; v1 keeps device data technical only [v1 L709].
 
 ### 3.2 `accounts`
@@ -175,8 +188,8 @@ All tables live in the Postgres schema `identity`, accessed with Kysely (ADR-000
 | `id` | `uuid` PK | |
 | `email` | `text` NOT NULL | As verified; shown only to the owner [v1 L127, L402] |
 | `email_key` | `text` NOT NULL UNIQUE | Normalised: trimmed, lower-cased, at most 254 characters. No provider-specific rewriting (no dot stripping) [new] |
-| `password_hash` | `text` NULL | Argon2id PHC string; NULL when no password is set [v1 L321] |
-| `manage_pin_hash` | `text` NULL | §3 table above [v1 L352] |
+| `password_hash` | `text` NULL | Argon2id PHC string [v1 L321]; NULL when no password is set. A password is optional [A]: sign-up is by email code [v1 L319], so an account can exist without one |
+| `manage_pin_hash`, `manage_pin_key_id` | `text`, `smallint` NULL | §3 table above [v1 L352] |
 | `security_stamp` | `bytea` NOT NULL | 16 random bytes; replaced on every event in §4.10 [v1 L370–371] |
 | `status` | `text` NOT NULL | `active`, `suspended`, `deletion_requested` (CHECK) [v1 L343, L403] |
 | `deletion_due_at` | `timestamptz` NULL | Request time + 7 days [v1 L343] |
@@ -194,13 +207,13 @@ id never changes [v1 L126, L339].
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| `id` | `uuid` PK | Never changes, whoever owns the row [v1 L126] |
+| `id` | `uuid` PK | A UUIDv4 generated by the client, so a profile exists offline before any network (§4.1) [new]. Never changes, whoever owns the row [v1 L126]; never re-owned by a create call |
 | `device_id` | `uuid` NULL FK → `devices` ON DELETE CASCADE | Set for a device profile |
-| `account_id` | `uuid` NULL FK → `accounts` ON DELETE CASCADE | Set for an account profile |
+| `account_id` | `uuid` NULL FK → `accounts` ON DELETE CASCADE | Set for an account profile. In M0 the column exists without its FK; the migration that creates `accounts` adds it (§3.11) |
 | `public_id` | `char(12)` NULL UNIQUE | §2.2; set when the row first belongs to an account [v1 L126, L129] |
-| `name` | `text` NOT NULL | 1–64 characters [v1 L128], name filter [v1 L338] |
+| `name` | `text` NOT NULL | 1–64 characters [v1 L128], after the normalisation below; name filter [v1 L338] |
 | `avatar` | `text` NOT NULL | An avatar key from a closed set [A] |
-| `pin_hash` | `text` NULL | Profile PIN, 4 digits [v1 L128, L387]; its role is Q-017 |
+| `pin_hash`, `pin_key_id` | `text`, `smallint` NULL | Profile PIN, 4 digits [v1 L128, L387]; its role is Q-017 |
 | `age_band` | `text` NULL | Reserved for child profiles, Q-011 |
 | `created_at`, `last_used_at` | `timestamptz` NOT NULL | `last_used_at` updated at most once per 24 h [new] |
 
@@ -210,8 +223,21 @@ id never changes [v1 L126, L339].
 - The 5-profile caps [v1 L127, L392] are enforced in the transaction that adds a row: `SELECT … FOR UPDATE` on the
   owning `devices` or `accounts` row, then count [new]. A unique or check constraint cannot count rows.
 - Retention: device profiles unused for 90 days are deleted [v1 L392]; account profiles live until deleted [v1 L342].
+  A deleted profile's id goes to `retired_ids` and can never be created again [new].
+- **Names** [new]. v1 says "≤ 64 characters" [v1 L128] without a unit. The server, in this order:
+  1. normalises to Unicode NFC;
+  2. removes control characters (category Cc) and the bidirectional controls U+061C, U+200E, U+200F, U+202A–U+202E
+     and U+2066–U+2069; it keeps U+200D (zero-width joiner), which emoji sequences need;
+  3. trims leading and trailing white space;
+  4. counts Unicode code points, 1–64. Code points, not grapheme clusters, because grapheme rules change with the ICU
+     version and the count must be stable;
+  5. an empty result gets a suggested name [v1 L163].
+- **Name filter** [v1 L338]. M0 ships the filter as an interface with an empty word list [A]; the list itself is a P1
+  product item.
 - **Re-owning, not copying** [new]: moving a device profile into an account runs, in one transaction,
-  `UPDATE profiles SET device_id = NULL, account_id = $account, public_id = $new_public_id WHERE id = $id`. Other
+  `UPDATE profiles SET device_id = NULL, account_id = $account, public_id = $new_public_id WHERE id = $id AND
+  device_id = $device AND account_id IS NULL`, and requires exactly one updated row (otherwise `404`). The same
+  transaction deletes any live transfer code of that profile, so a code can never move an account profile. Other
   modules key their data by `profiles.id` and need no change.
 
 ### 3.4 `profile_aliases`
@@ -254,12 +280,14 @@ A merged profile id stays reachable as an alias [v1 L340].
 | `id` | `uuid` PK | Returned to the client; the code is tied to it [v1 L383] |
 | `purpose` | `text` NOT NULL | `sign_in_or_up`, `reset_password`, `change_email`, `step_up` |
 | `email_key` | `text` NOT NULL | The address the code went to (or, for a decoy, would have) |
-| `account_id` | `uuid` NULL | NULL for sign-up and decoys |
+| `account_id` | `uuid` NULL FK → `accounts` ON DELETE CASCADE | NULL for sign-up and decoys |
 | `device_id` | `uuid` NULL | The device that asked; the code is accepted only from it [new] |
 | `code_mac`, `key_id` | `bytea`, `smallint` NOT NULL | Random for a decoy, so no code matches |
 | `decoy` | `boolean` NOT NULL | No email is delivered (§7) |
 | `tries` | `smallint` NOT NULL DEFAULT 0 | Burnt at 5 [v1 L383] |
 | `created_at`, `expires_at`, `consumed_at` | `timestamptz` | `expires_at` = +10 min (D1) |
+| `followup_hash` | `bytea` NULL UNIQUE | SHA-256 of the sign-up token (§4.3) or reset token (§4.4) issued when the code was right [new] |
+| `followup_expires_at`, `followup_used_at` | `timestamptz` NULL | 10 minutes; single use [new] |
 
 - Retention: deleted 24 h after `expires_at` [new]. The record of sent emails (30 days [v1 L393]) is the `notify`
   module's.
@@ -288,17 +316,20 @@ A merged profile id stays reachable as an alias [v1 L340].
 | `state_hash` | `bytea` NOT NULL UNIQUE | SHA-256 of `state` |
 | `binding_hash` | `bytea` NOT NULL | SHA-256 of the binding cookie value (§5.2) |
 | `code_verifier` | `text` NOT NULL | PKCE, plain (§3 table) |
-| `nonce_hash` | `bytea` NULL | OIDC only |
-| `provider` | `text` NOT NULL | |
+| `nonce` | `text` NULL | OIDC only; plain (§3 table) |
+| `provider` | `text` NOT NULL | Also part of the callback path; the callback checks they match (§4.6) |
 | `purpose` | `text` NOT NULL | `sign_in` or `link` |
 | `session_id` | `uuid` NULL FK → `sessions` ON DELETE CASCADE | Required for `link` |
 | `device_id` | `uuid` NULL | |
 | `return_route` | `text` NOT NULL | A route id from a closed list, never a URL (§4.6) |
 | `created_at`, `expires_at`, `consumed_at` | `timestamptz` | |
 
-- Retention: deleted at consumption or 1 h after expiry.
+- Retention: `code_verifier` and `nonce` are cleared at consumption; the row, with `consumed_at` set so a replay is
+  refused, is deleted 1 h after `expires_at`.
 
-### 3.8 `totp_credentials`
+### 3.8 `totp_credentials` and `totp_enrolment_tokens`
+
+`totp_credentials`:
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -306,6 +337,11 @@ A merged profile id stays reachable as an alias [v1 L340].
 | `seed_ciphertext`, `key_id` | `bytea`, `smallint` NOT NULL | AES-256-GCM, nonce and tag included |
 | `confirmed_at` | `timestamptz` NULL | Usable only once confirmed with a first code |
 | `last_step` | `bigint` NULL | Highest accepted 30-second step; any step ≤ it is refused (ASVS V6.5.1) [new] |
+
+`totp_enrolment_tokens` [new]: `account_id uuid PK FK → accounts ON DELETE CASCADE`, `token_hash bytea NOT NULL
+UNIQUE`, `created_by uuid NOT NULL`, `created_at`, `expires_at`, `used_at NULL`. One live token per account; issued
+when a staff role is granted (§4.9). Its lifetime and how it reaches the person are Q-016; until answered, 24 hours
+and shown once to the granting staff member [A].
 
 ### 3.9 `agents`, `agent_tokens`, `transfer_codes`, `rate_limits`
 
@@ -319,14 +355,15 @@ A merged profile id stays reachable as an alias [v1 L340].
 | `id` | `uuid` PK | |
 | `agent_id` | `uuid` NOT NULL FK → `agents` ON DELETE CASCADE | |
 | `token_hash` | `bytea` NOT NULL UNIQUE | Shown once, stored as a hash [v1 L668] |
-| `label` | `text` NOT NULL | First 8 characters after the prefix, for display only [new] |
+| `label` | `text` NOT NULL | `agt_` + the first 8 hex characters of the row `id`, for display only. Taken from the id, not the token, so it reveals no secret bits [new] |
 | `scopes` | `text[]` NOT NULL | Each in the closed list, today only `studio.draft` [v1 L671]; CHECK enforced |
 | `created_at`, `expires_at` | `timestamptz` NOT NULL | 1–90 days, default 30 [v1 L668]; CHECK on the range |
 | `revoked_at`, `last_used_at` | `timestamptz` NULL | |
 
 `transfer_codes`: `id uuid PK`, `profile_id uuid NOT NULL UNIQUE FK → profiles ON DELETE CASCADE` (one live code per
 profile [new]), `code_mac bytea NOT NULL UNIQUE`, `key_id smallint`, `created_at`, `expires_at` (+10 min [v1 L390]),
-`consumed_at NULL`. Deleted at use or 1 h after expiry [new].
+`consumed_at NULL`. A consumed row stays until 1 h after `expires_at`, so a replay is refused, then is deleted [new].
+Deleted at once when its profile moves into an account (§3.3).
 
 `rate_limits`: the table `rate-limiter-flexible` uses for its Postgres store (key, points, expiry). Whether the
 library takes a schema name, or the table is created by our migration with `tableCreated: true`, is `[U]` and is
@@ -340,52 +377,111 @@ Written to the outbox in the same transaction as the change (ADR-0002, rule 1) [
 | --- | --- | --- |
 | `identity.profile_moved` | A device profile moved into an account or to another device | `saves`, `runs` (no data change; ownership only) |
 | `identity.profile_merged` | A device profile merged into another profile | `saves`, `runs` (combine data, Q-018) |
-| `identity.profile_deleted` | A profile was deleted | Every module holding profile data |
-| `identity.account_deleted` | An admin confirmed a deletion | Every module holding account data [v1 L344] |
+| `identity.profile_deleted` **[M0]** | A profile was deleted, by any path: a user's delete, the retention job, a device's deletion | Every module holding profile data |
+| `identity.account_deleted` | An admin confirmed a deletion. Carries `accountId`, every `profileId` and every alias id of those profiles | Every module holding account data [v1 L344] |
+| `identity.account_suspended` | An account was suspended. Carries `accountId` and every `profileId` | `runs` (off the boards), `entries` (share links revoked) [v1 L403–404] |
+| `identity.account_reinstated` | A suspension was lifted [A] | The same consumers |
 | `identity.email_requested` | Any email the identity module wants sent | `notify` |
 | `identity.audit` | Every security event in §4 marked "audited" | `audit` (kept 1 year [v1 L393]) |
+
+- **No silent deletion** [new]. A foreign-key cascade emits no event, so no profile row is ever removed by a cascade
+  alone: every path that deletes profiles (a user's delete, the retention job, a device's deletion, an account's
+  deletion) first selects the profile ids, writes their events and `retired_ids` rows, then deletes, in one
+  transaction. The cascades stay as a safety net.
+
+### 3.11 `retired_ids`, and what M0 creates
+
+`retired_ids` **[M0]** [new]:
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `kind` | `text` NOT NULL | `profile_id` or `public_id` (CHECK) |
+| `value` | `text` NOT NULL | The retired id |
+| `retired_at` | `timestamptz` NOT NULL | |
+
+- PK `(kind, value)`. Kept forever; a row is a few dozen bytes.
+- It makes "never reused" hold for both ids: a profile id or public ID that ever existed cannot be created again.
+
+**M0 migrations** create only these, in the schema `identity` [new]:
+
+1. `devices` (§3.1), complete.
+2. `profiles` (§3.3), with every column, so later steps add no column. `account_id` has no FK yet, and a temporary
+   CHECK `account_id IS NULL`; the migration that creates `accounts` adds the FK and drops that CHECK.
+3. `retired_ids` (this section).
+4. The limiter table (§3.9), for the device-creation limit.
+
+M0 has no `sessions` and no `accounts`, so T-06 checks only devices, profiles, `retired_ids` and events; its session
+part is added by the packet that creates `sessions`. Outbox rows go to the outbox table that the API skeleton (K3)
+provides [A].
 
 ## 4. Flows
 
 Shapes are illustrative (`name {fields}` → `status {fields}`), not final API paths or OpenAPI. Every flow that
 changes state is a `POST` (§5.3). "Rotate" means: issue a new session token for the same `sessions.id`, store its hash,
-set the cookie; the old token stops working at once.
+set the cookie; the old token stops working at once. A request from another tab still carrying the old token gets
+`401`; the client retries it once, by then with the new cookie. There is no grace period for old tokens (ASVS
+V7.2.4) [new].
 
 ### 4.1 Create and use a device profile [M0]
 
-1. `createDeviceProfile {name?, avatar?}`. Limits: per-IP device bucket (§6).
-2. Without a valid device cookie, the server creates a `devices` row and sets `__Host-tohe_dev` (§5.2) [new].
-3. In one transaction: lock the `devices` row, count its profiles, refuse a sixth [v1 L126, L392] →
-   `409 {error: "device_full"}`.
-4. Insert the profile. An empty name gets a suggested name and avatar [v1 L163]; a given name passes the name filter
-   [v1 L338].
-5. → `201 {profileId, name, avatar}`. No public ID [v1 L126].
-6. **Use.** Every request that acts as a profile names `profileId`. The server resolves the device cookie, then checks
+The Play app writes to the device first (ADR-0002, rule 5), so a first-time player must get a profile while offline.
+
+1. **Offline** [new]: the Play app creates the profile locally with `profileId = crypto.randomUUID()` (a UUIDv4),
+   stores it in IndexedDB and keys its local saves by it. No server call is needed to play.
+2. **When online**: `createDeviceProfile {profileId, name?, avatar?}`. Limits: per-IP device bucket (§6). The server
+   accepts only a well-formed version-4 UUID; anything else is `400` [new].
+3. Without a valid device cookie, the server creates a `devices` row and sets `__Host-tohe_dev` (§5.2) [new].
+4. In one transaction [new]:
+   1. lock the `devices` row;
+   2. if `profileId` is in `retired_ids`, or is an alias (§3.4, once that table exists) →
+      `409 {error: "profile_id_taken"}`;
+   3. `INSERT … ON CONFLICT (id) DO NOTHING`;
+   4. no row inserted: if the existing row belongs to this device, answer as step 5 (an idempotent replay); if it
+      belongs to another device or to an account → `409 {error: "profile_id_taken"}`. The row is **never re-owned**
+      by a create call;
+   5. a row inserted: count this device's profiles and roll back a sixth [v1 L126, L392] →
+      `409 {error: "device_full"}`.
+5. → `201 {profileId, name, avatar}` (`200` for a replay). No public ID [v1 L126]. An empty name gets a suggested name
+   and avatar [v1 L163]; a given name is normalised and filtered (§3.3) [v1 L338].
+6. On `409 profile_id_taken`, which a random UUIDv4 never hits by chance, the Play app generates a new id and re-keys
+   its local data [A]. On `409 device_full` the profile stays local only and the app says so [A]. On `429` the app
+   keeps playing locally and retries later with back-off; the profile stays local until a create succeeds [new].
+7. **Use.** Every request that acts as a profile names `profileId`. The server resolves the device cookie, then checks
    `profiles.device_id = device.id` (or, when signed in, `profiles.account_id = session.account_id`). Any mismatch
    answers `404 {error: "not_found"}`, the same as a missing profile [v1 L401] [new].
-7. `listDeviceProfiles {}` → `200 {profiles: [{profileId, name, avatar}]}`, only this device's rows.
-8. `deleteDeviceProfile {profileId}` → deleted at once [v1 L342]; `identity.profile_deleted`. No PIN, since a device
-   profile has none [A].
-9. **Retention job** (daily): delete device profiles unused for 90 days and devices unseen for 90 days [v1 L392].
+8. `listDeviceProfiles {}` → `200 {profiles: [{profileId, name, avatar}]}`, only this device's rows.
+9. `deleteDeviceProfile {profileId}` → deleted at once [v1 L342]; its id goes to `retired_ids`;
+   `identity.profile_deleted`. No PIN, since a device profile has none [A].
+10. **Retention job** (daily): delete device profiles unused for 90 days and devices unseen for 90 days [v1 L392],
+    each profile with its `retired_ids` row and `identity.profile_deleted` event (§3.10). A device that comes back
+    after that with an old local profile gets `409 profile_id_taken` and follows step 6.
 
 ### 4.2 Transfer a device profile with a code
 
 1. Device A: `createTransferCode {profileId}`. Device A must own the profile.
-2. The server draws 8 characters from Crockford base32 (40 bits), shown as `XXXX-XXXX` [new]; stores its MAC, replacing
-   any live code for that profile; expiry 10 minutes, single use [v1 L390].
+2. The server draws 8 characters from Crockford base32 (40 bits), shown as `XXXX-XXXX` [new]; stores its MAC (§3
+   table) under the current key, replacing any live code for that profile; on a unique clash of `code_mac` it draws
+   again. Expiry 10 minutes, single use [v1 L390].
 3. → `201 {code, expiresAt}`. The code is shown once.
 4. Device B: `redeemTransferCode {code}`. Limits: per-IP code bucket (§6). Input is upper-cased, `I`/`L` read as `1`,
    `O` as `0`, dashes and spaces stripped (Crockford rules) [new].
-5. In one transaction: find the row by MAC, check not expired and not consumed, lock device B's row, refuse a sixth
-   profile, set `profiles.device_id = B`, mark the code consumed. Device B gets a device cookie if it has none.
-6. → `200 {profileId, name, avatar}`. Every failure answers `400 {error: "invalid_or_expired"}` [new].
+5. In one transaction [new]:
+   1. consume atomically: `UPDATE transfer_codes SET consumed_at = now() WHERE code_mac = ANY($macs) AND
+      consumed_at IS NULL AND expires_at > now() RETURNING profile_id`. No row → `400 {error: "invalid_or_expired"}`;
+      of two concurrent redeems, exactly one gets the row;
+   2. lock device B's row; refuse a sixth profile → roll back (the code stays live) → `409 {error: "device_full"}`;
+   3. `UPDATE profiles SET device_id = $B WHERE id = $profile AND device_id IS NOT NULL AND account_id IS NULL`;
+      require one row, otherwise roll back → `400 {error: "invalid_or_expired"}`.
+   Device B gets a device cookie if it has none.
+6. → `200 {profileId, name, avatar}`. Every other failure answers `400 {error: "invalid_or_expired"}` [new].
 7. Event `identity.profile_moved`. Device A's next request for that profile gets `404`; the Play app says the profile
    moved [A].
 
 ### 4.3 Sign-up and sign-in by email code
 
 1. `requestEmailCode {email, purpose: "sign_in_or_up"}`. One entry point for both, so the client never learns which
-   one it is (§7). Limits: per address 1/min and 5/h [v1 L384], per-IP sign-in bucket [v1 L388].
+   one it is (§7). Limits: per address 1/min and 5/h [v1 L384], the per-address daily ceiling of wrong codes (§6),
+   per-IP sign-in bucket [v1 L388].
 2. Normalise the email (§3.2). In one transaction, insert an `email_code_attempts` row and an
    `identity.email_requested` outbox row in **every** branch (§7):
 
@@ -393,20 +489,37 @@ set the cookie; the old token stops working at once.
    | --- | --- | --- |
    | Active account | `account_id` set | Sign-in code |
    | No account, registration open | `account_id` NULL | Sign-up code |
-   | No account, registration closed; or account suspended | `decoy = true` | Outbox row marked `deliver = false` [new] |
+   | No account, registration closed; account suspended; account in `deletion_requested` | `decoy = true` | Outbox row marked `deliver = false` [new] |
+
+   An account in `deletion_requested` behaves like a suspended one until Q-020 is answered [A].
 
    Registration modes are Q-012; until it is resolved, registration is open [A].
 3. → `202 {attemptId, expiresIn: 600, resendAfter: 60}`, identical in every case.
 4. `verifyEmailCode {attemptId, code}`. Limits: per-IP code bucket. The attempt must belong to the caller's device
    [new].
-5. Atomically: `UPDATE … SET tries = tries + 1 WHERE id = $1 AND consumed_at IS NULL AND expires_at > now() AND
-   tries < 5 RETURNING …`; compare the MAC with `timingSafeEqual`. Single use [v1 L383].
-   - Wrong, decoy, expired or burnt → `400 {error: "invalid_code"}` in every case.
+5. Check and consume in **one** conditional statement, so two concurrent right answers cannot both win [new]. The
+   server first computes the MAC of the submitted code under each live key (§3), then:
+
+   ```sql
+   UPDATE identity.email_code_attempts
+      SET tries = tries + 1,
+          consumed_at = CASE WHEN code_mac = ANY($macs) THEN now() END
+    WHERE id = $attempt AND device_id = $device
+      AND consumed_at IS NULL AND expires_at > now() AND tries < 5
+   RETURNING consumed_at IS NOT NULL AS ok, purpose, account_id, email_key, decoy
+   ```
+
+   - The comparison runs inside Postgres. Its timing can reveal at most how many leading bytes of two MACs match,
+     which says nothing about the code without the key [new].
+   - Single use [v1 L383]. No row, or `ok = false` → `400 {error: "invalid_code"}` in every case (wrong, decoy,
+     expired, burnt, other device). A wrong answer also adds one point to the address's daily ceiling (§6).
 6. Right code, existing account → create a `play` session (§5), audited → `200 {status: "signed_in"}`.
 7. Right code, no account → `200 {status: "needs_sign_up", signUpToken}`. The token is single use, 10 minutes,
-   stored as a hash on the attempt row [new]. Telling the caller now is safe: they have proven they control the
-   address.
+   stored as `followup_hash` on the attempt row (§3.6) [new]. Telling the caller now is safe: they have proven they
+   control the address.
 8. `completeSignUp {signUpToken, ageConfirmed16: true, termsVersion, profile: {name, avatar} | moveProfileIds: [id]}`
+   - Consumes the token with `UPDATE … SET followup_used_at = now() WHERE followup_hash = $h AND followup_used_at IS
+     NULL AND followup_expires_at > now()`, requiring one row [new].
    - Refused unless `ageConfirmed16` is true and `termsVersion` is current [v1 L319–320].
    - Creates the account with `email` from the attempt, never from the request [new].
    - Creates the first profile [v1 L127], or moves the listed device profiles in (§4.5) [v1 L172].
@@ -418,7 +531,8 @@ set the cookie; the old token stops working at once.
 
 ### 4.4 Password: set, sign in, reset, change, remove; email change
 
-All optional [v1 L321]. Password rules [new], from ASVS 5.0 V6.2 [V]:
+Password flows come from v1 [v1 L321]; that a password is optional is an assumption (§3.2) [A]. Password rules
+[new], from ASVS 5.0 V6.2 [V]:
 
 - 8–128 characters; any characters; no composition rules; checked exactly as received, no trimming or case change.
 - Refused if in the bundled top-passwords list (at least the top 3,000, V6.2.4) or the context words list
@@ -429,24 +543,27 @@ All optional [v1 L321]. Password rules [new], from ASVS 5.0 V6.2 [V]:
 Flows:
 
 1. **Set** `setPassword {password}`: needs step-up 2 (§4.8) [new]. Audited; email notice [new].
-2. **Sign in** `signInWithPassword {email, password}`. Limits: per-IP sign-in bucket; per-address lockout, 10 wrong
-   lock it for 5 minutes [v1 L385].
-   - Unknown email, no password set, suspended account: run one Argon2id verify against a fixed dummy hash with the
-     same parameters, then fail (§7) [new].
+2. **Sign in** `signInWithPassword {email, password}`. Limits: per-IP sign-in bucket; per-address lockout: 10 wrong
+   lock it for 5 minutes [v1 L385], counted as consecutive failures and reset by a success; 100 consecutive failures
+   disable password sign-in for that address until a reset (§6, D5).
+   - Unknown email, no password set, suspended or `deletion_requested` account: run one Argon2id verify against a
+     fixed dummy hash with the same parameters, then fail (§7) [new].
    - Any failure → `401 {error: "invalid_credentials"}`. Locked → `429 {error: "try_later", retryAfter}`, keyed by
      address, so it says nothing about whether an account exists.
    - Success → `play` session, audited. If the stored hash uses old parameters, rehash [new].
 3. **Reset** [v1 L321]: `requestEmailCode {email, purpose: "reset_password"}` (same no-discovery rules as §4.3) →
-   `verifyEmailCode` → `200 {status: "reset_ready", resetToken}` (single use, 10 min) → `resetPassword {resetToken,
-   password}`. Effects: replace the stamp, delete every session (§4.10), clear the lockout [v1 L385], create a new
-   session, send a notice [new]. On an account with TOTP the reset also needs a TOTP code (ASVS V6.4.3) [new].
+   `verifyEmailCode` → `200 {status: "reset_ready", resetToken}` (single use, 10 min, stored as `followup_hash` on
+   the attempt and consumed like the sign-up token, §4.3 step 8) → `resetPassword {resetToken, password}`. Effects:
+   replace the stamp, delete every session (§4.10), clear the lockout and the 100-failure disable [v1 L385], create a
+   new session, send a notice [new]. On an account with TOTP the reset also needs a TOTP code (ASVS V6.4.3) [new].
 4. **Change** `changePassword {currentPassword, newPassword}` (ASVS V6.2.3) [new]. Replace the stamp; delete the
    other sessions; rotate this one (ASVS V7.4.3) [new].
 5. **Remove** `removePassword {}`: step-up 2; refused if no other way in would remain (§4.7) [v1 L326].
 6. **Email change** [v1 L322]: step-up 2 (ASVS V7.5.1) [new] → `requestEmailCode {email: new, purpose:
    "change_email"}` → `verifyEmailCode` → email and `email_key` updated in one transaction.
    - If the new address belongs to another account, the response is still `202`, and that address receives a notice
-     instead of a code [new]: the person asking controls that inbox anyway, so nobody else learns anything.
+     instead of a code [new]. The person asking sees the same `202` as for a free address; only whoever reads that
+     inbox learns the address is taken, and that person is either its owner or someone who already controls it.
    - Effects: replace the stamp, delete the other sessions, rotate this one, notice to the **old** address [new].
 
 ### 4.5 Move a device profile into an account
@@ -455,13 +572,14 @@ Flows:
 2. When signed in: `moveDeviceProfileToAccount {profileId}`. The device cookie must own the profile and the session
    must be on that device [new].
 3. In one transaction: lock the account row; refuse if the account already has 5 profiles →
-   `409 {error: "account_full"}` [v1 L127]; `UPDATE profiles SET device_id = NULL, account_id = $a, public_id = $p`
-   (§3.3) [v1 L339].
+   `409 {error: "account_full"}` [v1 L127]; run the conditional `UPDATE` of §3.3 (`… AND device_id = $device AND
+   account_id IS NULL`) and require one row, otherwise `404 {error: "not_found"}`; delete the profile's live transfer
+   code [v1 L339] [new].
 4. → `200 {profileId, publicId}`. The `profileId` is the one the device used [v1 L126].
 5. Event `identity.profile_moved`.
-6. **Merge** (instead of a move) `mergeDeviceProfile {profileId, intoProfileId}`: delete the device profile, insert
-   `profile_aliases (profileId → intoProfileId)`, event `identity.profile_merged` [v1 L340]. When a merge is offered,
-   and how data combines: Q-018.
+6. **Merge** (instead of a move) `mergeDeviceProfile {profileId, intoProfileId}`: under the same ownership condition
+   as step 3, delete the device profile and its live transfer code, insert `profile_aliases (profileId →
+   intoProfileId)`, event `identity.profile_merged` [v1 L340]. When a merge is offered, and how data combines: Q-018.
 
 ### 4.6 OAuth: sign in and link by subject
 
@@ -475,11 +593,16 @@ the built-in `fetch` [v1 L323] [T, checked in spike S2]. Each provider can be sw
      refused [v1 L417] [new].
 2. The server makes `state` (32 random bytes), a PKCE verifier (`randomPKCECodeVerifier`, S256 challenge), a `nonce`
    for OIDC, and a binding token. It stores the transaction (§3.7, 10 minutes), sets `__Host-tohe_oauth` to the
-   binding token, and answers `302` to `buildAuthorizationUrl(…)` [V]. Scope: `openid` only for OIDC, none for
-   GitHub [new]: no email is needed.
-3. Callback `GET …?code&state&iss`:
-   1. Find the transaction by `SHA-256(state)`; require the binding cookie's hash to match, `expires_at > now()`, and
-      consume it with `consumed_at IS NULL` in the same `UPDATE`. Any failure → the door with a generic error.
+   binding token, and answers `200 {authorizationUrl}` built with `buildAuthorizationUrl(…)` [V]; the client then
+   navigates to it [new]. `startOAuth` is a JSON `POST` like every other state change (§5.3), so it cannot answer with
+   a redirect a form could trigger. Scope: `openid` only for OIDC, none for GitHub [new]: no email is needed.
+   - **Redirect URI per provider** [new]: each provider has its own callback path containing its config key, and the
+     authorization request uses that exact URI. Distinct redirect URIs per authorization server are a mix-up defence
+     in RFC 9700 §4.4 [T].
+3. Callback `GET …/<provider>/callback?code&state&iss`:
+   1. Find the transaction by `SHA-256(state)`; require the binding cookie's hash to match, the provider in the path
+      to equal the transaction's `provider`, `expires_at > now()`, and consume it with `consumed_at IS NULL` in the
+      same `UPDATE`. Any failure → the door with a generic error.
    2. `authorizationCodeGrant(config, url, {pkceCodeVerifier, expectedState, expectedNonce, idTokenExpected})`
       [V for the first two options; U for the last two]. It checks the ID token's signature, issuer, audience and
       nonce (ASVS V6.8.2, V10.5.1, V10.5.4) and the `iss` response parameter when the server supports it (V10.2.2)
@@ -511,13 +634,14 @@ and checked against the database clock [new].
 
 | Level | Threat | Proof | Lock | Guards |
 | --- | --- | --- | --- | --- |
-| 1 | A child on a shared phone [v1 L374] | Manage PIN, 6 digits [v1 L352, L386] | 5 wrong lock it for 5 min [v1 L386] | Add, rename, delete profiles [v1 L337]; switching from a child's profile to an adult's [v1 L176, L353] |
+| 1 | A child on a shared phone [v1 L374] | Manage PIN, 6 digits [v1 L352, L386]. With no manage PIN set, the proof of level 2 [A] (Q-017) | 5 wrong lock it for 5 min [v1 L386] | Add, rename, delete profiles [v1 L337]; switching from a child's profile to an adult's [v1 L176, L353] |
 | 2 | Someone holding a session who is not its owner [v1 L375] | Password, or an email code to the account's address [v1 L375] | Password lockout (§4.4) or code limits (§4.3) | Link and unlink [v1 L325]; set or remove password, email change, set PIN, deletion, session list revoke [new] |
 
 1. `stepUp {level: 1, pin}` or `stepUp {level: 2, password}`; for level 2 by code: `requestEmailCode {purpose:
    "step_up"}` (to the session's account only) then `verifyEmailCode`.
 2. Success sets `step_up_N_until = now() + 10 min` and rotates the token [new]. Level 2 also satisfies level 1 [A].
-3. A guarded action checks `step_up_N_until > now()`; otherwise `403 {error: "step_up_required", level}`.
+3. A guarded action checks, for level 1, `greatest(step_up_1_until, step_up_2_until) > now()`, and for level 2,
+   `step_up_2_until > now()`; otherwise `403 {error: "step_up_required", level}`.
 4. An OAuth sign-in never counts as step-up: v1 names only a PIN, a password or an email code [v1 L374–375]; this is
    the documented fallback ASVS V6.8.4 asks for [V].
 5. What the 4-digit profile PIN guards, as distinct from the manage PIN, is Q-017. Setting the manage PIN needs step-up
@@ -539,12 +663,25 @@ and checked against the database clock [new].
 1. `consoleSignIn {email, password}` with the same rules as §4.4. Success creates a session in state `pending_totp`
    with a 5-minute absolute limit [new], and sets the console cookie.
 2. A `pending_totp` session can call only `submitTotp {code}`; every other call answers `401` [new].
-3. `submitTotp {code}`: verify with `otplib` over the decrypted seed, accepting the current step and one step either
-   side [new]; refuse any step ≤ `last_step` (ASVS V6.5.1); store the new `last_step`; set `state = "active"` and the
-   12-hour limit; rotate. Limits: per-IP code bucket; 5 wrong end the pending session [new].
-4. **Enrolment**: the first console sign-in of an account without a confirmed TOTP shows the seed once (otpauth URI)
-   and requires one valid code before `confirmed_at` is set [new]. Losing the TOTP device, backup codes and the first
-   owner's one-time setup token [v1 L686] are Q-016.
+3. `submitTotp {code}`: verify with `otplib` over the decrypted seed, accepting the current step and the previous one
+   only [new]. Then, in one statement, `UPDATE totp_credentials SET last_step = $step WHERE account_id = $a AND
+   (last_step IS NULL OR last_step < $step)`, requiring one row, so a step is used once even under concurrent
+   submits (ASVS V6.5.1) [new]. Set `state = "active"` and the 12-hour limit; rotate.
+   - Why the previous step: a code typed in the last seconds of its step, and small phone clock drift, would otherwise
+     fail. A code therefore lives at most 60 seconds against ASVS V6.5.5's 30 [V]; the gap is recorded in §9.1. The
+     replay guard above means each code still works once.
+4. **TOTP limits** [new], per account and independent of pending sessions, so opening new pending sessions does not
+   reset them (`totp_fail:<account id>`, §6):
+   - the counter counts consecutive wrong codes and is reset by a right one;
+   - 5 wrong end the pending session; every 5 consecutive wrong lock TOTP sign-in for the account for 15 minutes;
+   - 20 consecutive wrong disable TOTP sign-in until another staff member restores it (Q-016);
+   - every lock and disable is audited with `alert: true`, and the account's email gets a notice. How staff are
+     alerted beyond the audit row is the console's [A].
+5. **Enrolment** [new]: an account without a confirmed TOTP can enrol only with a one-time enrolment token
+   (`totp_enrolment_tokens`, §3.8), issued when a staff role is granted. Without the token, someone holding only the
+   password cannot enrol their own authenticator. With it, the console shows the seed once (otpauth URI) and requires
+   one valid code before `confirmed_at` is set. How the token reaches the person, losing the TOTP device, backup codes
+   and the first owner's one-time setup token [v1 L686] are Q-016.
 
 ### 4.10 Security stamp and revoke all
 
@@ -553,8 +690,8 @@ and checked against the database clock [new].
    `state` allows the call, both limits are in the future, `sessions.stamp = accounts.security_stamp`, and the account
    is `active`. A mismatch deletes the session row and answers `401` (D4) [v1 L370–371].
 3. The stamp is replaced, and every session of the account deleted in the same transaction, on [v1 L371] [new]:
-   password reset; suspension [v1 L403]; deletion request (Q-020); "sign out everywhere" by the user or by staff
-   [v1 L692]; TOTP reset.
+   password reset; suspension [v1 L403]; deletion request (default [A] until Q-020); "sign out everywhere" by the
+   user or by staff [v1 L692]; TOTP reset.
 4. The stamp is replaced and every **other** session deleted (this one rotated) on: password change, password removal,
    email change, unlink [new].
 5. `revokeSession {sessionId}` and `listSessions {}` let a user see and end their own sessions, after step-up 2
@@ -586,21 +723,24 @@ and checked against the database clock [new].
    `deletion_due_at = now() + 7 days` [v1 L343]. Audited; email notice [new].
 3. After `deletion_due_at`, the account appears in the console's deletion queue. It is never deleted automatically
    [v1 L343].
-4. An admin confirms (console step-up 2). One transaction deletes the account row; `ON DELETE CASCADE` removes its
-   profiles, aliases, links, sessions, TOTP and attempts. Event `identity.account_deleted` so other modules delete
-   what they own [v1 L344]. Public IDs are not reused [new].
-5. What the user can do during the 7 days (cancel, sign in, appear on boards) is Q-020.
-6. **Suspension** (console): `status = "suspended"`, stamp replaced, sessions deleted. A suspended account has no way
-   in and is invisible: off boards, links revoked, its ID not found [v1 L403–404]. Its sign-in attempts get the same
-   answers as an unknown address (§7) [new].
+4. An admin confirms (console step-up 2). One transaction selects the account's profile and alias ids, writes them to
+   `retired_ids` (profile ids and public IDs) and to the `identity.account_deleted` event, then deletes the account
+   row; `ON DELETE CASCADE` removes its profiles, aliases, links, sessions, TOTP and attempts (§3.10). Other modules
+   delete what they own [v1 L344]. Public IDs are not reused [new].
+5. What the user can do during the 7 days (cancel, sign in, appear on boards) is Q-020. Until it is answered, the
+   account behaves like a suspended one: no way in, its sign-in attempts answered as for an unknown address [A].
+6. **Suspension** (console): `status = "suspended"`, stamp replaced, sessions deleted, event
+   `identity.account_suspended`. A suspended account has no way in and is invisible: off boards, its share links
+   revoked, its ID not found [v1 L403–404]. Its sign-in attempts get the same answers as an unknown address (§7)
+   [new].
 
 ## 5. Sessions and cookies
 
 ### 5.1 Token format
 
-- Every bearer secret (device credential, session token, OAuth binding token, `state`, sign-up and reset tokens, agent
-  token) is 32 bytes from `crypto.randomBytes`, sent as base64url (43 characters) [new]. 256 bits ≥ the 128 bits ASVS
-  V7.2.3 asks for [V].
+- Every bearer secret (device credential, session token, OAuth binding token, `state`, sign-up, reset and
+  TOTP-enrolment tokens, agent token) is 32 bytes from `crypto.randomBytes`, sent as base64url (43 characters) [new].
+  256 bits ≥ the 128 bits ASVS V7.2.3 asks for [V].
 - Stored only as SHA-256 (§3). JWTs are never used for sessions (ADR-0004). `jose` is used only where a token must
   leave the server (none in this spec).
 
@@ -620,18 +760,22 @@ All cookies: `__Host-` prefix (so `Secure`, `Path=/`, no `Domain`: bound to one 
 - The games host sets and receives no cookie [v1 L149] (ADR-0002, rule 3).
 - `SameSite=Lax` still sends the OAuth binding cookie on the provider's top-level `GET` redirect back, which the
   callback needs [T].
-- Local dev: browsers treat `http://localhost` as a secure context, so `__Host-` cookies should work there [U]; the
-  packet that builds §5 checks it in Chrome and Firefox.
+- **Local dev and device testing run over HTTPS** with a locally trusted certificate authority [new]. `__Host-` and
+  `Secure` cookies need a secure context. Browsers differ on whether `http://localhost` counts (WebKit is reported to
+  refuse `Secure` cookies there [U]), and a phone reaching a laptop by LAN IP is never a secure context. The dev-stack
+  packet (K2) chooses the tool; the cookie rules stay the same in every environment, with no dev-only relaxation.
 
-### 5.3 CSRF and origin checks [new]
+### 5.3 CSRF and origin checks [new] [M0]
 
-ASVS V3.5.1–V3.5.3 [V]:
+ASVS V3.5.1–V3.5.3 [V]. M0 applies all of them to its routes:
 
 1. Every state change is a `POST`; `GET` never changes state (the OAuth callback consumes only its own transaction).
 2. Every `POST` must carry `Content-Type: application/json`, which a cross-site form cannot send without a CORS
    preflight; the API answers no CORS preflight for these routes.
-3. Every `POST` must carry an `Origin` equal to its own host's origin, and, when present, `Sec-Fetch-Site:
-   same-origin`. Otherwise `403`.
+3. Every `POST` must carry an `Origin` equal to the allowed origin of its surface, and, when present,
+   `Sec-Fetch-Site: same-origin`. Otherwise `403`.
+   - The allowed origin is **configured per surface** (players' host, `console.`, `studio.`), as a chart value
+     (ADR-0005), never derived from the request's `Host` header, which a proxy or ingress may rewrite.
 4. `SameSite=Lax` is the third layer.
 
 ### 5.4 Rotation, idle and absolute expiry
@@ -654,28 +798,41 @@ Implemented with `rate-limiter-flexible`'s Postgres store on the API's pool (ADR
 - An email address is keyed by `SHA-256(email_key)`, so the limiter table holds no plain addresses.
 - An IP is keyed by the full IPv4 address, or by the **/64 prefix** of an IPv6 address, so rotating addresses inside
   one allocation does not reset a counter (§8).
-- The client IP comes from `X-Forwarded-For` only through the configured number of trusted proxy hops (the k3s
-  ingress, ADR-0005); otherwise the socket address.
+- **Client IP** **[M0]**: read from `X-Forwarded-For`, taking the entry that the last trusted proxy added: with N
+  trusted hops, the N-th entry from the right. With N = 0, or a header shorter than N, the socket address is used.
+  Entries further left are written by the client and never trusted.
+  - N is **configured per host**, as a chart value (ADR-0005): the players' host sits behind the k3s ingress; the
+    console also sits behind an access proxy in production [v1 L684], so it has one hop more [A].
+  - A wrong N either trusts a forged address or keys everyone by the proxy's address; the chart docs say so.
 
 | v1 rule | Limiter key | Points / window | Block | On hit |
 | --- | --- | --- | --- | --- |
 | Codes to one address: 1/min [v1 L384] | `email_send_m:<h(email)>` | 1 / 60 s | — | `429 {error: "try_later", retryAfter}`, the same for any address |
 | Codes to one address: 5/h [v1 L384] | `email_send_h:<h(email)>` | 5 / 3600 s | — | As above |
 | Email code: 5 tries [v1 L383] | `email_code_attempts.tries` (a column) | 5 per attempt | Attempt burnt | `400 {error: "invalid_code"}` |
-| Wrong passwords: 10 lock 5 min; reset ends it [v1 L385] | `pw_fail:<h(email)>` | 10 / 300 s | 300 s | `429 {error: "try_later"}`; `resetPassword` deletes the key |
+| Wrong email codes per address per day (slow guessing) | `code_fail_d:<h(email)>` | 25 / 86400 s [A] (Q-013) | Until the window ends | `requestEmailCode` answers the same `429` as the other address limits; once proof of work exists (Q-013), it may ask for proof instead [A] |
+| Wrong passwords: 10 lock 5 min; reset ends it [v1 L385] | `pw_fail:<h(email)>` | 10 consecutive failures; reset by a success [new] | 300 s per 10 [v1 L385] | `429 {error: "try_later"}`; `resetPassword` deletes the key |
+| Consecutive wrong passwords, ceiling | `pw_fail_total:<h(email)>` | 100 consecutive failures, reset by a success; the counter expires 30 days after the last failure [new] | Until a password reset | `429 {error: "try_later"}`; NIST SP 800-63B-4 §3.2.2 caps consecutive failures at 100 and resets the count on success [V] |
 | Manage PIN: 5 wrong lock 5 min [v1 L386] | `pin_manage:<account id>` | 5 / 300 s | 300 s | `429` |
 | Profile PIN: rate-limited [v1 L387] | `pin_profile:<profile id>` | 5 / 300 s [new] | 300 s [new] | `429` |
 | Per IP, sign-in or code request [v1 L388] | `ip_signin:<ip>` | 10 / 60 s | — | `429` |
 | Per IP, typing a code (email, transfer, TOTP) [v1 L388] | `ip_code:<ip>` | 10 / 60 s | — | `429` |
 | Per IP, PIN or parent gate [v1 L388] | `ip_pin:<ip>` | 10 / 60 s | — | `429` |
 | Profile renames: 5 per 24 h, moderators unlimited [v1 L391] | `rename:<profile id>` | 5 / 86400 s | — | `429` |
-| Device creation **[M0]** | `ip_device:<ip>` | 30 / 3600 s [new] | — | `429` |
-| TOTP: 5 wrong [new] | pending session counter | 5 per pending session | Session deleted | `401` |
+| Device creation **[M0]** | `ip_device:<ip>` | 30 / 3600 s [A] (Q-021) | — | `429`; the Play app keeps playing locally and retries with back-off (§4.1 step 6) |
+| TOTP, per pending session [new] | pending session counter | 5 wrong | Session deleted | `401` |
+| TOTP, per account [new] | `totp_fail:<account id>` | 5 consecutive wrong, reset by a right code | 15 min per 5; disabled at 20 (§4.9) | `429`; audited with `alert: true`; notice to the email |
 | Proof of work before a code [v1 L332, L389] | — | — | — | Q-013 |
 
 - Wrong-password lockout is per address, not per account, so it behaves the same for addresses with no account (§7).
-- **Malicious lockout** (ASVS V6.1.1): locking someone's password stops only password sign-in for 5 minutes; their
-  email code still works, under its own limits [new].
+- **Slow guessing of email codes.** Per address, the v1 limits allow 5 codes an hour with 5 tries each: 600 guesses a
+  day at a 6-digit code, about 0.06% a day. The daily ceiling caps it at 25 a day. Its value is an assumption until
+  Q-013 decides on proof of work; the ceiling counts decoy attempts too, so it says nothing about whether an account
+  exists.
+- **Malicious lockout** (ASVS V6.1.1): locking someone's password stops only password sign-in for 5 minutes (D5);
+  their email code still works, under its own limits [new]. The daily code ceiling is the one limit a stranger can
+  trip for someone else's address; it stops email-code sign-in for that address for the rest of the day while the
+  password and OAuth still work. Q-013 weighs proof of work against it.
 - **Store failure**: if the limiter cannot reach Postgres, identity routes fail closed with `503` [new]. Availability
   of sign-in is traded for no unlimited guessing.
 - Every lockout is audited [new].
@@ -688,7 +845,7 @@ No response reveals whether an email address has an account: decoy attempts, the
 | Operation | Every answer, whatever the address | Equal work in every branch |
 | --- | --- | --- |
 | `requestEmailCode` (any purpose except `step_up`) | `202 {attemptId, expiresIn, resendAfter}`, or the same `429` | One attempt insert, one outbox insert (`deliver = false` for a decoy), one HMAC |
-| `verifyEmailCode` (wrong code) | `400 {error: "invalid_code"}` | One `UPDATE … RETURNING`, one MAC compare (decoys hold a random MAC) |
+| `verifyEmailCode` (wrong code) | `400 {error: "invalid_code"}` | One MAC per live key, one conditional `UPDATE … RETURNING` (decoys hold a random MAC), one point on the daily ceiling |
 | `signInWithPassword`, `consoleSignIn` | `401 {error: "invalid_credentials"}`, or the same `429` | Exactly one Argon2id verify (a dummy hash when there is no account or no password) |
 | Email change to a taken address | `202` as for a free one | The same inserts; the notice replaces the code |
 | Public ID lookup (child, suspended, malformed, unknown) | `404 {error: "not_found"}` | Malformed IDs are refused before the query; others run the same query [v1 L359, L404] |
@@ -718,17 +875,19 @@ The rows tagged **[R]** are the classes from the [auth research note](../researc
 | TH-02 | Spoofing | A1 | **[R] Auto-link by unverified email**: an IdP identity with the victim's email signs into the victim's account | Links only by `(issuer, subject)` (§3.7); the email claim is never read; no link without a signed-in owner and step-up 2 | T-40, T-41 |
 | TH-03 | Spoofing | A1, A3 | **[R] OAuth `state` misuse**: a leaked or replayed `state` used as a login link, or login CSRF | `state` alone never authenticates: it must match a stored hash, the binding cookie, an unexpired and unconsumed transaction, and the PKCE verifier; consumed once (§4.6) | T-42, T-43 |
 | TH-04 | Spoofing | A1 | **[R] Missing PKCE**: a stolen authorization code redeemed | PKCE S256 on every flow, including GitHub; verifier deleted at use | T-44 |
-| TH-05 | Spoofing | A1 | IdP mix-up or a forged ID token | Exact issuer per provider; `iss` checked; signature, `aud`, `nonce` checked by `openid-client` (ASVS V10.2.2, V10.5) | T-45 |
-| TH-06 | Spoofing | A1 | Guessing an email code | 6 digits, 5 tries per attempt, 1/min and 5/h per address, 10/min per IP, bound to attempt and device, 10 minutes | T-22, T-23, T-60 |
-| TH-07 | Spoofing | A1 | Credential stuffing and password guessing | Per-address lockout independent of IP; per-IP bucket; top-passwords list | T-30, T-61 |
-| TH-08 | Spoofing | A1 | **[R] IPv6 rotation against rate limits** | IPv6 keyed by /64; per-address keys ignore the IP; trusted-proxy IP parsing | T-62, T-63 |
+| TH-05 | Spoofing | A1 | IdP mix-up or a forged ID token | A distinct redirect URI per provider, checked against the transaction; exact issuer per provider; `iss` checked; signature, `aud`, `nonce` checked by `openid-client` (ASVS V10.2.2, V10.5) | T-45 |
+| TH-06 | Spoofing | A1 | Guessing an email code, quickly or slowly over days | 6 digits, 5 tries per attempt, 1/min and 5/h per address, 25 wrong a day per address, 10/min per IP, bound to attempt and device, 10 minutes, consumed in one conditional statement | T-22, T-23, T-60, T-66 |
+| TH-07 | Spoofing | A1 | Credential stuffing and password guessing | Per-address lockout of consecutive failures, independent of IP; a 100-failure ceiling; per-IP bucket; top-passwords list | T-30, T-61 |
+| TH-08 | Spoofing | A1 | **[R] IPv6 rotation against rate limits**, or a forged `X-Forwarded-For` | IPv6 keyed by /64; per-address keys ignore the IP; client IP taken only through the configured trusted hops | T-62, T-63 |
 | TH-09 | Spoofing | A3 | Session fixation | A new token at every sign-in and privilege change; a client-supplied token is never adopted | T-50 |
 | TH-10 | Spoofing | A3 | Cross-site request forgery, including **[R]** a bypass of the trusted-origins check | `POST` only, JSON content type, exact `Origin`, `Sec-Fetch-Site`, `SameSite=Lax` (§5.3) | T-55 |
-| TH-11 | Spoofing | A2 | Guessing a transfer code | 40 bits, single use, 10 minutes, one live code per profile, per-IP code bucket | T-07 |
+| TH-11 | Spoofing | A2 | Guessing or racing a transfer code | 40 bits, single use consumed atomically, 10 minutes, one live code per profile, deleted when the profile moves into an account, per-IP code bucket | T-07 |
 | TH-12 | Spoofing | A6 | A leaked agent token | Hash only; scoped; 1–90 days; prefix for secret scanning; revoke and disable | T-80, T-81 |
+| TH-33 | Spoofing | A3 | Cookies sent or accepted outside a secure context in dev, leading to a dev-only relaxation that leaks into production | HTTPS everywhere, the same cookie rules in every environment (§5.2) | T-12 |
 | TH-13 | Tampering | A1, A2 | Acting as another profile by sending its id | Ownership checked on every request; mismatch is `not_found` | T-03, T-04 |
+| TH-31 | Tampering | A1, A2 | Claiming someone else's profile by registering its client-generated id from another device | A create call never re-owns a row: an id owned elsewhere, an alias or a retired id is `409` (§4.1) | T-11 |
 | TH-14 | Tampering | A3 | **[R] Open redirect** after sign-in or OAuth | Only route ids from a closed list; redirects go to fixed same-host paths [v1 L417] | T-46 |
-| TH-15 | Tampering | A2, A1 | A race creating a sixth profile | Owner row locked before counting (§3.3) | T-02 |
+| TH-15 | Tampering | A2, A1 | A race creating a sixth profile, or moving one profile twice | Owner row locked before counting (§3.3); conditional `UPDATE`s that require one row (§3.3, §4.2) | T-02, T-05, T-07 |
 | TH-16 | Repudiation | A5, A6 | Staff or agent actions with no trace | Every security event and every agent use, refusals included, audited, kept 1 year [v1 L393, L670, L702] | T-82, T-90 |
 | TH-17 | Information disclosure | A4 | Account discovery through answers or timing | §7 | T-24, T-25, T-26 |
 | TH-18 | Information disclosure | A7 | A database dump yields usable secrets | Hashes, keyed MACs, peppered Argon2id, encrypted TOTP seeds; keys outside the database (§3) | T-91 |
@@ -737,13 +896,14 @@ The rows tagged **[R]** are the classes from the [auth research note](../researc
 | TH-21 | Denial of service | A4 | Email bombing | 1/min and 5/h per address; per-IP bucket; optional proof of work (Q-013) | T-60 |
 | TH-22 | Denial of service | A2 | Flooding device rows | Per-IP device bucket; 90-day cleanup | T-08 |
 | TH-23 | Elevation of privilege | A5 | **[R] 2FA bypass through cached sessions**: a session counted as signed in before TOTP | A `pending_totp` state on the row, read from the database on every request; no cookie-side cache | T-70, T-71 |
-| TH-24 | Elevation of privilege | A3 | **[R] Stale sessions after deletion**, suspension, password reset (including device-only "anonymous" users) | Stamp check on every request; stamp replaced and rows deleted in the same transaction; cascades from accounts and devices | T-51, T-52, T-53 |
+| TH-24 | Elevation of privilege | A3 | **[R] Stale sessions after deletion**, suspension, password reset (including device-only "anonymous" users) | Stamp check on every request; stamp replaced and rows deleted in the same transaction; cascades from accounts and devices; deletion events so other modules drop the profile's data | T-06, T-51, T-52, T-53 |
 | TH-25 | Elevation of privilege | A1 | Step-up that never expires, or a stolen session doing level-2 actions | Server-side 10-minute timestamps; guarded actions listed in §4.8 | T-54 |
 | TH-26 | Elevation of privilege | A1 | Removing the last way in (self-lockout) or an attacker removing the owner's way in | Count check; step-up 2; notices to the email | T-47 |
 | TH-27 | Elevation of privilege | A6 | An agent reaching beyond its scope | Closed scope list; tokens never open sessions or identity flows [v1 L672–677] | T-83 |
 | TH-28 | Elevation of privilege | A1 | A child switching to an adult's profile without the PIN | Step-up 1 on that switch [v1 L176, L353]; scope of the profile PIN is Q-017 | T-56 |
 | TH-29 | Elevation of privilege | A5 | Password reset bypassing TOTP | A reset on a TOTP account also requires a TOTP code | T-72 |
-| TH-30 | Elevation of privilege | A5 | TOTP code replay | `last_step` refuses reuse | T-73 |
+| TH-30 | Elevation of privilege | A5 | TOTP code replay, or guessing TOTP across many pending sessions | Conditional `last_step` update refuses reuse; the per-account failure counter survives new pending sessions | T-71, T-73 |
+| TH-32 | Elevation of privilege | A5 | Enrolling an attacker's TOTP on a staff account whose password leaked | Enrolment needs a one-time token issued at role grant (§4.9) | T-74 |
 
 ## 9. OWASP ASVS checklist
 
@@ -753,8 +913,8 @@ The rows tagged **[R]** are the classes from the [auth research note](../researc
   [V]. ASVS 5.0 renumbered the chapters: authentication is **V6**, session management **V7**.
 - ASVS levels are cumulative, so level 2 means every L1 and L2 requirement. The table maps all of them in V6 and V7,
   then the related cookie, origin, OAuth and hashing requirements.
-- **Status**: `Design` (met by the section named), `Test` (proved by the test named), `N/A` (with why), `Gap` (not met
-  yet; the open question decides).
+- **Status**: `Design` (met by the section named), `Test` (proved by the test named), `N/A` (with why), `Partial`
+  (met with a stated deviation), `Gap` (not met yet; the open question decides).
 
 ### 9.1 V6 Authentication
 
@@ -775,19 +935,19 @@ The rows tagged **[R]** are the classes from the [auth research note](../researc
 | 6.2.10 | 2 | No periodic rotation | Design §4.4 |
 | 6.2.11 | 2 | Context words refused | Design §4.4; Test T-31 |
 | 6.2.12 | 2 | Checked against breached passwords | Gap: Q-015 |
-| 6.3.1 | 1 | Stuffing and brute-force controls as documented | Test T-30, T-61, T-62 |
+| 6.3.1 | 1 | Stuffing and brute-force controls as documented | Test T-30, T-61, T-62, T-66, T-71 |
 | 6.3.2 | 1 | No default accounts | Design: the first owner comes from a one-time setup token [v1 L686], Q-016 |
 | 6.3.3 | 2 | MFA, or a combination of single factors | Console: Design §4.9 (password + TOTP). Players: Gap, single factor by design (email code, or password, or OAuth); Q-014 |
 | 6.3.4 | 2 | No undocumented pathways; consistent strength | Design §2.4; Test T-92 |
 | 6.4.1 | 1 | Initial secrets random, short-lived | N/A: no system-generated passwords. The setup token follows §5.1 (Q-016) |
 | 6.4.2 | 1 | No hints or secret questions | Design: none exist |
 | 6.4.3 | 2 | Reset does not bypass MFA | Design §4.4 step 3; Test T-72 |
-| 6.4.4 | 2 | Lost MFA factor: identity proofing as at enrolment | Gap: Q-016 |
+| 6.4.4 | 2 | Lost MFA factor: identity proofing as at enrolment | Gap: Q-016. First enrolment is gated by a one-time token (§4.9 step 5; Test T-74); re-enrolment after a loss is what Q-016 decides |
 | 6.5.1 | 2 | OOB codes and TOTP usable once | Test T-22 (email), T-73 (TOTP) |
-| 6.5.2 | 2 | Low-entropy lookup secrets hashed with a slow salted hash | N/A: no lookup secrets (no backup codes yet, Q-016). Short codes use keyed MACs, PINs peppered Argon2id (§3) |
+| 6.5.2 | 2 | Low-entropy lookup secrets hashed with a slow salted hash | N/A: no lookup secrets (no backup codes yet, Q-016). Its 112-bit threshold is applied by analogy to the bearer tokens of §3; short codes use keyed MACs, PINs peppered Argon2id |
 | 6.5.3 | 2 | Codes and TOTP seeds from a CSPRNG | Design §3, §5.1 (`node:crypto`) |
 | 6.5.4 | 2 | OOB codes ≥ 20 bits | Design: 6 random digits [v1 L383] |
-| 6.5.5 | 2 | OOB ≤ 10 min, TOTP ≤ 30 s | Design §4.3 (D1), §4.9; Test T-23 |
+| 6.5.5 | 2 | OOB ≤ 10 min, TOTP ≤ 30 s | Email code: Design §4.3 (D1); Test T-23. TOTP: Partial: the previous step is accepted, so a code lives up to 60 s; justified in §4.9 step 3 and bounded by single use (T-73). The owner may narrow it to the current step only |
 | 6.6.1 | 2 | SMS/phone OTP rules | N/A: no phone channel |
 | 6.6.2 | 2 | OOB codes bound to their request | Design §3.6 (attempt and device); Test T-22 |
 | 6.6.3 | 2 | OOB codes rate-limited | Design §6; Test T-60 |
@@ -845,19 +1005,21 @@ The rows tagged **[R]** are the classes from the [auth research note](../researc
 
 | ID | Level | File › test name | Proves |
 | --- | --- | --- | --- |
-| T-01 **[M0]** | Integration | `device-profiles.int › creates a device and a profile on first call and sets __Host-tohe_dev` | §4.1 |
+| T-01 **[M0]** | Integration | `device-profiles.int › creates a device and a profile with the client's UUIDv4 on first call and sets __Host-tohe_dev; refuses an id that is not a UUIDv4` | §4.1 |
 | T-02 **[M0]** | Integration | `device-profiles.int › refuses a sixth profile per device, also under 10 concurrent requests` | [v1 L126], TH-15 |
 | T-03 **[M0]** | Integration | `device-profiles.int › answers not_found for another device's profile id` | TH-13 |
 | T-04 **[M0]** | Integration | `device-profiles.int › answers not_found without a device cookie or with a forged one` | TH-13 |
-| T-05 | Integration | `device-profiles.int › keeps the profile id when the profile moves into an account` | [v1 L126, L339], ADR-0004 guardrail 2 |
-| T-06 **[M0]** | Integration | `device-profiles.int › retention deletes profiles unused and devices unseen for 90 days, with their sessions` | [v1 L392], TH-24 |
-| T-07 | Integration | `transfer-code.int › moves the profile once, keeps its id, refuses reuse, expiry after 10 min and wrong codes alike` | [v1 L390], TH-11 |
+| T-05 | Integration | `device-profiles.int › keeps the profile id when the profile moves into an account; a second concurrent move, or a move from another device, updates no row; the live transfer code is deleted` | [v1 L126, L339], ADR-0004 guardrail 2, TH-15 |
+| T-06 **[M0]** | Integration | `device-profiles.int › retention deletes profiles unused and devices unseen for 90 days, retires their ids and emits identity.profile_deleted for each` (the session part is added with `sessions`) | [v1 L392], §3.10, TH-24 |
+| T-07 | Integration | `transfer-code.int › moves the profile once and keeps its id; of two concurrent redeems exactly one wins; refuses reuse, expiry after 10 min and wrong codes alike; a code of a profile moved into an account no longer works` | [v1 L390], TH-11, TH-15 |
 | T-08 **[M0]** | Integration | `device-profiles.int › limits device creation per IP and per IPv6 /64` | §6, TH-22 |
+| T-11 **[M0]** | Integration | `device-profiles.int › a replayed create from the same device is idempotent; an id owned by another device or an account, an alias or a retired id answers 409 and is never re-owned` | §4.1, TH-31 |
+| T-12 **[M0]** | Integration | `device-profiles.int › __Host-tohe_dev has Secure, HttpOnly, SameSite=Lax, Path=/ and no Domain; M0 POSTs without JSON, with an Origin other than the configured one, or with cross-site Sec-Fetch-Site answer 403` | §5.2, §5.3, TH-10, TH-33 |
 | T-09 | Unit | `public-id › Damm check digit detects every single-digit error and adjacent swap; rejects bad input before lookup` | §2.2 |
 | T-10 | Integration | `profiles.int › merge leaves an alias that resolves to the surviving profile` | [v1 L340] |
 | T-20 | Integration | `email-code.int › creates no account row before the code is verified` | TH-01 |
 | T-21 | Integration | `email-code.int › completeSignUp takes the email from the attempt, not from the request` | TH-01 |
-| T-22 | Integration | `email-code.int › a code is single use, tied to its attempt and device, burnt after 5 wrong tries` | [v1 L383], TH-06 |
+| T-22 | Integration | `email-code.int › a code is single use, tied to its attempt and device, burnt after 5 wrong tries; of two concurrent right submissions exactly one succeeds; sign-up and reset tokens are single use` | [v1 L383], TH-06 |
 | T-23 | Integration | `email-code.int › a code expires after 10 minutes` | D1, TH-06 |
 | T-24 | Integration | `discovery.int › every branch of requestEmailCode and signInWithPassword does the same hashing, inserts and outbox writes and returns the same body` | §7, TH-17 |
 | T-25 | Integration | `discovery.int › median response time of known and unknown addresses differs by less than 10% over 200 requests` | §7, TH-17 |
@@ -872,11 +1034,11 @@ The rows tagged **[R]** are the classes from the [auth research note](../researc
 | T-42 | Integration | `oauth.int › a valid state without the binding cookie, or used twice, or expired, is refused` | TH-03 |
 | T-43 | Integration | `oauth.int › no session is created from a callback the user agent did not start` | TH-03, V7.6.2 |
 | T-44 | Integration | `oauth.int › every authorization request carries an S256 PKCE challenge and the grant sends the verifier` | TH-04 |
-| T-45 | Integration | `oauth.int › refuses wrong iss, wrong aud, wrong nonce and a bad signature (fake OIDC provider)` | TH-05 |
+| T-45 | Integration | `oauth.int › refuses wrong iss, wrong aud, wrong nonce, a bad signature, and a callback on another provider's path (fake OIDC provider)` | TH-05 |
 | T-46 | Integration | `oauth.int › returnRoute outside the closed list is refused; redirects go only to fixed same-host paths` | TH-14 |
 | T-47 | Integration | `oauth.int › unlink and removePassword refuse to remove the last way in` | [v1 L326], TH-26 |
 | T-48 | Integration | `oauth.int › link and unlink need step-up 2 and send a notice` | [v1 L325, L327] |
-| T-50 | Integration | `sessions.int › sign-in, step-up and TOTP issue a new token and the old one stops working` | §5.4, TH-09 |
+| T-50 | Integration | `sessions.int › sign-in, step-up and TOTP issue a new token and the old one stops working at once, with no grace period` | §4 (rotation), §5.4, TH-09 |
 | T-51 | Integration | `sessions.int › a stamp change ends sessions on the next request` | [v1 L370–371], TH-24 |
 | T-52 | Integration | `sessions.int › suspension, deletion request and deletion end every session` | TH-24 |
 | T-53 | Integration | `sessions.int › password change, email change and unlink end other sessions` | §4.10 |
@@ -886,15 +1048,17 @@ The rows tagged **[R]** are the classes from the [auth research note](../researc
 | T-57 | Integration | `sessions.int › play slides to 90 days and stops at 365; console and studio stop at 12 h and after 30 min idle` | §4.9 |
 | T-58 | Integration | `sessions.int › users list and end their sessions after step-up 2; staff end one user's or everyone's` | §4.10 |
 | T-60 | Integration | `rate-limits.int › codes to one address: 1 per minute, 5 per hour, same 429 for unknown addresses` | [v1 L384], TH-06, TH-21 |
-| T-61 | Integration | `rate-limits.int › 10 wrong passwords lock password sign-in for 5 minutes; email code still works` | [v1 L385], TH-07, TH-20 |
-| T-62 | Unit | `client-ip › keys IPv6 by /64, IPv4 by address, and reads X-Forwarded-For only through trusted hops` | TH-08 |
+| T-61 | Integration | `rate-limits.int › 10 consecutive wrong passwords lock password sign-in for 5 minutes and a success resets the count; 100 consecutive disable it until a reset; email code still works` | [v1 L385], D5, TH-07, TH-20 |
+| T-62 **[M0]** | Unit | `client-ip › keys IPv6 by /64, IPv4 by address; takes the N-th X-Forwarded-For entry from the right for N trusted hops, per host; ignores entries further left; falls back to the socket address` | TH-08 |
 | T-63 | Integration | `rate-limits.int › rotating addresses inside one IPv6 /64 shares one counter` | TH-08 |
 | T-64 | Integration | `rate-limits.int › manage PIN locks after 5 wrong for 5 minutes; per-IP buckets hold at 10 per minute` | [v1 L386, L388] |
 | T-65 | Integration | `rate-limits.int › identity routes answer 503 when the limiter store is unreachable` | §6 |
+| T-66 | Integration | `rate-limits.int › after 25 wrong email codes in 24 h for one address, no code is issued for it, with the same 429 for an address without an account` | §6, TH-06 |
 | T-70 | Integration | `console-totp.int › a pending_totp session can only submit a TOTP code` | TH-23 |
-| T-71 | Integration | `console-totp.int › a pending_totp session expires after 5 minutes and after 5 wrong codes` | TH-23 |
+| T-71 | Integration | `console-totp.int › a pending_totp session expires after 5 minutes and after 5 wrong codes; the per-account counter survives new pending sessions, locks for 15 min per 5, disables at 20, and each lock is audited with alert: true` | TH-23, TH-30 |
 | T-72 | Integration | `console-totp.int › password reset on a TOTP account requires a TOTP code` | TH-29 |
-| T-73 | Integration | `console-totp.int › a TOTP code for an already used step is refused` | TH-30 |
+| T-73 | Integration | `console-totp.int › a code for an already used step is refused, also when two submits race; a code two steps old is refused` | TH-30 |
+| T-74 | Integration | `console-totp.int › enrolment without a valid, unused enrolment token is refused` | TH-32 |
 | T-80 | Integration | `agent-tokens.int › token shown once, stored as a hash, 1–90 days, default 30` | [v1 L668], TH-12 |
 | T-81 | Integration | `agent-tokens.int › revoked, expired and disabled-agent tokens are refused` | [v1 L669], TH-12 |
 | T-82 | Integration | `agent-tokens.int › every use is audited, refusals included` | [v1 L670], TH-16 |
@@ -902,7 +1066,7 @@ The rows tagged **[R]** are the classes from the [auth research note](../researc
 | T-90 | Integration | `audit.int › every event marked audited in §4 writes an identity.audit outbox row` | TH-16 |
 | T-91 | Integration | `storage.int › no plaintext token, code, PIN, password or TOTP seed is found in any identity table after every flow runs` | §3, TH-18 |
 | T-92 | Integration | `routes.int › the identity route table equals the ways in of §2.4 plus the listed flows; nothing else is mounted` | V6.3.4 |
-| T-93 | Integration | `deletion.int › account deletion waits 7 days and an admin; it cascades and emits identity.account_deleted` | [v1 L343–344] |
+| T-93 | Integration | `deletion.int › account deletion waits 7 days and an admin; it cascades, retires profile ids and public IDs, and emits identity.account_deleted with every profile and alias id; suspension emits identity.account_suspended` | [v1 L343–344, L403–404] |
 | T-94 | Integration | `profiles.int › the last profile of an account cannot be deleted; a profile delete needs step-up 1` | [v1 L127, L337] |
 
 T-25 measures time, so it can flake on a loaded CI runner. It runs in its own job; a failure is re-run once and both
@@ -910,7 +1074,7 @@ outputs are kept, never loosened (T-24 is the deterministic proof).
 
 ## 11. Libraries
 
-Exactly the set of ADR-0004. Anything else needs a new ADR (ADR-0006, rule on new dependencies).
+Exactly the set of ADR-0004. Any other dependency is a T3 change (ADR-0006, rule on new dependencies).
 
 | Package | Used for here |
 | --- | --- |
@@ -933,13 +1097,14 @@ where it is used.
 | --- | --- | --- |
 | Q-011: Child profiles and the age gate | `age_band`, child rules [v1 L350–363], under-16 device profiles | No child profiles; the sign-up confirmation of 16+ only |
 | Q-012: Registration modes and sign-in method switches | §4.3, §4.7 | Open registration; every method on |
-| Q-013: Proof of work before an email code | §6 | None |
+| Q-013: Proof of work before an email code, and the daily ceiling of wrong codes | §6 | No proof of work; 25 wrong codes per address per day, then no code until the window ends |
 | Q-014: Single-factor player accounts against ASVS L2 | V6.3.3, V7.1.1 | Players single factor, documented as a gap |
 | Q-015: Breached-password check | V6.2.12 | Top-passwords list only |
-| Q-016: Staff and Studio identities, TOTP recovery, setup token | §4.9, V6.4.4 | Staff are accounts; no recovery path |
-| Q-017: Profile PIN against manage PIN | §4.8 | Manage PIN is step-up 1; profile PIN unused |
+| Q-016: Staff and Studio identities, TOTP enrolment and recovery, setup token | §4.9, V6.4.4 | Staff are accounts; enrolment token shown once to the granting staff member, valid 24 h; no recovery path beyond another staff member restoring TOTP |
+| Q-017: Profile PIN against manage PIN; step-up 1 with no manage PIN | §4.8 | Manage PIN is step-up 1; without one, step-up 1 needs the proof of level 2; profile PIN unused |
 | Q-018: Move or merge a device profile | §4.5 | Move only; merge built when answered |
 | Q-019: Can a first OAuth sign-in create an account? | §4.6 | No |
-| Q-020: The 7 days before an account is deleted | §4.12 | Sessions end at the request; no cancel |
+| Q-020: The 7 days before an account is deleted | §4.12 | Sessions end at the request; no cancel; the account behaves like a suspended one |
+| Q-021: Per-IP limit on device creation under carrier-grade NAT | §6 **[M0]** | 30 per hour per IPv4 address or IPv6 /64 |
 | Q-004: Communities and invite codes (existing) | Invite-only registration | — |
 | Q-001: Who is the primary player? (existing) | Q-011 | — |

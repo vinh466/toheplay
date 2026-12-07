@@ -73,7 +73,7 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
   pure rules module cannot run in the API process: `node:vm` is not a security boundary `[T]`, so it would need
   process-level isolation. Until this is answered, ADR-0002 allows first-party rules only.
 
-Q-011 to Q-020 were raised on 2026-12-07 by the K7 builder while drafting the
+Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 [identity spec](architecture/identity.md), whose §12 lists the default each one keeps until it is answered.
 
 ### Q-011: Child profiles and the age gate
@@ -94,13 +94,19 @@ Q-011 to Q-020 were raised on 2026-12-07 by the K7 builder while drafting the
   method off. Does the rebuild keep these switches? Switching a method off also changes which "ways in" count when a
   user unlinks a provider or removes a password (spec §4.7).
 
-### Q-013: Proof of work before an email code
+### Q-013: Proof of work before an email code, and the daily ceiling of wrong codes
 
 - **Status:** open
-- **Raised:** 2026-12-07, K7 builder, identity spec §6; v1 PRD L332, L389.
+- **Raised:** 2026-12-07, K7 builder, identity spec §6; v1 PRD L332, L389. Extended in review round 2 (2026-12-07).
 - v1 had optional proof of work before an email code was sent, behind a console switch, with a 5-minute token. Keep
   it? If so, it is built on `node:crypto` (no library in ADR-0004 covers it), and its cost on a weak phone needs a
   budget.
+- The v1 limits allow about 600 guesses a day at one address's 6-digit code. The spec adds a ceiling of wrong codes
+  per address per day; the default is 25, after which no code is issued for that address until the window ends.
+  A stranger can trip that ceiling for someone else's address and block their email-code sign-in for the day.
+  Which number, and what happens at the ceiling?
+- Options: (1) keep the ceiling and refuse codes (the default); (2) at the ceiling, require proof of work instead of
+  refusing; (3) a different number or window.
 
 ### Q-014: Single-factor player accounts against ASVS level 2
 
@@ -121,14 +127,19 @@ Q-011 to Q-020 were raised on 2026-12-07 by the K7 builder while drafting the
   Pwned range API (sends the first 5 hex characters of a SHA-1; an outside service on the sign-up path); (2) a larger
   list bundled with the API; (3) none, recorded as a gap.
 
-### Q-016: Staff and Studio identities, TOTP recovery and the setup token
+### Q-016: Staff and Studio identities, TOTP enrolment and recovery, and the setup token
 
 - **Status:** open
-- **Raised:** 2026-12-07, K7 builder, identity spec §2.1, §4.9; v1 PRD L133–134, L151, L614, L683–686.
+- **Raised:** 2026-12-07, K7 builder, identity spec §2.1, §4.9; v1 PRD L133–134, L151, L614, L683–686. Extended in
+  review round 2 (2026-12-07).
 - Are console staff and Studio members ordinary accounts with roles, or separate identities? Does Studio sign-in
   require TOTP, or only approvals (v1 L614)? What proves console step-up level 2? How does a staff member who lost
   their TOTP device get back in (ASVS V6.4.4), and are there backup codes? How is the first owner's one-time setup
   token issued (v1 L686)?
+- TOTP enrolment needs a one-time token issued when a staff role is granted. How does it reach the person (shown once
+  to the granting staff member, or emailed), and how long is it valid? The default is shown once, valid 24 hours.
+- After 20 consecutive wrong TOTP codes, TOTP sign-in is disabled until another staff member restores it. Who may
+  restore it, and what if the account is the only owner?
 
 ### Q-017: Profile PIN against manage PIN
 
@@ -137,6 +148,8 @@ Q-011 to Q-020 were raised on 2026-12-07 by the K7 builder while drafting the
 - v1 names a 6-digit manage PIN (step-up level 1, guarding profile management and the switch from a child's profile
   to an adult's) and an optional 4-digit profile PIN, which is only "rate-limited". What does the profile PIN guard,
   and is it still needed?
+- v1 does not say what step-up level 1 means for an account with no manage PIN set. The default asks for the proof of
+  level 2 (password or email code). Should setting a manage PIN be required instead, or should level 1 be skipped?
 
 ### Q-018: Move or merge a device profile
 
@@ -162,3 +175,16 @@ Q-011 to Q-020 were raised on 2026-12-07 by the K7 builder while drafting the
 - **Raised:** 2026-12-07, K7 builder, identity spec §4.12; v1 PRD L342–344.
 - v1 deletes an account 7 days after the request, then waits for an admin. During those 7 days: can the user sign in
   and cancel? Do sessions end at the request? Do the account's profiles stay on boards and at tables?
+- The default until answered: sessions end at the request, there is no cancel, and the account behaves like a
+  suspended one (no way in; sign-in attempts answered as for an unknown address).
+
+### Q-021: Per-IP limit on device creation under carrier-grade NAT
+
+- **Status:** open
+- **Raised:** 2026-12-07, K7 builder in review round 2, identity spec §6 (device creation, built in M0).
+- Creating a device profile needs no account, so device rows are limited per IP to stop floods. Carrier-grade NAT is
+  common on mobile networks in Vietnam `[A]`, so many real players can share one IPv4 address, and a school or café
+  can too. The default is 30 new devices per hour per IPv4 address or IPv6 /64. When the limit is hit, the Play app
+  keeps playing locally and retries later, so a player loses nothing but the server copy for a while. Which number?
+- Options: (1) keep 30/h; (2) a higher number for IPv4 only; (3) no per-IP limit, relying on the 90-day clean-up and
+  a global ceiling.
