@@ -4,3 +4,16 @@ Append-only. Newest last.
 
 - **2026-12-07.** M0 opened after the owner accepted the architecture ("dùng nó để bắt đầu đi"). K1 (foundation) and
   K7 (identity spec) start in parallel: K7 is docs only, so it does not touch the lockfile.
+- **2026-12-07.** K1 built by `builder` at effort medium in 1 round. The master re-ran the checks on Node 26.13.1:
+  - a fresh `pnpm install --frozen-lockfile`;
+  - `pnpm verify`, and the Turborepo tasks again with `--force`.
+  All passed. pnpm switches itself to 12.26.0 from `packageManager`.
+  Accepted deviations:
+  - Markdown formatting is off in Biome, because it would break the front-matter regex in `check-docs.ts`.
+  - Each package runs its own `tsc` instead of project references. `tsc -b` works with TypeScript 7.0.2, but Turbo's
+    `^build` already orders the packages.
+  - One `!` became `?? ''` in `check-docs.ts`.
+  - Biome's `preset: recommended`.
+  Turborepo shares its cache across worktrees in the main checkout's `.turbo/`, which is now ignored.
+- **2026-12-07.** The owner approved K1 and K7 in chat ("3 và 4 tôi ok nha, merge đi ivaf tiếp tục"). K1 merged as
+  PR #3.
