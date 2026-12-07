@@ -90,3 +90,12 @@ Append-only. Newest last.
   limit before JSON parsing (now a platform limit, raised only on the save route).
 
   Lockfile queue (proposed): K3 (built, PR #10), then K10 or K6, whichever the owner accepts first, then K8, then K11.
+- **2026-12-07.** The owner accepted K4 and asked the master to merge: "ok hết, merge và làm đi". The Game Contract
+  is `accepted`, with the builder's choices inside G1–G7. Q-023 is resolved with option 1, a `MessagePort` in `init`;
+  the SDK and the hub move to it in K5, before any game build ships. K4 is done (PR #8).
+- **2026-12-07.** Same message: the owner accepted K3 with the deviations logged above. `main` was merged into the K3
+  branch (squash merges, so no rewrite of a pushed branch), and K3 is done (PR #10).
+- **2026-12-07.** Same message: the owner accepted packets K8 (I1–I7), K11 (V1–V8) and K10 (C1–C5) as written. C5
+  is the T3 point: games may use WebAssembly (`'wasm-unsafe-eval'`), inline styles and blob workers; K10 writes it
+  into Game Contract §11. I7 and V8: the accepted packets are the decision records, no new ADR. Lockfile queue, with
+  the critical path first: K8 (next), K11, then K6 and K10 while the K5 packet is read, then K5, then K9.

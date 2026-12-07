@@ -27,6 +27,9 @@ document specifies saves on the server yet; this packet writes the first one.
 
 ## Decisions for the owner
 
+Proposed by the master and accepted by the owner as written (2026-12-07, after reading PR #11: "ok hết, merge và
+làm đi").
+
 | # | Point | Proposal | Why |
 | --- | --- | --- | --- |
 | V1 | Table | `saves.saves`: `profile_id uuid`, `game_id text`, `revision bigint`, `data text`, `bytes integer`, `updated_at timestamptz`; PK `(profile_id, game_id)`. No foreign key to `identity`. `data` holds `JSON.stringify` of the validated value, so `U+0000` and lone surrogates appear only as ASCII escapes. `saves.deleted_profiles (profile_id uuid PK, deleted_at)` records deleted profiles (V5) | One save per game and profile (contract §8). Another module's table is never referenced (ADR-0002 rule 1). `jsonb` refuses those escapes (L5); `text` keeps them, and the server never queries inside a save |

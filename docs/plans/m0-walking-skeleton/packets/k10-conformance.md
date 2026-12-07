@@ -25,6 +25,9 @@ game files in one place that K9 reuses, and runs in CI for every game under `gam
 
 ## Decisions
 
+Proposed by the master and accepted by the owner as written (2026-12-07, after reading PR #11: "ok hết, merge và
+làm đi").
+
 | # | Point | Proposal | Why |
 | --- | --- | --- | --- |
 | C1 | Browsers | Chromium and WebKit in M0; Firefox later `[A]`. Playwright's WebKit on Linux is not iOS Safari (another network and storage stack), so a pass is evidence, not proof, for iPhones | Phones are the target (v1 PRD §1): Chrome on Android and Safari on iPhone. Each browser adds CI time |

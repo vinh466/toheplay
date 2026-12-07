@@ -25,6 +25,9 @@ in-process dispatcher, and pg-boss for scheduled jobs. K11 (saves) then plugs in
 
 ## Decisions for the owner
 
+Proposed by the master and accepted by the owner as written (2026-12-07, after reading PR #11: "ok hết, merge và
+làm đi").
+
 The spec decides the model, the flow and the security rules. These are the points it leaves open.
 
 | # | Point | Proposal | Why |
