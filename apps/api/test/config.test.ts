@@ -10,6 +10,8 @@ describe('loadConfig', () => {
       host: '127.0.0.1',
       port: 7100,
       logLevel: 'info',
+      playersOrigin: 'https://toheplay.localhost:8443',
+      trustedProxyHops: 1,
     });
   });
 
@@ -20,8 +22,17 @@ describe('loadConfig', () => {
         TOHE_API_HOST: '0.0.0.0',
         TOHE_API_PORT: '8080',
         LOG_LEVEL: 'debug',
+        TOHE_PLAYERS_ORIGIN: 'https://tohe.example',
+        TOHE_TRUSTED_PROXY_HOPS: '2',
       }),
-    ).toEqual({ databaseUrl: 'postgresql://db.internal/tohe', host: '0.0.0.0', port: 8080, logLevel: 'debug' });
+    ).toEqual({
+      databaseUrl: 'postgresql://db.internal/tohe',
+      host: '0.0.0.0',
+      port: 8080,
+      logLevel: 'debug',
+      playersOrigin: 'https://tohe.example',
+      trustedProxyHops: 2,
+    });
   });
 
   it('requires DATABASE_URL', () => {
@@ -38,6 +49,13 @@ describe('loadConfig', () => {
     ['TOHE_API_PORT', 'http'],
     ['TOHE_API_HOST', ''],
     ['LOG_LEVEL', 'verbose'],
+    ['TOHE_PLAYERS_ORIGIN', 'http://toheplay.localhost:8443'],
+    ['TOHE_PLAYERS_ORIGIN', 'https://toheplay.localhost:8443/'],
+    ['TOHE_PLAYERS_ORIGIN', 'https://toheplay.localhost:8443/play'],
+    ['TOHE_PLAYERS_ORIGIN', 'toheplay.localhost'],
+    ['TOHE_TRUSTED_PROXY_HOPS', '-1'],
+    ['TOHE_TRUSTED_PROXY_HOPS', '1.5'],
+    ['TOHE_TRUSTED_PROXY_HOPS', '11'],
   ])('rejects %s=%j', (name, value) => {
     expect(() => loadConfig({ DATABASE_URL, [name]: value })).toThrow(
       new RegExp(`^invalid configuration:\\n  ${name}:`),

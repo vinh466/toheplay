@@ -104,3 +104,21 @@ Append-only. Newest last.
   the critical path first: K8 (next), K11, then K6 and K10 while the K5 packet is read, then K5, then K9.
 - **2026-12-07.** Same message: the owner accepted packet K6 (S1–S5) as written (PR #7). It waits its turn in the
   lockfile queue, after K8 and K11.
+- **2026-12-07.** K8 built by `builder` at effort high in 1 round. The builder ran the full round: `pnpm verify` with
+  the integration tests, `db:migrate` twice (the second applies nothing), and through Caddy create `201`, replay
+  `200`, no `Origin` `403`, list `200`, list without a cookie `200 {profiles: []}`; the cookie is
+  `__Host-tohe_dev; Max-Age=7776000; Path=/; HttpOnly; Secure; SameSite=Lax`; then `stack:reset`. The master re-ran
+  `pnpm install --frozen-lockfile` and `pnpm verify` (15 tasks, 190 tests, api 77). Every M0 test of identity §10 maps
+  to a named test. Versions (npm, 2026-12-07): pg-boss 12.41.0, rate-limiter-flexible 11.7.1. Decisions the master
+  took inside the packet:
+  - `@opentelemetry/api` 1.10.0 enters the lockfile as a **required peer of pg-boss** (its telemetry module imports
+    it at load). It is transitive, not a direct dependency, so it is not a stop; it is a no-op without an SDK.
+  - `TOHE_PLAYERS_ORIGIN` and `TOHE_TRUSTED_PROXY_HOPS` default to the dev values, so `migrate` runs without them; a
+    wrong origin fails closed. K9's chart sets both explicitly.
+  - The outbox stores one row per event and subscriber, so an event with no subscriber writes nothing. Accepted for
+    M0: a later consumer (for example `audit`) receives events from when it subscribes.
+  - Accepted deviations: tests live in `apps/api/test/` (K3's layout); schedules are stored by `migrate` with the
+    queues; an application clock drives retention, the 24 h touch and the back-off; a new device row and its cookie
+    commit before the profile transaction (§4.1 steps 3–4), so a `409` may carry `Set-Cookie`; lone surrogates in a
+    name answer `400 invalid_name`; delete answers `204`.
+  ADR-0004 guardrail 3: a `reviewer` at effort high reads the diff, then the owner.

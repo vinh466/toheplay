@@ -20,8 +20,12 @@ function offlineDb(): Database {
 }
 
 export function expectedOpenApiDocument(): unknown {
-  const app = buildApp({ db: offlineDb(), logger: pino({ level: 'silent' }) });
-  return app.getOpenAPI31Document({
+  const { http } = buildApp({
+    db: offlineDb(),
+    logger: pino({ level: 'silent' }),
+    settings: { playersOrigin: 'https://toheplay.localhost:8443', trustedProxyHops: 1 },
+  });
+  return http.getOpenAPI31Document({
     openapi: '3.1.0',
     info: { title: 'Tò He API', version: '0.0.0' },
   });

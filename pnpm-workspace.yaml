@@ -18,7 +18,9 @@ catalog:
   hono: 4.13.23
   kysely: 0.29.9
   pg: 8.23.1
+  pg-boss: 12.41.0
   pino: 10.4.0
+  rate-limiter-flexible: 11.7.1
   turbo: 2.11.14
   typescript: 7.0.2
   vite: 8.4.1

@@ -8,6 +8,7 @@ import {
 } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
+import { testSettings } from './support/settings.ts';
 import { silentLogger } from './support/silent-logger.ts';
 
 // A database that counts every attempt to reach it, and always fails.
@@ -29,7 +30,7 @@ function appWithTrap() {
       createQueryCompiler: () => new PostgresQueryCompiler(),
     },
   });
-  return { app: buildApp({ db, logger: silentLogger }), driver };
+  return { app: buildApp({ db, logger: silentLogger, settings: testSettings }).http, driver };
 }
 
 describe('GET /api/health', () => {
