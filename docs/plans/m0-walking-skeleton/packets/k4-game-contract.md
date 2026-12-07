@@ -23,7 +23,7 @@ minimal game, `games/hello`, built as a static folder. K5 (the Play hub) and K10
 
 ## Decisions for the owner
 
-Proposed by the master (2026-12-07). The owner accepts or changes them before the packet starts.
+Proposed by the master and accepted by the owner as written (2026-12-07, after reading PR #5: "ok chốt merge").
 
 | # | Point | Proposal | Why |
 | --- | --- | --- | --- |

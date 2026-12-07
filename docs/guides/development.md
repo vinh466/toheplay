@@ -64,6 +64,101 @@ on every push to `main`.
 - A package type-checks with its own `tsconfig.json` (`noEmit`, sources and tests) and builds with
   `tsconfig.build.json` (sources only, to `dist/`). There are no project references; Turborepo orders the packages.
 
+## Local stack
+
+The local dependencies run on Docker Compose under the project `toheplay` ([ADR-0005](../decisions/0005-environments-and-delivery.md)):
+PostgreSQL, and Caddy as the HTTPS reverse proxy that serves the players' host and the `games.` host the way prod does
+([ADR-0002](../decisions/0002-architecture-backbone.md)). The files are `deploy/compose/compose.yaml` and
+`deploy/compose/Caddyfile`; `scripts/stack.ts` wraps them.
+
+### Prerequisites
+
+- Docker with Compose v2 (`docker compose version`).
+- Optional: a `.env` at the root, copied from `.env.example`. Change a port only if it clashes on your machine; without
+  `.env` the same defaults apply.
+
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm stack:up` | Start the stack detached and wait until it is healthy. |
+| `pnpm stack:down` | Stop and remove the containers. The volumes, and so the data, stay. |
+| `pnpm stack:reset` | Stop and remove the containers and this project's volumes: an empty database and a new CA. |
+| `pnpm stack:logs` | Follow the logs; add a service name (`postgres`, `caddy`) for one. |
+| `pnpm stack:ps` | List the stack's containers. |
+| `pnpm stack:psql` | A `psql` shell in the `postgres` container. |
+| `pnpm stack:ca` | Copy Caddy's root certificate to `.dev/caddy-root.crt` (git-ignored). |
+| `pnpm dev` | `turbo run dev`: the dev servers of the packages that have one. |
+
+The script passes `-p toheplay` to every call and never `--remove-orphans`: Docker on a dev machine is shared, and
+nothing here may touch another project.
+
+### Hosts and ports
+
+Everything binds to `127.0.0.1`. `*.localhost` resolves to loopback without editing `/etc/hosts`.
+
+| URL or address | Goes to | Variable (default) |
+| --- | --- | --- |
+| `https://toheplay.localhost:8443/api/*`, `/ws*` | API dev server | `TOHE_API_PORT` (7100) |
+| `https://toheplay.localhost:8443/play`, `/play/*` | Play dev server | `TOHE_PLAY_PORT` (7300) |
+| `https://toheplay.localhost:8443/` (everything else) | Site dev server | `TOHE_SITE_PORT` (7200) |
+| `https://games.toheplay.localhost:8443/` | Games static server | `TOHE_GAMES_PORT` (7400) |
+| `127.0.0.1:55432` | PostgreSQL, user, password and database `toheplay` | `TOHE_PG_PORT` (55432) |
+
+The HTTPS port is `TOHE_HTTPS_PORT` (8443). `DATABASE_URL` in `.env.example` points at the database. Caddy runs on the
+host network so it reaches the dev servers on `127.0.0.1`; a dev server listens on `127.0.0.1` at its port. Caddy
+listens on no other port: no HTTP redirect, no admin API.
+
+Both hosts answer `GET /__stack` with `200 ok` from Caddy itself, so the stack can be checked before any app runs.
+A route whose dev server is not running answers `502`.
+
+```sh
+pnpm stack:up
+pnpm stack:ca
+curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/__stack
+curl --cacert .dev/caddy-root.crt https://games.toheplay.localhost:8443/__stack
+```
+
+### Why HTTPS, and trusting Caddy's root certificate
+
+Dev runs over HTTPS because the session cookies are `__Host-` and `Secure`, which need a secure context, and the
+cookie rules never relax in dev ([identity spec §5.2](../architecture/identity.md#52-cookies)). Caddy issues the
+certificates from its own local CA (`tls internal`). Trust its root once per machine; nothing in this repository
+installs it for you. Run `pnpm stack:ca` first.
+
+Linux system store (curl, Node with the system store, most tools). Debian and Ubuntu:
+
+```sh
+sudo cp .dev/caddy-root.crt /usr/local/share/ca-certificates/toheplay-dev-caddy.crt
+sudo update-ca-certificates
+```
+
+Fedora: copy it to `/etc/pki/ca-trust/source/anchors/` and run `sudo update-ca-trust`.
+
+Browsers use their own NSS database (`certutil` is in `libnss3-tools` or `nss-tools`). Chrome and Chromium:
+
+```sh
+certutil -d "sql:$HOME/.pki/nssdb" -A -t "C,," -n "toheplay dev CA" -i .dev/caddy-root.crt
+```
+
+Firefox, for each profile:
+
+```sh
+for db in "$HOME"/.mozilla/firefox/*/cert9.db; do
+  certutil -d "sql:$(dirname "$db")" -A -t "C,," -n "toheplay dev CA" -i .dev/caddy-root.crt
+done
+```
+
+Node alone: `NODE_EXTRA_CA_CERTS=.dev/caddy-root.crt`. The CA lives in the `caddy-data` volume: `pnpm stack:reset`
+makes a new one, and you trust it again (remove the old one by its name, `toheplay dev CA`).
+
+### PostgreSQL version
+
+PostgreSQL 19 **[A]**: the newest stable major on 2026-12-07, pinned to its minor in `deploy/compose/compose.yaml`;
+tests are to use the same image tag. It is an assumption because prod's PostgreSQL belongs to the infra team
+(ADR-0005), and which major prod runs is open
+([Q-022](../questions.md#q-022-which-postgresql-major-does-prod-run)).
+
 ## Watchers
 
 Watchers poll: the development host runs out of inotify watches. Start every dev server or file watcher with:

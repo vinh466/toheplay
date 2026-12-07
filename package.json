@@ -13,7 +13,15 @@
     "lint": "biome lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "build": "turbo run build"
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "stack:up": "node scripts/stack.ts up",
+    "stack:down": "node scripts/stack.ts down",
+    "stack:reset": "node scripts/stack.ts reset",
+    "stack:logs": "node scripts/stack.ts logs",
+    "stack:ps": "node scripts/stack.ts ps",
+    "stack:psql": "node scripts/stack.ts psql",
+    "stack:ca": "node scripts/stack.ts ca"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

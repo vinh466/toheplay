@@ -21,7 +21,7 @@ modules apart. K8 then only adds the `identity` and `saves` modules.
 
 ## Decisions
 
-Proposed by the master (2026-12-07); the owner reads them with this packet.
+Proposed by the master and accepted by the owner as written (2026-12-07, after reading PR #5: "ok chốt merge").
 
 | # | Point | Decision | Why |
 | --- | --- | --- | --- |

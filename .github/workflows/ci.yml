@@ -21,3 +21,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+
+  stack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compose file
+        run: docker compose -f deploy/compose/compose.yaml config --quiet
+      # The Caddy image comes from compose.yaml, so the tag is pinned in one place.
+      - name: Caddyfile
+        run: |
+          image="$(docker compose -f deploy/compose/compose.yaml config --images | grep '^caddy:')"
+          docker run --rm -v "$PWD/deploy/compose/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
