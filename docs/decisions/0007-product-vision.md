@@ -17,6 +17,12 @@ sources:
 
 ## Context
 
+- The rebuild is a new design, not a port of the v1 .NET backend to Node.js. The owner, 2026-12-13, in chat:
+  "lần này k đơn gian r 1 đợt migrate BE dotnet sang nodejs k, mà là đợi vừa chuyển về nâng cấp thiết kế để fullstack
+  thiết kế mới từ đầu mạnh mẽ ổn định và mở rộng nhanh và tốt hơn" (this time it is not simply a migration of the
+  .NET backend to Node.js; it is a move that upgrades the design: full-stack, designed anew from scratch, robust,
+  stable, and faster and better to extend). ADR-0001 already records the rebuild "from scratch" (owner, 2026-12-07);
+  the vision had no line saying why.
 - The rebuild has no vision yet. ADR-0001 makes `docs/product/vision.md` its home and allows a change to it only
   through an ADR. Writing it is a P1 output ([P1 plan](../plans/p1-product-reframe/plan.md)).
 - The input is v1's vision, principles and audience (v1 PRD §1–§3), with the lessons behind them (v1 PRD §21). The v1
@@ -53,7 +59,11 @@ merge and go ahead) ([P1 log](../plans/p1-product-reframe/log.md)). Written into
 2. **§2 Principles and non-goals: keep** as written in v1, with Q-002's rule.
 3. **§3 Audience: upgrade.** Players aged 16+ first; family as a later layer (Q-001 option 2); every game still
    declares its own age. Communities follow Q-004, which is open: the vision neither keeps nor drops them.
-4. **Not in the vision.** The MVP (Q-006 option 1) and the games that come back (Q-007 option 2) are plan facts; the
+4. **Why the rebuild** (owner, 2026-12-13, quoted in Context). A new section of the vision names the rebuild a new
+   full-stack design, not a port, with three goals: **robust**, **stable**, and **fast to extend**. "Fast to extend"
+   is read as adding games and features quickly and safely, not as running beyond one API instance, which stays a
+   non-goal (v1 PRD §2) `[A]`.
+5. **Not in the vision.** The MVP (Q-006 option 1) and the games that come back (Q-007 option 2) are plan facts; the
    vision links them and does not copy them.
 
 ## Consequences
@@ -64,6 +74,10 @@ merge and go ahead) ([P1 log](../plans/p1-product-reframe/log.md)). Written into
   removes anything. Ghép Khối's streak becomes a count (Q-002).
 - The first go/no-go test runs on the reference weak phone (v1 PRD §21.11), the device a game spec already sets its
   performance target on (`docs/templates/game.md`).
+- v1's code and design are inputs to compare against, never a default to copy: a v1 choice comes back only when a
+  triage row or an ADR keeps it.
+- An ADR that trades away one of the three rebuild goals (robust, stable, fast to extend) says so in its
+  consequences.
 - Child profiles and child safety (v1 PRD §6.3) wait for the family layer (Q-001, Q-011).
 - Open, and named in the vision as open: Q-004 (communities and invite codes) and Q-010 (third-party games; until it
   is answered, games are first-party only, ADR-0002).

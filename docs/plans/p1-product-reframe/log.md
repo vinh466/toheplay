@@ -32,3 +32,8 @@ Append-only. Newest last.
   `builder` at effort high, one round, from the verdicts above. The master kept "with synced saves" in the first
   go/no-go test: the verdict changed only "a child" to "a player". When the owner accepts ADR-0007, both move to
   `accepted`.
+- **2026-12-13.** The owner stated the intent of the rebuild in chat: "lần này k đơn gian r 1 đợt migrate BE dotnet
+  sang nodejs k, mà là đợi vừa chuyển về nâng cấp thiết kế để fullstack thiết kế mới từ đầu mạnh mẽ ổn định và mở rộng
+  nhanh và tốt hơn", and asked for it in ADR-0007. ADR-0007 and `vision.md` gain "Why a rebuild": a new full-stack
+  design, not a port, aiming to be robust, stable and fast to extend. "Fast to extend" read as features and games,
+  not scale beyond one API instance `[A]`, for the owner to confirm.

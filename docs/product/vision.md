@@ -25,6 +25,18 @@ Changed only through an ADR (ADR-0001). Decided by [ADR-0007](../decisions/0007-
   owner's learning project for building a durable technical foundation (v1 PRD §1). The family corner is history,
   not the audience (Q-001).
 
+## Why a rebuild
+
+The rebuild is a new full-stack design on Node.js / TypeScript, made from scratch. It is not a port of the v1 .NET
+backend (owner, 2026-12-13, quoted in [ADR-0007](../decisions/0007-product-vision.md); ADR-0001). It aims to be:
+
+1. **Robust**: it keeps working when parts fail, such as the network, the API or a game.
+2. **Stable**: it changes without breaking what already works.
+3. **Fast to extend**: a new game or feature lands quickly and safely. This is not a goal to scale beyond one API
+   instance (see Non-goals) `[A]`.
+
+v1 (its PRD and code) is an input to compare against, not a default to copy.
+
 ## Who it is for
 
 - **Players aged 16 and over** who have used web apps before come first (v1 PRD §3; Q-001, option 2).
