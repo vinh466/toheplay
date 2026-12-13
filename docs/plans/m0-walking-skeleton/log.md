@@ -253,3 +253,38 @@ Append-only. Newest last.
     both (the check now counts only errors new with a save; the self-test prints the whole unexpected error). Run
     49073577905 is green, and **WebKit 27.2 agrees with Chromium** on every probe: the `MessagePort` binding, CORS
     with `Origin: null`, `#hub=`, and the Mulberry32 vectors (recorded in Q-023 and the contract).
+- **2026-12-13.** A `reviewer` at effort high read the plan, the stack ADRs and the code on `main` (read only; it
+  could not run the checks). Verdict: the shape and the stack fit "robust, stable, fast to extend", every pinned
+  version is a stable release; the skeleton is not end to end yet. The owner answered the summary: "ok đúng ý r đó,
+  cứ tự quyết định các giả định tốt sạch rẻ ổn định và tự làm đi, nhìn chung là bạn đúng hướng r đó, khi nào stuck
+  thì report cho tôi kèm toàn cảnh status bằng excalidraw". The master reads it as the owner's yes to ADR-0006's stack
+  table, which that ADR marked `[A]`; the new working rules are in the
+  [agent guide](../../guides/working-with-agents.md#day-to-day-calls). What changed:
+  - **Done when:** the offline save reaching Postgres is an automated browser test in CI (K5b), and K9 installs the
+    chart on a throwaway k3d cluster, runs the migration Job and the same test against it. A manual run alone no
+    longer proves M0.
+  - **K5 split** into K5a (hub, `MessagePort` session, saves on the device), K5b (sync and the end-to-end test) and K5c
+    (offline game files and PWA install). The owner's §5.5 verdict says offline game files are decided before K5
+    starts, so K5a's build waits for Q-024 (PR #13); its packet is written so its game loader fits any Q-024 option.
+  - **T3 records:** the guide now says what the owner decided with I7 and V8: an accepted packet's Decisions table is
+    a valid record, beside an ADR.
+  - **Prod's Postgres** (found in the infra repo, `vinetic-spaces/infra` at `1175f31`): PostgreSQL 18.7 on a shared
+    CloudNativePG cluster, role `tohe` limited to 10 connections, the API's pool at most 8. Dev ran 19.0, and after K8
+    the API would open up to 14 connections. K8 and K11 pass on `postgres:18.7-trixie` (master, 2026-12-13: 125 API
+    tests, uncached). The fix (dev on 18.7, Q-022 resolved, a connection budget) goes into K11's second round.
+  - **Left for later, from the review:** the boundary check covers imports, not tables (a check on schema names, after
+    K11); actions pinned by commit SHA (with K10, which edits the CI file); a turbo `test` input for the Compose file.
+  - **K5a and K5b packets** written by a `builder` at effort high in 3 rounds: a draft, an alignment with K11's new
+    client rules, then a `reviewer` at effort high's findings (3 high, 9 medium, all taken). The client hash the
+    draft used to spot a lost answer (old B7) is gone: K11's server now answers a replayed push with `200`. Under the
+    day-to-day rule, the packets need no owner read before their builds; their T3 points do: K5a's `MessagePort`
+    session (H5), `save-timeout` (H9), the device schema (H10) and two `@types` packages (H1). K5b has none. K5a
+    also waits for Q-024, K10 and K11.
+  - Workers: `reviewer` high ×4 (plan and stack; K11 twice; the K5 packets), `scout` low ×1 (infra), `builder` medium
+    ×1 (K10), `builder` high (K5 packets, 3 rounds; K11 rounds 2 and 3).
+- **2026-12-13.** The owner, in chat, on the same list of decisions: "D4 ok" (K10, PR #16: merge) and "D5 yes"
+  (this plan, PR #18: merge; K5a's T3 points H1, H5, H9 and H10 accepted as the packet writes them; the master's
+  reading of the owner's working rule in the agent guide confirmed). On D3 (Q-024) the owner asked for a fuller
+  explanation first, so Q-024 stays open. The master merged `main` into #13 and #16, re-ran `pnpm verify`, watched CI
+  to green, and squash-merged both (`f9ff0b2`, `05c7a98`). K5a now waits on Q-024, and on the owner accepting
+  `save-sync.md` (still `proposed`; its packet K11 V7 asks for it).
