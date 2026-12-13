@@ -1,0 +1,8 @@
+{
+  "id": "hello",
+  "version": "0.1.0",
+  "protocol": 1,
+  "entry": "index.html",
+  "title": { "vi": "Xin chào", "en": "Hello" },
+  "capabilities": ["save"]
+}

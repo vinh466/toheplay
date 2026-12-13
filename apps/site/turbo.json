@@ -1,0 +1,16 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/*/game.json"],
+      "env": ["SITE_URL"]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/*/game.json"]
+    },
+    "dev": {
+      "passThroughEnv": ["SITE_URL", "TOHE_SITE_PORT"]
+    }
+  }
+}
