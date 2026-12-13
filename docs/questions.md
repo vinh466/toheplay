@@ -316,5 +316,7 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
     hub's end of the port after the navigation, and the hub's post on the port never reached the new document. The
     hub's end of the port got no `close` event within the probe's 0.5 s, so a hub cannot count on that event to notice
     the navigation.
-  - **WebKit 27.2** (Playwright 1.65.2): not run locally, because the development host lacks WebKit's system libraries.
-    CI's `conformance` job runs the same probe.
+  - **WebKit 27.2** (Playwright 1.65.2, CI's `conformance` job, run 49073577905, 2026-12-13; not run locally, because
+    the development host lacks WebKit's system libraries): the same as Chromium. The first document's message reached
+    the hub on the port; after the frame navigated itself, the new document (origin `"null"`, passing the
+    `event.source` check) sent nothing on the port and received nothing from it; the hub's end got no `close` event.

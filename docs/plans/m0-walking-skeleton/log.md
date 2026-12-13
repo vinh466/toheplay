@@ -122,3 +122,9 @@ Append-only. Newest last.
     opaque-origin frame (a one-off check); contract §11 now says so, and C5's header is unchanged.
   - The lockfile gains Playwright 1.65.2 only. A local `pnpm install` added `@pnpm/exe` entries again, also with Node
     26's own `pnpm`; the master removed them by hand (see [lessons](../../lessons.md)).
+  - **CI, 2026-12-13:** the first two runs failed the self-test. Two test faults, not contract faults: the round-trip
+    check read its record before every save was answered (a race a slow runner showed), and it counted a broken
+    fixture's own errors when starting from a save (WebKit reports them where Chromium does not). The master fixed
+    both (the check now counts only errors new with a save; the self-test prints the whole unexpected error). Run
+    49073577905 is green, and **WebKit 27.2 agrees with Chromium** on every probe: the `MessagePort` binding, CORS
+    with `Origin: null`, `#hub=`, and the Mulberry32 vectors (recorded in Q-023 and the contract).

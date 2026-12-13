@@ -283,7 +283,7 @@ of a game.
   conformance kit's probe "CORS: a module script runs with Access-Control-Allow-Origin: \*, and not without it"
   (`packages/game-kit/conformance/browser.spec.ts`) asserts it in Chromium and WebKit: a sandboxed game's module script
   runs when its file is served with `*` and does not run when the header is missing, and its request carries
-  `Origin: null`. Seen in Chromium 159 (Playwright 1.65.2, local run, 2026-12-13).
+  `Origin: null`. Seen in Chromium 159 and WebKit 27.2 (Playwright 1.65.2; CI run 49073577905, 2026-12-13).
 
 ## 7. Error codes
 
@@ -329,8 +329,8 @@ never throws. Adding a code keeps the protocol number (§10).
 - **What is tested:** `packages/rules` checks that Node's main thread and a Node `worker_threads` Worker give the same
   state, and pins Mulberry32's output for fixed seeds (`packages/rules/src/vectors.ts`). The conformance kit's test
   "the pinned Mulberry32 vectors match" (`packages/game-kit/conformance/browser.spec.ts`) runs the built
-  `packages/rules` in Chromium and WebKit and asserts the same values; it passed in Chromium 159 (local run,
-  2026-12-13).
+  `packages/rules` in Chromium and WebKit and asserts the same values; it passed in Chromium 159 and WebKit 27.2 (CI
+  run 49073577905, 2026-12-13).
 - **Determinism hazards** that rules must avoid, since engines may differ on them:
   - `Math.sin`, `Math.exp` and the other functions the spec calls "implementation-approximated", and the `**`
     operator ([ECMA-262 §21.3.2](https://tc39.es/ecma262/#sec-function-properties-of-the-math-object));
