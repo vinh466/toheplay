@@ -836,6 +836,7 @@ Implemented with `rate-limiter-flexible`'s Postgres store on the API's pool (ADR
 | Profile renames: 5 per 24 h, moderators unlimited [v1 L391] | `rename:<profile id>` | 5 / 86400 s | — | `429` |
 | Device creation **[M0]** | `ip_device:<ip>` | 30 / 3600 s [A] (Q-021) | — | `429`; the Play app keeps playing locally and retries with back-off (§4.1 step 6) |
 | Device-profile churn **[M0]** [new] | `profile_churn:<device id>` | 30 / 86400 s [A]; one point per create that adds a row and per delete that removes one, none for a replay | — | `429 {error: "try_later", retryAfter}`; a store failure answers `503` as below |
+| Save pushes **[M0]** [new] | `save_push:<profile id>` | 60 / 600 s [A] ([K11](../plans/m0-walking-skeleton/packets/k11-save-sync.md) V6); one point per push that passes the resolver and names a known game, whatever its outcome | — | `429 {error: "try_later", retryAfter}` with `Retry-After`; a store failure answers `503`. Consumed by the `saves` module through `IdentityModule.limitSavePush` ([save sync](contracts/save-sync.md)) |
 | TOTP, per pending session [new] | pending session counter | 5 wrong | Session deleted | `401` |
 | TOTP, per account [new] | `totp_fail:<account id>` | 5 consecutive wrong, reset by a right code | 15 min per 5; disabled at 20 (§4.9) | `429`; audited with `alert: true`; notice to the email |
 | Proof of work before a code [v1 L332, L389] | — | — | — | Q-013 |

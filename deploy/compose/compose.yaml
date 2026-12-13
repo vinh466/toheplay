@@ -4,8 +4,9 @@ name: toheplay
 
 services:
   postgres:
-    # Newest stable major, pinned to the minor. Which major prod runs is Q-022 (docs/questions.md).
-    image: postgres:19.0-alpine
+    # Prod's major and minor (Q-022, docs/questions.md): PostgreSQL 18.7 on CloudNativePG. Debian (glibc) like prod's
+    # image, not Alpine (musl), so collations sort the same. Integration tests read this tag (apps/api/test/support).
+    image: postgres:18.7-trixie
     environment:
       POSTGRES_USER: toheplay
       POSTGRES_PASSWORD: toheplay

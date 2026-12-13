@@ -7,6 +7,7 @@ import {
   createHttpApp,
   createRouter,
   DEFAULT_BODY_LIMIT_BYTES,
+  isStatementTimeout,
   readHostCookie,
   setHostCookie,
 } from '../src/platform/http.ts';
@@ -131,6 +132,73 @@ describe('request-body limit', () => {
     expect(parsed()).toBe(1);
     expect(bodyLimitFor('/api/big/other', [{ pathPrefix: '/api/big/', maxBytes: 99 }])).toBe(99);
     expect(bodyLimitFor('/api/other', [{ pathPrefix: '/api/big/', maxBytes: 99 }])).toBe(DEFAULT_BODY_LIMIT_BYTES);
+  });
+});
+
+describe('a route that requires Content-Length', () => {
+  it('answers 411 length_required to a chunked body, and lets reads and announced bodies through', async () => {
+    let parsed = 0;
+    const router = createRouter();
+    router.post('/big/upload', async (c) => {
+      parsed += 1;
+      return c.json({ size: (await c.req.text()).length }, 200);
+    });
+    router.get('/big/upload', (c) => c.json({ ok: true }, 200));
+    const http = createHttpApp(silentLogger, {
+      allowedOrigin: ORIGIN,
+      bodyLimitOverrides: [{ pathPrefix: '/api/big/', maxBytes: 64, requireContentLength: true }],
+    });
+    http.route('/', router);
+    const stream = () =>
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{}'));
+          controller.close();
+        },
+      });
+    const chunked = await http.request('/api/big/upload', {
+      method: 'POST',
+      headers: JSON_POST,
+      body: stream(),
+      duplex: 'half',
+    });
+    expect({ status: chunked.status, body: await chunked.json() }).toEqual({
+      status: 411,
+      body: { error: 'length_required' },
+    });
+    const announced = await http.request('/api/big/upload', {
+      method: 'POST',
+      headers: { ...JSON_POST, 'content-length': '2' },
+      body: '{}',
+    });
+    expect(announced.status).toBe(200);
+    expect((await http.request('/api/big/upload')).status).toBe(200);
+    expect(parsed).toBe(1);
+  });
+});
+
+describe('isStatementTimeout', () => {
+  it('finds SQLSTATE 57014 on the error or its causes, and nothing else', () => {
+    const timeout = Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
+    expect(isStatementTimeout(timeout)).toBe(true);
+    expect(isStatementTimeout(new Error('wrapped', { cause: timeout }))).toBe(true);
+    expect(isStatementTimeout(Object.assign(new Error('deadlock'), { code: '40P01' }))).toBe(false);
+    expect(isStatementTimeout({ code: '57014' })).toBe(false);
+    expect(isStatementTimeout(undefined)).toBe(false);
+  });
+
+  it('turns a statement timeout into 503 unavailable', async () => {
+    const router = createRouter();
+    router.get('/slow', () => {
+      throw Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' });
+    });
+    const http = createHttpApp(silentLogger, { allowedOrigin: ORIGIN });
+    http.route('/', router);
+    const response = await http.request('/api/slow');
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 503,
+      body: { error: 'unavailable' },
+    });
   });
 });
 

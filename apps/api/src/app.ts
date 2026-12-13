@@ -1,7 +1,9 @@
 // Builds the whole HTTP app: the platform's routes, then each module's routes, through their index.ts. Modules
 // register their outbox sources, subscriptions and job handlers here, in dependency order.
 import { createIdentity, type IdentityModule } from './modules/identity/index.ts';
+import { createSaves, type SavesModule, savesBodyLimits } from './modules/saves/index.ts';
 import { type Clock, systemClock } from './platform/clock.ts';
+import type { KnownGame } from './platform/config.ts';
 import type { Database } from './platform/db.ts';
 import { healthRoutes } from './platform/health.ts';
 import { createHttpApp, type HttpApp } from './platform/http.ts';
@@ -14,6 +16,8 @@ export interface AppSettings {
   readonly playersOrigin: string;
   // TOHE_TRUSTED_PROXY_HOPS: N of identity §6 for the players' host.
   readonly trustedProxyHops: number;
+  // TOHE_KNOWN_GAMES: the games the saves module accepts pushes for (packet K11, V4).
+  readonly knownGames: readonly KnownGame[];
 }
 
 export interface AppDependencies {
@@ -31,6 +35,7 @@ export interface App {
   readonly http: HttpApp;
   readonly outbox: Outbox;
   readonly identity: IdentityModule;
+  readonly saves: SavesModule;
 }
 
 const noJobs: JobRegistry = { register: () => undefined };
@@ -42,7 +47,10 @@ export function buildApp({ db, logger, settings, clock = systemClock, outbox, jo
     logger.info({ deleted }, 'outbox: clean-up done');
   });
 
-  const http = createHttpApp(logger, { allowedOrigin: settings.playersOrigin });
+  const http = createHttpApp(logger, {
+    allowedOrigin: settings.playersOrigin,
+    bodyLimitOverrides: savesBodyLimits,
+  });
   http.route('/', healthRoutes(db, logger));
 
   const identity = createIdentity({
@@ -55,5 +63,8 @@ export function buildApp({ db, logger, settings, clock = systemClock, outbox, jo
   });
   http.route('/', identity.routes);
 
-  return { http, outbox: events, identity };
+  const saves = createSaves({ db, logger, clock, outbox: events, identity, knownGames: settings.knownGames });
+  http.route('/', saves.routes);
+
+  return { http, outbox: events, identity, saves };
 }

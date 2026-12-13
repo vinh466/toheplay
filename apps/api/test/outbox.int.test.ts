@@ -4,7 +4,7 @@ import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'kysely';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createDb, type Database } from '../src/platform/db.ts';
+import { API_DB_POOL, createDb, type Database } from '../src/platform/db.ts';
 import {
   OUTBOX_HANDLER_TIMEOUT_MS,
   OUTBOX_MAX_ATTEMPTS,
@@ -30,7 +30,7 @@ const advance = (ms: number) => {
 
 beforeAll(async () => {
   container = await startPostgres();
-  db = createDb(container.getConnectionUri(), silentLogger);
+  db = createDb(container.getConnectionUri(), silentLogger, API_DB_POOL);
   await sql`create schema fixture`.execute(db);
   await sql`
     create table fixture.outbox (

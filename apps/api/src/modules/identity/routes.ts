@@ -5,7 +5,7 @@ import { createRouter } from '../../platform/http.ts';
 import type { DeviceProfiles } from './device-profiles.ts';
 import { AVATARS, NAME_INPUT_MAX_LENGTH } from './names.ts';
 
-const UUID_V4_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$';
+export const UUID_V4_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$';
 
 const ProfileId = z.string().regex(new RegExp(UUID_V4_PATTERN)).openapi({
   description: 'A UUIDv4 the client generated (crypto.randomUUID()).',

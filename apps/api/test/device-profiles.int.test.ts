@@ -193,8 +193,9 @@ describe('device-profiles.int', () => {
     await h.outbox.dispatchOnce();
     expect(h.deleted).toEqual(expect.arrayContaining([unused, onStale]));
     expect(h.deleted).not.toContain(used);
+    // One event per profile, stored once per subscriber (the saves module and the recorder).
     const { rows: events } = await sql<{ n: string }>`
-      select count(*) as n from identity.outbox
+      select count(distinct event_id) as n from identity.outbox
       where type = 'identity.profile_deleted' and payload->>'profileId' in (${unused}, ${onStale})`.execute(h.db);
     expect(Number(events[0]?.n)).toBe(2);
 

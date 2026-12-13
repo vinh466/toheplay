@@ -149,3 +149,75 @@ Append-only. Newest last.
   make two devices, and the browser keeps one cookie; the other profile sits on a device nobody holds until
   retention removes it. The hub sends its **first** state-changing request alone and waits for the cookie before
   any other.
+- **2026-12-07.** K11 built by `builder` at effort high in 1 round, stacked on K8 (PR #14). The builder ran
+  `pnpm verify` with the integration tests (28 new in `saves.int`, among them a concurrent push and delete that
+  fails with the advisory lock removed), and through Caddy: create a profile `201`, push `hello` `200` (revision 1,
+  data holding `\u0000` and a lone surrogate), push on base 1 `200` (revision 2), read back equal, stale base `409`,
+  no `Origin` `403`, unknown game `404`, no cookie `404`, 2 MiB `413`; deleting the profile emptied its saves through
+  the outbox; then `stack:reset`. The master re-ran `pnpm install --frozen-lockfile` and `pnpm verify` (15 tasks,
+  238 tests, api 125). The lockfile gains only the workspace link to `@toheplay/contract`. Choices inside V1–V8:
+  - A push runs the resolver, the known-game check and one point of the push limit before its body is parsed, so
+    every admitted push costs a point whatever its outcome; a malformed profile id on a push answers `404`, on a
+    read `400`.
+  - A stored push answers `200`, the first one too. `TOHE_KNOWN_GAMES` is optional and empty by default (the API
+    logs a warning); a malformed list stops `migrate` and the API. Reads do not check the list.
+    `saves.deleted_profiles` is kept forever.
+  - Dev now runs `pnpm build` once before `db:migrate`, because the API imports `@toheplay/contract`'s `dist/`;
+    K9's API image must build the contract first.
+  - The master added the `save_push` row to identity §6. The spec's open points stay in
+    [save sync §8](../../architecture/contracts/save-sync.md) for K5's packet; none blocks M0.
+  ADR-0004 guardrail 3: a `reviewer` at effort high reads the diff, then the owner.
+- **2026-12-13.** K11 review round 2, and the API fitted to prod's PostgreSQL. A `reviewer` at effort high read the
+  K11 diff (1 high, 3 medium, 5 low); a `builder` applied them, with the master's facts from the infra repository
+  (`vinetic-spaces/infra` at `1175f31`). Changes:
+  - **Save sync §7, rewritten (H1, M1, M2, L2).** A local record now has a `version`; a game session writes only over
+    the `version` it saw, otherwise its save is set aside, so a save always carries the base of the session that made
+    it. A pulled or taken server save is written by check-and-set in one IndexedDB transaction, and the hub restarts a
+    running game with a new `init`. Pushes are spaced at least 20 s apart per profile and game `[A]` (one game uses
+    at most half of the 60-per-10-minutes limit) and flushed when the page hides. After a `404` with the profile
+    still listed, the app tries one push again at its next start or on a new game version `[A]`. The `409` rule
+    follows the record's base, so a `409 {revision: null}` is never read as a lost device. One push in flight per
+    profile and game across tabs, for example under a Web Lock `[A]`. The server is unchanged.
+  - **Save sync §3.1 and §6 (L1, L3).** A footnote on the order table: hono 4.13's `bodyLimit` reads a chunked body
+    up to the cap before the resolver runs, so a body over the cap is refused before any rate point on both paths,
+    but a stranger can make the server buffer 1 MiB + 4 KiB. The reviewer's premise (the limit hits at validation)
+    did not hold; the tests pin what the code does. §6 says how an operator re-delivers a given-up outbox row
+    (`failed_at = null` and `attempts = 0`).
+  - **Settings (M2, L4).** The API refuses to start without at least one game in `TOHE_KNOWN_GAMES`; `migrate` reads
+    only `DATABASE_URL` and `LOG_LEVEL`. K9's chart must set the list.
+  - **Tests (M3).** Check order: a stranger or an unknown game gets `404` before the body is parsed (with
+    `Content-Length`, before it is read); a body over the cap gets `413` from anyone, on both paths, without a rate
+    point; the `503` of the push limit; a malformed profile id (`400` read, `404` push); other routes keep 16 KiB.
+  - **PostgreSQL (B1, B2).** Dev and tests run `postgres:18.7-trixie`, prod's version on Debian; Q-022 is resolved by
+    fact.
+  - **Connection budget (B3).** Prod's role `tohe` has 10 connections: 8 for the API, 2 for a migration. The API's
+    Kysely pool is 4 `[A]` beside pg-boss's 4, with a 10 s `statement_timeout` `[A]` and a 30 s idle timeout;
+    `migrate` uses 1 `[A]` and pg-boss's install 1 `[A]`, no statement timeout. A unit test checks the sums; an
+    integration test runs both against a role limited to its share.
+  - **A deadlock the small pool found.** Creating or deleting a profile held its transaction's connection while the
+    churn limiter asked the pool for a second; ten concurrent creates on a pool of 4 timed out. The limiter now runs
+    on the caller's transaction, and a refused delete rolls back. Identity code: for the reviewer's eye
+    (ADR-0004 guardrail 3).
+  - **Round 3** (the master's decisions on a second `reviewer` pass at effort high):
+    - The per-transaction limiter no longer arms rate-limiter-flexible's 5-minute clean-up timer, which leaked one
+      re-arming timer per profile create or delete; only the shared limiter cleans up. A unit test counts the timers.
+    - **Idempotent push.** A push whose data equals the stored data answers `200` with the current revision, whatever
+      its base, stores nothing and takes a point. "Equal" is the stored text, byte for byte: whitespace never counts,
+      key order does `[A]`. This closes save sync §8's lost-answer question; the app retries an unanswered push with
+      the same body first `[A]`.
+    - A push without `Content-Length` (or with `Transfer-Encoding`) answers `411 length_required` before any byte is
+      read, so no stranger can make the server buffer 1 MiB. Other routes still accept chunked bodies up to 16 KiB.
+    - One game session per profile and game across tabs, under the Web Lock `tohe-session:<profileId>:<gameId>`; a
+      second tab shows a short line `[A]` (K5a). Pushes run under `tohe-push:<profileId>:<gameId>` `[A]`, rule 8's
+      `GET` and write included. The newest 3 set-aside saves per profile and game are kept `[A]`. A flush uses
+      `keepalive` only when every in-flight keepalive body fits in 64 KiB.
+    - A statement cancelled by the 10 s `statement_timeout` (SQLSTATE `57014`) answers `503 unavailable` on any route.
+    - Overview: K9 deploys the one API replica with `strategy: Recreate` (a rolling update would hold 8 + 8).
+    - Q-022 is back to `open`, with the answer found by fact; only the owner resolves a question. The default until
+      then is prod's 18.7.
+    - Tests: the connection-budget test also fails on any warning or error logged by the pools or pg-boss; the
+      saves tests' own connections come from a pool apart from the API's 4.
+- **2026-12-13.** The owner, in chat, on the master's list of decisions: "D1 ok" (K8, PR #14: merge as built) and
+  "D2 yes" (K11, PR #17: merge, and Q-022 resolved with prod's PostgreSQL 18.7). The master squash-merged #14
+  (`4ec149a`), then merged `main` into K11 with no change to K11's tree (`main` equalled K8's last head, which K11
+  holds), and merges #17 once CI is green. K8 and K11 are done.

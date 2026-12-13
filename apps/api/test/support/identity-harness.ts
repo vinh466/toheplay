@@ -1,11 +1,12 @@
-// A throwaway PostgreSQL with identity migrated, the app built on it with a fake clock, a recording subscriber of
+// A throwaway PostgreSQL with every module migrated, the app built on it with a fake clock, a recording subscriber of
 // identity.profile_deleted (the "fake outbox reader" of identity spec §10), and a small client that keeps the device
 // cookie like a browser does.
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'kysely';
 import { type App, buildApp } from '../../src/app.ts';
 import { identityMigrations, PROFILE_DELETED, type ProfileDeletedEvent } from '../../src/modules/identity/index.ts';
-import { createDb, type Database } from '../../src/platform/db.ts';
+import { savesMigrations } from '../../src/modules/saves/index.ts';
+import { API_DB_POOL, createDb, type Database } from '../../src/platform/db.ts';
 import { runMigrations } from '../../src/platform/migrations.ts';
 import { Outbox } from '../../src/platform/outbox.ts';
 import { startPostgres } from './postgres.ts';
@@ -31,8 +32,8 @@ export interface Harness {
 
 export async function startHarness(): Promise<Harness> {
   const container = await startPostgres();
-  const db = createDb(container.getConnectionUri(), silentLogger);
-  await runMigrations(db, [identityMigrations], silentLogger);
+  const db = createDb(container.getConnectionUri(), silentLogger, API_DB_POOL);
+  await runMigrations(db, [identityMigrations, savesMigrations], silentLogger);
   let now = T0;
   const clock = () => new Date(now.getTime());
   const outbox = new Outbox(db, silentLogger, clock);
@@ -102,7 +103,12 @@ export async function call(
   if (options.cookie !== undefined) headers.set('cookie', `${DEVICE_COOKIE_NAME}=${options.cookie}`);
   headers.set('x-forwarded-for', options.forwardedFor ?? freshIp());
   const init: RequestInit = { method, headers };
-  if (body !== undefined) init.body = typeof body === 'string' ? body : JSON.stringify(body);
+  if (body !== undefined) {
+    // As a browser sends a string body: with its Content-Length (the save routes require it).
+    const text = typeof body === 'string' ? body : JSON.stringify(body);
+    headers.set('content-length', String(Buffer.byteLength(text, 'utf8')));
+    init.body = text;
+  }
   const env = { incoming: { socket: { remoteAddress: options.socketAddress ?? '127.0.0.1' } } };
   const response = await app.http.request(path, init, env);
   const text = await response.text();

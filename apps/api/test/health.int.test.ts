@@ -1,7 +1,7 @@
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
-import { createDb, type Database } from '../src/platform/db.ts';
+import { API_DB_POOL, createDb, type Database } from '../src/platform/db.ts';
 import { startPostgres } from './support/postgres.ts';
 import { testSettings } from './support/settings.ts';
 import { silentLogger } from './support/silent-logger.ts';
@@ -11,7 +11,7 @@ let db: Database;
 
 beforeAll(async () => {
   container = await startPostgres();
-  db = createDb(container.getConnectionUri(), silentLogger);
+  db = createDb(container.getConnectionUri(), silentLogger, API_DB_POOL);
 });
 
 afterAll(async () => {
