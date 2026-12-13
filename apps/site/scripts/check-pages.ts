@@ -123,7 +123,8 @@ function main(args: string[]): number {
     console.error(`check-pages: ${failures.size} of ${files.length + 1} files (pages and robots.txt) fail`);
     return 1;
   }
-  console.log(`check-pages: ${files.length} pages pass; robots.txt disallows everything`);
+  const pages = files.length === 1 ? '1 page passes' : `${files.length} pages pass`;
+  console.log(`check-pages: ${pages}; robots.txt disallows everything`);
   return 0;
 }
 

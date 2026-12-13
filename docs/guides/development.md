@@ -251,8 +251,8 @@ with a message that says so. Testcontainers finds Docker through `DOCKER_HOST` o
 
 ## Site
 
-`apps/site` (`@toheplay/site`) is the closed entry page at `/` on the players' host, and its privacy notice at
-`/privacy/`: a static Astro build ([ADR-0006](../decisions/0006-stack-baseline.md)) with no client-side JavaScript.
+`apps/site` (`@toheplay/site`) is the closed entry page at `/` on the players' host: a static Astro build
+([ADR-0006](../decisions/0006-stack-baseline.md)) with no client-side JavaScript.
 Nothing in it is indexed ([ADR-0009](../decisions/0009-private-app-for-friends.md)). Packet
 [K6](../plans/m0-walking-skeleton/packets/k6-site-app.md) built it; packet
 [K6b](../plans/m0-walking-skeleton/packets/k6b-closed-site.md) closed it. It handles no code: invite and link-code
@@ -263,7 +263,7 @@ links land on `/play/join`, which the hub serves.
 ```sh
 pnpm stack:up
 pnpm --filter @toheplay/site dev    # astro dev on 127.0.0.1:7200, polling, behind https://toheplay.localhost:8443/
-curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/privacy/
+curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/
 ```
 
 | Variable | Default | What |
@@ -283,7 +283,7 @@ Astro's telemetry is off in every script (`ASTRO_TELEMETRY_DISABLED=1`). Started
    exactly one `<h1>` and one robots meta with `noindex` and `nofollow`, and no canonical link, Open Graph tag or
    JSON-LD; and unless `robots.txt` disallows everything for `User-agent: *`, with no `Allow` line.
 3. `scripts/measure-js.ts`: writes the JavaScript each page ships (inline scripts, script files and their static
-   imports; raw and gzip bytes) to `apps/site/dist/budget.json`, and prints it. Both pages ship none.
+   imports; raw and gzip bytes) to `apps/site/dist/budget.json`, and prints it. The page ships none.
 
 The `X-Robots-Tag: noindex` header on every response comes with the delivery (K9).
 

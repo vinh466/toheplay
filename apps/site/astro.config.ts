@@ -1,4 +1,4 @@
-// The entry zone: the closed entry page and the privacy notice at `/` on the players' host (ADR-0002, ADR-0009).
+// The entry zone: the closed entry page at `/` on the players' host (ADR-0002, ADR-0009).
 // Static, no JavaScript, never indexed. Pages and checks: packets K6 and K6b.
 import { defineConfig } from 'astro/config';
 
