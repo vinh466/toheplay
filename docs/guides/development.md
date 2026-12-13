@@ -159,10 +159,10 @@ makes a new one, and you trust it again (remove the old one by its name, `tohepl
 
 ### PostgreSQL version
 
-PostgreSQL 19 **[A]**: the newest stable major on 2026-12-07, pinned to its minor in `deploy/compose/compose.yaml`;
-the API's integration tests read the image tag from that file, so both always run the same one. It is an assumption
-because prod's PostgreSQL belongs to the infra team (ADR-0005), and which major prod runs is open
-([Q-022](../questions.md#q-022-which-postgresql-major-does-prod-run)).
+Dev and tests run prod's version: PostgreSQL 18.7, `postgres:18.7-trixie`, pinned in `deploy/compose/compose.yaml`
+([Q-022](../questions.md#q-022-which-postgresql-major-does-prod-run), resolved). The image is Debian (glibc), like
+prod's CloudNativePG image, so text sorts the same. The API's integration tests read the image tag from that file, so
+both always run the same one. When prod moves to a new minor or major, change the tag there.
 
 ## API
 
@@ -184,13 +184,14 @@ Read from the environment at start. `pnpm dev` and `pnpm db:migrate` load the ro
 | `LOG_LEVEL` | `info` | pino level: `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 | `TOHE_PLAYERS_ORIGIN` | none, required by the API | The exact `Origin` a state-changing request on the players' host must carry ([identity §5.3](../architecture/identity.md#53-csrf-and-origin-checks-new-m0)): `https://`, host and port, no path. Keep its port in step with `TOHE_HTTPS_PORT` |
 | `TOHE_TRUSTED_PROXY_HOPS` | none, required by the API | How many proxies in front of the API append to `X-Forwarded-For` (N in [identity §6](../architecture/identity.md#6-rate-limits-and-lockouts)); dev has one, Caddy. A wrong N trusts a forged address or keys every client by the proxy's |
-| `TOHE_KNOWN_GAMES` | empty: no game | The games the API accepts saves for until the `catalog` module exists ([save sync §5](../architecture/contracts/save-sync.md#5-limits)): a comma-separated list of `id` or `id:saveBytes`, the budget `DEFAULT_SAVE_BYTES` (64 KiB) when left out and at most 1 MiB. Give each game its manifest's budget. Dev: `hello`. Empty, every push answers `404` and the API logs a warning at start |
+| `TOHE_KNOWN_GAMES` | none, required by the API | The games the API accepts saves for until the `catalog` module exists ([save sync §5](../architecture/contracts/save-sync.md#5-limits)): a comma-separated list of `id` or `id:saveBytes`, the budget `DEFAULT_SAVE_BYTES` (64 KiB) when left out and at most 1 MiB. Give each game its manifest's budget. Dev: `hello`. The API refuses to start without at least one game |
 
-Without `DATABASE_URL` the API and the migrations refuse to start and name the variable; a bad value of any variable
-is refused the same way. The API also refuses to start without `TOHE_PLAYERS_ORIGIN` and `TOHE_TRUSTED_PROXY_HOPS`,
-which have no default because a wrong value is a security fault; the migrations do not need them. `.env.example` has
-the dev values (`https://toheplay.localhost:8443` and `1`, for Caddy) and `TOHE_KNOWN_GAMES=hello`: copy it to `.env`
-once. K9 turns all three into chart values.
+Without `DATABASE_URL` the API and the migrations refuse to start and name the variable; a bad value is refused the
+same way. The migrations read only `DATABASE_URL` and `LOG_LEVEL`, so a bad value of any other variable never stops
+them. The API also refuses to start without `TOHE_PLAYERS_ORIGIN` and `TOHE_TRUSTED_PROXY_HOPS`, which have no default
+because a wrong value is a security fault, and without at least one game in `TOHE_KNOWN_GAMES`, since otherwise every
+push answers `404`. `.env.example` has the dev values (`https://toheplay.localhost:8443` and `1`, for Caddy, and
+`hello`): copy it to `.env` once. K9's chart must set all three.
 
 ### Run it
 

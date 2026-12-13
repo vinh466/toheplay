@@ -6,14 +6,15 @@
 //   queue it works on and its schedule exist. Either failure stops the API with a message naming `pnpm db:migrate`.
 // - A module declares its queues (name and cron) statically, so `migrate` can install them without building the
 //   app, and registers the handlers on the `JobRegistry` while the app is built.
-// - pg-boss keeps its own `pg` pool, of JOBS_POOL_MAX connections, logged at start.
+// - pg-boss keeps its own `pg` pool, of JOBS_POOL_MAX connections in the API (logged at start) and
+//   JOBS_INSTALL_POOL_MAX in `migrate`; both count against the process's connection budget (platform/db.ts).
 import { PgBoss } from 'pg-boss';
 import type { Logger } from './logger.ts';
 
 export const JOBS_SCHEMA = 'pgboss';
 export const JOBS_POOL_MAX = 4;
-// The migrate entry point needs only a couple of connections for a few statements.
-const INSTALL_POOL_MAX = 2;
+// The migrate entry point runs a few statements one after the other: one connection `[A]`.
+export const JOBS_INSTALL_POOL_MAX = 1;
 // Waited for running jobs on stop; kept under the API's 10 s shutdown grace (main.ts).
 export const JOBS_STOP_TIMEOUT_MS = 7_000;
 
@@ -63,7 +64,7 @@ export async function installJobs(
   const boss = new PgBoss({
     connectionString: databaseUrl,
     schema: JOBS_SCHEMA,
-    max: INSTALL_POOL_MAX,
+    max: JOBS_INSTALL_POOL_MAX,
     migrate: true,
     supervise: false,
     schedule: false,

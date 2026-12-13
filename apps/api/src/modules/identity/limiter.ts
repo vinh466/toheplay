@@ -26,9 +26,15 @@ export type LimitOutcome =
   | { readonly kind: 'limited'; readonly retryAfterSeconds: number }
   | { readonly kind: 'unavailable'; readonly error: unknown };
 
+// Where a limiter runs its statement: the API's Kysely, or a transaction of it.
+export type LimiterExecutor = Pick<Database, 'executeQuery'>;
+
 export interface Limiter {
-  // Takes one point for `key` (without the limiter's prefix).
-  consume(key: string): Promise<LimitOutcome>;
+  // Takes one point for `key` (without the limiter's prefix). A caller inside a transaction passes it as `executor`:
+  // the statement then runs on the transaction's connection, so the caller never holds one pooled connection while
+  // it waits for a second. With the API's small pool (platform/db.ts) that wait deadlocks under load. The point then
+  // commits or rolls back with the transaction.
+  consume(key: string, executor?: LimiterExecutor): Promise<LimitOutcome>;
 }
 
 export interface IdentityLimiters {
@@ -41,8 +47,9 @@ export interface IdentityLimiters {
 }
 
 // The library calls `client.query({ text, values, name? })` and reads `rows` (and `rowCount` on delete). This adapter
-// runs those statements through the platform's Kysely, so the limiters share the API's one pool.
-function storeClient(db: Database) {
+// runs those statements through the platform's Kysely, so the limiters share the API's one pool, or through a
+// transaction of it.
+function storeClient(db: LimiterExecutor) {
   return {
     async query(query: { text: string; values?: readonly unknown[] }) {
       const result = await db.executeQuery(CompiledQuery.raw(query.text, [...(query.values ?? [])]));
@@ -52,18 +59,22 @@ function storeClient(db: Database) {
 }
 
 function createLimiter(db: Database, keyPrefix: string, points: number, durationSeconds: number): Limiter {
-  const limiter = new RateLimiterPostgres({
-    storeClient: storeClient(db),
-    storeType: 'pool',
-    schemaName: IDENTITY_SCHEMA,
-    tableName: LIMITER_TABLE,
-    tableCreated: true,
-    keyPrefix,
-    points,
-    duration: durationSeconds,
-  });
+  const store = (executor: LimiterExecutor) =>
+    new RateLimiterPostgres({
+      storeClient: storeClient(executor),
+      storeType: 'pool',
+      schemaName: IDENTITY_SCHEMA,
+      tableName: LIMITER_TABLE,
+      tableCreated: true,
+      keyPrefix,
+      points,
+      duration: durationSeconds,
+    });
+  const shared = store(db);
   return {
-    async consume(key) {
+    async consume(key, executor) {
+      // A limiter on a transaction is built per call: cheap with `tableCreated: true`, and it never outlives it.
+      const limiter = executor === undefined ? shared : store(executor);
       try {
         await limiter.consume(key, 1);
         return { kind: 'allowed' };

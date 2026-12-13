@@ -5,21 +5,26 @@ import { z } from 'zod';
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
-const environmentSchema = z.object({
+// What `migrate` reads. It validates nothing else, so a bad API-only value never stops a migration.
+const migrateSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// or postgresql:// URL' }),
+  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+});
+
+// What the API process reads: the migrate settings and its own.
+const apiSchema = migrateSchema.extend({
   TOHE_API_HOST: z.string().min(1).default('127.0.0.1'),
   TOHE_API_PORT: z.coerce.number().int().min(1).max(65_535).default(7100),
-  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   // The exact Origin the CSRF check of identity §5.3 expects on the players' host: scheme, host and port, nothing
-  // else. Never derived from the request's Host header. Required by the API (loadApiConfig), not by migrate.
+  // else. Never derived from the request's Host header. Required (checked in loadApiConfig).
   TOHE_PLAYERS_ORIGIN: z
     .string()
     .refine(isExactHttpsOrigin, 'must be an https:// origin with no path, query or trailing slash')
     .optional(),
-  // N of identity §6: how many proxies in front of the API append to X-Forwarded-For. Required by the API.
+  // N of identity §6: how many proxies in front of the API append to X-Forwarded-For. Required.
   TOHE_TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(10).optional(),
-  // The games the `saves` module accepts saves for, until the `catalog` module exists (packet K11, V4). Unset or
-  // empty: none.
+  // The games the `saves` module accepts saves for, until the `catalog` module exists (packet K11, V4). Required, with
+  // at least one game: an empty list would answer every push 404 without a sign.
   TOHE_KNOWN_GAMES: z
     .string()
     .optional()
@@ -79,20 +84,20 @@ function isExactHttpsOrigin(value: string): boolean {
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
-export interface Config {
+// What the `migrate` entry point needs.
+export interface MigrateConfig {
   readonly databaseUrl: string;
-  readonly host: string;
-  readonly port: number;
   readonly logLevel: LogLevel;
-  readonly playersOrigin: string | undefined;
-  readonly trustedProxyHops: number | undefined;
-  readonly knownGames: readonly KnownGame[];
 }
 
-// What the API process needs beyond Config: no default, since a wrong value is a security fault (§5.3, §6).
-export interface ApiConfig extends Config {
+// What the API process needs. No default for the origin, the proxy hops or the games, since a wrong value is a
+// security fault (§5.3, §6) or a silent loss of every push.
+export interface ApiConfig extends MigrateConfig {
+  readonly host: string;
+  readonly port: number;
   readonly playersOrigin: string;
   readonly trustedProxyHops: number;
+  readonly knownGames: readonly KnownGame[];
 }
 
 export class ConfigError extends Error {
@@ -100,34 +105,42 @@ export class ConfigError extends Error {
 }
 
 // Throws a ConfigError naming each bad variable. The message never repeats a value: DATABASE_URL holds a password.
-export function loadConfig(environment: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = environmentSchema.safeParse(environment);
+function parse<T extends z.ZodType>(schema: T, environment: NodeJS.ProcessEnv): z.output<T> {
+  const parsed = schema.safeParse(environment);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
     throw new ConfigError(`invalid configuration:\n  ${problems.join('\n  ')}`);
   }
-  const env = parsed.data;
-  return {
-    databaseUrl: env.DATABASE_URL,
-    host: env.TOHE_API_HOST,
-    port: env.TOHE_API_PORT,
-    logLevel: env.LOG_LEVEL,
-    playersOrigin: env.TOHE_PLAYERS_ORIGIN,
-    trustedProxyHops: env.TOHE_TRUSTED_PROXY_HOPS,
-    knownGames: env.TOHE_KNOWN_GAMES,
-  };
+  return parsed.data;
 }
 
-// loadConfig, plus the variables only the API process needs. Throws a ConfigError naming each missing one.
+// The settings of `migrate`: DATABASE_URL and LOG_LEVEL only. Throws a ConfigError naming each bad one.
+export function loadMigrateConfig(environment: NodeJS.ProcessEnv = process.env): MigrateConfig {
+  const env = parse(migrateSchema, environment);
+  return { databaseUrl: env.DATABASE_URL, logLevel: env.LOG_LEVEL };
+}
+
+// The settings of the API process. Throws a ConfigError naming each bad or missing one.
 export function loadApiConfig(environment: NodeJS.ProcessEnv = process.env): ApiConfig {
-  const config = loadConfig(environment);
-  const { playersOrigin, trustedProxyHops } = config;
-  if (playersOrigin === undefined || trustedProxyHops === undefined) {
+  const env = parse(apiSchema, environment);
+  const playersOrigin = env.TOHE_PLAYERS_ORIGIN;
+  const trustedProxyHops = env.TOHE_TRUSTED_PROXY_HOPS;
+  const knownGames = env.TOHE_KNOWN_GAMES;
+  if (playersOrigin === undefined || trustedProxyHops === undefined || knownGames.length === 0) {
     const missing = [
       playersOrigin === undefined ? 'TOHE_PLAYERS_ORIGIN: required by the API' : undefined,
       trustedProxyHops === undefined ? 'TOHE_TRUSTED_PROXY_HOPS: required by the API' : undefined,
+      knownGames.length === 0 ? 'TOHE_KNOWN_GAMES: required by the API, with at least one game' : undefined,
     ].filter((line) => line !== undefined);
     throw new ConfigError(`invalid configuration:\n  ${missing.join('\n  ')}`);
   }
-  return { ...config, playersOrigin, trustedProxyHops };
+  return {
+    databaseUrl: env.DATABASE_URL,
+    logLevel: env.LOG_LEVEL,
+    host: env.TOHE_API_HOST,
+    port: env.TOHE_API_PORT,
+    playersOrigin,
+    trustedProxyHops,
+    knownGames,
+  };
 }

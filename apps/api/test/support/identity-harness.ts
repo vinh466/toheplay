@@ -6,7 +6,7 @@ import { sql } from 'kysely';
 import { type App, buildApp } from '../../src/app.ts';
 import { identityMigrations, PROFILE_DELETED, type ProfileDeletedEvent } from '../../src/modules/identity/index.ts';
 import { savesMigrations } from '../../src/modules/saves/index.ts';
-import { createDb, type Database } from '../../src/platform/db.ts';
+import { API_DB_POOL, createDb, type Database } from '../../src/platform/db.ts';
 import { runMigrations } from '../../src/platform/migrations.ts';
 import { Outbox } from '../../src/platform/outbox.ts';
 import { startPostgres } from './postgres.ts';
@@ -32,7 +32,7 @@ export interface Harness {
 
 export async function startHarness(): Promise<Harness> {
   const container = await startPostgres();
-  const db = createDb(container.getConnectionUri(), silentLogger);
+  const db = createDb(container.getConnectionUri(), silentLogger, API_DB_POOL);
   await runMigrations(db, [identityMigrations, savesMigrations], silentLogger);
   let now = T0;
   const clock = () => new Date(now.getTime());

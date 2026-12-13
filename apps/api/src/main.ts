@@ -3,7 +3,7 @@
 import { serve } from '@hono/node-server';
 import { buildApp } from './app.ts';
 import { ConfigError, loadApiConfig } from './platform/config.ts';
-import { createDb } from './platform/db.ts';
+import { API_DB_POOL, createDb } from './platform/db.ts';
 import { Jobs, JobsError } from './platform/jobs.ts';
 import { createLogger } from './platform/logger.ts';
 import { Outbox } from './platform/outbox.ts';
@@ -25,7 +25,7 @@ function readConfig() {
 
 const config = readConfig();
 const logger = createLogger(config.logLevel);
-const db = createDb(config.databaseUrl, logger);
+const db = createDb(config.databaseUrl, logger, API_DB_POOL);
 const outbox = new Outbox(db, logger);
 const jobs = new Jobs(config.databaseUrl, scheduledQueues, logger);
 const { http } = buildApp({

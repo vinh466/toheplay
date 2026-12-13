@@ -1,7 +1,7 @@
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createDb, type Database } from '../src/platform/db.ts';
+import { createDb, type Database, MIGRATE_DB_POOL } from '../src/platform/db.ts';
 import { MigrationError, type ModuleMigrations, runMigrations } from '../src/platform/migrations.ts';
 import { alpha, beta, broken } from './fixtures/migration-modules.ts';
 import { startPostgres } from './support/postgres.ts';
@@ -12,7 +12,7 @@ let db: Database;
 
 beforeAll(async () => {
   container = await startPostgres();
-  db = createDb(container.getConnectionUri(), silentLogger);
+  db = createDb(container.getConnectionUri(), silentLogger, MIGRATE_DB_POOL);
 });
 
 afterAll(async () => {

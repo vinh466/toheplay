@@ -5,7 +5,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { identityMigrations, RETENTION_QUEUE } from '../src/modules/identity/index.ts';
-import { createDb, type Database } from '../src/platform/db.ts';
+import { API_DB_POOL, createDb, type Database } from '../src/platform/db.ts';
 import { installJobs, JOBS_SCHEMA, Jobs, JobsError } from '../src/platform/jobs.ts';
 import { runMigrations } from '../src/platform/migrations.ts';
 import { scheduledQueues } from '../src/queues.ts';
@@ -20,7 +20,7 @@ let url: string;
 beforeAll(async () => {
   container = await startPostgres();
   url = container.getConnectionUri();
-  db = createDb(url, silentLogger);
+  db = createDb(url, silentLogger, API_DB_POOL);
 });
 
 afterAll(async () => {

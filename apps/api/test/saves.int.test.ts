@@ -6,16 +6,21 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RETENTION_DAYS } from '../src/modules/identity/device-profiles.ts';
 import { SAVE_PUSH_POINTS } from '../src/modules/identity/index.ts';
+import { SAVES_BODY_LIMIT_BYTES } from '../src/modules/saves/index.ts';
+import { DEFAULT_BODY_LIMIT_BYTES } from '../src/platform/http.ts';
 import {
   type CallOptions,
   call,
+  DEVICE_COOKIE_NAME,
   deleteProfile,
+  freshIp,
   type Harness,
   newDevice,
+  PROFILES_PATH,
   profileOwner,
   startHarness,
 } from './support/identity-harness.ts';
-import { BIG_GAME_SAVE_BYTES } from './support/settings.ts';
+import { BIG_GAME_SAVE_BYTES, PLAYERS_ORIGIN } from './support/settings.ts';
 
 let h: Harness;
 
@@ -55,6 +60,54 @@ async function player(): Promise<{ profileId: string; cookie: string }> {
 
 // A string save of exactly `bytes` UTF-8 bytes once stringified (the two quotes count).
 const saveOfBytes = (bytes: number) => 'x'.repeat(bytes - 2);
+
+// A request body of `bytes` bytes that counts what was read of it. It produces nothing until a reader asks (high-water
+// mark 0), so `read()` is 0 for a body nobody touched.
+function trackedBody(bytes: number): { readonly stream: ReadableStream<Uint8Array>; read(): number } {
+  const chunk = new TextEncoder().encode('x'.repeat(64 * 1024));
+  let read = 0;
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (read >= bytes) {
+          controller.close();
+          return;
+        }
+        const next = chunk.subarray(0, Math.min(chunk.length, bytes - read));
+        read += next.length;
+        controller.enqueue(next);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return { stream, read: () => read };
+}
+
+// A POST through the whole app with a raw body: a stream, with or without a Content-Length header.
+async function rawPost(
+  path: string,
+  body: string | ReadableStream<Uint8Array>,
+  options: { readonly cookie?: string | undefined; readonly contentLength?: number } = {},
+): Promise<{ status: number; body: unknown }> {
+  const headers = new Headers({
+    origin: PLAYERS_ORIGIN,
+    'content-type': 'application/json',
+    'x-forwarded-for': freshIp(),
+  });
+  if (options.cookie !== undefined) headers.set('cookie', `${DEVICE_COOKIE_NAME}=${options.cookie}`);
+  if (options.contentLength !== undefined) headers.set('content-length', String(options.contentLength));
+  const init = { method: 'POST', headers, body, duplex: 'half' } as RequestInit;
+  const response = await h.app.http.request(path, init, { incoming: { socket: { remoteAddress: '127.0.0.1' } } });
+  const text = await response.text();
+  return { status: response.status, body: text === '' ? undefined : JSON.parse(text) };
+}
+
+// The points the push limit holds for a profile; 0 when it never took one.
+async function pushPointsTaken(profileId: string): Promise<number> {
+  const { rows } = await sql<{ points: number }>`
+    select points from identity.rate_limits where key = ${`save_push:${profileId}`}`.execute(h.db);
+  return rows[0]?.points ?? 0;
+}
 
 describe('push, read and list', () => {
   it('stores a first save as revision 1, then reads it back and lists it', async () => {
@@ -174,6 +227,124 @@ describe('ownership and CSRF', () => {
       expect(refused, JSON.stringify(options)).toMatchObject({ status: 403, body: { error: 'forbidden' } });
     }
     expect(await rowsOf(profileId)).toEqual([]);
+  });
+});
+
+describe('the order of the push checks (save sync §3.1)', () => {
+  const tooBig = SAVES_BODY_LIMIT_BYTES + 1;
+
+  it('answers 404 to a stranger and for an unknown game before the body is parsed, and takes no point', async () => {
+    const owner = await player();
+    const stranger = await player();
+    // Not JSON: a parse would answer 400, so 404 shows the resolver and the game check ran first.
+    const malformed = '{"baseRevision":';
+    for (const [cookie, gameId] of [
+      [stranger.cookie, 'hello'],
+      [undefined, 'hello'],
+      [owner.cookie, 'not-a-game'],
+    ] as const) {
+      const refused = await rawPost(savePath(owner.profileId, gameId), malformed, { cookie });
+      expect(refused, `${cookie === owner.cookie ? 'owner' : 'stranger'} ${gameId}`).toEqual({
+        status: 404,
+        body: { error: 'not_found' },
+      });
+      // With Content-Length, the body is not even read.
+      const body = trackedBody(1024);
+      const announced = await rawPost(savePath(owner.profileId, gameId), body.stream, { cookie, contentLength: 1024 });
+      expect(announced.status).toBe(404);
+      expect(body.read()).toBe(0);
+    }
+    expect(await pushPointsTaken(owner.profileId)).toBe(0);
+    expect(await rowsOf(owner.profileId)).toEqual([]);
+  });
+
+  it('answers 413 to a body over the limit before anything else, from anyone, and takes no point', async () => {
+    const owner = await player();
+    const stranger = await player();
+    for (const [cookie, gameId] of [
+      [owner.cookie, 'big'],
+      [stranger.cookie, 'big'],
+      [undefined, 'big'],
+      [owner.cookie, 'not-a-game'],
+    ] as const) {
+      // Announced by Content-Length: refused on the header, the body never read.
+      const announced = trackedBody(tooBig);
+      const byHeader = await rawPost(savePath(owner.profileId, gameId), announced.stream, {
+        cookie,
+        contentLength: tooBig,
+      });
+      expect(byHeader).toEqual({ status: 413, body: { error: 'too_large' } });
+      expect(announced.read()).toBe(0);
+
+      // Streamed without Content-Length: read up to the limit, then refused; never the whole 2 MiB.
+      const streamed = trackedBody(2 * 1024 * 1024);
+      const byStream = await rawPost(savePath(owner.profileId, gameId), streamed.stream, { cookie });
+      expect(byStream).toEqual({ status: 413, body: { error: 'too_large' } });
+      expect(streamed.read()).toBeGreaterThan(SAVES_BODY_LIMIT_BYTES);
+      expect(streamed.read()).toBeLessThan(SAVES_BODY_LIMIT_BYTES + 128 * 1024);
+    }
+    expect(await pushPointsTaken(owner.profileId)).toBe(0);
+    expect(await rowsOf(owner.profileId)).toEqual([]);
+  });
+
+  it('takes a body of exactly the limit through to the checks after it', async () => {
+    const { profileId, cookie } = await player();
+    // SAVES_BODY_LIMIT_BYTES of valid JSON whose save is over the big game's budget: 413 from the budget check, after
+    // one point was taken, shows the body passed the limit.
+    const envelope = '{"baseRevision":null,"data":""}';
+    const body = `{"baseRevision":null,"data":"${'x'.repeat(SAVES_BODY_LIMIT_BYTES - envelope.length)}"}`;
+    expect(body.length).toBe(SAVES_BODY_LIMIT_BYTES);
+    const pushed = await rawPost(savePath(profileId, 'big'), body, { cookie, contentLength: body.length });
+    expect(pushed).toEqual({ status: 413, body: { error: 'too_large' } });
+    expect(await pushPointsTaken(profileId)).toBe(1);
+  });
+
+  it('fails closed with 503 when the push limit cannot be checked, and stores nothing', async () => {
+    const { profileId, cookie } = await player();
+    const spy = vi
+      .spyOn(h.app.identity, 'limitSavePush')
+      .mockResolvedValueOnce({ kind: 'unavailable', error: new Error('store unreachable') });
+    try {
+      const refused = await push(profileId, cookie, { baseRevision: null, data: 1 });
+      expect(refused).toMatchObject({ status: 503, body: { error: 'unavailable' } });
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await rowsOf(profileId)).toEqual([]);
+    expect((await push(profileId, cookie, { baseRevision: null, data: 1 })).status).toBe(200);
+  });
+
+  it('answers a malformed profile id with 400 on a read and 404 on a push', async () => {
+    const { cookie } = await player();
+    for (const id of ['not-a-uuid', '00000000-0000-0000-0000-000000000000', `${randomUUID()}x`]) {
+      expect(await list(id, cookie), id).toMatchObject({ status: 400, body: { error: 'invalid_request' } });
+      expect(await read(id, cookie), id).toMatchObject({ status: 400, body: { error: 'invalid_request' } });
+      expect(await push(id, cookie, { baseRevision: null, data: 1 }), id).toMatchObject({
+        status: 404,
+        body: { error: 'not_found' },
+      });
+    }
+  });
+
+  it("does not widen other routes' body limit", async () => {
+    const { cookie } = await player();
+    const overDefault = DEFAULT_BODY_LIMIT_BYTES + 1;
+    // An identity route, and a path that only starts like the save routes.
+    for (const path of [PROFILES_PATH, '/api/saves', '/api/savesx/a/b']) {
+      const announced = trackedBody(overDefault);
+      expect(await rawPost(path, announced.stream, { cookie, contentLength: overDefault }), path).toEqual({
+        status: 413,
+        body: { error: 'too_large' },
+      });
+      expect(announced.read()).toBe(0);
+    }
+    const streamed = trackedBody(overDefault);
+    expect(await rawPost(PROFILES_PATH, streamed.stream, { cookie })).toEqual({
+      status: 413,
+      body: { error: 'too_large' },
+    });
+    expect(streamed.read()).toBeLessThan(SAVES_BODY_LIMIT_BYTES);
   });
 });
 

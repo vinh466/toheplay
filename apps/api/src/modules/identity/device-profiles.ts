@@ -239,7 +239,7 @@ export class DeviceProfiles {
         if (Number(count) > MAX_PROFILES_PER_DEVICE) throw new Refusal({ kind: 'device_full' });
 
         // A row is really added: one point of the device's profile churn (§6).
-        const churn = await this.#consumeChurn(deviceId);
+        const churn = await this.#consumeChurn(deviceId, tx);
         if (churn !== undefined) throw new Refusal(churn);
 
         return { kind: 'created', profile: { profileId: id, name: named.name, avatar: named.avatar } } as const;
@@ -272,22 +272,30 @@ export class DeviceProfiles {
     if (device === undefined) return { kind: 'not_found' };
     const id = profileId.toLowerCase();
     const deviceId = device.id;
-    return this.#deps.db.transaction().execute(async (tx): Promise<DeleteOutcome> => {
-      // The device row first, as create does, so a delete and a create of the same id on this device never interleave.
-      await tx.selectFrom('devices').select(['id']).where('id', '=', deviceId).forUpdate().executeTakeFirst();
-      const profile = await tx
-        .selectFrom('profiles')
-        .select(['id'])
-        .where('id', '=', id)
-        .where('device_id', '=', deviceId)
-        .forUpdate()
-        .executeTakeFirst();
-      if (profile === undefined) return { kind: 'not_found' };
-      const churn = await this.#consumeChurn(deviceId);
-      if (churn !== undefined) return churn;
-      await this.#retireAndDelete(tx, [id]);
-      return { kind: 'deleted' };
-    });
+    try {
+      return await this.#deps.db.transaction().execute(async (tx): Promise<DeleteOutcome> => {
+        // The device row first, as create does, so a delete and a create of the same id on this device never
+        // interleave.
+        await tx.selectFrom('devices').select(['id']).where('id', '=', deviceId).forUpdate().executeTakeFirst();
+        const profile = await tx
+          .selectFrom('profiles')
+          .select(['id'])
+          .where('id', '=', id)
+          .where('device_id', '=', deviceId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (profile === undefined) return { kind: 'not_found' };
+        // Thrown, so the transaction rolls back: the limiter ran on it, and a failed statement aborted it.
+        const churn = await this.#consumeChurn(deviceId, tx);
+        if (churn !== undefined) throw new Refusal(churn);
+        await this.#retireAndDelete(tx, [id]);
+        return { kind: 'deleted' };
+      });
+    } catch (error) {
+      // Only #consumeChurn's outcomes are thrown here.
+      if (error instanceof Refusal) return error.outcome as Limited | Unavailable;
+      throw error;
+    }
   }
 
   // The daily retention of §4.1 step 10: device profiles unused for 90 days, and every profile of a device unseen for
@@ -346,8 +354,9 @@ export class DeviceProfiles {
   }
 
   // One point of `profile_churn:<device id>` (§6); undefined when allowed.
-  async #consumeChurn(deviceId: string): Promise<Limited | Unavailable | undefined> {
-    const outcome = await this.#deps.limiters.profileChurn.consume(deviceId);
+  // Runs on the caller's transaction, which holds a connection already (Limiter.consume).
+  async #consumeChurn(deviceId: string, tx: Transaction<IdentityTables>): Promise<Limited | Unavailable | undefined> {
+    const outcome = await this.#deps.limiters.profileChurn.consume(deviceId, tx);
     if (outcome.kind === 'allowed') return undefined;
     if (outcome.kind === 'limited') return { kind: 'limited', retryAfterSeconds: outcome.retryAfterSeconds };
     this.#deps.logger.error(

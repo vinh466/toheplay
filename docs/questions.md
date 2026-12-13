@@ -283,12 +283,20 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-022: Which PostgreSQL major does prod run?
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Option 1, by fact: prod runs PostgreSQL 18.7.
 - **Raised:** 2026-12-07, master, packet K2 (local dev stack).
 - Prod's PostgreSQL belongs to the infra team (ADR-0005), so the major version is theirs. Dev (Compose) and tests
   (Testcontainers) should run the same major, so features and migrations behave the same.
 - Options: (1) the infra team's current major; (2) the newest stable major, pinned in `deploy/compose/compose.yaml`.
 - The default until answered: (2), and Testcontainers uses the same image tag.
+- **Resolution:** a fact, not a choice; checked by the master on 2026-12-13 in the infra repository
+  `vinetic-spaces/infra` at commit `1175f31`. Prod runs PostgreSQL 18.7 on a shared CloudNativePG cluster, image
+  `ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie` (`system/data/postgres/base/cluster.yaml:21`). Tò He has its
+  own database and role `tohe`, with `connectionLimit: 10`, and no extensions
+  (`system/data/postgres/overlays/production/tohe-database.yaml:1-19`). Dev and tests now run `postgres:18.7-trixie`
+  ([development guide](guides/development.md#postgresql-version)); the connection budget is in the
+  [architecture overview](architecture/overview.md#data-and-migrations). The infra repository's ADR says a move to
+  PostgreSQL 19 waits for 19.2 and for the operator's support.
 
 ### Q-023: How the hub binds a game session to one document
 
