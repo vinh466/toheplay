@@ -5,6 +5,7 @@ status: accepted
 date: 2026-12-07
 sources:
   - docs/decisions/0007-product-vision.md
+  - docs/decisions/0009-private-app-for-friends.md
   - archive/v1/tohe-PRD.md
   - docs/questions.md
 ---
@@ -21,7 +22,8 @@ Changed only through an ADR (ADR-0001). Decided by [ADR-0007](../decisions/0007-
 
 - **The name.** *Tò he* are Vietnamese figurines made of coloured rice dough: small, bright and shaped quickly. Each
   game is one such figurine (v1 PRD §1).
-- **Origin.** It started as one family's corner and is now open to anyone the owner shares it with. It is also the
+- **Origin.** It started as one family's corner and is now a private app for friends the owner invites (ADR-0009).
+  It is also the
   owner's learning project for building a durable technical foundation (v1 PRD §1). The family corner is history,
   not the audience (Q-001).
 
@@ -40,24 +42,29 @@ v1 (its PRD and code) is an input to compare against, not a default to copy.
 ## Who it is for
 
 - **Players aged 16 and over** who have used web apps before come first (v1 PRD §3; Q-001, option 2).
-- **Family is a later layer**, not the front (v1 PRD §3, §21.1–2; Q-001). How children play is open in Q-011.
+- **Family is a later layer**, not the front (v1 PRD §3, §21.1–2; Q-001). For now there is one profile per person
+  and no child profiles; a family layer needs a new ADR (ADR-0009).
 - **Every game declares its own age** (Q-001).
 - **Languages:** Vietnamese is the face, English is the support (v1 PRD §3).
 - **What a 16+ player needs** (v1 PRD §3):
-  - play in seconds without signing up, and see what a game is before starting it;
-  - a name only when others will see it;
-  - an account only when it is worth it: to keep progress, to play on another phone, to appear on a board;
-  - a link that brings a friend to the same table or the same game.
-- Actors and identity levels are defined in [the identity spec](../architecture/identity.md#21-actors-and-objects).
+  - after a one-time entry (the owner's invite code and a username), play in seconds without signing in, and see what
+    a game is before starting it;
+  - one username, chosen once, which friends see;
+  - an account (a passkey) only when it is worth it: to keep the username safe, to sign in on a new phone without
+    a code;
+  - a link that brings a friend who is already in to the same table or the same game.
+- These needs follow [ADR-0009](../decisions/0009-private-app-for-friends.md): a private app for friends, entered
+  with an invite code.
+- Actors are defined in [the identity spec](../architecture/identity.md#21-actors-and-objects).
 
 ## The player's loop
 
-1. Open a link or find a page.
+1. Open the owner's invite link and pick a username, once.
 2. Play at once, with no account.
-3. Keep progress in an account.
-4. Bring someone in with a link.
+3. Add a passkey to keep the username safe; a link code or the passkey brings it to another phone.
+4. Bring a friend who is in to the same game with a link.
 
-(v1 PRD §1)
+(v1 PRD §1, changed by [ADR-0009](../decisions/0009-private-app-for-friends.md))
 
 ## What it must be good at
 
@@ -72,10 +79,11 @@ v1 (its PRD and code) is an input to compare against, not a default to copy.
 
 ## Principles
 
-From v1 PRD §2, kept as written (ADR-0007).
+From v1 PRD §2, kept as written (ADR-0007), except principle 1, which
+[ADR-0009](../decisions/0009-private-app-for-friends.md) amends.
 
-1. **Play first.** No sign-in before playing. A link always plays at once and never hits a sign-in wall. Sign-up is
-   suggested only after the player has had something worth keeping.
+1. **Play first.** After the one-time entry, no sign-in before playing: a link always plays at once for a player who
+   is in and never hits a sign-in wall. A passkey is suggested only after the player has had something worth keeping.
 2. **Offline first.** Saves and scores are written on the device first and nothing waits for the network. A ranked
    run needs the network only to start.
 3. **Calm.**
@@ -112,8 +120,6 @@ Tò He works when (v1 PRD §1, first test rewritten by ADR-0007):
 
 ## Still open
 
-- **Communities and invite codes:** [Q-004](../questions.md#q-004-communities-and-invite-codes). This vision neither
-  keeps nor drops them.
 - **Games by third parties:** [Q-010](../questions.md#q-010-will-third-parties-build-games). Until it is answered,
   games are first-party only (ADR-0002).
 

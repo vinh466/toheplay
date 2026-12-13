@@ -308,3 +308,43 @@ Append-only. Newest last.
 - **2026-12-13.** The owner, in chat, on the same list of decisions: "D6 yes" (K6, PR #15: merge). The master
   merged `main` into K6 (the lockfile rebuilt from `main`'s with `astro` added, the K6 and K10 sections of the
   development guide side by side), re-ran `pnpm verify`, and merges #15 once CI is green. K6 is done.
+- **2026-12-13.** The owner's decisions after the M0 overview (Excalidraw), in chat, word for word: "D3 phương án 3
+  chung domain, mời mã ở API, D9 yes"; then "với nhu cầu mới là app private nội bộ chia sẻ bạn bè thôi, nên thiết kế
+  lại auth flow cho gọn và bỏ bớt các dư thừa" (the full message is quoted in ADR-0009); then, on the master's
+  proposal, "ok chốt , sửa sạch tài liệu, thiết kế kế hoạch, theo các giả định ổn định tiến hành triển đi". Recorded
+  as [ADR-0008](../../decisions/0008-one-origin-per-game.md) (one origin per game, under the players' domain; Q-024)
+  and [ADR-0009](../../decisions/0009-private-app-for-friends.md) (a private app for friends; Q-004, Q-011–Q-015,
+  Q-017–Q-019 and Q-021). The master's assumptions the owner accepted with "ok chốt": passkeys as the optional account,
+  after M0; usernames of 3–20 characters from `a-z 0-9 _ .`, not renamable at MVP; invite codes issued only by the
+  owner, single use, valid 7 days; a short privacy notice.
+  - **Plan.** K5a is next, on ADR-0008's column of its game-frame seam; its H10 (the device's data) holds one profile
+    (ADR-0009). New packets: K8b (the identity module reworked to ADR-0009; it waits for the owner to read the
+    rewritten identity spec, ADR-0004 guardrail 1) and K6b (the closed site). K5b depends on K8b. K9 routes
+    `*.games.<domain>` by host and sends `X-Robots-Tag: noindex`; the infra team provides wildcard DNS and a wildcard
+    certificate before K9.
+  - **Lockfile queue:** K5a first. K6b and K8b change no dependencies `[A]`.
+  - **Data.** A `scout` at effort low listed what the code on `main` stores; the master checked the IP line in
+    `apps/api/src/platform/client-ip.ts`. The client IP is stored in plain text as a rate-limiter key for about an
+    hour. ADR-0009 drops every limit keyed on IP, so K8b removes it.
+  - `save-sync.md` is accepted ("D9 yes"); K5a no longer waits on it.
+  - **The docs change behind this.** Two `builder`s at effort high, in parallel on separate files: one rewrote the
+    identity spec to ADR-0009 (1127 → 591 lines; every rule tagged K8, K8b or after M0), accepted `save-sync.md`,
+    wrote packet K8b and revised K5b (the entry flow at `/play/join`); the other applied ADR-0008 to the Game Contract
+    (§6 rewritten; K10's evidence under the opaque origin kept and marked **Re-proof (K5a)**), the overview and K5a
+    (option 3 only, a host per game in dev and tests, the kit's cookie and storage checks as H19). The master wrote
+    ADR-0008, ADR-0009, the questions, the plan, packet K6b and the vision edits, and set a game `id` to at most 63
+    characters (one DNS label).
+  - **Accepted for M0 `[A]`:** a profile may now be on several devices (a link code adds a device). Save sync lets the
+    device that pushes last win (save-sync §8): rare when a player takes turns between devices, since the hub pulls
+    before play. A choice or a merge needs a protocol change after M0.
+  - **Inputs for K9:** `TOHE_TRUSTED_PROXY_HOPS` goes with K8b; `TOHE_IDENTITY_CODE_KEY` is a new Secret; the edge's
+    access logs should keep neither client IPs nor `/play/join` query strings `[A]` (the infra team's logs).
+  - **Review.** A `reviewer` at effort high read the whole change: no critical finding, 4 high, 7 medium, 11 low. The
+    master took every one. The main ones: limits take a point before the code check and give it back on success
+    (concurrency); `signout` also deletes live link codes; codes travel in the URL fragment (`/play/join#invite=…`) and
+    a replay needs a nonce sent only in the body; ADR-0009 names the denial-of-entry risk and the owner's `limits
+    reset`; an invite on a device that holds a profile asks before it switches; the owner's commands run by `kubectl
+    exec -it`, never as a Job; the privacy notice claims only what the code proves until K9 proves the edge's logs;
+    K6b leaves the dev stack to K5a; ADR-0009 also supersedes ADR-0004 in part.
+  - **Workers:** `scout` at effort low, 1 round (data inventory); `builder` at effort high ×2, 1 round each plus 1
+    round of review fixes for the identity builder; `reviewer` at effort high, 1 round.

@@ -61,7 +61,8 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 
 ### Q-004: Communities and invite codes
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Option 2: invite codes are the only way in; no communities. See
+  [ADR-0009](decisions/0009-private-app-for-friends.md).
 - Communities and invite codes exist in v1 (v1-ADR-0028), but joining one from an entry was never built. Keep,
   simplify or drop?
 - **Options** (added 2026-12-07 by a `builder` for P1):
@@ -166,11 +167,13 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
   v1's wording "game creators, human or AI" (v1 PRD §10) `[A]`.
 
 Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
-[identity spec](architecture/identity.md), whose §12 lists the default each one keeps until it is answered.
+identity spec. ADR-0009 (2026-12-13) resolved or dropped most of them; the [identity spec](architecture/identity.md)
+lists those still open.
 
 ### Q-011: Child profiles and the age gate
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Dropped: no child profiles and no age gate; one profile per person. See
+  [ADR-0009](decisions/0009-private-app-for-friends.md).
 - **Raised:** 2026-12-07, K7 builder, identity spec §2.1; v1 PRD L130, L319, L350–363. Depends on Q-001.
 - v1 had child profiles (an age band, never an account), a 16+ confirmation at sign-up, an age-filtered catalog,
   "play with outsiders" off by default, and under-16 device profiles continuing with a parent's permission. Does the
@@ -180,7 +183,8 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-012: Registration modes and sign-in method switches
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). One mode: a profile is created only with an owner's invite code; no sign-in methods
+  to switch. See [ADR-0009](decisions/0009-private-app-for-friends.md).
 - **Raised:** 2026-12-07, K7 builder, identity spec §4.3, §4.7; v1 PRD L330–331. Related to Q-004.
 - v1 let the operator set registration to open, invite-code only or closed at run time, and switch each sign-in
   method off. Does the rebuild keep these switches? Switching a method off also changes which "ways in" count when a
@@ -188,7 +192,8 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-013: Proof of work before an email code, and the daily ceiling of wrong codes
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Dropped: there are no email codes. See
+  [ADR-0009](decisions/0009-private-app-for-friends.md).
 - **Raised:** 2026-12-07, K7 builder, identity spec §6; v1 PRD L332, L389. Extended in review round 2 (2026-12-07).
 - v1 had optional proof of work before an email code was sent, behind a console switch, with a 5-minute token. Keep
   it? If so, it is built on `node:crypto` (no library in ADR-0004 covers it), and its cost on a weak phone needs a
@@ -202,7 +207,9 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-014: Single-factor player accounts against ASVS level 2
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). The optional account is a passkey, after M0. At M0 the device credential is
+  the only factor, a gap the identity spec accepts for a private app. See
+  [ADR-0009](decisions/0009-private-app-for-friends.md).
 - **Raised:** 2026-12-07, K7 builder, identity spec §9 (ASVS 5.0 V6.3.3, V7.1.1).
 - ASVS 5.0 level 2 asks for multi-factor authentication or a documented rationale. Player accounts sign in with one
   factor (email code, password or OAuth), and NIST SP 800-63B-4 says email "SHALL NOT be used for out-of-band
@@ -213,7 +220,8 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-015: Breached-password check
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Dropped: there are no passwords. See
+  [ADR-0009](decisions/0009-private-app-for-friends.md).
 - **Raised:** 2026-12-07, K7 builder, identity spec §4.4 (ASVS 5.0 V6.2.12).
 - ASVS level 2 asks that new passwords be checked against breached passwords. Options: (1) a call to the Have I Been
   Pwned range API (sends the first 5 hex characters of a SHA-1; an outside service on the sign-up path); (2) a larger
@@ -235,7 +243,8 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-017: Profile PIN against manage PIN
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Dropped: there are no PINs. See
+  [ADR-0009](decisions/0009-private-app-for-friends.md).
 - **Raised:** 2026-12-07, K7 builder, identity spec §4.8; v1 PRD L128, L352–353, L386–387.
 - v1 names a 6-digit manage PIN (step-up level 1, guarding profile management and the switch from a child's profile
   to an adult's) and an optional 4-digit profile PIN, which is only "rate-limited". What does the profile PIN guard,
@@ -245,7 +254,8 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-018: Move or merge a device profile
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Dropped: one profile per person, so nothing moves or merges; a device switching
+  profile sets the old one's unpushed saves aside. See [ADR-0009](decisions/0009-private-app-for-friends.md).
 - **Raised:** 2026-12-07, K7 builder, identity spec §3.4, §4.5; v1 PRD L340.
 - v1 says "a merged id stays reachable as an alias", but not when a device profile is merged into an existing profile
   instead of moved in with its own id. Is merge offered (always, or only when the account already has 5 profiles)?
@@ -253,7 +263,8 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-019: Can a first OAuth sign-in create an account?
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Dropped: there is no OAuth. See
+  [ADR-0009](decisions/0009-private-app-for-friends.md).
 - **Raised:** 2026-12-07, K7 builder, identity spec §4.6; v1 PRD L323–327.
 - v1 lists Google, GitHub and generic OIDC as ways to sign in, linked by subject, never by email. It does not say what
   happens when an unknown subject signs in.
@@ -272,7 +283,8 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-021: Per-IP limit on device creation under carrier-grade NAT
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Dropped: no limit keys on IP and no IP is stored; invite and link codes are the
+  gate. See [ADR-0009](decisions/0009-private-app-for-friends.md).
 - **Raised:** 2026-12-07, K7 builder in review round 2, identity spec §6 (device creation, built in M0).
 - Creating a device profile needs no account, so device rows are limited per IP to stop floods. Carrier-grade NAT is
   common on mobile networks in Vietnam `[A]`, so many real players can share one IPv4 address, and a school or café
@@ -333,7 +345,8 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-024: How does a game opened once play offline?
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Option 3, one origin per game under the players' domain (`<id>.games.<domain>`).
+  See [ADR-0008](decisions/0008-one-origin-per-game.md).
 - **Raised:** 2026-12-07, master, from the P1 verdict on v1 PRD §5.5 (a game opened once plays offline at MVP) and the
   spike in [the offline game files note](research/2026-12-07-offline-game-files.md).
 - Facts, measured in Chromium 159 and WebKit 27.2 with `games/hello` (the note, §3–§4): a game in

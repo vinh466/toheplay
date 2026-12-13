@@ -184,8 +184,8 @@ Read from the environment at start. `pnpm dev` and `pnpm db:migrate` load the ro
 | `TOHE_API_HOST` | `127.0.0.1` | Address the server listens on |
 | `TOHE_API_PORT` | `7100` | Port; Caddy proxies `/api/*` and `/ws*` to it |
 | `LOG_LEVEL` | `info` | pino level: `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
-| `TOHE_PLAYERS_ORIGIN` | none, required by the API | The exact `Origin` a state-changing request on the players' host must carry ([identity §5.3](../architecture/identity.md#53-csrf-and-origin-checks-new-m0)): `https://`, host and port, no path. Keep its port in step with `TOHE_HTTPS_PORT` |
-| `TOHE_TRUSTED_PROXY_HOPS` | none, required by the API | How many proxies in front of the API append to `X-Forwarded-For` (N in [identity §6](../architecture/identity.md#6-rate-limits-and-lockouts)); dev has one, Caddy. A wrong N trusts a forged address or keys every client by the proxy's |
+| `TOHE_PLAYERS_ORIGIN` | none, required by the API | The exact `Origin` a state-changing request on the players' host must carry ([identity §5.3](../architecture/identity.md#53-csrf-and-origin-checks)): `https://`, host and port, no path. Keep its port in step with `TOHE_HTTPS_PORT` |
+| `TOHE_TRUSTED_PROXY_HOPS` | none, required by the API | How many proxies in front of the API append to `X-Forwarded-For` (N in [identity §6](../architecture/identity.md#6-rate-limits)); dev has one, Caddy. A wrong N trusts a forged address or keys every client by the proxy's |
 | `TOHE_KNOWN_GAMES` | none, required by the API | The games the API accepts saves for until the `catalog` module exists ([save sync §5](../architecture/contracts/save-sync.md#5-limits)): a comma-separated list of `id` or `id:saveBytes`, the budget `DEFAULT_SAVE_BYTES` (64 KiB) when left out and at most 1 MiB. Give each game its manifest's budget. Dev: `hello`. The API refuses to start without at least one game |
 
 Without `DATABASE_URL` the API and the migrations refuse to start and name the variable; a bad value is refused the

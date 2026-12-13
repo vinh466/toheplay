@@ -4,7 +4,8 @@ Entry point for every contributor, human or agent. Tool folders (`.claude/`, `.o
 
 ## What this is
 
-Tò He is a calm web portal of small games: no ads, no tracking, playable in a phone browser in seconds. This repository
+Tò He is a calm, private web portal of small games for friends the owner invites (ADR-0009): no ads, no tracking,
+playable in a phone browser in seconds. This repository
 is its rebuild on full-stack Node.js / TypeScript (owner, 2026-12-07). The v1 product is described, roughly, in
 [archive/v1/tohe-PRD.md](archive/v1/tohe-PRD.md); it is an input, not the spec.
 
