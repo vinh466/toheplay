@@ -37,3 +37,5 @@ Append-only. Newest last.
   nhanh và tốt hơn", and asked for it in ADR-0007. ADR-0007 and `vision.md` gain "Why a rebuild": a new full-stack
   design, not a port, aiming to be robust, stable and fast to extend. "Fast to extend" read as features and games,
   not scale beyond one API instance `[A]`, for the owner to confirm.
+- **2026-12-13.** The owner confirmed the reading of "mở rộng nhanh" (features and games, not scale): "ok đúng ý r
+  đó, cứ tự quyết định các giả định tốt sạch rẻ ổn định và tự làm đi". The `[A]` marks on it are removed.

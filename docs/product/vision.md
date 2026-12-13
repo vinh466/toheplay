@@ -33,7 +33,7 @@ backend (owner, 2026-12-13, quoted in [ADR-0007](../decisions/0007-product-visio
 1. **Robust**: it keeps working when parts fail, such as the network, the API or a game.
 2. **Stable**: it changes without breaking what already works.
 3. **Fast to extend**: a new game or feature lands quickly and safely. This is not a goal to scale beyond one API
-   instance (see Non-goals) `[A]`.
+   instance (see Non-goals; owner, 2026-12-13).
 
 v1 (its PRD and code) is an input to compare against, not a default to copy.
 

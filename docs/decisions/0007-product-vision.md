@@ -62,7 +62,7 @@ merge and go ahead) ([P1 log](../plans/p1-product-reframe/log.md)). Written into
 4. **Why the rebuild** (owner, 2026-12-13, quoted in Context). A new section of the vision names the rebuild a new
    full-stack design, not a port, with three goals: **robust**, **stable**, and **fast to extend**. "Fast to extend"
    is read as adding games and features quickly and safely, not as running beyond one API instance, which stays a
-   non-goal (v1 PRD §2) `[A]`.
+   non-goal (v1 PRD §2). The owner confirmed this reading on 2026-12-13: "ok đúng ý r đó".
 5. **Not in the vision.** The MVP (Q-006 option 1) and the games that come back (Q-007 option 2) are plan facts; the
    vision links them and does not copy them.
 
