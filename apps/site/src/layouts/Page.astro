@@ -1,0 +1,40 @@
+---
+// The one layout: every head tag scripts/check-pages.ts requires (packet K6, S2), and the page's JSON-LD.
+import { absoluteUrl, jsonLdScript, SITE_NAME } from '../lib/head.ts';
+
+interface Props {
+  /** The page's own title; the layout appends the site name. */
+  title: string;
+  description: string;
+  /** The page's path, starting and ending with `/`. */
+  path: string;
+  /** A schema.org object; the layout adds `@context`. */
+  jsonLd: Record<string, unknown>;
+}
+
+const { title, description, path, jsonLd } = Astro.props;
+const fullTitle = path === '/' ? title : `${title} · ${SITE_NAME}`;
+const url = absoluteUrl(path, Astro.site);
+const ldJson = jsonLdScript(jsonLd);
+---
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <script type="application/ld+json" set:html={ldJson} />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>
