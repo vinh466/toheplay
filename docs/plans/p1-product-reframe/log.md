@@ -43,3 +43,7 @@ Append-only. Newest last.
   synced saves" in the first go/no-go test and to read "mở rộng nhanh" as games and features, not scale (confirmed
   earlier the same day). ADR-0007 and `vision.md` move to `accepted`; the vision now changes only through a new ADR.
   The vision keeps "offline after the first visit"; how game files play offline is Q-024, still open.
+- **2026-12-13.** [ADR-0009](../../decisions/0009-private-app-for-friends.md) makes Tò He a private app for friends
+  and amends the vision there and only there: the origin line, who it is for, the player's loop, principle 1, and the
+  open lines on Q-004 and Q-011. Q-004 is resolved (invite codes are the only way in; no communities); Q-011 is
+  dropped (one profile per person, no child profiles). The owner's words are quoted in ADR-0009.

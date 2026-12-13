@@ -1,7 +1,7 @@
 ---
 id: ARCH-save-sync
 title: Save sync, the saves API and the client rules
-status: proposed
+status: accepted
 date: 2026-12-07
 sources:
   - docs/plans/m0-walking-skeleton/packets/k11-save-sync.md
@@ -9,6 +9,7 @@ sources:
   - docs/decisions/0004-identity-own-module.md
   - docs/architecture/contracts/game-contract.md
   - docs/architecture/identity.md
+  - docs/decisions/0009-private-app-for-friends.md
 ---
 
 # Save sync, the saves API and the client rules
@@ -25,9 +26,11 @@ packet is their record (V8). This page describes what is, not progress: status l
 
 - **In:** one save per profile and game, its revisions, the three endpoints, the server's limits, what happens when a
   profile is deleted, and the rules the Play app follows.
-- **Out:** accounts and several devices per profile (a real choice or a merge comes with them), the `catalog` module,
-  save history and backups. Revisions are there so that those can come later without changing the table or the
-  endpoints (V2).
+- **Out:** a choice between two devices' saves or a merge, the `catalog` module, save history and backups. Revisions
+  are there so that those can come later without changing the table or the endpoints (V2).
+- **Several devices per profile.** A profile may be held by several devices
+  ([identity §2.1](../identity.md#21-actors-and-objects)). Their pushes meet in the compare-and-set of §4, and rule 8
+  lets the device that pushes last win (§8).
 - **Save data** is what the Game Contract defines ([§8](game-contract.md#8-budgets)): any JSON value except `null`,
   within the game's budget, at most `MAX_SAVE_DEPTH` (64) levels deep, with no own `__proto__` key. A save is scoped to
   the game `id`, whatever version wrote it.
@@ -51,7 +54,7 @@ Schema `saves`, owned by the module (V1). No foreign key reaches `identity` (ADR
   so in a save. `JSON.stringify` writes both as ASCII escapes, so `text` keeps them exactly, and a read gives back the
   pushed value code unit for code unit. The server never queries inside a save.
 - `saves.deleted_profiles (profile_id uuid PK, deleted_at timestamptz)` records every profile identity deleted (§6).
-  It is kept forever: a row is a few dozen bytes, and deleted profile ids never come back (identity §3.11).
+  It is kept forever: a row is a few dozen bytes, and deleted profile ids never come back (identity §3.8).
 
 ## 3. Endpoints
 
@@ -66,11 +69,11 @@ Paths are under `/api`; the shapes are in the checked-in `apps/api/openapi.json`
 Rules for every call:
 
 - **Ownership.** Each call goes through identity's resolver: `404 {error: "not_found"}` unless this request's device
-  owns the profile ([identity §4.1](../identity.md#41-create-and-use-a-device-profile-m0), step 7), the same for a
-  missing profile, another device's and no cookie. The resolver also marks the profile used and the device seen, so a
-  player who only syncs saves is not removed by retention (identity §4.1, step 10).
+  holds the profile ([identity §4.2](../identity.md#42-use-a-profile-the-resolver-and-me-k8), step 1), the same for a
+  missing profile, another profile and no cookie. The resolver also marks the profile used and the device seen, so a
+  player who only syncs saves is not removed by retention (identity §4.5, step 2).
 - **CSRF.** The push is a `POST` and passes the checks of
-  [identity §5.3](../identity.md#53-csrf-and-origin-checks-new-m0): `Content-Type: application/json`, the configured
+  [identity §5.3](../identity.md#53-csrf-and-origin-checks): `Content-Type: application/json`, the configured
   `Origin`, and `Sec-Fetch-Site: same-origin` when present; otherwise `403 {error: "forbidden"}`. The reads are `GET`
   and change nothing a player can see.
 - Every answer carries `Cache-Control: no-store`. `updatedAt` is an ISO 8601 UTC timestamp. Every error is
@@ -154,8 +157,8 @@ from, `null` when it descends from none.
 
 ## 6. Deleted profiles
 
-A profile is deleted by identity: a player's delete, the retention job or a device's deletion, each with an
-`identity.profile_deleted` event ([identity §3.10](../identity.md#310-events-published)). The `saves` module
+A profile is deleted by identity: a player's delete or the retention job, each with an
+`identity.profile_deleted` event ([identity §3.7](../identity.md#37-events-published)). The `saves` module
 subscribes to it as `saves.profile-deleted` (V5; TH-24):
 
 - In one transaction, it records the profile in `deleted_profiles` and deletes the profile's saves. Delivery is at least
@@ -188,7 +191,9 @@ The Play app keeps one **record** per profile and game in IndexedDB:
 - `base`, the server revision `data` descends from, `null` until a push or a pull succeeds;
 - `unpushed`, whether `data` holds changes the server does not have;
 - `version`, a local counter that every change of `data` raises; no record counts as `version` 0;
-- the **set-aside** saves: kept, unpushed and never pushed by the app, until accounts bring a choice. The newest 3 per
+- the **set-aside** saves: kept, unpushed and never pushed by the app, until a later version offers a choice. Rules
+  2 and 8 set saves aside, and so does a device that stops holding a profile (identity §4.4, reason
+  `switched-profile`). The newest 3 per
   profile and game are kept `[A]`; setting a fourth aside drops the oldest.
 
 A **game session** runs from the hub's `init` until the game's frame is removed. A game gets its save only in `init`
@@ -210,8 +215,8 @@ ever missed.
    - So a save always carries the base of the session that made it: the revision of its `init` save, moved on only
      by that session's own accepted pushes (rule 7). A save from a session older than the record never reaches the
      server on top of a newer base.
-3. **The profile exists on the server first.** A push names a profile the server knows, so the app creates the device
-   profile (identity §4.1, step 2) before its first push; until then the saves stay local.
+3. **The profile exists on the server first.** A device plays only once it holds its profile on the server
+   (identity §4.1), so every push names a profile the server knows.
 4. **One push at a time, coalesced and spaced.** Per profile and game, at most one push is in flight on the device,
    across tabs too, under the Web Lock `tohe-push:<profileId>:<gameId>` `[A]`. A push reads the record's `data`,
    `base` and `version` together in one transaction and sends `data` and `base`; it keeps `version` for rule 7. A
@@ -261,11 +266,12 @@ ever missed.
 12. **On `400` or `413`**, the server refused this save's data; resending it cannot succeed. The app keeps it locally,
     does not retry it, and pushes again only when the game saves something new `[A]`.
 13. **On `404`**, the device may not push this profile or game: not its profile, a deleted one, or an unknown game,
-    which the server does not tell apart (identity §4.1, step 7). The app keeps the saves locally, stops pushing that
-    profile and game, and checks the profile with `listDeviceProfiles`; a profile no longer listed follows identity
-    §4.1, steps 2 and 6 `[A]`. A profile still listed means the server does not know the game: the app tries one push
-    again at its next start, or when it loads a new version of the game, whichever comes first `[A]`. So a lasting
-    `404` costs one push per app start, not one per save.
+    which the server does not tell apart (identity §4.2, step 1). The app keeps the saves locally, stops pushing that
+    profile and game, and asks identity which profile the device holds (`getMe`, identity §4.2). A device that no
+    longer holds the profile sets its unpushed saves aside and shows the entry flow (identity §4.4, step 3) `[A]`. A
+    profile still held means the server does not know the game: the app tries one push again at its next start, or
+    when it loads a new version of the game, whichever comes first `[A]`. So a lasting `404` costs one push per app
+    start, not one per save.
 
 **The case these rules close.** Storage is evicted; the app starts offline, and the game starts fresh and saves
 (record `base` null, `version` 1). Online, the push gets `409` with revision 12. Rule 8 sets the fresh save aside and
@@ -277,5 +283,8 @@ the server's progress as revision 13.
 
 - **One `404` for three causes.** Rule 13 cannot tell an unknown game from a lost profile. A distinct code for an
   unknown game (for example `404 {error: "unknown_game"}`) would let the app keep the profile; V4 chose `not_found`.
+- **Two devices on one profile.** Rule 8 makes the device that pushes last win: a save one device made on a revision
+  the other has not pulled is replaced, not merged. Rule 6's pull before play keeps this rare when the devices take
+  turns; a choice or a merge would need a change of this protocol.
 - **Budgets in two places.** Until `catalog` exists, a game's budget lives in its manifest and in `TOHE_KNOWN_GAMES`;
   if they differ, the hub accepts saves the server refuses with `413`. `catalog` removes the second copy.

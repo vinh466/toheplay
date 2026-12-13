@@ -7,6 +7,8 @@ sources:
   - docs/plans/m0-walking-skeleton/packets/k4-game-contract.md
   - docs/decisions/0002-architecture-backbone.md
   - docs/decisions/0006-stack-baseline.md
+  - docs/decisions/0008-one-origin-per-game.md
+  - docs/research/2026-12-07-offline-game-files.md
   - archive/v1/tohe-PRD.md
   - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script (read 2026-12-07)
   - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/crossorigin (read 2026-12-07)
@@ -30,7 +32,9 @@ are tested against them (`packages/contract/test/schemas.test.ts`). It describes
 
 - **Protocol 1 is the minimum of the walking skeleton:** a manifest, a handshake, `save()`, and pause and resume, over
   `postMessage`. The decisions G1–G7 behind it were accepted by the owner on 2026-12-07
-  ([packet K4](../../plans/m0-walking-skeleton/packets/k4-game-contract.md#decisions-for-the-owner)).
+  ([packet K4](../../plans/m0-walking-skeleton/packets/k4-game-contract.md#decisions-for-the-owner)). G4 and G5 (the
+  sandbox and the origin checks) were changed by [ADR-0008](../../decisions/0008-one-origin-per-game.md) on 2026-12-13
+  (§6).
 - **The source is v1, cut down.** The v1 contract also carried scores, rooms, entries, themes, orientation, identity
   levels and asset packs (v1 PRD §10.1). Each comes back with its feature, as an additive change (§10).
 - **The schemas are written with `zod/mini`**, Zod 4's tree-shakable API, so the SDK that imports them stays small
@@ -49,7 +53,9 @@ are tested against them (`packages/contract/test/schemas.test.ts`). It describes
 
 A game is a folder of static files (G1, from v1 PRD §10.1):
 
-- served at `games.<host>/<id>/<version>/`;
+- served from the game's own origin, `https://<id>.games.<players' host>`, at `/<version>/`
+  ([ADR-0008](../../decisions/0008-one-origin-per-game.md), decision 1); in dev the origin is
+  `https://<id>.games.toheplay.localhost:8443`. Two games never share an origin (§6.1);
 - holding an entry HTML file, `game.json` (§3) and its assets;
 - with every URL relative, so the folder works under any path;
 - immutable once built: any change is a new `version`.
@@ -60,7 +66,7 @@ One JSON object (G2). Unknown fields are refused, at every level.
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `id` | string | Kebab-case: `^[a-z0-9]+(?:-[a-z0-9]+)*$`, at most 64 characters `[A]`. The folder name on the games host |
+| `id` | string | Kebab-case: `^[a-z0-9]+(?:-[a-z0-9]+)*$`, at most 63 characters, one DNS label (ADR-0008). The first label of the game's host (§2) |
 | `version` | string | Semantic Versioning 2.0.0, without a leading `v`, at most 64 characters `[A]` |
 | `protocol` | integer | `1` |
 | `entry` | string | A relative path to an `.html` file in the folder. No leading `/`, no scheme, no `.` or `..` segment, no query |
@@ -192,7 +198,7 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 
 ```text
  hub                                            game (sandboxed iframe)
-  │ load games.<host>/<id>/<version>/<entry>#hub=<hub origin>
+  │ load https://<id>.games.<players' host>/<version>/<entry>#hub=<hub origin>
   │ ───────────────────────────────────────────────►│
   │◄─────────────────────────────────────── hello    │  repeated until init (the SDK: every 250 ms [A])
   │ init (protocol, seed, save, locale, muted) ────►│
@@ -219,71 +225,109 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 
 ## 6. Sandbox and origins
 
-### 6.1 The sandbox (G4)
+Each game has an origin of its own under the players' domain
+([ADR-0008](../../decisions/0008-one-origin-per-game.md), owner, 2026-12-13). It replaced the opaque-origin sandbox of
+ADR-0002, under which a game could not play offline: no service worker serves an opaque-origin frame (measured in
+Chromium 159 and WebKit 27.2, [the offline game files note](../../research/2026-12-07-offline-game-files.md), §4). The
+messages did not change, so the protocol stays 1 (§10). The hub, the SDK and the conformance kit move to this section
+in packet [K5a](../../plans/m0-walking-skeleton/packets/k5a-play-hub.md). Statements below that K10's suite proved under
+the opaque origin say so, and are marked **Re-proof (K5a)**: the kit runs them again under the game's own origin and
+this page records the result.
 
-- The hub's iframe has `sandbox="allow-scripts"` and nothing else.
-- Without `allow-same-origin`, the game's document gets an opaque origin, "a special origin that always fails the
-  same-origin policy (potentially preventing access to data storage/cookies and some JavaScript APIs)"
-  ([MDN, `<iframe>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe)). So the game cannot
-  read storage or cookies or reach the hub's origin, and "persist only through `save()`" (v1 PRD §10.2) is enforced by
-  the browser.
-- The sandbox also blocks pop-ups, top-level navigation and form submission, since their tokens are absent.
+### 6.1 The sandbox (G4, changed by ADR-0008)
+
+- The hub's iframe has `sandbox="allow-scripts allow-same-origin"` and nothing else. It loads the game from the game's
+  own origin (§2), and the games host sends the same sandbox in the game's CSP header, with `frame-ancestors` set to
+  the players' origin (ADR-0008, decisions 2 and 5), so a file opened on its own gets it too.
+- **`allow-same-origin` keeps the game's own origin, never the hub's.** The frame is cross-origin to the hub, so the
+  game cannot read the hub's document, storage or cookies. Measured in the spike with a per-game origin over HTTP:
+  reading `window.parent.location` or `window.parent.document` throws (the note, §4). **Re-proof (K5a)** with the
+  kit's per-game origin.
+- **Both tokens are safe only on a frame from another origin.** On a same-origin frame, `allow-scripts` with
+  `allow-same-origin` would let the document remove its own sandbox
+  ([MDN, `<iframe>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe), the `sandbox`
+  attribute). So the hub never frames a game from its own origin, and two games never share a host (ADR-0008,
+  decision 2).
+- **What a game has on its own origin:** storage (`localStorage`, IndexedDB, Cache Storage) and a service worker,
+  and it can write cookies: in the spike, `document.cookie` wrote one when the game and the hub were same-site, as they
+  are in production (the note, §4). Its storage is partitioned as a cross-origin frame's; WebKit gives such a
+  frame 10% of the main frame's origin quota (webkit.org, 2023-08-10, cited in the note, §2). The browser no longer
+  enforces "persist only through `save()`" (v1 PRD §10.2): the conformance kit checks it (§11; ADR-0008, decision 7).
+- **Cookies.** A game shares the players' registrable domain, so it could set a cookie for that domain that the API
+  then receives. ADR-0008, decision 6, makes it harmless under four rules, each proven by a test: the platform sets
+  only `__Host-` cookies; the API reads only `__Host-` cookies; a state-changing request needs the players' `Origin`
+  ([identity spec](../identity.md)); and the kit fails a game that writes a cookie (§11).
+- The sandbox still blocks pop-ups, top-level navigation and form submission, since their tokens are absent.
 - **The sandbox does not stop a game from navigating its own frame.** The sandboxed navigation browsing context flag
   "prevents content from navigating browsing contexts other than the sandboxed browsing context itself"
   ([HTML spec](https://html.spec.whatwg.org/multipage/browsers.html#sandboxed-navigation-browsing-context-flag)). The
-  new document is sandboxed too, so its origin is `"null"` again, and the iframe's `contentWindow` stays the same
-  object: it passes the `event.source` check of §6.2. MDN warns that a receiver "must first check the identity of the
-  sender", and `event.source` alone cannot tell the two documents apart
-  ([MDN, `postMessage`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage)).
+  new document is sandboxed too, and the iframe's `contentWindow` stays the same object. A new document on the game's
+  origin has the game's origin again, so it passes both checks of §6.2; MDN warns that a receiver "must first check
+  the identity of the sender"
+  ([MDN, `postMessage`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage)), and neither check can
+  tell two documents of one origin apart. A document on another origin fails the `event.origin` check.
+  - Under the opaque origin, K10's probe "self-navigation and a transferred MessagePort"
+    (`packages/game-kit/conformance/browser.spec.ts`) asserted that both documents had the origin `"null"` and that
+    the new one passed the `event.source` check, in Chromium 159 and WebKit 27.2. **Re-proof (K5a):** the same probe
+    with the game's own origin, expecting that origin for both documents.
 
-### 6.2 Origin checks (G5)
+### 6.2 Origin checks (G5, changed by ADR-0008)
 
-- **The hub** accepts a message only when `event.source` is its own iframe's `contentWindow`; `event.origin` is
-  `"null"` for a sandboxed game and proves nothing.
+- **The hub** accepts a window message only when `event.source` is its own iframe's `contentWindow` **and**
+  `event.origin` is the game's origin (ADR-0008, decision 4). Under the opaque origin `event.origin` was `"null"` and
+  proved nothing, so `event.source` was the only check.
 - **The hub must bind a session to one game document**, because a game that navigates its frame (§6.1) would
   otherwise reach the session that `init` opened. The hub transfers a `MessagePort` in `init`, and all later traffic
   goes over that port; a new document never holds it (owner, 2026-12-07,
-  [Q-023](../../questions.md#q-023-how-the-hub-binds-a-game-session-to-one-document)). The SDK and the hub move to the
-  port in K5, inside protocol 1, before any game build ships. The browser behaviour is checked by the conformance
-  kit's probe "self-navigation and a transferred MessagePort" (`packages/game-kit/conformance/browser.spec.ts`), which
-  asserts it in Chromium and WebKit: a port transferred to the game's document carries messages both ways across the
-  sandbox, and after the frame navigates itself nothing arrives on the hub's end of the port and the hub's posts on it
-  never reach the new document. What each browser did is recorded in Q-023.
-- **The hub posts to the game with target origin `"*"`.** An opaque origin cannot be named, as with `data:` URLs:
-  "Because `data:` URLs have opaque origins, in order to send messages to a context with a `data:` URL, you must
-  specify `"*"`" ([MDN, `postMessage`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage)). So the
-  hub sends nothing to a game that the game may not see: its seed, its own save, the locale and the mute setting.
+  [Q-023](../../questions.md#q-023-how-the-hub-binds-a-game-session-to-one-document)). ADR-0008 leaves this unchanged.
+  The SDK and the hub move to the port in K5, inside protocol 1, before any game build ships. The browser behaviour is
+  checked by the conformance kit's probe "self-navigation and a transferred MessagePort"
+  (`packages/game-kit/conformance/browser.spec.ts`), which asserts it in Chromium and WebKit: a port transferred to
+  the game's document carries messages both ways across the sandbox, and after the frame navigates itself nothing
+  arrives on the hub's end of the port and the hub's posts on it never reach the new document. What each browser did
+  under the opaque origin is recorded in Q-023. **Re-proof (K5a)** under the game's own origin.
+- **The hub posts to the game with the game's origin as the target origin**, `init` included (ADR-0008, decision 4).
+  If the frame holds a document of another origin, the browser does not deliver the message. After `init`, traffic
+  goes over the port, which has no target origin. Under the opaque origin the hub had to post with `"*"`, since an
+  opaque origin cannot be named
+  ([MDN, `postMessage`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage)). Either way, the hub
+  sends a game nothing the game may not see: its seed, its own save, the locale and the mute setting.
 - **The game** learns the hub's origin from its URL fragment, `#hub=<origin>` (the origin URL-encoded or not, e.g.
   `#hub=https%3A%2F%2Ftoheplay.localhost%3A8443`). It posts only to that origin, and accepts a message only when
   `event.source` is `window.parent` and `event.origin` is that origin. A forged fragment gains nothing: a game holds no
-  secrets.
+  secrets. K10's probe "#hub=" (`packages/game-kit/conformance/browser.spec.ts`) asserted both forms under the opaque
+  origin; **Re-proof (K5a)** under the game's own origin.
 
 ### 6.3 CORS on the games host
 
-The assumption of the packet is confirmed: **the games host must send `Access-Control-Allow-Origin: *`** on the files
-of a game.
+With its own origin, a game's files are same-origin to its document. Under the opaque origin every fetch of a game was
+cross-origin, which is why the games host sends `Access-Control-Allow-Origin: *`.
 
-- **Module scripts always use CORS.** "Unlike classic scripts, module scripts require the use of the CORS protocol for
-  cross-origin fetching" ([MDN, `<script>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script)).
-  The HTML spec fetches a module script with mode `"cors"`
+- **A game's own files need no CORS header** `[A]`. Module scripts always use the CORS protocol: "Unlike classic
+  scripts, module scripts require the use of the CORS protocol for cross-origin fetching"
+  ([MDN, `<script>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script)); the HTML spec
+  fetches them with mode `"cors"`
   ([fetch a single module script](https://html.spec.whatwg.org/multipage/webappapis.html#fetch-a-single-module-script)).
-  Without a `crossorigin` attribute, credentials are `same-origin`: "module scripts … always use CORS so only
-  `crossorigin="use-credentials"` has an effect"
-  ([MDN, `crossorigin`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/crossorigin)).
-- **Every fetch of a sandboxed game is cross-origin.** The document's origin is opaque, so even its own folder on the
-  games host is another origin, and its requests carry `Origin: null`
-  ([MDN, `Origin`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin)). Vite also marks the
-  built stylesheet `crossorigin`, and `fetch()` of the game's own assets is CORS too.
-- **`*` is right, `null` is wrong.** "For requests without credentials, the literal value `*` can be specified as a
-  wildcard", and "the `null` value for the `Access-Control-Allow-Origin` header should be avoided", since any origin
-  can create a document with a `null` origin
+  A same-origin request passes that protocol without the header. Vite's `crossorigin` stylesheet and `fetch()` of the
+  game's own files are same-origin too. **Re-proof (K5a).**
+- **The games host keeps `Access-Control-Allow-Origin: *`** `[A]`. A game's files are public and immutable, and the
+  games host serves them without credentials and sets no cookies (ADR-0002, rule 3), so `*` exposes nothing that is
+  not public already: "For requests without credentials, the literal value `*` can be specified as a wildcard"
   ([MDN, `Access-Control-Allow-Origin`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin)).
-  The games host carries no cookies or session, so `*` exposes nothing that is not public already.
-- K9 (the games host) and K10 (conformance) apply it ([the M0 plan](../../plans/m0-walking-skeleton/plan.md)). The
-  conformance kit's probe "CORS: a module script runs with Access-Control-Allow-Origin: \*, and not without it"
-  (`packages/game-kit/conformance/browser.spec.ts`) asserts it in Chromium and WebKit: a sandboxed game's module script
-  runs when its file is served with `*` and does not run when the header is missing, and its request carries
-  `Origin: null`. Seen in Chromium 159 and WebKit 27.2 (Playwright 1.65.2; CI run 49073577905, 2026-12-13).
+  Removing it would be a change to `packages/game-kit/src/headers.ts`, which the kit and the games host share.
+- **`null` stays wrong.** "The `null` value for the `Access-Control-Allow-Origin` header should be avoided", since any
+  origin can create a document with a `null` origin (same page).
+- **`'self'` is the game's origin.** Under the opaque origin, WebKit refused a game's `fetch()` of its own
+  `game.json` under `connect-src 'self'`, while Chromium allowed it (the note, §4). With a real origin `'self'` matches
+  the game's files in every engine `[A]`. **Re-proof (K5a).**
+- Evidence under the opaque origin, kept as the record: K10's probe "CORS: a module script runs with
+  Access-Control-Allow-Origin: \*, and not without it" (`packages/game-kit/conformance/browser.spec.ts`) asserted that
+  a sandboxed game's module script ran when its file was served with `*`, did not run when the header was missing, and
+  that its request carried `Origin: null`
+  ([MDN, `Origin`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin)). Seen in Chromium 159
+  and WebKit 27.2 (Playwright 1.65.2; CI run 49073577905, 2026-12-13). **Re-proof (K5a):** under the game's own
+  origin the module script is expected to run with and without the header; what the request's `Origin` header holds
+  is recorded per browser.
 
 ## 7. Error codes
 
@@ -349,6 +393,8 @@ never throws. Adding a code keeps the protocol number (§10).
 - The manifest is strict (§3): a manifest field is added to the schema before any game uses it.
 - A change to this contract is a T3 change: the schemas, this page and conformance change together.
 - Protocol 1 has no predecessor, so the hub supports only 1.
+- ADR-0008 changed the sandbox and the origin checks (§6) inside protocol 1, as Q-023's port did: the messages and
+  their schemas did not change, and no game build had shipped.
 
 ## 11. A game must and must not (protocol 1)
 
@@ -357,7 +403,10 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
 **A game must:**
 
 - wait for `init` before it starts;
-- persist only through `save()`: no `localStorage`, IndexedDB or cookies (the sandbox blocks them anyway);
+- persist its state only through `save()`: no `localStorage`, `sessionStorage` or IndexedDB, and nothing in Cache
+  Storage but its own files (see "may" below). The browser does not enforce this, since a game has storage on its own
+  origin (§6.1); the conformance kit checks it (ADR-0008, decision 7). Games are first-party
+  ([Q-010](../../questions.md#q-010-will-third-parties-build-games)), so the rule also rests on review;
 - take all its randomness from the `seed`;
 - stop on `pause`, and go on only on `resume`;
 - respect `muted`;
@@ -366,7 +415,9 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
 
 **A game must not:**
 
-- make a network request outside its own folder: no CDNs, fonts, analytics or ads;
+- write a cookie, by `document.cookie`, the Cookie Store API or any other way. The conformance kit fails a game that
+  does (ADR-0008, decision 6);
+- make a network request outside its own folder, `/<version>/` on its own origin: no CDNs, fonts, analytics or ads;
 - use `eval` or inline scripts (the production CSP enforces it);
 - open pop-ups, navigate the top window or submit forms (the sandbox blocks them);
 - navigate its own frame (the sandbox allows it; §6.1);
@@ -379,9 +430,14 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
 - compile and run WebAssembly (`'wasm-unsafe-eval'` in `script-src`; it allows no JS `eval`);
 - use inline styles (`'unsafe-inline'` in `style-src`; no script runs from it, and images, fonts and requests stay
   limited to `'self'`, so a style cannot send data out);
-- start workers (`worker-src 'self' blob:`). In practice only from `blob:` URLs: the game's document has an opaque
-  origin, so `new Worker('./worker.js')` throws `SecurityError`, while a worker from a `blob:` URL the game creates
-  runs (Chromium 159, a one-off check on 2026-12-13, not part of the suite).
+- start workers (`worker-src 'self' blob:`). Under the opaque origin only `blob:` workers ran:
+  `new Worker('./worker.js')` threw `SecurityError`, while a worker from a `blob:` URL the game created ran
+  (Chromium 159, a one-off check on 2026-12-13, not part of the suite). With its own origin, a worker from the game's
+  folder is same-origin and allowed by `worker-src 'self'` `[A]`. **Re-proof (K5a)**;
+- and, since the owner's decision of 2026-12-13 (ADR-0008, decision 3), register its own service worker on its
+  origin, within its folder, and keep its own files in Cache Storage for offline play. The SDK or the kit provides a
+  default worker in K5c; until then a game plays online and saves offline.
 
 The production headers of a game's files, this CSP included, have one source: `packages/game-kit/src/headers.ts`.
-The conformance kit serves game files with it, and the games host (K9) reuses it.
+The conformance kit serves game files with it, and the games host (K9) reuses it. Its CSP carries
+`sandbox allow-scripts allow-same-origin` (ADR-0008, decision 5; §6.1).

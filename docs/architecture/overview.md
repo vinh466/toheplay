@@ -9,6 +9,8 @@ sources:
   - docs/decisions/0004-identity-own-module.md
   - docs/decisions/0005-environments-and-delivery.md
   - docs/decisions/0006-stack-baseline.md
+  - docs/decisions/0008-one-origin-per-game.md
+  - docs/decisions/0009-private-app-for-friends.md
 ---
 
 # Architecture overview
@@ -19,30 +21,44 @@ accepted ADR. The reasons live in the ADRs; this page says what is.
 ## Shape
 
 The decision is ADR-0002: a modular monolith, two static web apps, and games as sandboxed guests.
+[ADR-0008](../decisions/0008-one-origin-per-game.md) gives each game an origin of its own, and
+[ADR-0009](../decisions/0009-private-app-for-friends.md) closes the app to invited players; each supersedes ADR-0002 in
+part.
 
 ```text
             ┌───────────────────────────── players' host ─────────────────────────────┐
- browser ──►│ /          Discover: static, indexed          apps/site   (Astro)       │
+ browser ──►│ /          Entry: closed, noindex              apps/site   (Astro)       │
             │ /play …    Play: offline SPA, PWA              apps/play   (Vite React)  │
             │ /api  /ws  API + rooms + jobs, one process     apps/api    (Hono) ──► PostgreSQL
             └──────────────────────────────────────────────────────────────────────────┘
-                 │ iframe (sandbox) + postMessage: the Game Contract
-            ┌────▼──────────── games. host ─────────────┐
-            │ /<game-id>/<version>/   static, immutable │   no session, own CSP
-            └───────────────────────────────────────────┘
+                 │ iframe (sandbox allow-scripts allow-same-origin) + postMessage: the Game Contract
+            ┌────▼──────── <game-id>.games.<players' host> ────────┐
+            │ /<version>/   static, immutable; one origin per game │   one games service, no session, own CSP
+            └──────────────────────────────────────────────────────┘
  later:     console.  apps/console        studio.  apps/studio        (own sign-in each)
 ```
+
+- **Entry zone (`/`).** The closed entry page for invited players; a privacy notice comes later. Nothing is
+  indexed: `noindex` on every response, and no SEO metadata, JSON-LD or Open Graph (ADR-0009, decision 1).
+- **Games.** Each game is served from its own origin, `https://<game-id>.games.<players' host>/<version>/`, framed by
+  the hub with `sandbox="allow-scripts allow-same-origin"`; the frame is cross-origin to the hub
+  ([Game Contract §6](contracts/game-contract.md#6-sandbox-and-origins)). One `games` service serves every game, and the
+  edge routes `*.games.<players' host>` to it by host. The infra team provides wildcard DNS and a wildcard certificate
+  for `*.games.<players' host>` before K9 deploys (ADR-0008, decision 8). Dev uses
+  `https://<game-id>.games.toheplay.localhost:8443`.
+- **Identity.** A closed app for invited friends (ADR-0009), in our own `identity` module (ADR-0004). The model lives
+  in the [identity spec](identity.md).
 
 ## Components
 
 | Path | What | Stack (ADR-0006) |
 | --- | --- | --- |
-| `apps/site` | Discover zone: public game pages, SEO metadata checked at build time | Astro, static |
-| `apps/play` | The hub: offline PWA; hosts games in sandboxed iframes; IndexedDB first, then sync | Vite, React, React Router, Dexie, vite-plugin-pwa |
+| `apps/site` | Entry zone: the closed entry page; noindex (ADR-0009) | Astro, static |
+| `apps/play` | The hub: offline PWA; hosts each game in a sandboxed iframe from the game's own origin; IndexedDB first, then sync | Vite, React, React Router, Dexie, vite-plugin-pwa |
 | `apps/api` | HTTP API, WebSocket rooms, jobs; one process, one replica | Hono, @hono/zod-openapi, Zod, Kysely, pg-boss, ws |
 | `packages/contract` | Game Contract: manifest schema, `postMessage` protocol, versions N and N−1 ([spec](contracts/game-contract.md)) | Zod (`zod/mini`) |
 | `packages/game-sdk` | The SDK a game imports | `zod/mini`, no other dependencies |
-| `packages/game-kit` | Conformance: fake hub, production CSP, deterministic checks | Playwright |
+| `packages/game-kit` | Conformance: fake hub, the production headers of game files, deterministic checks | Playwright |
 | `packages/rules` | Pure rules interface and seeded RNG; runs in the browser, in API worker threads and in the kit | plain TS |
 | `packages/api-client` | Typed client, generated from the checked-in OpenAPI document | generated |
 | `packages/ui`, `packages/i18n` | Shared tokens, components and messages | decided by the first packet that needs them |
@@ -57,7 +73,7 @@ events, and a dependency check in CI enforces this (ADR-0002).
 
 | Module | Owns |
 | --- | --- |
-| `identity` | Accounts, device profiles, player profiles, sessions, step-up, OAuth links, TOTP, agent tokens, rate limits (ADR-0004) |
+| `identity` | Who plays: profiles, devices and sessions ([identity spec](identity.md); ADR-0004, ADR-0009) |
 | `catalog` | Games, versions, manifests |
 | `saves` | Per-game saves and their sync ([save sync](contracts/save-sync.md)) |
 | `runs` | Scores, runs, boards, ranked replay |
@@ -124,7 +140,7 @@ I2 and I3, accepted by the owner on 2026-12-07). The code is `apps/api/src/platf
 
 | Queue | Schedule (UTC) | Does |
 | --- | --- | --- |
-| `identity.retention` | daily 03:15 | Device profiles unused and devices unseen for 90 days, each with its retired id and event ([identity §4.1](identity.md#41-create-and-use-a-device-profile-m0)) |
+| `identity.retention` | daily 03:15 | Profiles unused and devices unseen for 90 days, each with its retired id and event ([identity spec](identity.md)) |
 | `platform.outbox-cleanup` | daily 03:45 | Deletes outbox rows processed more than 7 days ago `[A]` |
 
 ## Environments
