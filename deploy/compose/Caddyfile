@@ -1,5 +1,6 @@
-# Local dev reverse proxy: one origin per host, as in prod (ADR-0002), and one origin per game (ADR-0008). HTTPS from Caddy's internal CA, because
-# __Host- and Secure cookies need a secure context (identity spec §5.2). Trusting the root: docs/guides/development.md.
+# Local dev reverse proxy: one origin per host, as in prod (ADR-0002), and one origin per game (ADR-0008). HTTPS
+# from Caddy's internal CA, because __Host- and Secure cookies need a secure context (identity spec §5.2). Trusting
+# the root: docs/guides/development.md.
 {
 	admin off
 	default_bind 127.0.0.1

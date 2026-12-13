@@ -115,6 +115,7 @@ describe('the game server, one game per origin', () => {
     const response = await get(server, path);
     expect(response.status).toBe(404);
     expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.headers['x-robots-tag']).toBe('noindex');
     expect(response.body).not.toContain('secret');
   });
 
@@ -139,6 +140,28 @@ describe('the game server, one game per origin', () => {
 });
 
 describe('the games server that picks the game from Host (dev)', () => {
+  it.each([
+    ['a manifest that is not JSON', '{', /is not JSON/],
+    ['a manifest that does not parse', JSON.stringify({ id: 'x' }), /is invalid/],
+  ])('refuses %s', (_, content, message) => {
+    const dir = mkdtempSync(join(tmpdir(), 'toheplay-game-kit-bad-'));
+    mkdirSync(join(dir, 'x', 'dist'), { recursive: true });
+    writeFileSync(join(dir, 'x', 'dist', 'game.json'), content);
+    expect(() => findBuiltGames(dir)).toThrow(message);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('refuses two built games with the same id', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'toheplay-game-kit-twice-'));
+    const manifest = { id: 'same', version: '1.0.0', protocol: 1, entry: 'index.html', title: { vi: 'a', en: 'a' } };
+    for (const folder of ['a', 'b']) {
+      mkdirSync(join(dir, folder, 'dist'), { recursive: true });
+      writeFileSync(join(dir, folder, 'dist', 'game.json'), JSON.stringify({ ...manifest, capabilities: [] }));
+    }
+    expect(() => findBuiltGames(dir)).toThrow(/two built games have the id "same"/);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   it('finds every built game by the id in its manifest, not its folder', () => {
     expect(findBuiltGames(join(base, 'games')).map((g) => [g.id, g.version])).toEqual(
       expect.arrayContaining([

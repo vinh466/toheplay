@@ -106,8 +106,9 @@ export class PlayController {
     if (this.disposed) return;
     this.disposed = true;
     this.stopVisibility();
-    void this.session?.end();
-    this.lock?.release();
+    // The lock covers the whole session (save sync §7): release it once the session's saves are stored.
+    const lock = this.lock;
+    void (this.session?.end() ?? Promise.resolve()).finally(() => lock?.release());
     this.listeners.clear();
   }
 

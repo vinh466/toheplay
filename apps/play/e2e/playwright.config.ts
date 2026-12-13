@@ -18,6 +18,8 @@ export default defineConfig({
   use: {
     // The harness's certificate is self-signed.
     ignoreHTTPSErrors: true,
+    // A failure keeps its trace in the output folder, which CI uploads.
+    trace: 'retain-on-failure',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

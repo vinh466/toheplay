@@ -83,22 +83,37 @@ export interface FrameRecord {
     fromParent: boolean;
     ports: number;
   }[];
-  /** Every call that writes a cookie or storage (contract §11): the API and what it named. */
-  storage: { api: string; detail: string }[];
+  /**
+   * Every call that writes a cookie or storage (contract §11): the API and what it named, cut to 300 characters. A
+   * Cache Storage call also carries every URL it named, uncut, in `urls`. `navigator.storage.getDirectory` (the origin
+   * private file system) is recorded as a fact only: the contract does not name it yet.
+   */
+  storage: StorageCall[];
 }
+
+/** One call the recorder saw. */
+export interface StorageCall {
+  api: string;
+  detail: string;
+  urls?: string[];
+}
+
+/** The API under which the recorder notes access to the origin private file system; the checks report it, never fail on it. */
+export const OPFS_API = 'navigator.storage.getDirectory';
 
 /**
  * Runs in every document of the page before its own scripts (Playwright's init script, which no CSP blocks): records
  * CSP violations, uncaught errors, the messages the document receives, and every call that writes a cookie or storage:
  * the setter of `document.cookie`, `cookieStore.set`, `Storage.prototype.setItem`, `indexedDB.open` and
- * `Cache.prototype.put`, `add` and `addAll` (packet K5a, H19). Init scripts do not run in a service worker:
- * `listStorage` covers what a worker writes.
+ * `Cache.prototype.put`, `add` and `addAll` (packet K5a, H19), and access to the origin private file system
+ * (`StorageManager.prototype.getDirectory`). Recording calls catches a write the game cleans up before the run ends.
+ * Init scripts do not run in a service worker: `listStorage` covers what a worker writes.
  */
 export function instrument(): void {
   const record: FrameRecord = { violations: [], errors: [], received: [], storage: [] };
   Object.defineProperty(globalThis, '__toheConformance', { value: record });
-  const note = (api: string, detail: unknown) => {
-    record.storage.push({ api, detail: String(detail).slice(0, 300) });
+  const note = (api: string, detail: unknown, urls?: string[]) => {
+    record.storage.push({ api, detail: String(detail).slice(0, 300), ...(urls ? { urls } : {}) });
   };
   const urlOf = (request: unknown) => {
     const raw = typeof request === 'object' && request !== null && 'url' in request ? request.url : request;
@@ -108,14 +123,21 @@ export function instrument(): void {
       return String(raw);
     }
   };
-  const wrap = (proto: object | undefined, name: string, api: string, describe: (args: unknown[]) => unknown) => {
+  const wrap = (
+    proto: object | undefined,
+    name: string,
+    api: string,
+    describe: (args: unknown[]) => unknown,
+    urls?: (args: unknown[]) => string[],
+  ) => {
     const original = proto ? (proto as Record<string, unknown>)[name] : undefined;
     if (!proto || typeof original !== 'function') return;
     Object.defineProperty(proto, name, {
       configurable: true,
       writable: true,
       value(this: unknown, ...args: unknown[]) {
-        note(api, describe(args));
+        const named = urls?.(args);
+        note(api, describe(args), named);
         return original.apply(this, args);
       },
     });
@@ -137,11 +159,13 @@ export function instrument(): void {
   wrap(scope.CookieStore?.prototype, 'set', 'cookieStore.set', (args) => JSON.stringify(args[0]));
   wrap(scope.Storage?.prototype, 'setItem', 'Storage.setItem', (args) => args[0]);
   wrap(scope.IDBFactory?.prototype, 'open', 'indexedDB.open', (args) => args[0]);
-  wrap(scope.Cache?.prototype, 'put', 'Cache.put', (args) => urlOf(args[0]));
-  wrap(scope.Cache?.prototype, 'add', 'Cache.add', (args) => urlOf(args[0]));
-  wrap(scope.Cache?.prototype, 'addAll', 'Cache.addAll', (args) =>
-    Array.from(args[0] as Iterable<unknown>, urlOf).join(' '),
-  );
+  const one = (args: unknown[]) => [urlOf(args[0])];
+  const all = (args: unknown[]) => Array.from(args[0] as Iterable<unknown>, urlOf);
+  wrap(scope.Cache?.prototype, 'put', 'Cache.put', (args) => one(args).join(' '), one);
+  wrap(scope.Cache?.prototype, 'add', 'Cache.add', (args) => one(args).join(' '), one);
+  wrap(scope.Cache?.prototype, 'addAll', 'Cache.addAll', (args) => all(args).join(' '), all);
+  // The origin private file system: recorded as a fact (OPFS_API), not checked.
+  wrap(scope.StorageManager?.prototype, 'getDirectory', 'navigator.storage.getDirectory', () => '');
   addEventListener('securitypolicyviolation', (event) => {
     record.violations.push({ directive: event.violatedDirective, blocked: event.blockedURI, sample: event.sample });
   });
@@ -225,6 +249,20 @@ export function listStorage(frame: Frame): Promise<StorageListing> {
     });
     return out;
   });
+}
+
+/** The built file a URL names inside `folderUrl`, or `undefined` when it is outside the folder or not in `dist`. */
+export function builtFile(url: string, folderUrl: string, dist: string): string | undefined {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return undefined;
+  }
+  const path = `${parsed.origin}${parsed.pathname}`;
+  if (!path.startsWith(folderUrl)) return undefined;
+  const file = resolve(dist, decodeURIComponent(path.slice(folderUrl.length)));
+  return file.startsWith(`${resolve(dist)}/`) && existsSync(file) ? file : undefined;
 }
 
 /**

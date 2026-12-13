@@ -138,7 +138,12 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const build = spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'], {
       cwd: appRoot,
       stdio: 'inherit',
-      env: { ...process.env, TOHE_PLAY_E2E: '1', VITE_TOHE_GAME_ORIGINS: JSON.stringify(origins) },
+      env: {
+        ...process.env,
+        TOHE_PLAY_E2E: '1',
+        VITE_TOHE_GAME_ORIGINS: JSON.stringify(origins),
+        TOHE_PLAYERS_ORIGIN: play.origin,
+      },
     });
     if (build.status !== 0) throw new Error(`e2e: the E2E build failed (exit ${build.status})`);
 

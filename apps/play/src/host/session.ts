@@ -64,6 +64,8 @@ export class GameSession {
   private restartAsked = false;
   /** The record version this session last saw: the one read for `init`, then each of its own writes (rule 2). */
   private expected = 0;
+  /** Whether the record was there, at `init` or in what the watcher reported: only then can it disappear. */
+  private recordSeen = false;
   private handshake: ReturnType<typeof setTimeout> | undefined;
   private readonly stops: (() => void)[] = [];
   private readonly queue: SaveQueue;
@@ -156,6 +158,7 @@ export class GameSession {
     try {
       const record = await store.record(profileId, game.id);
       this.expected = record?.version ?? 0;
+      this.recordSeen = record !== undefined;
       save = record?.data ?? null;
     } catch {
       this.emit({ type: 'storage-failed' });
@@ -184,7 +187,8 @@ export class GameSession {
     const reading = readGameMessage(data, this.options.game.saveBytes);
     if (reading.kind === 'ignore') return;
     if (reading.kind === 'refused') {
-      if (this.ready) this.answer(reading.requestId, reading.error);
+      // A game that does not declare `save` hears that first, whatever its data (H11).
+      if (this.ready) this.answer(reading.requestId, this.canSave ? reading.error : 'not-declared');
       return;
     }
     const message = reading.message;
@@ -232,7 +236,9 @@ export class GameSession {
 
   private onWatched(state: Watched): void {
     if (this.ended) return;
-    const gone = state.recordVersion === undefined && this.expected > 0;
+    // A "no record" that reaches the watcher late, after the session's first write, is not a disappearance.
+    const gone = state.recordVersion === undefined && this.recordSeen;
+    if (state.recordVersion !== undefined) this.recordSeen = true;
     const newer = (state.recordVersion ?? 0) > this.expected;
     if (gone || newer || state.profileId !== this.options.profileId) this.requestRestart();
   }

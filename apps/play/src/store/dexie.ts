@@ -14,6 +14,7 @@ import {
   type WriteOutcome,
   type WriteSaveInput,
 } from './types.ts';
+import { writeUnderRule2 } from './write-save.ts';
 
 /** A `meta` entry. The only key so far is `profile`. */
 export interface MetaEntry {
@@ -72,26 +73,17 @@ export class DexieStore implements DeviceStore {
 
   writeSave(input: WriteSaveInput): Promise<WriteOutcome> {
     const { db } = this;
-    return db.transaction('rw', db.records, db.setAside, async (): Promise<WriteOutcome> => {
-      const current = await db.records.get([input.profileId, input.gameId]);
-      if ((current?.version ?? 0) !== input.seenVersion) {
-        await this.keepAside(input.profileId, input.gameId, input.data, 'stale-session');
-        return { kind: 'set-aside' };
-      }
-      const version = (current?.version ?? 0) + 1;
-      await db.records.put({
-        profileId: input.profileId,
-        gameId: input.gameId,
-        data: input.data,
-        base: current?.base ?? null,
-        unpushed: 1,
-        version,
-        bytes: input.bytes,
-        updatedAt: Date.now(),
-      });
-      input.onWriting(version);
-      return { kind: 'written', version };
-    });
+    return db.transaction('rw', db.records, db.setAside, () =>
+      writeUnderRule2(
+        {
+          get: () => db.records.get([input.profileId, input.gameId]),
+          put: (record) => db.records.put(record),
+          setAside: (data, reason) => this.keepAside(input.profileId, input.gameId, data, reason),
+        },
+        input,
+        Date.now(),
+      ),
+    );
   }
 
   setAside(profileId: string, gameId: string, data: JsonValue, reason: SetAsideReason): Promise<void> {

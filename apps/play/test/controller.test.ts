@@ -198,6 +198,33 @@ describe('the end of a session', () => {
     s.controller.dispose();
     expect(first.removed).toBe(true);
   });
+
+  it('releases the lock only once the saves of the ended session are stored', async () => {
+    const store = new MemoryStore();
+    const one = setup({ store, locks: navigator.locks });
+    void one.controller.start();
+    const frame = await one.handshake();
+    const write = store.writeSave.bind(store);
+    let finish: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    store.writeSave = async (input) => {
+      await held;
+      return write(input);
+    };
+    frame.send({ tohe: true, type: 'save', requestId: '1', data: { taps: 1 } });
+    await settle();
+    one.controller.dispose();
+    const two = setup({ store, locks: navigator.locks });
+    void two.controller.start();
+    await eventually(() => two.controller.getView().kind === 'other-tab');
+    await settle();
+    expect(two.frames).toHaveLength(0);
+    finish();
+    const second = await two.handshake();
+    expect(second.init?.save).toEqual({ taps: 1 });
+  });
 });
 
 describe('one session per profile and game (H7)', () => {

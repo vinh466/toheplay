@@ -5,7 +5,8 @@
 //   navigate       saves once after ready, then navigates its own frame to second.html;
 //   second         the document a navigation lands on: says hello and saves on the window;
 //   wrong-version  says hello with a version the manifest does not have;
-//   forge          not a game: posts a hello and a save to its parent from another origin.
+//   forge          not a game: posts to its parent, from another origin, a hello naming the game and version of its
+//                  query (`?id=…&version=…`) and a save.
 const mode = document.querySelector('meta[name="fixture"]')?.getAttribute('content');
 const hub = new URLSearchParams(location.hash.slice(1)).get('hub') ?? '*';
 const state = { mode, inits: [], received: [], saved: [] };
@@ -16,7 +17,9 @@ const version = mode === 'wrong-version' ? '9.9.9' : manifest.version;
 const hello = { tohe: true, type: 'hello', protocol: 1, id: manifest.id, version };
 
 if (mode === 'forge') {
-  parent.postMessage({ tohe: true, type: 'hello', protocol: 1, id: 'hello', version: '0.1.0' }, '*');
+  const query = new URLSearchParams(location.search);
+  const forged = { tohe: true, type: 'hello', protocol: 1, id: query.get('id'), version: query.get('version') };
+  parent.postMessage(forged, '*');
   parent.postMessage({ tohe: true, type: 'save', requestId: 'forged', data: { taps: 999 } }, '*');
 } else {
   let port;

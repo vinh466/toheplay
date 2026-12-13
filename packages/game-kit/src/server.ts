@@ -69,6 +69,8 @@ const ERROR_HEADERS = {
   // An error is not part of an immutable build: never cache it. CORS lets a game see the status.
   'Cache-Control': 'no-store',
   'Access-Control-Allow-Origin': '*',
+  // Every response of the games host, errors too (ADR-0009, decision 1).
+  'X-Robots-Tag': 'noindex',
 };
 
 /** The file a URL path names under one of the mounts, or `undefined`. Never leaves a mount's root. */
@@ -211,7 +213,10 @@ export interface BuiltGame {
   readonly dist: string;
 }
 
-/** Every built game under `gamesDir`: each `<gamesDir>/<folder>/dist/game.json` that parses. */
+/**
+ * Every built game under `gamesDir`: each `<gamesDir>/<folder>/dist/game.json`. A folder without one is not built and
+ * is skipped; a manifest that does not parse, or a second game with the same id, throws.
+ */
 export function findBuiltGames(gamesDir: string): BuiltGame[] {
   let folders: string[];
   try {
@@ -222,14 +227,24 @@ export function findBuiltGames(gamesDir: string): BuiltGame[] {
   const games: BuiltGame[] = [];
   for (const folder of folders) {
     const dist = join(gamesDir, folder, 'dist');
-    let json: unknown;
+    const file = join(dist, 'game.json');
+    let text: string;
     try {
-      json = JSON.parse(readFileSync(join(dist, 'game.json'), 'utf8'));
+      text = readFileSync(file, 'utf8');
     } catch {
       continue;
     }
+    let json: unknown;
+    try {
+      json = JSON.parse(text);
+    } catch (error) {
+      throw new Error(`games: the manifest ${file} is not JSON`, { cause: error });
+    }
     const parsed = manifestSchema.safeParse(json);
-    if (parsed.success) games.push({ id: parsed.data.id, version: parsed.data.version, dist });
+    if (!parsed.success) throw new Error(`games: the manifest ${file} is invalid: ${parsed.error.message}`);
+    const { id, version } = parsed.data;
+    if (games.some((game) => game.id === id)) throw new Error(`games: two built games have the id "${id}" (${file})`);
+    games.push({ id, version, dist });
   }
   return games;
 }

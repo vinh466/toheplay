@@ -313,9 +313,9 @@ pnpm conformance   # build, the kit's self-test, then every games/*/dist
 
 1. `turbo run build`.
 2. The self-test, `node packages/game-kit/conformance/self-test.ts`: the game checks on copies of `games/hello/dist`,
-   seven of them broken on purpose (an inline script, requests outside the folder, a cookie, `localStorage`,
-   IndexedDB, a cache entry that is not a built file, a `hello` that does not match the manifest). It fails unless
-   each copy fails exactly its matching checks.
+   eleven of them broken on purpose (an inline script, requests outside the folder, a cookie, `localStorage`,
+   IndexedDB, a cache entry that is not a built file, each of those four written and then cleaned up before the run
+   ends, and a `hello` that does not match the manifest). It fails unless each copy fails exactly its matching checks.
 3. The suite, `node packages/game-kit/src/cli.ts --tap <id>=<selector> games/*/dist`: the game checks for every game,
    and the browser checks once.
 
@@ -324,7 +324,9 @@ manifest; every game message passes `exactGameMessageSchema`; a save round-trips
 port; `pause` and `resume` reach the game, and a paused game does not save; no request leaves `/<version>/` on the
 game's origin; no cookie; no storage outside `save()`; no CSP violation and no uncaught error. The cookie and storage
 checks record every write call in the game's frame and list its cookies and storage after the run, so they see only
-what a game does during the run (contract §11). The browser checks: the pinned Mulberry32 vectors of
+what a game does during the run (contract §11). Access to the origin private file system
+(`navigator.storage.getDirectory()`) is recorded and printed as a `[fact]` line, but fails no check: the contract does
+not name it yet. The browser checks: the pinned Mulberry32 vectors of
 `packages/rules`, and probes, under the game's own origin, of CORS, the `#hub=` fragment, self-navigation and a
 transferred `MessagePort`, the hub's document out of reach, a same-origin `fetch` and a worker from the game's folder.
 A probe prints its findings as `[fact]` lines.
@@ -361,15 +363,16 @@ pnpm --filter @toheplay/play dev    # Vite on 127.0.0.1:7300 (base /play/, polli
 curl --cacert .dev/caddy-root.crt https://hello.games.toheplay.localhost:8443/__stack
 ```
 
-Open `https://toheplay.localhost:8443/play/hello`. The game loads from `https://hello.games.toheplay.localhost:8443`.
-No API is needed: saves stay on the device until K5b. `dev` does not rebuild games; run `pnpm build` again after
-changing one. There is no Fast Refresh: reload the page after a change.
+Open `https://toheplay.localhost:8443/play/hello`. The game loads from `https://hello.games.toheplay.localhost:8443`. No
+API is needed: saves stay on the device until K5b. `dev` and `build` read the root `.env` when it exists; a variable set
+in the shell wins. `dev` does not rebuild games; run `pnpm build` again after changing one. There is no Fast Refresh:
+reload the page after a change.
 
 | Variable | Default | What |
 | --- | --- | --- |
 | `TOHE_PLAY_PORT` | `7300` | Port of the Vite dev server; Caddy proxies `/play` and `/play/*` to it |
 | `TOHE_GAMES_PORT` | `7400` | Port of the games server; Caddy proxies `*.games.toheplay.localhost` to it |
-| `TOHE_PLAYERS_ORIGIN` | `https://toheplay.localhost:<TOHE_HTTPS_PORT>` | The origin in the games' `frame-ancestors` |
+| `TOHE_PLAYERS_ORIGIN` | `https://toheplay.localhost:<TOHE_HTTPS_PORT>` | The origin in the games' `frame-ancestors`; a build refuses a game origin equal to it |
 | `VITE_TOHE_GAME_ORIGINS` | none | At build only: a JSON object from game id to origin, in place of `https://<id>.games.<host>`. Only the E2E build sets it |
 
 ### Build

@@ -57,9 +57,15 @@ function isHttpOrigin(value: unknown): value is string {
 
 /**
  * The origins of `VITE_TOHE_GAME_ORIGINS`, a JSON object from game id to origin, or `null` when it is unset or empty.
- * When set, it must name an `http(s)` origin for every game, and no two games may share one (ADR-0008, decision 2).
+ * When set, it must name an `http(s)` origin for every game, no two games may share one (ADR-0008, decision 2), and
+ * none may be `hubOrigin`, the players' origin when the build knows it (contract §6.1). The page checks the default
+ * origins again at run time (`originFor`).
  */
-export function parseGameOrigins(raw: string | undefined, games: readonly HubGame[]): GameOrigins | null {
+export function parseGameOrigins(
+  raw: string | undefined,
+  games: readonly HubGame[],
+  hubOrigin?: string,
+): GameOrigins | null {
   if (raw === undefined || raw.trim() === '') return null;
   let json: unknown;
   try {
@@ -74,9 +80,13 @@ export function parseGameOrigins(raw: string | undefined, games: readonly HubGam
   for (const [id, origin] of Object.entries(origins)) {
     if (!isHttpOrigin(origin)) throw new Error(`play: VITE_TOHE_GAME_ORIGINS gives "${id}" no http(s) origin`);
   }
-  const missing = games.filter((game) => !(game.id in origins)).map((game) => game.id);
+  const missing = games.filter((game) => !Object.hasOwn(origins, game.id)).map((game) => game.id);
   if (missing.length > 0) throw new Error(`play: VITE_TOHE_GAME_ORIGINS names no origin for ${missing.join(', ')}`);
   const values = Object.values(origins) as string[];
   if (new Set(values).size !== values.length) throw new Error('play: two games share an origin');
+  const onHub = games.filter((game) => origins[game.id] === hubOrigin).map((game) => game.id);
+  if (onHub.length > 0) {
+    throw new Error(`play: VITE_TOHE_GAME_ORIGINS gives ${onHub.join(', ')} the hub's own origin (contract §6.1)`);
+  }
   return Object.fromEntries(games.map((game) => [game.id, origins[game.id] as string]));
 }

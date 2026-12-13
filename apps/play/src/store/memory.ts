@@ -11,6 +11,7 @@ import {
   type WriteOutcome,
   type WriteSaveInput,
 } from './types.ts';
+import { writeUnderRule2 } from './write-save.ts';
 
 const key = (profileId: string, gameId: string) => `${profileId}\u0000${gameId}`;
 
@@ -20,8 +21,13 @@ export class MemoryStore implements DeviceStore {
   current: Profile | undefined;
   /** When set, the next writes fail as a full disk would, after `onWriting` (the transaction aborts). */
   failWrites = false;
+  /**
+   * When set, watchers see a save's record as soon as its write is issued, before `writeSave` resolves: what Dexie 4's
+   * optimistic `liveQuery` can do. Otherwise they see it a microtask after the write.
+   */
+  emitOnWrite = false;
   private lastId = 0;
-  private readonly watchers = new Set<() => void>();
+  private readonly watchers = new Set<{ now: () => void; later: () => void }>();
 
   private readonly now: () => number;
 
@@ -62,27 +68,25 @@ export class MemoryStore implements DeviceStore {
 
   async writeSave(input: WriteSaveInput): Promise<WriteOutcome> {
     await Promise.resolve();
-    const current = this.records.get(key(input.profileId, input.gameId));
-    if ((current?.version ?? 0) !== input.seenVersion) {
-      this.keepAside(input.profileId, input.gameId, input.data, 'stale-session');
-      this.changed();
-      return { kind: 'set-aside' };
-    }
-    const version = (current?.version ?? 0) + 1;
-    input.onWriting(version);
-    if (this.failWrites) throw new Error('QuotaExceededError');
-    this.records.set(key(input.profileId, input.gameId), {
-      profileId: input.profileId,
-      gameId: input.gameId,
-      data: input.data,
-      base: current?.base ?? null,
-      unpushed: 1,
-      version,
-      bytes: input.bytes,
-      updatedAt: this.now(),
-    });
-    this.changed();
-    return { kind: 'written', version };
+    return writeUnderRule2(
+      {
+        get: async () => this.records.get(key(input.profileId, input.gameId)),
+        put: (record) => {
+          if (this.failWrites) return Promise.reject(new Error('QuotaExceededError'));
+          this.records.set(key(record.profileId, record.gameId), record);
+          if (this.emitOnWrite) for (const watcher of [...this.watchers]) watcher.now();
+          this.changed();
+          // The write resolves a turn later, as an IndexedDB request does.
+          return new Promise((resolve) => setImmediate(resolve));
+        },
+        setAside: async (data, reason) => {
+          this.keepAside(input.profileId, input.gameId, data, reason);
+          this.changed();
+        },
+      },
+      input,
+      this.now(),
+    );
   }
 
   async setAside(profileId: string, gameId: string, data: JsonValue, reason: SetAsideReason): Promise<void> {
@@ -106,9 +110,9 @@ export class MemoryStore implements DeviceStore {
       last = text;
       listener(state);
     };
-    const watcher = () => queueMicrotask(emit);
+    const watcher = { now: emit, later: () => queueMicrotask(emit) };
     this.watchers.add(watcher);
-    watcher();
+    watcher.later();
     return () => {
       this.watchers.delete(watcher);
     };
@@ -123,6 +127,6 @@ export class MemoryStore implements DeviceStore {
   }
 
   private changed(): void {
-    for (const watcher of [...this.watchers]) watcher();
+    for (const watcher of [...this.watchers]) watcher.later();
   }
 }

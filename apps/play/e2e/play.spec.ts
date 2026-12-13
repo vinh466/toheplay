@@ -248,7 +248,7 @@ test("the game's frame has the game's own origin, and messages from another fram
       forger.id = 'forger';
       document.body.append(forger);
     },
-    `${gameOrigin('saver')}/1.0.0/forge.html`,
+    `${gameOrigin('saver')}/1.0.0/forge.html?id=hello&version=${helloVersion}`,
   );
   await expect.poll(() => page.frames().some((f) => f.url().includes('forge.html'))).toBe(true);
   const forger = page.frames().find((f) => f.url().includes('forge.html')) as Frame;
@@ -267,4 +267,36 @@ test("the game's frame has the game's own origin, and messages from another fram
   expect((await page.request.get(`${gameOrigin('hello')}/1.0.0/fixture.js`)).status()).toBe(404);
   expect((await page.request.get(`${gameOrigin('saver')}/${helloVersion}/index.html`)).status()).toBe(404);
   expect((await page.request.get(`${gameOrigin('hello')}/${helloVersion}/index.html`)).status()).toBe(200);
+});
+
+test("during a handshake, a matching hello from the hub's own window or from another origin gets no init (H4)", async ({
+  page,
+}) => {
+  // The other-version fixture never says a valid hello, so the hub waits for one for 10 s: forge it meanwhile.
+  await page.goto(url('other-version'));
+  const frame = await gameFrame(page, 'other-version');
+  await expect.poll(() => fixture(frame, (state) => state.mode)).toBe('wrong-version');
+  const hello = { tohe: true, type: 'hello', protocol: 1, id: 'other-version', version: '1.0.0' };
+
+  // From the hub's own window: the right origin for nothing, and not the frame.
+  await page.evaluate((message) => window.postMessage(message, '*'), hello);
+  // From a frame on another game's origin: neither the frame nor the game's origin.
+  await page.evaluate(
+    (src) => {
+      const forger = document.createElement('iframe');
+      forger.src = src;
+      document.body.append(forger);
+    },
+    `${gameOrigin('saver')}/1.0.0/forge.html?id=other-version&version=1.0.0`,
+  );
+  await expect.poll(() => page.frames().some((f) => f.url().includes('forge.html'))).toBe(true);
+  const forger = page.frames().find((f) => f.url().includes('forge.html')) as Frame;
+  await expect.poll(() => fixture(forger, (state) => state.mode)).toBe('forge');
+
+  await page.waitForTimeout(1_000);
+  expect(await fixture(frame, (state) => state.inits.length)).toBe(0);
+  expect(await fixture(frame, (state) => state.received.filter((m) => m.type === 'init').length)).toBe(0);
+  expect(await record(page, 'other-version')).toBeUndefined();
+  await expect(page.locator('iframe.game-frame')).toHaveCount(1);
+  expect(frame.isDetached()).toBe(false);
 });

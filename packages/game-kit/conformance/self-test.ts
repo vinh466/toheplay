@@ -1,4 +1,4 @@
-// The kit's own test: runs the game checks on copies of the built games/hello, seven of them broken on purpose, and
+// The kit's own test: runs the game checks on copies of the built games/hello, eleven of them broken on purpose, and
 // asserts that exactly the matching checks fail. Needs games/hello built. Extra arguments go to Playwright, e.g.
 // `--project chromium`.
 //
@@ -55,6 +55,35 @@ const fixtures: Record<string, { breakIt: (dir: string) => void; fails: string[]
       addScript(
         dir,
         "caches.open('leak').then((cache) => cache.put('./not-built.txt', new Response('x'))).catch(() => {});\n",
+      ),
+    fails: ['no storage outside save()'],
+  },
+  // Writes the game cleans up before the run ends: only the call recorder sees them.
+  'cookie-expired': {
+    breakIt: (dir) =>
+      addScript(
+        dir,
+        "document.cookie = 'leak=1; path=/';\ndocument.cookie = 'leak=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';\n",
+      ),
+    fails: ['no cookie'],
+  },
+  'local-storage-removed': {
+    breakIt: (dir) => addScript(dir, "localStorage.setItem('leak', '1');\nlocalStorage.removeItem('leak');\n"),
+    fails: ['no storage outside save()'],
+  },
+  'indexed-db-deleted': {
+    breakIt: (dir) =>
+      addScript(
+        dir,
+        "const open = indexedDB.open('leak');\nopen.onsuccess = () => {\n  open.result.close();\n  indexedDB.deleteDatabase('leak');\n};\n",
+      ),
+    fails: ['no storage outside save()'],
+  },
+  'cache-entry-deleted': {
+    breakIt: (dir) =>
+      addScript(
+        dir,
+        "caches\n  .open('leak')\n  .then((cache) => cache.put('./not-built.txt', new Response('x')))\n  .then(() => caches.delete('leak'))\n  .catch(() => {});\n",
       ),
     fails: ['no storage outside save()'],
   },

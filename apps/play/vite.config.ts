@@ -1,11 +1,16 @@
 // The Play zone's build (packet K5a, H1, H3, H15). JSX is compiled by Vite's own Oxc transform, from
 // `"jsx": "react-jsx"` in tsconfig.json: no @vitejs/plugin-react, so no Fast Refresh; a reload is enough.
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { startHostGamesServer } from '@toheplay/game-kit';
 import { defineConfig, type Plugin } from 'vite';
 import { loadHubGames, parseGameOrigins } from './scripts/hub-games.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+// The root .env, as the stack and the API read it, so a changed port reaches the games server and `frame-ancestors`.
+// A variable already set in the shell wins over the file.
+const envFile = fileURLToPath(new URL('../../.env', import.meta.url));
+if (existsSync(envFile)) process.loadEnvFile(envFile);
 const gamesDir = fileURLToPath(new URL('../../games', import.meta.url));
 /** The E2E build: also knows the fixture games, and exposes `window.__toheTest` (H16). */
 const e2e = process.env.TOHE_PLAY_E2E === '1';
@@ -24,7 +29,7 @@ function hubGames(): Plugin {
     load(id) {
       if (id !== resolved) return undefined;
       const games = loadHubGames(e2e ? [gamesDir, fixturesDir] : [gamesDir]);
-      const origins = parseGameOrigins(process.env.VITE_TOHE_GAME_ORIGINS, games);
+      const origins = parseGameOrigins(process.env.VITE_TOHE_GAME_ORIGINS, games, process.env.TOHE_PLAYERS_ORIGIN);
       return `export const games = ${JSON.stringify(games)};\nexport const origins = ${JSON.stringify(origins)};\n`;
     },
   };

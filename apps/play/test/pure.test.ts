@@ -81,6 +81,19 @@ describe('the games the build gives the hub (H3)', () => {
     expect(parseGameOrigins(raw, games)).toEqual({ alpha: 'https://127.0.0.1:1001', beta: 'https://127.0.0.1:1002' });
   });
 
+  it("refuses the hub's own origin for a game, when the build knows it", () => {
+    const raw = JSON.stringify({ alpha: 'https://toheplay.vn', beta: 'https://b.games.toheplay.vn' });
+    expect(() => parseGameOrigins(raw, games, 'https://toheplay.vn')).toThrow(/alpha the hub's own origin/);
+    expect(parseGameOrigins(raw, games, 'https://other.vn')).toMatchObject({ alpha: 'https://toheplay.vn' });
+  });
+
+  it('matches only ids the map names itself, never inherited keys', () => {
+    const named = loadHubGames([gamesDir({ c: manifest('constructor'), t: manifest('to-string') })]);
+    expect(() => parseGameOrigins(JSON.stringify({ 'to-string': 'https://a.b' }), named)).toThrow(
+      /no origin for constructor/,
+    );
+  });
+
   it.each([
     ['a game missing', { alpha: 'https://127.0.0.1:1001' }, /no origin for beta/],
     ['a value that is not an origin', { alpha: 'https://a.b/path', beta: 'https://c.d' }, /no http\(s\) origin/],
@@ -92,13 +105,27 @@ describe('the games the build gives the hub (H3)', () => {
 });
 
 describe("a game's origin (ADR-0008)", () => {
+  const dev = { host: 'toheplay.localhost:8443', origin: 'https://toheplay.localhost:8443' };
+
   it('is <id>.games.<players host> by default', () => {
-    expect(originFor('hello', 'toheplay.localhost:8443', null)).toBe('https://hello.games.toheplay.localhost:8443');
-    expect(originFor('hello', 'toheplay.vn', null)).toBe('https://hello.games.toheplay.vn');
+    expect(originFor('hello', dev, null)).toBe('https://hello.games.toheplay.localhost:8443');
+    expect(originFor('hello', { host: 'toheplay.vn', origin: 'https://toheplay.vn' }, null)).toBe(
+      'https://hello.games.toheplay.vn',
+    );
   });
 
   it("is the build's map when it is set", () => {
-    expect(originFor('hello', 'x', { hello: 'https://127.0.0.1:4001' })).toBe('https://127.0.0.1:4001');
+    expect(originFor('hello', dev, { hello: 'https://127.0.0.1:4001' })).toBe('https://127.0.0.1:4001');
+  });
+
+  it("never matches an inherited key of the build's map", () => {
+    expect(originFor('constructor', dev, { hello: 'https://127.0.0.1:4001' })).toBe(
+      'https://constructor.games.toheplay.localhost:8443',
+    );
+  });
+
+  it("throws when the game's origin is the hub's own", () => {
+    expect(() => originFor('hello', dev, { hello: dev.origin })).toThrow(/hub's own origin/);
   });
 });
 

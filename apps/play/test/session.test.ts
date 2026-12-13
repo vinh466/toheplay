@@ -197,17 +197,15 @@ describe('saves (rules 1 and 2)', () => {
     expect(await s.store.record(PROFILE, 'hello')).toBeUndefined();
   });
 
-  it('refuses a save with not-declared when the manifest does not declare save', async () => {
+  it('refuses a save with not-declared when the manifest does not declare save, even one over the budget', async () => {
     const s = await ready({ game: { ...game, capabilities: [] } });
     s.frame.send(save('1', { taps: 1 }));
-    await eventually(() => s.frame.received.length === 1);
-    expect(s.frame.received[0]).toEqual({
-      tohe: true,
-      type: 'saved',
-      requestId: '1',
-      ok: false,
-      error: 'not-declared',
-    });
+    s.frame.send(save('2', { text: 'x'.repeat(200) }));
+    await eventually(() => s.frame.received.length === 2);
+    expect(s.frame.received).toEqual([
+      { tohe: true, type: 'saved', requestId: '1', ok: false, error: 'not-declared' },
+      { tohe: true, type: 'saved', requestId: '2', ok: false, error: 'not-declared' },
+    ]);
   });
 
   it('ignores a save before ready, and a save on the window', async () => {
@@ -390,5 +388,42 @@ describe('the end of a session', () => {
     if (stored) s.store.putRecord({ ...stored, version: 9 });
     await settle();
     expect(s.events).toEqual(['ready']);
+  });
+});
+
+describe("the session's own writes, in the orders a browser may report them (H11, H12)", () => {
+  it('does not restart when the watcher sees its write before the write resolves (Dexie 4 optimistic updates)', async () => {
+    const s = await ready();
+    s.store.emitOnWrite = true;
+    s.frame.send(save('1', { step: 1 }));
+    await eventually(() => s.frame.received.length === 1);
+    await settle();
+    expect(s.frame.received[0]).toMatchObject({ requestId: '1', ok: true });
+    expect(await s.store.record(PROFILE, 'hello')).toMatchObject({ data: { step: 1 }, version: 1 });
+    expect(s.events).toEqual(['ready']);
+  });
+
+  it('does not take a late "no record" from before its first write for the record disappearing', async () => {
+    const s = setup();
+    let watcher: (state: { recordVersion: number | undefined; profileId: string | undefined }) => void = () => {};
+    // A watcher whose first report is still on its way when the session writes.
+    s.store.watch = (_profile, _game, listener) => {
+      watcher = listener;
+      return () => {};
+    };
+    s.session.start();
+    s.frame.fromWindow(hello);
+    await eventually(() => s.frame.port !== undefined);
+    s.frame.send({ tohe: true, type: 'ready' });
+    await eventually(() => s.events.includes('ready'));
+    s.frame.send(save('1', { step: 1 }));
+    await eventually(() => s.frame.received.length === 1);
+    watcher({ recordVersion: undefined, profileId: PROFILE });
+    watcher({ recordVersion: 1, profileId: PROFILE });
+    await settle();
+    expect(s.events).toEqual(['ready']);
+    // Once seen, a record that goes away is a change underneath.
+    watcher({ recordVersion: undefined, profileId: PROFILE });
+    expect(s.events).toEqual(['ready', 'restart']);
   });
 });

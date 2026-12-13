@@ -6,11 +6,13 @@ import { expect, test } from '@playwright/test';
 import { exactGameMessageSchema, HANDSHAKE_TIMEOUT_MS, PROTOCOL_VERSION } from '@toheplay/contract';
 import { gamePath } from '../src/server.ts';
 import {
+  builtFile,
   foreignCacheEntries,
   gamesFromEnv,
   gameUrl,
   type HubPage,
   listStorage,
+  OPFS_API,
   openHub,
   pause,
   readManifest,
@@ -215,13 +217,28 @@ for (const game of gamesFromEnv()) {
       const { hub } = await playSession(page);
       const frame = await hub.gameFrame();
       const folderUrl = `${servers.games.origin}${prefix}`;
-      const recorded = (await hub.frameRecord()).storage.filter(
+      const calls = (await hub.frameRecord()).storage;
+      // The origin private file system is not named by the contract yet: report it, do not fail on it.
+      const opfs = calls.filter((call) => call.api === OPFS_API);
+      if (opfs.length > 0) {
+        const description = `${OPFS_API} called ${opfs.length} time(s)`;
+        test.info().annotations.push({ type: 'fact', description });
+        console.log(`[fact] ${test.info().project.name} › ${manifest.id}: ${description}`);
+      }
+      const recorded = calls.filter(
         (call) =>
+          call.api !== OPFS_API &&
           !/cookie/i.test(call.api) &&
-          !(call.api.startsWith('Cache.') && call.detail.split(' ').every((url) => url.startsWith(folderUrl))),
+          // A Cache call is allowed only when every URL it names is a built file of the game.
+          !(
+            call.api.startsWith('Cache.') &&
+            (call.urls ?? []).every((url) => builtFile(url, folderUrl, game.dist) !== undefined)
+          ),
       );
       const listing = await listStorage(frame);
-      expect(recorded, 'calls that write Web Storage, IndexedDB, or a cache entry outside the folder').toEqual([]);
+      expect(recorded, 'calls that write Web Storage, IndexedDB, or a cache entry that is not a built file').toEqual(
+        [],
+      );
       expect(listing.problems, 'storage the kit could not list').toEqual([]);
       expect(listing.localStorage, 'localStorage keys').toEqual([]);
       expect(listing.sessionStorage, 'sessionStorage keys').toEqual([]);

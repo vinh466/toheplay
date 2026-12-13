@@ -34,7 +34,9 @@ what is.
 - **Where a game is served from.** One function, `gameOrigin(id)` in `src/config.ts`: `https://<id>.games.<host>`,
   where `<host>` is the page's host with its port ([ADR-0008](../decisions/0008-one-origin-per-game.md)). A build
   with `VITE_TOHE_GAME_ORIGINS`, a JSON object from game id to origin, uses that map instead; it must name an origin
-  for every game, and two games never share one. Only the E2E build sets it.
+  for every game, and two games never share one. Only the E2E build sets it. A game is never framed from the hub's
+  own origin, where `allow-same-origin` would let it remove its own sandbox: `gameOrigin` throws, and the build
+  refuses such a map when it knows the players' origin (`TOHE_PLAYERS_ORIGIN`).
 - `pnpm --filter @toheplay/play build` checks that the E2E test hook is not in the build (`scripts/check-dist.ts`)
   and writes the JavaScript `/play/hello` ships, raw and gzip, to `apps/play/dist/budget.json`
   (`scripts/measure-js.ts`). It measures only; no limit is set yet.
@@ -90,18 +92,21 @@ Every game message is read by `readGameMessage` in `packages/contract`: a messag
 `not-declared`. Accepted saves are written one at a time per session; while one is written, a newer one replaces any
 that waits, and each replaced save is answered with the outcome of the one that replaced it.
 
-Each write is one Dexie transaction ([save sync §7](contracts/save-sync.md#7-client-rules-the-play-app-k5), rules 1
-and 2). When the record's `version` is still the one the session expects, the write replaces `data`, raises
-`version`, keeps `base` and sets `unpushed`; the session takes the new version before the transaction commits, and
-rolls it back if the transaction aborts. Otherwise the save is set aside (`stale-session`) and the hub asks for a
-restart. Either way the save is stored and answered `ok`. A failed write answers `storage-failed`. There is no network
-call on this path.
+Each write is one Dexie transaction ([save sync §7](contracts/save-sync.md#7-client-rules-the-play-app-k5), rules 1 and
+2). When the record's `version` is still the one the session expects, the write replaces `data`, raises `version`, keeps
+`base` and sets `unpushed`; the session takes the new version before the write is even issued, and rolls it back if the
+transaction aborts. Issued, not committed: Dexie 4's `liveQuery` shows a write to watchers in the same tab as soon as it
+is issued (its optimistic updates), so a later step would let the watcher take the session's own write for a change
+underneath and restart the game (`src/store/write-save.ts`, shared by both stores). When the version has moved on, the
+save is set aside (`stale-session`) and the hub asks for a restart. Either way the save is stored and answered `ok`. A
+failed write answers `storage-failed`. There is no network call on this path.
 
 ### Watching, and the restart
 
 While a session runs, Dexie's `liveQuery` watches its record and the device's profile, and sees other tabs' writes.
 The hub asks for a restart (rule 10) when the record's `version` is above the one the session expects, when the
-record disappears, or when the device's profile changes its id or is removed.
+record disappears (only a record the session has seen, at `init` or through the watcher, can disappear), or when the
+device's profile changes its id or is removed.
 
 The restart (`src/host/controller.ts`) is one function, idempotent per session: it ends the session, waits for the
 saves it accepted, and starts the game in a new frame with a new `init` carrying the record's current save, with one
@@ -114,7 +119,8 @@ A second `load` of the frame (the game navigated itself) ends the session and sh
 ### One session per game across tabs
 
 Before it creates the frame, the hub asks for the Web Lock `tohe-session:<profileId>:<gameId>` and holds it until the
-player leaves the route, across restarts. While another tab holds it, the page says "Trò này đang mở ở một thẻ khác."
+player leaves the route, across restarts; on leaving, it releases the lock once the session's accepted saves are
+stored. While another tab holds it, the page says "Trò này đang mở ở một thẻ khác."
 and waits in the lock's queue; the game starts by itself when the lock is granted. Without `navigator.locks` the hub
 runs unlocked, and rule 2 still guards the record.
 
@@ -135,7 +141,8 @@ One Dexie database, `tohe-play`, version 1 (`src/store/dexie.ts`), with the fiel
 | `meta` | key `key` | `profile` = `{ id, username, server }` |
 
 - `setAside` keeps the newest 3 saves per profile and game: setting a fourth aside drops the oldest in the same
-  transaction. Nothing in it is ever pushed. The store's `setAside(...)` is the one way to add one.
+  transaction. Nothing in it is ever pushed. Every set-aside save goes through the store, which applies the cap: rule 2
+  inside `writeSave`, and the store's `setAside(...)` for K5b's rule 8 and the profile switch.
 - A device holds one profile or none (ADR-0009, decision 3). On the first visit the hub creates one locally:
   `crypto.randomUUID()`, `username: null`, `server: 'local'`. It stays `local` until K5b's entry flow succeeds.
 - K5a writes `data`, `version` and `unpushed: 1`, and keeps `base` (`null` for a new record); it never pushes.
