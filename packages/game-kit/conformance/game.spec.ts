@@ -12,7 +12,6 @@ import {
   gameUrl,
   type HubPage,
   listStorage,
-  OPFS_API,
   openHub,
   pause,
   readManifest,
@@ -211,23 +210,16 @@ for (const game of gamesFromEnv()) {
       expect(await context.cookies(), "the browser context's cookies").toEqual([]);
     });
 
-    // Contract §11: a game persists only through save(): nothing in Web Storage or IndexedDB, and nothing in Cache
-    // Storage but its own built files (ADR-0008, decision 7). Same limit as the cookie check.
+    // Contract §11: a game persists only through save(): nothing in Web Storage, IndexedDB or the origin private file
+    // system (Q-025), and nothing in Cache Storage but its own built files (ADR-0008, decision 7). Same limit as the
+    // cookie check.
     test('no storage outside save()', async ({ page }) => {
       const { hub } = await playSession(page);
       const frame = await hub.gameFrame();
       const folderUrl = `${servers.games.origin}${prefix}`;
       const calls = (await hub.frameRecord()).storage;
-      // The origin private file system is not named by the contract yet: report it, do not fail on it.
-      const opfs = calls.filter((call) => call.api === OPFS_API);
-      if (opfs.length > 0) {
-        const description = `${OPFS_API} called ${opfs.length} time(s)`;
-        test.info().annotations.push({ type: 'fact', description });
-        console.log(`[fact] ${test.info().project.name} › ${manifest.id}: ${description}`);
-      }
       const recorded = calls.filter(
         (call) =>
-          call.api !== OPFS_API &&
           !/cookie/i.test(call.api) &&
           // A Cache call is allowed only when every URL it names is a built file of the game.
           !(
@@ -236,9 +228,10 @@ for (const game of gamesFromEnv()) {
           ),
       );
       const listing = await listStorage(frame);
-      expect(recorded, 'calls that write Web Storage, IndexedDB, or a cache entry that is not a built file').toEqual(
-        [],
-      );
+      expect(
+        recorded,
+        'calls that write Web Storage, IndexedDB, the origin private file system, or a cache entry that is not built',
+      ).toEqual([]);
       expect(listing.problems, 'storage the kit could not list').toEqual([]);
       expect(listing.localStorage, 'localStorage keys').toEqual([]);
       expect(listing.sessionStorage, 'sessionStorage keys').toEqual([]);

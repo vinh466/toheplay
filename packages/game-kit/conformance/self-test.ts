@@ -58,6 +58,11 @@ const fixtures: Record<string, { breakIt: (dir: string) => void; fails: string[]
       ),
     fails: ['no storage outside save()'],
   },
+  // The origin private file system (contract §11, Q-025): the call alone fails, whatever the game does next.
+  opfs: {
+    breakIt: (dir) => addScript(dir, 'navigator.storage.getDirectory().catch(() => {});\n'),
+    fails: ['no storage outside save()'],
+  },
   // Writes the game cleans up before the run ends: only the call recorder sees them.
   'cookie-expired': {
     breakIt: (dir) =>

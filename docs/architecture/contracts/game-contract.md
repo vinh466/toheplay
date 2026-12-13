@@ -431,9 +431,11 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
 **A game must:**
 
 - wait for `init` before it starts;
-- persist its state only through `save()`: no `localStorage`, `sessionStorage` or IndexedDB, and nothing in Cache
-  Storage but its own files (see "may" below). The browser does not enforce this, since a game has storage on its own
-  origin (§6.1); the conformance kit checks it (ADR-0008, decision 7). Games are first-party
+- persist its state only through `save()`: no `localStorage`, `sessionStorage`, IndexedDB or origin private file
+  system (`navigator.storage.getDirectory()`,
+  [Q-025](../../questions.md#q-025-is-the-origin-private-file-system-storage-a-game-may-use)), and nothing in Cache
+  Storage but its own files (see "may" below). The browser does not enforce this, since a game has storage on its
+  own origin (§6.1); the conformance kit checks it (ADR-0008, decision 7). Games are first-party
   ([Q-010](../../questions.md#q-010-will-third-parties-build-games)), so the rule also rests on review;
 - take all its randomness from the `seed`;
 - stop on `pause`, and go on only on `resume`;

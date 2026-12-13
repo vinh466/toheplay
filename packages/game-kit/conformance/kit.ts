@@ -98,9 +98,6 @@ export interface StorageCall {
   urls?: string[];
 }
 
-/** The API under which the recorder notes access to the origin private file system; the checks report it, never fail on it. */
-export const OPFS_API = 'navigator.storage.getDirectory';
-
 /**
  * Runs in every document of the page before its own scripts (Playwright's init script, which no CSP blocks): records
  * CSP violations, uncaught errors, the messages the document receives, and every call that writes a cookie or storage:
@@ -164,7 +161,7 @@ export function instrument(): void {
   wrap(scope.Cache?.prototype, 'put', 'Cache.put', (args) => one(args).join(' '), one);
   wrap(scope.Cache?.prototype, 'add', 'Cache.add', (args) => one(args).join(' '), one);
   wrap(scope.Cache?.prototype, 'addAll', 'Cache.addAll', (args) => all(args).join(' '), all);
-  // The origin private file system: recorded as a fact (OPFS_API), not checked.
+  // The origin private file system: any use fails the storage check (contract §11, Q-025).
   wrap(scope.StorageManager?.prototype, 'getDirectory', 'navigator.storage.getDirectory', () => '');
   addEventListener('securitypolicyviolation', (event) => {
     record.violations.push({ directive: event.violatedDirective, blocked: event.blockedURI, sample: event.sample });

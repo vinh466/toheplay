@@ -380,7 +380,8 @@ lists those still open.
 
 ### Q-025: Is the origin private file system storage a game may use?
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Option 1, forbidden. The owner, in chat: "Q-025 cấm OPFS" (Q-025: forbid
+  OPFS). The contract (§11) names it, and the kit fails a game that calls it.
 - **Raised:** 2026-12-13, by the `reviewer` of K5a.
 - The Game Contract (§11) lets a game keep data only through `save()`, and the kit fails a game that writes cookies,
   `localStorage`, IndexedDB or cache entries outside its own files. The origin private file system

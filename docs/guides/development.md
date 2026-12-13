@@ -324,10 +324,9 @@ manifest; every game message passes `exactGameMessageSchema`; a save round-trips
 port; `pause` and `resume` reach the game, and a paused game does not save; no request leaves `/<version>/` on the
 game's origin; no cookie; no storage outside `save()`; no CSP violation and no uncaught error. The cookie and storage
 checks record every write call in the game's frame and list its cookies and storage after the run, so they see only
-what a game does during the run (contract §11). Access to the origin private file system
-(`navigator.storage.getDirectory()`) is recorded and printed as a `[fact]` line, but fails no check: the contract does
-not name it yet. The browser checks: the pinned Mulberry32 vectors of
-`packages/rules`, and probes, under the game's own origin, of CORS, the `#hub=` fragment, self-navigation and a
+what a game does during the run (contract §11). Any call to the origin private file system
+(`navigator.storage.getDirectory()`) fails the storage check (Q-025). The browser checks: the pinned Mulberry32
+vectors of `packages/rules`, and probes, under the game's own origin, of CORS, the `#hub=` fragment, self-navigation and a
 transferred `MessagePort`, the hub's document out of reach, a same-origin `fetch` and a worker from the game's folder.
 A probe prints its findings as `[fact]` lines.
 

@@ -374,3 +374,7 @@ Append-only. Newest last.
 - New question for the owner: [Q-025](../../questions.md#q-025-is-the-origin-private-file-system-storage-a-game-may-use)
   (the origin private file system). Until it is answered, the kit reports it as a fact.
 - `/play/hello` ships about 142 KB of JavaScript, gzip (React, React Router, Dexie, `zod/mini`). Measured only.
+- **Q-025 resolved** the same day. The owner, in chat: "ok merge cả 3 đi, Q-025 cấm OPFS" (ok, merge all 3;
+  Q-025: forbid OPFS). Contract §11 names the origin private file system; the kit fails any call to
+  `navigator.storage.getDirectory()`, and a self-test fixture (`opfs`) proves it. The master made the change in
+  PR #21 before the merge.
