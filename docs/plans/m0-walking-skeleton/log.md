@@ -104,6 +104,14 @@ Append-only. Newest last.
   the critical path first: K8 (next), K11, then K6 and K10 while the K5 packet is read, then K5, then K9.
 - **2026-12-07.** Same message: the owner accepted packet K6 (S1–S5) as written (PR #7). It waits its turn in the
   lockfile queue, after K8 and K11.
+- **2026-12-07.** Offline game files, before K5 (P1 §5.5 verdict). A `scout` at effort low found that the Service
+  Workers spec gives a sandboxed frame without `allow-same-origin` no service worker; a `builder` at effort high ran a
+  browser spike (Chromium 159, WebKit 27.2, Playwright 1.65.2, outside the repo) and wrote
+  [the note](../../research/2026-12-07-offline-game-files.md). Only the hub inlining the game and a per-game origin
+  with its own service worker play offline with a guarantee; the choice is
+  [Q-024](../../questions.md#q-024-how-does-a-game-opened-once-play-offline), and K5's packet waits for it. By-product
+  for K10 C3: WebKit refuses `fetch('./game.json')` under `connect-src 'self'` in an opaque-origin document, so the
+  packet's fallback (the games origin instead of `'self'`) applies.
 - **2026-12-07.** K8 built by `builder` at effort high in 1 round. The builder ran the full round: `pnpm verify` with
   the integration tests, `db:migrate` twice (the second applies nothing), and through Caddy create `201`, replay
   `200`, no `Origin` `403`, list `200`, list without a cookie `200 {profiles: []}`; the cookie is
