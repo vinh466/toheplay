@@ -14,8 +14,8 @@ import { OUTBOX_CLEANUP_QUEUE, Outbox } from './platform/outbox.ts';
 export interface AppSettings {
   // TOHE_PLAYERS_ORIGIN: the exact Origin of the players' host (identity §5.3).
   readonly playersOrigin: string;
-  // TOHE_TRUSTED_PROXY_HOPS: N of identity §6 for the players' host.
-  readonly trustedProxyHops: number;
+  // TOHE_IDENTITY_CODE_KEY, decoded: the key of the invite and link codes' MACs (identity §3). Never logged.
+  readonly identityCodeKey: Buffer;
   // TOHE_KNOWN_GAMES: the games the saves module accepts pushes for (packet K11, V4).
   readonly knownGames: readonly KnownGame[];
 }
@@ -59,7 +59,7 @@ export function buildApp({ db, logger, settings, clock = systemClock, outbox, jo
     clock,
     outbox: events,
     jobs,
-    trustedProxyHops: settings.trustedProxyHops,
+    codeKey: settings.identityCodeKey,
   });
   http.route('/', identity.routes);
 

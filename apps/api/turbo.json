@@ -14,7 +14,7 @@
         "TOHE_API_PORT",
         "LOG_LEVEL",
         "TOHE_PLAYERS_ORIGIN",
-        "TOHE_TRUSTED_PROXY_HOPS",
+        "TOHE_IDENTITY_CODE_KEY",
         "TOHE_KNOWN_GAMES"
       ]
     }

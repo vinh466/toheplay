@@ -161,8 +161,9 @@ function forbidden(c: Context) {
   return c.json({ error: 'forbidden' }, 403);
 }
 
-// Cookies of identity §5.2: always `__Host-` (so Secure, Path=/, no Domain), HttpOnly, SameSite=Lax. There is no
-// other way to set a cookie in the API and no dev-only relaxation. `name` is given without its prefix.
+// Cookies of identity §5.2: always `__Host-` (so Secure, Path=/, no Domain), HttpOnly, SameSite=Lax. These three
+// functions are the only way the API reads, sets or clears a cookie (test/cookies.int.test.ts fails if any other file
+// imports hono/cookie), and there is no dev-only relaxation. `name` is given without its prefix.
 export function setHostCookie(c: Context, name: string, value: string, maxAgeSeconds: number): void {
   setCookie(c, name, value, {
     prefix: 'host',
@@ -174,6 +175,13 @@ export function setHostCookie(c: Context, name: string, value: string, maxAgeSec
   });
 }
 
+// Tells the browser to drop the cookie: an empty value with Max-Age=0, under the same attributes.
+export function clearHostCookie(c: Context, name: string): void {
+  setHostCookie(c, name, '', 0);
+}
+
+// The value of the `__Host-` cookie `name`. A cookie of the same name without the prefix, which another host under the
+// same domain could have set, is ignored (identity §5.2; ADR-0008 §6, condition 2).
 export function readHostCookie(c: Context, name: string): string | undefined {
   return getCookie(c, name, 'host');
 }

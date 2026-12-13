@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env src/main.ts",
     "migrate": "node --env-file-if-exists=../../.env src/migrate.ts",
+    "identity": "node --env-file-if-exists=../../.env src/identity-cli.ts",
     "openapi": "node scripts/openapi.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",

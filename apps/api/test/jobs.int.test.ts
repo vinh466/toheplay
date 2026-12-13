@@ -71,17 +71,17 @@ describe('jobs', () => {
     await jobs.stop();
   });
 
-  it('runs a job registered by a module: identity.retention deletes a stale device profile', async () => {
+  it('runs a job registered by a module: identity.retention deletes a stale profile and its device', async () => {
     await runMigrations(db, [identityMigrations], silentLogger);
     const deviceId = randomUUID();
     const profileId = randomUUID();
     const stale = new Date(Date.now() - 100 * 86_400_000);
     await sql`
-      insert into identity.devices (id, credential_hash, created_at, last_seen_at)
-      values (${deviceId}, ${randomBytes(32)}, ${stale}, ${stale})`.execute(db);
+      insert into identity.profiles (id, username, avatar, created_at, last_used_at)
+      values (${profileId}, 'old_player', 'avatar-1', ${stale}, ${stale})`.execute(db);
     await sql`
-      insert into identity.profiles (id, device_id, name, avatar, created_at, last_used_at)
-      values (${profileId}, ${deviceId}, 'Old', 'avatar-1', ${stale}, ${stale})`.execute(db);
+      insert into identity.devices (id, credential_hash, profile_id, created_at, last_seen_at)
+      values (${deviceId}, ${randomBytes(32)}, ${profileId}, ${stale}, ${stale})`.execute(db);
 
     const jobs = new Jobs(url, scheduledQueues, silentLogger);
     buildApp({ db, logger: silentLogger, settings: testSettings, jobs });

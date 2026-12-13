@@ -26,7 +26,8 @@ export function expectedOpenApiDocument(): unknown {
     logger: pino({ level: 'silent' }),
     settings: {
       playersOrigin: 'https://toheplay.localhost:8443',
-      trustedProxyHops: 1,
+      // Describing the routes signs nothing: any 32 bytes do.
+      identityCodeKey: Buffer.alloc(32),
       knownGames: [{ id: 'hello', saveBytes: DEFAULT_SAVE_BYTES }],
     },
   });
