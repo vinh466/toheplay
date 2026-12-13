@@ -283,12 +283,22 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-022: Which PostgreSQL major does prod run?
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Option 1: prod's PostgreSQL 18.7, found by fact (below); dev and tests run
+  the same version. The owner, in chat: "D2 yes".
 - **Raised:** 2026-12-07, master, packet K2 (local dev stack).
 - Prod's PostgreSQL belongs to the infra team (ADR-0005), so the major version is theirs. Dev (Compose) and tests
   (Testcontainers) should run the same major, so features and migrations behave the same.
 - Options: (1) the infra team's current major; (2) the newest stable major, pinned in `deploy/compose/compose.yaml`.
-- The default until answered: (2), and Testcontainers uses the same image tag.
+- The default until answered: (1), prod's PostgreSQL 18.7, pinned in `deploy/compose/compose.yaml` as
+  `postgres:18.7-trixie`; Testcontainers uses the same image tag.
+- **Answer found** (master, 2026-12-13, by fact): checked in the infra repository `vinetic-spaces/infra` at commit
+  `1175f31`. Prod runs PostgreSQL 18.7 on a shared CloudNativePG cluster, image
+  `ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie` (`system/data/postgres/base/cluster.yaml:21`). Tò He has its
+  own database and role `tohe`, with `connectionLimit: 10`, and no extensions
+  (`system/data/postgres/overlays/production/tohe-database.yaml:1-19`). Dev and tests now run `postgres:18.7-trixie`
+  ([development guide](guides/development.md#postgresql-version)); the connection budget is in the
+  [architecture overview](architecture/overview.md#data-and-migrations). The infra repository's ADR says a move to
+  PostgreSQL 19 waits for 19.2 and for the operator's support.
 
 ### Q-023: How the hub binds a game session to one document
 
@@ -320,3 +330,37 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
     the development host lacks WebKit's system libraries): the same as Chromium. The first document's message reached
     the hub on the port; after the frame navigated itself, the new document (origin `"null"`, passing the
     `event.source` check) sent nothing on the port and received nothing from it; the hub's end got no `close` event.
+
+### Q-024: How does a game opened once play offline?
+
+- **Status:** open
+- **Raised:** 2026-12-07, master, from the P1 verdict on v1 PRD §5.5 (a game opened once plays offline at MVP) and the
+  spike in [the offline game files note](research/2026-12-07-offline-game-files.md).
+- Facts, measured in Chromium 159 and WebKit 27.2 with `games/hello` (the note, §3–§4): a game in
+  `sandbox="allow-scripts"` has an opaque origin, and no service worker serves it, neither the hub's nor one on the
+  games host. The HTTP cache (`immutable`) served it offline, with no guarantee. Two approaches played it offline in
+  both engines: the hub storing and inlining the game in `srcdoc`, and a per-game origin with `allow-same-origin` and
+  the game's own service worker.
+- Options (costs and risks in the note, §5–§6):
+  1. **HTTP cache only.** No change; no guarantee, so "offline" is best effort.
+  2. **The hub stores and inlines the game** (A3). Keeps the opaque-origin sandbox. Every game build must be one
+     module graph with its assets inlined and must not fetch its own files; the CSP moves into a meta tag, which
+     cannot carry `sandbox` or `frame-ancestors` and needs `script-src data:`; online and offline paths differ unless
+     the hub always inlines.
+  3. **A per-game origin** with `allow-same-origin` and the game's own service worker (B), on **a registrable domain
+     of its own** (`<id>.<games domain>`), so a game cannot toss cookies to the players' host. Games keep the normal
+     web platform (WebAssembly, audio, fetching their own files) and a header CSP. The browser no longer enforces
+     "persist only through `save()`"; the conformance kit checks it instead. Needs an ADR (ADR-0002 shape, Game
+     Contract G4, §6, §11), a second domain with wildcard DNS and TLS from the infra team, and a service worker the
+     SDK or kit provides.
+  4. **Offline game files after MVP.** Option 1 as a free bonus, not promised; decide 2 or 3 with more data. Reverses
+     the §5.5 verdict.
+- **Proposals:**
+  - The spike's `builder`: option 2, after measuring on a real iPhone and a bigger game; option 3 as the fallback.
+  - The master: option 3 `[A]`. Option 2 puts a build rule on every future game, which works against "technology
+    freedom for each game" (vision) and against engines that ship WebAssembly; option 3 is the platform's normal
+    model, with one code path. Its cost is mostly delivery (a domain, a wildcard certificate), paid once. The lost
+    browser guarantee concerns where a game keeps its own state, not the hub's data: the game stays cross-origin to
+    the hub and sandboxed from navigation and pop-ups. Games are first-party (Q-010).
+- **Until answered:** K5's packet waits for it, because the hub's frame and the games host depend on it. M0 needs no
+  offline game files (its done-when loads the game online, then saves offline), so nothing built so far changes.
