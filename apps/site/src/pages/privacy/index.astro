@@ -1,0 +1,61 @@
+---
+// `/privacy/`: what Tò He stores about a player, and for how long (packet K6b, C5). Every line states a fact of
+// docs/architecture/identity.md (§2–§4) or docs/architecture/contracts/save-sync.md; it claims nothing about the
+// edge's logs. [A] Draft copy; the owner approves it in the pull request.
+import Page from '../../layouts/Page.astro';
+---
+
+<Page title="Tò He lưu gì về bạn" description="Tò He lưu gì về người chơi, lưu bao lâu, và cách xoá hồ sơ.">
+  <main>
+    <p><a href="/">Tò He</a></p>
+    <h1>Tò He lưu gì về bạn</h1>
+
+    <h2>Những gì được lưu</h2>
+    <ul>
+      <li>
+        <strong>Hồ sơ của bạn:</strong> tên người dùng bạn chọn, hình đại diện, ngày tạo hồ sơ và ngày bạn chơi gần
+        nhất. Những người được mời khác có thể thấy tên người dùng của bạn.
+      </li>
+      <li>
+        <strong>Cookie thiết bị:</strong> một mã ngẫu nhiên giúp Tò He nhận ra máy của bạn. Máy chủ chỉ giữ bản băm
+        của mã này, cùng ngày máy được thêm vào và ngày máy được dùng gần nhất.
+      </li>
+      <li>
+        <strong>Bản lưu trò chơi:</strong> tiến độ chơi của bạn, lưu trên máy của bạn và trên máy chủ.
+      </li>
+      <li>
+        <strong>Mã mời và mã liên kết:</strong> máy chủ chỉ giữ bản băm của mã. Mã mời có thể kèm một ghi chú ngắn
+        mà chỉ chủ Tò He thấy.
+      </li>
+    </ul>
+
+    <h2>Lưu bao lâu</h2>
+    <ul>
+      <li>Hồ sơ không được dùng trong 90 ngày sẽ bị xoá, cùng bản lưu trên máy chủ.</li>
+      <li>Một máy không được dùng trong 90 ngày sẽ bị gỡ khỏi hồ sơ, và cookie của máy hết hạn.</li>
+      <li>
+        Mã mời hết hạn sau 7 ngày và bị xoá 30 ngày sau khi được dùng, hết hạn hoặc bị huỷ. Mã liên kết hết hạn sau
+        10 phút (7 ngày nếu chủ Tò He tạo để bạn lấy lại hồ sơ) và bị xoá 1 giờ sau đó.
+      </li>
+      <li>
+        Khi hồ sơ bị xoá, tên người dùng được giải phóng. Tò He chỉ giữ lại mã số ngẫu nhiên của hồ sơ, để mã đó
+        không bao giờ được dùng lại.
+      </li>
+    </ul>
+
+    <h2>Những gì không được lưu</h2>
+    <p>
+      Ứng dụng Tò He không lưu địa chỉ IP, thông tin trình duyệt, email hay mật khẩu. Không quảng cáo, không theo
+      dõi.
+    </p>
+
+    <h2>Xoá hồ sơ</h2>
+    <p>
+      Vào trang hồ sơ trong ứng dụng, chọn “Xoá hồ sơ” và gõ lại tên người dùng. Hồ sơ bị xoá ngay, bản lưu trên máy
+      chủ bị xoá theo.
+    </p>
+
+    <h2>Hỏi ai</h2>
+    <p>Hỏi chủ Tò He, người đã gửi mã mời cho bạn.</p>
+  </main>
+</Page>

@@ -348,3 +348,15 @@ Append-only. Newest last.
     K6b leaves the dev stack to K5a; ADR-0009 also supersedes ADR-0004 in part.
   - **Workers:** `scout` at effort low, 1 round (data inventory); `builder` at effort high ×2, 1 round each plus 1
     round of review fixes for the identity builder; `reviewer` at effort high, 1 round.
+
+## 2026-12-13: K6b, the closed site
+
+- A `builder` at effort medium, 1 round, built [K6b](packets/k6b-closed-site.md) in its own worktree; the master
+  reviewed the patch, re-ran `pnpm verify` (21 tasks) and the site build (`check-pages: 2 pages pass; robots.txt
+  disallows everything`; 0 bytes of JavaScript on `/` and `/privacy/`), and rewrote the guide's "Site" section.
+- **The privacy notice is true only after K8b.** It says the app stores no IP address; on `main` the API still keeps
+  the client IP as a limiter key for about an hour until K8b removes it. Nothing is delivered before K9, and K9
+  depends on K5b, which depends on K8b, so the order holds. The notice also names the delete button of K5b B13.
+- `@toheplay/contract` is now an unused dependency of `apps/site`, left in place so K6b changes no lockfile (C8); a
+  later change with a lockfile turn removes it.
+- Not run: the dev-stack check of `/` and `/games/hello/`, which waits until K5a, which changes the stack, merges.
