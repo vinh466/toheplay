@@ -104,3 +104,48 @@ Append-only. Newest last.
   the critical path first: K8 (next), K11, then K6 and K10 while the K5 packet is read, then K5, then K9.
 - **2026-12-07.** Same message: the owner accepted packet K6 (S1–S5) as written (PR #7). It waits its turn in the
   lockfile queue, after K8 and K11.
+- **2026-12-07.** K8 built by `builder` at effort high in 1 round. The builder ran the full round: `pnpm verify` with
+  the integration tests, `db:migrate` twice (the second applies nothing), and through Caddy create `201`, replay
+  `200`, no `Origin` `403`, list `200`, list without a cookie `200 {profiles: []}`; the cookie is
+  `__Host-tohe_dev; Max-Age=7776000; Path=/; HttpOnly; Secure; SameSite=Lax`; then `stack:reset`. The master re-ran
+  `pnpm install --frozen-lockfile` and `pnpm verify` (15 tasks, 190 tests, api 77). Every M0 test of identity §10 maps
+  to a named test. Versions (npm, 2026-12-07): pg-boss 12.41.0, rate-limiter-flexible 11.7.1. Decisions the master
+  took inside the packet:
+  - `@opentelemetry/api` 1.10.0 enters the lockfile as a **required peer of pg-boss** (its telemetry module imports
+    it at load). It is transitive, not a direct dependency, so it is not a stop; it is a no-op without an SDK.
+  - `TOHE_PLAYERS_ORIGIN` and `TOHE_TRUSTED_PROXY_HOPS` default to the dev values, so `migrate` runs without them; a
+    wrong origin fails closed. K9's chart sets both explicitly.
+  - The outbox stores one row per event and subscriber, so an event with no subscriber writes nothing. Accepted for
+    M0: a later consumer (for example `audit`) receives events from when it subscribes.
+  - Accepted deviations: tests live in `apps/api/test/` (K3's layout); schedules are stored by `migrate` with the
+    queues; an application clock drives retention, the 24 h touch and the back-off; a new device row and its cookie
+    commit before the profile transaction (§4.1 steps 3–4), so a `409` may carry `Set-Cookie`; lone surrogates in a
+    name answer `400 invalid_name`; delete answers `204`.
+  ADR-0004 guardrail 3: a `reviewer` at effort high reads the diff, then the owner.
+- **2026-12-07.** K8 review and round 2. A `reviewer` at effort high read the round-1 diff against identity, the
+  packet and ADR-0004: no critical or high finding. The `builder` (effort high, round 2) applied the medium and low
+  findings; the master re-ran `pnpm install --frozen-lockfile` and `pnpm verify` (15 tasks, 198 tests, api 85, the
+  integration tests included). Changes, and what they supersede in the round-1 entry above:
+  - `createHttpApp` puts `Cache-Control: no-store` on every API answer and runs the CSRF and origin checks of
+    identity §5.3 on every state-changing request, whatever router serves it, before the 16 KiB body limit. A later
+    module cannot forget them.
+  - The API now **refuses to start** without `TOHE_PLAYERS_ORIGIN` and `TOHE_TRUSTED_PROXY_HOPS` (no dev defaults);
+    `migrate` still runs without them. `.env.example` carries the dev values.
+  - `@opentelemetry/api` 1.10.0 is **declared** in `apps/api` and pinned in the catalog, instead of riding in as
+    pg-boss's peer: the API loads it, so it is named where it is loaded. Same version, no new code in the lockfile.
+  - Device-profile churn: `profile_churn:<device id>`, 30 per 24 h `[A]`, one point per create that adds a row or
+    delete that removes one (identity §6). It caps create-delete loops that would refill the 3-profile limit.
+  - Outbox: a handler that does not settle within 20 s `[A]` counts as a failed attempt; stopping waits at most
+    5 s. Jobs stop within 7 s `[A]`, and the API stops both in parallel. `emit` takes the module's transaction type.
+  - Authentication treats a device deleted under a live cookie as no device; IPv4-mapped IPv6 addresses written
+    in hex are normalised before rate-limit keys are built; the OpenAPI document lists `400`, `429` and `503` and
+    the UUID pattern on delete; identity §3.11 and §5.3 gained notes on events per subscriber and bookkeeping
+    touches.
+  Ordering: an event with no subscriber still writes nothing (round 1). The first delivery is K9, after K5 and so
+  after K11, so `saves` subscribes to `identity.profile_deleted` before any profile exists outside dev.
+  ADR-0004 guardrail 3: the owner reads the pull request and merges it.
+- **2026-12-07.** Input to K5's packet, from the K8 review: a create without a device cookie makes the device row
+  and its cookie (identity §4.1 step 3) before the profile transaction (step 4), so two such creates sent at once
+  make two devices, and the browser keeps one cookie; the other profile sits on a device nobody holds until
+  retention removes it. The hub sends its **first** state-changing request alone and waits for the cookie before
+  any other.

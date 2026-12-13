@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { createDb, type Database } from '../src/platform/db.ts';
 import { startPostgres } from './support/postgres.ts';
+import { testSettings } from './support/settings.ts';
 import { silentLogger } from './support/silent-logger.ts';
 
 let container: StartedPostgreSqlContainer | undefined;
@@ -20,7 +21,7 @@ afterAll(async () => {
 
 describe('GET /api/health/ready against PostgreSQL', () => {
   it('answers 200 while the database answers, then 503 once it is gone', async () => {
-    const app = buildApp({ db, logger: silentLogger });
+    const app = buildApp({ db, logger: silentLogger, settings: testSettings }).http;
 
     const up = await app.request('/api/health/ready');
     expect(up.status).toBe(200);

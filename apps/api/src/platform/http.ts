@@ -3,6 +3,9 @@
 // `new HTTPException(status, { message: '<code>' })`; a message that is not a snake_case code is replaced by the
 // status's generic code, so no free text reaches a client.
 import { OpenAPIHono } from '@hono/zod-openapi';
+import type { Context, MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { getCookie, setCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { Logger } from './logger.ts';
@@ -36,9 +39,56 @@ export function createRouter(): OpenAPIHono {
   });
 }
 
+// The request-body limit, applied to every request before anything reads its body `[A]`. A larger body answers
+// 413 {"error":"too_large"} without being parsed.
+export const DEFAULT_BODY_LIMIT_BYTES = 16 * 1024;
+
+// A route that needs larger bodies (K11's saves) raises the limit for the paths under a prefix. The global limit is
+// the only one: a route-level bodyLimit could only lower it, because the global one has already capped the stream.
+export interface BodyLimitOverride {
+  // The full path prefix, `/api/...`. The longest matching prefix wins.
+  readonly pathPrefix: string;
+  readonly maxBytes: number;
+}
+
+export interface HttpAppOptions {
+  // The exact Origin every state-changing request must carry (TOHE_PLAYERS_ORIGIN; identity §5.3).
+  readonly allowedOrigin: string;
+  readonly bodyLimitOverrides?: readonly BodyLimitOverride[];
+}
+
+export function bodyLimitFor(path: string, overrides: readonly BodyLimitOverride[]): number {
+  let best: BodyLimitOverride | undefined;
+  for (const override of overrides) {
+    if (!path.startsWith(override.pathPrefix)) continue;
+    if (best === undefined || override.pathPrefix.length > best.pathPrefix.length) best = override;
+  }
+  return best?.maxBytes ?? DEFAULT_BODY_LIMIT_BYTES;
+}
+
 // The app: routers are mounted on it, under /api. Fetch through this object, which carries the error handlers.
-export function createHttpApp(logger: Logger): HttpApp {
+// Every request under /api, whatever router serves it, passes in this order: `Cache-Control: no-store` on its answer
+// (API answers are per device and never cached), the CSRF and origin checks of identity §5.3 (state-changing methods
+// only), then the request-body limit.
+export function createHttpApp(logger: Logger, options: HttpAppOptions): HttpApp {
   const app = createRouter().basePath('/api');
+  const overrides = options.bodyLimitOverrides ?? [];
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('Cache-Control', 'no-store');
+  });
+  app.use('*', requireSameOrigin(options.allowedOrigin));
+  const tooLarge = (c: Context) => c.json({ error: 'too_large' }, 413);
+  const limits = new Map<number, MiddlewareHandler>();
+  app.use('*', (c, next) => {
+    const maxSize = bodyLimitFor(c.req.path, overrides);
+    let limit = limits.get(maxSize);
+    if (limit === undefined) {
+      limit = bodyLimit({ maxSize, onError: tooLarge });
+      limits.set(maxSize, limit);
+    }
+    return limit(c, next);
+  });
 
   app.notFound((c) => c.json({ error: 'not_found' }, 404));
 
@@ -52,4 +102,43 @@ export function createHttpApp(logger: Logger): HttpApp {
   });
 
   return app;
+}
+
+// The CSRF and origin checks of identity §5.3, applied by createHttpApp to every request. GET, HEAD and OPTIONS
+// pass (a GET never changes state, and no route answers a CORS preflight); any other method must carry
+// `Content-Type: application/json`, an `Origin` equal to `allowedOrigin` (configured, never derived from Host), and,
+// when present, `Sec-Fetch-Site: same-origin`. Otherwise 403 {"error":"forbidden"}.
+export function requireSameOrigin(allowedOrigin: string): MiddlewareHandler {
+  return async (c, next) => {
+    const method = c.req.method;
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return next();
+    const contentType = c.req.header('content-type') ?? '';
+    const mediaType = contentType.split(';', 1)[0]?.trim().toLowerCase();
+    const origin = c.req.header('origin');
+    const fetchSite = c.req.header('sec-fetch-site');
+    if (mediaType !== 'application/json' || origin !== allowedOrigin) return forbidden(c);
+    if (fetchSite !== undefined && fetchSite !== 'same-origin') return forbidden(c);
+    return next();
+  };
+}
+
+function forbidden(c: Context) {
+  return c.json({ error: 'forbidden' }, 403);
+}
+
+// Cookies of identity §5.2: always `__Host-` (so Secure, Path=/, no Domain), HttpOnly, SameSite=Lax. There is no
+// other way to set a cookie in the API and no dev-only relaxation. `name` is given without its prefix.
+export function setHostCookie(c: Context, name: string, value: string, maxAgeSeconds: number): void {
+  setCookie(c, name, value, {
+    prefix: 'host',
+    path: '/',
+    secure: true,
+    httpOnly: true,
+    sameSite: 'Lax',
+    maxAge: maxAgeSeconds,
+  });
+}
+
+export function readHostCookie(c: Context, name: string): string | undefined {
+  return getCookie(c, name, 'host');
 }

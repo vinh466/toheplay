@@ -1,0 +1,79 @@
+// Identity's rate limits (identity spec §6), on rate-limiter-flexible's Postgres store in identity.rate_limits, on
+// the API's pool. M0 has two:
+// - device creation, key `ip_device:<ip>`, 30 per 3600 s `[A]` (Q-021);
+// - profile churn, key `profile_churn:<device id>`, 30 per 86400 s `[new] [A]`: one point per profile a device creates
+//   or deletes (not on replays), so a device cannot cycle profile ids without bound.
+//
+// The table is created by identity's migration, so the limiters run with `tableCreated: true` and create nothing on
+// start. When the store cannot be reached, the caller answers 503 (fail closed).
+import { CompiledQuery } from 'kysely';
+import { RateLimiterPostgres, RateLimiterRes } from 'rate-limiter-flexible';
+import type { Database } from '../../platform/db.ts';
+import { IDENTITY_SCHEMA } from './db.ts';
+
+export const DEVICE_CREATION_POINTS = 30;
+export const DEVICE_CREATION_WINDOW_SECONDS = 3_600;
+export const PROFILE_CHURN_POINTS = 30;
+export const PROFILE_CHURN_WINDOW_SECONDS = 86_400;
+const LIMITER_TABLE = 'rate_limits';
+
+export type LimitOutcome =
+  | { readonly kind: 'allowed' }
+  | { readonly kind: 'limited'; readonly retryAfterSeconds: number }
+  | { readonly kind: 'unavailable'; readonly error: unknown };
+
+export interface Limiter {
+  // Takes one point for `key` (without the limiter's prefix).
+  consume(key: string): Promise<LimitOutcome>;
+}
+
+export interface IdentityLimiters {
+  // Keyed by ipKey() of platform/client-ip.ts.
+  readonly deviceCreation: Limiter;
+  // Keyed by the device id.
+  readonly profileChurn: Limiter;
+}
+
+// The library calls `client.query({ text, values, name? })` and reads `rows` (and `rowCount` on delete). This adapter
+// runs those statements through the platform's Kysely, so the limiters share the API's one pool.
+function storeClient(db: Database) {
+  return {
+    async query(query: { text: string; values?: readonly unknown[] }) {
+      const result = await db.executeQuery(CompiledQuery.raw(query.text, [...(query.values ?? [])]));
+      return { rows: result.rows, rowCount: Number(result.numAffectedRows ?? BigInt(result.rows.length)) };
+    },
+  };
+}
+
+function createLimiter(db: Database, keyPrefix: string, points: number, durationSeconds: number): Limiter {
+  const limiter = new RateLimiterPostgres({
+    storeClient: storeClient(db),
+    storeType: 'pool',
+    schemaName: IDENTITY_SCHEMA,
+    tableName: LIMITER_TABLE,
+    tableCreated: true,
+    keyPrefix,
+    points,
+    duration: durationSeconds,
+  });
+  return {
+    async consume(key) {
+      try {
+        await limiter.consume(key, 1);
+        return { kind: 'allowed' };
+      } catch (rejection) {
+        if (rejection instanceof RateLimiterRes) {
+          return { kind: 'limited', retryAfterSeconds: Math.max(1, Math.ceil(rejection.msBeforeNext / 1_000)) };
+        }
+        return { kind: 'unavailable', error: rejection };
+      }
+    },
+  };
+}
+
+export function createIdentityLimiters(db: Database): IdentityLimiters {
+  return {
+    deviceCreation: createLimiter(db, 'ip_device', DEVICE_CREATION_POINTS, DEVICE_CREATION_WINDOW_SECONDS),
+    profileChurn: createLimiter(db, 'profile_churn', PROFILE_CHURN_POINTS, PROFILE_CHURN_WINDOW_SECONDS),
+  };
+}
