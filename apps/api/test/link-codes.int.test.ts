@@ -1,11 +1,13 @@
 // Identity spec §10: T-16 and T-17, link codes (§4.3) and switching the profile of a device (§4.4), against a
 // throwaway PostgreSQL.
+import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { LINK_CODE_LIFETIME_MS } from '../src/modules/identity/link-codes.ts';
 import {
   count,
   createLinkCode,
   DAY_MS,
+  deleteMe,
   devicesOf,
   getMe,
   type Harness,
@@ -126,4 +128,67 @@ describe('link-codes.int', () => {
     expect((await getMe(h.app, renewed.setDevice)).status).toBe(200);
     expect(await count(h.db, 'devices')).toBe(devices);
   });
+
+  it('a signout racing a device issuing a link code leaves no live link code of the profile', async () => {
+    for (let round = 0; round < 20; round += 1) {
+      const player = await newPlayer(h);
+      const [signedOut, issued] = await Promise.all([
+        h.owner.signout(player.username),
+        createLinkCode(h.app, player.cookie),
+      ]);
+      expect(signedOut?.devices, `round ${round}`).toBe(1);
+      expect([201, 404], `round ${round}`).toContain(issued.status);
+      expect(await liveLinkCodes(player.profileId), `round ${round}`).toBe(0);
+      if (issued.status === 201) {
+        expect(await redeemLinkCode(h.app, (issued.body as { code: string }).code)).toMatchObject(INVALID);
+      }
+      await h.owner.resetLimits();
+    }
+  });
+
+  it('two devices of one profile issuing a link code at once leave exactly one live device code', async () => {
+    for (let round = 0; round < 10; round += 1) {
+      const player = await newPlayer(h);
+      const second = (await redeemLinkCode(h.app, (await linkCode(player.cookie)).code)).setDevice;
+      const issued = await Promise.all([createLinkCode(h.app, player.cookie), createLinkCode(h.app, second)]);
+      expect(
+        issued.map((r) => r.status),
+        `round ${round}`,
+      ).toEqual([201, 201]);
+      expect(await liveLinkCodes(player.profileId), `round ${round}`).toBe(1);
+      const redeemed = await Promise.all(issued.map((r) => redeemLinkCode(h.app, (r.body as { code: string }).code)));
+      expect(redeemed.map((r) => r.status).sort(), `round ${round}`).toEqual([200, 400]);
+      await h.owner.resetLimits();
+    }
+  });
+
+  it("a delete or a signout racing a redemption of the profile's link code never deadlocks and leaves no device on the profile", async () => {
+    const other = await newPlayer(h);
+    for (let round = 0; round < 20; round += 1) {
+      const player = await newPlayer(h);
+      const code = (await linkCode(player.cookie)).code;
+      // From no device, or from a device holding another profile, so the redemption also switches a device.
+      const switcher = round % 4 < 2 ? undefined : (await newPlayer(h)).cookie;
+      const signout = round % 2 === 1;
+      const [ended, redeemed] = await Promise.all([
+        signout
+          ? h.owner.signout(player.username).then(() => 204)
+          : deleteMe(h.app, player.username, player.cookie).then((r) => r.status),
+        redeemLinkCode(h.app, code, switcher),
+      ]);
+      expect(ended, `round ${round}`).toBe(204);
+      expect([200, 400], `round ${round}`).toContain(redeemed.status);
+      expect(await devicesOf(h.db, player.profileId), `round ${round}`).toEqual([]);
+      expect(await liveLinkCodes(player.profileId), `round ${round}`).toBe(0);
+      await h.owner.resetLimits();
+    }
+    expect((await getMe(h.app, other.cookie)).status).toBe(200);
+  });
 });
+
+async function liveLinkCodes(profileId: string): Promise<number> {
+  const { rows } = await sql<{ n: string }>`
+    select count(*) as n from identity.link_codes
+    where profile_id = ${profileId} and consumed_at is null and expires_at > ${h.now()}`.execute(h.db);
+  return Number(rows[0]?.n);
+}

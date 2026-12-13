@@ -114,6 +114,28 @@ describe('identity.int', () => {
       await redeem(h.app, { code: next.code }, { secFetchSite: 'none' }),
       await call(h.app, 'POST', LINK_CODES_PATH, {}, { cookie: created.setDevice, origin: 'https://evil.example' }),
       await call(h.app, 'POST', '/api/identity/me/delete', { username: 'x' }, { origin: 'https://evil.example' }),
+      await call(
+        h.app,
+        'POST',
+        '/api/identity/usernames/check',
+        { code: next.code, username: newUsername() },
+        { origin: 'https://evil.example' },
+      ),
+      await call(
+        h.app,
+        'POST',
+        '/api/identity/usernames/check',
+        { code: next.code, username: 'abc' },
+        { contentType: 'text/plain' },
+      ),
+      await call(h.app, 'POST', '/api/identity/link-codes/redeem', { code: 'ABCDE-FGHJK' }, { origin: null }),
+      await call(
+        h.app,
+        'POST',
+        '/api/identity/link-codes/redeem',
+        { code: 'ABCDE-FGHJK' },
+        { secFetchSite: 'cross-site' },
+      ),
     ];
     for (const refusal of refusals) {
       expect(refusal).toMatchObject({ status: 403, body: { error: 'forbidden' } });

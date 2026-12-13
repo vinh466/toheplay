@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import type { Transaction } from 'kysely';
+import { isDeadlock } from '../../platform/http.ts';
 import { type CodeKeys, codeMac, formatCode, liveMacs, newCode } from './codes.ts';
 import {
   DAY_MS,
@@ -76,14 +77,26 @@ export async function createLinkCode(ctx: IdentityContext, c: Context): Promise<
   const limit = await limitOrUnavailable(ctx, ctx.limiters.linkIssue, device.profileId, 'a link code');
   if (limit !== undefined) return limit;
   const issued = await ctx.db.transaction().execute(async (tx) => {
-    // The profile cannot be deleted while its code is written.
+    // Lock order (context.ts): the profile, FOR NO KEY UPDATE, so two issues for one profile run one after the other
+    // and leave one live code (§3.4), and a signout or a delete (FOR UPDATE) waits for this code or runs first.
     const profile = await tx
       .selectFrom('profiles')
       .select(['id'])
       .where('id', '=', device.profileId)
-      .forKeyShare()
+      .forNoKeyUpdate()
       .executeTakeFirst();
     if (profile === undefined) return undefined;
+    // Then the device: still this credential and this profile. A signout that ran first deleted it, so its sign-out
+    // cannot be undone by a code issued from the device it removed.
+    const held = await tx
+      .selectFrom('devices')
+      .select(['id'])
+      .where('id', '=', device.id)
+      .where('credential_hash', '=', device.credentialHash)
+      .where('profile_id', '=', profile.id)
+      .forKeyShare()
+      .executeTakeFirst();
+    if (held === undefined) return undefined;
     return issueLinkCode(tx, ctx.codeKeys, ctx.clock(), profile.id, 'device');
   });
   if (issued === undefined) return { kind: 'not_found' };
@@ -104,31 +117,51 @@ export async function redeemLinkCode(ctx: IdentityContext, c: Context, code: str
   const points = await takeRedemptionPoints(ctx, device);
   if (points.kind !== 'taken') return points;
   const macs = liveMacs(ctx.codeKeys, 'link', code);
-  const linked = await ctx.db.transaction().execute(async (tx) => {
-    const now = ctx.clock();
-    const consumed = await tx
-      .updateTable('link_codes')
-      .set({ consumed_at: now })
-      .where('code_mac', 'in', macs)
-      .where('consumed_at', 'is', null)
-      .where('expires_at', '>', now)
-      .returning(['profile_id'])
-      .executeTakeFirst();
-    if (consumed === undefined) return undefined;
-    // Locked until commit, so a concurrent delete of the profile waits for the new device row, and then removes it too.
-    const profile = await tx
-      .selectFrom('profiles')
-      .select(['id', 'username', 'avatar'])
-      .where('id', '=', consumed.profile_id)
-      .forKeyShare()
-      .executeTakeFirst();
-    if (profile === undefined) return undefined;
-    const issued = await takeProfile(tx, now, device, profile.id);
-    return {
-      profile: { profileId: profile.id, username: profile.username, avatar: profile.avatar },
-      credential: issued.credential,
-    };
-  });
+  let linked: { readonly profile: ProfileView; readonly credential: string } | undefined;
+  try {
+    linked = await ctx.db.transaction().execute(async (tx) => {
+      const now = ctx.clock();
+      // Lock order (context.ts): find the code's profile without a lock, lock the profile, then consume the code.
+      const found = await tx
+        .selectFrom('link_codes')
+        .select(['profile_id'])
+        .where('code_mac', 'in', macs)
+        .where('consumed_at', 'is', null)
+        .where('expires_at', '>', now)
+        .executeTakeFirst();
+      if (found === undefined) return undefined;
+      // Held until commit: a delete or a signout of the profile waits for the new device row, then removes it too.
+      const profile = await tx
+        .selectFrom('profiles')
+        .select(['id', 'username', 'avatar'])
+        .where('id', '=', found.profile_id)
+        .forKeyShare()
+        .executeTakeFirst();
+      if (profile === undefined) return undefined;
+      // Atomic: of concurrent redeems exactly one gets the row; a code replaced or removed meanwhile gets none.
+      const consumed = await tx
+        .updateTable('link_codes')
+        .set({ consumed_at: now })
+        .where('code_mac', 'in', macs)
+        .where('profile_id', '=', profile.id)
+        .where('consumed_at', 'is', null)
+        .where('expires_at', '>', now)
+        .returning(['id'])
+        .executeTakeFirst();
+      if (consumed === undefined) return undefined;
+      const issued = await takeProfile(tx, now, device, profile.id);
+      return {
+        profile: { profileId: profile.id, username: profile.username, avatar: profile.avatar },
+        credential: issued.credential,
+      };
+    });
+  } catch (error) {
+    // A deadlock proves nothing about the code: the points go back, and the answer is 503 (context.ts, lock order).
+    if (!isDeadlock(error)) throw error;
+    await giveBack(ctx, points);
+    ctx.logger.warn({ err: error }, 'identity: a link-code redemption deadlocked, answering 503');
+    return { kind: 'unavailable' };
+  }
   if (linked === undefined) return { kind: 'invalid_or_expired' };
   await giveBack(ctx, points);
   setDeviceCookie(c, linked.credential);

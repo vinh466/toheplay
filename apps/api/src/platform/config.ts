@@ -60,6 +60,16 @@ const ownerCliSchema = z.object({
   TOHE_PLAYERS_ORIGIN: playersOrigin,
 });
 
+// The code key `.env.example` carries for the local stack. It is public, so the API and the owner's commands refuse it
+// unless the players' host is `localhost` or ends in `.localhost` (test/config.test.ts checks the file still holds it).
+export const LOCAL_ONLY_CODE_KEY = '-_KWgXc9wilPYNAIU-7AYGizKWTkcO--VVp9-aiiYHk';
+
+// True when a players' origin is a local one, where the public dev key may be used.
+export function isLocalOrigin(origin: string): boolean {
+  const host = new URL(origin).hostname;
+  return host === 'localhost' || host.endsWith('.localhost');
+}
+
 // A code key from its base64url form: exactly 43 characters that decode to 32 bytes, or undefined.
 export function parseCodeKey(value: string): Buffer | undefined {
   if (!/^[A-Za-z0-9_-]{43}$/.test(value)) return undefined;
@@ -178,10 +188,21 @@ export function loadApiConfig(environment: NodeJS.ProcessEnv = process.env): Api
     logLevel: env.LOG_LEVEL,
     host: env.TOHE_API_HOST,
     port: env.TOHE_API_PORT,
-    playersOrigin,
-    identityCodeKey,
+    ...refuseLocalOnlyKey(playersOrigin, identityCodeKey),
     knownGames,
   };
+}
+
+// The public dev key with a players' origin that is not local is a configuration error: anyone could make that
+// host's codes. Returns both values when they may go together.
+function refuseLocalOnlyKey(playersOrigin: string, identityCodeKey: Buffer) {
+  if (identityCodeKey.equals(Buffer.from(LOCAL_ONLY_CODE_KEY, 'base64url')) && !isLocalOrigin(playersOrigin)) {
+    missing([
+      "TOHE_IDENTITY_CODE_KEY: the key of .env.example is public, for a *.localhost players' origin only; " +
+        'give this environment its own',
+    ]);
+  }
+  return { playersOrigin, identityCodeKey };
 }
 
 // The settings of the owner's commands. Throws a ConfigError naming each bad or missing one.
@@ -195,7 +216,7 @@ export function loadOwnerCliConfig(environment: NodeJS.ProcessEnv = process.env)
       identityCodeKey === undefined ? 'TOHE_IDENTITY_CODE_KEY: required by the owner commands' : undefined,
     ]);
   }
-  return { databaseUrl: env.DATABASE_URL, playersOrigin, identityCodeKey };
+  return { databaseUrl: env.DATABASE_URL, ...refuseLocalOnlyKey(playersOrigin, identityCodeKey) };
 }
 
 function missing(lines: readonly (string | undefined)[]): never {

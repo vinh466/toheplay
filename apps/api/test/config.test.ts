@@ -1,7 +1,10 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   ConfigError,
+  isLocalOrigin,
+  LOCAL_ONLY_CODE_KEY,
   loadApiConfig,
   loadMigrateConfig,
   loadOwnerCliConfig,
@@ -134,6 +137,37 @@ describe('loadApiConfig', () => {
     expect(() => loadApiConfig({ ...API_ENV, TOHE_IDENTITY_CODE_KEY: badKey })).toThrow(
       /^(?!.*!!!)invalid configuration:\n {2}TOHE_IDENTITY_CODE_KEY: must be 32 bytes/s,
     );
+  });
+});
+
+describe('the local-only code key of .env.example', () => {
+  it('is the key .env.example holds', () => {
+    const example = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
+    expect(/^TOHE_IDENTITY_CODE_KEY=(.*)$/m.exec(example)?.[1]).toBe(LOCAL_ONLY_CODE_KEY);
+  });
+
+  it('is refused unless the players origin is localhost or under .localhost, by the API and the owner commands', () => {
+    const local = { ...API_ENV, TOHE_IDENTITY_CODE_KEY: LOCAL_ONLY_CODE_KEY };
+    for (const origin of ['https://toheplay.localhost:8443', 'https://localhost', 'https://a.b.localhost']) {
+      expect(loadApiConfig({ ...local, TOHE_PLAYERS_ORIGIN: origin }).playersOrigin).toBe(origin);
+      expect(loadOwnerCliConfig({ ...local, TOHE_PLAYERS_ORIGIN: origin }).playersOrigin).toBe(origin);
+    }
+    for (const origin of [
+      'https://tohe.example',
+      'https://localhost.example',
+      'https://notlocalhost',
+      'https://127.0.0.1',
+    ]) {
+      const message = /^invalid configuration:\n {2}TOHE_IDENTITY_CODE_KEY: the key of \.env\.example is public/;
+      expect(() => loadApiConfig({ ...local, TOHE_PLAYERS_ORIGIN: origin }), origin).toThrow(message);
+      expect(() => loadOwnerCliConfig({ ...local, TOHE_PLAYERS_ORIGIN: origin }), origin).toThrow(message);
+      expect(() => loadApiConfig({ ...local, TOHE_PLAYERS_ORIGIN: origin })).not.toThrow(LOCAL_ONLY_CODE_KEY);
+    }
+    // Any other key is fine anywhere.
+    expect(loadApiConfig({ ...API_ENV, TOHE_PLAYERS_ORIGIN: 'https://tohe.example' }).identityCodeKey).toEqual(
+      CODE_KEY,
+    );
+    expect(isLocalOrigin('https://toheplay.localhost:8443')).toBe(true);
   });
 });
 

@@ -1,9 +1,7 @@
-// Identity spec §10: T-19, the API reads only `__Host-` cookies (§5.2; ADR-0008 §6, condition 2), and no code outside
-// platform/http.ts reads or sets a cookie (packet K8b, B6).
+// Identity spec §10: T-19, the API reads only `__Host-` cookies (§5.2; ADR-0008 §6, condition 2). The other half of
+// T-19, that no code outside platform/http.ts reads or sets a cookie (packet K8b, B6), is test/cookie-guard.test.ts,
+// which needs no Docker.
 import { randomBytes } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   call,
@@ -32,19 +30,8 @@ beforeEach(async () => {
   await h.owner.resetLimits();
 });
 
-const SOURCE_ROOT = fileURLToPath(new URL('../src/', import.meta.url));
-
-function sources(dir: string, out: string[] = []): string[] {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) sources(path, out);
-    else if (/\.[cm]?[jt]sx?$/.test(name)) out.push(path);
-  }
-  return out;
-}
-
 describe('cookies.int', () => {
-  it('a valid credential in a cookie without the __Host- prefix is ignored; no code outside platform/http.ts reads a cookie', async () => {
+  it('a valid credential in a cookie without the __Host- prefix is ignored', async () => {
     const player = await newPlayer(h);
     const forged = randomBytes(32).toString('base64url');
     const me = { status: 200, body: { profileId: player.profileId } };
@@ -73,17 +60,5 @@ describe('cookies.int', () => {
     expect(await count(h.db, 'devices')).toBe(devices + 1);
     expect(await devicesOf(h.db, player.profileId)).toEqual([deviceId]);
     expect(await getMe(h.app, player.cookie)).toMatchObject(me);
-
-    // The rule holds for later code too: only platform/http.ts imports hono/cookie or reads the Cookie header.
-    const readers: string[] = [];
-    for (const file of sources(SOURCE_ROOT)) {
-      const text = readFileSync(file, 'utf8');
-      const reads =
-        /['"]hono\/cookie['"]/.test(text) ||
-        /\b(getCookie|getSignedCookie|setCookie|setSignedCookie|deleteCookie)\b/.test(text) ||
-        /(header|headers\.get)\(\s*['"](set-)?cookie['"]/i.test(text);
-      if (reads) readers.push(relative(SOURCE_ROOT, file).split('\\').join('/'));
-    }
-    expect(readers).toEqual(['platform/http.ts']);
   });
 });

@@ -151,11 +151,12 @@ export function createOwnerCommands(deps: OwnerCommandsDependencies): OwnerComma
       const profile = await profileByUsername(username);
       if (profile === undefined) return undefined;
       const issued = await db.transaction().execute(async (tx) => {
+        // Lock order (context.ts): the profile first, FOR NO KEY UPDATE, so two recoveries leave one live code.
         const locked = await tx
           .selectFrom('profiles')
           .select(['id'])
           .where('id', '=', profile.id)
-          .forKeyShare()
+          .forNoKeyUpdate()
           .executeTakeFirst();
         if (locked === undefined) return undefined;
         return issueLinkCode(tx, keys, clock(), profile.id, 'owner');
@@ -177,6 +178,8 @@ export function createOwnerCommands(deps: OwnerCommandsDependencies): OwnerComma
       const profile = await profileByUsername(username);
       if (profile === undefined) return undefined;
       const result = await db.transaction().execute(async (tx) => {
+        // Lock order (context.ts): the profile first, FOR UPDATE, so a link code being issued or redeemed for it
+        // either commits before (and is deleted here) or waits and then finds its device gone.
         const locked = await tx
           .selectFrom('profiles')
           .select(['id'])

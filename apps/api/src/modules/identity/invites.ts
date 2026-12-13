@@ -2,6 +2,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { Context } from 'hono';
 import type { Transaction } from 'kysely';
+import { isDeadlock } from '../../platform/http.ts';
 import { liveMacs } from './codes.ts';
 import {
   type IdentityContext,
@@ -47,8 +48,7 @@ export type RedeemInviteOutcome =
 type Settled =
   | { readonly kind: 'created' | 'replayed'; readonly profile: ProfileView; readonly credential: string }
   | InvalidOrExpired
-  | { readonly kind: 'profile_id_taken' }
-  | { readonly kind: 'username_taken'; readonly inviteId: string };
+  | { readonly kind: 'profile_id_taken' | 'username_taken'; readonly inviteId: string };
 
 // redeemInvite (§4.1 steps 3 to 7).
 export async function redeemInvite(
@@ -88,7 +88,9 @@ export async function redeemInvite(
           .values({ id: profileId, username: input.username, avatar, created_at: now, last_used_at: now })
           .execute();
       } catch (error) {
-        if (isUniqueViolation(error, 'profiles_pkey')) throw new Refusal<Settled>({ kind: 'profile_id_taken' });
+        if (isUniqueViolation(error, 'profiles_pkey')) {
+          throw new Refusal<Settled>({ kind: 'profile_id_taken', inviteId: consumed.id });
+        }
         if (isUniqueViolation(error, 'profiles_username_key')) {
           throw new Refusal<Settled>({ kind: 'username_taken', inviteId: consumed.id });
         }
@@ -102,7 +104,7 @@ export async function redeemInvite(
         .where('kind', '=', 'profile_id')
         .where('value', '=', profileId)
         .executeTakeFirst();
-      if (retired !== undefined) throw new Refusal<Settled>({ kind: 'profile_id_taken' });
+      if (retired !== undefined) throw new Refusal<Settled>({ kind: 'profile_id_taken', inviteId: consumed.id });
 
       // Step 5.5: the device switches to the new profile, or a new device row holds it; a new credential either way.
       const issued = await takeProfile(tx, now, device, profileId);
@@ -115,6 +117,12 @@ export async function redeemInvite(
       return { kind: 'created', profile, credential: issued.credential };
     });
   } catch (error) {
+    if (isDeadlock(error)) {
+      // A deadlock proves nothing about the code: the points go back, and the answer is 503 (context.ts, lock order).
+      await giveBack(ctx, points);
+      ctx.logger.warn({ err: error }, 'identity: an invite redemption deadlocked, answering 503');
+      return { kind: 'unavailable' };
+    }
     if (!(error instanceof Refusal)) throw error;
     settled = error.outcome as Settled;
   }
@@ -132,11 +140,11 @@ export async function redeemInvite(
       );
       return { kind: settled.kind, profile: settled.profile };
     case 'profile_id_taken':
-      return settled;
     case 'username_taken': {
-      // Each `username_taken` tells an invited person a username exists: one point of the invite's bucket (§6, §7).
-      const limit = await limitOrUnavailable(ctx, ctx.limiters.usernameCheck, settled.inviteId, 'a username answer');
-      return limit ?? { kind: 'username_taken' };
+      // Each `username_taken` tells an invited person a username exists, and each `profile_id_taken` lets a live code
+      // be tried again without spending it: one point of the invite's bucket either way (§6, §7), so neither loops.
+      const limit = await limitOrUnavailable(ctx, ctx.limiters.usernameCheck, settled.inviteId, 'a 409 answer');
+      return limit ?? { kind: settled.kind };
     }
   }
 }

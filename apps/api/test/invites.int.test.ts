@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { formatCode, newCode } from '../src/modules/identity/codes.ts';
+import { USERNAME_CHECK_POINTS } from '../src/modules/identity/limiter.ts';
 import { INVITE_LIFETIME_MS } from '../src/modules/identity/owner.ts';
 import {
   count,
@@ -94,6 +95,38 @@ describe('invites.int', () => {
     expect(await profileExists(h.db, before.profileId)).toBe(true);
     expect((await getMe(h.app, before.cookie)).status).toBe(404);
     expect(await getMe(h.app, switched.setDevice)).toMatchObject({ status: 200, body: { profileId } });
+  });
+
+  it('a double submit of one redemption: the second is a valid replay; only the newest credential works', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      const invite = await h.owner.createInvite();
+      const body = { code: invite.code, username: newUsername(), profileId: randomUUID(), nonce: newNonce() };
+      const devices = await count(h.db, 'devices');
+      const [a, b] = await Promise.all([redeem(h.app, body), redeem(h.app, body)]);
+      // One created the profile; the other waited for the code's row, found it consumed with this id and nonce, and
+      // answered as a replay: the same device row, with a new credential.
+      expect([a.status, b.status].sort(), `round ${round}`).toEqual([200, 201]);
+      const [created, replayed] = a.status === 201 ? [a, b] : [b, a];
+      expect(replayed.body).toEqual(created.body);
+      expect(await count(h.db, 'devices')).toBe(devices + 1);
+      expect(replayed.setDevice).not.toBe(created.setDevice);
+      expect((await getMe(h.app, created.setDevice)).status).toBe(404);
+      expect(await getMe(h.app, replayed.setDevice)).toMatchObject({ status: 200, body: created.body });
+    }
+  });
+
+  it("each profile_id_taken spends a point of the invite's username_check bucket, so a client cannot loop on it", async () => {
+    const holder = await newPlayer(h);
+    const invite = await h.owner.createInvite();
+    for (let i = 0; i < USERNAME_CHECK_POINTS; i += 1) {
+      expect((await redeem(h.app, { code: invite.code, profileId: holder.profileId })).status, `try ${i}`).toBe(409);
+    }
+    expect(await pointsOf(h.db, `username_check:${invite.id}`)).toBe(USERNAME_CHECK_POINTS);
+    const stopped = await redeem(h.app, { code: invite.code, profileId: holder.profileId });
+    expect(stopped).toMatchObject({ status: 429, body: { error: 'try_later', retryAfter: expect.any(Number) } });
+    // The redemption buckets got their points back each time; the code is still live for a fresh id.
+    expect(await pointsOf(h.db, 'redeem:global')).toBe(0);
+    expect((await redeem(h.app, { code: invite.code })).status).toBe(201);
   });
 
   it('a redemption with an existing or retired profile id answers 409 profile_id_taken, keeps the code live and re-owns nothing', async () => {

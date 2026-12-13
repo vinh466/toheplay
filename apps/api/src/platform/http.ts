@@ -117,6 +117,11 @@ export function createHttpApp(logger: Logger, options: HttpAppOptions): HttpApp 
       logger.warn({ err: error, method: c.req.method, path: c.req.path }, 'http: statement timed out');
       return c.json({ error: 'unavailable' }, 503);
     }
+    if (isDeadlock(error)) {
+      // PostgreSQL broke a lock cycle by failing this transaction: a retry may pass. Fail closed the same way.
+      logger.warn({ err: error, method: c.req.method, path: c.req.path }, 'http: deadlock detected');
+      return c.json({ error: 'unavailable' }, 503);
+    }
     const status = (error instanceof HTTPException ? error.status : 500) as ContentfulStatusCode;
     if (status >= 500) {
       logger.error({ err: error, method: c.req.method, path: c.req.path }, 'http: server error');
@@ -130,13 +135,23 @@ export function createHttpApp(logger: Logger, options: HttpAppOptions): HttpApp 
 
 // PostgreSQL's `query_canceled` (SQLSTATE 57014), which a statement_timeout raises, on the error or a cause of it.
 const QUERY_CANCELED = '57014';
+// PostgreSQL's `deadlock_detected` (SQLSTATE 40P01).
+const DEADLOCK_DETECTED = '40P01';
 
-export function isStatementTimeout(error: unknown): boolean {
+function hasSqlState(error: unknown, state: string): boolean {
   for (let current = error, depth = 0; current instanceof Error && depth < 5; depth += 1) {
-    if ((current as { code?: unknown }).code === QUERY_CANCELED) return true;
+    if ((current as { code?: unknown }).code === state) return true;
     current = current.cause;
   }
   return false;
+}
+
+export function isStatementTimeout(error: unknown): boolean {
+  return hasSqlState(error, QUERY_CANCELED);
+}
+
+export function isDeadlock(error: unknown): boolean {
+  return hasSqlState(error, DEADLOCK_DETECTED);
 }
 
 // The CSRF and origin checks of identity §5.3, applied by createHttpApp to every request. GET, HEAD and OPTIONS
