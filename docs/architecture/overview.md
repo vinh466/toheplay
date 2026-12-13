@@ -38,8 +38,8 @@ part.
  later:     console.  apps/console        studio.  apps/studio        (own sign-in each)
 ```
 
-- **Entry zone (`/`).** The closed entry page for invited players, with a short privacy notice. Nothing is indexed:
-  `noindex` on every response, and no SEO metadata, JSON-LD or Open Graph (ADR-0009, decision 1).
+- **Entry zone (`/`).** The closed entry page for invited players; a privacy notice comes later. Nothing is
+  indexed: `noindex` on every response, and no SEO metadata, JSON-LD or Open Graph (ADR-0009, decision 1).
 - **Games.** Each game is served from its own origin, `https://<game-id>.games.<players' host>/<version>/`, framed by
   the hub with `sandbox="allow-scripts allow-same-origin"`; the frame is cross-origin to the hub
   ([Game Contract §6](contracts/game-contract.md#6-sandbox-and-origins)). One `games` service serves every game, and the
@@ -53,7 +53,7 @@ part.
 
 | Path | What | Stack (ADR-0006) |
 | --- | --- | --- |
-| `apps/site` | Entry zone: the closed entry page with the privacy notice; noindex (ADR-0009) | Astro, static |
+| `apps/site` | Entry zone: the closed entry page; noindex (ADR-0009) | Astro, static |
 | `apps/play` | The hub: offline PWA; hosts each game in a sandboxed iframe from the game's own origin; IndexedDB first, then sync | Vite, React, React Router, Dexie, vite-plugin-pwa |
 | `apps/api` | HTTP API, WebSocket rooms, jobs; one process, one replica | Hono, @hono/zod-openapi, Zod, Kysely, pg-boss, ws |
 | `packages/contract` | Game Contract: manifest schema, `postMessage` protocol, versions N and N−1 ([spec](contracts/game-contract.md)) | Zod (`zod/mini`) |
