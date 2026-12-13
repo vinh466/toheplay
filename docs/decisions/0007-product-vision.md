@@ -1,7 +1,7 @@
 ---
 id: ADR-0007
 title: Product vision: v1's vision upgraded for 16+ players
-status: proposed
+status: accepted
 date: 2026-12-07
 deciders: owner
 supersedes: none

@@ -39,3 +39,7 @@ Append-only. Newest last.
   not scale beyond one API instance `[A]`, for the owner to confirm.
 - **2026-12-13.** The owner confirmed the reading of "mở rộng nhanh" (features and games, not scale): "ok đúng ý r
   đó, cứ tự quyết định các giả định tốt sạch rẻ ổn định và tự làm đi". The `[A]` marks on it are removed.
+- **2026-12-13.** The owner accepted ADR-0007 in chat: "D7 yes", on the master's list that also asked to keep "with
+  synced saves" in the first go/no-go test and to read "mở rộng nhanh" as games and features, not scale (confirmed
+  earlier the same day). ADR-0007 and `vision.md` move to `accepted`; the vision now changes only through a new ADR.
+  The vision keeps "offline after the first visit"; how game files play offline is Q-024, still open.

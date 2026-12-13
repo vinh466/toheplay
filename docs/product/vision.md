@@ -1,7 +1,7 @@
 ---
 id: PRODUCT-vision
 title: Tò He product vision
-status: proposed
+status: accepted
 date: 2026-12-07
 sources:
   - docs/decisions/0007-product-vision.md
