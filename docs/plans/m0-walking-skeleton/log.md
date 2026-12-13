@@ -104,3 +104,21 @@ Append-only. Newest last.
   the critical path first: K8 (next), K11, then K6 and K10 while the K5 packet is read, then K5, then K9.
 - **2026-12-07.** Same message: the owner accepted packet K6 (S1–S5) as written (PR #7). It waits its turn in the
   lockfile queue, after K8 and K11.
+- **2026-12-13.** K10 built by `builder` at effort medium in 1 round, from the accepted packet (C1–C5).
+  `packages/game-kit` holds the production headers of game files (`src/headers.ts`, one source for K9), a static
+  server, a fake hub, the seven game checks and three browser probes, and a self-test that runs four copies of
+  `games/hello` (intact, inline script, outside request, wrong `hello`) and asserts each fails exactly its checks. The
+  master re-ran `pnpm verify` (18 tasks), the suite in Chromium (11 passed, 5 s) and the self-test in Chromium.
+  - **WebKit did not launch on the owner's machine:** three system libraries are missing, and the packet forbids
+    `sudo`. Every WebKit statement is proven only by CI's `conformance` job; if CI's WebKit disagrees with the
+    contract, that is a stop for the owner.
+  - **Probe facts (Chromium 159):** a transferred `MessagePort` works across the sandbox, and after the frame navigates
+    itself the new document neither sends nor receives on it (Q-023 option 1 holds); the hub's end gets no `close`
+    event, so K5a cannot rely on one (its packet ends the session on a second `load`). CORS with `*` and `Origin:
+    null` behave as §6.3 says. `'self'` in the game's CSP works in Chromium, so the C3 fallback was not needed there.
+  - Choices inside the packet `[A]`: more Mulberry32 vectors (5 seeds × 5 values, plus a check against the published
+    closure form), a `--tap <id>=<selector>` option so the kit can make a game save, pause checked by "a paused game
+    does not save", probes run once per browser, desktop browser profiles. Workers start only from `blob:` URLs in an
+    opaque-origin frame (a one-off check); contract §11 now says so, and C5's header is unchanged.
+  - The lockfile gains Playwright 1.65.2 only. A local `pnpm install` added `@pnpm/exe` entries again, also with Node
+    26's own `pnpm`; the master removed them by hand (see [lessons](../../lessons.md)).

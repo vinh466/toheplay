@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads';
 import { describe, expect, it } from 'vitest';
 import { isSeed, nextFloat, nextInt, nextUint32, rngFromSeed } from '../src/index.ts';
+import { MULBERRY32_VECTORS } from '../src/vectors.ts';
 import { type DiceMove, type DiceState, dice, play } from './fixtures/dice.ts';
 
 /** Mulberry32 as published, in its usual closure form, to check our functional version against. */
@@ -26,9 +27,6 @@ function playInWorker(seed: number, moves: readonly DiceMove[]): Promise<DiceSta
   });
 }
 
-// Pinned from the first run; the Mulberry32 test proves they are the published algorithm's.
-const referenceValuesFor42 = [2581720956, 1925393290, 3661312704];
-
 const moves: DiceMove[] = Array.from({ length: 200 }, (_, i) => ({ roll: (i % 19) + 2 }));
 
 describe('the seeded PRNG', () => {
@@ -44,15 +42,22 @@ describe('the seeded PRNG', () => {
     }
   });
 
-  it('gives these values for seed 42, so a change of algorithm shows', () => {
-    let state = rngFromSeed(42);
+  it.each(MULBERRY32_VECTORS)('gives the pinned values for seed $seed, so a change of algorithm shows', (vector) => {
+    let state = rngFromSeed(vector.seed);
     const values: number[] = [];
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < vector.values.length; i++) {
       const draw = nextUint32(state);
       values.push(draw.value);
       state = draw.state;
     }
-    expect(values).toEqual(referenceValuesFor42);
+    expect(values).toEqual(vector.values);
+  });
+
+  it('pins the published algorithm', () => {
+    for (const vector of MULBERRY32_VECTORS) {
+      const reference = referenceMulberry32(vector.seed);
+      expect(vector.values.map(() => reference())).toEqual(vector.values);
+    }
   });
 
   it('draws floats in [0, 1) and integers within their bounds', () => {

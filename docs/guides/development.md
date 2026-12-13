@@ -40,6 +40,7 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 | `pnpm test` | Vitest in every package (`turbo run test`). |
 | `pnpm build` | Build every package to its `dist/` (`turbo run build`). |
 | `pnpm check:docs` | The knowledge-base check of ADR-0001 (`node scripts/check-docs.ts`). |
+| `pnpm conformance` | The browser suite of the Game Contract for every game; see [Conformance](#conformance). Not part of `verify`. |
 | `pnpm check:boundaries` | The API's module boundary check (`scripts/check-boundaries.ts`), after its fixture tests. |
 | `pnpm db:migrate` | Run every API module's migrations against `DATABASE_URL`; see [API](#api). |
 
@@ -230,6 +231,50 @@ together. **The integration tests need Docker:** each file starts its own throwa
 with the image `deploy/compose/compose.yaml` pins, and never uses the dev stack's database. Without Docker they fail
 with a message that says so. Testcontainers finds Docker through `DOCKER_HOST` or the default socket; Turborepo passes
 `DOCKER_*` and `TESTCONTAINERS_*` through to the tests.
+
+## Conformance
+
+`packages/game-kit` (`@toheplay/game-kit`) checks a built game against the
+[Game Contract](../architecture/contracts/game-contract.md) in real browsers, Chromium and WebKit (Playwright,
+[ADR-0006](../decisions/0006-stack-baseline.md); packet
+[K10](../plans/m0-walking-skeleton/packets/k10-conformance.md)). It serves the game's `dist/` at `/<id>/<version>/`
+with the production headers, frames it in a fake hub on another origin, and plays one session.
+
+```sh
+pnpm --filter @toheplay/game-kit exec playwright install chromium webkit   # once per Playwright version
+pnpm conformance   # build, the kit's self-test, then every games/*/dist
+```
+
+`pnpm conformance` runs three things:
+
+1. `turbo run build`.
+2. The self-test, `node packages/game-kit/conformance/self-test.ts`: the game checks on copies of `games/hello/dist`,
+   three of them broken on purpose (an inline script, requests outside the folder, a `hello` that does not match the
+   manifest). It fails unless each copy fails exactly its matching checks.
+3. The suite, `node packages/game-kit/src/cli.ts --tap <id>=<selector> games/*/dist`: the game checks for every game,
+   and the browser checks once.
+
+The game checks, each a test per game and browser: the handshake within 10 s; the first `hello` matches the
+manifest; every game message passes `exactGameMessageSchema`; a save round-trips and every save is answered; `pause`
+and `resume` reach the game, and a paused game does not save; no request leaves `/<id>/<version>/`; no CSP violation
+and no uncaught error. The browser checks: the pinned Mulberry32 vectors of `packages/rules`, and probes of CORS, the
+`#hub=` fragment, self-navigation and a transferred `MessagePort`. A probe prints its findings as `[fact]` lines.
+
+- **`--tap <id>=<selector>`** names the element the kit taps to make a game save; the root script passes one per game.
+  A game that declares `save` fails the save check when no save happens.
+- **Arguments after `--`** go to Playwright. One game in one browser:
+
+  ```sh
+  node packages/game-kit/src/cli.ts --tap 'hello=#tap' games/hello/dist -- --project chromium
+  ```
+
+- **The production headers** of game files come from one source, `packages/game-kit/src/headers.ts`, which the games
+  host reuses. Never set them anywhere else.
+- **Browsers on Linux** need system libraries. If Playwright reports missing ones, install them with your package
+  manager (`playwright install-deps` needs root). CI installs them with `--with-deps`. WebKit on Linux is not Safari on
+  iPhone: a pass there is evidence, not proof (packet K10, C1).
+- CI's `conformance` job runs `pnpm conformance`, with the browsers cached by Playwright version.
+- The servers bind to `127.0.0.1` on free ports. Test output goes to the system temp folder.
 
 ## Watchers
 

@@ -10,6 +10,7 @@
     "verify": "biome check && pnpm check:boundaries && turbo run typecheck test build && node scripts/check-docs.ts",
     "check:boundaries": "node --test scripts/check-boundaries.test.ts && node scripts/check-boundaries.ts",
     "check:docs": "node scripts/check-docs.ts",
+    "conformance": "turbo run build && node packages/game-kit/conformance/self-test.ts && node packages/game-kit/src/cli.ts --tap 'hello=#tap' games/*/dist",
     "db:migrate": "pnpm --filter @toheplay/api migrate",
     "format": "biome format --write",
     "lint": "biome lint",
