@@ -229,3 +229,27 @@ Append-only. Newest last.
   "D2 yes" (K11, PR #17: merge, and Q-022 resolved with prod's PostgreSQL 18.7). The master squash-merged #14
   (`4ec149a`), then merged `main` into K11 with no change to K11's tree (`main` equalled K8's last head, which K11
   holds), and merges #17 once CI is green. K8 and K11 are done.
+- **2026-12-13.** K10 built by `builder` at effort medium in 1 round, from the accepted packet (C1–C5).
+  `packages/game-kit` holds the production headers of game files (`src/headers.ts`, one source for K9), a static
+  server, a fake hub, the seven game checks and three browser probes, and a self-test that runs four copies of
+  `games/hello` (intact, inline script, outside request, wrong `hello`) and asserts each fails exactly its checks. The
+  master re-ran `pnpm verify` (18 tasks), the suite in Chromium (11 passed, 5 s) and the self-test in Chromium.
+  - **WebKit did not launch on the owner's machine:** three system libraries are missing, and the packet forbids
+    `sudo`. Every WebKit statement is proven only by CI's `conformance` job; if CI's WebKit disagrees with the
+    contract, that is a stop for the owner.
+  - **Probe facts (Chromium 159):** a transferred `MessagePort` works across the sandbox, and after the frame navigates
+    itself the new document neither sends nor receives on it (Q-023 option 1 holds); the hub's end gets no `close`
+    event, so K5a cannot rely on one (its packet ends the session on a second `load`). CORS with `*` and `Origin:
+    null` behave as §6.3 says. `'self'` in the game's CSP works in Chromium, so the C3 fallback was not needed there.
+  - Choices inside the packet `[A]`: more Mulberry32 vectors (5 seeds × 5 values, plus a check against the published
+    closure form), a `--tap <id>=<selector>` option so the kit can make a game save, pause checked by "a paused game
+    does not save", probes run once per browser, desktop browser profiles. Workers start only from `blob:` URLs in an
+    opaque-origin frame (a one-off check); contract §11 now says so, and C5's header is unchanged.
+  - The lockfile gains Playwright 1.65.2 only. A local `pnpm install` added `@pnpm/exe` entries again, also with Node
+    26's own `pnpm`; the master removed them by hand (see [lessons](../../lessons.md)).
+  - **CI, 2026-12-13:** the first two runs failed the self-test. Two test faults, not contract faults: the round-trip
+    check read its record before every save was answered (a race a slow runner showed), and it counted a broken
+    fixture's own errors when starting from a save (WebKit reports them where Chromium does not). The master fixed
+    both (the check now counts only errors new with a save; the self-test prints the whole unexpected error). Run
+    49073577905 is green, and **WebKit 27.2 agrees with Chromium** on every probe: the `MessagePort` binding, CORS
+    with `Origin: null`, `#hub=`, and the Mulberry32 vectors (recorded in Q-023 and the contract).

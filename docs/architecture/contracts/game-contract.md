@@ -244,7 +244,11 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
   otherwise reach the session that `init` opened. The hub transfers a `MessagePort` in `init`, and all later traffic
   goes over that port; a new document never holds it (owner, 2026-12-07,
   [Q-023](../../questions.md#q-023-how-the-hub-binds-a-game-session-to-one-document)). The SDK and the hub move to the
-  port in K5, inside protocol 1, before any game build ships; K10 checks the browser behaviour `[U]`.
+  port in K5, inside protocol 1, before any game build ships. The browser behaviour is checked by the conformance
+  kit's probe "self-navigation and a transferred MessagePort" (`packages/game-kit/conformance/browser.spec.ts`), which
+  asserts it in Chromium and WebKit: a port transferred to the game's document carries messages both ways across the
+  sandbox, and after the frame navigates itself nothing arrives on the hub's end of the port and the hub's posts on it
+  never reach the new document. What each browser did is recorded in Q-023.
 - **The hub posts to the game with target origin `"*"`.** An opaque origin cannot be named, as with `data:` URLs:
   "Because `data:` URLs have opaque origins, in order to send messages to a context with a `data:` URL, you must
   specify `"*"`" ([MDN, `postMessage`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage)). So the
@@ -275,8 +279,11 @@ of a game.
   can create a document with a `null` origin
   ([MDN, `Access-Control-Allow-Origin`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Origin)).
   The games host carries no cookies or session, so `*` exposes nothing that is not public already.
-- K9 (the games host) and K10 (conformance) apply it ([the M0 plan](../../plans/m0-walking-skeleton/plan.md)). Checked
-  against the specs and MDN only, not in a browser `[U]`.
+- K9 (the games host) and K10 (conformance) apply it ([the M0 plan](../../plans/m0-walking-skeleton/plan.md)). The
+  conformance kit's probe "CORS: a module script runs with Access-Control-Allow-Origin: \*, and not without it"
+  (`packages/game-kit/conformance/browser.spec.ts`) asserts it in Chromium and WebKit: a sandboxed game's module script
+  runs when its file is served with `*` and does not run when the header is missing, and its request carries
+  `Origin: null`. Seen in Chromium 159 and WebKit 27.2 (Playwright 1.65.2; CI run 49073577905, 2026-12-13).
 
 ## 7. Error codes
 
@@ -320,8 +327,10 @@ never throws. Adding a code keeps the protocol number (§10).
   ([ADR-0002](../../decisions/0002-architecture-backbone.md), rule 4). The same code runs in the browser and in a Node
   worker.
 - **What is tested:** `packages/rules` checks that Node's main thread and a Node `worker_threads` Worker give the same
-  state, and pins Mulberry32's output for fixed seeds. The conformance kit (K10) runs the same pinned vectors in
-  browsers. That browsers and Node agree is not proven yet `[U]`.
+  state, and pins Mulberry32's output for fixed seeds (`packages/rules/src/vectors.ts`). The conformance kit's test
+  "the pinned Mulberry32 vectors match" (`packages/game-kit/conformance/browser.spec.ts`) runs the built
+  `packages/rules` in Chromium and WebKit and asserts the same values; it passed in Chromium 159 and WebKit 27.2 (CI
+  run 49073577905, 2026-12-13).
 - **Determinism hazards** that rules must avoid, since engines may differ on them:
   - `Math.sin`, `Math.exp` and the other functions the spec calls "implementation-approximated", and the `**`
     operator ([ECMA-262 §21.3.2](https://tc39.es/ecma262/#sec-function-properties-of-the-math-object));
@@ -358,8 +367,21 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
 **A game must not:**
 
 - make a network request outside its own folder: no CDNs, fonts, analytics or ads;
-- use `eval` or inline scripts (the production CSP of K10 enforces it);
+- use `eval` or inline scripts (the production CSP enforces it);
 - open pop-ups, navigate the top window or submit forms (the sandbox blocks them);
 - navigate its own frame (the sandbox allows it; §6.1);
 - assume the hub's origin: it reads it from the fragment (§6.2);
 - call the platform API. The hub calls it on the game's behalf.
+
+**A game may** (owner, 2026-12-07, decision C5 of
+[packet K10](../../plans/m0-walking-skeleton/packets/k10-conformance.md#decisions)):
+
+- compile and run WebAssembly (`'wasm-unsafe-eval'` in `script-src`; it allows no JS `eval`);
+- use inline styles (`'unsafe-inline'` in `style-src`; no script runs from it, and images, fonts and requests stay
+  limited to `'self'`, so a style cannot send data out);
+- start workers (`worker-src 'self' blob:`). In practice only from `blob:` URLs: the game's document has an opaque
+  origin, so `new Worker('./worker.js')` throws `SecurityError`, while a worker from a `blob:` URL the game creates
+  runs (Chromium 159, a one-off check on 2026-12-13, not part of the suite).
+
+The production headers of a game's files, this CSP included, have one source: `packages/game-kit/src/headers.ts`.
+The conformance kit serves game files with it, and the games host (K9) reuses it.
