@@ -1,0 +1,3 @@
+# Tò He is a private app for invited friends: nothing here is for search engines (ADR-0009).
+User-agent: *
+Disallow: /

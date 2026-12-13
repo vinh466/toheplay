@@ -254,45 +254,41 @@ with a message that says so. Testcontainers finds Docker through `DOCKER_HOST` o
 
 ## Site
 
-`apps/site` (`@toheplay/site`) is the Discover zone at `/` on the players' host: a static Astro build
-([ADR-0006](../decisions/0006-stack-baseline.md)) with no client-side JavaScript. Its pages and checks were set in
-[packet K6](../plans/m0-walking-skeleton/packets/k6-site-app.md).
+`apps/site` (`@toheplay/site`) is the closed entry page at `/` on the players' host: a static Astro build
+([ADR-0006](../decisions/0006-stack-baseline.md)) with no client-side JavaScript.
+Nothing in it is indexed ([ADR-0009](../decisions/0009-private-app-for-friends.md)). Packet
+[K6](../plans/m0-walking-skeleton/packets/k6-site-app.md) built it; packet
+[K6b](../plans/m0-walking-skeleton/packets/k6b-closed-site.md) closed it. It handles no code: invite and link-code
+links land on `/play/join`, which the hub serves.
 
 ### Run it
 
 ```sh
 pnpm stack:up
 pnpm --filter @toheplay/site dev    # astro dev on 127.0.0.1:7200, polling, behind https://toheplay.localhost:8443/
-curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/games/hello/
+curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/
 ```
 
 | Variable | Default | What |
 | --- | --- | --- |
-| `SITE_URL` | `https://toheplay.localhost:8443` | Astro's `site`: the base of the canonical and Open Graph URLs |
 | `TOHE_SITE_PORT` | `7200` | Port of the dev server; Caddy proxies everything that is not `/api`, `/ws` or `/play` to it |
 
 Astro's telemetry is off in every script (`ASTRO_TELEMETRY_DISABLED=1`). Started from a shell that is not a terminal
 (an agent, a script), `astro dev` 7 detaches and prints its pid; stop it with
 `pnpm --filter @toheplay/site exec astro dev stop`.
 
-### Games and their pages
-
-A game gets a page at `/games/<id>/` from a content entry, `apps/site/src/content/games/<id>.ts` (the hook and up to
-three lines of how to play), listed in `src/content/games/index.ts`. The title comes from the game's manifest,
-`games/<id>/game.json`. The build validates the manifest against the Game Contract (`@toheplay/contract`) and fails
-when it is missing, invalid, or has an id other than its entry's.
-
 ### Build
 
 `pnpm --filter @toheplay/site build` runs, in order:
 
-1. `astro build` to `apps/site/dist/`.
-2. `scripts/check-pages.ts`: fails the build unless every page has a non-empty `<title>`, one meta description, one
-   absolute canonical link, `og:title`, `og:description` and an absolute `og:url`, exactly one `<h1>`, and JSON-LD
-   that parses, with `"@context": "https://schema.org"` and an `@type`.
+1. `astro build` to `apps/site/dist/`, with `public/robots.txt` copied in.
+2. `scripts/check-pages.ts`: fails the build unless every page has a non-empty `<title>`, one meta description,
+   exactly one `<h1>` and one robots meta with `noindex` and `nofollow`, and no canonical link, Open Graph tag or
+   JSON-LD; and unless `robots.txt` disallows everything for `User-agent: *`, with no `Allow` line.
 3. `scripts/measure-js.ts`: writes the JavaScript each page ships (inline scripts, script files and their static
-   imports; raw and gzip bytes) to `apps/site/dist/budget.json`, and prints it. It measures only; there is no limit
-   yet.
+   imports; raw and gzip bytes) to `apps/site/dist/budget.json`, and prints it. The page ships none.
+
+The `X-Robots-Tag: noindex` header on every response comes with the delivery (K9).
 
 ## Conformance
 

@@ -1,21 +1,16 @@
 ---
-// The one layout: every head tag scripts/check-pages.ts requires (packet K6, S2), and the page's JSON-LD.
-import { absoluteUrl, jsonLdScript, SITE_NAME } from '../lib/head.ts';
+// The one layout: the head tags scripts/check-pages.ts requires, and none it refuses (packet K6b, C3 and C4).
+// No canonical link, no Open Graph, no JSON-LD: the app is closed and never indexed (ADR-0009 §1).
 
 interface Props {
-  /** The page's own title; the layout appends the site name. */
-  title: string;
+  /** The page's own title; the layout appends the site name. Left out on the entry page. */
+  title?: string;
   description: string;
-  /** The page's path, starting and ending with `/`. */
-  path: string;
-  /** A schema.org object; the layout adds `@context`. */
-  jsonLd: Record<string, unknown>;
 }
 
-const { title, description, path, jsonLd } = Astro.props;
-const fullTitle = path === '/' ? title : `${title} · ${SITE_NAME}`;
-const url = absoluteUrl(path, Astro.site);
-const ldJson = jsonLdScript(jsonLd);
+const SITE_NAME = 'Tò He';
+const { title, description } = Astro.props;
+const fullTitle = title === undefined ? SITE_NAME : `${title} · ${SITE_NAME}`;
 ---
 
 <!doctype html>
@@ -23,16 +18,27 @@ const ldJson = jsonLdScript(jsonLd);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={url} />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content={SITE_NAME} />
-    <meta property="og:locale" content="vi_VN" />
-    <meta property="og:title" content={fullTitle} />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={url} />
-    <script type="application/ld+json" set:html={ldJson} />
+    <style is:global>
+      body {
+        max-width: 36rem;
+        margin: 0 auto;
+        padding: 1.5rem 1rem;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      .button {
+        display: inline-block;
+        padding: 0.75rem 1.5rem;
+        border-radius: 0.5rem;
+        background: #b3261e;
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+    </style>
   </head>
   <body>
     <slot />
