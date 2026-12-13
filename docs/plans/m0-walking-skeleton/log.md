@@ -358,3 +358,12 @@ Append-only. Newest last.
   merged yet, so amended in place), the overview, K6b (C5 kept as a number only), K8b B10 and K5b B13.
 - A first draft of the notice, which K6b's builder wrote from the identity spec, stays in the history of PR #20
   (commit `cc4e2fd`, `apps/site/src/pages/privacy/index.astro`) for the day it comes back.
+
+## 2026-12-13: K6b, the closed site
+
+- A `builder` at effort medium, 1 round, built [K6b](packets/k6b-closed-site.md) in its own worktree, with a
+  privacy notice page. The master reviewed the patch, re-ran `pnpm verify` and rewrote the guide's "Site" section.
+  When the owner moved the notice to the end, the master removed the `/privacy/` page and its link.
+- `@toheplay/contract` is now an unused dependency of `apps/site`, left in place so K6b changes no lockfile (C8);
+  a later change with a lockfile turn removes it.
+- Not run: the dev-stack check of `/` and `/games/hello/`, which waits until K5a, which changes the stack, merges.

@@ -23,7 +23,7 @@ describe('measure', () => {
     });
   });
 
-  it('counts no JavaScript for a page without scripts; JSON-LD is not JavaScript', () => {
+  it('counts no JavaScript for a page without scripts; a JSON data script is not JavaScript', () => {
     expect(measure(pages).pages['/no-description.html']).toEqual({ raw: 0, gzip: 0, files: [] });
   });
 });
