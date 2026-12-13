@@ -52,8 +52,24 @@ const game = (extra: Record<string, string> = {}) =>
 
 describe('tohe-game-sw', () => {
   it('lists every file of the build but the worker, sorted, with / separators', () => {
-    const dir = game({ 'sw.js': `${WORKER_MARK}\n`, 'assets/img/a.png': 'png' });
-    expect(listBuildFiles(dir)).toEqual(['assets/img/a.png', 'assets/index-1.js', 'game.json', 'index.html']);
+    const dir = game({ 'sw.js': `${WORKER_MARK}\n`, 'assets/img/a.png': 'png', 'play/sw.js': 'a nested file' });
+    expect(listBuildFiles(dir)).toEqual([
+      'assets/img/a.png',
+      'assets/index-1.js',
+      'game.json',
+      'index.html',
+      'play/sw.js',
+    ]);
+  });
+
+  it('leaves out source maps, dotfiles and dot folders', () => {
+    const dir = game({
+      'assets/index-1.js.map': '{}',
+      '.DS_Store': 'x',
+      'assets/.hidden': 'x',
+      '.vite/manifest.json': '{}',
+    });
+    expect(listBuildFiles(dir)).toEqual(['assets/index-1.js', 'game.json', 'index.html']);
   });
 
   it('names the cache by the version and a hash that changes with any file', () => {

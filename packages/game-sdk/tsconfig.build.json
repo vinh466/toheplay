@@ -5,7 +5,8 @@
     "outDir": "dist",
     "lib": ["ES2024", "DOM"],
     "rewriteRelativeImportExtensions": true,
-    "types": ["node"]
+    "types": []
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/build-worker.ts"]
 }

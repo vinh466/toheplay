@@ -386,3 +386,18 @@ Append-only. Newest last.
   Q-025: forbid OPFS). Contract §11 names the origin private file system; the kit fails any call to
   `navigator.storage.getDirectory()`, and a self-test fixture (`opfs`) proves it. The master made the change in
   PR #21 before the merge.
+
+## 2026-12-13: K5c, offline game files and an installable hub
+
+- The owner made the offline check required for every game (O7, T3): "Bắt buộc" (required).
+- A `builder` at effort high built [K5c](packets/k5c-offline.md) in 2 rounds (the build; the review fixes). A
+  `reviewer` at effort high: no critical or high finding; 4 medium and 8 low, all taken. The main ones:
+  - a game whose entry sits in a subfolder registered its worker at the wrong place; the SDK now finds `/<version>/`
+    from the entry's depth;
+  - the self-test did not prove the offline half of the new check: a worker that answers nothing passed in Chromium
+    through the HTTP cache. The check now requires every file of the game's folder, offline, to come from its
+    service worker, and a `pass-through-worker` fixture proves it fails;
+  - an old hub build keeps running until every `/play/` page closes: an open item for K5b and K9 (`play.md`).
+- The master re-ran `pnpm verify`, `pnpm conformance` and `pnpm e2e` in Chromium and WebKit. One conformance run
+  failed once with `net::ERR_NETWORK_CHANGED` while a parallel run created Docker networks; two re-runs passed.
+- `hello`'s worker stores 4 files, 40 KB. The measurement on a real iPhone waits for K9.

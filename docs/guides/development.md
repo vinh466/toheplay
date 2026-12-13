@@ -308,11 +308,12 @@ pnpm conformance   # build, the kit's self-test, then every games/*/dist
 `pnpm conformance` runs three things:
 
 1. `turbo run build`.
-2. The self-test, `node packages/game-kit/conformance/self-test.ts`: the game checks on copies of `games/hello/dist`,
-   twelve of them broken on purpose (an inline script, requests outside the folder, a cookie, `localStorage`,
-   IndexedDB, a cache entry that is not a built file, each of those four written and then cleaned up before the run
-   ends, a build without its service worker, and a `hello` that does not match the manifest). It fails unless each
-   copy fails exactly its matching checks.
+2. The self-test, `node packages/game-kit/conformance/self-test.ts`: the game checks on copies of
+   `games/hello/dist`, one intact and the others broken on purpose: an inline script; requests outside the folder; a
+   cookie, `localStorage`, IndexedDB and a cache entry that is not a built file, each also written and then cleaned up
+   before the run ends; a call to the origin private file system; a build without its service worker; a worker that
+   passes every request to the network; and a `hello` that does not match the manifest. It fails unless each copy
+   fails exactly its matching checks (the list is `fixtures` in the script).
 3. The suite, `node packages/game-kit/src/cli.ts --tap <id>=<selector> games/*/dist`: the game checks for every game,
    and the browser checks once.
 
@@ -328,9 +329,10 @@ uncaught error.
   it is one of the game's built files, byte for byte, as the SDK's worker stores them.
 - The offline check (packet [K5c](../plans/m0-walking-skeleton/packets/k5c-offline.md), O7) plays the game online,
   waits up to 10 s for its service worker to be activated, goes offline (`context.setOffline(true)`) and opens the
-  fake hub in a new page. The game's document must be served by its worker, finish the handshake and, with `--tap`,
-  save. The fake hub opens offline through a worker of its own, `packages/game-kit/hub/sw.js`, registered for this
-  check only.
+  fake hub in a new page. The game's document must be controlled by its worker, every file of its folder must be
+  answered by the worker (Playwright's `response.fromServiceWorker()`, so the HTTP cache does not count), and the
+  game must finish the handshake and, with `--tap`, save. The fake hub opens offline through a worker of its own,
+  `packages/game-kit/hub/sw.js`, registered for this check only.
 
 The browser checks: the pinned Mulberry32 vectors of `packages/rules`, and probes, under the game's own origin, of
 CORS, the `#hub=` fragment, self-navigation and a transferred `MessagePort`, the hub's document out of reach, a
@@ -349,6 +351,7 @@ same-origin `fetch` and a worker from the game's folder. A probe prints its find
   headers but `Cache-Control: no-cache`.
 - **A game's service worker** is written by `tohe-game-sw <dist>` (a command of `@toheplay/game-sdk`), which a game's
   `build` script runs after `vite build`; see the [Game Contract](../architecture/contracts/game-contract.md) §11.
+  After pulling the change that added it, run `pnpm install` once, so pnpm links the command into each game.
 - **Browsers on Linux** need system libraries. If Playwright reports missing ones, install them with your package
   manager (`playwright install-deps` needs root). CI installs them with `--with-deps`. WebKit on Linux is not Safari on
   iPhone: a pass there is evidence, not proof (packet K10, C1).
@@ -375,6 +378,11 @@ Open `https://toheplay.localhost:8443/play/hello`. The game loads from `https://
 API is needed: saves stay on the device until K5b. `dev` and `build` read the root `.env` when it exists; a variable set
 in the shell wins. `dev` does not rebuild games; run `pnpm build` again after changing one. There is no Fast Refresh:
 reload the page after a change.
+
+A rebuilt game keeps its version, so the browser keeps playing the old build: the game's service worker answers from
+its cache, and its new worker waits until no page of the old one is open. To see the new build, close every tab of
+the hub and open it again, or tick "Update on reload" in the developer tools (Application, Service workers) for the
+game's origin, or bump the game's `version` ([Game Contract](../architecture/contracts/game-contract.md) §11).
 
 | Variable | Default | What |
 | --- | --- | --- |

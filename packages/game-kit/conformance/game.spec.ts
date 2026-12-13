@@ -243,8 +243,9 @@ for (const game of gamesFromEnv()) {
     });
 
     // Contract §11 (packet K5c, O7; owner, 2026-12-13): a game opened once plays offline. The kit loads it online,
-    // waits for its service worker, goes offline and opens the hub again. The game's document must be served by its
-    // worker, so a pass never rests on the HTTP cache, which WebKit does not use offline (the offline note, §4 row 1o).
+    // waits for its service worker, goes offline and opens the hub again. Every file of the game's folder must then be
+    // answered by its worker (`respondWith`), so a pass never rests on the HTTP cache: Chromium serves a game from it
+    // offline, WebKit does not (the offline note, §4 row 1o; the self-test's pass-through worker).
     test('plays offline after one online load', async ({ page, context }) => {
       const hub = await open(page);
       expect(await hub.waitForReady(), 'no ready online').toBe(true);
@@ -254,10 +255,23 @@ for (const game of gamesFromEnv()) {
 
       await context.setOffline(true);
       try {
-        const again = await open(await context.newPage());
+        const offlinePage = await context.newPage();
+        const folderUrl = `${servers.games.origin}${prefix}`;
+        const answered: { url: string; byWorker: boolean }[] = [];
+        offlinePage.on('response', (response) => {
+          if (response.url().startsWith(folderUrl)) {
+            answered.push({ url: response.url(), byWorker: response.fromServiceWorker() });
+          }
+        });
+        const again = await open(offlinePage);
         expect(await again.waitForReady(), 'no ready offline').toBe(true);
         const controlled = await (await again.gameFrame()).evaluate(() => Boolean(navigator.serviceWorker?.controller));
-        expect(controlled, "offline, the game's document is not served by its service worker").toBe(true);
+        expect(controlled, "offline, the game's document is not controlled by its service worker").toBe(true);
+        expect(answered.length, "offline, no file of the game's folder was answered").toBeGreaterThan(0);
+        expect(
+          answered.filter((r) => !r.byWorker).map((r) => r.url),
+          "offline, files of the game's folder its service worker did not answer",
+        ).toEqual([]);
         if (game.tap && manifest.capabilities.includes('save')) {
           await tap(again, game.tap);
           expect(

@@ -45,12 +45,29 @@ describe('check-dist', () => {
 
   it("fails a build whose worker's list misses a built file", () => {
     const missing = files.filter((file) => file.name !== 'assets/index-1.js');
-    expect(checkDist(dist(missing))).toEqual(['the service worker does not list assets/index-1.js']);
+    // Its cache name is then another build's hash too.
+    expect(checkDist(dist(missing))).toEqual([
+      'the service worker does not list assets/index-1.js',
+      expect.stringMatching(/does not match the build's hash/),
+    ]);
   });
 
   it('fails a build whose worker lists a file the build does not hold', () => {
     expect(checkDist(dist([...files, { name: 'gone.js', content: '' }]))).toEqual([
       'the service worker lists files the build does not hold: gone.js',
+      expect.stringMatching(/does not match the build's hash/),
+    ]);
+  });
+
+  it('passes source maps and dot folders the worker leaves out', () => {
+    expect(checkDist(dist(files, { 'assets/index-1.js.map': '{}', '.vite/manifest.json': '{}' }))).toEqual([]);
+  });
+
+  it("fails a build whose worker's cache name is not the build's hash", () => {
+    const dir = dist();
+    writeFileSync(join(dir, 'index.html'), '<!doctype html><title>changed after the worker was written</title>');
+    expect(checkDist(dir)).toEqual([
+      expect.stringMatching(/^the service worker's cache tohe-play:[0-9a-f]{16} does not match the build's hash/),
     ]);
   });
 

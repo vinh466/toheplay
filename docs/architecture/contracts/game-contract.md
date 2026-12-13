@@ -445,9 +445,11 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
 - accept or discard a save written by an earlier version of itself: `init.save` is not tied to a version (§8);
 - play offline after one online load: once the hub has framed it online, it starts, finishes the handshake and saves
   with the device offline, its files served by its own service worker (v1 PRD §5.5; owner, 2026-12-13: "Bắt buộc",
-  packet [K5c](../../plans/m0-walking-skeleton/packets/k5c-offline.md), O7). The worker the SDK provides does it
-  (below). The conformance kit checks it, and needs the game's document to be served by its worker: the HTTP cache
-  alone does not count, since WebKit did not use it offline in the same session (the offline note, §4 row 1o).
+  packet [K5c](../../plans/m0-walking-skeleton/packets/k5c-offline.md), O7). So a game ships a service worker on its
+  own origin, scoped to its folder, that keeps its built files in Cache Storage and answers for them; the worker the
+  SDK provides does it (below). The conformance kit checks it, and needs every file of the game's folder to be
+  answered by the worker offline: the HTTP cache alone does not count. Chromium serves a game from it offline,
+  WebKit did not in the same session (the offline note, §4 row 1o), and a pass must hold in both.
 
 **A game must not:**
 
@@ -472,27 +474,31 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
   folder is same-origin and allowed by `worker-src 'self'` `[A]`. **Re-proof (K5a)**, probe "worker-src 'self': a
   worker from the game's folder runs": `new Worker('./worker-script.js')` ran and answered, with no CSP violation, in
   Chromium 159 (Playwright 1.65.2, run locally on 2026-12-13). WebKit: the same, CI run 49099627164 on PR #21;
-- and, since the owner's decision of 2026-12-13 (ADR-0008, decision 3), register its own service worker on its
-  origin, within its folder, and keep its own built files in Cache Storage for offline play. The SDK provides a
-  default worker (below).
+- replace the SDK's worker with its own, within its folder (`connect({ worker })`), as long as it still plays
+  offline after one online load (the "must" above; ADR-0008, decision 3).
 
 **The worker the SDK provides** (packet K5c, O4–O6 and O8):
 
 - **The build step.** `tohe-game-sw <dist>`, a command of `@toheplay/game-sdk`, runs after the game's own build and
-  writes `sw.js` next to the entry: the default worker, the list of every file of the build but itself, and the name
-  of its cache, `tohe-game:<version>:<build hash>` (the hash covers every listed file's path and content). It refuses
-  to overwrite an `sw.js` it did not write. `games/hello` runs it in its `build` script.
-- **Registration.** `connect()` registers `./sw.js` once `init` has arrived and `ready` is sent, and only when the
-  page is online and the browser offers service workers. A failure is a console warning, never an error or a
-  rejection: the game plays on, online. `connect({ worker })` names another worker; `worker: false` registers none,
-  and the game then fails the offline check unless its own worker does the same. A failure is not reported to the hub:
+  writes `sw.js` at the top of the game's folder, `/<version>/sw.js`, wherever the entry is: the default worker, the
+  list of the files it stores, and the name of its cache, `tohe-game:<version>:<build hash>` (the hash covers every
+  listed file's path and content). It stores every file of the build but itself, source maps (`*.map`) and anything
+  under a name that starts with a dot `[A]`. It refuses to overwrite an `sw.js` it did not write. `games/hello` runs
+  it in its `build` script.
+- **Registration.** `connect()` registers `/<version>/sw.js` with the scope `/<version>/` once `init` has arrived and
+  `ready` is sent, and only when the page is online and the browser offers service workers. It finds the folder from
+  the document's URL and the manifest's `entry`, so an entry in a subfolder (`play/index.html`) registers the same
+  worker. A failure is a console warning, never an error or a rejection: the game plays on, online.
+  `connect({ worker })` names another worker, a path relative to the folder; `worker: false` registers none, and the
+  game then fails the offline check unless its own worker does the same. A failure is not reported to the hub:
   protocol 1 has no message for it `[A]`.
 - **What it does.** Its scope is the game's folder, `/<version>/`. On install it stores every listed file, and the
   install fails when one cannot be fetched. It answers a `GET` of a listed file from its cache, and from the network
   when the entry is gone. Every other request goes to the network untouched, so the rule on requests above still
   holds. On activate it deletes the caches of its own version that another build of that version left. Caches of
-  older versions stay until the browser evicts them `[A]`: one worker cannot know which versions the hub still serves
-  (N and N−1, §10), so a clean-up across versions is open.
+  older versions stay until the browser evicts them `[A]`: one worker cannot know which versions of the game the hub
+  still frames, and how long the games host keeps an older version's folder is not decided yet, so a clean-up across
+  versions is open.
 - **Headers.** The games host serves `sw.js` with the headers of every other file, except `Cache-Control: no-cache`,
   so the browser checks it for an update; it sends no `Service-Worker-Allowed`, since the scope is the worker's own
   folder (O8). The CSP header, `sandbox` included, comes with it too: the worker registered, installed and served the

@@ -16,9 +16,17 @@ export interface BuiltFile {
   readonly content: string | Uint8Array;
 }
 
-/** The worker's configuration for a build: every file but the worker, sorted, and a cache named by their hash. */
+/**
+ * Whether a built file is one the worker stores: not the worker itself, not a source map, and nothing under a dotfile
+ * or dot folder (`.vite/`) `[A]`. The same rule as the game's worker (`@toheplay/game-sdk`, `isPrecached`).
+ */
+export function isPrecached(name: string): boolean {
+  return name !== HUB_WORKER_FILE && !name.endsWith('.map') && !name.split('/').some((part) => part.startsWith('.'));
+}
+
+/** The worker's configuration for a build: every file it stores, sorted, and a cache named by their hash. */
 export function hubWorkerConfig(files: readonly BuiltFile[]): HubWorkerConfig {
-  const listed = files.filter((file) => file.name !== HUB_WORKER_FILE).sort((a, b) => (a.name < b.name ? -1 : 1));
+  const listed = files.filter((file) => isPrecached(file.name)).sort((a, b) => (a.name < b.name ? -1 : 1));
   const hash = createHash('sha256');
   for (const file of listed) {
     hash.update(`${file.name}\0${createHash('sha256').update(file.content).digest('hex')}\n`);

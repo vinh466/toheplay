@@ -456,14 +456,18 @@ describe('save', () => {
 });
 
 describe('the service worker (packet K5c, O5)', () => {
-  const register = () => {
-    const calls: { url: string; at: string[] }[] = [];
+  const GAME = 'https://hello.games.example';
+
+  /** Stubs `navigator` and the document's `location`; records each registration and what the hub had by then. */
+  const register = (documentUrl = `${GAME}/1.0.0/index.html#hub=x`) => {
+    const calls: { script: string; scope: string | undefined; at: string[] }[] = [];
     let hub: FakeHub | undefined;
+    vi.stubGlobal('location', { href: documentUrl });
     vi.stubGlobal('navigator', {
       onLine: true,
       serviceWorker: {
-        register: (url: string) => {
-          calls.push({ url, at: hub?.types() ?? [] });
+        register: (script: string, options?: { scope?: string }) => {
+          calls.push({ script, scope: options?.scope, at: hub?.types() ?? [] });
           return Promise.resolve({});
         },
       },
@@ -471,7 +475,7 @@ describe('the service worker (packet K5c, O5)', () => {
     return { calls, use: (h: FakeHub) => (hub = h) };
   };
 
-  it('registers ./sw.js once the handshake is done, and not before', async () => {
+  it("registers the folder's sw.js once the handshake is done, and not before", async () => {
     const { calls, use } = register();
     const hub = use(new FakeHub());
     const session = connect({ manifest, port: hub });
@@ -480,25 +484,36 @@ describe('the service worker (packet K5c, O5)', () => {
     hub.sendInit();
     await session;
     await hub.settle();
-    expect(calls).toEqual([{ url: './sw.js', at: ['hello', 'hello', 'hello'] }]);
+    expect(calls).toEqual([
+      { script: `${GAME}/1.0.0/sw.js`, scope: `${GAME}/1.0.0/`, at: ['hello', 'hello', 'hello'] },
+    ]);
     expect(hub.types().at(-1)).toBe('ready');
+  });
+
+  it('registers the same worker and scope for an entry in a subfolder', async () => {
+    const { calls } = register(`${GAME}/1.0.0/play/index.html#hub=x`);
+    await connected(new FakeHub(), { ...manifest, entry: 'play/index.html' });
+    expect(calls.map(({ script, scope }) => ({ script, scope }))).toEqual([
+      { script: `${GAME}/1.0.0/sw.js`, scope: `${GAME}/1.0.0/` },
+    ]);
   });
 
   it('registers the worker the game names, and none when it says false', async () => {
     const { calls } = register();
     const named = new FakeHub();
-    const first = connect({ manifest, port: named, worker: './offline.js' });
+    const first = connect({ manifest, port: named, worker: 'offline.js' });
     named.sendInit();
     await first;
     const none = new FakeHub();
     const second = connect({ manifest, port: none, worker: false });
     none.sendInit();
     await second;
-    expect(calls.map((call) => call.url)).toEqual(['./offline.js']);
+    expect(calls.map((call) => call.script)).toEqual([`${GAME}/1.0.0/offline.js`]);
   });
 
   it('connects when registration fails', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('location', { href: `${GAME}/1.0.0/index.html` });
     vi.stubGlobal('navigator', { onLine: true, serviceWorker: { register: () => Promise.reject(new Error('404')) } });
     const { hub, session } = await connected();
     expect(session.seed).toBe(1234);

@@ -42,6 +42,13 @@ tự làm đi"; they follow ADR-0008.
 | O9 | Install | `apps/play` ships a web app manifest (`name` "Tò He", `start_url` `/play`, `scope` `/play/`, `display` `standalone`) and icons generated at build time by a script with no dependency: 192 and 512 px PNG, and a 180 px `apple-touch-icon`. Placeholder art `[A]` | Install needs a manifest and icons; real art is the owner's later |
 | O10 | The iPhone | The measurement on a real iPhone moves after K9 (a deployed host with a real certificate). This packet proves Chromium and WebKit in CI only | A phone cannot trust the dev stack's local certificate without setup the owner should not need |
 
+**Changed while building** (2026-12-13; the builder found them, the master accepted them in review):
+
+- **O9.** `start_url` is `/play/`, not `/play`. A start URL outside the manifest's scope (`/play/`) makes browsers drop
+  the scope. The hub's worker has the same scope, so `/play` without a slash is not served offline.
+- **O5.** A registration that fails is a console warning in the game only, not a fact sent to the hub: protocol 1 has
+  no message for it, and adding one is a contract change outside this packet `[A]`.
+
 ## Scope
 
 **In:**

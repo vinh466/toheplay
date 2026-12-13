@@ -26,7 +26,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.build-node.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

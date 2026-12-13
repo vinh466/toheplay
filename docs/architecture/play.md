@@ -143,26 +143,49 @@ game's requests: the game is on another origin.
 **The hub's worker** (`src/sw/hub-worker.ts`, O2, O3):
 
 - The build writes it as `/play/sw.js`, scope `/play/` (`scripts/web-app.ts`, `scripts/hub-sw.ts`), with the list of
-  every built file and a cache named `tohe-play:<hash of the build>`. `check-dist` fails a build whose worker misses
-  a built file or lists one the build does not hold.
+  every built file but source maps and dotfiles, and a cache named `tohe-play:<hash of the build>`. `check-dist`
+  fails a build whose worker misses a built file, lists one the build does not hold, or names its cache by another
+  hash.
 - The page registers it after `load`, in a build only (`src/sw/register.ts`); `vite` in dev has none. A failure is a
   console warning: the hub works online.
 - On install it stores every listed file, revalidated with the server (`cache: 'no-cache'`). From that cache it
   answers a `GET` of a listed file with that file, and any other navigation inside `/play/` with `index.html`; from
-  the network only when an entry is gone. It never answers `/`, `/api/**`, `/ws`, `/play` without a slash (outside its scope), another host,
-  or a method other than `GET`. On activate it deletes the hub's older caches.
+  the network only when an entry is gone. It never answers `/`, `/api/**`, `/ws`, `/play` without a slash (outside
+  its scope), another host, or a method other than `GET`. On activate it deletes the hub's older caches.
 - **Updates** `[A]`: it never calls `skipWaiting`. A new build's worker installs and waits until no page of the old
   one is open, so a running game never gets new code in the middle of a session; the hub takes it on the next start.
 - The hub knows one version of each game, from its build. A game whose new version the hub frames has to be opened
   online once more; until then the hub says it needs the network to open the first time.
+
+**An old hub keeps running.** The hub's pages come from the cache first, and a new worker waits. So a device runs
+the build it first stored until every `/play/` page and the installed app are closed, then starts the new one on the
+next open; a phone that keeps the app in the background can stay on the old build for days `[A]`. Meanwhile:
+
+- it frames the game versions its build knows. If the games host has dropped one of them, that game opens only from
+  the device's game cache, and not at all on a device that never stored it;
+- it calls the API with the requests of its own build. Once K5b syncs, an API that changed underneath can refuse
+  them.
+
+Whatever happens, local saves stay safe as [save sync §7](contracts/save-sync.md#7-client-rules-the-play-app-k5)
+requires: a refused or failed push keeps the save on the device (rules 11 to 13), and nothing here deletes a record.
+
+**What the players' host must send** (K9): `/play/sw.js`, `/play/index.html` and every route the SPA answers with
+it, `/play/manifest.webmanifest` and `/play/icons/*` with `Cache-Control: no-cache`, so the browser revalidates them
+and finds a new build (as O8 does for a game's worker); `/play/assets/*`, whose names carry a content hash, may be
+cached for a year, `immutable`. `/play/manifest.webmanifest` is served as `application/manifest+json`.
 
 **Install** (O9): the build writes `manifest.webmanifest` (name "Tò He", `start_url` and `scope` `/play/`, `display`
 `standalone`) and placeholder icons `[A]`, 192 and 512 px in the manifest and a 180 px `apple-touch-icon`, drawn by
 `scripts/png.ts` with no dependency. `index.html` links them, with a `theme-color`. The start URL is `/play/`, not
 `/play`: a start URL outside the scope makes browsers drop the scope.
 
-**Not yet:** the measurement on a real iPhone, which needs a deployed host with a real certificate (K9; K5c, O10),
-and a clean-up of older versions' game caches (O6).
+**Not yet:**
+
+- the measurement on a real iPhone, which needs a deployed host with a real certificate (K9; K5c, O10);
+- a clean-up of older versions' game caches (O6);
+- **open, for K5b and K9:** how an old hub meets a newer API. Either the API stays compatible with the hub one build
+  back (N−1), or it answers an old hub "too old" and the hub asks the player to reload, after its saves are stored.
+  Which one, and how long N−1 lasts, is not decided.
 
 ## Data on the device
 

@@ -5,8 +5,10 @@ export { type ConnectOptions, connect, HELLO_INTERVAL_MS, type Session } from '.
 export { GameSdkError, type GameSdkErrorCode } from './errors.ts';
 export { browserPort, hubOriginFromHash, type Port, type PortWindow } from './port.ts';
 export {
-  DEFAULT_WORKER_URL,
   registerWorker,
+  WORKER_FILE,
+  type WorkerLocation,
   type WorkerNavigator,
   type WorkerRegistration,
+  workerLocation,
 } from './register-worker.ts';

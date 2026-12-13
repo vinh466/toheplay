@@ -1,4 +1,4 @@
-// The kit's own test: runs the game checks on copies of the built games/hello, twelve of them broken on purpose, and
+// The kit's own test: runs the game checks on copies of the built games/hello, thirteen of them broken on purpose, and
 // asserts that exactly the matching checks fail. Needs games/hello built. Extra arguments go to Playwright, e.g.
 // `--project chromium`.
 //
@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
+import { readGameWorkerConfig, WORKER_FILE, writeGameWorker } from '@toheplay/game-sdk/build';
 
 const kitRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const helloDist = resolve(kitRoot, '../../games/hello/dist');
@@ -97,6 +98,12 @@ const fixtures: Record<string, { breakIt: (dir: string) => void; fails: string[]
     breakIt: (dir) => rmSync(join(dir, 'sw.js')),
     fails: ['plays offline after one online load'],
   },
+  // A worker that registers and stores nothing: every request goes to the network, so offline the game has only the
+  // HTTP cache. It must fail the offline check alone, which proves the check needs the worker's own answers.
+  'pass-through-worker': {
+    breakIt: (dir) => editFile(join(dir, 'sw.js'), () => "self.addEventListener('fetch', () => {});\n"),
+    fails: ['plays offline after one online load'],
+  },
   'wrong-hello': {
     // The game's hello says 0.1.0; the manifest the hub loads says otherwise, so the hub must not answer it.
     breakIt: (dir) =>
@@ -165,6 +172,10 @@ try {
     const dir = join(work, name);
     cpSync(helloDist, dir, { recursive: true });
     fixture.breakIt(dir);
+    // As a game's build does after any change: the SDK's worker lists the copy's files as they now are. A copy whose
+    // worker was removed or replaced on purpose keeps it as it is.
+    const worker = join(dir, WORKER_FILE);
+    if (existsSync(worker) && readGameWorkerConfig(readFileSync(worker, 'utf8'))) writeGameWorker(dir);
   }
   const dirs = Object.keys(fixtures).map((name) => join(work, name));
   const run = spawnSync(
