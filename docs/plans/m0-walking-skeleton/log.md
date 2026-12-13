@@ -358,3 +358,19 @@ Append-only. Newest last.
   merged yet, so amended in place), the overview, K6b (C5 kept as a number only), K8b B10 and K5b B13.
 - A first draft of the notice, which K6b's builder wrote from the identity spec, stays in the history of PR #20
   (commit `cc4e2fd`, `apps/site/src/pages/privacy/index.astro`) for the day it comes back.
+
+## 2026-12-13: K5a, the Play hub
+
+- A `builder` at effort high built [K5a](packets/k5a-play-hub.md) in its own worktree, in 2 rounds: the build, then
+  the review fixes and a WebKit failure. A `reviewer` at effort high read the diff: no critical or high finding, 3
+  medium, 9 low, all taken.
+- **A bug that only WebKit showed.** Dexie 4's `liveQuery` shows a write to watchers in the same tab before it
+  commits, and the session learned the new version only after the write, so it took its own save for a change by
+  another tab and restarted the game, which saved again. Rule 2 now tells the session before the write, with rollback
+  on abort; unit tests reproduce the order.
+- The master fixed one flaky E2E test (the handshake timeout, on an installed clock that ran with real time) and
+  re-ran the checks locally in Chromium. CI run 49099627164 passed every job, Chromium and WebKit; the contract's
+  **Re-proof (K5a)** places record it.
+- New question for the owner: [Q-025](../../questions.md#q-025-is-the-origin-private-file-system-storage-a-game-may-use)
+  (the origin private file system). Until it is answered, the kit reports it as a fact.
+- `/play/hello` ships about 142 KB of JavaScript, gzip (React, React Router, Dexie, `zod/mini`). Measured only.
