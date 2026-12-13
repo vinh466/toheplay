@@ -4,21 +4,33 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { gameFileHeaders } from '../src/headers.ts';
-import { resolveMountedFile, type StaticServer, startGameServer } from '../src/server.ts';
+import {
+  findBuiltGames,
+  gameIdFromHost,
+  resolveMountedFile,
+  type StaticServer,
+  startGameServer,
+  startHostGamesServer,
+} from '../src/server.ts';
 
 const players = 'http://127.0.0.1:7300';
+let base = '';
 let root = '';
-let outside = '';
+let otherRoot = '';
 let server: StaticServer;
+let other: StaticServer;
+let byHost: StaticServer;
 
 /** A raw GET, so paths like `/../` reach the server as written. */
 function get(
+  on: StaticServer,
   path: string,
   method = 'GET',
+  host?: string,
 ): Promise<{ status: number; headers: Record<string, unknown>; body: string }> {
-  const { port } = new URL(server.origin);
+  const { port } = new URL(on.origin);
   return new Promise((resolve, reject) => {
-    const req = request({ host: '127.0.0.1', port, path, method }, (res) => {
+    const req = request({ host: '127.0.0.1', port, path, method, headers: host ? { host } : {} }, (res) => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (chunk: string) => {
@@ -31,29 +43,47 @@ function get(
   });
 }
 
+/** A built game under `<base>/games/<folder>/dist`, with its manifest and the files given. */
+function builtGame(folder: string, id: string, version: string, files: Record<string, string>): string {
+  const dist = join(base, 'games', folder, 'dist');
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(join(dist, name, '..'), { recursive: true });
+    writeFileSync(join(dist, name), content);
+  }
+  const manifest = { id, version, protocol: 1, entry: 'index.html', title: { vi: id, en: id }, capabilities: [] };
+  writeFileSync(join(dist, 'game.json'), JSON.stringify(manifest));
+  return dist;
+}
+
 beforeAll(async () => {
-  const base = mkdtempSync(join(tmpdir(), 'toheplay-game-kit-server-'));
-  root = join(base, 'dist');
-  outside = join(base, 'secret.txt');
-  mkdirSync(join(root, 'assets'), { recursive: true });
-  writeFileSync(join(root, 'index.html'), '<!doctype html>');
-  writeFileSync(join(root, 'assets', 'main.js'), 'export {};');
-  writeFileSync(outside, 'secret');
-  server = await startGameServer({ root, id: 'hello', version: '1.0.0', playersOrigin: players });
+  base = mkdtempSync(join(tmpdir(), 'toheplay-game-kit-server-'));
+  root = builtGame('hello', 'hello', '1.0.0', {
+    'index.html': '<!doctype html>',
+    'assets/main.js': 'export {};',
+  });
+  otherRoot = builtGame('other-folder', 'other', '1.0.0', {
+    'index.html': '<!doctype html><title>other</title>',
+    'only-other.js': 'other',
+  });
+  writeFileSync(join(base, 'games', 'secret.txt'), 'secret');
+  mkdirSync(join(base, 'games', 'unbuilt'), { recursive: true });
+  server = await startGameServer({ root, version: '1.0.0', playersOrigin: players });
+  other = await startGameServer({ root: otherRoot, version: '1.0.0', playersOrigin: players });
+  byHost = await startHostGamesServer({ gamesDir: join(base, 'games'), playersOrigin: players });
 });
 
 afterAll(async () => {
-  await server?.close();
-  if (root) rmSync(join(root, '..'), { recursive: true, force: true });
+  await Promise.all([server?.close(), other?.close(), byHost?.close()]);
+  if (base) rmSync(base, { recursive: true, force: true });
 });
 
-describe('the game server', () => {
+describe('the game server, one game per origin', () => {
   it('binds to 127.0.0.1', () => {
     expect(server.origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
   });
 
-  it('serves a file under /<id>/<version>/ with the production headers and its type', async () => {
-    const response = await get('/hello/1.0.0/assets/main.js');
+  it('serves a file under /<version>/ with the production headers and its type', async () => {
+    const response = await get(server, '/1.0.0/assets/main.js');
     expect(response.status).toBe(200);
     expect(response.body).toBe('export {};');
     expect(response.headers['content-type']).toBe('text/javascript; charset=utf-8');
@@ -63,32 +93,42 @@ describe('the game server', () => {
   });
 
   it('answers HEAD without a body', async () => {
-    const response = await get('/hello/1.0.0/index.html', 'HEAD');
+    const response = await get(server, '/1.0.0/index.html', 'HEAD');
     expect(response.status).toBe(200);
     expect(response.body).toBe('');
   });
 
   it.each([
-    '/hello/1.0.0/',
-    '/hello/1.0.0',
-    '/hello/1.0.0/assets',
-    '/hello/1.0.0/missing.js',
-    '/hello/2.0.0/index.html',
+    '/1.0.0/',
+    '/1.0.0',
+    '/1.0.0/assets',
+    '/1.0.0/missing.js',
+    '/2.0.0/index.html',
+    '/hello/1.0.0/index.html',
     '/index.html',
-    '/hello/1.0.0/../secret.txt',
-    '/hello/1.0.0/%2e%2e/%2e%2e/secret.txt',
-    '/hello/1.0.0/assets/..%2f..%2fsecret.txt',
-    '/hello/1.0.0/%00',
-    '/hello/1.0.0/%E0%A4%A',
+    '/1.0.0/../secret.txt',
+    '/1.0.0/%2e%2e/%2e%2e/%2e%2e/%2e%2e/games/secret.txt',
+    '/1.0.0/assets/..%2f..%2f..%2f..%2fsecret.txt',
+    '/1.0.0/%00',
+    '/1.0.0/%E0%A4%A',
   ])('answers 404 for %s, never cached', async (path) => {
-    const response = await get(path);
+    const response = await get(server, path);
     expect(response.status).toBe(404);
     expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.headers['x-robots-tag']).toBe('noindex');
     expect(response.body).not.toContain('secret');
   });
 
+  it("serves none of another game's files on a game's origin", async () => {
+    expect(server.origin).not.toBe(other.origin);
+    expect((await get(other, '/1.0.0/only-other.js')).status).toBe(200);
+    expect((await get(server, '/1.0.0/only-other.js')).status).toBe(404);
+    expect((await get(server, '/1.0.0/index.html')).body).toBe('<!doctype html>');
+    expect((await get(other, '/1.0.0/assets/main.js')).status).toBe(404);
+  });
+
   it('refuses other methods', async () => {
-    const response = await get('/hello/1.0.0/index.html', 'POST');
+    const response = await get(server, '/1.0.0/index.html', 'POST');
     expect(response.status).toBe(405);
     expect(response.headers.allow).toBe('GET, HEAD');
   });
@@ -96,6 +136,80 @@ describe('the game server', () => {
   it('records every request', () => {
     expect(server.requests.length).toBeGreaterThan(0);
     expect(server.requests.every((r) => typeof r.status === 'number')).toBe(true);
+  });
+});
+
+describe('the games server that picks the game from Host (dev)', () => {
+  it.each([
+    ['a manifest that is not JSON', '{', /is not JSON/],
+    ['a manifest that does not parse', JSON.stringify({ id: 'x' }), /is invalid/],
+  ])('refuses %s', (_, content, message) => {
+    const dir = mkdtempSync(join(tmpdir(), 'toheplay-game-kit-bad-'));
+    mkdirSync(join(dir, 'x', 'dist'), { recursive: true });
+    writeFileSync(join(dir, 'x', 'dist', 'game.json'), content);
+    expect(() => findBuiltGames(dir)).toThrow(message);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('refuses two built games with the same id', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'toheplay-game-kit-twice-'));
+    const manifest = { id: 'same', version: '1.0.0', protocol: 1, entry: 'index.html', title: { vi: 'a', en: 'a' } };
+    for (const folder of ['a', 'b']) {
+      mkdirSync(join(dir, folder, 'dist'), { recursive: true });
+      writeFileSync(join(dir, folder, 'dist', 'game.json'), JSON.stringify({ ...manifest, capabilities: [] }));
+    }
+    expect(() => findBuiltGames(dir)).toThrow(/two built games have the id "same"/);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('finds every built game by the id in its manifest, not its folder', () => {
+    expect(findBuiltGames(join(base, 'games')).map((g) => [g.id, g.version])).toEqual(
+      expect.arrayContaining([
+        ['hello', '1.0.0'],
+        ['other', '1.0.0'],
+      ]),
+    );
+    expect(findBuiltGames(join(base, 'nothing-here'))).toEqual([]);
+  });
+
+  it.each([
+    ['hello.games.toheplay.localhost:8443', 'hello'],
+    ['hello.games.toheplay.localhost', 'hello'],
+    ['Quiet-Garden.games.toheplay.vn', 'quiet-garden'],
+    ['games.toheplay.localhost', undefined],
+    ['toheplay.localhost:8443', undefined],
+    ['a_b.games.toheplay.localhost', undefined],
+    ['hello.games.', undefined],
+    [undefined, undefined],
+  ])('reads the game id of %s as %s', (host, id) => {
+    expect(gameIdFromHost(host)).toBe(id);
+  });
+
+  it("serves a game's files on its host, with the production headers", async () => {
+    const response = await get(byHost, '/1.0.0/assets/main.js', 'GET', 'hello.games.toheplay.localhost:8443');
+    expect(response.status).toBe(200);
+    expect(response.body).toBe('export {};');
+    expect(response.headers['content-security-policy']).toBe(gameFileHeaders(players)['Content-Security-Policy']);
+    const others = await get(byHost, '/1.0.0/only-other.js', 'GET', 'other.games.toheplay.localhost:8443');
+    expect(others.status).toBe(200);
+  });
+
+  it("serves none of another game's files on a game's host", async () => {
+    expect((await get(byHost, '/1.0.0/only-other.js', 'GET', 'hello.games.toheplay.localhost:8443')).status).toBe(404);
+    expect((await get(byHost, '/1.0.0/assets/main.js', 'GET', 'other.games.toheplay.localhost:8443')).status).toBe(404);
+  });
+
+  it.each([
+    ['an unknown game', 'nope.games.toheplay.localhost', '/1.0.0/index.html'],
+    ['a game folder without a build', 'unbuilt.games.toheplay.localhost', '/1.0.0/index.html'],
+    ['the folder of a game, not its id', 'other-folder.games.toheplay.localhost', '/1.0.0/index.html'],
+    ['the games host itself', 'games.toheplay.localhost', '/1.0.0/index.html'],
+    ['the players host', 'toheplay.localhost', '/1.0.0/index.html'],
+    ['a path outside the folder', 'hello.games.toheplay.localhost', '/1.0.0/../../secret.txt'],
+  ])('answers 404 for %s', async (_, host, path) => {
+    const response = await get(byHost, path, 'GET', host);
+    expect(response.status).toBe(404);
+    expect(response.body).not.toContain('secret');
   });
 });
 

@@ -54,7 +54,7 @@ part.
 | Path | What | Stack (ADR-0006) |
 | --- | --- | --- |
 | `apps/site` | Entry zone: the closed entry page; noindex (ADR-0009) | Astro, static |
-| `apps/play` | The hub: offline PWA; hosts each game in a sandboxed iframe from the game's own origin; IndexedDB first, then sync | Vite, React, React Router, Dexie, vite-plugin-pwa |
+| `apps/play` | The hub: offline PWA; hosts each game in a sandboxed iframe from the game's own origin; IndexedDB first, then sync ([Play hub](play.md)) | Vite, React, React Router, Dexie, vite-plugin-pwa |
 | `apps/api` | HTTP API, WebSocket rooms, jobs; one process, one replica | Hono, @hono/zod-openapi, Zod, Kysely, pg-boss, ws |
 | `packages/contract` | Game Contract: manifest schema, `postMessage` protocol, versions N and N−1 ([spec](contracts/game-contract.md)) | Zod (`zod/mini`) |
 | `packages/game-sdk` | The SDK a game imports | `zod/mini`, no other dependencies |

@@ -121,14 +121,18 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 ### 4.1 Envelope
 
 - Every message is one plain object, sent with `postMessage`, with the marker `tohe: true` and a string `type` (G3).
+- **Two channels, one after the other** (Q-023, option 1; packet K5a, H5). `hello` and `init` go between the windows:
+  the game posts `hello` to `window.parent`, and the hub posts `init` to the game's window with a `MessagePort`
+  transferred. Every later message, both ways, goes over that port: `ready`, `save`, `saved`, `pause` and `resume`.
+  The port travels in `event.ports`, not in the data, so the message schemas are the same on both channels (§6.2).
 - **Senders are exact.** A sender sends exactly the fields listed below for each type, and only the listed error
   codes. `exactGameMessageSchema` and `exactHubMessageSchema` in `packages/contract` check this; the SDK's tests and
   the conformance kit (K10) use them.
 - **Readers are tolerant.** A game ships with the SDK it was built with and is never rebuilt, and a phone may run a
   cached hub older than the game (v1 PRD §10.5). So a receiver:
   - drops fields it does not know, and reads the rest;
-  - reads `saved.error` as any string; the SDK turns a code it does not know into `save-failed` (§7), so `save()`
-    always settles;
+  - reads `saved.error` as any string; the SDK turns a code it does not know into `save-failed` (§7), and rejects a
+    save that gets no answer within 10 s with `save-timeout` (§5), so `save()` always settles;
   - ignores a message whose `type` it does not know, or whose known fields do not parse.
 - The one exception to "ignore" is a refused `save` (§4.4), so a game is never left waiting for its answer.
 
@@ -156,8 +160,8 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 
 | `type` | Fields | When |
 | --- | --- | --- |
-| `init` | `protocol` (`1`), `seed` (integer 0 to 2³²−1), `save` (the last save of this game, or `null` for none; §8), `locale` (`vi` or `en`), `muted` (boolean) | Once, in answer to the first valid `hello` |
-| `saved` | `requestId` (from the `save`), `ok`; when `ok` is `false`, `error` (§7) | Once per `save` |
+| `init` | `protocol` (`1`), `seed` (integer 0 to 2³²−1), `save` (the last save of this game, or `null` for none; §8), `locale` (`vi` or `en`), `muted` (boolean) | Once, in answer to the first valid `hello`, posted to the game's window with a `MessagePort` transferred (§6.2). An `init` that carries no port is ignored |
+| `saved` | `requestId` (from the `save`), `ok`; when `ok` is `false`, `error` (§7) | Once per `save`, on the port |
 | `pause` | none | After `ready`, whenever the hub needs the game to stop. The game stops until `resume` |
 | `resume` | none | After a `pause`. The game may go on |
 
@@ -200,8 +204,9 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
  hub                                            game (sandboxed iframe)
   │ load https://<id>.games.<players' host>/<version>/<entry>#hub=<hub origin>
   │ ───────────────────────────────────────────────►│
-  │◄─────────────────────────────────────── hello    │  repeated until init (the SDK: every 250 ms [A])
-  │ init (protocol, seed, save, locale, muted) ────►│
+  │◄─────────────────────────────────────── hello    │  window; repeated until init (the SDK: every 250 ms [A])
+  │ init (protocol, seed, save, locale, muted) ────►│  window, with a MessagePort transferred
+  │ ═══════════ from here on, only the port ═══════ │
   │◄─────────────────────────────────────── ready    │  the SDK sends it as connect() resolves
   │                  … play …                        │
   │◄─────────────────────────────────────── save     │  requestId, data
@@ -215,6 +220,12 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
   - the SDK gives up when `init` has not arrived 10 s after `connect()`.
 - The hub answers only the first valid `hello` and ignores the rest. `hello` must carry the `id` and `version` of the
   manifest the hub loaded; otherwise the hub ignores it.
+- **After `init`, only the port** (§6.2). The hub ignores every later window message from the frame, and the SDK
+  stops listening on its window. An `init` that carries no port is ignored: the SDK keeps sending `hello` and, without
+  a port, times out.
+- **`save()` always settles.** The SDK rejects a pending `save()` with `save-timeout` when no `saved` arrives within
+  10 seconds of sending it, `SAVE_TIMEOUT_MS` `[A]` (chosen to match the handshake limit, not measured), and ignores a
+  `saved` that arrives later for it. So a game is never left waiting when the hub is gone.
 - `save` before `ready`, and `saved`, `pause` or `resume` before `init`, are out of sequence; a receiver may ignore
   them.
 - The game starts running after `ready`. A hub that needs the game paused before play, for example because the page is
@@ -229,10 +240,10 @@ Each game has an origin of its own under the players' domain
 ([ADR-0008](../../decisions/0008-one-origin-per-game.md), owner, 2026-12-13). It replaced the opaque-origin sandbox of
 ADR-0002, under which a game could not play offline: no service worker serves an opaque-origin frame (measured in
 Chromium 159 and WebKit 27.2, [the offline game files note](../../research/2026-12-07-offline-game-files.md), §4). The
-messages did not change, so the protocol stays 1 (§10). The hub, the SDK and the conformance kit move to this section
+messages did not change, so the protocol stays 1 (§10). The hub, the SDK and the conformance kit moved to this section
 in packet [K5a](../../plans/m0-walking-skeleton/packets/k5a-play-hub.md). Statements below that K10's suite proved under
-the opaque origin say so, and are marked **Re-proof (K5a)**: the kit runs them again under the game's own origin and
-this page records the result.
+the opaque origin say so, and are marked **Re-proof (K5a)**: the kit ran them again under the game's own origin, a
+listener per game on `127.0.0.1` (`packages/game-kit/conformance/browser.spec.ts`), and each records the result.
 
 ### 6.1 The sandbox (G4, changed by ADR-0008)
 
@@ -241,8 +252,10 @@ this page records the result.
   the players' origin (ADR-0008, decisions 2 and 5), so a file opened on its own gets it too.
 - **`allow-same-origin` keeps the game's own origin, never the hub's.** The frame is cross-origin to the hub, so the
   game cannot read the hub's document, storage or cookies. Measured in the spike with a per-game origin over HTTP:
-  reading `window.parent.location` or `window.parent.document` throws (the note, §4). **Re-proof (K5a)** with the
-  kit's per-game origin.
+  reading `window.parent.location` or `window.parent.document` throws (the note, §4). **Re-proof (K5a)** with the kit's
+  per-game origin, probe "the hub's document is out of reach of the game": reading `parent.location.href`,
+  `parent.document` and `parent.localStorage` each threw `SecurityError` in Chromium 159 (Playwright 1.65.2, run locally
+  on 2026-12-13). WebKit: the same, CI run 49099627164 on PR #21.
 - **Both tokens are safe only on a frame from another origin.** On a same-origin frame, `allow-scripts` with
   `allow-same-origin` would let the document remove its own sandbox
   ([MDN, `<iframe>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe), the `sandbox`
@@ -267,25 +280,30 @@ this page records the result.
   ([MDN, `postMessage`](https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage)), and neither check can
   tell two documents of one origin apart. A document on another origin fails the `event.origin` check.
   - Under the opaque origin, K10's probe "self-navigation and a transferred MessagePort"
-    (`packages/game-kit/conformance/browser.spec.ts`) asserted that both documents had the origin `"null"` and that
-    the new one passed the `event.source` check, in Chromium 159 and WebKit 27.2. **Re-proof (K5a):** the same probe
-    with the game's own origin, expecting that origin for both documents.
+    (`packages/game-kit/conformance/browser.spec.ts`) asserted that both documents had the origin `"null"` and that the
+    new one passed the `event.source` check, in Chromium 159 and WebKit 27.2. **Re-proof (K5a):** the same probe with
+    the game's own origin, expecting that origin for both documents. In Chromium 159 (Playwright 1.65.2, run locally on
+    2026-12-13), both documents had the game's origin and the new one passed the `event.source` check. WebKit: the same,
+    CI run 49099627164 on PR #21.
 
 ### 6.2 Origin checks (G5, changed by ADR-0008)
 
 - **The hub** accepts a window message only when `event.source` is its own iframe's `contentWindow` **and**
   `event.origin` is the game's origin (ADR-0008, decision 4). Under the opaque origin `event.origin` was `"null"` and
   proved nothing, so `event.source` was the only check.
-- **The hub must bind a session to one game document**, because a game that navigates its frame (§6.1) would
-  otherwise reach the session that `init` opened. The hub transfers a `MessagePort` in `init`, and all later traffic
-  goes over that port; a new document never holds it (owner, 2026-12-07,
+- **The hub must bind a session to one game document**, because a game that navigates its frame (§6.1) would otherwise
+  reach the session that `init` opened. The hub transfers a `MessagePort` in `init`, and all later traffic goes over
+  that port; a new document never holds it (owner, 2026-12-07,
   [Q-023](../../questions.md#q-023-how-the-hub-binds-a-game-session-to-one-document)). ADR-0008 leaves this unchanged.
-  The SDK and the hub move to the port in K5, inside protocol 1, before any game build ships. The browser behaviour is
-  checked by the conformance kit's probe "self-navigation and a transferred MessagePort"
-  (`packages/game-kit/conformance/browser.spec.ts`), which asserts it in Chromium and WebKit: a port transferred to
-  the game's document carries messages both ways across the sandbox, and after the frame navigates itself nothing
-  arrives on the hub's end of the port and the hub's posts on it never reach the new document. What each browser did
-  under the opaque origin is recorded in Q-023. **Re-proof (K5a)** under the game's own origin.
+  The SDK, the hub and the kit's fake hub moved to the port in K5a, inside protocol 1, before any game build shipped
+  (§4.1, §5). The browser behaviour is checked by the conformance kit's probe "self-navigation and a transferred
+  MessagePort" (`packages/game-kit/conformance/browser.spec.ts`), which asserts it in Chromium and WebKit: a port
+  transferred to the game's document carries messages both ways across the sandbox, and after the frame navigates itself
+  nothing arrives on the hub's end of the port and the hub's posts on it never reach the new document. What each browser
+  did under the opaque origin is recorded in Q-023. **Re-proof (K5a)** under the game's own origin: in Chromium 159
+  (Playwright 1.65.2, run locally on 2026-12-13), the first document sent `{"from": "first"}` on the port; after it
+  navigated, nothing arrived on the hub's end, the new document received nothing on a port, and the hub's end got no
+  `close` event. WebKit: the same, CI run 49099627164 on PR #21.
 - **The hub posts to the game with the game's origin as the target origin**, `init` included (ADR-0008, decision 4).
   If the frame holds a document of another origin, the browser does not deliver the message. After `init`, traffic
   goes over the port, which has no target origin. Under the opaque origin the hub had to post with `"*"`, since an
@@ -296,7 +314,9 @@ this page records the result.
   `#hub=https%3A%2F%2Ftoheplay.localhost%3A8443`). It posts only to that origin, and accepts a message only when
   `event.source` is `window.parent` and `event.origin` is that origin. A forged fragment gains nothing: a game holds no
   secrets. K10's probe "#hub=" (`packages/game-kit/conformance/browser.spec.ts`) asserted both forms under the opaque
-  origin; **Re-proof (K5a)** under the game's own origin.
+  origin; **Re-proof (K5a)** under the game's own origin: in Chromium 159 (Playwright 1.65.2, run locally on
+  2026-12-13), `location.hash` held the fragment as the hub wrote it, encoded and raw, and the SDK read the hub's origin
+  from both. WebKit: the same, CI run 49099627164 on PR #21.
 
 ### 6.3 CORS on the games host
 
@@ -309,7 +329,9 @@ cross-origin, which is why the games host sends `Access-Control-Allow-Origin: *`
   fetches them with mode `"cors"`
   ([fetch a single module script](https://html.spec.whatwg.org/multipage/webappapis.html#fetch-a-single-module-script)).
   A same-origin request passes that protocol without the header. Vite's `crossorigin` stylesheet and `fetch()` of the
-  game's own files are same-origin too. **Re-proof (K5a).**
+  game's own files are same-origin too. **Re-proof (K5a):** see the CORS probe below; the game's module script ran
+  without the header in Chromium 159 (Playwright 1.65.2, run locally on 2026-12-13).
+  WebKit: the same, CI run 49099627164 on PR #21.
 - **The games host keeps `Access-Control-Allow-Origin: *`** `[A]`. A game's files are public and immutable, and the
   games host serves them without credentials and sets no cookies (ADR-0002, rule 3), so `*` exposes nothing that is
   not public already: "For requests without credentials, the literal value `*` can be specified as a wildcard"
@@ -317,17 +339,22 @@ cross-origin, which is why the games host sends `Access-Control-Allow-Origin: *`
   Removing it would be a change to `packages/game-kit/src/headers.ts`, which the kit and the games host share.
 - **`null` stays wrong.** "The `null` value for the `Access-Control-Allow-Origin` header should be avoided", since any
   origin can create a document with a `null` origin (same page).
-- **`'self'` is the game's origin.** Under the opaque origin, WebKit refused a game's `fetch()` of its own
-  `game.json` under `connect-src 'self'`, while Chromium allowed it (the note, §4). With a real origin `'self'` matches
-  the game's files in every engine `[A]`. **Re-proof (K5a).**
+- **`'self'` is the game's origin.** Under the opaque origin, WebKit refused a game's `fetch()` of its own `game.json`
+  under `connect-src 'self'`, while Chromium allowed it (the note, §4). With a real origin `'self'` matches the game's
+  files in every engine `[A]`. **Re-proof (K5a)**, probe "connect-src 'self': the game fetches its own files":
+  `fetch('./data.json')` answered `200` with the file's body and no CSP violation in Chromium 159 (Playwright 1.65.2,
+  run locally on 2026-12-13). WebKit: the same, CI run 49099627164 on PR #21.
 - Evidence under the opaque origin, kept as the record: K10's probe "CORS: a module script runs with
-  Access-Control-Allow-Origin: \*, and not without it" (`packages/game-kit/conformance/browser.spec.ts`) asserted that
-  a sandboxed game's module script ran when its file was served with `*`, did not run when the header was missing, and
-  that its request carried `Origin: null`
-  ([MDN, `Origin`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin)). Seen in Chromium 159
-  and WebKit 27.2 (Playwright 1.65.2; CI run 49073577905, 2026-12-13). **Re-proof (K5a):** under the game's own
-  origin the module script is expected to run with and without the header; what the request's `Origin` header holds
-  is recorded per browser.
+  Access-Control-Allow-Origin: \*, and not without it" (`packages/game-kit/conformance/browser.spec.ts`) asserted that a
+  sandboxed game's module script ran when its file was served with `*`, did not run when the header was missing, and
+  that its request carried `Origin: null` ([MDN,
+  `Origin`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin)). Seen in Chromium 159 and
+  WebKit 27.2 (Playwright 1.65.2; CI run 49073577905, 2026-12-13). **Re-proof (K5a):** under the game's own origin the
+  module script is expected to run with and without the header; what the request's `Origin` header holds is recorded per
+  browser. The probe is now "CORS: the game's own module script runs with Access-Control-Allow-Origin: \* and without
+  it". In Chromium 159 (Playwright 1.65.2, run locally on 2026-12-13), the module ran both ways. The probe records the
+  request's `Origin` header as an observation, not an assertion: Chromium sent the game's own origin. WebKit: the same,
+  CI run 49099627164 on PR #21.
 
 ## 7. Error codes
 
@@ -338,6 +365,7 @@ cross-origin, which is why the games host sends `Access-Control-Allow-Origin: *`
 | `not-declared` | `saved.error`, SDK | The manifest does not declare `save`. The SDK refuses it before sending |
 | `storage-failed` | `saved.error` | The hub could not store the save, e.g. the device's storage is full |
 | `save-failed` | SDK | The hub answered with an error code this SDK does not know (§4.1) |
+| `save-timeout` | SDK | No `saved` within 10 s of sending the `save` (`SAVE_TIMEOUT_MS`, §5). The hub never sends it |
 | `handshake-timeout` | SDK | No `init` within 10 s of `connect()` |
 | `no-hub` | SDK | The game's URL has no valid `#hub=<origin>`: it was not loaded by the hub |
 
@@ -403,9 +431,11 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
 **A game must:**
 
 - wait for `init` before it starts;
-- persist its state only through `save()`: no `localStorage`, `sessionStorage` or IndexedDB, and nothing in Cache
-  Storage but its own files (see "may" below). The browser does not enforce this, since a game has storage on its own
-  origin (§6.1); the conformance kit checks it (ADR-0008, decision 7). Games are first-party
+- persist its state only through `save()`: no `localStorage`, `sessionStorage`, IndexedDB or origin private file
+  system (`navigator.storage.getDirectory()`,
+  [Q-025](../../questions.md#q-025-is-the-origin-private-file-system-storage-a-game-may-use)), and nothing in Cache
+  Storage but its own files (see "may" below). The browser does not enforce this, since a game has storage on its
+  own origin (§6.1); the conformance kit checks it (ADR-0008, decision 7). Games are first-party
   ([Q-010](../../questions.md#q-010-will-third-parties-build-games)), so the rule also rests on review;
 - take all its randomness from the `seed`;
 - stop on `pause`, and go on only on `resume`;
@@ -433,7 +463,9 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
 - start workers (`worker-src 'self' blob:`). Under the opaque origin only `blob:` workers ran:
   `new Worker('./worker.js')` threw `SecurityError`, while a worker from a `blob:` URL the game created ran
   (Chromium 159, a one-off check on 2026-12-13, not part of the suite). With its own origin, a worker from the game's
-  folder is same-origin and allowed by `worker-src 'self'` `[A]`. **Re-proof (K5a)**;
+  folder is same-origin and allowed by `worker-src 'self'` `[A]`. **Re-proof (K5a)**, probe "worker-src 'self': a
+  worker from the game's folder runs": `new Worker('./worker-script.js')` ran and answered, with no CSP violation, in
+  Chromium 159 (Playwright 1.65.2, run locally on 2026-12-13). WebKit: the same, CI run 49099627164 on PR #21;
 - and, since the owner's decision of 2026-12-13 (ADR-0008, decision 3), register its own service worker on its
   origin, within its folder, and keep its own files in Cache Storage for offline play. The SDK or the kit provides a
   default worker in K5c; until then a game plays online and saves offline.

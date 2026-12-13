@@ -1,0 +1,17 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/*/game.json"],
+      "env": ["VITE_TOHE_GAME_ORIGINS", "TOHE_PLAY_E2E"]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/*/game.json"]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "passThroughEnv": ["TOHE_PLAY_PORT", "TOHE_GAMES_PORT", "TOHE_HTTPS_PORT", "TOHE_PLAYERS_ORIGIN"]
+    }
+  }
+}

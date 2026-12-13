@@ -1,13 +1,17 @@
-// The conformance checks of one built game against protocol 1, in each browser (decision C4 of packet K10). The CLI
-// hands the games over in TOHE_CONFORMANCE_GAMES. Spec: docs/architecture/contracts/game-contract.md.
+// The conformance checks of one built game against protocol 1, in each browser (decision C4 of packet K10; one origin
+// per game and the storage checks since packet K5a, H19). The CLI hands the games over in TOHE_CONFORMANCE_GAMES.
+// Spec: docs/architecture/contracts/game-contract.md.
 import { relative } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { exactGameMessageSchema, HANDSHAKE_TIMEOUT_MS, PROTOCOL_VERSION } from '@toheplay/contract';
 import { gamePath } from '../src/server.ts';
 import {
+  builtFile,
+  foreignCacheEntries,
   gamesFromEnv,
   gameUrl,
   type HubPage,
+  listStorage,
   openHub,
   pause,
   readManifest,
@@ -24,13 +28,13 @@ const QUIET_MS = 500;
 
 for (const game of gamesFromEnv()) {
   const manifest = readManifest(game.dist);
-  const prefix = gamePath(manifest.id, manifest.version);
+  const prefix = gamePath(manifest.version);
 
   test.describe(`${manifest.id}@${manifest.version} (${relative(process.cwd(), game.dist) || '.'})`, () => {
     let servers: Servers;
 
     test.beforeAll(async () => {
-      servers = await startServers(game.dist, manifest.id, manifest.version);
+      servers = await startServers(game.dist, manifest.version);
     });
 
     test.afterAll(async () => {
@@ -122,7 +126,7 @@ for (const game of gamesFromEnv()) {
         'the game declares save but sent none; give the kit a --tap selector that makes it save',
       ).toBeGreaterThan(0);
 
-      // Every save is answered once, and the answer reaches the game's document.
+      // Every save is answered once, and the answer reaches the game's document on the session's port.
       const saves = record.fromGame.flatMap(({ data }) =>
         (data as { type?: unknown }).type === 'save' ? [(data as { requestId: string }).requestId] : [],
       );
@@ -133,7 +137,9 @@ for (const game of gamesFromEnv()) {
         () => hub.frameRecord(),
         (r) => r.received.filter((m) => m.type === 'saved').length >= saves.length,
       );
-      expect(frame.received.filter((m) => m.type === 'saved' && m.fromParent).map((m) => m.requestId)).toEqual(saves);
+      expect(frame.received.filter((m) => m.type === 'saved' && m.via === 'port').map((m) => m.requestId)).toEqual(
+        saves,
+      );
 
       // The last save comes back in init, and the game starts from it cleanly: no error that the same game did not
       // also raise without a save. The game's own faults are the error check's, so each check fails for one reason.
@@ -156,7 +162,7 @@ for (const game of gamesFromEnv()) {
       const hub = await open(page);
       expect(await hub.waitForReady(), 'no ready within the handshake limit').toBe(true);
       const received = (type: string) => async () =>
-        (await hub.frameRecord()).received.some((m) => m.type === type && m.fromParent);
+        (await hub.frameRecord()).received.some((m) => m.type === type && m.via === 'port');
 
       await pause(hub);
       expect(await until(received('pause'), Boolean), 'pause did not reach the game').toBe(true);
@@ -180,7 +186,7 @@ for (const game of gamesFromEnv()) {
       }
     });
 
-    test(`no request leaves ${prefix}`, async ({ page }) => {
+    test(`no request leaves ${prefix} on the game's origin`, async ({ page }) => {
       const { hub } = await playSession(page);
       const inside = `${servers.games.origin}${prefix}`;
       const outside = hub.requests
@@ -190,6 +196,47 @@ for (const game of gamesFromEnv()) {
       expect(outside, 'requests from the game outside its folder').toEqual([]);
       const served = servers.games.requests.map((r) => r.path).filter((path) => !path.startsWith(prefix));
       expect(served, 'requests the games host saw outside the folder').toEqual([]);
+    });
+
+    // Contract §11: a game writes no cookie (ADR-0008, decision 6.4). The kit sees only what the game does during its
+    // run; a write later, or on a condition the run never meets, passes, so the rule also rests on review (Q-010).
+    test('no cookie', async ({ page, context }) => {
+      const { hub } = await playSession(page);
+      const frame = await hub.gameFrame();
+      const recorded = (await hub.frameRecord()).storage.filter((call) => /cookie/i.test(call.api));
+      const listing = await listStorage(frame);
+      expect(recorded, 'calls that write a cookie').toEqual([]);
+      expect(listing.cookie, "document.cookie in the game's document").toBe('');
+      expect(await context.cookies(), "the browser context's cookies").toEqual([]);
+    });
+
+    // Contract §11: a game persists only through save(): nothing in Web Storage, IndexedDB or the origin private file
+    // system (Q-025), and nothing in Cache Storage but its own built files (ADR-0008, decision 7). Same limit as the
+    // cookie check.
+    test('no storage outside save()', async ({ page }) => {
+      const { hub } = await playSession(page);
+      const frame = await hub.gameFrame();
+      const folderUrl = `${servers.games.origin}${prefix}`;
+      const calls = (await hub.frameRecord()).storage;
+      const recorded = calls.filter(
+        (call) =>
+          !/cookie/i.test(call.api) &&
+          // A Cache call is allowed only when every URL it names is a built file of the game.
+          !(
+            call.api.startsWith('Cache.') &&
+            (call.urls ?? []).every((url) => builtFile(url, folderUrl, game.dist) !== undefined)
+          ),
+      );
+      const listing = await listStorage(frame);
+      expect(
+        recorded,
+        'calls that write Web Storage, IndexedDB, the origin private file system, or a cache entry that is not built',
+      ).toEqual([]);
+      expect(listing.problems, 'storage the kit could not list').toEqual([]);
+      expect(listing.localStorage, 'localStorage keys').toEqual([]);
+      expect(listing.sessionStorage, 'sessionStorage keys').toEqual([]);
+      expect(listing.databases, 'IndexedDB databases').toEqual([]);
+      expect(foreignCacheEntries(listing, folderUrl, game.dist), 'cache entries that are not built files').toEqual([]);
     });
 
     test('no CSP violation and no uncaught error', async ({ page }) => {

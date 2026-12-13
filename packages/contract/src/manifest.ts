@@ -20,8 +20,9 @@ export const ENTRY_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-
 export const CAPABILITIES = ['save'] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
+/** An id is one DNS label, the first of the game's host (ADR-0008): at most 63 characters. */
+export const MAX_ID_LENGTH = 63;
 /** Length limits `[A]`: chosen, not measured. */
-export const MAX_ID_LENGTH = 64;
 export const MAX_VERSION_LENGTH = 64;
 export const MAX_TITLE_LENGTH = 80;
 

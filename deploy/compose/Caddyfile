@@ -1,5 +1,6 @@
-# Local dev reverse proxy: one origin per host, as in prod (ADR-0002). HTTPS from Caddy's internal CA, because
-# __Host- and Secure cookies need a secure context (identity spec §5.2). Trusting the root: docs/guides/development.md.
+# Local dev reverse proxy: one origin per host, as in prod (ADR-0002), and one origin per game (ADR-0008). HTTPS
+# from Caddy's internal CA, because __Host- and Secure cookies need a secure context (identity spec §5.2). Trusting
+# the root: docs/guides/development.md.
 {
 	admin off
 	default_bind 127.0.0.1
@@ -36,7 +37,9 @@ toheplay.localhost {
 	}
 }
 
-games.toheplay.localhost {
+# One origin per game (ADR-0008): <id>.games.toheplay.localhost. One wildcard certificate from the internal CA; the
+# Host header passes as it is, and the games server picks the game from it (packet K5a, H15).
+*.games.toheplay.localhost {
 	tls internal
 	import stack_check
 

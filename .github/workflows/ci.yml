@@ -62,3 +62,46 @@ jobs:
         if: steps.browsers.outputs.cache-hit == 'true'
         run: pnpm --filter @toheplay/game-kit exec playwright install-deps chromium webkit
       - run: pnpm conformance
+      # Traces and screenshots of the failed tests (playwright.config.ts: outputDir, trace retain-on-failure).
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: conformance-results
+          path: /tmp/toheplay-conformance-results
+          if-no-files-found: ignore
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The browser builds belong to the Playwright version in the lockfile, so the cache is keyed by it.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(pnpm --filter @toheplay/play exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
+      - name: Browsers
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm --filter @toheplay/play exec playwright install --with-deps chromium webkit
+      # The cache holds the browsers, not the system libraries they need.
+      - name: Browser system libraries
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm --filter @toheplay/play exec playwright install-deps chromium webkit
+      # Builds everything, then runs the Play hub's suite in Chromium and WebKit (packet K5a, H16).
+      - run: pnpm e2e
+      # Traces and screenshots of the failed tests (e2e/playwright.config.ts: outputDir, trace retain-on-failure).
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-results
+          path: /tmp/toheplay-play-e2e-results
+          if-no-files-found: ignore

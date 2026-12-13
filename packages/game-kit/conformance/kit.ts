@@ -1,6 +1,8 @@
 // What the specs share: the servers, the instrumentation of the game's frame, and one scripted session with the fake
-// hub. Runs in Playwright's Node process. Packet K10; spec: docs/architecture/contracts/game-contract.md.
-import { readFileSync } from 'node:fs';
+// hub. Runs in Playwright's Node process. Packets K10 and K5a (one origin per game, H19); spec:
+// docs/architecture/contracts/game-contract.md.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,15 +50,17 @@ export interface Servers {
   close(): Promise<void>;
 }
 
-/** The hub on one origin and a game's folder on another, served with the production headers. */
+/**
+ * The hub on one origin and a game's folder on another, the game's own (ADR-0008): one listener per game, serving it
+ * at `/<version>/` with the production headers.
+ */
 export async function startServers(
   root: string,
-  id: string,
   version: string,
   omitHeaders: readonly string[] = [],
 ): Promise<Servers> {
   const hub = await startHubServer();
-  const games = await startGameServer({ root, id, version, playersOrigin: hub.origin, omitHeaders });
+  const games = await startGameServer({ root, version, playersOrigin: hub.origin, omitHeaders });
   return {
     hub,
     games,
@@ -70,16 +74,95 @@ export async function startServers(
 export interface FrameRecord {
   violations: { directive: string; blocked: string; sample: string }[];
   errors: string[];
-  received: { type: unknown; requestId: unknown; origin: string; fromParent: boolean; ports: number }[];
+  /** Messages the document received: on its window, or on a port the hub transferred to it. */
+  received: {
+    type: unknown;
+    requestId: unknown;
+    origin: string;
+    via: 'window' | 'port';
+    fromParent: boolean;
+    ports: number;
+  }[];
+  /**
+   * Every call that writes a cookie or storage (contract §11): the API and what it named, cut to 300 characters. A
+   * Cache Storage call also carries every URL it named, uncut, in `urls`. `navigator.storage.getDirectory` (the origin
+   * private file system) is recorded as a fact only: the contract does not name it yet.
+   */
+  storage: StorageCall[];
+}
+
+/** One call the recorder saw. */
+export interface StorageCall {
+  api: string;
+  detail: string;
+  urls?: string[];
 }
 
 /**
  * Runs in every document of the page before its own scripts (Playwright's init script, which no CSP blocks): records
- * CSP violations, uncaught errors and the messages the document receives.
+ * CSP violations, uncaught errors, the messages the document receives, and every call that writes a cookie or storage:
+ * the setter of `document.cookie`, `cookieStore.set`, `Storage.prototype.setItem`, `indexedDB.open` and
+ * `Cache.prototype.put`, `add` and `addAll` (packet K5a, H19), and access to the origin private file system
+ * (`StorageManager.prototype.getDirectory`). Recording calls catches a write the game cleans up before the run ends.
+ * Init scripts do not run in a service worker: `listStorage` covers what a worker writes.
  */
 export function instrument(): void {
-  const record: FrameRecord = { violations: [], errors: [], received: [] };
+  const record: FrameRecord = { violations: [], errors: [], received: [], storage: [] };
   Object.defineProperty(globalThis, '__toheConformance', { value: record });
+  const note = (api: string, detail: unknown, urls?: string[]) => {
+    record.storage.push({ api, detail: String(detail).slice(0, 300), ...(urls ? { urls } : {}) });
+  };
+  const urlOf = (request: unknown) => {
+    const raw = typeof request === 'object' && request !== null && 'url' in request ? request.url : request;
+    try {
+      return new URL(String(raw), location.href).href;
+    } catch {
+      return String(raw);
+    }
+  };
+  const wrap = (
+    proto: object | undefined,
+    name: string,
+    api: string,
+    describe: (args: unknown[]) => unknown,
+    urls?: (args: unknown[]) => string[],
+  ) => {
+    const original = proto ? (proto as Record<string, unknown>)[name] : undefined;
+    if (!proto || typeof original !== 'function') return;
+    Object.defineProperty(proto, name, {
+      configurable: true,
+      writable: true,
+      value(this: unknown, ...args: unknown[]) {
+        const named = urls?.(args);
+        note(api, describe(args), named);
+        return original.apply(this, args);
+      },
+    });
+  };
+  const cookie = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+  if (cookie?.get && cookie.set) {
+    const { get, set } = cookie;
+    Object.defineProperty(Document.prototype, 'cookie', {
+      configurable: true,
+      enumerable: cookie.enumerable ?? true,
+      get,
+      set(this: Document, value: string) {
+        note('document.cookie', value);
+        set.call(this, value);
+      },
+    });
+  }
+  const scope = globalThis as unknown as Record<string, { prototype?: object } | undefined>;
+  wrap(scope.CookieStore?.prototype, 'set', 'cookieStore.set', (args) => JSON.stringify(args[0]));
+  wrap(scope.Storage?.prototype, 'setItem', 'Storage.setItem', (args) => args[0]);
+  wrap(scope.IDBFactory?.prototype, 'open', 'indexedDB.open', (args) => args[0]);
+  const one = (args: unknown[]) => [urlOf(args[0])];
+  const all = (args: unknown[]) => Array.from(args[0] as Iterable<unknown>, urlOf);
+  wrap(scope.Cache?.prototype, 'put', 'Cache.put', (args) => one(args).join(' '), one);
+  wrap(scope.Cache?.prototype, 'add', 'Cache.add', (args) => one(args).join(' '), one);
+  wrap(scope.Cache?.prototype, 'addAll', 'Cache.addAll', (args) => all(args).join(' '), all);
+  // The origin private file system: any use fails the storage check (contract §11, Q-025).
+  wrap(scope.StorageManager?.prototype, 'getDirectory', 'navigator.storage.getDirectory', () => '');
   addEventListener('securitypolicyviolation', (event) => {
     record.violations.push({ directive: event.violatedDirective, blocked: event.blockedURI, sample: event.sample });
   });
@@ -89,21 +172,116 @@ export function instrument(): void {
   addEventListener('unhandledrejection', (event) => {
     record.errors.push(`unhandled rejection: ${String(event.reason)}`);
   });
-  addEventListener('message', (event) => {
+  const receive = (event: MessageEvent, via: 'window' | 'port') => {
     const data = event.data as { type?: unknown; requestId?: unknown } | null;
     record.received.push({
       type: typeof data === 'object' && data !== null ? data.type : undefined,
       requestId: typeof data === 'object' && data !== null ? data.requestId : undefined,
       origin: event.origin,
+      via,
       fromParent: event.source === parent,
       ports: event.ports.length,
     });
+  };
+  addEventListener('message', (event) => {
+    receive(event, 'window');
+    // Hear a transferred port too, without starting it: the game's own listener starts it.
+    for (const port of event.ports) port.addEventListener('message', (message) => receive(message, 'port'));
+  });
+}
+
+/** What a game's document holds after a run (packet K5a, H19), as `listStorage` reads it. */
+export interface StorageListing {
+  cookie: string;
+  localStorage: string[];
+  sessionStorage: string[];
+  databases: string[];
+  /** Every Cache Storage entry: its cache, its URL and the SHA-256 of its body, hex. */
+  caches: { cache: string; url: string; sha256: string }[];
+  /** What could not be listed, and why. */
+  problems: string[];
+}
+
+/** Lists, in the game's current document, its cookies and every kind of storage it can write. */
+export function listStorage(frame: Frame): Promise<StorageListing> {
+  return frame.evaluate(async () => {
+    const out: StorageListing = {
+      cookie: '',
+      localStorage: [],
+      sessionStorage: [],
+      databases: [],
+      caches: [],
+      problems: [],
+    };
+    const attempt = async (what: string, read: () => unknown) => {
+      try {
+        await read();
+      } catch (error) {
+        out.problems.push(`${what}: ${String(error)}`);
+      }
+    };
+    await attempt('document.cookie', () => {
+      out.cookie = document.cookie;
+    });
+    await attempt('localStorage', () => {
+      out.localStorage = Object.keys(localStorage);
+    });
+    await attempt('sessionStorage', () => {
+      out.sessionStorage = Object.keys(sessionStorage);
+    });
+    await attempt('indexedDB.databases', async () => {
+      out.databases = (await indexedDB.databases()).map((db) => String(db.name));
+    });
+    await attempt('caches', async () => {
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        for (const request of await cache.keys()) {
+          const response = await cache.match(request);
+          const body = response ? await response.arrayBuffer() : new ArrayBuffer(0);
+          const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', body));
+          const sha256 = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+          out.caches.push({ cache: name, url: request.url, sha256 });
+        }
+      }
+    });
+    return out;
+  });
+}
+
+/** The built file a URL names inside `folderUrl`, or `undefined` when it is outside the folder or not in `dist`. */
+export function builtFile(url: string, folderUrl: string, dist: string): string | undefined {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return undefined;
+  }
+  const path = `${parsed.origin}${parsed.pathname}`;
+  if (!path.startsWith(folderUrl)) return undefined;
+  const file = resolve(dist, decodeURIComponent(path.slice(folderUrl.length)));
+  return file.startsWith(`${resolve(dist)}/`) && existsSync(file) ? file : undefined;
+}
+
+/**
+ * The Cache Storage entries that are not the game's own built files: a URL outside `folderUrl`, or a body that differs
+ * from the file of that name in `dist`.
+ */
+export function foreignCacheEntries(listing: StorageListing, folderUrl: string, dist: string): string[] {
+  return listing.caches.flatMap((entry) => {
+    const url = new URL(entry.url);
+    const path = `${url.origin}${url.pathname}`;
+    if (!path.startsWith(folderUrl)) return [`${entry.url}: outside ${folderUrl}`];
+    const file = resolve(dist, decodeURIComponent(path.slice(folderUrl.length)));
+    if (!file.startsWith(`${resolve(dist)}/`) || !existsSync(file)) return [`${entry.url}: not a built file`];
+    const sha256 = createHash('sha256').update(readFileSync(file)).digest('hex');
+    return sha256 === entry.sha256 ? [] : [`${entry.url}: its body differs from the built file`];
   });
 }
 
 /** The fake hub's record, as `hub/hub.js` keeps it. */
 export interface HubRecord {
-  fromGame: { at: number; origin: string; data: unknown }[];
+  /** Every message from the game: on the window (before `init`, and ignored after it) or on the session's port. */
+  fromGame: { at: number; origin: string; via: 'window' | 'port'; data: unknown }[];
   fromOthers: { origin: string; data: unknown }[];
   toGame: { at: number; data: { type: string; requestId?: string } }[];
   initAt: number | null;
@@ -209,9 +387,9 @@ interface FakeHubWindow {
   };
 }
 
-/** The URL of a game's entry on the games server. */
+/** The URL of a game's entry on its own origin. */
 export function gameUrl(servers: Servers, manifest: GameManifest): string {
-  return `${servers.games.origin}${gamePath(manifest.id, manifest.version)}${manifest.entry}`;
+  return `${servers.games.origin}${gamePath(manifest.version)}${manifest.entry}`;
 }
 
 export const pause = (hub: HubPage) => hub.page.evaluate(() => (window as unknown as FakeHubWindow).fakeHub.pause());

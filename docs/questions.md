@@ -377,3 +377,18 @@ lists those still open.
     the hub and sandboxed from navigation and pop-ups. Games are first-party (Q-010).
 - **Until answered:** K5's packet waits for it, because the hub's frame and the games host depend on it. M0 needs no
   offline game files (its done-when loads the game online, then saves offline), so nothing built so far changes.
+
+### Q-025: Is the origin private file system storage a game may use?
+
+- **Status:** resolved (2026-12-13). Option 1, forbidden. The owner, in chat: "Q-025 cấm OPFS" (Q-025: forbid
+  OPFS). The contract (§11) names it, and the kit fails a game that calls it.
+- **Raised:** 2026-12-13, by the `reviewer` of K5a.
+- The Game Contract (§11) lets a game keep data only through `save()`, and the kit fails a game that writes cookies,
+  `localStorage`, IndexedDB or cache entries outside its own files. The origin private file system
+  (`navigator.storage.getDirectory()`) is not on that list. Since K5a the kit records a call to it and reports it as a
+  fact, without failing the game.
+- **Options:**
+  1. **Forbidden, like the others.** The kit fails it. Keeps one rule: a game's data lives in `save()`.
+  2. **Allowed as a cache** that the game can lose at any time, never for progress.
+- **Proposal:** option 1 `[A]`: first-party games do not need it, and one rule is easier to check. It changes the
+  contract (T3), so it needs the owner's call.
