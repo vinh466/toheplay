@@ -217,3 +217,7 @@ Append-only. Newest last.
       then is prod's 18.7.
     - Tests: the connection-budget test also fails on any warning or error logged by the pools or pg-boss; the
       saves tests' own connections come from a pool apart from the API's 4.
+- **2026-12-13.** The owner, in chat, on the master's list of decisions: "D1 ok" (K8, PR #14: merge as built) and
+  "D2 yes" (K11, PR #17: merge, and Q-022 resolved with prod's PostgreSQL 18.7). The master squash-merged #14
+  (`4ec149a`), then merged `main` into K11 with no change to K11's tree (`main` equalled K8's last head, which K11
+  holds), and merges #17 once CI is green. K8 and K11 are done.

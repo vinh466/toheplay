@@ -283,7 +283,8 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-022: Which PostgreSQL major does prod run?
 
-- **Status:** open. An answer was found by fact (below); the owner resolves it.
+- **Status:** resolved (2026-12-13). Option 1: prod's PostgreSQL 18.7, found by fact (below); dev and tests run
+  the same version. The owner, in chat: "D2 yes".
 - **Raised:** 2026-12-07, master, packet K2 (local dev stack).
 - Prod's PostgreSQL belongs to the infra team (ADR-0005), so the major version is theirs. Dev (Compose) and tests
   (Testcontainers) should run the same major, so features and migrations behave the same.
