@@ -1,4 +1,4 @@
-// The kit's own test: runs the game checks on copies of the built games/hello, eleven of them broken on purpose, and
+// The kit's own test: runs the game checks on copies of the built games/hello, twelve of them broken on purpose, and
 // asserts that exactly the matching checks fail. Needs games/hello built. Extra arguments go to Playwright, e.g.
 // `--project chromium`.
 //
@@ -92,6 +92,11 @@ const fixtures: Record<string, { breakIt: (dir: string) => void; fails: string[]
       ),
     fails: ['no storage outside save()'],
   },
+  // A build without the SDK's service worker (packet K5c, O7): the game plays online, and not offline.
+  'no-worker': {
+    breakIt: (dir) => rmSync(join(dir, 'sw.js')),
+    fails: ['plays offline after one online load'],
+  },
   'wrong-hello': {
     // The game's hello says 0.1.0; the manifest the hub loads says otherwise, so the hub must not answer it.
     breakIt: (dir) =>
@@ -101,6 +106,7 @@ const fixtures: Record<string, { breakIt: (dir: string) => void; fails: string[]
       'the first message is a hello that matches the manifest',
       'a save round-trips',
       'pause and resume are delivered',
+      'plays offline after one online load',
     ],
   },
 };

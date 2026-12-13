@@ -387,6 +387,35 @@ interface FakeHubWindow {
   };
 }
 
+/** How long the kit waits for a game's service worker to become active (packet K5c, O7). `[A]`: not measured. */
+export const WORKER_WAIT_MS = 10_000;
+
+/**
+ * Waits, in the game's document, until the service worker that controls its folder is activated. Resolves with the
+ * worker's state, or with why there is none. Runs in the browser (`frame.evaluate`).
+ */
+export async function waitForWorker(timeout: number): Promise<string> {
+  const container = navigator.serviceWorker;
+  if (!container) return 'the browser offers no service workers here';
+  const late = new Promise<undefined>((done) => setTimeout(() => done(undefined), timeout));
+  const registration = await Promise.race([container.ready, late]);
+  const worker = registration?.active;
+  if (!worker) return `no service worker became active within ${timeout} ms`;
+  if (worker.state !== 'activated') {
+    const activated = new Promise<void>((done) =>
+      worker.addEventListener('statechange', () => worker.state === 'activated' && done()),
+    );
+    await Promise.race([activated, late]);
+  }
+  return worker.state;
+}
+
+/** Registers the fake hub's own worker (`hub/sw.js`), so the hub's page opens offline, and waits until it is active. */
+export async function keepHubOffline(hub: HubPage): Promise<string> {
+  await hub.page.evaluate(() => navigator.serviceWorker.register('/sw.js'));
+  return hub.page.evaluate(waitForWorker, WORKER_WAIT_MS);
+}
+
 /** The URL of a game's entry on its own origin. */
 export function gameUrl(servers: Servers, manifest: GameManifest): string {
   return `${servers.games.origin}${gamePath(manifest.version)}${manifest.entry}`;

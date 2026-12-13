@@ -19,6 +19,13 @@ export const appRoot = fileURLToPath(new URL('..', import.meta.url));
 const repoRoot = resolve(appRoot, '../..');
 const fixtures = join(appRoot, 'e2e/fixtures');
 
+/**
+ * Chromium's own flag to accept the self-signed certificate. Playwright's `ignoreHTTPSErrors` lets pages load, but
+ * Chromium still refuses to register a service worker whose script came with a certificate error ("An SSL
+ * certificate error occurred when fetching the script", Chromium 159, 2026-12-13); the flag lets it (packet K5c).
+ */
+export const CHROMIUM_ARGS = ['--ignore-certificate-errors'];
+
 /** The environment through which the harness hands the origins to the tests. */
 export const PLAY_ENV = 'TOHE_E2E_PLAY_ORIGIN';
 export const GAMES_ENV = 'TOHE_E2E_GAME_ORIGINS';

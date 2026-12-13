@@ -9,7 +9,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { join, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { GAME_ID_PATTERN, manifestSchema } from '@toheplay/contract';
 import { gameFileHeaders } from './headers.ts';
 import { contentType } from './mime.ts';
@@ -50,8 +50,8 @@ export interface Tls {
 /** What one origin serves: its mounts and the headers of every file. */
 export interface Site {
   readonly mounts: readonly Mount[];
-  /** Headers added to every file served, except `Content-Type`. */
-  readonly headers?: Record<string, string>;
+  /** Headers added to every file served, except `Content-Type`; or a function of the file's absolute path. */
+  readonly headers?: Record<string, string> | ((file: string) => Record<string, string>);
 }
 
 export interface ListenOptions {
@@ -109,8 +109,9 @@ async function answer(site: Site | undefined, request: IncomingMessage, response
     return 404;
   }
   const body = await readFile(file);
+  const headers = typeof site?.headers === 'function' ? site.headers(file) : site?.headers;
   response.writeHead(200, {
-    ...site?.headers,
+    ...headers,
     'Content-Type': contentType(file),
     'Content-Length': String(body.length),
   });
@@ -190,10 +191,14 @@ export function gamePath(version: string): string {
   return `/${version}/`;
 }
 
-/** The site of one built game: its folder at `/<version>/`, with the production headers. */
+/** The site of one built game: its folder at `/<version>/`, with the production headers of each file. */
 function gameSite(root: string, version: string, playersOrigin: string, omitHeaders: readonly string[] = []): Site {
-  const headers = gameFileHeaders(playersOrigin);
-  for (const name of omitHeaders) delete headers[name];
+  const folder = resolve(root);
+  const headers = (file: string) => {
+    const all = gameFileHeaders(playersOrigin, relative(folder, file).split(sep).join('/'));
+    for (const name of omitHeaders) delete all[name];
+    return all;
+  };
   return { mounts: [{ prefix: gamePath(version), root }], headers };
 }
 

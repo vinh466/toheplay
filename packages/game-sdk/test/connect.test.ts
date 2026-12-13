@@ -454,3 +454,56 @@ describe('save', () => {
     expect(hub.types()).toEqual(['hello', 'ready']);
   });
 });
+
+describe('the service worker (packet K5c, O5)', () => {
+  const register = () => {
+    const calls: { url: string; at: string[] }[] = [];
+    let hub: FakeHub | undefined;
+    vi.stubGlobal('navigator', {
+      onLine: true,
+      serviceWorker: {
+        register: (url: string) => {
+          calls.push({ url, at: hub?.types() ?? [] });
+          return Promise.resolve({});
+        },
+      },
+    });
+    return { calls, use: (h: FakeHub) => (hub = h) };
+  };
+
+  it('registers ./sw.js once the handshake is done, and not before', async () => {
+    const { calls, use } = register();
+    const hub = use(new FakeHub());
+    const session = connect({ manifest, port: hub });
+    await vi.advanceTimersByTimeAsync(HELLO_INTERVAL_MS * 2);
+    expect(calls).toEqual([]);
+    hub.sendInit();
+    await session;
+    await hub.settle();
+    expect(calls).toEqual([{ url: './sw.js', at: ['hello', 'hello', 'hello'] }]);
+    expect(hub.types().at(-1)).toBe('ready');
+  });
+
+  it('registers the worker the game names, and none when it says false', async () => {
+    const { calls } = register();
+    const named = new FakeHub();
+    const first = connect({ manifest, port: named, worker: './offline.js' });
+    named.sendInit();
+    await first;
+    const none = new FakeHub();
+    const second = connect({ manifest, port: none, worker: false });
+    none.sendInit();
+    await second;
+    expect(calls.map((call) => call.url)).toEqual(['./offline.js']);
+  });
+
+  it('connects when registration fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('navigator', { onLine: true, serviceWorker: { register: () => Promise.reject(new Error('404')) } });
+    const { hub, session } = await connected();
+    expect(session.seed).toBe(1234);
+    await hub.settle();
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+});

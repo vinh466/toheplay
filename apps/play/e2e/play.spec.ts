@@ -134,12 +134,15 @@ test('a hello that names another version never gets init, and the hub shows the 
   const frame = await gameFrame(page, 'other-version');
   await expect.poll(() => fixture(frame, (state) => state.inits.length)).toBe(0);
   // The installed clock runs with real time until paused, and loading the page under load can take seconds of it.
-  // Pause it now, and leave a wide margin on each side of the 10 s, so the test does not depend on the machine.
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10);
-  await page.clock.fastForward(HANDSHAKE_TIMEOUT_MS - 5_000);
+  // Pause it 1 s ahead of the page's time: a busy machine can let more than a few ms pass between reading the time
+  // and pausing, and `pauseAt` refuses a time in the past. Then leave a wide margin on each side of the 10 s: at most
+  // 1 + 4 = 5 s more before the first look (so it holds while loading took under 5 s), and at least 4 + 7 = 11 s
+  // more before the second, so the timeout must have fired.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
+  await page.clock.fastForward(HANDSHAKE_TIMEOUT_MS - 6_000);
   expect(await fixture(frame, (state) => state.inits.length)).toBe(0);
   await expect(page.getByText('Không mở được trò này.')).toBeHidden();
-  await page.clock.fastForward(6_000);
+  await page.clock.fastForward(7_000);
   await expect(page.getByText('Không mở được trò này.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Thử lại' })).toBeVisible();
 });

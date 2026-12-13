@@ -11,6 +11,7 @@ import {
   gamesFromEnv,
   gameUrl,
   type HubPage,
+  keepHubOffline,
   listStorage,
   openHub,
   pause,
@@ -19,6 +20,8 @@ import {
   type Servers,
   startServers,
   until,
+  WORKER_WAIT_MS,
+  waitForWorker,
 } from './kit.ts';
 
 /** How many times the kit taps a game to make it save. */
@@ -237,6 +240,37 @@ for (const game of gamesFromEnv()) {
       expect(listing.sessionStorage, 'sessionStorage keys').toEqual([]);
       expect(listing.databases, 'IndexedDB databases').toEqual([]);
       expect(foreignCacheEntries(listing, folderUrl, game.dist), 'cache entries that are not built files').toEqual([]);
+    });
+
+    // Contract §11 (packet K5c, O7; owner, 2026-12-13): a game opened once plays offline. The kit loads it online,
+    // waits for its service worker, goes offline and opens the hub again. The game's document must be served by its
+    // worker, so a pass never rests on the HTTP cache, which WebKit does not use offline (the offline note, §4 row 1o).
+    test('plays offline after one online load', async ({ page, context }) => {
+      const hub = await open(page);
+      expect(await hub.waitForReady(), 'no ready online').toBe(true);
+      expect(await keepHubOffline(hub), "the fake hub's own worker").toBe('activated');
+      const worker = await (await hub.gameFrame()).evaluate(waitForWorker, WORKER_WAIT_MS);
+      expect(worker, "the game's service worker").toBe('activated');
+
+      await context.setOffline(true);
+      try {
+        const again = await open(await context.newPage());
+        expect(await again.waitForReady(), 'no ready offline').toBe(true);
+        const controlled = await (await again.gameFrame()).evaluate(() => Boolean(navigator.serviceWorker?.controller));
+        expect(controlled, "offline, the game's document is not served by its service worker").toBe(true);
+        if (game.tap && manifest.capabilities.includes('save')) {
+          await tap(again, game.tap);
+          expect(
+            await until(
+              () => savesSeen(again),
+              (n) => n > 0,
+            ),
+            'no save offline',
+          ).toBeGreaterThan(0);
+        }
+      } finally {
+        await context.setOffline(false);
+      }
     });
 
     test('no CSP violation and no uncaught error', async ({ page }) => {

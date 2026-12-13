@@ -60,6 +60,8 @@ beforeAll(async () => {
   root = builtGame('hello', 'hello', '1.0.0', {
     'index.html': '<!doctype html>',
     'assets/main.js': 'export {};',
+    'sw.js': 'self.addEventListener("fetch", () => {});',
+    'assets/sw.js': 'not the worker',
   });
   otherRoot = builtGame('other-folder', 'other', '1.0.0', {
     'index.html': '<!doctype html><title>other</title>',
@@ -90,6 +92,20 @@ describe('the game server, one game per origin', () => {
     for (const [name, value] of Object.entries(gameFileHeaders(players))) {
       expect(response.headers[name.toLowerCase()], name).toBe(value);
     }
+  });
+
+  it('serves the worker, sw.js at the top of the folder, no-cache and with every other production header', async () => {
+    const response = await get(server, '/1.0.0/sw.js');
+    expect(response.status).toBe(200);
+    expect(response.headers['content-type']).toBe('text/javascript; charset=utf-8');
+    expect(response.headers['cache-control']).toBe('no-cache');
+    expect(response.headers['service-worker-allowed']).toBeUndefined();
+    for (const [name, value] of Object.entries(gameFileHeaders(players, 'sw.js'))) {
+      expect(response.headers[name.toLowerCase()], name).toBe(value);
+    }
+    expect((await get(server, '/1.0.0/assets/sw.js')).headers['cache-control']).toBe(
+      'public, max-age=31536000, immutable',
+    );
   });
 
   it('answers HEAD without a body', async () => {

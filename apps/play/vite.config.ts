@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { startHostGamesServer } from '@toheplay/game-kit';
 import { defineConfig, type Plugin } from 'vite';
 import { loadHubGames, parseGameOrigins } from './scripts/hub-games.ts';
+import { webApp } from './scripts/web-app.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 // The root .env, as the stack and the API read it, so a changed port reaches the games server and `frame-ancestors`.
@@ -55,7 +56,8 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: '/play/',
   publicDir: false,
-  plugins: [hubGames(), devGamesServer()],
+  // webApp(): the manifest, the icons and the service worker, in a build only (packet K5c).
+  plugins: [hubGames(), devGamesServer(), webApp()],
   define: { __TOHE_E2E__: JSON.stringify(e2e) },
   server: {
     host: '127.0.0.1',

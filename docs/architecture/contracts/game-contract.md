@@ -9,6 +9,7 @@ sources:
   - docs/decisions/0006-stack-baseline.md
   - docs/decisions/0008-one-origin-per-game.md
   - docs/research/2026-12-07-offline-game-files.md
+  - docs/plans/m0-walking-skeleton/packets/k5c-offline.md
   - archive/v1/tohe-PRD.md
   - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script (read 2026-12-07)
   - https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/crossorigin (read 2026-12-07)
@@ -56,7 +57,7 @@ A game is a folder of static files (G1, from v1 PRD §10.1):
 - served from the game's own origin, `https://<id>.games.<players' host>`, at `/<version>/`
   ([ADR-0008](../../decisions/0008-one-origin-per-game.md), decision 1); in dev the origin is
   `https://<id>.games.toheplay.localhost:8443`. Two games never share an origin (§6.1);
-- holding an entry HTML file, `game.json` (§3) and its assets;
+- holding an entry HTML file, `game.json` (§3), its assets and its service worker, `sw.js` (§11);
 - with every URL relative, so the folder works under any path;
 - immutable once built: any change is a new `version`.
 
@@ -441,7 +442,12 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
 - stop on `pause`, and go on only on `resume`;
 - respect `muted`;
 - keep each save within its budget;
-- accept or discard a save written by an earlier version of itself: `init.save` is not tied to a version (§8).
+- accept or discard a save written by an earlier version of itself: `init.save` is not tied to a version (§8);
+- play offline after one online load: once the hub has framed it online, it starts, finishes the handshake and saves
+  with the device offline, its files served by its own service worker (v1 PRD §5.5; owner, 2026-12-13: "Bắt buộc",
+  packet [K5c](../../plans/m0-walking-skeleton/packets/k5c-offline.md), O7). The worker the SDK provides does it
+  (below). The conformance kit checks it, and needs the game's document to be served by its worker: the HTTP cache
+  alone does not count, since WebKit did not use it offline in the same session (the offline note, §4 row 1o).
 
 **A game must not:**
 
@@ -467,9 +473,35 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
   worker from the game's folder runs": `new Worker('./worker-script.js')` ran and answered, with no CSP violation, in
   Chromium 159 (Playwright 1.65.2, run locally on 2026-12-13). WebKit: the same, CI run 49099627164 on PR #21;
 - and, since the owner's decision of 2026-12-13 (ADR-0008, decision 3), register its own service worker on its
-  origin, within its folder, and keep its own files in Cache Storage for offline play. The SDK or the kit provides a
-  default worker in K5c; until then a game plays online and saves offline.
+  origin, within its folder, and keep its own built files in Cache Storage for offline play. The SDK provides a
+  default worker (below).
 
-The production headers of a game's files, this CSP included, have one source: `packages/game-kit/src/headers.ts`.
+**The worker the SDK provides** (packet K5c, O4–O6 and O8):
+
+- **The build step.** `tohe-game-sw <dist>`, a command of `@toheplay/game-sdk`, runs after the game's own build and
+  writes `sw.js` next to the entry: the default worker, the list of every file of the build but itself, and the name
+  of its cache, `tohe-game:<version>:<build hash>` (the hash covers every listed file's path and content). It refuses
+  to overwrite an `sw.js` it did not write. `games/hello` runs it in its `build` script.
+- **Registration.** `connect()` registers `./sw.js` once `init` has arrived and `ready` is sent, and only when the
+  page is online and the browser offers service workers. A failure is a console warning, never an error or a
+  rejection: the game plays on, online. `connect({ worker })` names another worker; `worker: false` registers none,
+  and the game then fails the offline check unless its own worker does the same. A failure is not reported to the hub:
+  protocol 1 has no message for it `[A]`.
+- **What it does.** Its scope is the game's folder, `/<version>/`. On install it stores every listed file, and the
+  install fails when one cannot be fetched. It answers a `GET` of a listed file from its cache, and from the network
+  when the entry is gone. Every other request goes to the network untouched, so the rule on requests above still
+  holds. On activate it deletes the caches of its own version that another build of that version left. Caches of
+  older versions stay until the browser evicts them `[A]`: one worker cannot know which versions the hub still serves
+  (N and N−1, §10), so a clean-up across versions is open.
+- **Headers.** The games host serves `sw.js` with the headers of every other file, except `Cache-Control: no-cache`,
+  so the browser checks it for an update; it sends no `Service-Worker-Allowed`, since the scope is the worker's own
+  folder (O8). The CSP header, `sandbox` included, comes with it too: the worker registered, installed and served the
+  game offline under it in Chromium 159 and WebKit 27.2 (Playwright 1.65.2, `pnpm conformance` run locally on
+  2026-12-13).
+- **What it costs.** It stores the whole build in the game origin's storage, which WebKit caps for a cross-origin
+  frame at 10% of the main frame's origin quota (§6.1). For `games/hello` that is 4 files, about 40 KB.
+
+The production headers of a game's files, this CSP included and the worker's `no-cache`, have one source:
+`packages/game-kit/src/headers.ts`.
 The conformance kit serves game files with it, and the games host (K9) reuses it. Its CSP carries
 `sandbox allow-scripts allow-same-origin` (ADR-0008, decision 5; §6.1).

@@ -4,3 +4,9 @@ export type { GameManifestInput, JsonValue, Locale } from '@toheplay/contract';
 export { type ConnectOptions, connect, HELLO_INTERVAL_MS, type Session } from './connect.ts';
 export { GameSdkError, type GameSdkErrorCode } from './errors.ts';
 export { browserPort, hubOriginFromHash, type Port, type PortWindow } from './port.ts';
+export {
+  DEFAULT_WORKER_URL,
+  registerWorker,
+  type WorkerNavigator,
+  type WorkerRegistration,
+} from './register-worker.ts';
