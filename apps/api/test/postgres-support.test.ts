@@ -7,6 +7,12 @@ describe('the PostgreSQL image of the integration tests', () => {
     expect(composePostgresImage()).toMatch(/^postgres:\d+\.\d+(-[a-z0-9.]+)?$/);
   });
 
+  // Prod runs PostgreSQL 18.7 on CloudNativePG's Debian image (Q-022, docs/questions.md): same major, and glibc, not
+  // Alpine's musl, so collations sort the same.
+  it("is prod's major on Debian", () => {
+    expect(composePostgresImage()).toMatch(/^postgres:18\.\d+-(trixie|bookworm)$/);
+  });
+
   it('is read from the one image line of postgres', () => {
     expect(postgresImageOf('services:\n  postgres:\n    image: postgres:19.0-alpine\n')).toBe('postgres:19.0-alpine');
     expect(postgresImageOf('    image: "postgres:19.0"\n  caddy:\n    image: caddy:2\n')).toBe('postgres:19.0');

@@ -1,0 +1,203 @@
+// The conformance checks of one built game against protocol 1, in each browser (decision C4 of packet K10). The CLI
+// hands the games over in TOHE_CONFORMANCE_GAMES. Spec: docs/architecture/contracts/game-contract.md.
+import { relative } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { exactGameMessageSchema, HANDSHAKE_TIMEOUT_MS, PROTOCOL_VERSION } from '@toheplay/contract';
+import { gamePath } from '../src/server.ts';
+import {
+  gamesFromEnv,
+  gameUrl,
+  type HubPage,
+  openHub,
+  pause,
+  readManifest,
+  resume,
+  type Servers,
+  startServers,
+  until,
+} from './kit.ts';
+
+/** How many times the kit taps a game to make it save. */
+const TAPS = 3;
+/** How long the kit waits for something that should not happen, such as a save while paused. */
+const QUIET_MS = 500;
+
+for (const game of gamesFromEnv()) {
+  const manifest = readManifest(game.dist);
+  const prefix = gamePath(manifest.id, manifest.version);
+
+  test.describe(`${manifest.id}@${manifest.version} (${relative(process.cwd(), game.dist) || '.'})`, () => {
+    let servers: Servers;
+
+    test.beforeAll(async () => {
+      servers = await startServers(game.dist, manifest.id, manifest.version);
+    });
+
+    test.afterAll(async () => {
+      await servers?.close();
+    });
+
+    const open = (page: Parameters<typeof openHub>[0], save: unknown = null) =>
+      openHub(page, servers, {
+        gameUrl: gameUrl(servers, manifest),
+        id: manifest.id,
+        version: manifest.version,
+        saveBytes: manifest.budgets.saveBytes,
+        save,
+      });
+
+    const tap = (hub: HubPage, selector: string, force = false) =>
+      hub.page.frameLocator('iframe').locator(selector).click({ force, timeout: 5_000 });
+
+    const savesSeen = async (hub: HubPage) => (await hub.record()).saves.length;
+
+    /** The usual session: handshake, taps, pause, resume, a quiet moment. Interacts only after `ready`. */
+    async function playSession(page: Parameters<typeof openHub>[0]) {
+      const hub = await open(page);
+      const ready = await hub.waitForReady();
+      if (ready) {
+        if (game.tap) for (let i = 0; i < TAPS; i++) await tap(hub, game.tap);
+        await pause(hub);
+        await resume(hub);
+        if (game.tap) await tap(hub, game.tap);
+      }
+      await page.waitForTimeout(QUIET_MS);
+      return { hub, ready };
+    }
+
+    test('the handshake completes within 10 s', async ({ page }) => {
+      const hub = await open(page);
+      const ready = await hub.waitForReady();
+      const record = await hub.record();
+      expect(record.initAt, 'the hub answered no hello with init').not.toBeNull();
+      expect(ready, 'no ready within the handshake limit').toBe(true);
+      expect(record.readyAt).toBeLessThanOrEqual(HANDSHAKE_TIMEOUT_MS);
+    });
+
+    test('the first message is a hello that matches the manifest', async ({ page }) => {
+      const hub = await open(page);
+      const record = await until(
+        () => hub.record(),
+        (r) => r.fromGame.length > 0,
+        HANDSHAKE_TIMEOUT_MS,
+      );
+      expect(record.fromGame[0]?.data).toEqual({
+        tohe: true,
+        type: 'hello',
+        protocol: PROTOCOL_VERSION,
+        id: manifest.id,
+        version: manifest.version,
+      });
+    });
+
+    test('every message the game sends passes the exact schema', async ({ page }) => {
+      const { hub } = await playSession(page);
+      const schema = exactGameMessageSchema(manifest.budgets.saveBytes);
+      const { fromGame } = await hub.record();
+      expect(fromGame.length, 'the game sent nothing').toBeGreaterThan(0);
+      const refused = fromGame
+        .map(({ data }) => ({ data, result: schema.safeParse(data) }))
+        .filter(({ result }) => !result.success)
+        .map(({ data, result }) => ({ data, issues: result.error?.issues }));
+      expect(refused).toEqual([]);
+    });
+
+    test('a save round-trips, and every save gets its answer', async ({ page, context }) => {
+      test.skip(!manifest.capabilities.includes('save'), 'the manifest does not declare save');
+      const hub = await open(page);
+      expect(await hub.waitForReady(), 'no ready within the handshake limit').toBe(true);
+      if (game.tap) for (let i = 0; i < TAPS; i++) await tap(hub, game.tap);
+      // Read the record only once every save sent so far has its answer, and again after a quiet spell, so a save
+      // still in flight is never read as "unanswered" (a slow CI runner showed that race).
+      const settled = (r: Awaited<ReturnType<typeof hub.record>>) => {
+        const sent = r.fromGame.filter(({ data }) => (data as { type?: unknown }).type === 'save').length;
+        const answers = r.toGame.filter(({ data }) => data.type === 'saved').length;
+        return sent > 0 && answers === sent;
+      };
+      await until(() => hub.record(), settled);
+      await page.waitForTimeout(QUIET_MS);
+      const record = await until(() => hub.record(), settled);
+      expect(
+        record.saves.length,
+        'the game declares save but sent none; give the kit a --tap selector that makes it save',
+      ).toBeGreaterThan(0);
+
+      // Every save is answered once, and the answer reaches the game's document.
+      const saves = record.fromGame.flatMap(({ data }) =>
+        (data as { type?: unknown }).type === 'save' ? [(data as { requestId: string }).requestId] : [],
+      );
+      expect(new Set(saves).size, 'a requestId was reused').toBe(saves.length);
+      const answered = record.toGame.filter(({ data }) => data.type === 'saved').map(({ data }) => data.requestId);
+      expect(answered).toEqual(saves);
+      const frame = await until(
+        () => hub.frameRecord(),
+        (r) => r.received.filter((m) => m.type === 'saved').length >= saves.length,
+      );
+      expect(frame.received.filter((m) => m.type === 'saved' && m.fromParent).map((m) => m.requestId)).toEqual(saves);
+
+      // The last save comes back in init, and the game starts from it cleanly: no error that the same game did not
+      // also raise without a save. The game's own faults are the error check's, so each check fails for one reason.
+      const known = new Set([...frame.errors, ...hub.pageErrors]);
+      const again = await open(await context.newPage(), record.saves.at(-1));
+      expect(await again.waitForReady(), 'no ready with the last save in init').toBe(true);
+      await again.page.waitForTimeout(QUIET_MS);
+      const after = await again.frameRecord();
+      expect(
+        after.errors.filter((e) => !known.has(e)),
+        'new errors when starting from a save',
+      ).toEqual([]);
+      expect(
+        again.pageErrors.filter((e) => !known.has(e)),
+        'new page errors when starting from a save',
+      ).toEqual([]);
+    });
+
+    test('pause and resume are delivered, and a paused game does not save', async ({ page }) => {
+      const hub = await open(page);
+      expect(await hub.waitForReady(), 'no ready within the handshake limit').toBe(true);
+      const received = (type: string) => async () =>
+        (await hub.frameRecord()).received.some((m) => m.type === type && m.fromParent);
+
+      await pause(hub);
+      expect(await until(received('pause'), Boolean), 'pause did not reach the game').toBe(true);
+      if (game.tap) {
+        const before = await savesSeen(hub);
+        await tap(hub, game.tap, true);
+        await page.waitForTimeout(QUIET_MS);
+        expect(await savesSeen(hub), 'the game saved while paused').toBe(before);
+      }
+
+      await resume(hub);
+      expect(await until(received('resume'), Boolean), 'resume did not reach the game').toBe(true);
+      if (game.tap && manifest.capabilities.includes('save')) {
+        const before = await savesSeen(hub);
+        await tap(hub, game.tap);
+        const after = await until(
+          () => savesSeen(hub),
+          (n) => n > before,
+        );
+        expect(after, 'the game did not save after resume').toBeGreaterThan(before);
+      }
+    });
+
+    test(`no request leaves ${prefix}`, async ({ page }) => {
+      const { hub } = await playSession(page);
+      const inside = `${servers.games.origin}${prefix}`;
+      const outside = hub.requests
+        .filter((r) => r.fromGame && !/^(data|blob):/.test(r.url))
+        .map((r) => r.url)
+        .filter((url) => !url.startsWith(inside));
+      expect(outside, 'requests from the game outside its folder').toEqual([]);
+      const served = servers.games.requests.map((r) => r.path).filter((path) => !path.startsWith(prefix));
+      expect(served, 'requests the games host saw outside the folder').toEqual([]);
+    });
+
+    test('no CSP violation and no uncaught error', async ({ page }) => {
+      const { hub } = await playSession(page);
+      const frame = await hub.frameRecord();
+      expect(frame.violations, 'CSP violations in the game').toEqual([]);
+      expect(frame.errors, 'uncaught errors in the game').toEqual([]);
+      expect(hub.pageErrors, 'uncaught errors in the page').toEqual([]);
+    });
+  });
+}

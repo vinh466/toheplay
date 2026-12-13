@@ -17,3 +17,12 @@ area; they are not copied here.
   could not move it. Spawn a worker that must run beside the master's own work with `isolation: worktree` and have it
   fetch its packet branch, or keep the master in the worker's worktree until it reports. Evidence:
   [M0 log](plans/m0-walking-skeleton/log.md), K2.
+- **2026-12-13. A default for a fact someone else owns is a guess; look it up first.** Q-022 defaulted dev to the
+  newest Postgres major (19) while prod already ran 18.7 with a 10-connection limit, written down in the infra repo all
+  along. The API would have opened 14 connections. Before defaulting on prod's shape, read the infra repo. Evidence:
+  [M0 log](plans/m0-walking-skeleton/log.md), 2026-12-13.
+- **2026-12-13. A local `pnpm` writes `@pnpm/exe` into the lockfile.** On the owner's machine, `pnpm -v`,
+  `pnpm install --frozen-lockfile` and `pnpm verify` each added `@pnpm/exe` entries under `packageManagerDependencies`,
+  with the standalone `pnpm` and with Node 26's own. CI does not. Before committing, check `git diff pnpm-lock.yaml`
+  for `@pnpm/exe`: revert the file, or remove only those entries when the change also holds a real dependency.
+  Evidence: [M0 log](plans/m0-walking-skeleton/log.md), 2026-12-13 (K10).

@@ -34,3 +34,31 @@ jobs:
           image="$(docker compose -f deploy/compose/compose.yaml config --images | grep '^caddy:')"
           docker run --rm -v "$PWD/deploy/compose/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" \
             caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The browser builds belong to the Playwright version in the lockfile, so the cache is keyed by it.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(pnpm --filter @toheplay/game-kit exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
+      - name: Browsers
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm --filter @toheplay/game-kit exec playwright install --with-deps chromium webkit
+      # The cache holds the browsers, not the system libraries they need.
+      - name: Browser system libraries
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm --filter @toheplay/game-kit exec playwright install-deps chromium webkit
+      - run: pnpm conformance

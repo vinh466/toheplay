@@ -1,0 +1,38 @@
+{
+  "name": "@toheplay/game-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./headers": {
+      "types": "./dist/headers.d.ts",
+      "default": "./dist/headers.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "conformance": "node src/cli.ts",
+    "conformance:self-test": "node conformance/self-test.ts"
+  },
+  "dependencies": {
+    "@playwright/test": "catalog:",
+    "@toheplay/contract": "workspace:*",
+    "@toheplay/game-sdk": "workspace:*",
+    "@toheplay/rules": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
