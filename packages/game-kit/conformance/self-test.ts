@@ -1,4 +1,4 @@
-// The kit's own test: runs the game checks on copies of the built games/hello, three of them broken on purpose, and
+// The kit's own test: runs the game checks on copies of the built games/hello, seven of them broken on purpose, and
 // asserts that exactly the matching checks fail. Needs games/hello built. Extra arguments go to Playwright, e.g.
 // `--project chromium`.
 //
@@ -25,7 +25,7 @@ const fixtures: Record<string, { breakIt: (dir: string) => void; fails: string[]
   },
   'outside-request': {
     breakIt: (dir) => {
-      // Outside the folder on the games host, and on another origin (the discard port, so nothing leaves the host).
+      // Outside the folder on the game's origin, and on another origin (the discard port, so nothing leaves the host).
       writeFileSync(
         join(dir, 'leak.js'),
         "fetch('../../elsewhere/data.json').catch(() => {});\nfetch('http://127.0.0.1:9/collect').catch(() => {});\n",
@@ -35,6 +35,28 @@ const fixtures: Record<string, { breakIt: (dir: string) => void; fails: string[]
       );
     },
     fails: ['no request leaves', 'no CSP violation and no uncaught error'],
+  },
+  // The storage checks of packet K5a (H19): each fixture writes one kind of storage from a script of its own.
+  cookie: {
+    breakIt: (dir) => addScript(dir, "document.cookie = 'leak=1; path=/';\n"),
+    fails: ['no cookie'],
+  },
+  'local-storage': {
+    breakIt: (dir) => addScript(dir, "localStorage.setItem('leak', '1');\n"),
+    fails: ['no storage outside save()'],
+  },
+  'indexed-db': {
+    breakIt: (dir) => addScript(dir, "indexedDB.open('leak');\n"),
+    fails: ['no storage outside save()'],
+  },
+  'cache-entry': {
+    // Inside the folder, but not a file of the build.
+    breakIt: (dir) =>
+      addScript(
+        dir,
+        "caches.open('leak').then((cache) => cache.put('./not-built.txt', new Response('x'))).catch(() => {});\n",
+      ),
+    fails: ['no storage outside save()'],
   },
   'wrong-hello': {
     // The game's hello says 0.1.0; the manifest the hub loads says otherwise, so the hub must not answer it.
@@ -48,6 +70,14 @@ const fixtures: Record<string, { breakIt: (dir: string) => void; fails: string[]
     ],
   },
 };
+
+/** Adds `code` to the copy as a module script of its own, `leak.js`, which the production CSP allows. */
+function addScript(dir: string, code: string): void {
+  writeFileSync(join(dir, 'leak.js'), code);
+  editFile(join(dir, 'index.html'), (html) =>
+    html.replace('</head>', '<script type="module" src="./leak.js"></script></head>'),
+  );
+}
 
 function editFile(file: string, edit: (text: string) => string): void {
   const before = readFileSync(file, 'utf8');

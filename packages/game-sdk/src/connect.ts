@@ -1,5 +1,6 @@
 import {
   type GameManifestInput,
+  type GameMessage,
   HANDSHAKE_TIMEOUT_MS,
   type HelloMessage,
   hubMessageSchema,
@@ -9,6 +10,7 @@ import {
   manifestSchema,
   PROTOCOL_VERSION,
   SAVE_ERROR_CODES,
+  SAVE_TIMEOUT_MS,
   type SaveErrorCode,
 } from '@toheplay/contract';
 import { GameSdkError } from './errors.ts';
@@ -35,7 +37,10 @@ export interface Session {
   readonly lastSave: JsonValue | null;
   readonly locale: Locale;
   readonly muted: boolean;
-  /** Saves `data`. Resolves when the hub has stored it; rejects with a `GameSdkError`, never throws. */
+  /**
+   * Saves `data`. Resolves when the hub has stored it; rejects with a `GameSdkError`, never throws. Always settles:
+   * without an answer within `SAVE_TIMEOUT_MS` it rejects with `save-timeout`.
+   */
   save(data: JsonValue): Promise<void>;
   /** Calls `callback` on every `pause`; returns a function that stops it. */
   onPause(callback: () => void): () => void;
@@ -54,9 +59,11 @@ function isSaveErrorCode(code: string): code is SaveErrorCode {
 }
 
 /**
- * Connects to the hub: sends `hello` until `init` arrives, answers `ready`, and resolves with the session. Rejects with
- * `handshake-timeout` after 10 s. Register `onPause` and `onResume` right after `await connect()`, before any other
- * `await`, and no `pause` is missed. Spec: docs/architecture/contracts/game-contract.md §5.
+ * Connects to the hub: sends `hello` until an `init` that carries a `MessagePort` arrives, answers `ready` on that
+ * port, and resolves with the session. From `init` on, every message goes over the port and the window is no longer
+ * heard (Game Contract §6.2). Rejects with `handshake-timeout` after 10 s. Register `onPause` and `onResume` right
+ * after `await connect()`, before any other `await`, and no `pause` is missed.
+ * Spec: docs/architecture/contracts/game-contract.md §5.
  */
 export function connect(options: ConnectOptions): Promise<Session> {
   const parsed = manifestSchema.safeParse(options.manifest);
@@ -70,11 +77,16 @@ export function connect(options: ConnectOptions): Promise<Session> {
   }
 
   const canSave = manifest.capabilities.includes('save');
-  const pending = new Map<string, { resolve: () => void; reject: (error: GameSdkError) => void }>();
+  const pending = new Map<
+    string,
+    { resolve: () => void; reject: (error: GameSdkError) => void; timer: ReturnType<typeof setTimeout> }
+  >();
   const pauseListeners = new Set<() => void>();
   const resumeListeners = new Set<() => void>();
   let lastRequest = 0;
-  let connected = false;
+  /** The port the hub transferred in `init`: the session's only channel once connected. */
+  let session: MessagePort | undefined;
+  const send = (message: GameMessage) => (session as MessagePort).postMessage(message);
 
   const save = async (data: JsonValue): Promise<void> => {
     if (!canSave) throw new GameSdkError('not-declared', 'the manifest does not declare "save"');
@@ -86,10 +98,16 @@ export function connect(options: ConnectOptions): Promise<Session> {
     lastRequest += 1;
     const requestId = String(lastRequest);
     return new Promise((resolve, reject) => {
-      pending.set(requestId, { resolve, reject });
+      const timer = setTimeout(() => {
+        // A `saved` that arrives later finds nothing pending and is ignored.
+        pending.delete(requestId);
+        reject(new GameSdkError('save-timeout', `no answer to save ${requestId} within ${SAVE_TIMEOUT_MS} ms`));
+      }, SAVE_TIMEOUT_MS);
+      pending.set(requestId, { resolve, reject, timer });
       try {
-        port.post({ tohe: true, type: 'save', requestId, data });
+        send({ tohe: true, type: 'save', requestId, data });
       } catch (error) {
+        clearTimeout(timer);
         pending.delete(requestId);
         reject(error);
       }
@@ -138,32 +156,17 @@ export function connect(options: ConnectOptions): Promise<Session> {
       }
     };
 
-    stop = port.onMessage((data) => {
-      const result = hubMessageSchema.safeParse(data);
+    /** Every hub message after `init`, from the port. */
+    const onSessionMessage = (event: MessageEvent) => {
+      const result = hubMessageSchema.safeParse(event.data);
       if (!result.success) return;
       const message = result.data;
-      if (message.type === 'init') {
-        if (connected) return;
-        connected = true;
-        clearInterval(retry);
-        clearTimeout(timeout);
-        port.post({ tohe: true, type: 'ready' });
-        resolve({
-          seed: message.seed,
-          lastSave: message.save,
-          locale: message.locale,
-          muted: message.muted,
-          save,
-          onPause: listen(pauseListeners),
-          onResume: listen(resumeListeners),
-        });
-        return;
-      }
-      if (!connected) return;
+      if (message.type === 'init') return;
       if (message.type === 'saved') {
         const request = pending.get(message.requestId);
         if (!request) return;
         pending.delete(message.requestId);
+        clearTimeout(request.timer);
         if (message.ok) request.resolve();
         else {
           const code = isSaveErrorCode(message.error) ? message.error : 'save-failed';
@@ -172,6 +175,31 @@ export function connect(options: ConnectOptions): Promise<Session> {
         return;
       }
       notify(message.type === 'pause' ? pauseListeners : resumeListeners);
+    };
+
+    // Until init, only the window: an init without a port is ignored, so the SDK keeps sending hello.
+    stop = port.onMessage((data, ports) => {
+      const result = hubMessageSchema.safeParse(data);
+      if (!result.success || result.data.type !== 'init' || session) return;
+      const [hubPort] = ports;
+      if (!hubPort) return;
+      const message = result.data;
+      session = hubPort;
+      clearInterval(retry);
+      clearTimeout(timeout);
+      stop();
+      hubPort.addEventListener('message', onSessionMessage);
+      hubPort.start();
+      send({ tohe: true, type: 'ready' });
+      resolve({
+        seed: message.seed,
+        lastSave: message.save,
+        locale: message.locale,
+        muted: message.muted,
+        save,
+        onPause: listen(pauseListeners),
+        onResume: listen(resumeListeners),
+      });
     });
 
     retry = setInterval(sendHello, HELLO_INTERVAL_MS);

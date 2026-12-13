@@ -1,0 +1,234 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { MAX_RESTARTS, PlayController, RESTART_WINDOW_MS } from '../src/host/controller.ts';
+import type { LockManagerLike } from '../src/host/lock.ts';
+import { MemoryStore } from '../src/store/memory.ts';
+import type { SaveRecord } from '../src/store/types.ts';
+import { eventually, FakeFrame, game, hello, settle } from './support.ts';
+
+const controllers: PlayController[] = [];
+
+class FakeVisibility {
+  private value = false;
+  private readonly listeners = new Set<() => void>();
+  hidden = () => this.value;
+  onChange = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+  set(hidden: boolean) {
+    this.value = hidden;
+    for (const listener of [...this.listeners]) listener();
+  }
+}
+
+function setup(options: { store?: MemoryStore; locks?: LockManagerLike; now?: () => number } = {}) {
+  const store = options.store ?? new MemoryStore();
+  const frames: FakeFrame[] = [];
+  const visibility = new FakeVisibility();
+  const controller = new PlayController({
+    game,
+    store,
+    createFrame: () => {
+      const frame = new FakeFrame();
+      frames.push(frame);
+      return frame;
+    },
+    locks: options.locks,
+    visibility,
+    online: () => true,
+    beforeInit: async () => {},
+    ...(options.now ? { now: options.now } : {}),
+  });
+  controllers.push(controller);
+  const last = () => frames.at(-1) as FakeFrame;
+  /** Plays the handshake of the newest frame. */
+  const handshake = async () => {
+    await eventually(() => frames.length > 0 && !last().removed);
+    const frame = last();
+    frame.fromWindow(hello);
+    await eventually(() => frame.port !== undefined);
+    frame.send({ tohe: true, type: 'ready' });
+    await eventually(() => controller.currentSession?.isReady === true);
+    return frame;
+  };
+  return { store, frames, visibility, controller, last, handshake };
+}
+
+async function profileId(store: MemoryStore) {
+  return (await store.ensureProfile()).id;
+}
+
+function pulled(profile: string, version: number, data: unknown = { taps: 100 }): SaveRecord {
+  return {
+    profileId: profile,
+    gameId: 'hello',
+    data: data as never,
+    base: 9,
+    unpushed: 0,
+    version,
+    bytes: 12,
+    updatedAt: 0,
+  };
+}
+
+afterEach(async () => {
+  for (const controller of controllers.splice(0)) controller.dispose();
+  await settle();
+});
+
+describe('the restart (rule 10, H6)', () => {
+  it('restarts the game in a new frame whose init carries the record, and counts it once', async () => {
+    const s = setup();
+    void s.controller.start();
+    const first = await s.handshake();
+    const profile = await profileId(s.store);
+    s.store.putRecord(pulled(profile, 1));
+    await eventually(() => s.frames.length === 2);
+    expect(first.removed).toBe(true);
+    const second = await s.handshake();
+    expect(second.init?.save).toEqual({ taps: 100 });
+    expect(s.controller.restartCount).toBe(1);
+    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: true });
+  });
+
+  it('ends a session once when both the watcher and a set-aside save ask for a restart', async () => {
+    const s = setup();
+    void s.controller.start();
+    const first = await s.handshake();
+    const profile = await profileId(s.store);
+    s.visibility.set(true);
+    s.store.putRecord(pulled(profile, 1));
+    first.send({ tohe: true, type: 'save', requestId: '1', data: { taps: 2 } });
+    await eventually(() => first.received.some((m) => m.type === 'saved'));
+    await settle();
+    expect(s.frames).toHaveLength(1);
+    s.visibility.set(false);
+    await eventually(() => s.frames.length === 2);
+    await settle();
+    expect(s.frames).toHaveLength(2);
+    expect(s.controller.restartCount).toBe(1);
+  });
+
+  it('never restarts while the page is hidden, and restarts once when it is visible again', async () => {
+    const s = setup();
+    void s.controller.start();
+    const first = await s.handshake();
+    const profile = await profileId(s.store);
+    s.visibility.set(true);
+    await eventually(() => first.types().includes('pause'));
+    s.store.putRecord(pulled(profile, 1));
+    await settle();
+    s.store.putRecord(pulled(profile, 2));
+    await settle();
+    expect(s.frames).toHaveLength(1);
+    expect(first.removed).toBe(false);
+    s.visibility.set(false);
+    await eventually(() => s.frames.length === 2);
+    expect(first.types()).toEqual(['pause']);
+    const second = await s.handshake();
+    expect(second.init?.save).toEqual({ taps: 100 });
+    expect(s.controller.restartCount).toBe(1);
+  });
+
+  it(`shows the error view on restart ${MAX_RESTARTS + 1} within a minute`, async () => {
+    let now = 0;
+    const s = setup({ now: () => now });
+    void s.controller.start();
+    await s.handshake();
+    const profile = await profileId(s.store);
+    for (let i = 1; i <= MAX_RESTARTS; i++) {
+      now += 1_000;
+      s.store.putRecord(pulled(profile, i));
+      await eventually(() => s.frames.length === i + 1);
+      await s.handshake();
+    }
+    now += 1_000;
+    s.store.putRecord(pulled(profile, MAX_RESTARTS + 1));
+    await eventually(() => s.controller.getView().kind === 'failed');
+    expect(s.frames).toHaveLength(MAX_RESTARTS + 1);
+    expect(s.last().removed).toBe(true);
+  });
+
+  it('forgets restarts older than a minute', async () => {
+    let now = 0;
+    const s = setup({ now: () => now });
+    void s.controller.start();
+    await s.handshake();
+    const profile = await profileId(s.store);
+    for (let i = 1; i <= MAX_RESTARTS + 2; i++) {
+      now += RESTART_WINDOW_MS;
+      s.store.putRecord(pulled(profile, i));
+      await eventually(() => s.frames.length === i + 1);
+      await s.handshake();
+    }
+    expect(s.controller.getView().kind).toBe('playing');
+  });
+
+  it('restarts under the new profile when the device takes another one', async () => {
+    const s = setup();
+    void s.controller.start();
+    await s.handshake();
+    const other = crypto.randomUUID();
+    s.store.setProfile({ id: other, username: 'an', server: 'created' });
+    s.store.putRecord(pulled(other, 4, { taps: 44 }));
+    await eventually(() => s.frames.length === 2);
+    const second = await s.handshake();
+    expect(second.init?.save).toEqual({ taps: 44 });
+  });
+});
+
+describe('the end of a session', () => {
+  it('shows stopped when the game navigates its frame, and starts again on retry', async () => {
+    const s = setup();
+    void s.controller.start();
+    const first = await s.handshake();
+    first.navigate();
+    expect(s.controller.getView()).toEqual({ kind: 'stopped' });
+    expect(first.removed).toBe(true);
+    s.controller.retry();
+    await eventually(() => s.frames.length === 2);
+    await s.handshake();
+    expect(s.controller.getView()).toMatchObject({ kind: 'playing', ready: true });
+  });
+
+  it('removes the frame when the player leaves', async () => {
+    const s = setup();
+    void s.controller.start();
+    const first = await s.handshake();
+    s.controller.dispose();
+    expect(first.removed).toBe(true);
+  });
+});
+
+describe('one session per profile and game (H7)', () => {
+  it('waits while another tab holds the lock, and starts by itself once it is free', async () => {
+    const store = new MemoryStore();
+    const one = setup({ store, locks: navigator.locks });
+    void one.controller.start();
+    await one.handshake();
+    const two = setup({ store, locks: navigator.locks });
+    void two.controller.start();
+    await eventually(() => two.controller.getView().kind === 'other-tab');
+    await settle();
+    expect(two.frames).toHaveLength(0);
+    one.controller.dispose();
+    await two.handshake();
+    expect(two.frames).toHaveLength(1);
+  });
+
+  it('drops its place in the queue when the player leaves', async () => {
+    const store = new MemoryStore();
+    const one = setup({ store, locks: navigator.locks });
+    void one.controller.start();
+    await one.handshake();
+    const two = setup({ store, locks: navigator.locks });
+    void two.controller.start();
+    await eventually(() => two.controller.getView().kind === 'other-tab');
+    two.controller.dispose();
+    one.controller.dispose();
+    const three = setup({ store, locks: navigator.locks });
+    void three.controller.start();
+    await three.handshake();
+    expect(two.frames).toHaveLength(0);
+  });
+});

@@ -73,8 +73,8 @@ on every push to `main`. GitHub's runners have Docker, so the integration tests 
 ## Local stack
 
 The local dependencies run on Docker Compose under the project `toheplay` ([ADR-0005](../decisions/0005-environments-and-delivery.md)):
-PostgreSQL, and Caddy as the HTTPS reverse proxy that serves the players' host and the `games.` host the way prod does
-([ADR-0002](../decisions/0002-architecture-backbone.md)). The files are `deploy/compose/compose.yaml` and
+PostgreSQL, and Caddy as the HTTPS reverse proxy that serves the players' host and one host per game the way prod does
+([ADR-0002](../decisions/0002-architecture-backbone.md), [ADR-0008](../decisions/0008-one-origin-per-game.md)). The files are `deploy/compose/compose.yaml` and
 `deploy/compose/Caddyfile`; `scripts/stack.ts` wraps them.
 
 ### Prerequisites
@@ -108,28 +108,31 @@ Everything binds to `127.0.0.1`. `*.localhost` resolves to loopback without edit
 | `https://toheplay.localhost:8443/api/*`, `/ws*` | API dev server | `TOHE_API_PORT` (7100) |
 | `https://toheplay.localhost:8443/play`, `/play/*` | Play dev server | `TOHE_PLAY_PORT` (7300) |
 | `https://toheplay.localhost:8443/` (everything else) | Site dev server | `TOHE_SITE_PORT` (7200) |
-| `https://games.toheplay.localhost:8443/` | Games static server | `TOHE_GAMES_PORT` (7400) |
+| `https://<id>.games.toheplay.localhost:8443/<version>/` | Games server, started by the Play dev server: the game whose built `game.json` has that `id`, from `games/*/dist` ([Play](#play)) | `TOHE_GAMES_PORT` (7400) |
 | `127.0.0.1:55432` | PostgreSQL, user, password and database `toheplay` | `TOHE_PG_PORT` (55432) |
 
 The HTTPS port is `TOHE_HTTPS_PORT` (8443). `DATABASE_URL` in `.env.example` points at the database. Caddy runs on the
 host network so it reaches the dev servers on `127.0.0.1`; a dev server listens on `127.0.0.1` at its port. Caddy
 listens on no other port: no HTTP redirect, no admin API.
 
-Both hosts answer `GET /__stack` with `200 ok` from Caddy itself, so the stack can be checked before any app runs.
-A route whose dev server is not running answers `502`.
+Each game has its own host, `<id>.games.toheplay.localhost`, under one wildcard certificate from Caddy's CA; Caddy
+passes the `Host` header on, and the games server picks the game from it, as the games service does in prod
+(ADR-0008, decision 8). Every host answers `GET /__stack` with `200 ok` from Caddy itself, so the stack can be checked
+before any app runs. A route whose dev server is not running answers `502`.
 
 ```sh
 pnpm stack:up
 pnpm stack:ca
 curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/__stack
-curl --cacert .dev/caddy-root.crt https://games.toheplay.localhost:8443/__stack
+curl --cacert .dev/caddy-root.crt https://hello.games.toheplay.localhost:8443/__stack
 ```
 
 ### Why HTTPS, and trusting Caddy's root certificate
 
 Dev runs over HTTPS because the session cookies are `__Host-` and `Secure`, which need a secure context, and the
 cookie rules never relax in dev ([identity spec §5.2](../architecture/identity.md#52-cookies)). Caddy issues the
-certificates from its own local CA (`tls internal`). Trust its root once per machine; nothing in this repository
+certificates from its own local CA (`tls internal`), the games' wildcard certificate included. Trust its root once per
+machine; nothing in this repository
 installs it for you. Run `pnpm stack:ca` first.
 
 Linux system store (curl, Node with the system store, most tools). Debian and Ubuntu:
@@ -295,9 +298,11 @@ when it is missing, invalid, or has an id other than its entry's.
 
 `packages/game-kit` (`@toheplay/game-kit`) checks a built game against the
 [Game Contract](../architecture/contracts/game-contract.md) in real browsers, Chromium and WebKit (Playwright,
-[ADR-0006](../decisions/0006-stack-baseline.md); packet
-[K10](../plans/m0-walking-skeleton/packets/k10-conformance.md)). It serves the game's `dist/` at `/<id>/<version>/`
-with the production headers, frames it in a fake hub on another origin, and plays one session.
+[ADR-0006](../decisions/0006-stack-baseline.md); packets
+[K10](../plans/m0-walking-skeleton/packets/k10-conformance.md) and
+[K5a](../plans/m0-walking-skeleton/packets/k5a-play-hub.md)). It serves the game's `dist/` at `/<version>/` on an origin
+of its own (a listener per game), with the production headers, frames it in a fake hub on another origin the way the
+hub does (`sandbox="allow-scripts allow-same-origin"`, `init` with a `MessagePort`), and plays one session.
 
 ```sh
 pnpm --filter @toheplay/game-kit exec playwright install chromium webkit   # once per Playwright version
@@ -308,16 +313,21 @@ pnpm conformance   # build, the kit's self-test, then every games/*/dist
 
 1. `turbo run build`.
 2. The self-test, `node packages/game-kit/conformance/self-test.ts`: the game checks on copies of `games/hello/dist`,
-   three of them broken on purpose (an inline script, requests outside the folder, a `hello` that does not match the
-   manifest). It fails unless each copy fails exactly its matching checks.
+   seven of them broken on purpose (an inline script, requests outside the folder, a cookie, `localStorage`,
+   IndexedDB, a cache entry that is not a built file, a `hello` that does not match the manifest). It fails unless
+   each copy fails exactly its matching checks.
 3. The suite, `node packages/game-kit/src/cli.ts --tap <id>=<selector> games/*/dist`: the game checks for every game,
    and the browser checks once.
 
 The game checks, each a test per game and browser: the handshake within 10 s; the first `hello` matches the
-manifest; every game message passes `exactGameMessageSchema`; a save round-trips and every save is answered; `pause`
-and `resume` reach the game, and a paused game does not save; no request leaves `/<id>/<version>/`; no CSP violation
-and no uncaught error. The browser checks: the pinned Mulberry32 vectors of `packages/rules`, and probes of CORS, the
-`#hub=` fragment, self-navigation and a transferred `MessagePort`. A probe prints its findings as `[fact]` lines.
+manifest; every game message passes `exactGameMessageSchema`; a save round-trips and every save is answered on the
+port; `pause` and `resume` reach the game, and a paused game does not save; no request leaves `/<version>/` on the
+game's origin; no cookie; no storage outside `save()`; no CSP violation and no uncaught error. The cookie and storage
+checks record every write call in the game's frame and list its cookies and storage after the run, so they see only
+what a game does during the run (contract §11). The browser checks: the pinned Mulberry32 vectors of
+`packages/rules`, and probes, under the game's own origin, of CORS, the `#hub=` fragment, self-navigation and a
+transferred `MessagePort`, the hub's document out of reach, a same-origin `fetch` and a worker from the game's folder.
+A probe prints its findings as `[fact]` lines.
 
 - **`--tap <id>=<selector>`** names the element the kit taps to make a game save; the root script passes one per game.
   A game that declares `save` fails the save check when no save happens.
@@ -334,6 +344,58 @@ and no uncaught error. The browser checks: the pinned Mulberry32 vectors of `pac
   iPhone: a pass there is evidence, not proof (packet K10, C1).
 - CI's `conformance` job runs `pnpm conformance`, with the browsers cached by Playwright version.
 - The servers bind to `127.0.0.1` on free ports. Test output goes to the system temp folder.
+
+## Play
+
+`apps/play` (`@toheplay/play`) is the Play hub at `/play` on the players' host: a Vite React SPA that frames each game
+from its own origin and keeps saves on the device ([Play hub](../architecture/play.md); packet
+[K5a](../plans/m0-walking-skeleton/packets/k5a-play-hub.md)).
+
+### Run it
+
+```sh
+pnpm stack:up
+pnpm stack:ca
+pnpm build                          # games/*/dist must exist: the games server serves the builds
+pnpm --filter @toheplay/play dev    # Vite on 127.0.0.1:7300 (base /play/, polling) and the games server on 7400
+curl --cacert .dev/caddy-root.crt https://hello.games.toheplay.localhost:8443/__stack
+```
+
+Open `https://toheplay.localhost:8443/play/hello`. The game loads from `https://hello.games.toheplay.localhost:8443`.
+No API is needed: saves stay on the device until K5b. `dev` does not rebuild games; run `pnpm build` again after
+changing one. There is no Fast Refresh: reload the page after a change.
+
+| Variable | Default | What |
+| --- | --- | --- |
+| `TOHE_PLAY_PORT` | `7300` | Port of the Vite dev server; Caddy proxies `/play` and `/play/*` to it |
+| `TOHE_GAMES_PORT` | `7400` | Port of the games server; Caddy proxies `*.games.toheplay.localhost` to it |
+| `TOHE_PLAYERS_ORIGIN` | `https://toheplay.localhost:<TOHE_HTTPS_PORT>` | The origin in the games' `frame-ancestors` |
+| `VITE_TOHE_GAME_ORIGINS` | none | At build only: a JSON object from game id to origin, in place of `https://<id>.games.<host>`. Only the E2E build sets it |
+
+### Build
+
+`pnpm --filter @toheplay/play build` runs `vite build` to `apps/play/dist/`, checks that the E2E test hook is not in
+the build (`scripts/check-dist.ts`), and writes the JavaScript `/play/hello` ships, raw and gzip, to
+`apps/play/dist/budget.json` (`scripts/measure-js.ts`). It measures only; no limit is set yet. A game manifest that
+does not parse fails the build.
+
+### End-to-end tests
+
+```sh
+pnpm --filter @toheplay/play exec playwright install chromium webkit   # once per Playwright version
+pnpm e2e                                                                # build, then apps/play/e2e in both browsers
+pnpm --filter @toheplay/play e2e --project chromium                     # one browser, after a build
+```
+
+- The harness (`apps/play/e2e/harness.ts`) needs `openssl`: it makes a self-signed certificate at start and serves
+  the Play build and each game over HTTPS on `127.0.0.1`, a free port per game, so each game has its own origin. It
+  takes its ports first, then makes the E2E build (with `VITE_TOHE_GAME_ORIGINS`) in the system temp folder.
+- The games are `games/hello/dist` and the fixture games of `apps/play/e2e/fixtures/`, which speak the protocol by
+  hand so they can misbehave on purpose.
+- Only the E2E build exposes `window.__toheTest`, which reads and writes the device's data through the app's own
+  Dexie.
+- No Docker, no stack and no API. WebKit needs its system libraries, as for conformance; CI's `e2e` job runs both
+  browsers.
 
 ## Watchers
 

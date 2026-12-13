@@ -3,4 +3,5 @@
 export * from './constants.ts';
 export * from './manifest.ts';
 export * from './messages.ts';
+export * from './read-game-message.ts';
 export * from './save-data.ts';

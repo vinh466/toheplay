@@ -32,8 +32,8 @@ describe('browserPort', () => {
     const target = new EventTarget();
     const parent = { postMessage: vi.fn() };
     const win = Object.assign(target, { location: { hash }, parent }) as unknown as PortWindow;
-    const dispatch = (data: unknown, origin: string, source: unknown) =>
-      target.dispatchEvent(Object.assign(new Event('message'), { data, origin, source }));
+    const dispatch = (data: unknown, origin: string, source: unknown, ports: unknown[] = []) =>
+      target.dispatchEvent(Object.assign(new Event('message'), { data, origin, source, ports }));
     return { win, parent, dispatch };
   }
 
@@ -54,6 +54,20 @@ describe('browserPort', () => {
     stop();
     dispatch('after stop', hub, parent);
     expect(heard).toEqual(['from parent']);
+  });
+
+  it('hands over the ports transferred with a message', () => {
+    const { win, parent, dispatch } = fakeWindow(`#hub=${hub}`);
+    const heard: [unknown, readonly unknown[]][] = [];
+    browserPort(win).onMessage((data, ports) => heard.push([data, ports]));
+    const { port2 } = new MessageChannel();
+    dispatch('init', hub, parent, [port2]);
+    dispatch('no port', hub, parent);
+    expect(heard).toEqual([
+      ['init', [port2]],
+      ['no port', []],
+    ]);
+    port2.close();
   });
 
   it('throws no-hub without a hub origin in the fragment', () => {

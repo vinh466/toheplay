@@ -14,3 +14,9 @@ export const MAX_SAVE_DEPTH = 64;
 
 /** The handshake limit: from loading the game until `ready` (hub), from `connect()` until `init` (SDK). */
 export const HANDSHAKE_TIMEOUT_MS = 10_000;
+
+/**
+ * How long the SDK waits for `saved` after it sends a `save`. Then `save()` rejects with `save-timeout`, so it always
+ * settles, even when the hub is gone (§4.1, §7). `[A]`: chosen to match the handshake limit, not measured.
+ */
+export const SAVE_TIMEOUT_MS = 10_000;

@@ -1,12 +1,19 @@
 import type { GameMessage } from '@toheplay/contract';
 import { GameSdkError } from './errors.ts';
 
-/** How the SDK talks to the hub. The browser binding is `browserPort()`; tests inject a fake. */
+/**
+ * How the SDK reaches the hub's window, until `init`: it sends `hello` there and takes `init` from there, with the
+ * `MessagePort` the hub transfers in it. After `init` every message goes over that port (Game Contract §6.2). The
+ * browser binding is `browserPort()`; tests inject a fake.
+ */
 export interface Port {
   /** Sends one message to the hub. */
   post(message: GameMessage): void;
-  /** Calls `listener` with every message from the hub; returns a function that stops it. */
-  onMessage(listener: (data: unknown) => void): () => void;
+  /**
+   * Calls `listener` with every message from the hub and the ports transferred with it (`event.ports`); returns a
+   * function that stops it.
+   */
+  onMessage(listener: (data: unknown, ports: readonly MessagePort[]) => void): () => void;
 }
 
 /** The parts of `window` the browser binding uses. */
@@ -40,7 +47,7 @@ export function browserPort(win: PortWindow = window): Port {
     post: (message) => win.parent.postMessage(message, hubOrigin),
     onMessage: (listener) => {
       const handle = (event: MessageEvent) => {
-        if (event.source === win.parent && event.origin === hubOrigin) listener(event.data);
+        if (event.source === win.parent && event.origin === hubOrigin) listener(event.data, event.ports);
       };
       win.addEventListener('message', handle);
       return () => win.removeEventListener('message', handle);

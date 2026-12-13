@@ -1,9 +1,16 @@
-// Static servers on node:http, bound to 127.0.0.1: the games host's reference (a built game at /<id>/<version>/ with
-// the production headers) and the plain server of the fake hub. Decision C2 of packet K10.
+// Static servers on node:http (or node:https), bound to 127.0.0.1: the games host's reference and the plain server of
+// the fake hub. Decision C2 of packet K10; one origin per game since ADR-0008 (packet K5a, H15 and H19):
+// - `startGameServer` serves one built game at `/<version>/` on a listener of its own, so each game has its own
+//   origin; the kit and the E2E harness use it;
+// - `startHostGamesServer` serves every built game of a folder, picking the game from the `Host` header
+//   (`<id>.games.<rest>`), as the games service does behind an edge that routes by host; dev uses it.
+import { readdirSync, readFileSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { resolve, sep } from 'node:path';
+import { join, resolve, sep } from 'node:path';
+import { GAME_ID_PATTERN, manifestSchema } from '@toheplay/contract';
 import { gameFileHeaders } from './headers.ts';
 import { contentType } from './mime.ts';
 
@@ -11,13 +18,15 @@ import { contentType } from './mime.ts';
 export interface ServedRequest {
   readonly method: string;
   readonly path: string;
+  /** The `Host` request header. */
+  readonly host: string | undefined;
   /** The `Origin` request header, when sent. */
   readonly origin: string | undefined;
   readonly status: number;
 }
 
 export interface StaticServer {
-  /** `http://127.0.0.1:<port>`. */
+  /** `http://127.0.0.1:<port>`, or `https://` with `tls`. */
   readonly origin: string;
   /** Every request answered so far, in order. */
   readonly requests: ServedRequest[];
@@ -32,13 +41,27 @@ export interface Mount {
   readonly index?: string;
 }
 
-export interface StaticServerOptions {
+/** A certificate and its key, PEM, for a server on `https:`. */
+export interface Tls {
+  readonly key: string | Buffer;
+  readonly cert: string | Buffer;
+}
+
+/** What one origin serves: its mounts and the headers of every file. */
+export interface Site {
   readonly mounts: readonly Mount[];
   /** Headers added to every file served, except `Content-Type`. */
   readonly headers?: Record<string, string>;
+}
+
+export interface ListenOptions {
   /** Default 0: a free port. Never 80, 443 or 5432 on a dev host. */
   readonly port?: number;
+  /** Serve `https:` with this certificate. Default: `http:`. */
+  readonly tls?: Tls;
 }
+
+export interface StaticServerOptions extends Site, ListenOptions {}
 
 const ERROR_HEADERS = {
   'Content-Type': 'text/plain; charset=utf-8',
@@ -70,18 +93,14 @@ export function resolveMountedFile(mounts: readonly Mount[], urlPath: string): s
   return undefined;
 }
 
-async function answer(
-  options: StaticServerOptions,
-  request: IncomingMessage,
-  response: ServerResponse,
-): Promise<number> {
+async function answer(site: Site | undefined, request: IncomingMessage, response: ServerResponse): Promise<number> {
   const method = request.method ?? 'GET';
   if (method !== 'GET' && method !== 'HEAD') {
     response.writeHead(405, { ...ERROR_HEADERS, Allow: 'GET, HEAD' }).end('method not allowed\n');
     return 405;
   }
   const urlPath = new URL(request.url ?? '/', 'http://localhost').pathname;
-  const file = resolveMountedFile(options.mounts, urlPath);
+  const file = site ? resolveMountedFile(site.mounts, urlPath) : undefined;
   const info = file ? await stat(file).catch(() => undefined) : undefined;
   if (!file || !info?.isFile()) {
     response.writeHead(404, ERROR_HEADERS).end('not found\n');
@@ -89,7 +108,7 @@ async function answer(
   }
   const body = await readFile(file);
   response.writeHead(200, {
-    ...options.headers,
+    ...site?.headers,
     'Content-Type': contentType(file),
     'Content-Length': String(body.length),
   });
@@ -97,35 +116,45 @@ async function answer(
   return 200;
 }
 
-/** Starts a static server on 127.0.0.1. */
-export function startStaticServer(options: StaticServerOptions): Promise<StaticServer> {
-  for (const mount of options.mounts) {
+function checkMounts(site: Site): void {
+  for (const mount of site.mounts) {
     if (!mount.prefix.startsWith('/') || !mount.prefix.endsWith('/')) {
       throw new TypeError(`a mount prefix starts and ends with "/", got ${mount.prefix}`);
     }
   }
+}
+
+/** Starts a server on 127.0.0.1 that answers each request with the site `route` picks for it. */
+function listen(route: (request: IncomingMessage) => Site | undefined, options: ListenOptions): Promise<StaticServer> {
   const requests: ServedRequest[] = [];
-  const server = createServer((request, response) => {
+  const handle = (request: IncomingMessage, response: ServerResponse) => {
     const record = (status: number) =>
       requests.push({
         method: request.method ?? 'GET',
         path: request.url ?? '/',
+        host: request.headers.host,
         origin: request.headers.origin,
         status,
       });
-    answer(options, request, response).then(record, (error: unknown) => {
-      if (!response.headersSent) response.writeHead(500, ERROR_HEADERS);
-      response.end('internal error\n');
-      record(500);
-      console.error(error);
-    });
-  });
+    Promise.resolve()
+      .then(() => answer(route(request), request, response))
+      .then(record, (error: unknown) => {
+        if (!response.headersSent) response.writeHead(500, ERROR_HEADERS);
+        response.end('internal error\n');
+        record(500);
+        console.error(error);
+      });
+  };
+  const server = options.tls
+    ? createHttpsServer({ key: options.tls.key, cert: options.tls.cert }, handle)
+    : createHttpServer(handle);
+  const scheme = options.tls ? 'https' : 'http';
   return new Promise((resolvePromise, reject) => {
     server.once('error', reject);
     server.listen(options.port ?? 0, '127.0.0.1', () => {
       const { port } = server.address() as AddressInfo;
       resolvePromise({
-        origin: `http://127.0.0.1:${port}`,
+        origin: `${scheme}://127.0.0.1:${port}`,
         requests,
         close: () =>
           new Promise((done, fail) => {
@@ -137,30 +166,100 @@ export function startStaticServer(options: StaticServerOptions): Promise<StaticS
   });
 }
 
-export interface GameServerOptions {
+/** Starts a static server on 127.0.0.1. */
+export function startStaticServer(options: StaticServerOptions): Promise<StaticServer> {
+  checkMounts(options);
+  return listen(() => options, options);
+}
+
+export interface GameServerOptions extends ListenOptions {
   /** The built game's folder: what `dist/` holds. */
   readonly root: string;
-  readonly id: string;
+  /** The game's version, from its built `game.json`. */
   readonly version: string;
   /** The origin of the hub that frames the game (`frame-ancestors`). */
   readonly playersOrigin: string;
   /** Production headers to leave out. Only the kit's probes use it, to show what a header does. */
   readonly omitHeaders?: readonly string[];
-  readonly port?: number;
 }
 
-/** The URL path a game's folder is served at: `/<id>/<version>/` (contract §2; the manifest limits both). */
-export function gamePath(id: string, version: string): string {
-  return `/${id}/${version}/`;
+/** The URL path a game's folder is served at on its own origin: `/<version>/` (contract §2). */
+export function gamePath(version: string): string {
+  return `/${version}/`;
 }
 
-/** Serves a built game at `/<id>/<version>/` with the production headers, as the games host does. */
+/** The site of one built game: its folder at `/<version>/`, with the production headers. */
+function gameSite(root: string, version: string, playersOrigin: string, omitHeaders: readonly string[] = []): Site {
+  const headers = gameFileHeaders(playersOrigin);
+  for (const name of omitHeaders) delete headers[name];
+  return { mounts: [{ prefix: gamePath(version), root }], headers };
+}
+
+/**
+ * Serves one built game at `/<version>/` with the production headers, on a listener of its own: the game's own
+ * origin (ADR-0008, decision 1). Every other path answers `404`.
+ */
 export function startGameServer(options: GameServerOptions): Promise<StaticServer> {
-  const headers = gameFileHeaders(options.playersOrigin);
-  for (const name of options.omitHeaders ?? []) delete headers[name];
-  return startStaticServer({
-    mounts: [{ prefix: gamePath(options.id, options.version), root: options.root }],
-    headers,
-    ...(options.port === undefined ? {} : { port: options.port }),
-  });
+  const site = gameSite(options.root, options.version, options.playersOrigin, options.omitHeaders);
+  return listen(() => site, options);
+}
+
+/** A built game found in a folder of games: its id, version and built folder. */
+export interface BuiltGame {
+  readonly id: string;
+  readonly version: string;
+  readonly dist: string;
+}
+
+/** Every built game under `gamesDir`: each `<gamesDir>/<folder>/dist/game.json` that parses. */
+export function findBuiltGames(gamesDir: string): BuiltGame[] {
+  let folders: string[];
+  try {
+    folders = readdirSync(gamesDir);
+  } catch {
+    return [];
+  }
+  const games: BuiltGame[] = [];
+  for (const folder of folders) {
+    const dist = join(gamesDir, folder, 'dist');
+    let json: unknown;
+    try {
+      json = JSON.parse(readFileSync(join(dist, 'game.json'), 'utf8'));
+    } catch {
+      continue;
+    }
+    const parsed = manifestSchema.safeParse(json);
+    if (parsed.success) games.push({ id: parsed.data.id, version: parsed.data.version, dist });
+  }
+  return games;
+}
+
+/** The game id a `Host` header names, `<id>.games.<rest>` with or without a port, or `undefined`. */
+export function gameIdFromHost(host: string | undefined): string | undefined {
+  if (!host) return undefined;
+  const name = host.replace(/:\d+$/, '').toLowerCase();
+  const dot = name.indexOf('.games.');
+  if (dot < 1 || name.endsWith('.games.')) return undefined;
+  const id = name.slice(0, dot);
+  return GAME_ID_PATTERN.test(id) ? id : undefined;
+}
+
+export interface HostGamesServerOptions extends ListenOptions {
+  /** A folder of games, each with its build in `<folder>/dist/`: the repository's `games/`. */
+  readonly gamesDir: string;
+  /** The origin of the hub that frames the games (`frame-ancestors`). */
+  readonly playersOrigin: string;
+}
+
+/**
+ * Serves every built game of `gamesDir`, one per host: `<id>.games.<rest>` serves the game whose built `game.json`
+ * has that id, at `/<version>/`. Any other host, and any other path, answers `404`. The games are looked up on every
+ * request, so a game built after the start is served too. Dev runs it behind Caddy's `*.games.toheplay.localhost`.
+ */
+export function startHostGamesServer(options: HostGamesServerOptions): Promise<StaticServer> {
+  return listen((request) => {
+    const id = gameIdFromHost(request.headers.host);
+    const game = id === undefined ? undefined : findBuiltGames(options.gamesDir).find((g) => g.id === id);
+    return game ? gameSite(game.dist, game.version, options.playersOrigin) : undefined;
+  }, options);
 }

@@ -1,0 +1,8 @@
+{
+  "id": "saver",
+  "version": "1.0.0",
+  "protocol": 1,
+  "entry": "index.html",
+  "title": { "vi": "Fixture: saver", "en": "Fixture: saver" },
+  "capabilities": ["save"]
+}

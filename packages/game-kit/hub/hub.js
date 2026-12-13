@@ -1,17 +1,25 @@
 // The fake hub of the conformance kit: frames one game the way the hub does (Game Contract §5, §6) and records every
 // message, so the suite can check them in Node. It does not validate with the contract's schemas: the suite does.
 // The suite drives it through `window.fakeHub`.
+//
+// As the hub does since ADR-0008 and Q-023 (packet K5a, H5 and H19): the frame has
+// `sandbox="allow-scripts allow-same-origin"` and the game's own origin; a window message counts only when its source
+// is the frame and its origin the game's; `init` goes to the game's origin with a `MessagePort`, and every later
+// message, both ways, goes over that port. Window messages from the frame after `init` are recorded and ignored.
 
 /** @type {HTMLIFrameElement | undefined} */
 let frame;
 let config;
+let gameOrigin = '';
 let startedAt = 0;
+/** @type {MessagePort | undefined} The hub's end of the session's channel, from `init` on. */
+let session;
 const record = {
-  /** Every message from the game's frame: `{ at, origin, data }`, `at` in ms since the frame was added. */
+  /** Every message from the game: `{ at, origin, via, data }`, `at` in ms since the frame was added. */
   fromGame: [],
-  /** Every message from another source. */
+  /** Every window message from another source or origin. */
   fromOthers: [],
-  /** Every message posted to the game: `{ at, data }`. */
+  /** Every message sent to the game: `{ at, data }`. */
   toGame: [],
   initAt: null,
   readyAt: null,
@@ -20,11 +28,13 @@ const record = {
 };
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+const now = () => performance.now() - startedAt;
 
+/** Sends a message to the game over the session's port. */
 function post(data) {
-  record.toGame.push({ at: performance.now() - startedAt, data });
-  // The game's origin is opaque, so it cannot be named (§6.2).
-  frame.contentWindow.postMessage(data, '*');
+  if (!session) throw new Error('no session: the game has not been sent init');
+  record.toGame.push({ at: now(), data });
+  session.postMessage(data);
 }
 
 function onSave(data) {
@@ -43,48 +53,61 @@ function onSave(data) {
   }
 }
 
-window.addEventListener('message', (event) => {
-  if (!frame || event.source !== frame.contentWindow) {
-    record.fromOthers.push({ origin: event.origin, data: event.data });
-    return;
-  }
-  const at = performance.now() - startedAt;
-  record.fromGame.push({ at, origin: event.origin, data: event.data });
+/** A message from the game over the session's port. */
+function onSessionMessage(event) {
+  record.fromGame.push({ at: now(), origin: event.origin, via: 'port', data: event.data });
   const data = event.data;
   if (!isObject(data) || data.tohe !== true) return;
-  if (data.type === 'hello') {
-    // Only the first valid hello, and only with the manifest's id and version (§5).
-    if (record.initAt !== null || data.protocol !== 1 || data.id !== config.id || data.version !== config.version) {
-      return;
-    }
-    record.initAt = at;
-    post({
-      tohe: true,
-      type: 'init',
-      protocol: 1,
-      seed: config.seed,
-      save: config.save,
-      locale: config.locale,
-      muted: config.muted,
-    });
-  } else if (data.type === 'ready') {
-    if (record.initAt !== null && record.readyAt === null) record.readyAt = at;
+  if (data.type === 'ready') {
+    if (record.readyAt === null) record.readyAt = now();
   } else if (data.type === 'save') {
     if (record.readyAt !== null) onSave(data);
   }
+}
+
+window.addEventListener('message', (event) => {
+  if (!frame || event.source !== frame.contentWindow || event.origin !== gameOrigin) {
+    record.fromOthers.push({ origin: event.origin, data: event.data });
+    return;
+  }
+  const at = now();
+  record.fromGame.push({ at, origin: event.origin, via: 'window', data: event.data });
+  // After init the window is not heard: the session lives on the port.
+  if (session) return;
+  const data = event.data;
+  if (!isObject(data) || data.tohe !== true || data.type !== 'hello') return;
+  // Only the first valid hello, and only with the manifest's id and version (§5).
+  if (data.protocol !== 1 || data.id !== config.id || data.version !== config.version) return;
+  const channel = new MessageChannel();
+  session = channel.port1;
+  session.onmessage = onSessionMessage;
+  record.initAt = at;
+  const init = {
+    tohe: true,
+    type: 'init',
+    protocol: 1,
+    seed: config.seed,
+    save: config.save,
+    locale: config.locale,
+    muted: config.muted,
+  };
+  record.toGame.push({ at, data: init });
+  frame.contentWindow.postMessage(init, gameOrigin, [channel.port2]);
 });
 
 window.fakeHub = {
   /**
-   * Frames the game. `config`: `gameUrl` (the entry's URL), `id`, `version`, `saveBytes`, `seed`, `save` (or null),
-   * `locale`, `muted`, and `encodeHub` (true: `#hub=` holds the URL-encoded origin; false: the origin as is).
+   * Frames the game. `config`: `gameUrl` (the entry's URL, on the game's own origin), `id`, `version`, `saveBytes`,
+   * `seed`, `save` (or null), `locale`, `muted`, and `encodeHub` (true: `#hub=` holds the URL-encoded origin; false:
+   * the origin as is).
    */
   start(options) {
     if (frame) throw new Error('the fake hub frames one game per page');
     config = options;
+    gameOrigin = new URL(options.gameUrl).origin;
     const hub = options.encodeHub ? encodeURIComponent(location.origin) : location.origin;
     frame = document.createElement('iframe');
-    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
     frame.width = '480';
     frame.height = '720';
     frame.src = `${options.gameUrl}#hub=${hub}`;
@@ -97,7 +120,7 @@ window.fakeHub = {
   resume() {
     post({ tohe: true, type: 'resume' });
   },
-  /** Posts any message to the frame, for the probes. */
+  /** Sends any message to the game over the session's port. */
   post,
   frame: () => frame,
   record: () => record,

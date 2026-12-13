@@ -1,0 +1,155 @@
+---
+id: ARCH-play
+title: The Play hub
+status: accepted
+date: 2026-12-13
+sources:
+  - docs/plans/m0-walking-skeleton/packets/k5a-play-hub.md
+  - docs/architecture/contracts/game-contract.md
+  - docs/architecture/contracts/save-sync.md
+  - docs/decisions/0006-stack-baseline.md
+  - docs/decisions/0008-one-origin-per-game.md
+  - docs/decisions/0009-private-app-for-friends.md
+---
+
+# The Play hub
+
+`apps/play` (`@toheplay/play`) is the Play zone at `/play` on the players' host: a React SPA that loads each game from
+the game's own origin in a sandboxed iframe, runs the session of the
+[Game Contract](contracts/game-contract.md) over a `MessagePort`, and keeps saves on the device. It is offline first:
+a save is written on the device and answered, and nothing waits for the network. Sync with the server (K5b) and
+offline game files and install (K5c) come later. The decisions behind this page are those of
+[packet K5a](../plans/m0-walking-skeleton/packets/k5a-play-hub.md) (H1–H19), which is their record; this page says
+what is.
+
+## Stack and build
+
+- Vite, React and React Router in data mode (`createBrowserRouter`, basename `/play`), and Dexie
+  ([ADR-0006](../decisions/0006-stack-baseline.md)). JSX is compiled by Vite's own Oxc transform from
+  `"jsx": "react-jsx"` in the app's `tsconfig.json`; there is no `@vitejs/plugin-react`, so no Fast Refresh.
+- **Which games the hub knows.** At build, the module `virtual:toheplay/games` (`vite.config.ts`,
+  `scripts/hub-games.ts`) reads every `games/*/game.json`, validates it against the contract's manifest schema, and
+  gives the app each game's id, version, entry, title, capabilities and save budget. A bad manifest, or two games with
+  one id, fails the build. There is no `catalog` module yet.
+- **Where a game is served from.** One function, `gameOrigin(id)` in `src/config.ts`: `https://<id>.games.<host>`,
+  where `<host>` is the page's host with its port ([ADR-0008](../decisions/0008-one-origin-per-game.md)). A build
+  with `VITE_TOHE_GAME_ORIGINS`, a JSON object from game id to origin, uses that map instead; it must name an origin
+  for every game, and two games never share one. Only the E2E build sets it.
+- `pnpm --filter @toheplay/play build` checks that the E2E test hook is not in the build (`scripts/check-dist.ts`)
+  and writes the JavaScript `/play/hello` ships, raw and gzip, to `apps/play/dist/budget.json`
+  (`scripts/measure-js.ts`). It measures only; no limit is set yet.
+
+## Routes
+
+| Path | Shows |
+| --- | --- |
+| `/play/` | Every game the hub knows, one link each |
+| `/play/<id>` | The game: a slim top bar (a link to `/` and the game's title) and the frame filling the rest |
+| anything else, or an unknown id | A short not-found view with a link to `/` |
+
+Copy is Vietnamese only, `lang="vi"`, and placeholder until P1 designs the shelf.
+
+## The frame
+
+One module, `src/host/game-frame.ts`, is the only code that touches the game's iframe:
+
+- `sandbox="allow-scripts allow-same-origin"`. The frame is cross-origin to the hub, so the game keeps its own origin,
+  never the hub's ([Game Contract §6.1](contracts/game-contract.md#61-the-sandbox-g4-changed-by-adr-0008)).
+- `src` is `<game origin>/<version>/<entry>#hub=<hub origin>`.
+- A window message counts only when its `source` is the frame's window **and** its `origin` is the game's.
+- `init` is posted to the game's origin, with a `MessagePort` transferred.
+- It counts the frame's `load` events: a second one means the game navigated its own frame.
+
+The games host serves each game's files with the headers of `packages/game-kit/src/headers.ts`: the same sandbox in
+the CSP, `frame-ancestors` set to the players' origin, and `X-Robots-Tag: noindex`.
+
+## A session
+
+A session runs from `init` until its frame is removed (`src/host/session.ts`):
+
+1. The hub creates the frame and starts the 10-second handshake clock. In parallel it runs `beforeInit(gameId)`
+   (`src/host/before-init.ts`), which resolves at once; K5b fills it with the pull before play.
+2. It takes the first window `hello` that passes the frame's check and names the game's id and version. It waits
+   for `beforeInit`, or 2.5 s (`PULL_BEFORE_INIT_MS`), whichever is first.
+3. It reads the record, remembers its `version` (0 when there is none), and sends `init`: a seed from
+   `crypto.getRandomValues`, the record's data or `null`, `locale: "vi"`, `muted: false`. From then on every
+   message, both ways, goes over the port; later window messages from the frame are ignored.
+4. On `ready` the clock stops. A page hidden at that moment gets `pause` right after it.
+
+Without `ready` within 10 s the hub closes the port and shows an error with "Thử lại". Offline, it says the game
+needs the network to open the first time.
+
+**What a game reaches.** Only its own save, and its own storage on its own origin. Messages carry no game id: the
+hub binds the session to the game it loaded and answers only the first `hello`, so whichever document holds the port
+reaches only that game's save.
+
+### Saves
+
+Every game message is read by `readGameMessage` in `packages/contract`: a message, a refused `save` (answered with
+`invalid` or `too-large`), or nothing. A `save` from a game whose manifest does not declare `save` is answered
+`not-declared`. Accepted saves are written one at a time per session; while one is written, a newer one replaces any
+that waits, and each replaced save is answered with the outcome of the one that replaced it.
+
+Each write is one Dexie transaction ([save sync §7](contracts/save-sync.md#7-client-rules-the-play-app-k5), rules 1
+and 2). When the record's `version` is still the one the session expects, the write replaces `data`, raises
+`version`, keeps `base` and sets `unpushed`; the session takes the new version before the transaction commits, and
+rolls it back if the transaction aborts. Otherwise the save is set aside (`stale-session`) and the hub asks for a
+restart. Either way the save is stored and answered `ok`. A failed write answers `storage-failed`. There is no network
+call on this path.
+
+### Watching, and the restart
+
+While a session runs, Dexie's `liveQuery` watches its record and the device's profile, and sees other tabs' writes.
+The hub asks for a restart (rule 10) when the record's `version` is above the one the session expects, when the
+record disappears, or when the device's profile changes its id or is removed.
+
+The restart (`src/host/controller.ts`) is one function, idempotent per session: it ends the session, waits for the
+saves it accepted, and starts the game in a new frame with a new `init` carrying the record's current save, with one
+quiet line, "Đã cập nhật bản lưu.". A hidden page never restarts; it restarts when it is visible again. Each session
+ended this way counts once; a fourth restart within a minute shows the error view.
+
+A second `load` of the frame (the game navigated itself) ends the session and shows "Trò chơi đã dừng." with
+"Thử lại".
+
+### One session per game across tabs
+
+Before it creates the frame, the hub asks for the Web Lock `tohe-session:<profileId>:<gameId>` and holds it until the
+player leaves the route, across restarts. While another tab holds it, the page says "Trò này đang mở ở một thẻ khác."
+and waits in the lock's queue; the game starts by itself when the lock is granted. Without `navigator.locks` the hub
+runs unlocked, and rule 2 still guards the record.
+
+### Pause and resume
+
+The hub sends `pause` when the page becomes hidden and `resume` when it is visible again; never before `ready`, and
+never two `pause`s in a row.
+
+## Data on the device
+
+One Dexie database, `tohe-play`, version 1 (`src/store/dexie.ts`), with the field names of
+[save sync §7](contracts/save-sync.md#7-client-rules-the-play-app-k5):
+
+| Store | Key and indexes | Fields |
+| --- | --- | --- |
+| `records` | key `[profileId+gameId]`, index `unpushed` | `data`, `base` (a server revision or `null`), `unpushed` (`1` or `0`), `version` (raised by every change of `data`), `bytes`, `updatedAt` |
+| `setAside` | key `++id`, index `[profileId+gameId]` | `data`, `keptAt`, `reason`: `stale-session` (rule 2), `conflict` (rule 8), `switched-profile` ([ADR-0009](../decisions/0009-private-app-for-friends.md), decision 7) |
+| `meta` | key `key` | `profile` = `{ id, username, server }` |
+
+- `setAside` keeps the newest 3 saves per profile and game: setting a fourth aside drops the oldest in the same
+  transaction. Nothing in it is ever pushed. The store's `setAside(...)` is the one way to add one.
+- A device holds one profile or none (ADR-0009, decision 3). On the first visit the hub creates one locally:
+  `crypto.randomUUID()`, `username: null`, `server: 'local'`. It stays `local` until K5b's entry flow succeeds.
+- K5a writes `data`, `version` and `unpushed: 1`, and keeps `base` (`null` for a new record); it never pushes.
+- A new key or index is a new Dexie version with an upgrade function, never an edit of version 1. Fields that are not
+  indexed need no new version.
+
+The store sits behind an interface (`src/store/types.ts`), with an in-memory version for the unit tests.
+
+## Tests
+
+- **Unit, on Node** (`pnpm --filter @toheplay/play test`): the session with a fake frame and Node's real
+  `MessageChannel`, the save queue, rule 2 and the set-aside cap, the watcher and the restart (one count per session
+  end, none while hidden, the cap), the lock, the frame's checks and the build's game list.
+- **End to end** (`pnpm e2e`, `apps/play/e2e/`): the whole hub with `games/hello` and fixture games in Chromium and
+  WebKit, served over HTTPS on `127.0.0.1` with a self-signed certificate, a port per game. The E2E build alone
+  exposes `window.__toheTest`, which reads and writes through the app's own Dexie. How to run it:
+  [development guide, Play](../guides/development.md#play).
