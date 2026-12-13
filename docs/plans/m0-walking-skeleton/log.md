@@ -112,3 +112,120 @@ Append-only. Newest last.
   [Q-024](../../questions.md#q-024-how-does-a-game-opened-once-play-offline), and K5's packet waits for it. By-product
   for K10 C3: WebKit refuses `fetch('./game.json')` under `connect-src 'self'` in an opaque-origin document, so the
   packet's fallback (the games origin instead of `'self'`) applies.
+- **2026-12-07.** K8 built by `builder` at effort high in 1 round. The builder ran the full round: `pnpm verify` with
+  the integration tests, `db:migrate` twice (the second applies nothing), and through Caddy create `201`, replay
+  `200`, no `Origin` `403`, list `200`, list without a cookie `200 {profiles: []}`; the cookie is
+  `__Host-tohe_dev; Max-Age=7776000; Path=/; HttpOnly; Secure; SameSite=Lax`; then `stack:reset`. The master re-ran
+  `pnpm install --frozen-lockfile` and `pnpm verify` (15 tasks, 190 tests, api 77). Every M0 test of identity §10 maps
+  to a named test. Versions (npm, 2026-12-07): pg-boss 12.41.0, rate-limiter-flexible 11.7.1. Decisions the master
+  took inside the packet:
+  - `@opentelemetry/api` 1.10.0 enters the lockfile as a **required peer of pg-boss** (its telemetry module imports
+    it at load). It is transitive, not a direct dependency, so it is not a stop; it is a no-op without an SDK.
+  - `TOHE_PLAYERS_ORIGIN` and `TOHE_TRUSTED_PROXY_HOPS` default to the dev values, so `migrate` runs without them; a
+    wrong origin fails closed. K9's chart sets both explicitly.
+  - The outbox stores one row per event and subscriber, so an event with no subscriber writes nothing. Accepted for
+    M0: a later consumer (for example `audit`) receives events from when it subscribes.
+  - Accepted deviations: tests live in `apps/api/test/` (K3's layout); schedules are stored by `migrate` with the
+    queues; an application clock drives retention, the 24 h touch and the back-off; a new device row and its cookie
+    commit before the profile transaction (§4.1 steps 3–4), so a `409` may carry `Set-Cookie`; lone surrogates in a
+    name answer `400 invalid_name`; delete answers `204`.
+  ADR-0004 guardrail 3: a `reviewer` at effort high reads the diff, then the owner.
+- **2026-12-07.** K8 review and round 2. A `reviewer` at effort high read the round-1 diff against identity, the
+  packet and ADR-0004: no critical or high finding. The `builder` (effort high, round 2) applied the medium and low
+  findings; the master re-ran `pnpm install --frozen-lockfile` and `pnpm verify` (15 tasks, 198 tests, api 85, the
+  integration tests included). Changes, and what they supersede in the round-1 entry above:
+  - `createHttpApp` puts `Cache-Control: no-store` on every API answer and runs the CSRF and origin checks of
+    identity §5.3 on every state-changing request, whatever router serves it, before the 16 KiB body limit. A later
+    module cannot forget them.
+  - The API now **refuses to start** without `TOHE_PLAYERS_ORIGIN` and `TOHE_TRUSTED_PROXY_HOPS` (no dev defaults);
+    `migrate` still runs without them. `.env.example` carries the dev values.
+  - `@opentelemetry/api` 1.10.0 is **declared** in `apps/api` and pinned in the catalog, instead of riding in as
+    pg-boss's peer: the API loads it, so it is named where it is loaded. Same version, no new code in the lockfile.
+  - Device-profile churn: `profile_churn:<device id>`, 30 per 24 h `[A]`, one point per create that adds a row or
+    delete that removes one (identity §6). It caps create-delete loops that would refill the 3-profile limit.
+  - Outbox: a handler that does not settle within 20 s `[A]` counts as a failed attempt; stopping waits at most
+    5 s. Jobs stop within 7 s `[A]`, and the API stops both in parallel. `emit` takes the module's transaction type.
+  - Authentication treats a device deleted under a live cookie as no device; IPv4-mapped IPv6 addresses written
+    in hex are normalised before rate-limit keys are built; the OpenAPI document lists `400`, `429` and `503` and
+    the UUID pattern on delete; identity §3.11 and §5.3 gained notes on events per subscriber and bookkeeping
+    touches.
+  Ordering: an event with no subscriber still writes nothing (round 1). The first delivery is K9, after K5 and so
+  after K11, so `saves` subscribes to `identity.profile_deleted` before any profile exists outside dev.
+  ADR-0004 guardrail 3: the owner reads the pull request and merges it.
+- **2026-12-07.** Input to K5's packet, from the K8 review: a create without a device cookie makes the device row
+  and its cookie (identity §4.1 step 3) before the profile transaction (step 4), so two such creates sent at once
+  make two devices, and the browser keeps one cookie; the other profile sits on a device nobody holds until
+  retention removes it. The hub sends its **first** state-changing request alone and waits for the cookie before
+  any other.
+- **2026-12-07.** K11 built by `builder` at effort high in 1 round, stacked on K8 (PR #14). The builder ran
+  `pnpm verify` with the integration tests (28 new in `saves.int`, among them a concurrent push and delete that
+  fails with the advisory lock removed), and through Caddy: create a profile `201`, push `hello` `200` (revision 1,
+  data holding `\u0000` and a lone surrogate), push on base 1 `200` (revision 2), read back equal, stale base `409`,
+  no `Origin` `403`, unknown game `404`, no cookie `404`, 2 MiB `413`; deleting the profile emptied its saves through
+  the outbox; then `stack:reset`. The master re-ran `pnpm install --frozen-lockfile` and `pnpm verify` (15 tasks,
+  238 tests, api 125). The lockfile gains only the workspace link to `@toheplay/contract`. Choices inside V1–V8:
+  - A push runs the resolver, the known-game check and one point of the push limit before its body is parsed, so
+    every admitted push costs a point whatever its outcome; a malformed profile id on a push answers `404`, on a
+    read `400`.
+  - A stored push answers `200`, the first one too. `TOHE_KNOWN_GAMES` is optional and empty by default (the API
+    logs a warning); a malformed list stops `migrate` and the API. Reads do not check the list.
+    `saves.deleted_profiles` is kept forever.
+  - Dev now runs `pnpm build` once before `db:migrate`, because the API imports `@toheplay/contract`'s `dist/`;
+    K9's API image must build the contract first.
+  - The master added the `save_push` row to identity §6. The spec's open points stay in
+    [save sync §8](../../architecture/contracts/save-sync.md) for K5's packet; none blocks M0.
+  ADR-0004 guardrail 3: a `reviewer` at effort high reads the diff, then the owner.
+- **2026-12-13.** K11 review round 2, and the API fitted to prod's PostgreSQL. A `reviewer` at effort high read the
+  K11 diff (1 high, 3 medium, 5 low); a `builder` applied them, with the master's facts from the infra repository
+  (`vinetic-spaces/infra` at `1175f31`). Changes:
+  - **Save sync §7, rewritten (H1, M1, M2, L2).** A local record now has a `version`; a game session writes only over
+    the `version` it saw, otherwise its save is set aside, so a save always carries the base of the session that made
+    it. A pulled or taken server save is written by check-and-set in one IndexedDB transaction, and the hub restarts a
+    running game with a new `init`. Pushes are spaced at least 20 s apart per profile and game `[A]` (one game uses
+    at most half of the 60-per-10-minutes limit) and flushed when the page hides. After a `404` with the profile
+    still listed, the app tries one push again at its next start or on a new game version `[A]`. The `409` rule
+    follows the record's base, so a `409 {revision: null}` is never read as a lost device. One push in flight per
+    profile and game across tabs, for example under a Web Lock `[A]`. The server is unchanged.
+  - **Save sync §3.1 and §6 (L1, L3).** A footnote on the order table: hono 4.13's `bodyLimit` reads a chunked body
+    up to the cap before the resolver runs, so a body over the cap is refused before any rate point on both paths,
+    but a stranger can make the server buffer 1 MiB + 4 KiB. The reviewer's premise (the limit hits at validation)
+    did not hold; the tests pin what the code does. §6 says how an operator re-delivers a given-up outbox row
+    (`failed_at = null` and `attempts = 0`).
+  - **Settings (M2, L4).** The API refuses to start without at least one game in `TOHE_KNOWN_GAMES`; `migrate` reads
+    only `DATABASE_URL` and `LOG_LEVEL`. K9's chart must set the list.
+  - **Tests (M3).** Check order: a stranger or an unknown game gets `404` before the body is parsed (with
+    `Content-Length`, before it is read); a body over the cap gets `413` from anyone, on both paths, without a rate
+    point; the `503` of the push limit; a malformed profile id (`400` read, `404` push); other routes keep 16 KiB.
+  - **PostgreSQL (B1, B2).** Dev and tests run `postgres:18.7-trixie`, prod's version on Debian; Q-022 is resolved by
+    fact.
+  - **Connection budget (B3).** Prod's role `tohe` has 10 connections: 8 for the API, 2 for a migration. The API's
+    Kysely pool is 4 `[A]` beside pg-boss's 4, with a 10 s `statement_timeout` `[A]` and a 30 s idle timeout;
+    `migrate` uses 1 `[A]` and pg-boss's install 1 `[A]`, no statement timeout. A unit test checks the sums; an
+    integration test runs both against a role limited to its share.
+  - **A deadlock the small pool found.** Creating or deleting a profile held its transaction's connection while the
+    churn limiter asked the pool for a second; ten concurrent creates on a pool of 4 timed out. The limiter now runs
+    on the caller's transaction, and a refused delete rolls back. Identity code: for the reviewer's eye
+    (ADR-0004 guardrail 3).
+  - **Round 3** (the master's decisions on a second `reviewer` pass at effort high):
+    - The per-transaction limiter no longer arms rate-limiter-flexible's 5-minute clean-up timer, which leaked one
+      re-arming timer per profile create or delete; only the shared limiter cleans up. A unit test counts the timers.
+    - **Idempotent push.** A push whose data equals the stored data answers `200` with the current revision, whatever
+      its base, stores nothing and takes a point. "Equal" is the stored text, byte for byte: whitespace never counts,
+      key order does `[A]`. This closes save sync §8's lost-answer question; the app retries an unanswered push with
+      the same body first `[A]`.
+    - A push without `Content-Length` (or with `Transfer-Encoding`) answers `411 length_required` before any byte is
+      read, so no stranger can make the server buffer 1 MiB. Other routes still accept chunked bodies up to 16 KiB.
+    - One game session per profile and game across tabs, under the Web Lock `tohe-session:<profileId>:<gameId>`; a
+      second tab shows a short line `[A]` (K5a). Pushes run under `tohe-push:<profileId>:<gameId>` `[A]`, rule 8's
+      `GET` and write included. The newest 3 set-aside saves per profile and game are kept `[A]`. A flush uses
+      `keepalive` only when every in-flight keepalive body fits in 64 KiB.
+    - A statement cancelled by the 10 s `statement_timeout` (SQLSTATE `57014`) answers `503 unavailable` on any route.
+    - Overview: K9 deploys the one API replica with `strategy: Recreate` (a rolling update would hold 8 + 8).
+    - Q-022 is back to `open`, with the answer found by fact; only the owner resolves a question. The default until
+      then is prod's 18.7.
+    - Tests: the connection-budget test also fails on any warning or error logged by the pools or pg-boss; the
+      saves tests' own connections come from a pool apart from the API's 4.
+- **2026-12-13.** The owner, in chat, on the master's list of decisions: "D1 ok" (K8, PR #14: merge as built) and
+  "D2 yes" (K11, PR #17: merge, and Q-022 resolved with prod's PostgreSQL 18.7). The master squash-merged #14
+  (`4ec149a`), then merged `main` into K11 with no change to K11's tree (`main` equalled K8's last head, which K11
+  holds), and merges #17 once CI is green. K8 and K11 are done.

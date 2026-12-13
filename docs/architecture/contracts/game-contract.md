@@ -307,7 +307,7 @@ never throws. Adding a code keeps the protocol number (§10).
     soon as the count passes the budget. The SDK runs it before sending; the hub runs it through the schema.
 - **Scope of a save.** `init.save` is the last save of this game `id` for the player's profile, whatever `version`
   wrote it: a new version gets the old save (§11).
-- The `saves` module (K8) enforces the same cap and limits on the server.
+- The `saves` module (K11) enforces the same cap and limits on the server ([save sync](save-sync.md)).
 - Protocol 1 has no size budget for the build itself; v1 had one (v1 PRD §10.1), and it comes back with the kit.
 
 ## 9. Seed and determinism (G7)
