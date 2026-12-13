@@ -348,3 +348,13 @@ Append-only. Newest last.
     K6b leaves the dev stack to K5a; ADR-0009 also supersedes ADR-0004 in part.
   - **Workers:** `scout` at effort low, 1 round (data inventory); `builder` at effort high ×2, 1 round each plus 1
     round of review fixes for the identity builder; `reviewer` at effort high, 1 round.
+
+## 2026-12-13: the privacy notice moves to the end
+
+- The owner, in chat: "gỡ bỏ  privacy notice ,.. hiện tại, chugns ta sẽ làm nó cuối cùng để tránh phân tâm, chỉ note ở docs thôi"
+  (remove the privacy notice for now; we will do it last, to avoid distraction; only note it in the docs).
+- The notice leaves K6b and M0's scope. It now sits under the plan's "Out", with the proof that the edge keeps no
+  client IP in its logs, which K9 no longer carries. Changed with it: ADR-0009 decision 1 and its consequences (not
+  merged yet, so amended in place), the overview, K6b (C5 kept as a number only), K8b B10 and K5b B13.
+- A first draft of the notice, which K6b's builder wrote from the identity spec, stays in the history of PR #20
+  (commit `cc4e2fd`, `apps/site/src/pages/privacy/index.astro`) for the day it comes back.

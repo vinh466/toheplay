@@ -50,7 +50,7 @@ of them in the pull request. "Spec §N" means the identity spec.
 | B7 | The module's interface | `resolveProfile(c, profileId)`, `limitSavePush`, `runRetention`, `PROFILE_DELETED` and `ProfileDeletedEvent` keep their names and shapes, so `saves` changes nothing. The resolver checks `devices.profile_id` (spec §4.2). `runRetention` returns `{profiles, devices, codes}` | Save sync stays as accepted. The `saves` tests keep passing with a profile made through an invite |
 | B8 | Credential on a profile change | Every redemption issues a new device credential, also on a device that had one (spec §5.1). The switch updates `profile_id` and `credential_hash` in one `UPDATE` under the device row's lock | Spec §4.4, TH-09 |
 | B9 | Names and avatars | Remove name normalisation, the name filter and the suggested name from `names.ts`; keep `AVATARS` (K8 I5). A redemption without `avatar` gets a random one | Spec §2.2 and §3.2: the username is the only name |
-| B10 | Logs | No log line or error carries a code, a credential or a query string | Spec §8 TH-39, and the privacy notice of K6b |
+| B10 | Logs | No log line or error carries a code, a credential or a query string | Spec §8 TH-39 |
 | B11 | Decision record | As with K8, the accepted packet is the record, and the identity spec carries the result. If the build finds the spec wrong or silent, stop and report; the master changes the spec first | One home per fact |
 
 ## Scope

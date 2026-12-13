@@ -61,8 +61,11 @@ Option 2. The owner decided the model, and accepted the master's proposals for i
 1. **A closed app.** No public page, no SEO.
    - Every response carries `X-Robots-Tag: noindex`, and `robots.txt` disallows everything `[A]`.
    - No game pages for search, no JSON-LD, no Open Graph.
-   - `/` becomes the entry page for invited players, with a short privacy notice that lists what is stored. The
-     notice claims only what the code and the delivery prove (K6b, K9).
+   - `/` becomes the entry page for invited players.
+   - A short privacy notice that lists what is stored comes last, before the first invite. The owner, 2026-12-13:
+     "gỡ bỏ  privacy notice ,.. hiện tại, chugns ta sẽ làm nó cuối cùng để tránh phân tâm, chỉ note ở docs thôi"
+     (remove the privacy notice for now; we will do it last, to avoid distraction; only note it in the docs). The
+     notice will claim only what the code and the delivery prove.
 2. **One person, one profile, one username.**
    - The username is the person's only identity. It is required on every device that plays.
    - 3 to 20 characters from `a-z`, `0-9`, `_` and `.`, stored in lower case, unique. It cannot be renamed at MVP.
@@ -124,7 +127,7 @@ Option 2. The owner decided the model, and accepted the master's proposals for i
   - the identity spec is rewritten to this model (the K7 model is superseded);
   - a packet **K8b** reworks the identity module built in K8;
   - packets K5a (the device holds one profile) and K5b (the entry flow);
-  - a packet **K6b** turns the site into the closed entry page with the privacy notice;
+  - a packet **K6b** turns the site into the closed entry page; the privacy notice comes last (the M0 plan);
   - M0 goal 1;
   - the vision (`docs/product/vision.md`): its origin line, who it is for, the player's loop, principle 1 and the
     open-question lines on Q-004 and Q-011. ADR-0007 is superseded there and only there;
