@@ -107,10 +107,16 @@ for (const game of gamesFromEnv()) {
       const hub = await open(page);
       expect(await hub.waitForReady(), 'no ready within the handshake limit').toBe(true);
       if (game.tap) for (let i = 0; i < TAPS; i++) await tap(hub, game.tap);
-      const record = await until(
-        () => hub.record(),
-        (r) => r.saves.length > 0,
-      );
+      // Read the record only once every save sent so far has its answer, and again after a quiet spell, so a save
+      // still in flight is never read as "unanswered" (a slow CI runner showed that race).
+      const settled = (r: Awaited<ReturnType<typeof hub.record>>) => {
+        const sent = r.fromGame.filter(({ data }) => (data as { type?: unknown }).type === 'save').length;
+        const answers = r.toGame.filter(({ data }) => data.type === 'saved').length;
+        return sent > 0 && answers === sent;
+      };
+      await until(() => hub.record(), settled);
+      await page.waitForTimeout(QUIET_MS);
+      const record = await until(() => hub.record(), settled);
       expect(
         record.saves.length,
         'the game declares save but sent none; give the kit a --tap selector that makes it save',
