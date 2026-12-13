@@ -34,6 +34,8 @@ export interface PushInput {
 
 export type PushOutcome =
   | { readonly kind: 'stored'; readonly revision: number; readonly updatedAt: Date }
+  // The data equals the stored save's, whatever the base: nothing is written, and the current revision is answered.
+  | { readonly kind: 'unchanged'; readonly revision: number; readonly updatedAt: Date }
   // The base does not match: the current revision, or nulls when there is no save.
   | { readonly kind: 'conflict'; readonly revision: number | null; readonly updatedAt: Date | null }
   // identity deleted the profile after the resolver let the request through (V5).
@@ -81,8 +83,11 @@ export class SaveStore {
     };
   }
 
-  // The compare-and-set of V2, in one transaction: a null base stores revision 1 when there is no save; a base equal
-  // to the current revision stores revision + 1; anything else is a conflict and stores nothing.
+  // The compare-and-set of V2, in one transaction. A push whose data equals the stored data is a replay (an answer
+  // that was lost, save sync §4): it stores nothing and answers the current revision, whatever its base. Otherwise a
+  // null base stores revision 1 when there is no save; a base equal to the current revision stores revision + 1;
+  // anything else is a conflict and stores nothing. "Equal" is the stored text, byte for byte: both sides are
+  // JSON.stringify of the parsed data, so whitespace never counts and key order does `[A]`.
   async push(input: PushInput): Promise<PushOutcome> {
     const { profileId, gameId, baseRevision, text, bytes } = input;
     return this.#db.transaction().execute(async (tx): Promise<PushOutcome> => {
@@ -93,6 +98,19 @@ export class SaveStore {
         .where('profile_id', '=', profileId)
         .executeTakeFirst();
       if (deleted !== undefined) return { kind: 'profile_deleted' };
+
+      // Compared in the database, the sizes first, so the stored data never travels back.
+      const same = await tx
+        .selectFrom('saves')
+        .select(['revision', 'updated_at'])
+        .where('profile_id', '=', profileId)
+        .where('game_id', '=', gameId)
+        .where('bytes', '=', bytes)
+        .where('data', '=', text)
+        .executeTakeFirst();
+      if (same !== undefined) {
+        return { kind: 'unchanged', revision: Number(same.revision), updatedAt: same.updated_at };
+      }
 
       const now = this.#clock();
       const written =

@@ -20,9 +20,10 @@ export type { SavesEnv, SavesIdentity } from './routes.ts';
 // The largest body a push may carry: the largest save budget plus 4 KiB for the envelope and JSON escapes (V4). It
 // is checked on the raw stream, before anything parses the body.
 export const SAVES_BODY_LIMIT_BYTES = MAX_SAVE_BYTES + 4 * 1024;
-// For createHttpApp: the routes of this module take bodies up to SAVES_BODY_LIMIT_BYTES.
+// For createHttpApp: the routes of this module take bodies up to SAVES_BODY_LIMIT_BYTES, announced by Content-Length
+// (411 otherwise), so a push is refused on its header and never buffered before the resolver runs (save sync §3.1).
 export const savesBodyLimits: readonly BodyLimitOverride[] = [
-  { pathPrefix: '/api/saves/', maxBytes: SAVES_BODY_LIMIT_BYTES },
+  { pathPrefix: '/api/saves/', maxBytes: SAVES_BODY_LIMIT_BYTES, requireContentLength: true },
 ];
 
 // The subscriber name of the `identity.profile_deleted` handler.
@@ -50,9 +51,6 @@ export function createSaves(deps: SavesDependencies): SavesModule {
   deps.outbox.subscribe<ProfileDeletedEvent>(PROFILE_DELETED, SAVES_PROFILE_DELETED_SUBSCRIBER, async (event) => {
     await store.dropProfile(event.payload.profileId);
   });
-  if (deps.knownGames.length === 0) {
-    deps.logger.warn('saves: TOHE_KNOWN_GAMES names no game, so every push answers 404');
-  }
   const knownGames = new Map(deps.knownGames.map((game) => [game.id, game]));
   return { routes: savesRoutes({ store, identity: deps.identity, knownGames, logger: deps.logger }) };
 }

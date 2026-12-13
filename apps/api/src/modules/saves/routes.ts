@@ -107,14 +107,15 @@ const push = createRoute({
     body: { required: true, content: { 'application/json': { schema: PushSave } } },
   },
   responses: {
-    200: json(Pushed, 'Stored: the new revision.'),
+    200: json(Pushed, 'Stored: the new revision; or the data equals the stored save: its revision, nothing stored.'),
     400: json(ErrorBody, '`invalid_request` (the body’s shape) or `invalid_save` (the data, Game Contract §8).'),
     403: json(ErrorBody, '`forbidden`: not JSON, wrong Origin, or a cross-site Sec-Fetch-Site.'),
     404: json(ErrorBody, '`not_found`: the profile is not this device’s, or the game is not known.'),
-    409: json(Conflict, '`conflict`: baseRevision is not the current revision.'),
+    409: json(Conflict, '`conflict`: baseRevision is not the current revision, and the data differs.'),
+    411: json(ErrorBody, '`length_required`: no Content-Length (a chunked body); nothing was read.'),
     413: json(ErrorBody, '`too_large`: over the game’s save budget, or a body over 1 MiB + 4 KiB.'),
     429: json(TryLater, 'Too many pushes for this profile; Retry-After is set.'),
-    503: json(ErrorBody, '`unavailable`: the rate-limit store cannot be reached.'),
+    503: json(ErrorBody, '`unavailable`: the rate-limit store cannot be reached, or the database timed out.'),
   },
 });
 
@@ -192,6 +193,7 @@ export function savesRoutes(deps: SavesRoutesDependencies): OpenAPIHono<SavesEnv
       });
       switch (outcome.kind) {
         case 'stored':
+        case 'unchanged':
           return c.json({ revision: outcome.revision, updatedAt: outcome.updatedAt.toISOString() }, 200);
         case 'conflict':
           return c.json(

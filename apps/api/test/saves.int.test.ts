@@ -4,9 +4,11 @@ import { randomUUID } from 'node:crypto';
 import { DEFAULT_SAVE_BYTES, MAX_SAVE_DEPTH } from '@toheplay/contract';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { buildApp } from '../src/app.ts';
 import { RETENTION_DAYS } from '../src/modules/identity/device-profiles.ts';
 import { SAVE_PUSH_POINTS } from '../src/modules/identity/index.ts';
 import { SAVES_BODY_LIMIT_BYTES } from '../src/modules/saves/index.ts';
+import { createDb, type Database } from '../src/platform/db.ts';
 import { DEFAULT_BODY_LIMIT_BYTES } from '../src/platform/http.ts';
 import {
   type CallOptions,
@@ -20,15 +22,25 @@ import {
   profileOwner,
   startHarness,
 } from './support/identity-harness.ts';
-import { BIG_GAME_SAVE_BYTES, PLAYERS_ORIGIN } from './support/settings.ts';
+import { BIG_GAME_SAVE_BYTES, PLAYERS_ORIGIN, testSettings } from './support/settings.ts';
+import { silentLogger } from './support/silent-logger.ts';
 
 let h: Harness;
+// The tests' own connections (a held transaction, a watch on pg_locks), on a pool apart from the API's, so the API
+// keeps its 4 connections (platform/db.ts) to itself.
+let helper: Database;
 
 beforeAll(async () => {
   h = await startHarness();
+  helper = createDb(h.container.getConnectionUri(), silentLogger, {
+    max: 4,
+    idleTimeoutMillis: 1_000,
+    statementTimeoutMillis: undefined,
+  });
 });
 
 afterAll(async () => {
+  await helper?.destroy();
   await h?.stop();
 });
 
@@ -83,11 +95,16 @@ function trackedBody(bytes: number): { readonly stream: ReadableStream<Uint8Arra
   return { stream, read: () => read };
 }
 
-// A POST through the whole app with a raw body: a stream, with or without a Content-Length header.
+// A POST through the whole app with a raw body. A string body carries its Content-Length, as a browser sends it; a
+// stream carries `contentLength` when given, and is chunked otherwise.
 async function rawPost(
   path: string,
   body: string | ReadableStream<Uint8Array>,
-  options: { readonly cookie?: string | undefined; readonly contentLength?: number } = {},
+  options: {
+    readonly cookie?: string | undefined;
+    readonly contentLength?: number;
+    readonly transferEncoding?: string;
+  } = {},
 ): Promise<{ status: number; body: unknown }> {
   const headers = new Headers({
     origin: PLAYERS_ORIGIN,
@@ -95,7 +112,9 @@ async function rawPost(
     'x-forwarded-for': freshIp(),
   });
   if (options.cookie !== undefined) headers.set('cookie', `${DEVICE_COOKIE_NAME}=${options.cookie}`);
-  if (options.contentLength !== undefined) headers.set('content-length', String(options.contentLength));
+  const contentLength = typeof body === 'string' ? Buffer.byteLength(body, 'utf8') : options.contentLength;
+  if (contentLength !== undefined) headers.set('content-length', String(contentLength));
+  if (options.transferEncoding !== undefined) headers.set('transfer-encoding', options.transferEncoding);
   const init = { method: 'POST', headers, body, duplex: 'half' } as RequestInit;
   const response = await h.app.http.request(path, init, { incoming: { socket: { remoteAddress: '127.0.0.1' } } });
   const text = await response.text();
@@ -168,6 +187,47 @@ describe('push, read and list', () => {
     const again = await push(profileId, cookie, { baseRevision: null, data: 2 });
     expect(again).toMatchObject({ status: 409, body: { error: 'conflict', revision: 1 } });
     expect((await read(profileId, cookie)).body).toMatchObject({ revision: 1, data: 1 });
+  });
+
+  it('answers a replay of the stored data with 200 and its revision, whatever the base, and stores nothing', async () => {
+    const { profileId, cookie } = await player();
+    const first = { level: 1, name: 'Tò He' };
+    expect((await push(profileId, cookie, { baseRevision: null, data: first })).body).toMatchObject({ revision: 1 });
+    const storedAt = h.now().toISOString();
+    h.advance(1);
+    // The answer of the first push was lost: the device sends it again with its null base.
+    const lost = await push(profileId, cookie, { baseRevision: null, data: first });
+    expect(lost).toMatchObject({ status: 200, body: { revision: 1, updatedAt: storedAt } });
+
+    const second = { level: 2, name: 'Tò He' };
+    expect((await push(profileId, cookie, { baseRevision: 1, data: second })).body).toMatchObject({ revision: 2 });
+    // The answer of a numbered push was lost: the same push again, on its old base.
+    for (const baseRevision of [1, 2, null, 7]) {
+      const again = await push(profileId, cookie, { baseRevision, data: second });
+      expect(again, `base ${baseRevision}`).toMatchObject({ status: 200, body: { revision: 2 } });
+    }
+    // Other whitespace is the same data; the server compares what it stores.
+    const spaced = await push(profileId, cookie, '{ "baseRevision": 1, "data": { "level": 2, "name": "Tò He" } }');
+    expect(spaced).toMatchObject({ status: 200, body: { revision: 2 } });
+    const rows = await rowsOf(profileId);
+    expect(rows).toEqual([{ game_id: 'hello', revision: '2', data: JSON.stringify(second) }]);
+    // Every one took a point, as any admitted push does.
+    expect(await pushPointsTaken(profileId)).toBe(8);
+  });
+
+  it('still answers 409 when the data differs, key order included', async () => {
+    const { profileId, cookie } = await player();
+    expect((await push(profileId, cookie, { baseRevision: null, data: { a: 1, b: 2 } })).status).toBe(200);
+    expect(await push(profileId, cookie, { baseRevision: null, data: { a: 1, b: 3 } })).toMatchObject({
+      status: 409,
+      body: { error: 'conflict', revision: 1 },
+    });
+    // The same value with its keys in another order is other data `[A]`.
+    expect(await push(profileId, cookie, { baseRevision: null, data: { b: 2, a: 1 } })).toMatchObject({
+      status: 409,
+      body: { revision: 1 },
+    });
+    expect((await read(profileId, cookie)).body).toMatchObject({ revision: 1, data: { a: 1, b: 2 } });
   });
 
   it('keeps one save per game', async () => {
@@ -248,7 +308,7 @@ describe('the order of the push checks (save sync §3.1)', () => {
         status: 404,
         body: { error: 'not_found' },
       });
-      // With Content-Length, the body is not even read.
+      // The body is not even read.
       const body = trackedBody(1024);
       const announced = await rawPost(savePath(owner.profileId, gameId), body.stream, { cookie, contentLength: 1024 });
       expect(announced.status).toBe(404);
@@ -258,7 +318,7 @@ describe('the order of the push checks (save sync §3.1)', () => {
     expect(await rowsOf(owner.profileId)).toEqual([]);
   });
 
-  it('answers 413 to a body over the limit before anything else, from anyone, and takes no point', async () => {
+  it('answers 413 to a body over the limit on its Content-Length, from anyone, unread, and takes no point', async () => {
     const owner = await player();
     const stranger = await player();
     for (const [cookie, gameId] of [
@@ -267,7 +327,6 @@ describe('the order of the push checks (save sync §3.1)', () => {
       [undefined, 'big'],
       [owner.cookie, 'not-a-game'],
     ] as const) {
-      // Announced by Content-Length: refused on the header, the body never read.
       const announced = trackedBody(tooBig);
       const byHeader = await rawPost(savePath(owner.profileId, gameId), announced.stream, {
         cookie,
@@ -275,14 +334,35 @@ describe('the order of the push checks (save sync §3.1)', () => {
       });
       expect(byHeader).toEqual({ status: 413, body: { error: 'too_large' } });
       expect(announced.read()).toBe(0);
-
-      // Streamed without Content-Length: read up to the limit, then refused; never the whole 2 MiB.
-      const streamed = trackedBody(2 * 1024 * 1024);
-      const byStream = await rawPost(savePath(owner.profileId, gameId), streamed.stream, { cookie });
-      expect(byStream).toEqual({ status: 413, body: { error: 'too_large' } });
-      expect(streamed.read()).toBeGreaterThan(SAVES_BODY_LIMIT_BYTES);
-      expect(streamed.read()).toBeLessThan(SAVES_BODY_LIMIT_BYTES + 128 * 1024);
     }
+    expect(await pushPointsTaken(owner.profileId)).toBe(0);
+    expect(await rowsOf(owner.profileId)).toEqual([]);
+  });
+
+  it('answers 411 to a push without Content-Length, from anyone, before any byte is read, and takes no point', async () => {
+    const owner = await player();
+    const stranger = await player();
+    for (const [cookie, gameId, bytes] of [
+      [owner.cookie, 'hello', 64],
+      [owner.cookie, 'big', 2 * 1024 * 1024],
+      [stranger.cookie, 'big', 2 * 1024 * 1024],
+      [undefined, 'hello', 64],
+      [owner.cookie, 'not-a-game', 64],
+    ] as const) {
+      const chunked = trackedBody(bytes);
+      const refused = await rawPost(savePath(owner.profileId, gameId), chunked.stream, { cookie });
+      expect(refused, `${gameId} ${bytes}`).toEqual({ status: 411, body: { error: 'length_required' } });
+      expect(chunked.read()).toBe(0);
+    }
+    // Content-Length beside Transfer-Encoding is chunked too.
+    const both = trackedBody(64);
+    const mixed = await rawPost(savePath(owner.profileId), both.stream, {
+      cookie: owner.cookie,
+      contentLength: 64,
+      transferEncoding: 'chunked',
+    });
+    expect(mixed).toEqual({ status: 411, body: { error: 'length_required' } });
+    expect(both.read()).toBe(0);
     expect(await pushPointsTaken(owner.profileId)).toBe(0);
     expect(await rowsOf(owner.profileId)).toEqual([]);
   });
@@ -462,6 +542,63 @@ describe('server limits', () => {
   });
 });
 
+describe('a statement timeout', () => {
+  // A second app on the same database, with a 200 ms statement_timeout, and a helper transaction that holds the lock
+  // a request needs: the request's statement is cancelled (SQLSTATE 57014).
+  async function withHeldLock(lock: ReturnType<typeof sql>, run: () => Promise<void>): Promise<void> {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let holding = () => {};
+    const held = new Promise<void>((resolve) => {
+      holding = resolve;
+    });
+    const holder = helper.connection().execute(async (conn) => {
+      await sql`begin`.execute(conn);
+      await lock.execute(conn);
+      holding();
+      await released;
+      await sql`rollback`.execute(conn);
+    });
+    await held;
+    try {
+      await run();
+    } finally {
+      release();
+      await holder;
+    }
+  }
+
+  it('answers 503 unavailable on a push and on an identity route, and stores nothing', async () => {
+    const { profileId, cookie } = await player();
+    const db = createDb(h.container.getConnectionUri(), silentLogger, {
+      max: 2,
+      idleTimeoutMillis: 1_000,
+      statementTimeoutMillis: 200,
+    });
+    try {
+      const app = buildApp({ db, logger: silentLogger, settings: testSettings, clock: h.now });
+      await withHeldLock(sql`select pg_advisory_xact_lock(hashtextextended(${`saves:${profileId}`}, 0))`, async () => {
+        const pushed = await call(app, 'POST', savePath(profileId), { baseRevision: null, data: 1 }, { cookie });
+        expect(pushed).toMatchObject({ status: 503, body: { error: 'unavailable' } });
+      });
+      expect(await rowsOf(profileId)).toEqual([]);
+
+      const deviceId = await profileOwner(h.db, profileId);
+      await withHeldLock(sql`select id from identity.devices where id = ${deviceId} for update`, async () => {
+        expect(await deleteProfile(app, profileId, cookie)).toMatchObject({
+          status: 503,
+          body: { error: 'unavailable' },
+        });
+      });
+      expect(await profileOwner(h.db, profileId)).toBe(deviceId);
+    } finally {
+      await db.destroy();
+    }
+  });
+});
+
 describe('deleted profiles', () => {
   async function savedPlayer() {
     const p = await player();
@@ -531,7 +668,7 @@ describe('deleted profiles', () => {
     const held = new Promise<void>((resolve) => {
       holding = resolve;
     });
-    const holder = h.db.connection().execute(async (conn) => {
+    const holder = helper.connection().execute(async (conn) => {
       await sql`begin`.execute(conn);
       await sql`
         insert into saves.saves (profile_id, game_id, revision, data, bytes, updated_at)
@@ -568,7 +705,7 @@ describe('deleted profiles', () => {
 
 // Lock requests that are waiting, in this test's own database.
 async function lockWaits(): Promise<number> {
-  const { rows } = await sql<{ n: string }>`select count(*) as n from pg_locks where not granted`.execute(h.db);
+  const { rows } = await sql<{ n: string }>`select count(*) as n from pg_locks where not granted`.execute(helper);
   return Number(rows[0]?.n);
 }
 

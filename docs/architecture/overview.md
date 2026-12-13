@@ -93,8 +93,10 @@ connections; the infra repository gives the API 8 and keeps 2 for a migration (`
 Kysely 4 and pg-boss 4 `[A]`, with a 10 s `statement_timeout` on the Kysely pool only `[A]`. `migrate`: Kysely 1 and
 pg-boss's install 1 `[A]`, with no statement timeout. The numbers live in `apps/api/src/platform/db.ts` and `jobs.ts`;
 `apps/api/test/db-pool.test.ts` fails when a sum passes its share, and `connection-budget.int.test.ts` runs both
-against a role limited to its share. K9 runs one API replica (ADR-0002, rule 6) and one migration Job at a time; a
-second replica would need a new budget.
+against a role limited to its share. The API runs one replica (ADR-0002, rule 6), and K9 deploys it with
+`strategy: Recreate`, so the old pod stops before the new one starts: a rolling update would hold 8 + 8 connections
+for a while. The migration Job uses its own 2, so it may run while the API is up or down. A second replica would need
+a new budget.
 
 ## Events and jobs
 

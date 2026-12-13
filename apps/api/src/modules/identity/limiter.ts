@@ -59,22 +59,26 @@ function storeClient(db: LimiterExecutor) {
 }
 
 function createLimiter(db: Database, keyPrefix: string, points: number, durationSeconds: number): Limiter {
-  const store = (executor: LimiterExecutor) =>
+  // `clearExpiredByTimeout` arms a timer that deletes expired rows every 5 minutes and re-arms itself for ever. Only
+  // the shared store runs it: on a per-transaction store it would leak one timer per call, each querying through a
+  // finished transaction.
+  const store = (executor: LimiterExecutor, clearExpiredByTimeout: boolean) =>
     new RateLimiterPostgres({
       storeClient: storeClient(executor),
       storeType: 'pool',
       schemaName: IDENTITY_SCHEMA,
       tableName: LIMITER_TABLE,
       tableCreated: true,
+      clearExpiredByTimeout,
       keyPrefix,
       points,
       duration: durationSeconds,
     });
-  const shared = store(db);
+  const shared = store(db, true);
   return {
     async consume(key, executor) {
       // A limiter on a transaction is built per call: cheap with `tableCreated: true`, and it never outlives it.
-      const limiter = executor === undefined ? shared : store(executor);
+      const limiter = executor === undefined ? shared : store(executor, false);
       try {
         await limiter.consume(key, 1);
         return { kind: 'allowed' };

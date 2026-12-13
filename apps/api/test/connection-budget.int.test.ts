@@ -1,8 +1,10 @@
 // The connection budget (docs/architecture/overview.md, "Data and migrations"), against a role whose connection limit
 // is the budget, as prod's role `tohe` has one (vinetic-spaces/infra at 1175f31): `migrate` runs within 2 connections,
 // the API within 8. Postgres refuses a connection over a role's limit, so an over-wide pool fails these tests.
+import { Writable } from 'node:stream';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'kysely';
+import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { identityMigrations, RETENTION_QUEUE } from '../src/modules/identity/index.ts';
@@ -29,6 +31,19 @@ let container: StartedPostgreSqlContainer;
 let admin: Database;
 // DATABASE_URL as the limited role.
 let roleUrl: string;
+
+// A logger that keeps every warning and error: a connection refused to pg-boss or to an idle pool client is only
+// logged (platform/jobs.ts, platform/db.ts), so a test must read the log, not only the statements' results.
+function capturingLogger() {
+  const lines: { level: number; msg?: string }[] = [];
+  const sink = new Writable({
+    write(chunk, _encoding, done) {
+      lines.push(JSON.parse(String(chunk)));
+      done();
+    },
+  });
+  return { lines, logger: pino({ level: 'warn' }, sink) };
+}
 
 async function limitRole(connections: number): Promise<void> {
   await sql`alter role ${sql.id(ROLE)} connection limit ${sql.lit(connections)}`.execute(admin);
@@ -77,15 +92,17 @@ describe('the connection budget on a limited role', () => {
   it(`runs migrate within ${MIGRATE_CONNECTION_BUDGET} connections, with no statement timeout`, async () => {
     await limitRole(MIGRATE_CONNECTION_BUDGET);
     // What src/migrate.ts does: every module's migrations, then pg-boss's schema, while its Kysely pool is open.
-    const db = createDb(roleUrl, silentLogger, MIGRATE_DB_POOL);
+    const { lines, logger } = capturingLogger();
+    const db = createDb(roleUrl, logger, MIGRATE_DB_POOL);
     try {
       expect(await statementTimeout(db)).toBe('0');
-      const applied = await runMigrations(db, [identityMigrations, savesMigrations], silentLogger);
+      const applied = await runMigrations(db, [identityMigrations, savesMigrations], logger);
       expect(applied.length).toBeGreaterThan(0);
-      await installJobs(roleUrl, scheduledQueues, silentLogger);
+      await installJobs(roleUrl, scheduledQueues, logger);
     } finally {
       await db.destroy();
     }
+    expect(lines).toEqual([]);
     const { rows } = await sql<{ n: string }>`
       select count(*) as n from information_schema.schemata where schema_name = ${JOBS_SCHEMA}`.execute(admin);
     expect(Number(rows[0]?.n)).toBe(1);
@@ -93,9 +110,10 @@ describe('the connection budget on a limited role', () => {
 
   it(`runs the API within ${API_CONNECTION_BUDGET} connections under load, with a 10 s statement timeout`, async () => {
     await limitRole(API_CONNECTION_BUDGET);
-    const db = createDb(roleUrl, silentLogger, API_DB_POOL);
-    const jobs = new Jobs(roleUrl, scheduledQueues, silentLogger);
-    buildApp({ db, logger: silentLogger, settings: testSettings, jobs });
+    const { lines, logger } = capturingLogger();
+    const db = createDb(roleUrl, logger, API_DB_POOL);
+    const jobs = new Jobs(roleUrl, scheduledQueues, logger);
+    buildApp({ db, logger, settings: testSettings, jobs });
     try {
       await jobs.start();
       expect(await statementTimeout(db)).toBe('10s');
@@ -115,6 +133,7 @@ describe('the connection budget on a limited role', () => {
       await jobs.stop();
       await db.destroy();
     }
+    expect(lines).toEqual([]);
   });
 });
 

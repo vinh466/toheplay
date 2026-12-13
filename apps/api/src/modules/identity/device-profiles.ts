@@ -292,8 +292,11 @@ export class DeviceProfiles {
         return { kind: 'deleted' };
       });
     } catch (error) {
-      // Only #consumeChurn's outcomes are thrown here.
-      if (error instanceof Refusal) return error.outcome as Limited | Unavailable;
+      // Only #consumeChurn's outcomes are thrown here; any other Refusal is a bug and goes on up.
+      if (error instanceof Refusal) {
+        const { outcome } = error;
+        if (outcome.kind === 'limited' || outcome.kind === 'unavailable') return outcome;
+      }
       throw error;
     }
   }

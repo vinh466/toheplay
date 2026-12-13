@@ -620,7 +620,7 @@
         },
         "responses": {
           "200": {
-            "description": "Stored: the new revision.",
+            "description": "Stored: the new revision; or the data equals the stored save: its revision, nothing stored.",
             "content": {
               "application/json": {
                 "schema": {
@@ -660,11 +660,21 @@
             }
           },
           "409": {
-            "description": "`conflict`: baseRevision is not the current revision.",
+            "description": "`conflict`: baseRevision is not the current revision, and the data differs.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SaveConflict"
+                }
+              }
+            }
+          },
+          "411": {
+            "description": "`length_required`: no Content-Length (a chunked body); nothing was read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -690,7 +700,7 @@
             }
           },
           "503": {
-            "description": "`unavailable`: the rate-limit store cannot be reached.",
+            "description": "`unavailable`: the rate-limit store cannot be reached, or the database timed out.",
             "content": {
               "application/json": {
                 "schema": {

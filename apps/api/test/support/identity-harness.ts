@@ -103,7 +103,12 @@ export async function call(
   if (options.cookie !== undefined) headers.set('cookie', `${DEVICE_COOKIE_NAME}=${options.cookie}`);
   headers.set('x-forwarded-for', options.forwardedFor ?? freshIp());
   const init: RequestInit = { method, headers };
-  if (body !== undefined) init.body = typeof body === 'string' ? body : JSON.stringify(body);
+  if (body !== undefined) {
+    // As a browser sends a string body: with its Content-Length (the save routes require it).
+    const text = typeof body === 'string' ? body : JSON.stringify(body);
+    headers.set('content-length', String(Buffer.byteLength(text, 'utf8')));
+    init.body = text;
+  }
   const env = { incoming: { socket: { remoteAddress: options.socketAddress ?? '127.0.0.1' } } };
   const response = await app.http.request(path, init, env);
   const text = await response.text();

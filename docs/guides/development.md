@@ -160,9 +160,10 @@ makes a new one, and you trust it again (remove the old one by its name, `tohepl
 ### PostgreSQL version
 
 Dev and tests run prod's version: PostgreSQL 18.7, `postgres:18.7-trixie`, pinned in `deploy/compose/compose.yaml`
-([Q-022](../questions.md#q-022-which-postgresql-major-does-prod-run), resolved). The image is Debian (glibc), like
-prod's CloudNativePG image, so text sorts the same. The API's integration tests read the image tag from that file, so
-both always run the same one. When prod moves to a new minor or major, change the tag there.
+([Q-022](../questions.md#q-022-which-postgresql-major-does-prod-run): found by fact, open until the owner resolves
+it). The image is Debian (glibc), like prod's CloudNativePG image, so text sorts the same. The API's integration tests
+read the image tag from that file, so both always run the same one. When prod moves to a new minor or major, change
+the tag there.
 
 ## API
 

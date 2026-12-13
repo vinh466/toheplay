@@ -198,3 +198,22 @@ Append-only. Newest last.
     churn limiter asked the pool for a second; ten concurrent creates on a pool of 4 timed out. The limiter now runs
     on the caller's transaction, and a refused delete rolls back. Identity code: for the reviewer's eye
     (ADR-0004 guardrail 3).
+  - **Round 3** (the master's decisions on a second `reviewer` pass at effort high):
+    - The per-transaction limiter no longer arms rate-limiter-flexible's 5-minute clean-up timer, which leaked one
+      re-arming timer per profile create or delete; only the shared limiter cleans up. A unit test counts the timers.
+    - **Idempotent push.** A push whose data equals the stored data answers `200` with the current revision, whatever
+      its base, stores nothing and takes a point. "Equal" is the stored text, byte for byte: whitespace never counts,
+      key order does `[A]`. This closes save sync §8's lost-answer question; the app retries an unanswered push with
+      the same body first `[A]`.
+    - A push without `Content-Length` (or with `Transfer-Encoding`) answers `411 length_required` before any byte is
+      read, so no stranger can make the server buffer 1 MiB. Other routes still accept chunked bodies up to 16 KiB.
+    - One game session per profile and game across tabs, under the Web Lock `tohe-session:<profileId>:<gameId>`; a
+      second tab shows a short line `[A]` (K5a). Pushes run under `tohe-push:<profileId>:<gameId>` `[A]`, rule 8's
+      `GET` and write included. The newest 3 set-aside saves per profile and game are kept `[A]`. A flush uses
+      `keepalive` only when every in-flight keepalive body fits in 64 KiB.
+    - A statement cancelled by the 10 s `statement_timeout` (SQLSTATE `57014`) answers `503 unavailable` on any route.
+    - Overview: K9 deploys the one API replica with `strategy: Recreate` (a rolling update would hold 8 + 8).
+    - Q-022 is back to `open`, with the answer found by fact; only the owner resolves a question. The default until
+      then is prod's 18.7.
+    - Tests: the connection-budget test also fails on any warning or error logged by the pools or pg-boss; the
+      saves tests' own connections come from a pool apart from the API's 4.
