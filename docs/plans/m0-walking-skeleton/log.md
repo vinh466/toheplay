@@ -386,3 +386,21 @@ Append-only. Newest last.
   Q-025: forbid OPFS). Contract §11 names the origin private file system; the kit fails any call to
   `navigator.storage.getDirectory()`, and a self-test fixture (`opfs`) proves it. The master made the change in
   PR #21 before the merge.
+
+## 2026-12-13: K8b, identity for a private app
+
+- The owner read the rewritten identity spec before K8b's code (ADR-0004 guardrail 1), and chose "Đã đọc, build K8b"
+  (read it; build K8b).
+- A `builder` at effort high built [K8b](packets/k8b-identity-private.md) in its own worktree. The master applied
+  the patch and re-ran `pnpm verify` (API: 26 test files, 168 tests; the boundary check; `openapi.json` current) and
+  the grep for client addresses (nothing). The builder's dev-stack run, through Caddy: an invite from the owner's
+  command (under a terminal only) redeemed with `201` and a `__Host-tohe_dev` cookie; the same code with another nonce
+  `400`; a link code redeemed from a second cookie jar `200`; a request without `Origin` `403`; no code or cookie in
+  the API's log.
+- Inputs for later packets:
+  - K5b B11 takes invites and link codes from `createOwnerCommands`, not the command line, which prints a code only
+    to a terminal.
+  - The owner's command, run in the API pod, holds one database connection beside the API's 8 (K9's connection
+    budget).
+  - `pnpm conformance` writes a fixed folder under the system temp directory, which parallel worktrees share; a run
+    beside another needs its own `TMPDIR`.
