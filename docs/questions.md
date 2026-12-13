@@ -283,12 +283,22 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 
 ### Q-022: Which PostgreSQL major does prod run?
 
-- **Status:** open
+- **Status:** resolved (2026-12-13). Option 1: prod's PostgreSQL 18.7, found by fact (below); dev and tests run
+  the same version. The owner, in chat: "D2 yes".
 - **Raised:** 2026-12-07, master, packet K2 (local dev stack).
 - Prod's PostgreSQL belongs to the infra team (ADR-0005), so the major version is theirs. Dev (Compose) and tests
   (Testcontainers) should run the same major, so features and migrations behave the same.
 - Options: (1) the infra team's current major; (2) the newest stable major, pinned in `deploy/compose/compose.yaml`.
-- The default until answered: (2), and Testcontainers uses the same image tag.
+- The default until answered: (1), prod's PostgreSQL 18.7, pinned in `deploy/compose/compose.yaml` as
+  `postgres:18.7-trixie`; Testcontainers uses the same image tag.
+- **Answer found** (master, 2026-12-13, by fact): checked in the infra repository `vinetic-spaces/infra` at commit
+  `1175f31`. Prod runs PostgreSQL 18.7 on a shared CloudNativePG cluster, image
+  `ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie` (`system/data/postgres/base/cluster.yaml:21`). Tò He has its
+  own database and role `tohe`, with `connectionLimit: 10`, and no extensions
+  (`system/data/postgres/overlays/production/tohe-database.yaml:1-19`). Dev and tests now run `postgres:18.7-trixie`
+  ([development guide](guides/development.md#postgresql-version)); the connection budget is in the
+  [architecture overview](architecture/overview.md#data-and-migrations). The infra repository's ADR says a move to
+  PostgreSQL 19 waits for 19.2 and for the operator's support.
 
 ### Q-023: How the hub binds a game session to one document
 
@@ -308,6 +318,18 @@ Q-011 to Q-021 were raised on 2026-12-07 by the K7 builder while drafting the
 - **Resolution:** the owner accepted option 1 with the rest of the M0 packets, 2026-12-07: "ok hết, merge và làm đi".
   The SDK and the hub move to the port in K5, inside protocol 1, before any game build ships; K10's probe records the
   browser behaviour. Logged in [the M0 log](plans/m0-walking-skeleton/log.md).
+- **What K10's probe found** (2026-12-13; the probe "self-navigation and a transferred MessagePort" in
+  `packages/game-kit/conformance/browser.spec.ts`, which asserts the first five points in each browser):
+  - **Chromium 159** (Playwright 1.65.2, local run): the game's first document received the port in a message from
+    `window.parent` and posted on it; the hub got that message on its end. The frame then navigated itself. The new
+    document's messages to the parent had origin `"null"` and passed the `event.source` check. Nothing arrived on the
+    hub's end of the port after the navigation, and the hub's post on the port never reached the new document. The
+    hub's end of the port got no `close` event within the probe's 0.5 s, so a hub cannot count on that event to notice
+    the navigation.
+  - **WebKit 27.2** (Playwright 1.65.2, CI's `conformance` job, run 49073577905, 2026-12-13; not run locally, because
+    the development host lacks WebKit's system libraries): the same as Chromium. The first document's message reached
+    the hub on the port; after the frame navigated itself, the new document (origin `"null"`, passing the
+    `event.source` check) sent nothing on the port and received nothing from it; the hub's end got no `close` event.
 
 ### Q-024: How does a game opened once play offline?
 

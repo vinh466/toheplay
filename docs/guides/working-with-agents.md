@@ -49,7 +49,7 @@ cheap and stable assumptions yourself and get on with it). So:
 - The master settles every call that is not T3 and is not an open `Q-`: it picks the good, clean, cheap, stable
   option, marks it `[A]`, logs it, and keeps going. The owner sees it in the pull request.
 - A T2 packet needs no owner read before its build, if a `reviewer` at effort high has read it and the master took
-  every finding. The owner reads it in its pull request. This is the master's reading of the owner's words `[A]`.
+  every finding. The owner reads it in its pull request. The owner confirmed this reading on 2026-12-13: "D5 yes".
 - T3 points and open questions still wait for the owner.
 
 ## Stop rules

@@ -14,10 +14,14 @@
   "dependencies": {
     "@hono/node-server": "catalog:",
     "@hono/zod-openapi": "catalog:",
+    "@opentelemetry/api": "catalog:",
+    "@toheplay/contract": "workspace:*",
     "hono": "catalog:",
     "kysely": "catalog:",
     "pg": "catalog:",
+    "pg-boss": "catalog:",
     "pino": "catalog:",
+    "rate-limiter-flexible": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

@@ -2,7 +2,8 @@
 
 - **Milestone:** M0, the walking skeleton.
 - **Tier:** T2 (rule of 2026-12-13): a `reviewer` at effort high read this packet and the master took every finding;
-  the owner sees it in the pull request. The T3 points below wait for the owner before the work starts:
+  the owner sees it in the pull request. The owner accepted the T3 points below on 2026-12-13 ("D5 yes"); the
+  Decisions table is their record:
   - **H5**: the session moves to a `MessagePort` (a contract change; the choice itself is Q-023, already accepted);
   - **H9**: a new SDK error code, `save-timeout` (a contract change, additive);
   - **H10**: the data schema the Play app keeps on the device;

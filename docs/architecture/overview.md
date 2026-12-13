@@ -59,7 +59,7 @@ events, and a dependency check in CI enforces this (ADR-0002).
 | --- | --- |
 | `identity` | Accounts, device profiles, player profiles, sessions, step-up, OAuth links, TOTP, agent tokens, rate limits (ADR-0004) |
 | `catalog` | Games, versions, manifests |
-| `saves` | Per-game saves and their sync |
+| `saves` | Per-game saves and their sync ([save sync](contracts/save-sync.md)) |
 | `runs` | Scores, runs, boards, ranked replay |
 | `rooms` | Tables, seats, turns, bots, replays |
 | `entries` | Table codes and share links |
@@ -85,6 +85,47 @@ events, and a dependency check in CI enforces this (ADR-0002).
 
 The API holds one Kysely on one `pg` pool. It knows no tables; a module binds it to its schema and its types. The
 layout of a module is in [apps/api/src/modules/README.md](../../apps/api/src/modules/README.md).
+
+**Connection budget.** Prod runs PostgreSQL 18.7 on a shared CloudNativePG cluster
+([Q-022](../questions.md#q-022-which-postgresql-major-does-prod-run)), where Tò He's role `tohe` may open at most 10
+connections; the infra repository gives the API 8 and keeps 2 for a migration (`vinetic-spaces/infra` at `1175f31`,
+`system/data/postgres/overlays/production/tohe-database.yaml`). Every pool a process opens counts. The API process:
+Kysely 4 and pg-boss 4 `[A]`, with a 10 s `statement_timeout` on the Kysely pool only `[A]`. `migrate`: Kysely 1 and
+pg-boss's install 1 `[A]`, with no statement timeout. The numbers live in `apps/api/src/platform/db.ts` and `jobs.ts`;
+`apps/api/test/db-pool.test.ts` fails when a sum passes its share, and `connection-budget.int.test.ts` runs both
+against a role limited to its share. The API runs one replica (ADR-0002, rule 6), and K9 deploys it with
+`strategy: Recreate`, so the old pod stops before the new one starts: a rolling update would hold 8 + 8 connections
+for a while. The migration Job uses its own 2, so it may run while the API is up or down. A second replica would need
+a new budget.
+
+## Events and jobs
+
+Settled by the packet that built device profiles ([K8](../plans/m0-walking-skeleton/packets/k8-device-profiles.md),
+I2 and I3, accepted by the owner on 2026-12-07). The code is `apps/api/src/platform/outbox.ts` and `jobs.ts`.
+
+- **Outbox (I2).** A module that emits events owns a `<schema>.outbox` table, in the shape `outbox.ts` documents, and
+  writes an event in the same transaction as the change. Event types are `<module>.<event>`; their payload types live
+  in the emitting module's `index.ts`. One row is written per subscriber registered at that moment, so delivery is
+  tracked per subscriber, and an event with no subscriber writes nothing.
+- **Dispatcher.** In the API process (one replica, ADR-0002 rule 6): every second it claims up to 50 due rows with
+  `FOR UPDATE SKIP LOCKED`, counting the attempt and moving the row's next attempt to its back-off time, then calls the
+  in-process subscriber and marks the row processed. Delivery is at least once (a crash between the handler and the
+  mark delivers again after the back-off), so handlers are idempotent; the event id is the same on every delivery. A
+  failing delivery backs off from 30 s, doubling, at most 1 h, and stops after 10 attempts with an `error` log naming
+  the event id and the subscriber `[A]`; the row stays, with `failed_at` and `last_error`. One failing subscriber never
+  re-runs another. A handler that has not settled after 20 s counts as a failed attempt (below the 30 s lease, so a
+  slow handler never runs twice at once), and stopping waits at most 5 s for the pass in progress `[A]`.
+- **Jobs (I3).** pg-boss, in its own schema `pgboss` on the API's database, with its own pool of 4 connections `[A]`
+  (1 in `migrate`), inside the connection budget ([Data and migrations](#data-and-migrations)).
+  Only the `migrate` entry point installs or upgrades that schema, creates every queue (`partition: false`) and stores
+  every cron schedule, in UTC. The API starts pg-boss with `migrate: false` and refuses to start, naming
+  `pnpm db:migrate`, when the schema, a queue or a schedule is missing. A module declares its queues
+  (`<module>.<job>`, cron) in its `index.ts` and registers their handlers while the app is built.
+
+| Queue | Schedule (UTC) | Does |
+| --- | --- | --- |
+| `identity.retention` | daily 03:15 | Device profiles unused and devices unseen for 90 days, each with its retired id and event ([identity §4.1](identity.md#41-create-and-use-a-device-profile-m0)) |
+| `platform.outbox-cleanup` | daily 03:45 | Deletes outbox rows processed more than 7 days ago `[A]` |
 
 ## Environments
 
