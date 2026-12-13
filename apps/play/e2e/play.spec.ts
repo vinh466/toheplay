@@ -133,10 +133,13 @@ test('a hello that names another version never gets init, and the hub shows the 
   await page.goto(url('other-version'));
   const frame = await gameFrame(page, 'other-version');
   await expect.poll(() => fixture(frame, (state) => state.inits.length)).toBe(0);
-  await page.clock.fastForward(HANDSHAKE_TIMEOUT_MS - 500);
+  // The installed clock runs with real time until paused, and loading the page under load can take seconds of it.
+  // Pause it now, and leave a wide margin on each side of the 10 s, so the test does not depend on the machine.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10);
+  await page.clock.fastForward(HANDSHAKE_TIMEOUT_MS - 5_000);
   expect(await fixture(frame, (state) => state.inits.length)).toBe(0);
   await expect(page.getByText('Không mở được trò này.')).toBeHidden();
-  await page.clock.fastForward(1_000);
+  await page.clock.fastForward(6_000);
   await expect(page.getByText('Không mở được trò này.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Thử lại' })).toBeVisible();
 });
