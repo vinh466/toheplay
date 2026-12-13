@@ -135,13 +135,21 @@ for (const game of gamesFromEnv()) {
       );
       expect(frame.received.filter((m) => m.type === 'saved' && m.fromParent).map((m) => m.requestId)).toEqual(saves);
 
-      // The last save comes back in init, and the game starts from it cleanly.
+      // The last save comes back in init, and the game starts from it cleanly: no error that the same game did not
+      // also raise without a save. The game's own faults are the error check's, so each check fails for one reason.
+      const known = new Set([...frame.errors, ...hub.pageErrors]);
       const again = await open(await context.newPage(), record.saves.at(-1));
       expect(await again.waitForReady(), 'no ready with the last save in init').toBe(true);
       await again.page.waitForTimeout(QUIET_MS);
       const after = await again.frameRecord();
-      expect(after.errors).toEqual([]);
-      expect(again.pageErrors).toEqual([]);
+      expect(
+        after.errors.filter((e) => !known.has(e)),
+        'new errors when starting from a save',
+      ).toEqual([]);
+      expect(
+        again.pageErrors.filter((e) => !known.has(e)),
+        'new page errors when starting from a save',
+      ).toEqual([]);
     });
 
     test('pause and resume are delivered, and a paused game does not save', async ({ page }) => {

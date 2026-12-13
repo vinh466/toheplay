@@ -8,6 +8,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 
 const kitRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const helloDist = resolve(kitRoot, '../../games/hello/dist');
@@ -135,7 +136,12 @@ try {
           ([, title, p, status]) =>
             p === project && status !== 'expected' && !fixture.fails.some((start) => title.startsWith(start)),
         );
-        const why = surprise ? `; first unexpected error: ${surprise[4].trim()}` : '';
+        const why = surprise
+          ? `; first unexpected error: ${stripVTControlCharacters(surprise[4])
+              .replace(/\s*\n\s*/g, ' | ')
+              .trim()
+              .slice(0, 800)}`
+          : '';
         problems.push(`${line}, expected ${JSON.stringify(fixture.fails)}${why}`);
       } else {
         console.log(`ok  ${line}`);
