@@ -99,7 +99,10 @@ ASVS V6.1.3 and V6.3.4 ask for every authentication pathway to be listed [V]. Th
 ## 3. Data model
 
 All tables live in the Postgres schema `identity`, accessed with Kysely (ADR-0003). No other module reads them
-(ADR-0002, rule 1). Other modules learn about changes through outbox events (§3.7). `now()` is the database clock.
+(ADR-0002, rule 1). Other modules learn about changes through outbox events (§3.7). `now()` in this spec is the
+API's clock, passed to SQL as a parameter, so tests can move it (K8b). Every stamp and every comparison uses that one
+clock, which is safe with one API replica (ADR-0002); several replicas would shift expiry and the replay window by
+their clock skew `[A]`.
 
 **Secrets at rest** [new]. Only derived values are stored:
 

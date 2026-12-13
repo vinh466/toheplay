@@ -404,3 +404,7 @@ Append-only. Newest last.
     budget).
   - `pnpm conformance` writes a fixed folder under the system temp directory, which parallel worktrees share; a run
     beside another needs its own `TMPDIR`.
+- **K8b review.** A `reviewer` at effort high: no critical or high finding; 1 medium (a race in which `signout` could
+  lose to a new link code), 5 low (a lock order that could deadlock, one live code per issuer under concurrency, the
+  fixed dev key accepted outside `localhost`, the spec's clock wording, untested double submits) and nits, all taken.
+  For K9: the API image builds from a clean tree, since `tsc` leaves files of deleted sources in `apps/api/dist/`.
