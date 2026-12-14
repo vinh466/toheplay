@@ -6,8 +6,9 @@
 // database and the code key from the environment.
 //
 // With `TOHE_E2E_BASE_URL` set, it starts nothing: the tests drive that deployed stack and query
-// `TOHE_E2E_DATABASE_URL`, and make codes with `TOHE_E2E_IDENTITY_CODE_KEY` (K9b). Only sync.spec.ts runs then
-// (playwright.config.ts).
+// `TOHE_E2E_DATABASE_URL`, and make codes with `TOHE_E2E_IDENTITY_CODE_KEY` (K9b). Only sync.spec.ts and csp.spec.ts
+// run then, in Chromium only (playwright.config.ts); the stack must be on this machine (`*.localhost`), and on port
+// 443 Chromium connects to `TOHE_E2E_CONNECT_TO` (deploy/cluster/run.sh sets all four).
 import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -22,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { startPostgres } from '@toheplay/api/test/support/postgres.ts';
 import { manifestSchema } from '@toheplay/contract';
 import { contentType, type StaticServer, startGameServer, type Tls } from '@toheplay/game-kit';
-import { BASE_URL_ENV, deployedOrigin } from './deployed.ts';
+import { BASE_URL_ENV, deployedChromiumArgs, deployedOrigin, refuseNonLocal } from './deployed.ts';
 
 export const appRoot = fileURLToPath(new URL('..', import.meta.url));
 const repoRoot = resolve(appRoot, '../..');
@@ -35,11 +36,16 @@ const fixtures = join(appRoot, 'e2e/fixtures');
  */
 export const CHROMIUM_ARGS = ['--ignore-certificate-errors'];
 
+/** Chromium's flags: `CHROMIUM_ARGS`, and against a deployed stack on port 443 the rules that reach it (K9b, E3). */
+export function chromiumArgs(): string[] {
+  return [...CHROMIUM_ARGS, ...deployedChromiumArgs(process.env[BASE_URL_ENV], process.env)];
+}
+
 /** The environment through which the harness hands the origins to the tests. */
 export const PLAY_ENV = 'TOHE_E2E_PLAY_ORIGIN';
 export const GAMES_ENV = 'TOHE_E2E_GAME_ORIGINS';
 /** The inputs of packet K5b's B11: a deployed stack's players' origin, its database, and its code key. */
-export { ALLOW_PROD_ENV, BASE_URL_ENV } from './deployed.ts';
+export { ALLOW_PROD_ENV, BASE_URL_ENV, CONNECT_TO_ENV } from './deployed.ts';
 export const DATABASE_ENV = 'TOHE_E2E_DATABASE_URL';
 export const CODE_KEY_ENV = 'TOHE_E2E_IDENTITY_CODE_KEY';
 /** The games the harness's API accepts saves for: `hello` only, as in dev. */
@@ -269,6 +275,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   if (baseUrl) {
     // A deployed stack: nothing to start. The players' origin, and hello on <id>.games.<host> (ADR-0008).
     const origin = deployedOrigin(baseUrl, process.env);
+    refuseNonLocal(origin);
     e2eBackend();
     process.env[PLAY_ENV] = origin;
     process.env[GAMES_ENV] = JSON.stringify({ hello: `https://hello.games.${new URL(origin).host}` });

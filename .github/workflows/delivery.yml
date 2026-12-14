@@ -1,13 +1,16 @@
 name: delivery
 
-# The images and the chart (ADR-0005; packet K9a, D8): every pull request builds the three images and runs them once,
-# locked down as the chart runs them, and lints and templates the chart. Nothing is pushed; publishing comes with the
-# first release (K9b).
+# The images and the chart (ADR-0005; packets K9a, D8, and K9b): every pull request builds the three images and runs
+# them once, locked down as the chart runs them; lints and templates the chart; installs the release's chart on a
+# throwaway k3d cluster and runs the Play hub's end-to-end suite against it; and packages the release without pushing
+# it. A tag `v<x.y.z>` (Chart.yaml's version, on a commit of main) publishes the images the cluster ran and the chart
+# (deploy/release.sh; the chart's README, "Releasing").
 
 on:
   pull_request:
   push:
     branches: [main]
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -92,3 +95,137 @@ jobs:
           refuses 'identity.codeKeySecret.name is required' --set identity.codeKeySecret.name=
           refuses 'playersHost is required' --set playersHost=
           refuses 'database.url must not hold a password' --set database.url=postgres://tohe:secret@db/tohe
+
+  # The chart as a release packages it, and what a release would push, printed; nothing is pushed. On a tag it first
+  # checks the tag against Chart.yaml and main, so a wrong tag fails before the cluster runs.
+  publish-dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.2.3
+      - name: Dry run
+        run: deploy/release.sh dry-run
+
+  # The release's chart on a throwaway k3d cluster (deploy/cluster/run.sh): the migration Job, /api/health/ready through
+  # the Ingress, and the Play hub's end-to-end suite in Chromium against the installed stack. The images are built here
+  # from the cache the images job filled, under the names the packaged chart gives them, and imported into the
+  # cluster, never pushed.
+  cluster:
+    needs: [images, chart]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Release names
+        id: release
+        run: deploy/release.sh github-output >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - name: api image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/docker/api.Dockerfile
+          tags: ${{ steps.release.outputs.api }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=toheplay-api
+      - name: web image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/docker/web.Dockerfile
+          tags: ${{ steps.release.outputs.web }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=toheplay-web
+      - name: games image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/docker/games.Dockerfile
+          tags: ${{ steps.release.outputs.games }}
+          load: true
+          push: false
+          cache-from: type=gha,scope=toheplay-games
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The browser builds belong to the Playwright version in the lockfile, so the cache is keyed by it.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(pnpm --filter @toheplay/play exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Browser
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: pnpm --filter @toheplay/play exec playwright install --with-deps chromium
+      # The cache holds the browser, not the system libraries it needs.
+      - name: Browser system libraries
+        if: steps.browsers.outputs.cache-hit == 'true'
+        run: pnpm --filter @toheplay/play exec playwright install-deps chromium
+      - name: Cluster check
+        run: deploy/cluster/run.sh --no-build
+      # Traces and screenshots of the failed tests (e2e/playwright.config.ts: outputDir, trace retain-on-failure).
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: cluster-e2e-results
+          path: /tmp/toheplay-play-e2e-results
+          if-no-files-found: ignore
+      # On a tag, the very images the cluster ran go to the publish job: images do not cross jobs otherwise.
+      - name: Save the tested images
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          docker save ${{ steps.release.outputs.api }} ${{ steps.release.outputs.web }} ${{ steps.release.outputs.games }} \
+            | gzip > "$RUNNER_TEMP/images.tar.gz"
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: release-images
+          path: ${{ runner.temp }}/images.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
+  # On a tag only, after the cluster passed: the tested images, tagged `<x.y.z>-g<sha7>` and `sha-<sha7>`, to
+  # ghcr.io/vinh466/toheplay-{api,web,games}, and the chart, version and appVersion `<x.y.z>-g<sha7>`, to
+  # oci://ghcr.io/vinh466/charts. The only job that may write packages.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [cluster, publish-dry-run]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.2.3
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-images
+          path: ${{ runner.temp }}
+      - name: Load the tested images
+        run: gunzip -c "$RUNNER_TEMP/images.tar.gz" | docker load
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Helm registry login
+        run: echo "$GITHUB_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish
+        run: deploy/release.sh publish

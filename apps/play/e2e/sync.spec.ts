@@ -16,6 +16,7 @@ import {
   setAsideSaves,
   test,
   url,
+  watchCsp,
 } from './support.ts';
 
 const tapButton = (page: Page) => page.frameLocator('iframe.game-frame').locator('#tap');
@@ -40,7 +41,9 @@ async function expectRow(backend: Backend, profileId: string, taps: number) {
 async function newContext(context: BrowserContext): Promise<BrowserContext> {
   const browser = context.browser();
   if (!browser) throw new Error('no browser');
-  return browser.newContext({ ignoreHTTPSErrors: true });
+  const other = await browser.newContext({ ignoreHTTPSErrors: true });
+  await watchCsp(other);
+  return other;
 }
 
 test('(1) a save made offline in the hub reaches PostgreSQL after reconnecting', async ({ page, context, backend }) => {

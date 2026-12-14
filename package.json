@@ -13,6 +13,7 @@
     "conformance": "turbo run build && node packages/game-kit/conformance/self-test.ts && node packages/game-kit/src/cli.ts --tap 'hello=#tap' games/*/dist",
     "e2e": "turbo run build && pnpm --filter @toheplay/play e2e",
     "smoke": "node deploy/smoke.ts",
+    "cluster": "bash deploy/cluster/run.sh",
     "db:migrate": "pnpm --filter @toheplay/api migrate",
     "format": "biome format --write",
     "lint": "biome lint",

@@ -3,7 +3,7 @@
 // terminal, K8b B4), and joining through the hub's own entry flow. Works against the harness's stack and against a
 // deployed one (TOHE_E2E_BASE_URL).
 import { randomBytes } from 'node:crypto';
-import { test as base, expect, type Page } from '@playwright/test';
+import { type BrowserContext, test as base, expect, type Page } from '@playwright/test';
 import { createOwnerCommands, type OwnerCommands } from '@toheplay/api/src/modules/identity/index.ts';
 import { createDb, type Database } from '@toheplay/api/src/platform/db.ts';
 import { createLogger } from '@toheplay/api/src/platform/logger.ts';
@@ -17,8 +17,72 @@ export interface Backend {
   query<T>(text: string, values?: unknown[]): Promise<T[]>;
 }
 
-/** `test` with a worker-scoped `backend`: one pool of 1 per worker, closed when the worker ends. */
-export const test = base.extend<object, { backend: Backend }>({
+/** One Content Security Policy violation, as a document reported it. */
+interface Violation {
+  readonly document: string;
+  readonly directive: string;
+  readonly blocked: string;
+  readonly sample: string;
+}
+
+/** The violations of the running test, while it runs; a worker runs one test at a time. */
+let violations: string[] | undefined;
+
+const CSP_BINDING = '__toheCspViolation';
+
+/**
+ * Records every Content Security Policy violation of the context's documents, frames included, into the running
+ * test's list, which fails the test unless it is empty (packet K9b, E5). The `context` fixture is watched already; a
+ * test watches each other context it makes.
+ */
+export async function watchCsp(context: BrowserContext): Promise<void> {
+  const list = violations;
+  if (!list) throw new Error('e2e: watchCsp runs inside a test only');
+  await context.exposeBinding(CSP_BINDING, (_source, violation: Violation) => {
+    list.push(
+      `${violation.document}: ${violation.directive} blocked ${violation.blocked || '(inline)'} ${violation.sample}`,
+    );
+  });
+  await context.addInitScript((binding) => {
+    document.addEventListener(
+      'securitypolicyviolation',
+      (event) => {
+        const report = (window as unknown as Record<string, (violation: Violation) => void>)[binding];
+        report?.({
+          document: event.documentURI,
+          directive: event.effectiveDirective,
+          blocked: event.blockedURI,
+          sample: event.sample,
+        });
+      },
+      true,
+    );
+  }, CSP_BINDING);
+}
+
+/**
+ * `test` with a worker-scoped `backend` (one pool of 1 per worker, closed when the worker ends) and a test-scoped
+ * check that no document broke its Content Security Policy.
+ */
+export const test = base.extend<{ cspViolations: string[] }, { backend: Backend }>({
+  cspViolations: [
+    // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the fixtures a fixture uses from its first argument.
+    async ({}, use) => {
+      const list: string[] = [];
+      violations = list;
+      try {
+        await use(list);
+      } finally {
+        violations = undefined;
+      }
+      expect(list, 'Content Security Policy violations').toEqual([]);
+    },
+    { auto: true },
+  ],
+  context: async ({ context, cspViolations: _ }, use) => {
+    await watchCsp(context);
+    await use(context);
+  },
   backend: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the fixtures a fixture uses from its first argument.
     async ({}, use) => {
