@@ -15,6 +15,7 @@ import {
 } from '@toheplay/contract';
 import { GameSdkError } from './errors.ts';
 import { browserPort, type Port } from './port.ts';
+import { registerWorker, WORKER_FILE, workerLocation } from './register-worker.ts';
 
 /** How often `hello` is repeated until `init` arrives. `[A]`: not measured yet. */
 export const HELLO_INTERVAL_MS = 250;
@@ -27,6 +28,13 @@ export interface ConnectOptions {
   manifest: GameManifestInput | Record<string, unknown>;
   /** The channel to the hub. Default: `browserPort()`, over `window.parent`. */
   port?: Port;
+  /**
+   * The game's service worker, which keeps its files for offline play (Game Contract §11). The SDK registers it once
+   * the session has started, when the page is online, with the game's folder `/<version>/` as its scope. A path
+   * relative to that folder, whatever folder the entry is in. Default: `sw.js`, which `tohe-game-sw` writes at the
+   * top of the build. `false`: register none.
+   */
+  worker?: string | false;
 }
 
 /** A game's session with the hub, after the handshake. */
@@ -191,6 +199,11 @@ export function connect(options: ConnectOptions): Promise<Session> {
       hubPort.addEventListener('message', onSessionMessage);
       hubPort.start();
       send({ tohe: true, type: 'ready' });
+      // After the handshake, so registering never slows it (O5). A failure is a warning, never an error.
+      const documentUrl = globalThis.location?.href;
+      if (options.worker !== false && documentUrl) {
+        void registerWorker(workerLocation(manifest.entry, documentUrl, options.worker ?? WORKER_FILE));
+      }
       resolve({
         seed: message.seed,
         lastSave: message.save,

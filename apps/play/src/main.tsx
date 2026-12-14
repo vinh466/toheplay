@@ -6,6 +6,7 @@ import { GameList } from './routes/game-list.tsx';
 import { Layout } from './routes/layout.tsx';
 import { NotFound } from './routes/not-found.tsx';
 import { PlayRoute } from './routes/play.tsx';
+import { registerHubWorker } from './sw/register.ts';
 
 const router = createBrowserRouter(
   [
@@ -27,3 +28,4 @@ if (__TOHE_E2E__) void import('./test-hook.ts');
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root');
 createRoot(root).render(<RouterProvider router={router} />);
+registerHubWorker();

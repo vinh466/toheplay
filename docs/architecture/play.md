@@ -10,6 +10,8 @@ sources:
   - docs/decisions/0006-stack-baseline.md
   - docs/decisions/0008-one-origin-per-game.md
   - docs/decisions/0009-private-app-for-friends.md
+  - docs/plans/m0-walking-skeleton/packets/k5c-offline.md
+  - docs/research/2026-12-07-offline-game-files.md
 ---
 
 # The Play hub
@@ -17,9 +19,11 @@ sources:
 `apps/play` (`@toheplay/play`) is the Play zone at `/play` on the players' host: a React SPA that loads each game from
 the game's own origin in a sandboxed iframe, runs the session of the
 [Game Contract](contracts/game-contract.md) over a `MessagePort`, and keeps saves on the device. It is offline first:
-a save is written on the device and answered, and nothing waits for the network. Sync with the server (K5b) and
-offline game files and install (K5c) come later. The decisions behind this page are those of
-[packet K5a](../plans/m0-walking-skeleton/packets/k5a-play-hub.md) (H1–H19), which is their record; this page says
+a save is written on the device and answered, and nothing waits for the network. After one online visit the hub and
+its games open offline, and the hub can be installed as a web app (see [Offline](#offline)). Sync with the server
+(K5b) comes later. The decisions behind this page are those of
+[packet K5a](../plans/m0-walking-skeleton/packets/k5a-play-hub.md) (H1–H19) and
+[packet K5c](../plans/m0-walking-skeleton/packets/k5c-offline.md) (O1–O10), which are their record; this page says
 what is.
 
 ## Stack and build
@@ -37,9 +41,9 @@ what is.
   for every game, and two games never share one. Only the E2E build sets it. A game is never framed from the hub's
   own origin, where `allow-same-origin` would let it remove its own sandbox: `gameOrigin` throws, and the build
   refuses such a map when it knows the players' origin (`TOHE_PLAYERS_ORIGIN`).
-- `pnpm --filter @toheplay/play build` checks that the E2E test hook is not in the build (`scripts/check-dist.ts`)
-  and writes the JavaScript `/play/hello` ships, raw and gzip, to `apps/play/dist/budget.json`
-  (`scripts/measure-js.ts`). It measures only; no limit is set yet.
+- `pnpm --filter @toheplay/play build` checks that the E2E test hook is not in the build and that the service worker
+  lists every built file and nothing else (`scripts/check-dist.ts`), and writes the JavaScript `/play/hello` ships,
+  raw and gzip, to `apps/play/dist/budget.json` (`scripts/measure-js.ts`). It measures only; no limit is set yet.
 
 ## Routes
 
@@ -129,6 +133,60 @@ runs unlocked, and rule 2 still guards the record.
 The hub sends `pause` when the page becomes hidden and `resume` when it is visible again; never before `ready`, and
 never two `pause`s in a row.
 
+## Offline
+
+Two service workers, written by hand with no library (K5c, O1), make a game opened once play offline: the hub's,
+which opens the hub, and the game's own, on the game's origin, which serves the game's files
+([Game Contract §11](contracts/game-contract.md#11-a-game-must-and-must-not-protocol-1)). The hub's worker never sees a
+game's requests: the game is on another origin.
+
+**The hub's worker** (`src/sw/hub-worker.ts`, O2, O3):
+
+- The build writes it as `/play/sw.js`, scope `/play/` (`scripts/web-app.ts`, `scripts/hub-sw.ts`), with the list of
+  every built file but source maps and dotfiles, and a cache named `tohe-play:<hash of the build>`. `check-dist`
+  fails a build whose worker misses a built file, lists one the build does not hold, or names its cache by another
+  hash.
+- The page registers it after `load`, in a build only (`src/sw/register.ts`); `vite` in dev has none. A failure is a
+  console warning: the hub works online.
+- On install it stores every listed file, revalidated with the server (`cache: 'no-cache'`). From that cache it
+  answers a `GET` of a listed file with that file, and any other navigation inside `/play/` with `index.html`; from
+  the network only when an entry is gone. It never answers `/`, `/api/**`, `/ws`, `/play` without a slash (outside
+  its scope), another host, or a method other than `GET`. On activate it deletes the hub's older caches.
+- **Updates** `[A]`: it never calls `skipWaiting`. A new build's worker installs and waits until no page of the old
+  one is open, so a running game never gets new code in the middle of a session; the hub takes it on the next start.
+- The hub knows one version of each game, from its build. A game whose new version the hub frames has to be opened
+  online once more; until then the hub says it needs the network to open the first time.
+
+**An old hub keeps running.** The hub's pages come from the cache first, and a new worker waits. So a device runs
+the build it first stored until every `/play/` page and the installed app are closed, then starts the new one on the
+next open; a phone that keeps the app in the background can stay on the old build for days `[A]`. Meanwhile:
+
+- it frames the game versions its build knows. If the games host has dropped one of them, that game opens only from
+  the device's game cache, and not at all on a device that never stored it;
+- it calls the API with the requests of its own build. Once K5b syncs, an API that changed underneath can refuse
+  them.
+
+Whatever happens, local saves stay safe as [save sync §7](contracts/save-sync.md#7-client-rules-the-play-app-k5)
+requires: a refused or failed push keeps the save on the device (rules 11 to 13), and nothing here deletes a record.
+
+**What the players' host must send** (K9): `/play/sw.js`, `/play/index.html` and every route the SPA answers with
+it, `/play/manifest.webmanifest` and `/play/icons/*` with `Cache-Control: no-cache`, so the browser revalidates them
+and finds a new build (as O8 does for a game's worker); `/play/assets/*`, whose names carry a content hash, may be
+cached for a year, `immutable`. `/play/manifest.webmanifest` is served as `application/manifest+json`.
+
+**Install** (O9): the build writes `manifest.webmanifest` (name "Tò He", `start_url` and `scope` `/play/`, `display`
+`standalone`) and placeholder icons `[A]`, 192 and 512 px in the manifest and a 180 px `apple-touch-icon`, drawn by
+`scripts/png.ts` with no dependency. `index.html` links them, with a `theme-color`. The start URL is `/play/`, not
+`/play`: a start URL outside the scope makes browsers drop the scope.
+
+**Not yet:**
+
+- the measurement on a real iPhone, which needs a deployed host with a real certificate (K9; K5c, O10);
+- a clean-up of older versions' game caches (O6);
+- **open, for K5b and K9:** how an old hub meets a newer API. Either the API stays compatible with the hub one build
+  back (N−1), or it answers an old hub "too old" and the hub asks the player to reload, after its saves are stored.
+  Which one, and how long N−1 lasts, is not decided.
+
 ## Data on the device
 
 One Dexie database, `tohe-play`, version 1 (`src/store/dexie.ts`), with the field names of
@@ -156,7 +214,11 @@ The store sits behind an interface (`src/store/types.ts`), with an in-memory ver
 - **Unit, on Node** (`pnpm --filter @toheplay/play test`): the session with a fake frame and Node's real
   `MessageChannel`, the save queue, rule 2 and the set-aside cap, the watcher and the restart (one count per session
   end, none while hidden, the cap), the lock, the frame's checks and the build's game list.
+- **Unit, on Node**, for offline and install: the hub's worker with a fake scope, caches and network (what it answers
+  and what it leaves to the network), `check-dist` on a build whose worker misses a file, the manifest and the icons.
 - **End to end** (`pnpm e2e`, `apps/play/e2e/`): the whole hub with `games/hello` and fixture games in Chromium and
   WebKit, served over HTTPS on `127.0.0.1` with a self-signed certificate, a port per game. The E2E build alone
-  exposes `window.__toheTest`, which reads and writes through the app's own Dexie. How to run it:
-  [development guide, Play](../guides/development.md#play).
+  exposes `window.__toheTest`, which reads and writes through the app's own Dexie. `e2e/offline.spec.ts` visits
+  `/play/hello` online, waits for both workers, then goes offline and opens it in a new page: the hub and `hello` are
+  served by their workers and a tap is stored in IndexedDB; a second test does the same after closing the browser and
+  opening it again on the same profile. How to run it: [development guide, Play](../guides/development.md#play).

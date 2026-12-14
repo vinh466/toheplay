@@ -20,6 +20,17 @@ describe('the production headers of game files', () => {
     });
   });
 
+  it('are the same for the worker, sw.js, but no-cache, so the browser checks it for updates (K5c, O8)', () => {
+    const worker = gameFileHeaders(players, 'sw.js');
+    expect(worker['Cache-Control']).toBe('no-cache');
+    expect({ ...worker, 'Cache-Control': undefined }).toEqual({
+      ...gameFileHeaders(players),
+      'Cache-Control': undefined,
+    });
+    expect(gameFileHeaders(players, 'assets/sw.js')['Cache-Control']).toBe('public, max-age=31536000, immutable');
+    expect(gameFileHeaders(players, 'index.html')['Cache-Control']).toBe('public, max-age=31536000, immutable');
+  });
+
   it('never allow eval or inline scripts', () => {
     const scriptSrc = gameContentSecurityPolicy(players)
       .split('; ')
@@ -54,6 +65,7 @@ describe('the content types', () => {
     ['a.MJS', 'text/javascript; charset=utf-8'],
     ['assets/index.css', 'text/css; charset=utf-8'],
     ['game.json', 'application/json'],
+    ['manifest.webmanifest', 'application/manifest+json'],
     ['engine.wasm', 'application/wasm'],
     ['img/a.png', 'image/png'],
     ['img/a.svg', 'image/svg+xml'],

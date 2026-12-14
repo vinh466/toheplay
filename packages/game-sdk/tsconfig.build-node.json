@@ -1,0 +1,12 @@
+{
+  "//": "The build step tohe-game-sw (src/build-worker.ts) runs on Node: it alone gets Node's types. The browser entry is tsconfig.build.json.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "lib": ["ES2024", "DOM"],
+    "rewriteRelativeImportExtensions": true,
+    "types": ["node"]
+  },
+  "include": ["src/build-worker.ts"]
+}

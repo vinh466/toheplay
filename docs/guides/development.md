@@ -355,23 +355,35 @@ pnpm conformance   # build, the kit's self-test, then every games/*/dist
 `pnpm conformance` runs three things:
 
 1. `turbo run build`.
-2. The self-test, `node packages/game-kit/conformance/self-test.ts`: the game checks on copies of `games/hello/dist`,
-   eleven of them broken on purpose (an inline script, requests outside the folder, a cookie, `localStorage`,
-   IndexedDB, a cache entry that is not a built file, each of those four written and then cleaned up before the run
-   ends, and a `hello` that does not match the manifest). It fails unless each copy fails exactly its matching checks.
+2. The self-test, `node packages/game-kit/conformance/self-test.ts`: the game checks on copies of
+   `games/hello/dist`, one intact and the others broken on purpose: an inline script; requests outside the folder; a
+   cookie, `localStorage`, IndexedDB and a cache entry that is not a built file, each also written and then cleaned up
+   before the run ends; a call to the origin private file system; a build without its service worker; a worker that
+   passes every request to the network; and a `hello` that does not match the manifest. It fails unless each copy
+   fails exactly its matching checks (the list is `fixtures` in the script).
 3. The suite, `node packages/game-kit/src/cli.ts --tap <id>=<selector> games/*/dist`: the game checks for every game,
    and the browser checks once.
 
 The game checks, each a test per game and browser: the handshake within 10 s; the first `hello` matches the
 manifest; every game message passes `exactGameMessageSchema`; a save round-trips and every save is answered on the
 port; `pause` and `resume` reach the game, and a paused game does not save; no request leaves `/<version>/` on the
-game's origin; no cookie; no storage outside `save()`; no CSP violation and no uncaught error. The cookie and storage
-checks record every write call in the game's frame and list its cookies and storage after the run, so they see only
-what a game does during the run (contract §11). Any call to the origin private file system
-(`navigator.storage.getDirectory()`) fails the storage check (Q-025). The browser checks: the pinned Mulberry32
-vectors of `packages/rules`, and probes, under the game's own origin, of CORS, the `#hub=` fragment, self-navigation and a
-transferred `MessagePort`, the hub's document out of reach, a same-origin `fetch` and a worker from the game's folder.
-A probe prints its findings as `[fact]` lines.
+game's origin; no cookie; no storage outside `save()`; plays offline after one online load; no CSP violation and no
+uncaught error.
+
+- The cookie and storage checks record every write call in the game's frame and list its cookies and storage after
+  the run, so they see only what a game does during the run (contract §11). Any call to the origin private file
+  system (`navigator.storage.getDirectory()`) fails the storage check (Q-025). A Cache Storage entry passes only when
+  it is one of the game's built files, byte for byte, as the SDK's worker stores them.
+- The offline check (packet [K5c](../plans/m0-walking-skeleton/packets/k5c-offline.md), O7) plays the game online,
+  waits up to 10 s for its service worker to be activated, goes offline (`context.setOffline(true)`) and opens the
+  fake hub in a new page. The game's document must be controlled by its worker, every file of its folder must be
+  answered by the worker (Playwright's `response.fromServiceWorker()`, so the HTTP cache does not count), and the
+  game must finish the handshake and, with `--tap`, save. The fake hub opens offline through a worker of its own,
+  `packages/game-kit/hub/sw.js`, registered for this check only.
+
+The browser checks: the pinned Mulberry32 vectors of `packages/rules`, and probes, under the game's own origin, of
+CORS, the `#hub=` fragment, self-navigation and a transferred `MessagePort`, the hub's document out of reach, a
+same-origin `fetch` and a worker from the game's folder. A probe prints its findings as `[fact]` lines.
 
 - **`--tap <id>=<selector>`** names the element the kit taps to make a game save; the root script passes one per game.
   A game that declares `save` fails the save check when no save happens.
@@ -382,7 +394,11 @@ A probe prints its findings as `[fact]` lines.
   ```
 
 - **The production headers** of game files come from one source, `packages/game-kit/src/headers.ts`, which the games
-  host reuses. Never set them anywhere else.
+  host reuses. Never set them anywhere else. The game's worker, `sw.js` at the top of its folder, gets the same
+  headers but `Cache-Control: no-cache`.
+- **A game's service worker** is written by `tohe-game-sw <dist>` (a command of `@toheplay/game-sdk`), which a game's
+  `build` script runs after `vite build`; see the [Game Contract](../architecture/contracts/game-contract.md) §11.
+  After pulling the change that added it, run `pnpm install` once, so pnpm links the command into each game.
 - **Browsers on Linux** need system libraries. If Playwright reports missing ones, install them with your package
   manager (`playwright install-deps` needs root). CI installs them with `--with-deps`. WebKit on Linux is not Safari on
   iPhone: a pass there is evidence, not proof (packet K10, C1).
@@ -410,6 +426,11 @@ API is needed: saves stay on the device until K5b. `dev` and `build` read the ro
 in the shell wins. `dev` does not rebuild games; run `pnpm build` again after changing one. There is no Fast Refresh:
 reload the page after a change.
 
+A rebuilt game keeps its version, so the browser keeps playing the old build: the game's service worker answers from
+its cache, and its new worker waits until no page of the old one is open. To see the new build, close every tab of
+the hub and open it again, or tick "Update on reload" in the developer tools (Application, Service workers) for the
+game's origin, or bump the game's `version` ([Game Contract](../architecture/contracts/game-contract.md) §11).
+
 | Variable | Default | What |
 | --- | --- | --- |
 | `TOHE_PLAY_PORT` | `7300` | Port of the Vite dev server; Caddy proxies `/play` and `/play/*` to it |
@@ -420,9 +441,11 @@ reload the page after a change.
 ### Build
 
 `pnpm --filter @toheplay/play build` runs `vite build` to `apps/play/dist/`, checks that the E2E test hook is not in
-the build (`scripts/check-dist.ts`), and writes the JavaScript `/play/hello` ships, raw and gzip, to
-`apps/play/dist/budget.json` (`scripts/measure-js.ts`). It measures only; no limit is set yet. A game manifest that
-does not parse fails the build.
+the build and that the service worker `sw.js` lists every built file and nothing else (`scripts/check-dist.ts`), and
+writes the JavaScript `/play/hello` ships, raw and gzip, to `apps/play/dist/budget.json` (`scripts/measure-js.ts`).
+It measures only; no limit is set yet. A game manifest that does not parse fails the build. The build also writes the
+web app manifest and its icons; `vite` in dev writes neither, and registers no service worker
+([Play hub, Offline](../architecture/play.md#offline)).
 
 ### End-to-end tests
 
@@ -439,6 +462,12 @@ pnpm --filter @toheplay/play e2e --project chromium                     # one br
   hand so they can misbehave on purpose.
 - Only the E2E build exposes `window.__toheTest`, which reads and writes the device's data through the app's own
   Dexie.
+- The offline tests (`e2e/offline.spec.ts`) go offline with `context.setOffline(true)`, and once by closing a
+  persistent browser profile and opening it again offline. Each test has its own context or profile folder, so no
+  service worker or cache passes between tests.
+- Chromium runs with `--ignore-certificate-errors` (`CHROMIUM_ARGS` in `e2e/harness.ts`): with Playwright's
+  `ignoreHTTPSErrors` alone, pages load but Chromium refuses to register a service worker whose script came with a
+  certificate error.
 - No Docker, no stack and no API. WebKit needs its system libraries, as for conformance; CI's `e2e` job runs both
   browsers.
 

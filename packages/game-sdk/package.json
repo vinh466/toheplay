@@ -8,13 +8,25 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./build": {
+      "types": "./dist/build-worker.d.ts",
+      "default": "./dist/build-worker.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
     }
   },
+  "bin": {
+    "tohe-game-sw": "./bin/tohe-game-sw.js"
+  },
   "files": [
+    "bin",
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.build-node.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

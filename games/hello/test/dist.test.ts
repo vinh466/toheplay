@@ -1,10 +1,12 @@
-// Builds hello with its own vite.config.ts into a temporary folder (so it never races `turbo run build` over dist/)
-// and checks the folder is self-contained: index.html and game.json are there, and nothing points outside it.
+// Builds hello with its own vite.config.ts into a temporary folder (so it never races `turbo run build` over dist/),
+// adds the SDK's service worker as the build script does (`tohe-game-sw`, packet K5c), and checks the folder is
+// self-contained: index.html, game.json and sw.js are there, and nothing points outside it.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { manifestSchema } from '@toheplay/contract';
+import { readGameWorkerConfig, writeGameWorker } from '@toheplay/game-sdk/build';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -21,6 +23,7 @@ function listFiles(dir: string): string[] {
 beforeAll(async () => {
   outDir = mkdtempSync(join(tmpdir(), 'toheplay-hello-dist-'));
   await build({ configFile, logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+  writeGameWorker(outDir);
   files = listFiles(outDir);
 }, 60_000);
 
@@ -34,6 +37,12 @@ describe('the built hello', () => {
     expect(files).toContain('game.json');
     const manifest = manifestSchema.parse(JSON.parse(readFileSync(join(outDir, 'game.json'), 'utf8')));
     expect(files).toContain(manifest.entry);
+  });
+
+  it("holds the SDK's service worker, which lists every other file of the build", () => {
+    const config = readGameWorkerConfig(readFileSync(join(outDir, 'sw.js'), 'utf8'));
+    expect(config?.files).toEqual(files.filter((file) => file !== 'sw.js').sort());
+    expect(config?.cache).toMatch(/^tohe-game:0\.1\.0:[0-9a-f]{16}$/);
   });
 
   it('holds no absolute http: or https: URL in any file', () => {

@@ -43,8 +43,15 @@ export function gameContentSecurityPolicy(playersOrigin: string): string {
   ].join('; ');
 }
 
-/** Every header a game's file is served with, except `Content-Type`. Builds are immutable, so they cache forever. */
-export function gameFileHeaders(playersOrigin: string): Record<string, string> {
+/** The game's service worker, at the top of its folder: `tohe-game-sw` writes it (packet K5c, O4 and O8). */
+export const GAME_WORKER_FILE = 'sw.js';
+
+/**
+ * Every header a game's file is served with, except `Content-Type`. `file` is the file's path inside the game's
+ * folder. Builds are immutable, so their files cache forever; the worker alone is `no-cache`, so the browser checks
+ * it for an update each time (packet K5c, O8).
+ */
+export function gameFileHeaders(playersOrigin: string, file = ''): Record<string, string> {
   return {
     'Content-Security-Policy': gameContentSecurityPolicy(playersOrigin),
     // A game's own files are same-origin to it and need no CORS header; the files are public and served without
@@ -54,6 +61,6 @@ export function gameFileHeaders(playersOrigin: string): Record<string, string> {
     // The app is closed: nothing is indexed (ADR-0009, decision 1).
     'X-Robots-Tag': 'noindex',
     'Referrer-Policy': 'no-referrer',
-    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Cache-Control': file === GAME_WORKER_FILE ? 'no-cache' : 'public, max-age=31536000, immutable',
   };
 }
