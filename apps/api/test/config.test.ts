@@ -1,12 +1,25 @@
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadApiConfig, loadMigrateConfig, parseKnownGames } from '../src/platform/config.ts';
+import {
+  ConfigError,
+  isLocalOrigin,
+  LOCAL_ONLY_CODE_KEY,
+  loadApiConfig,
+  loadMigrateConfig,
+  loadOwnerCliConfig,
+  parseCodeKey,
+  parseKnownGames,
+} from '../src/platform/config.ts';
 
 const DATABASE_URL = 'postgres://user:secret-password@127.0.0.1:55432/toheplay';
-// Everything the API requires, with the dev values.
+const CODE_KEY = randomBytes(32);
+const CODE_KEY_TEXT = CODE_KEY.toString('base64url');
+// Everything the API requires, with the dev values and a random code key.
 const API_ENV = {
   DATABASE_URL,
   TOHE_PLAYERS_ORIGIN: 'https://toheplay.localhost:8443',
-  TOHE_TRUSTED_PROXY_HOPS: '1',
+  TOHE_IDENTITY_CODE_KEY: CODE_KEY_TEXT,
   TOHE_KNOWN_GAMES: 'hello',
 };
 
@@ -18,7 +31,7 @@ describe('loadApiConfig', () => {
       port: 7100,
       logLevel: 'info',
       playersOrigin: 'https://toheplay.localhost:8443',
-      trustedProxyHops: 1,
+      identityCodeKey: CODE_KEY,
       knownGames: [{ id: 'hello', saveBytes: 65_536 }],
     });
   });
@@ -31,7 +44,7 @@ describe('loadApiConfig', () => {
         TOHE_API_PORT: '8080',
         LOG_LEVEL: 'debug',
         TOHE_PLAYERS_ORIGIN: 'https://tohe.example',
-        TOHE_TRUSTED_PROXY_HOPS: '2',
+        TOHE_IDENTITY_CODE_KEY: CODE_KEY_TEXT,
         TOHE_KNOWN_GAMES: 'hello,big-game:1048576',
       }),
     ).toEqual({
@@ -40,7 +53,7 @@ describe('loadApiConfig', () => {
       port: 8080,
       logLevel: 'debug',
       playersOrigin: 'https://tohe.example',
-      trustedProxyHops: 2,
+      identityCodeKey: CODE_KEY,
       knownGames: [
         { id: 'hello', saveBytes: 65_536 },
         { id: 'big-game', saveBytes: 1_048_576 },
@@ -54,14 +67,14 @@ describe('loadApiConfig', () => {
     expect(() => loadApiConfig(rest)).toThrow(/DATABASE_URL/);
   });
 
-  it('requires TOHE_PLAYERS_ORIGIN, TOHE_TRUSTED_PROXY_HOPS and at least one game in TOHE_KNOWN_GAMES', () => {
+  it('requires TOHE_PLAYERS_ORIGIN, TOHE_IDENTITY_CODE_KEY and at least one game in TOHE_KNOWN_GAMES', () => {
     expect(() => loadApiConfig({ DATABASE_URL })).toThrow(
       new RegExp(
         '^invalid configuration:\\n {2}TOHE_PLAYERS_ORIGIN: required by the API\\n {2}' +
-          'TOHE_TRUSTED_PROXY_HOPS: required by the API\\n {2}TOHE_KNOWN_GAMES: required by the API, with at least one game$',
+          'TOHE_IDENTITY_CODE_KEY: required by the API\\n {2}TOHE_KNOWN_GAMES: required by the API, with at least one game$',
       ),
     );
-    for (const name of ['TOHE_PLAYERS_ORIGIN', 'TOHE_TRUSTED_PROXY_HOPS', 'TOHE_KNOWN_GAMES'] as const) {
+    for (const name of ['TOHE_PLAYERS_ORIGIN', 'TOHE_IDENTITY_CODE_KEY', 'TOHE_KNOWN_GAMES'] as const) {
       const { [name]: _, ...rest } = API_ENV;
       expect(() => loadApiConfig(rest), name).toThrow(new RegExp(`^invalid configuration:\\n  ${name}: required`));
     }
@@ -70,7 +83,12 @@ describe('loadApiConfig', () => {
         /^invalid configuration:\n {2}TOHE_KNOWN_GAMES: required by the API, with at least one game$/,
       );
     }
-    expect(loadApiConfig({ ...API_ENV, TOHE_TRUSTED_PROXY_HOPS: '0' })).toMatchObject({ trustedProxyHops: 0 });
+  });
+
+  it('no longer reads TOHE_TRUSTED_PROXY_HOPS (ADR-0009 §4: no client address is read)', () => {
+    expect(loadApiConfig({ ...API_ENV, TOHE_TRUSTED_PROXY_HOPS: 'not a number' })).not.toHaveProperty(
+      'trustedProxyHops',
+    );
   });
 
   it.each([
@@ -86,9 +104,11 @@ describe('loadApiConfig', () => {
     ['TOHE_PLAYERS_ORIGIN', 'https://toheplay.localhost:8443/'],
     ['TOHE_PLAYERS_ORIGIN', 'https://toheplay.localhost:8443/play'],
     ['TOHE_PLAYERS_ORIGIN', 'toheplay.localhost'],
-    ['TOHE_TRUSTED_PROXY_HOPS', '-1'],
-    ['TOHE_TRUSTED_PROXY_HOPS', '1.5'],
-    ['TOHE_TRUSTED_PROXY_HOPS', '11'],
+    ['TOHE_IDENTITY_CODE_KEY', ''],
+    ['TOHE_IDENTITY_CODE_KEY', randomBytes(31).toString('base64url')],
+    ['TOHE_IDENTITY_CODE_KEY', randomBytes(33).toString('base64url')],
+    ['TOHE_IDENTITY_CODE_KEY', randomBytes(32).toString('base64')],
+    ['TOHE_IDENTITY_CODE_KEY', `${CODE_KEY_TEXT.slice(0, 42)}_`],
     ['TOHE_KNOWN_GAMES', 'Hello'],
     ['TOHE_KNOWN_GAMES', 'hello,'],
     ['TOHE_KNOWN_GAMES', 'hello,hello:1024'],
@@ -113,6 +133,67 @@ describe('loadApiConfig', () => {
     }
     expect(message).toMatch(/DATABASE_URL/);
     expect(message).not.toMatch(/secret-password/);
+    const badKey = `${CODE_KEY_TEXT.slice(0, 40)}!!!`;
+    expect(() => loadApiConfig({ ...API_ENV, TOHE_IDENTITY_CODE_KEY: badKey })).toThrow(
+      /^(?!.*!!!)invalid configuration:\n {2}TOHE_IDENTITY_CODE_KEY: must be 32 bytes/s,
+    );
+  });
+});
+
+describe('the local-only code key of .env.example', () => {
+  it('is the key .env.example holds', () => {
+    const example = readFileSync(new URL('../../../.env.example', import.meta.url), 'utf8');
+    expect(/^TOHE_IDENTITY_CODE_KEY=(.*)$/m.exec(example)?.[1]).toBe(LOCAL_ONLY_CODE_KEY);
+  });
+
+  it('is refused unless the players origin is localhost or under .localhost, by the API and the owner commands', () => {
+    const local = { ...API_ENV, TOHE_IDENTITY_CODE_KEY: LOCAL_ONLY_CODE_KEY };
+    for (const origin of ['https://toheplay.localhost:8443', 'https://localhost', 'https://a.b.localhost']) {
+      expect(loadApiConfig({ ...local, TOHE_PLAYERS_ORIGIN: origin }).playersOrigin).toBe(origin);
+      expect(loadOwnerCliConfig({ ...local, TOHE_PLAYERS_ORIGIN: origin }).playersOrigin).toBe(origin);
+    }
+    for (const origin of [
+      'https://tohe.example',
+      'https://localhost.example',
+      'https://notlocalhost',
+      'https://127.0.0.1',
+    ]) {
+      const message = /^invalid configuration:\n {2}TOHE_IDENTITY_CODE_KEY: the key of \.env\.example is public/;
+      expect(() => loadApiConfig({ ...local, TOHE_PLAYERS_ORIGIN: origin }), origin).toThrow(message);
+      expect(() => loadOwnerCliConfig({ ...local, TOHE_PLAYERS_ORIGIN: origin }), origin).toThrow(message);
+      expect(() => loadApiConfig({ ...local, TOHE_PLAYERS_ORIGIN: origin })).not.toThrow(LOCAL_ONLY_CODE_KEY);
+    }
+    // Any other key is fine anywhere.
+    expect(loadApiConfig({ ...API_ENV, TOHE_PLAYERS_ORIGIN: 'https://tohe.example' }).identityCodeKey).toEqual(
+      CODE_KEY,
+    );
+    expect(isLocalOrigin('https://toheplay.localhost:8443')).toBe(true);
+  });
+});
+
+describe('parseCodeKey', () => {
+  it('reads exactly 32 bytes in canonical base64url', () => {
+    expect(parseCodeKey(CODE_KEY_TEXT)).toEqual(CODE_KEY);
+    expect(parseCodeKey(`${CODE_KEY_TEXT}=`)).toBeUndefined();
+    expect(parseCodeKey(CODE_KEY.toString('hex'))).toBeUndefined();
+  });
+});
+
+describe('loadOwnerCliConfig', () => {
+  it('reads DATABASE_URL, TOHE_IDENTITY_CODE_KEY and TOHE_PLAYERS_ORIGIN and nothing else', () => {
+    const environment = { ...API_ENV, TOHE_KNOWN_GAMES: 'Not A Game', TOHE_API_PORT: 'http', LOG_LEVEL: 'verbose' };
+    expect(loadOwnerCliConfig(environment)).toEqual({
+      databaseUrl: DATABASE_URL,
+      playersOrigin: 'https://toheplay.localhost:8443',
+      identityCodeKey: CODE_KEY,
+    });
+  });
+
+  it('requires the code key and the players origin', () => {
+    expect(() => loadOwnerCliConfig({ DATABASE_URL })).toThrow(
+      /^invalid configuration:\n {2}TOHE_PLAYERS_ORIGIN: required by the owner commands\n {2}TOHE_IDENTITY_CODE_KEY: required by the owner commands$/,
+    );
+    expect(() => loadOwnerCliConfig({ ...API_ENV, TOHE_IDENTITY_CODE_KEY: 'short' })).toThrow(/TOHE_IDENTITY_CODE_KEY/);
   });
 });
 
@@ -138,7 +219,7 @@ describe('loadMigrateConfig', () => {
       DATABASE_URL,
       TOHE_KNOWN_GAMES: 'Not A Game,hello:0',
       TOHE_PLAYERS_ORIGIN: 'http://wrong',
-      TOHE_TRUSTED_PROXY_HOPS: '-1',
+      TOHE_IDENTITY_CODE_KEY: 'short',
       TOHE_API_PORT: 'http',
       TOHE_API_HOST: '',
     };

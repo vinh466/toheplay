@@ -33,7 +33,7 @@ const { http } = buildApp({
   logger,
   settings: {
     playersOrigin: config.playersOrigin,
-    trustedProxyHops: config.trustedProxyHops,
+    identityCodeKey: config.identityCodeKey,
     knownGames: config.knownGames,
   },
   outbox,

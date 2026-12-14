@@ -188,15 +188,20 @@ Read from the environment at start. `pnpm dev` and `pnpm db:migrate` load the ro
 | `TOHE_API_PORT` | `7100` | Port; Caddy proxies `/api/*` and `/ws*` to it |
 | `LOG_LEVEL` | `info` | pino level: `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 | `TOHE_PLAYERS_ORIGIN` | none, required by the API | The exact `Origin` a state-changing request on the players' host must carry ([identity §5.3](../architecture/identity.md#53-csrf-and-origin-checks)): `https://`, host and port, no path. Keep its port in step with `TOHE_HTTPS_PORT` |
-| `TOHE_TRUSTED_PROXY_HOPS` | none, required by the API | How many proxies in front of the API append to `X-Forwarded-For` (N in [identity §6](../architecture/identity.md#6-rate-limits)); dev has one, Caddy. A wrong N trusts a forged address or keys every client by the proxy's |
+| `TOHE_IDENTITY_CODE_KEY` | none, required by the API and the owner commands | The key of the invite and link codes' MACs ([identity §3](../architecture/identity.md#3-data-model)): 32 random bytes, base64url (43 characters). `.env.example` has a public key for the local stack only: the API and the owner commands refuse it unless the host of `TOHE_PLAYERS_ORIGIN` is `localhost` or ends in `.localhost`. Every other environment gets its own from a Secret. Never logged |
 | `TOHE_KNOWN_GAMES` | none, required by the API | The games the API accepts saves for until the `catalog` module exists ([save sync §5](../architecture/contracts/save-sync.md#5-limits)): a comma-separated list of `id` or `id:saveBytes`, the budget `DEFAULT_SAVE_BYTES` (64 KiB) when left out and at most 1 MiB. Give each game its manifest's budget. Dev: `hello`. The API refuses to start without at least one game |
 
 Without `DATABASE_URL` the API and the migrations refuse to start and name the variable; a bad value is refused the
-same way. The migrations read only `DATABASE_URL` and `LOG_LEVEL`, so a bad value of any other variable never stops
-them. The API also refuses to start without `TOHE_PLAYERS_ORIGIN` and `TOHE_TRUSTED_PROXY_HOPS`, which have no default
-because a wrong value is a security fault, and without at least one game in `TOHE_KNOWN_GAMES`, since otherwise every
-push answers `404`. `.env.example` has the dev values (`https://toheplay.localhost:8443` and `1`, for Caddy, and
-`hello`): copy it to `.env` once. K9's chart must set all three.
+same way, and no error repeats a value. The migrations read only `DATABASE_URL` and `LOG_LEVEL`, so a bad value of any
+other variable never stops them. The API also refuses to start without `TOHE_PLAYERS_ORIGIN` and
+`TOHE_IDENTITY_CODE_KEY`, which have no default because a wrong value is a security fault, and without at least one game
+in `TOHE_KNOWN_GAMES`, since otherwise every push answers `404`. `.env.example` has the dev values
+(`https://toheplay.localhost:8443`, a local key, and `hello`): copy it to `.env` once. K9's chart must set all three,
+the key as a Secret.
+
+The API reads no client address: no limit keys on an IP, and `X-Forwarded-For` is ignored
+([identity §6](../architecture/identity.md#6-rate-limits); [ADR-0009](../decisions/0009-private-app-for-friends.md)
+§4). `TOHE_TRUSTED_PROXY_HOPS` is gone; remove it from an old `.env`.
 
 ### Run it
 
@@ -219,6 +224,48 @@ curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/api/health/rea
 - **`pnpm dev` does not reload.** It runs `src/main.ts` with Node's type stripping and no file watcher, because the
   development host runs out of inotify watches. Stop it (`Ctrl+C`) and start it again after a change.
 - Logs are JSON lines on stdout (pino).
+
+### Owner commands
+
+Until a console exists, the owner lets people in and helps them back with commands
+([identity §4.6](../architecture/identity.md#46-owner-commands-k8b)). They read `DATABASE_URL`,
+`TOHE_IDENTITY_CODE_KEY` and `TOHE_PLAYERS_ORIGIN` (from the root `.env`, like `pnpm db:migrate`) and use one
+connection.
+
+| Command | What it does |
+| --- | --- |
+| `invite create [--label <text>]` | Makes an invite code (7 days); prints its id, its link and its expiry. The code is shown only here, once |
+| `invite list` | The invites not yet consumed, revoked or expired |
+| `invite revoke <id>` | Revokes a live invite |
+| `recover <username>` | A link code of 7 days for that profile, with the profile's creation date: check it is the person you mean |
+| `signout <username>` | Removes every device holding the profile and its live link codes; the person comes back with `recover` |
+| `limits reset` | Empties the redemption buckets, to let invited players in while someone floods wrong codes |
+
+A command that makes a code (`invite create`, `recover`) prints it only when stdout is a terminal; piped or run as a
+Job, it refuses and makes no code. In prod it runs by `kubectl exec -it` into the API pod, never as a Job, so a code
+reaches no log pipeline (K9 ships it in the API image).
+
+A dev invite, with the stack up and the migrations run:
+
+```sh
+pnpm --filter @toheplay/api identity invite create --label dev
+```
+
+It prints a link, `https://toheplay.localhost:8443/play/join#invite=<code>`. The code sits in the fragment, which no
+server sees; the hub's entry flow comes with K5b. Until then, redeem it by hand:
+
+```sh
+curl --cacert .dev/caddy-root.crt -c .dev/jar.txt -H 'Origin: https://toheplay.localhost:8443' \
+  -H 'Content-Type: application/json' https://toheplay.localhost:8443/api/identity/invites/redeem \
+  -d '{"code":"<code>","username":"mai","profileId":"<a UUIDv4>","nonce":"<43 base64url characters>"}'
+```
+
+### Identity routes
+
+Under `/api/identity` ([identity §4](../architecture/identity.md#4-flows); shapes in `apps/api/openapi.json`):
+`POST /invites/redeem`, `POST /usernames/check`, `GET /me`, `POST /me/delete`, `POST /link-codes` and
+`POST /link-codes/redeem`. A device holds one profile; the resolver other modules call answers `404 not_found` for any
+other.
 
 ### Health
 

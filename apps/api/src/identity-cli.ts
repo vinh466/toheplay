@@ -1,0 +1,158 @@
+// The owner's commands (identity spec §4.6; packet K8b, B4): `pnpm --filter @toheplay/api identity <command>` in dev,
+// `kubectl exec -it` into the API pod in prod, never as a Job: a Job's output reaches the cluster's log pipeline, and a
+// code must not. The logic is the identity module's (createOwnerCommands); this file parses arguments and prints.
+//
+//   invite create [--label <text>]    make an invite code; prints its id, link and expiry, once
+//   invite list                       the invites not yet consumed, revoked or expired
+//   invite revoke <id>                revoke a live invite
+//   recover <username>                an owner link code of 7 days for that profile
+//   signout <username>                delete every device holding the profile and its live link codes
+//   limits reset                      empty the redemption buckets (redeem:%)
+//
+// A command that makes a code prints it only when stdout is a terminal; otherwise it exits 1 before it connects, and
+// makes no code. Reads DATABASE_URL, TOHE_IDENTITY_CODE_KEY and TOHE_PLAYERS_ORIGIN only. Exits 0 or 1.
+import { createOwnerCommands, OwnerCommandError, type OwnerCommands } from './modules/identity/index.ts';
+import { ConfigError, loadOwnerCliConfig, type OwnerCliConfig } from './platform/config.ts';
+import { createDb, type DbPoolSettings } from './platform/db.ts';
+import { createLogger } from './platform/logger.ts';
+
+// One connection `[A]`: the commands run one statement or transaction at a time.
+const OWNER_CLI_DB_POOL: DbPoolSettings = { max: 1, idleTimeoutMillis: 10_000, statementTimeoutMillis: 10_000 };
+
+const USAGE = `usage: identity <command>
+  invite create [--label <text>]
+  invite list
+  invite revoke <id>
+  recover <username>
+  signout <username>
+  limits reset`;
+
+type Command =
+  | { readonly name: 'invite create'; readonly label: string | undefined }
+  | { readonly name: 'invite list' }
+  | { readonly name: 'invite revoke'; readonly id: string }
+  | { readonly name: 'recover'; readonly username: string }
+  | { readonly name: 'signout'; readonly username: string }
+  | { readonly name: 'limits reset' };
+
+// The commands that print a code.
+const MAKES_A_CODE: ReadonlySet<Command['name']> = new Set(['invite create', 'recover']);
+
+function parse(args: readonly string[]): Command | undefined {
+  const [first, second, ...rest] = args;
+  if (first === 'invite' && second === 'create') {
+    if (rest.length === 0) return { name: 'invite create', label: undefined };
+    if (rest.length === 2 && rest[0] === '--label') return { name: 'invite create', label: rest[1] };
+    return undefined;
+  }
+  if (first === 'invite' && second === 'list' && rest.length === 0) return { name: 'invite list' };
+  if (first === 'invite' && second === 'revoke' && rest.length === 1 && rest[0] !== undefined) {
+    return { name: 'invite revoke', id: rest[0] };
+  }
+  if ((first === 'recover' || first === 'signout') && second !== undefined && rest.length === 0) {
+    return { name: first, username: second };
+  }
+  if (first === 'limits' && second === 'reset' && rest.length === 0) return { name: 'limits reset' };
+  return undefined;
+}
+
+function link(config: OwnerCliConfig, kind: 'invite' | 'link', code: string): string {
+  return `${config.playersOrigin}/play/join#${kind}=${code}`;
+}
+
+async function run(command: Command, commands: OwnerCommands, config: OwnerCliConfig): Promise<number> {
+  const print = (line: string) => process.stdout.write(`${line}\n`);
+  switch (command.name) {
+    case 'invite create': {
+      const invite = await commands.createInvite({ label: command.label });
+      print(`invite ${invite.id}`);
+      print(`link    ${link(config, 'invite', invite.code)}`);
+      print(`code    ${invite.code}`);
+      print(`expires ${invite.expiresAt.toISOString()}`);
+      return 0;
+    }
+    case 'invite list': {
+      const invites = await commands.listInvites();
+      if (invites.length === 0) print('no live invites');
+      for (const invite of invites) {
+        const label = invite.label === null ? '' : `  ${JSON.stringify(invite.label)}`;
+        print(
+          `${invite.id}  created ${invite.createdAt.toISOString()}  expires ${invite.expiresAt.toISOString()}${label}`,
+        );
+      }
+      return 0;
+    }
+    case 'invite revoke': {
+      const revoked = await commands.revokeInvite(command.id);
+      print(revoked ? `revoked ${command.id}` : `no live invite ${command.id}`);
+      return revoked ? 0 : 1;
+    }
+    case 'recover': {
+      const recovery = await commands.recover(command.username);
+      if (recovery === undefined) {
+        print('no profile has that username');
+        return 1;
+      }
+      print(`profile ${recovery.profileId}, created ${recovery.profileCreatedAt.toISOString()}: check it is them`);
+      print(`link    ${link(config, 'link', recovery.code)}`);
+      print(`code    ${recovery.code}`);
+      print(`expires ${recovery.expiresAt.toISOString()}`);
+      return 0;
+    }
+    case 'signout': {
+      const signedOut = await commands.signout(command.username);
+      if (signedOut === undefined) {
+        print('no profile has that username');
+        return 1;
+      }
+      print(
+        `profile ${signedOut.profileId}: ${signedOut.devices} devices and ${signedOut.linkCodes} link codes removed`,
+      );
+      return 0;
+    }
+    case 'limits reset': {
+      const deleted = await commands.resetLimits();
+      print(`redemption limits reset (${deleted} rows)`);
+      return 0;
+    }
+  }
+}
+
+async function main(args: readonly string[]): Promise<number> {
+  const command = parse(args);
+  if (command === undefined) {
+    console.error(USAGE);
+    return 1;
+  }
+  if (MAKES_A_CODE.has(command.name) && process.stdout.isTTY !== true) {
+    console.error(
+      `identity: "${command.name}" prints a code, so it runs only with a terminal on stdout ` +
+        '(kubectl exec -it, never a Job or a pipe). No code was made.',
+    );
+    return 1;
+  }
+  let config: OwnerCliConfig;
+  try {
+    config = loadOwnerCliConfig();
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    console.error(`identity: ${error.message}`);
+    return 1;
+  }
+  const logger = createLogger('info');
+  const db = createDb(config.databaseUrl, logger, OWNER_CLI_DB_POOL);
+  try {
+    return await run(command, createOwnerCommands({ db, logger, codeKey: config.identityCodeKey }), config);
+  } catch (error) {
+    if (error instanceof OwnerCommandError) {
+      console.error(`identity: ${error.message}`);
+      return 1;
+    }
+    logger.error({ err: error, command: command.name }, 'identity: command failed');
+    return 1;
+  } finally {
+    await db.destroy();
+  }
+}
+
+process.exitCode = await main(process.argv.slice(2));

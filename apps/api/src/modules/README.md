@@ -2,8 +2,8 @@
 
 Each folder here is one module, a bounded context of [ADR-0002](../../../../docs/decisions/0002-architecture-backbone.md)
 (rule 1). The list of modules and what each owns is in the
-[architecture overview](../../../../docs/architecture/overview.md#api-modules). Built so far: `identity` (device
-profiles, K8) and `saves` (save sync, K11).
+[architecture overview](../../../../docs/architecture/overview.md#api-modules). Built so far: `identity` (devices,
+K8; invites, usernames and link codes, K8b) and `saves` (save sync, K11).
 
 ## Layout
 

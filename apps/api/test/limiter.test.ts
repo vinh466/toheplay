@@ -1,21 +1,19 @@
-// Identity's limiters (src/modules/identity/limiter.ts): a store built on a caller's transaction arms no clean-up timer.
+// Identity's limiters (src/modules/identity/limiter.ts): one clean-up timer for the shared table, and reward.
 import { RateLimiterPostgres } from 'rate-limiter-flexible';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createIdentityLimiters, type LimiterExecutor } from '../src/modules/identity/limiter.ts';
+import { createIdentityLimiters } from '../src/modules/identity/limiter.ts';
 import type { Database } from '../src/platform/db.ts';
 
-// Answers the library's upsert with a row of one point, as Postgres would.
-function fakeExecutor(): LimiterExecutor & { readonly calls: number } {
-  let calls = 0;
+// Answers the library's upsert with a row of `points`, as Postgres would; records each statement's values.
+function fakeDb(points: number): Database & { readonly values: unknown[][] } {
+  const values: unknown[][] = [];
   return {
-    get calls() {
-      return calls;
-    },
-    executeQuery: (async () => {
-      calls += 1;
-      return { rows: [{ points: 1, expire: Date.now() + 60_000 }], numAffectedRows: 1n };
-    }) as unknown as LimiterExecutor['executeQuery'],
-  };
+    values,
+    executeQuery: (async (query: { parameters: unknown[] }) => {
+      values.push([...query.parameters]);
+      return { rows: [{ points, expire: Date.now() + 60_000 }], numAffectedRows: 1n };
+    }) as unknown as Database['executeQuery'],
+  } as unknown as Database & { readonly values: unknown[][] };
 }
 
 afterEach(() => {
@@ -23,19 +21,53 @@ afterEach(() => {
 });
 
 describe('identity limiters', () => {
-  it('arm the expired-row clean-up once per limiter, never for a store on a transaction', async () => {
+  it('arm the expired-row clean-up once for the whole table', () => {
     const armed = vi
       .spyOn(RateLimiterPostgres.prototype as unknown as { _clearExpiredHourAgo(): void }, '_clearExpiredHourAgo')
       .mockImplementation(() => undefined);
-    const limiters = createIdentityLimiters(fakeExecutor() as unknown as Database);
-    // One timer per shared limiter: device creation, profile churn, save pushes.
-    expect(armed).toHaveBeenCalledTimes(3);
+    createIdentityLimiters(fakeDb(1));
+    expect(armed).toHaveBeenCalledTimes(1);
+  });
 
-    const tx = fakeExecutor();
-    for (let i = 0; i < 5; i += 1) {
-      expect(await limiters.profileChurn.consume('device', tx)).toEqual({ kind: 'allowed' });
-    }
-    expect(tx.calls).toBe(5);
-    expect(armed).toHaveBeenCalledTimes(3);
+  it('key the buckets as identity spec §6 names them, and reward one point back', async () => {
+    vi.spyOn(
+      RateLimiterPostgres.prototype as unknown as { _clearExpiredHourAgo(): void },
+      '_clearExpiredHourAgo',
+    ).mockImplementation(() => undefined);
+    const db = fakeDb(1);
+    const limiters = createIdentityLimiters(db);
+    expect(await limiters.redeemGlobal.consume('global')).toEqual({ kind: 'allowed' });
+    expect(await limiters.redeemDevice.consume('d1')).toEqual({ kind: 'allowed' });
+    expect(await limiters.usernameCheck.consume('i1')).toEqual({ kind: 'allowed' });
+    expect(await limiters.linkIssue.consume('p1')).toEqual({ kind: 'allowed' });
+    expect(await limiters.savePush.consume('p1')).toEqual({ kind: 'allowed' });
+    expect(await limiters.redeemGlobal.reward('global')).toBeUndefined();
+    expect(db.values.map((v) => [v[0], v[1]])).toEqual([
+      ['redeem:global', 1],
+      ['redeem:dev:d1', 1],
+      ['username_check:i1', 1],
+      ['link_issue:p1', 1],
+      ['save_push:p1', 1],
+      ['redeem:global', -1],
+    ]);
+  });
+
+  it('answer limited past the points, and unavailable when the store fails', async () => {
+    vi.spyOn(
+      RateLimiterPostgres.prototype as unknown as { _clearExpiredHourAgo(): void },
+      '_clearExpiredHourAgo',
+    ).mockImplementation(() => undefined);
+    expect(await createIdentityLimiters(fakeDb(31)).redeemGlobal.consume('global')).toMatchObject({
+      kind: 'limited',
+      retryAfterSeconds: expect.any(Number),
+    });
+    const failing = {
+      executeQuery: async () => {
+        throw new Error('down');
+      },
+    } as unknown as Database;
+    const limiters = createIdentityLimiters(failing);
+    expect(await limiters.redeemGlobal.consume('global')).toMatchObject({ kind: 'unavailable' });
+    expect(await limiters.redeemGlobal.reward('global')).toBeInstanceOf(Error);
   });
 });
