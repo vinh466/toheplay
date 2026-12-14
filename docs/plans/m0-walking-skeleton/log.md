@@ -564,6 +564,8 @@ The owner, in chat, on the master's four questions:
   repository as GitHub does. Left: a check that `knownGames` lists every built game, for when a second game arrives.
 - PR #30's CI showed two racy sync E2E tests, one per run, both in the tests' own steps: (2) checked the server for no
   row after letting the API answer again, when the reloaded page may already retry; (3) deleted the device's record
-  while a hub page could still write it. (2) now checks before the API answers; (3) deletes on a static file of the
-  hub's origin and repeats the delete until it holds. Locally: `sync.spec.ts` 40 of 40, Chromium and WebKit, four
-  times over.
+  while a hub page could still write it. (2) now checks before the API answers; (3) repeats the delete until it holds
+  (a first try on a static file failed the cluster check: Chromium's image viewer uses an inline style, which the
+  players' host's CSP reports). Under a loaded machine a third showed: (5) asserted that C's unpushed save never
+  reached the server, but leaving the game's page flushes it with a keepalive request (rule 5), which page.route
+  cannot stop once the page unloads; it now asserts what matters, that C's save never becomes A's.

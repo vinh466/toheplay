@@ -70,9 +70,10 @@ test("(3) a device that lost its record gets the server's save from the pull bef
   await tapButton(page).click();
   await expectRow(backend, profile.id, 1);
   await expect.poll(() => deviceRecord(page, profile.id, 'hello')).toMatchObject({ unpushed: 0 });
-  // The record goes, the profile stays. On a static file of the hub's origin, so no hub page runs sync while it is
-  // deleted; a write the game's page left in flight may land late, so the delete is repeated until it holds.
-  await page.goto(url('icons/icon-192.png'));
+  // Off the game's route, the record goes; the profile stays. A write the game's page or the hub left in flight may
+  // land after the delete, so the delete is repeated until it holds. (Not on a static file: a browser's own viewer of
+  // an image or a text file uses inline styles, which the players' host's policy reports.)
+  await page.goto(url(''));
   await expect
     .poll(async () => {
       await deleteDeviceRecord(page, profile.id, 'hello');
@@ -174,6 +175,8 @@ test.describe('with the API cut by page.route', () => {
       { data: { taps: 1 }, reason: 'switched-profile' },
     ]);
     expect(await deviceRecord(page, profileC.id, 'hello')).toBeUndefined();
-    expect(await serverRow(backend, profileC.id, 'hello')).toBeUndefined();
+    // C's save never becomes A's. (Whether the server got it as C's is not this test's point: leaving the game's page
+    // flushes it with a keepalive request (rule 5), which page.route cannot stop once the page unloads.)
+    expect(await serverRow(backend, profileA.id, 'hello')).toBeUndefined();
   });
 });
