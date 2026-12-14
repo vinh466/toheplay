@@ -18,7 +18,7 @@ ingress:
         secretName: toheplay-tls
   games:
     tls:
-      - hosts: ["*.games.toheplay.localhost"]
+      - hosts: [game-hello.toheplay.localhost]
         secretName: toheplay-tls
 networkPolicy:
   enabled: true

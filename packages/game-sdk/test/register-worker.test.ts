@@ -7,7 +7,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const GAME = 'https://hello.games.example';
+const GAME = 'https://game-hello.example';
 const where = { script: `${GAME}/0.1.0/sw.js`, scope: `${GAME}/0.1.0/` };
 
 describe('workerLocation', () => {

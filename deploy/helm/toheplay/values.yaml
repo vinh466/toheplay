@@ -2,12 +2,13 @@
 # (ADR-0005). Values marked "required" have no default: `helm template` fails without them.
 
 # Required. The players' host, without scheme or path, such as `toheplay.example.com`. The entry page, the Play hub and
-# the API answer on it; every game answers on `<game id>.games.<playersHost>`. The API and the games service get
-# `TOHE_PLAYERS_ORIGIN=https://<playersHost>`.
+# the API answer on it; every game of `knownGames` answers on `game-<game id>.<playersHost>` (ADR-0010). The API and
+# the games service get `TOHE_PLAYERS_ORIGIN=https://<playersHost>`.
 playersHost: ""
 
 # Required. TOHE_KNOWN_GAMES: the games the API accepts saves for, `id` or `id:saveBytes`, comma-separated, such as
-# `hello`. Give each game its manifest's save budget.
+# `hello`. Give each game its manifest's save budget. It also names each game's host on the games' Ingress and the
+# origins the players' host may frame (`TOHE_GAME_ORIGINS` of web): a game not listed here is not served.
 knownGames: ""
 
 # LOG_LEVEL of the API and the migration Job: fatal, error, warn, info, debug, trace or silent.
@@ -95,7 +96,7 @@ ingress:
     # The `tls` list of the players' host's Ingress, as Kubernetes takes it.
     tls: []
   games:
-    # The `tls` list of the games' Ingress (`*.games.<playersHost>`).
+    # The `tls` list of the games' Ingress (each `game-<id>.<playersHost>`).
     tls: []
 
 networkPolicy:

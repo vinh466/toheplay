@@ -47,9 +47,46 @@ helm.sh/chart: {{ printf "%s-%s" $root.Chart.Name $root.Chart.Version | replace 
 {{- printf "https://%s" (include "toheplay.playersHost" .) -}}
 {{- end -}}
 
-{{/* The games' host pattern, derived from the players' host: the hub frames https://<id>.games.<its host>. */}}
-{{- define "toheplay.gamesHost" -}}
-{{- printf "*.games.%s" (include "toheplay.playersHost" .) -}}
+{{/*
+The known games' ids, from `knownGames` (`id` or `id:saveBytes`, comma-separated), space-separated. Each id is a
+manifest id that fits `game-<id>` in one DNS label (Game Contract §3; ADR-0010): kebab-case, at most 58 characters.
+*/}}
+{{- define "toheplay.gameIds" -}}
+{{- $known := required "knownGames is required: the games the API accepts saves for, such as hello" .Values.knownGames -}}
+{{- $ids := list -}}
+{{- range splitList "," $known -}}
+{{- $id := trim (first (splitList ":" .)) -}}
+{{- if not (and (regexMatch "^[a-z0-9]+(-[a-z0-9]+)*$" $id) (le (len $id) 58)) -}}
+{{- fail (printf "knownGames: %q is not a game id (kebab-case, at most 58 characters)" $id) -}}
+{{- end -}}
+{{- if has $id $ids -}}
+{{- fail (printf "knownGames: %q is listed twice" $id) -}}
+{{- end -}}
+{{- $ids = append $ids $id -}}
+{{- end -}}
+{{- join " " $ids -}}
+{{- end -}}
+
+{{/*
+Each known game's host, space-separated: `game-<id>.<playersHost>`, one level below the players' host, where the hub
+frames it (ADR-0010, decision 1).
+*/}}
+{{- define "toheplay.gameHosts" -}}
+{{- $players := include "toheplay.playersHost" . -}}
+{{- $hosts := list -}}
+{{- range splitList " " (include "toheplay.gameIds" .) -}}
+{{- $hosts = append $hosts (printf "game-%s.%s" . $players) -}}
+{{- end -}}
+{{- join " " $hosts -}}
+{{- end -}}
+
+{{/* TOHE_GAME_ORIGINS of the web image: each known game's origin, space-separated, for its `frame-src`. */}}
+{{- define "toheplay.gameOrigins" -}}
+{{- $origins := list -}}
+{{- range splitList " " (include "toheplay.gameHosts" .) -}}
+{{- $origins = append $origins (printf "https://%s" .) -}}
+{{- end -}}
+{{- join " " $origins -}}
 {{- end -}}
 
 {{/* Pod settings every pod shares (D6). */}}

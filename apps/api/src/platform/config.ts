@@ -102,7 +102,10 @@ export function parseKnownGames(value: string): KnownGamesResult {
     const id = match?.[1] ?? '';
     const bytes = match?.[2];
     if (id.length > MAX_ID_LENGTH || !GAME_ID_PATTERN.test(id)) {
-      return { ok: false, message: `${position} is not a game id (lower-case kebab-case, at most 64 characters)` };
+      return {
+        ok: false,
+        message: `${position} is not a game id (lower-case kebab-case, at most ${MAX_ID_LENGTH} characters)`,
+      };
     }
     if (seen.has(id)) return { ok: false, message: `${position} repeats a game id` };
     seen.add(id);

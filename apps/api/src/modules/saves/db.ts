@@ -2,8 +2,11 @@
 // the migrations that make them.
 import type { ColumnType, Kysely } from 'kysely';
 import type { Database } from '../../platform/db.ts';
+import { schemaName } from '../../platform/schemas.ts';
 
-export const SAVES_SCHEMA = 'saves';
+// The module's name, and its schema, `tohe_saves` (ADR-0011).
+export const SAVES_MODULE = 'saves';
+export const SAVES_SCHEMA = schemaName(SAVES_MODULE);
 
 type Timestamp = ColumnType<Date, Date, Date>;
 

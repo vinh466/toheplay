@@ -1,17 +1,18 @@
 // The per-module migration runner (docs/architecture/overview.md, "Data and migrations", A1 and A2).
 //
-// Each module owns one Postgres schema, named after the module, and migrates it with Kysely's Migrator. The history
-// tables (`kysely_migration`, `kysely_migration_lock`) live in that schema too, so a module owns its history. The
-// modules run one after the other, in the order given; the first failure stops the run.
+// Each module owns one Postgres schema, `tohe_<module>` (ADR-0011; `schemaName` of schemas.ts), and migrates it with
+// Kysely's Migrator. The history tables (`kysely_migration`, `kysely_migration_lock`) live in that schema too, so a
+// module owns its history. The modules run one after the other, in the order given; the first failure stops the run.
 //
 // A migration gets a Kysely bound to its module's schema: tables made through the schema builder land there. Raw `sql`
-// is not rewritten and must name the schema itself.
+// is not rewritten and must name the schema itself, `tohe_<module>`.
 import { type Migration, type MigrationResult, Migrator } from 'kysely/migration';
 import type { Database } from './db.ts';
 import type { Logger } from './logger.ts';
+import { schemaName } from './schemas.ts';
 
 export interface ModuleMigrations {
-  // The module's name, which is also its schema's name.
+  // The module's name; its schema is `schemaName(module)`, `tohe_<module>`.
   readonly module: string;
   // Keyed by migration name. Kysely applies them in the names' alphabetical order, so names start with a sortable
   // timestamp or sequence: `2026-12-07-001-create-profiles`.
@@ -27,13 +28,14 @@ export class MigrationError extends Error {
   override name = 'MigrationError';
 }
 
-const SCHEMA_NAME = /^[a-z][a-z0-9_]*$/;
-
 function validate(modules: readonly ModuleMigrations[]): void {
   const seen = new Set<string>();
   for (const { module } of modules) {
-    if (!SCHEMA_NAME.test(module)) throw new MigrationError(`module name "${module}" is not a valid schema name`);
-    if (module === 'public') throw new MigrationError('a module cannot own the public schema');
+    try {
+      schemaName(module);
+    } catch (error) {
+      throw new MigrationError(`module name "${module}" is not valid: ${String(error)}`, { cause: error });
+    }
     if (seen.has(module)) throw new MigrationError(`module "${module}" is listed twice`);
     seen.add(module);
   }
@@ -49,10 +51,11 @@ export async function runMigrations(
   validate(modules);
   const applied: AppliedMigration[] = [];
   for (const { module, migrations } of modules) {
+    const schema = schemaName(module);
     const migrator = new Migrator({
-      db: db.withSchema(module),
+      db: db.withSchema(schema),
       provider: { getMigrations: async () => ({ ...migrations }) },
-      migrationTableSchema: module,
+      migrationTableSchema: schema,
     });
     const { error, results = [] } = await migrator.migrateToLatest();
     for (const result of results) log(logger, module, result);

@@ -522,3 +522,50 @@ and work end to end; report when stuck):
   cluster deleted; `publish-dry-run` passed and `publish` skipped (no tag). With #26 to #29 merged, every point of
   M0's "Done when" is proven in CI, so M0 is done. Prod is not part of M0: switching prod from v1 waits on the owner
   (the games host's certificate, replacing v1 in namespace `tohe`, the infra repository's change).
+
+## 2026-12-14: merged, and the way to prod
+
+The owner, in chat, on the master's four questions:
+
+- "bạn merge đi và làm tiếp" (you merge, and carry on). The master squash-merged #26, #27, #28 and #29 in order,
+  resolving the docs conflicts (both log entries kept); #29 was stacked, and its tree before the merge equalled main's
+  plus K9b's 23 files.
+- "ta dùng subdomain 1 cấp thôi, kiểm tra và kế hoạch lại cho việc này sạch từ đầu giúp tôi nhé" (one-level subdomains
+  only; check and re-plan it cleanly from the start): [ADR-0010](../../decisions/0010-first-level-game-hosts.md),
+  games at `game-<id>.<players' host>`.
+- "dùng lại DB nhưng schema mới hoàn toàn nhé" (reuse the database, with entirely new schemas). A `scout` found that
+  v1 uses 13 schemas in database `tohe`, `identity` among them, so the rebuild's `identity` would have collided:
+  [ADR-0011](../../decisions/0011-schemas-under-one-prefix.md), every schema under `tohe_`.
+- "bạn tự làm đi" (do it yourself), on changing the infra repository. Facts found the same day (`vinetic-spaces/infra`
+  at `231c654`): a merge to `master` is the deploy (Argo CD); secrets come only from Infisical; DNS is by hand in
+  Cloudflare; `tohe` has no image pull secret and v1's images and chart are public `[A]`. This machine has no
+  Infisical CLI and no Cloudflare token.
+- Packet [K9c](packets/k9c-hosts-and-schemas.md) builds ADR-0010 and ADR-0011 before the first deploy.
+
+## 2026-12-14: K9c, game hosts one level down and prefixed schemas
+
+- Built by a `builder` at high effort, one round; reviewed by the master. Every check of the packet passed, the
+  cluster check included: the Job made only `tohe_identity`, `tohe_pgboss` and `tohe_saves`, `public` stayed empty,
+  `game-hello.<host>` answered `200` through the Ingress and an unlisted `game-nope.<host>` the edge's `404`.
+- Accepted deviations:
+  1. Only schemas carry the prefix: modules, events (`identity.profile_deleted`) and queues keep their names. The
+     outbox and the migration runner take a module's name and call `schemaName()` themselves, so no caller can
+     forget the prefix.
+  2. `GAME_HOST_PREFIX` (`'game-'`) is exported by `@toheplay/contract`, beside `MAX_ID_LENGTH`; no schema field,
+     route or OpenAPI document changed.
+  3. The `web` image starts through `web-start.sh`, which refuses a missing `TOHE_GAME_ORIGINS` or anything but https
+     origins in it: Caddy cannot require an environment variable by itself.
+- The master fixed two comments of `.env.example` that still named the old host shape.
+- Review (`reviewer`, high): no critical or high finding; schemas, pg-boss, the rate limiter and the outbox verified
+  to stay under `tohe_`. Fixed: the guard (`schemas.int.test.ts`) now starts from a database that holds the earlier
+  app's `identity` schema and `public."__EFMigrationsHistory"`, and proves `migrate` leaves both as they were; the
+  chart README names the one-time connection squeeze of the switch from v1 and the games' `tls` list that must follow
+  `knownGames`; `config.ts`'s message names `MAX_ID_LENGTH`; the M0 goal names the new host shape; ADR-0011 names v1's
+  repository as GitHub does. Left: a check that `knownGames` lists every built game, for when a second game arrives.
+- PR #30's CI showed two racy sync E2E tests, one per run, both in the tests' own steps: (2) checked the server for no
+  row after letting the API answer again, when the reloaded page may already retry; (3) deleted the device's record
+  while a hub page could still write it. (2) now checks before the API answers; (3) repeats the delete until it holds
+  (a first try on a static file failed the cluster check: Chromium's image viewer uses an inline style, which the
+  players' host's CSP reports). Under a loaded machine a third showed: (5) asserted that C's unpushed save never
+  reached the server, but leaving the game's page flushes it with a keepalive request (rule 5), which page.route
+  cannot stop once the page unloads; it now asserts what matters, that C's save never becomes A's.

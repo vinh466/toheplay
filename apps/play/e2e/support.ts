@@ -201,7 +201,7 @@ export function setAsideSaves(
   return idb(page, { kind: 'index', store: 'setAside', index: '[profileId+gameId]', key: [profileId, gameId] });
 }
 
-/** The `saves.saves` row of one profile and game, or `undefined`. */
+/** The `tohe_saves.saves` row of one profile and game, or `undefined`. */
 export async function serverRow(backend: Backend, profileId: string, gameId: string) {
   const rows = await backend.query<{
     profile_id: string;
@@ -210,7 +210,7 @@ export async function serverRow(backend: Backend, profileId: string, gameId: str
     data: string;
     bytes: number;
   }>(
-    'select profile_id, game_id, revision, data, bytes, updated_at from saves.saves where profile_id = $1 and game_id = $2',
+    'select profile_id, game_id, revision, data, bytes, updated_at from tohe_saves.saves where profile_id = $1 and game_id = $2',
     [profileId, gameId],
   );
   return rows[0];

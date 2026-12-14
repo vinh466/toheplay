@@ -173,7 +173,7 @@ describe('invites.int', () => {
       expect(redeemed, `round ${round}`).toMatchObject({ status: 409, body: { error: 'profile_id_taken' } });
       expect(await profileExists(h.db, player.profileId)).toBe(false);
       const { rows } = await sql<{ n: string }>`
-        select count(*) as n from identity.retired_ids where value = ${player.profileId}`.execute(h.db);
+        select count(*) as n from tohe_identity.retired_ids where value = ${player.profileId}`.execute(h.db);
       expect(Number(rows[0]?.n)).toBe(1);
     }
   });

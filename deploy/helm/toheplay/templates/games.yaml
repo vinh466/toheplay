@@ -1,4 +1,4 @@
-# The games host (ADR-0008, decision 8): every built game, one per host (`<id>.games.<playersHost>`), served by the
+# The games host (ADR-0010, decision 4): every built game, one per host (`game-<id>.<playersHost>`), served by the
 # conformance kit's games server on 8080 with the kit's headers (packages/game-kit/src/serve.ts).
 apiVersion: apps/v1
 kind: Deployment

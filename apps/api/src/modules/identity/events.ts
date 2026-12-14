@@ -1,4 +1,4 @@
-// Events identity publishes (identity spec §3.7), written to identity.outbox in the transaction of the change.
+// Events identity publishes (identity spec §3.7), written to tohe_identity.outbox in the transaction of the change.
 // Subscribe with `outbox.subscribe<ProfileDeletedEvent>(PROFILE_DELETED, '<module>.<what>', handler)`; handlers are
 // idempotent. Re-exported by index.ts.
 export const PROFILE_DELETED = 'identity.profile_deleted';

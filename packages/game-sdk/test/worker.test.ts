@@ -8,7 +8,7 @@ import {
   type WorkerScope,
 } from '../src/worker.ts';
 
-const SCRIPT = 'https://hello.games.example/0.1.0/sw.js';
+const SCRIPT = 'https://game-hello.example/0.1.0/sw.js';
 const config: GameWorkerConfig = {
   cache: 'tohe-game:0.1.0:aaaa',
   versionPrefix: 'tohe-game:0.1.0:',
@@ -89,20 +89,20 @@ describe('the default game worker', () => {
     const { caches, lifecycle } = start();
     await lifecycle('install');
     expect([...(caches.stores.get(config.cache)?.keys() ?? [])]).toEqual([
-      'https://hello.games.example/0.1.0/assets/index-1.js',
-      'https://hello.games.example/0.1.0/game.json',
-      'https://hello.games.example/0.1.0/index.html',
+      'https://game-hello.example/0.1.0/assets/index-1.js',
+      'https://game-hello.example/0.1.0/game.json',
+      'https://game-hello.example/0.1.0/index.html',
     ]);
   });
 
   it('answers a listed file from the cache, the navigation with #hub= included', async () => {
     const { network, lifecycle, fetchEvent } = start();
     await lifecycle('install');
-    expect(await fetchEvent('https://hello.games.example/0.1.0/index.html#hub=https%3A%2F%2Ftoheplay.example')).toBe(
-      'body of https://hello.games.example/0.1.0/index.html',
+    expect(await fetchEvent('https://game-hello.example/0.1.0/index.html#hub=https%3A%2F%2Ftoheplay.example')).toBe(
+      'body of https://game-hello.example/0.1.0/index.html',
     );
-    expect(await fetchEvent('https://hello.games.example/0.1.0/assets/index-1.js')).toBe(
-      'body of https://hello.games.example/0.1.0/assets/index-1.js',
+    expect(await fetchEvent('https://game-hello.example/0.1.0/assets/index-1.js')).toBe(
+      'body of https://game-hello.example/0.1.0/assets/index-1.js',
     );
     expect(network).toEqual([]);
   });
@@ -110,18 +110,18 @@ describe('the default game worker', () => {
   it('answers a listed file from the network when its entry is gone', async () => {
     const { caches, network, lifecycle, fetchEvent } = start();
     await lifecycle('install');
-    caches.stores.get(config.cache)?.delete('https://hello.games.example/0.1.0/game.json');
-    expect(await fetchEvent('https://hello.games.example/0.1.0/game.json')).toBe('from the network');
-    expect(network).toEqual(['https://hello.games.example/0.1.0/game.json']);
+    caches.stores.get(config.cache)?.delete('https://game-hello.example/0.1.0/game.json');
+    expect(await fetchEvent('https://game-hello.example/0.1.0/game.json')).toBe('from the network');
+    expect(network).toEqual(['https://game-hello.example/0.1.0/game.json']);
   });
 
   it.each([
-    ['a file not in the build', 'https://hello.games.example/0.1.0/other.js', {}],
-    ['a listed name with a query', 'https://hello.games.example/0.1.0/game.json?x=1', {}],
-    ['another version', 'https://hello.games.example/0.2.0/index.html', {}],
-    ['another origin', 'https://other.games.example/0.1.0/index.html', {}],
+    ['a file not in the build', 'https://game-hello.example/0.1.0/other.js', {}],
+    ['a listed name with a query', 'https://game-hello.example/0.1.0/game.json?x=1', {}],
+    ['another version', 'https://game-hello.example/0.2.0/index.html', {}],
+    ['another origin', 'https://game-other.example/0.1.0/index.html', {}],
     ['the worker itself', SCRIPT, {}],
-    ['a POST to a listed file', 'https://hello.games.example/0.1.0/game.json', { method: 'POST', body: '{}' }],
+    ['a POST to a listed file', 'https://game-hello.example/0.1.0/game.json', { method: 'POST', body: '{}' }],
   ])('leaves %s to the network', async (_what, url, init) => {
     const { lifecycle, fetchEvent } = start();
     await lifecycle('install');

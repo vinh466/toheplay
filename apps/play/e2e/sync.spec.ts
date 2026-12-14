@@ -27,7 +27,7 @@ async function openHello(page: Page): Promise<void> {
   await expect(tapButton(page)).toBeEnabled();
 }
 
-/** Waits until `saves.saves` holds the profile's hello save with this many taps. */
+/** Waits until `tohe_saves.saves` holds the profile's hello save with this many taps. */
 async function expectRow(backend: Backend, profileId: string, taps: number) {
   await expect
     .poll(async () => {
@@ -58,7 +58,7 @@ test('(1) a save made offline in the hub reaches PostgreSQL after reconnecting',
   expect(row).toMatchObject({ profile_id: profile.id, game_id: 'hello', revision: '1' });
   await expect.poll(() => deviceRecord(page, profile.id, 'hello')).toMatchObject({ base: 1, unpushed: 0 });
   // The row, for the record of the run.
-  console.log(`saves.saves row: ${JSON.stringify(row)}`);
+  console.log(`tohe_saves.saves row: ${JSON.stringify(row)}`);
 });
 
 test("(3) a device that lost its record gets the server's save from the pull before play", async ({
@@ -70,10 +70,16 @@ test("(3) a device that lost its record gets the server's save from the pull bef
   await tapButton(page).click();
   await expectRow(backend, profile.id, 1);
   await expect.poll(() => deviceRecord(page, profile.id, 'hello')).toMatchObject({ unpushed: 0 });
-  // Off the game's route, the record goes; the profile stays.
+  // Off the game's route, the record goes; the profile stays. A write the game's page or the hub left in flight may
+  // land after the delete, so the delete is repeated until it holds. (Not on a static file: a browser's own viewer of
+  // an image or a text file uses inline styles, which the players' host's policy reports.)
   await page.goto(url(''));
-  await deleteDeviceRecord(page, profile.id, 'hello');
-  expect(await deviceRecord(page, profile.id, 'hello')).toBeUndefined();
+  await expect
+    .poll(async () => {
+      await deleteDeviceRecord(page, profile.id, 'hello');
+      return deviceRecord(page, profile.id, 'hello');
+    })
+    .toBeUndefined();
   await openHello(page);
   await expect(tapButton(page)).toHaveText('1');
   expect(await deviceRecord(page, profile.id, 'hello')).toMatchObject({ data: { taps: 1 }, base: 1, unpushed: 0 });
@@ -125,8 +131,10 @@ test.describe('with the API cut by page.route', () => {
     await expect.poll(async () => (await deviceRecord(page, profile.id, 'hello'))?.inFlight?.version).toBe(1);
     await page.reload();
     await expect(tapButton(page)).toHaveText('1');
-    await page.unroute('**/api/**');
+    // Nothing reached the server while the API was cut; checked before the API answers again, because the reloaded
+    // page may retry at once.
     expect(await serverRow(backend, profile.id, 'hello')).toBeUndefined();
+    await page.unroute('**/api/**');
     // Only the clock of the push's spacing and back-off moves.
     await page.clock.fastForward(PUSH_SPACING_MS);
     await expectRow(backend, profile.id, 1);
@@ -167,6 +175,8 @@ test.describe('with the API cut by page.route', () => {
       { data: { taps: 1 }, reason: 'switched-profile' },
     ]);
     expect(await deviceRecord(page, profileC.id, 'hello')).toBeUndefined();
-    expect(await serverRow(backend, profileC.id, 'hello')).toBeUndefined();
+    // C's save never becomes A's. (Whether the server got it as C's is not this test's point: leaving the game's page
+    // flushes it with a keepalive request (rule 5), which page.route cannot stop once the page unloads.)
+    expect(await serverRow(backend, profileA.id, 'hello')).toBeUndefined();
   });
 });

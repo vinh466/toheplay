@@ -140,7 +140,7 @@ describe('the connection budget on a limited role', () => {
 async function waitForJob(queue: string): Promise<void> {
   for (let i = 0; i < 200; i += 1) {
     const { rows } = await sql<{ state: string }>`
-      select state from pgboss.job where name = ${queue}`.execute(admin);
+      select state from tohe_pgboss.job where name = ${queue}`.execute(admin);
     if (rows.some((row) => row.state === 'completed')) return;
     if (rows.some((row) => row.state === 'failed')) throw new Error(`job ${queue} failed`);
     await new Promise((resolve) => setTimeout(resolve, 50));

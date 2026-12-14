@@ -80,13 +80,13 @@ describe('serveGames', () => {
     const { server, games } = await serveGames(config);
     try {
       expect(games).toEqual(['hello@1.2.3']);
-      const worker = await get(server.origin, '/1.2.3/sw.js', 'hello.games.toheplay.example');
+      const worker = await get(server.origin, '/1.2.3/sw.js', 'game-hello.toheplay.example');
       expect(worker.status).toBe(200);
       for (const [name, value] of Object.entries(gameFileHeaders(players, 'sw.js'))) {
         expect(worker.headers[name.toLowerCase()], name).toBe(value);
       }
       expect((await get(server.origin, HEALTH_PATH, '10.42.0.7:8080')).status).toBe(200);
-      expect((await get(server.origin, HEALTH_PATH, 'hello.games.toheplay.example')).status).toBe(404);
+      expect((await get(server.origin, HEALTH_PATH, 'game-hello.toheplay.example')).status).toBe(404);
       expect(server.requests).toEqual([]);
     } finally {
       await server.close();

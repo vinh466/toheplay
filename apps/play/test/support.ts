@@ -16,7 +16,7 @@ export const hello = { tohe: true, type: 'hello', protocol: 1, id: 'hello', vers
 
 /** A frame the test plays the game in: window messages in, `init` and the port out. */
 export class FakeFrame implements GameFrame {
-  readonly gameOrigin = 'https://hello.games.toheplay.localhost:8443';
+  readonly gameOrigin = 'https://game-hello.toheplay.localhost:8443';
   removed = false;
   init: InitMessage | undefined;
   port: MessagePort | undefined;

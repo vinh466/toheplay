@@ -21,7 +21,7 @@ COPY . .
 RUN --mount=type=cache,id=toheplay-pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --offline --store-dir /pnpm/store
 # The production builds: never the E2E build (TOHE_PLAY_E2E) nor a map of game origins (VITE_TOHE_GAME_ORIGINS), so
-# the hub frames each game from https://<id>.games.<its own host>.
+# the hub frames each game from https://game-<id>.<its own host> (ADR-0010).
 RUN env -u TOHE_PLAY_E2E -u VITE_TOHE_GAME_ORIGINS \
     pnpm exec turbo run build --filter=@toheplay/site --filter=@toheplay/play
 # One tree, as the players' host serves it. Build reports are not served.
@@ -40,8 +40,11 @@ RUN setcap -r /usr/bin/caddy \
     && mkdir -p /config /data \
     && chown 1000:1000 /config /data
 COPY deploy/docker/web.Caddyfile /etc/caddy/Caddyfile
+COPY --chmod=0755 deploy/docker/web-start.sh /usr/local/bin/web-start
 COPY --from=build --chown=0:0 /out /srv
 ENV XDG_CONFIG_HOME=/config XDG_DATA_HOME=/data
 USER 1000
 EXPOSE 8080
-CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+# Requires TOHE_GAME_ORIGINS, the known games' origins, then runs Caddy (web-start.sh).
+ENTRYPOINT ["/usr/local/bin/web-start"]
+CMD []

@@ -106,7 +106,7 @@ describe('identity.int', () => {
       await redeem(h.app, { code: next.code }, { contentType: 'application/x-www-form-urlencoded' }),
       await redeem(h.app, { code: next.code }, { origin: null }),
       await redeem(h.app, { code: next.code }, { origin: 'https://evil.example' }),
-      await redeem(h.app, { code: next.code }, { origin: 'https://hello.games.toheplay.localhost:8443' }),
+      await redeem(h.app, { code: next.code }, { origin: 'https://game-hello.toheplay.localhost:8443' }),
       await redeem(h.app, { code: next.code }, { origin: `${PLAYERS_ORIGIN}/` }),
       await redeem(h.app, { code: next.code }, { origin: 'null' }),
       await redeem(h.app, { code: next.code }, { secFetchSite: 'cross-site' }),
@@ -194,7 +194,7 @@ describe('identity.int', () => {
     const result = await h.app.identity.runRetention();
     expect(result.codes).toBeGreaterThanOrEqual(2);
     const { rows } = await sql<{ id: string }>`
-      select id from identity.invite_codes where id in (${consumed.id}, ${revoked.id}, ${live.id})`.execute(h.db);
+      select id from tohe_identity.invite_codes where id in (${consumed.id}, ${revoked.id}, ${live.id})`.execute(h.db);
     expect(rows.map((row) => row.id)).toEqual([live.id]);
     h.advance(7);
     await h.app.identity.runRetention();
@@ -238,14 +238,14 @@ describe('identity.int', () => {
     expect(await getMe(h.app, keptCookie)).toMatchObject({ status: 200, body: { profileId: kept.profileId } });
 
     const { rows: retired } = await sql<{ value: string }>`
-      select value from identity.retired_ids
+      select value from tohe_identity.retired_ids
       where kind = 'profile_id' and value in (${unused.profileId}, ${kept.profileId})`.execute(h.db);
     expect(retired.map((r) => r.value)).toEqual([unused.profileId]);
     await h.outbox.dispatchOnce();
     expect(h.deleted).toContain(unused.profileId);
     expect(h.deleted).not.toContain(kept.profileId);
     const { rows: events } = await sql<{ n: string }>`
-      select count(distinct event_id) as n from identity.outbox
+      select count(distinct event_id) as n from tohe_identity.outbox
       where type = 'identity.profile_deleted' and payload->>'profileId' = ${unused.profileId}`.execute(h.db);
     expect(Number(events[0]?.n)).toBe(1);
 
@@ -271,10 +271,10 @@ describe('identity migration 2026-12-13-001-private-identity', () => {
       } as typeof identityMigrations;
       expect(await runMigrations(db, [k8Only], silentLogger)).toHaveLength(1);
       await sql`
-        insert into identity.devices (id, credential_hash, created_at, last_seen_at)
+        insert into tohe_identity.devices (id, credential_hash, created_at, last_seen_at)
         values (gen_random_uuid(), ${randomBytes(32)}, now(), now())`.execute(db);
       await sql`
-        insert into identity.rate_limits (key, points, expire) values
+        insert into tohe_identity.rate_limits (key, points, expire) values
           ('ip_device:203.0.113.7', 1, null), ('profile_churn:x', 1, null), ('save_push:y', 1, null)`.execute(db);
 
       const refused = runMigrations(db, [identityMigrations], silentLogger);
@@ -283,11 +283,11 @@ describe('identity migration 2026-12-13-001-private-identity', () => {
       expect(K8_ROWS_REFUSAL).toMatch(/pnpm stack:reset/);
       expect(await count(db, 'devices')).toBe(1);
 
-      await sql`delete from identity.devices`.execute(db);
+      await sql`delete from tohe_identity.devices`.execute(db);
       const applied = await runMigrations(db, [identityMigrations], silentLogger);
       expect(applied.map((m) => m.migration)).toEqual(['2026-12-13-001-private-identity']);
       expect(await runMigrations(db, [identityMigrations], silentLogger)).toEqual([]);
-      const { rows } = await sql<{ key: string }>`select key from identity.rate_limits order by key`.execute(db);
+      const { rows } = await sql<{ key: string }>`select key from tohe_identity.rate_limits order by key`.execute(db);
       expect(rows.map((row) => row.key)).toEqual(['save_push:y']);
     } finally {
       await db.destroy();

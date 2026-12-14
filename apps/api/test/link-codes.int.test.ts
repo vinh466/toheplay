@@ -188,7 +188,7 @@ describe('link-codes.int', () => {
 
 async function liveLinkCodes(profileId: string): Promise<number> {
   const { rows } = await sql<{ n: string }>`
-    select count(*) as n from identity.link_codes
+    select count(*) as n from tohe_identity.link_codes
     where profile_id = ${profileId} and consumed_at is null and expires_at > ${h.now()}`.execute(h.db);
   return Number(rows[0]?.n);
 }

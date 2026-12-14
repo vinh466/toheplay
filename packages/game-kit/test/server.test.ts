@@ -189,39 +189,47 @@ describe('the games server that picks the game from Host (dev)', () => {
   });
 
   it.each([
-    ['hello.games.toheplay.localhost:8443', 'hello'],
-    ['hello.games.toheplay.localhost', 'hello'],
-    ['Quiet-Garden.games.toheplay.vn', 'quiet-garden'],
-    ['games.toheplay.localhost', undefined],
+    ['game-hello.toheplay.localhost:8443', 'hello'],
+    ['game-hello.toheplay.localhost', 'hello'],
+    ['Game-Quiet-Garden.toheplay.io.vn', 'quiet-garden'],
+    [`game-${'a'.repeat(58)}.toheplay.vn`, 'a'.repeat(58)],
+    [`game-${'a'.repeat(59)}.toheplay.vn`, undefined],
+    ['game-.toheplay.localhost', undefined],
+    ['game-a_b.toheplay.localhost', undefined],
+    ['game-hello.', undefined],
+    ['game-hello', undefined],
     ['toheplay.localhost:8443', undefined],
-    ['a_b.games.toheplay.localhost', undefined],
-    ['hello.games.', undefined],
+    ['www.toheplay.localhost', undefined],
+    // The shape of ADR-0008, superseded by ADR-0010: refused.
+    ['hello.games.toheplay.localhost', undefined],
+    ['games.toheplay.localhost', undefined],
     [undefined, undefined],
   ])('reads the game id of %s as %s', (host, id) => {
     expect(gameIdFromHost(host)).toBe(id);
   });
 
   it("serves a game's files on its host, with the production headers", async () => {
-    const response = await get(byHost, '/1.0.0/assets/main.js', 'GET', 'hello.games.toheplay.localhost:8443');
+    const response = await get(byHost, '/1.0.0/assets/main.js', 'GET', 'game-hello.toheplay.localhost:8443');
     expect(response.status).toBe(200);
     expect(response.body).toBe('export {};');
     expect(response.headers['content-security-policy']).toBe(gameFileHeaders(players)['Content-Security-Policy']);
-    const others = await get(byHost, '/1.0.0/only-other.js', 'GET', 'other.games.toheplay.localhost:8443');
+    const others = await get(byHost, '/1.0.0/only-other.js', 'GET', 'game-other.toheplay.localhost:8443');
     expect(others.status).toBe(200);
   });
 
   it("serves none of another game's files on a game's host", async () => {
-    expect((await get(byHost, '/1.0.0/only-other.js', 'GET', 'hello.games.toheplay.localhost:8443')).status).toBe(404);
-    expect((await get(byHost, '/1.0.0/assets/main.js', 'GET', 'other.games.toheplay.localhost:8443')).status).toBe(404);
+    expect((await get(byHost, '/1.0.0/only-other.js', 'GET', 'game-hello.toheplay.localhost:8443')).status).toBe(404);
+    expect((await get(byHost, '/1.0.0/assets/main.js', 'GET', 'game-other.toheplay.localhost:8443')).status).toBe(404);
   });
 
   it.each([
-    ['an unknown game', 'nope.games.toheplay.localhost', '/1.0.0/index.html'],
-    ['a game folder without a build', 'unbuilt.games.toheplay.localhost', '/1.0.0/index.html'],
-    ['the folder of a game, not its id', 'other-folder.games.toheplay.localhost', '/1.0.0/index.html'],
-    ['the games host itself', 'games.toheplay.localhost', '/1.0.0/index.html'],
+    ['an unknown game', 'game-nope.toheplay.localhost', '/1.0.0/index.html'],
+    ['a game folder without a build', 'game-unbuilt.toheplay.localhost', '/1.0.0/index.html'],
+    ['the folder of a game, not its id', 'game-other-folder.toheplay.localhost', '/1.0.0/index.html'],
+    ['the old shape of a game host (ADR-0008)', 'hello.games.toheplay.localhost', '/1.0.0/index.html'],
+    ['a platform host', 'www.toheplay.localhost', '/1.0.0/index.html'],
     ['the players host', 'toheplay.localhost', '/1.0.0/index.html'],
-    ['a path outside the folder', 'hello.games.toheplay.localhost', '/1.0.0/../../secret.txt'],
+    ['a path outside the folder', 'game-hello.toheplay.localhost', '/1.0.0/../../secret.txt'],
   ])('answers 404 for %s', async (_, host, path) => {
     const response = await get(byHost, path, 'GET', host);
     expect(response.status).toBe(404);
@@ -271,7 +279,7 @@ describe('the games service options (packet K9a, D3)', () => {
   it('listens on the address it is given, and on 127.0.0.1 only by default', async () => {
     expect(open.origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     expect(byHost.origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
-    const response = await get(open, '/1.0.0/assets/main.js', 'GET', 'hello.games.toheplay.localhost');
+    const response = await get(open, '/1.0.0/assets/main.js', 'GET', 'game-hello.toheplay.localhost');
     expect(response.status).toBe(200);
     expect(response.headers['content-security-policy']).toBe(gameFileHeaders(players)['Content-Security-Policy']);
     const address = outsideAddress();
@@ -293,7 +301,7 @@ describe('the games service options (packet K9a, D3)', () => {
   });
 
   it("never answers the health path on a game's host, nor any other path on another host", async () => {
-    expect((await get(open, health, 'GET', 'hello.games.toheplay.localhost')).status).toBe(404);
+    expect((await get(open, health, 'GET', 'game-hello.toheplay.localhost')).status).toBe(404);
     expect((await get(open, `${health}/`, 'GET', '10.42.0.7:8080')).status).toBe(404);
     expect((await get(open, '/', 'GET', '10.42.0.7:8080')).status).toBe(404);
     expect((await get(byHost, health, 'GET', '10.42.0.7:8080')).status).toBe(404);

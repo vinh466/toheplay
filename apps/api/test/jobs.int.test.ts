@@ -41,7 +41,7 @@ describe('jobs', () => {
     await expect(jobs.start()).rejects.toThrow(JobsError);
     await jobs.stop();
     const again = new Jobs(url, scheduledQueues, silentLogger);
-    await expect(again.start()).rejects.toThrow(/pg-boss schema "pgboss" is missing.*pnpm db:migrate/s);
+    await expect(again.start()).rejects.toThrow(/pg-boss schema "tohe_pgboss" is missing.*pnpm db:migrate/s);
     await again.stop();
     expect(await schemaExists(JOBS_SCHEMA)).toBe(false);
   });
@@ -51,13 +51,13 @@ describe('jobs', () => {
     await installJobs(url, scheduledQueues, silentLogger);
     expect(await schemaExists(JOBS_SCHEMA)).toBe(true);
     const { rows: queues } = await sql<{ name: string; partition: boolean }>`
-      select name, partition from pgboss.queue order by name`.execute(db);
+      select name, partition from tohe_pgboss.queue order by name`.execute(db);
     expect(queues).toEqual([
       { name: 'identity.retention', partition: false },
       { name: 'platform.outbox-cleanup', partition: false },
     ]);
     const { rows: schedules } = await sql<{ name: string; cron: string; timezone: string }>`
-      select name, cron, timezone from pgboss.schedule order by name`.execute(db);
+      select name, cron, timezone from tohe_pgboss.schedule order by name`.execute(db);
     expect(schedules).toEqual([
       { name: 'identity.retention', cron: '15 3 * * *', timezone: 'UTC' },
       { name: 'platform.outbox-cleanup', cron: '45 3 * * *', timezone: 'UTC' },
@@ -77,10 +77,10 @@ describe('jobs', () => {
     const profileId = randomUUID();
     const stale = new Date(Date.now() - 100 * 86_400_000);
     await sql`
-      insert into identity.profiles (id, username, avatar, created_at, last_used_at)
+      insert into tohe_identity.profiles (id, username, avatar, created_at, last_used_at)
       values (${profileId}, 'old_player', 'avatar-1', ${stale}, ${stale})`.execute(db);
     await sql`
-      insert into identity.devices (id, credential_hash, profile_id, created_at, last_seen_at)
+      insert into tohe_identity.devices (id, credential_hash, profile_id, created_at, last_seen_at)
       values (${deviceId}, ${randomBytes(32)}, ${profileId}, ${stale}, ${stale})`.execute(db);
 
     const jobs = new Jobs(url, scheduledQueues, silentLogger);
@@ -91,12 +91,12 @@ describe('jobs', () => {
       let gone = false;
       for (let i = 0; i < 100 && !gone; i += 1) {
         await new Promise((resolve) => setTimeout(resolve, 200));
-        const { rows } = await sql`select 1 from identity.devices where id = ${deviceId}`.execute(db);
+        const { rows } = await sql`select 1 from tohe_identity.devices where id = ${deviceId}`.execute(db);
         gone = rows.length === 0;
       }
       expect(gone).toBe(true);
       const { rows } = await sql<{ value: string }>`
-        select value from identity.retired_ids where value = ${profileId}`.execute(db);
+        select value from tohe_identity.retired_ids where value = ${profileId}`.execute(db);
       expect(rows).toEqual([{ value: profileId }]);
     } finally {
       await jobs.stop();

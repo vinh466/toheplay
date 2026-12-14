@@ -41,9 +41,10 @@ export function refuseNonLocal(origin: string): void {
 }
 
 /**
- * Chromium's `--host-resolver-rules` for a deployed stack on the default port: the players' host and every
- * `*.games.<host>` on 443 go to `TOHE_E2E_CONNECT_TO`. Without a port in the base URL, the address is required, so
- * the suite never reaches whatever else listens on this machine's port 443. Nothing when the base URL names a port.
+ * Chromium's `--host-resolver-rules` for a deployed stack on the default port: the players' host and every `*.<host>`
+ * (each game's `game-<id>.<host>`, ADR-0010) on 443 go to `TOHE_E2E_CONNECT_TO`. Without a port in the base URL, the
+ * address is required, so the suite never reaches whatever else listens on this machine's port 443. Nothing when the
+ * base URL names a port.
  */
 export function deployedChromiumArgs(
   baseUrl: string | undefined,
@@ -63,5 +64,5 @@ export function deployedChromiumArgs(
     throw new Error(`e2e: ${CONNECT_TO_ENV} must be 127.0.0.1:<port>, not ${connectTo}`);
   }
   const host = url.hostname;
-  return [`--host-resolver-rules=MAP ${host}:443 ${connectTo}, MAP *.games.${host}:443 ${connectTo}`];
+  return [`--host-resolver-rules=MAP ${host}:443 ${connectTo}, MAP *.${host}:443 ${connectTo}`];
 }

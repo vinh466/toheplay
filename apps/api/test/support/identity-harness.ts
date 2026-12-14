@@ -218,25 +218,27 @@ export async function newPlayer(h: Harness, options: CallOptions = {}): Promise<
 }
 
 export async function count(db: Database, table: string): Promise<number> {
-  const { rows } = await sql<{ n: string }>`select count(*) as n from ${sql.table(`identity.${table}`)}`.execute(db);
+  const { rows } = await sql<{ n: string }>`select count(*) as n from ${sql.table(`tohe_identity.${table}`)}`.execute(
+    db,
+  );
   return Number(rows[0]?.n ?? 0);
 }
 
 export async function profileExists(db: Database, profileId: string): Promise<boolean> {
-  const { rows } = await sql<{ id: string }>`select id from identity.profiles where id = ${profileId}`.execute(db);
+  const { rows } = await sql<{ id: string }>`select id from tohe_identity.profiles where id = ${profileId}`.execute(db);
   return rows.length === 1;
 }
 
 // The ids of the devices holding a profile.
 export async function devicesOf(db: Database, profileId: string): Promise<string[]> {
   const { rows } = await sql<{ id: string }>`
-    select id from identity.devices where profile_id = ${profileId} order by id`.execute(db);
+    select id from tohe_identity.devices where profile_id = ${profileId} order by id`.execute(db);
   return rows.map((row) => row.id);
 }
 
 // The points a limiter key holds; 0 when it has no row.
 export async function pointsOf(db: Database, key: string): Promise<number> {
   const { rows } = await sql<{ points: number }>`
-    select points from identity.rate_limits where key = ${key}`.execute(db);
+    select points from tohe_identity.rate_limits where key = ${key}`.execute(db);
   return rows[0]?.points ?? 0;
 }

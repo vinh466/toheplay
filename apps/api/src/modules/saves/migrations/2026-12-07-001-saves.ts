@@ -6,7 +6,7 @@ import { type Kysely, sql } from 'kysely';
 
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`
-    create table saves.saves (
+    create table tohe_saves.saves (
       profile_id uuid not null,
       game_id text not null,
       revision bigint not null,
@@ -19,7 +19,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     )`.execute(db);
 
   await sql`
-    create table saves.deleted_profiles (
+    create table tohe_saves.deleted_profiles (
       profile_id uuid primary key,
       deleted_at timestamptz not null
     )`.execute(db);
