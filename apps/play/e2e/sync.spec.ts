@@ -70,10 +70,15 @@ test("(3) a device that lost its record gets the server's save from the pull bef
   await tapButton(page).click();
   await expectRow(backend, profile.id, 1);
   await expect.poll(() => deviceRecord(page, profile.id, 'hello')).toMatchObject({ unpushed: 0 });
-  // Off the game's route, the record goes; the profile stays.
-  await page.goto(url(''));
-  await deleteDeviceRecord(page, profile.id, 'hello');
-  expect(await deviceRecord(page, profile.id, 'hello')).toBeUndefined();
+  // The record goes, the profile stays. On a static file of the hub's origin, so no hub page runs sync while it is
+  // deleted; a write the game's page left in flight may land late, so the delete is repeated until it holds.
+  await page.goto(url('icons/icon-192.png'));
+  await expect
+    .poll(async () => {
+      await deleteDeviceRecord(page, profile.id, 'hello');
+      return deviceRecord(page, profile.id, 'hello');
+    })
+    .toBeUndefined();
   await openHello(page);
   await expect(tapButton(page)).toHaveText('1');
   expect(await deviceRecord(page, profile.id, 'hello')).toMatchObject({ data: { taps: 1 }, base: 1, unpushed: 0 });
@@ -125,8 +130,10 @@ test.describe('with the API cut by page.route', () => {
     await expect.poll(async () => (await deviceRecord(page, profile.id, 'hello'))?.inFlight?.version).toBe(1);
     await page.reload();
     await expect(tapButton(page)).toHaveText('1');
-    await page.unroute('**/api/**');
+    // Nothing reached the server while the API was cut; checked before the API answers again, because the reloaded
+    // page may retry at once.
     expect(await serverRow(backend, profile.id, 'hello')).toBeUndefined();
+    await page.unroute('**/api/**');
     // Only the clock of the push's spacing and back-off moves.
     await page.clock.fastForward(PUSH_SPACING_MS);
     await expectRow(backend, profile.id, 1);

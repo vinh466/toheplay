@@ -562,3 +562,8 @@ The owner, in chat, on the master's four questions:
   chart README names the one-time connection squeeze of the switch from v1 and the games' `tls` list that must follow
   `knownGames`; `config.ts`'s message names `MAX_ID_LENGTH`; the M0 goal names the new host shape; ADR-0011 names v1's
   repository as GitHub does. Left: a check that `knownGames` lists every built game, for when a second game arrives.
+- PR #30's CI showed two racy sync E2E tests, one per run, both in the tests' own steps: (2) checked the server for no
+  row after letting the API answer again, when the reloaded page may already retry; (3) deleted the device's record
+  while a hub page could still write it. (2) now checks before the API answers; (3) deletes on a static file of the
+  hub's origin and repeats the delete until it holds. Locally: `sync.spec.ts` 40 of 40, Chromium and WebKit, four
+  times over.
