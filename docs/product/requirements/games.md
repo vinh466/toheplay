@@ -1,0 +1,82 @@
+---
+id: REQ-GAMES
+title: Games
+status: draft
+date: 2026-12-14
+sources:
+  - archive/v1/tohe-PRD.md §9, §10, §11, §18, §19
+  - docs/questions.md
+  - docs/plans/p1-product-reframe/plan.md
+---
+
+# Games
+
+Which games ship and what the platform gives them. Tiers come from
+[the P1 triage](../../plans/p1-product-reframe/plan.md#the-games). One line each: tier, where the detail lives,
+source. Each contract addition is named here, not designed: it is a contract change (T3), designed with the port of
+the game that needs it. `[A]`: the master's call, 2026-12-14.
+
+### REQ-GAMES-001: Ghép Khối (`merge-block`) plays on the Game Contract
+
+MVP, first invite · game spec written with its port · v1 PRD §18; Q-007; owner, 2026-12-14
+
+### REQ-GAMES-002: Chạm Ghép (`tap-merge`) plays on the Game Contract
+
+MVP, first invite · game spec written with its port · v1 PRD §18; Q-007; owner, 2026-12-14
+
+### REQ-GAMES-003: Lấp Ô (`fill-blocks`) plays on the Game Contract
+
+MVP, not needed for the first invite · game spec written with its port · v1 PRD §18; Q-007
+
+### REQ-GAMES-004: `hello` stays the technical reference
+
+MVP · [hello](../games/hello.md) · Q-007
+
+### REQ-GAMES-005: A game is served only if it passes the conformance kit
+
+MVP · [Game Contract §11](../../architecture/contracts/game-contract.md#11-a-game-must-and-must-not-protocol-1) ·
+v1 PRD §10.4
+
+### REQ-GAMES-006: Games are first-party only
+
+MVP · [Q-010](../../questions.md#q-010-will-third-parties-build-games) · ADR-0002
+
+### REQ-GAMES-007: Contract addition: the hub tells a game the theme, and when it changes
+
+MVP, first invite · not designed · both games use it (P1 plan, the games)
+
+### REQ-GAMES-008: Contract addition: the hub tells a game when a setting changes during play
+
+MVP, first invite · not designed · both games use it (P1 plan, the games)
+
+### REQ-GAMES-009: The kit pieces both games use: HUD, synthesized sound, haptics
+
+MVP, first invite · not designed; where they live is P3's call · v1 PRD §10.6
+
+### REQ-GAMES-010: A daily counts days played, never consecutive days
+
+MVP · [Q-002](../../questions.md#q-002-are-daily-streaks-allowed) · vision principle 3
+
+### REQ-GAMES-011: Personal bests stay on the device, inside each game
+
+MVP `[A]` · the game's own saves · v1 PRD §9
+
+### REQ-GAMES-012: A game names the licence of each third-party asset, from v1's allowed list
+
+MVP `[A]` · the game's folder · v1 PRD §11
+
+### REQ-GAMES-013: Contract addition: a game reports errors and frame times to the hub
+
+MVP, not needed for the first invite · not designed · REQ-PLAY-011; v1 PRD §14
+
+### REQ-GAMES-014: Contract addition: scores and runs
+
+NEXT, with boards · not designed · v1 PRD §9, §10.3
+
+### REQ-GAMES-015: Contract addition: ranked runs replayed on the server
+
+NEXT, with boards · not designed · v1 PRD §9; ADR-0002 rule 4
+
+### REQ-GAMES-016: Contract addition: share links from a game
+
+NEXT `[A]` · not designed · v1 PRD §7

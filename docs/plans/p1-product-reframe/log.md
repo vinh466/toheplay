@@ -47,3 +47,23 @@ Append-only. Newest last.
   and amends the vision there and only there: the origin line, who it is for, the player's loop, principle 1, and the
   open lines on Q-004 and Q-011. Q-004 is resolved (invite codes are the only way in; no communities); Q-011 is
   dropped (one profile per person, no child profiles). The owner's words are quoted in ADR-0009.
+- **2026-12-14.** The owner, in chat: "rà lại đi, nhunng theo huớng mơi hiệu quả tinh gọn nhé, lam saạch luôn"
+  (triage it again, but in the new direction, effective and lean; clean it up), and "cư tiếp tục giả định hiệu quả và
+  làm end-to-end đi" (keep making effective assumptions, work end to end). The same day: the first invite waits for
+  two real games, "khi có Ghep Khôi Chạm Ghép" (when there are Ghép Khối and Chạm Ghép); no UAT, "không cần, từ test
+  local đây prod cho tôi dùng luôn" (not needed; from local testing straight to prod for me to use); old hub builds
+  are not supported. A `builder` at effort medium, one round, did the rest, as `[A]` calls under the standing rule
+  ("Day-to-day calls" in the agents guide):
+  - The triage gives every v1 PRD section (§5 by subsection) a verdict and who decided it. Owner verdicts stay;
+    ADR-0009's cuts (public pages, SEO, previews, email, OAuth, communities, the family layer) are recorded as the
+    owner's. The "Proposals in detail", "Order" and "First decisions" sections are removed: settled, and their
+    reasoning lives in the vision, the ADRs and this log.
+  - Tiers: MVP is what the first invite needs, plus Lấp Ô (Q-007) and error telemetry (Q-006), which the first invite
+    does not need. Cross-device sync moves to MVP, since ADR-0009 put link codes in M0.
+  - Fact: Q-007's "solo DOM games" premise is wrong; Ghép Khối and Chạm Ghép are Phaser 4 games that use v1 SDK
+    features protocol 1 lacks (the plan, "The games"). Q-007's resolution stands.
+  - Requirements for PLAY, GAMES, IDENTITY and OPS (`docs/product/requirements/`), one line each; the contract
+    additions the two games need are named, not designed. A glossary (`docs/product/glossary.md`).
+  - Q-008 resolved by ADR-0009; Q-005, Q-010, Q-016 and Q-020 left open deliberately, each with the trigger that
+    reopens it.
+  - P1 is done; P3 is next.
