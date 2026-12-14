@@ -441,3 +441,48 @@ and work end to end; report when stuck):
 - **The first invite** waits for two real games: "khi có Ghep Khôi Chạm Ghép" (when there are Ghép Khối and Chạm Ghép).
 - **No UAT** ([Q-003](../../questions.md#q-003-is-there-a-uat-stage)): "không cần, từ test local đây prod cho tôi dùng
   luôn" (not needed; from the local tests push to prod for me to use straight away).
+
+## 2026-12-14: K5b, sync and the entry flow
+
+- A `builder` at effort high built [K5b](packets/k5b-play-sync.md) in its own worktree, in one round (a first launch
+  was blocked by worktree isolation before any change). The master applied the diff on `main`, re-ran every check
+  without the cache (biome, boundaries, typecheck, test, build: 27 tasks; play 147 tests, api-client 24) and
+  `pnpm e2e` in Chromium (18 passed, B11's five included). WebKit is CI's.
+- `packages/api-client`: types generated from `openapi.json` by our own generator (no new dependency), checked in,
+  with a staleness test that fails when the document changes.
+- Deviations the master accepted `[A]`: K5a's `writeSave` keeps the sync fields of a record (`...current`), or every
+  save would erase the spacing and the same-body retry; B11 reads IndexedDB directly so it runs against a production
+  build (K9b); every E2E test joins first, so `pnpm e2e` needs Docker; the "server has no save" flag of rule 8 lives
+  in memory (a reload costs at most one extra `409`); the E2E harness imports the API's test support and the owner's
+  commands from `@toheplay/api` through a workspace link.
+- The master added `RESERVED_GAME_IDS` (`join`, `me`, `assets`, `icons`): the hub's own paths under `/play/`, which
+  the build now refuses as game ids (an open point of the builder's report).
+- Open, for later: save sync §8 (one `404` for three causes) costs one push and one `getMe` per start for a game the
+  server does not know; `/play/me` shows the avatar id as text (placeholder copy).
+- **K5b review.** A `reviewer` at effort high read the diff: no critical or high finding; 2 medium (an invite retried
+  after a lost answer on a device holding a profile sent another profile id, so the code was spent; the redemption
+  was not the only request in flight, so a late cookie of the old profile could win) and 6 low, all taken by the
+  builder in a second round. `tohe-sync` is now held shared by every request of the engine and exclusive by a
+  redemption.
+- CI's first run failed three tests in WebKit only: Playwright's `page.route` does not see requests that pass through
+  the hub's service worker in WebKit. The three tests that cut the API now run with service workers blocked; no
+  assertion changed. The master re-ran every check without the cache (play 165 tests) and Chromium E2E (18 passed).
+
+## 2026-12-14: K9a, images and the chart
+
+- A `reviewer` at effort high read [the packet](packets/k9a-images-chart.md) before the build: no critical finding;
+  4 high (the API listening on `127.0.0.1` only, `pnpm deploy`, Caddy under dropped capabilities, a missing asset
+  cached a year as HTML), 8 medium and 9 low, all taken. A `builder` at effort high built it in one round.
+- The builder's checks: `pnpm verify`; the three images from an export of the tree (api 90 MB, games 87 MB, web 43 MB
+  compressed); `helm lint --strict` and `helm template`, which fails without `knownGames`, either Secret name, a
+  bare host or a URL holding a password; `pnpm smoke`, 41 checks with every container read-only, non-root and without
+  capabilities, `migrate` twice, the owner's command, all against a role limited to 10 connections. The master
+  checked the diff and relies on CI's new `delivery` workflow for the images and the smoke test.
+- Choices the master accepted `[A]`: the games server answers `GET /healthz` on a host that names no game, for the
+  probe; a nested `deploy/helm/biome.json` keeps Biome off Helm templates; images default to
+  `ghcr.io/vinh466/toheplay-{api,web,games}`; `enableServiceLinks: false`, or Kubernetes would set `TOHE_API_PORT`
+  from a Service named `tohe-api`.
+- What the infra team must provide is in `deploy/helm/toheplay/README.md`: one Secret (`postgres-password`,
+  `identity-code-key`), a pull secret, DNS and an edge certificate for `*.games.<host>` (Universal SSL does not cover
+  it), Cloudflare's script injection off. The owner's answers on the games host, replacing v1 and who changes the
+  infra repository are open (chat, 2026-12-14).

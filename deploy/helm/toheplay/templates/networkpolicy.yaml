@@ -1,0 +1,54 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy }}
+{{- range $component := list "api" "web" "games" }}
+---
+# {{ $component }}: traffic in only from the ingress controller's namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "toheplay.name" (list $ $component) }}
+  labels:
+    {{- include "toheplay.labels" (list $ $component) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "toheplay.selectorLabels" (list $ $component) | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $np.ingressNamespace }}
+      ports:
+        - port: http
+          protocol: TCP
+  {{- if eq $component "api" }}
+  egress:
+    {{- include "toheplay.databaseEgress" $ | nindent 4 }}
+  {{- else }}
+  # Static files: no traffic out.
+  egress: []
+  {{- end }}
+{{- end }}
+---
+# The migration Job: no traffic in; out only to DNS and the database.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "toheplay.name" (list $ "migrate") }}
+  labels:
+    {{- include "toheplay.labels" (list $ "migrate") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "toheplay.selectorLabels" (list $ "migrate") | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress: []
+  egress:
+    {{- include "toheplay.databaseEgress" $ | nindent 4 }}
+{{- end }}
+

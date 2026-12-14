@@ -64,6 +64,7 @@ part.
 | `packages/ui`, `packages/i18n` | Shared tokens, components and messages | decided by the first packet that needs them |
 | `games/<id>` | `rules/` (pure), `client/` (any engine), manifest | per game |
 | `deploy/compose` | Local dev dependencies | Docker Compose (ADR-0005) |
+| `deploy/docker` | The images `api`, `web` (Caddy) and `games`, one per deployable | Docker (ADR-0005) |
 | `deploy/helm/toheplay` | The chart the infra team installs on k3s | Helm (ADR-0005) |
 
 ## API modules
@@ -150,5 +151,5 @@ The decision is ADR-0005.
 | Environment | Runs on | Owned by |
 | --- | --- | --- |
 | Local dev | Docker Compose for dependencies (project `toheplay`, no host port 5432); apps on the host | developers and agents |
-| CI | GitHub Actions; Postgres through Testcontainers | this repo |
+| CI | GitHub Actions; Postgres through Testcontainers; the images built and run once on every PR, the chart linted and templated (`delivery`) | this repo |
 | Prod | k3s, from this repo's images and Helm chart | infra team |

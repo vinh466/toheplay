@@ -1,0 +1,24 @@
+# The values CI lints and templates the chart with (.github/workflows/delivery.yml): prod's shape, with example
+# hosts and Secret names, and every optional part turned on.
+playersHost: toheplay.example.com
+knownGames: hello
+imagePullSecrets:
+  - ghcr-secret
+image:
+  api:
+    tag: ci
+  web:
+    tag: ci
+  games:
+    tag: ci
+database:
+  passwordSecret:
+    name: tohe-secrets
+identity:
+  codeKeySecret:
+    name: tohe-secrets
+ingress:
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+networkPolicy:
+  enabled: true

@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router';
 import { findGame, gameOrigin } from '../config.ts';
-import { beforeInit } from '../host/before-init.ts';
 import { PlayController, type PlayView } from '../host/controller.ts';
 import { createGameFrame } from '../host/game-frame.ts';
 import type { HubGame } from '../hub-game.ts';
 import { deviceStore } from '../store/device.ts';
+import { beforeInit } from '../sync/runtime.ts';
 import { NotFound } from './not-found.tsx';
 
 export function PlayRoute() {
