@@ -18,7 +18,7 @@ sources:
 
 - Prod gives Tò He one PostgreSQL database and role, `tohe`, limited to 10 connections (infra repository
   `vinetic-spaces/infra` at `231c654`). v1 runs in it today and its data is kept.
-- v1 (repository `vinh466/toheplay_v1` at `4b5700c`, read by a `scout` on 2026-12-14) creates the schemas
+- v1 (repository `vinh466/tohe-play`, its `main` at `4b5700c`, read by a `scout` on 2026-12-14) creates the schemas
   `registry`, `identity`, `households`, `platform`, `progress`, `telemetry`, `rooms`, `email`, `admin`, `integrity`,
   `links`, `agents` and `studio`, and keeps `__EFMigrationsHistory` in `public`
   (`services/api/src/Tohe.Api/Infrastructure/Database/Migrations/`).

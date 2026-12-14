@@ -556,3 +556,9 @@ The owner, in chat, on the master's four questions:
   3. The `web` image starts through `web-start.sh`, which refuses a missing `TOHE_GAME_ORIGINS` or anything but https
      origins in it: Caddy cannot require an environment variable by itself.
 - The master fixed two comments of `.env.example` that still named the old host shape.
+- Review (`reviewer`, high): no critical or high finding; schemas, pg-boss, the rate limiter and the outbox verified
+  to stay under `tohe_`. Fixed: the guard (`schemas.int.test.ts`) now starts from a database that holds the earlier
+  app's `identity` schema and `public."__EFMigrationsHistory"`, and proves `migrate` leaves both as they were; the
+  chart README names the one-time connection squeeze of the switch from v1 and the games' `tls` list that must follow
+  `knownGames`; `config.ts`'s message names `MAX_ID_LENGTH`; the M0 goal names the new host shape; ADR-0011 names v1's
+  repository as GitHub does. Left: a check that `knownGames` lists every built game, for when a second game arrives.

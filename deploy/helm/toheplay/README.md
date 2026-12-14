@@ -74,7 +74,7 @@ only on a host that names no game, so it is unreachable through the Ingress.
 | `ingress.enabled` | `true` | Both Ingresses |
 | `ingress.className` | `traefik` | |
 | `ingress.annotations` | `{}` | Added to both Ingresses, such as `traefik.ingress.kubernetes.io/router.entrypoints: websecure` |
-| `ingress.players.tls`, `ingress.games.tls` | `[]` | Each Ingress's `tls` list, as Kubernetes takes it (the games' hosts are each `game-<id>.<playersHost>`). Empty when the edge terminates TLS |
+| `ingress.players.tls`, `ingress.games.tls` | `[]` | Each Ingress's `tls` list, as Kubernetes takes it. Empty when the edge terminates TLS. When it is not, `ingress.games.tls` must list every game's host, `game-<id>.<playersHost>`, and change with `knownGames` |
 | `networkPolicy.enabled` | `false` | When on: each pod takes traffic only from the ingress controller's namespace; `api` and the Job reach only DNS and the database; `web` and `games` reach nothing |
 | `networkPolicy.ingressNamespace` | `kube-system` | The ingress controller's namespace |
 | `networkPolicy.dns.namespace`, `.podSelector` | `kube-system`, `k8s-app: kube-dns` | The cluster's DNS pods |
@@ -162,6 +162,12 @@ the references a release would push, and pushes nothing.
 
 - **New packages are private.** Making them readable by prod's pull secret is the owner's step on GitHub.
 - **Prod still runs v1** (`vinh466/tohe-play`, chart `tohe`). Switching it to this chart is a change in the infra
-  repository, with this chart's values and the Secrets above; nothing here changes prod.
+  repository, with this chart's values and the Secrets above; nothing here changes prod. Use a release name other
+  than v1's `tohe`: v1's Deployments `tohe-api` and `tohe-games` have other selectors, which Kubernetes cannot change.
+  v1's data stays: this chart's schemas are `tohe_*` only
+  ([ADR-0011](../../../docs/decisions/0011-schemas-under-one-prefix.md)).
+- **The switch from v1 shares the role's 10 connections once.** The Job (2) runs while v1's API still holds up to 8;
+  this chart's API then starts while v1's is being pruned, so its first start may fail on the connection limit and
+  restart once v1's pods are gone. Nothing is lost; the site may answer errors for a minute or two.
 - **Migrations do not roll back.** The Job only migrates forward; going back to an older release keeps the newer
   schema.

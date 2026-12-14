@@ -6,7 +6,7 @@ The thinnest working slice that crosses every boundary of ADR-0002, as ADR-0008 
 
 1. A closed entry page for invited players ([ADR-0009](../../decisions/0009-private-app-for-friends.md)).
 2. A player enters with the owner's invite code and a username, once.
-3. `/play` loads one game from its own origin, `<id>.games.<domain>`, in a sandboxed iframe
+3. `/play` loads one game from its own origin, `game-<id>.<domain>` (ADR-0010), in a sandboxed iframe
    ([ADR-0008](../../decisions/0008-one-origin-per-game.md)).
 4. The game completes the handshake and calls `save()` while offline.
 5. The save reaches the API and PostgreSQL under the player's profile once the network is back.
