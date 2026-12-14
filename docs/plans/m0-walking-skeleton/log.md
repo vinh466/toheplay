@@ -522,3 +522,22 @@ and work end to end; report when stuck):
   cluster deleted; `publish-dry-run` passed and `publish` skipped (no tag). With #26 to #29 merged, every point of
   M0's "Done when" is proven in CI, so M0 is done. Prod is not part of M0: switching prod from v1 waits on the owner
   (the games host's certificate, replacing v1 in namespace `tohe`, the infra repository's change).
+
+## 2026-12-14: merged, and the way to prod
+
+The owner, in chat, on the master's four questions:
+
+- "bạn merge đi và làm tiếp" (you merge, and carry on). The master squash-merged #26, #27, #28 and #29 in order,
+  resolving the docs conflicts (both log entries kept); #29 was stacked, and its tree before the merge equalled main's
+  plus K9b's 23 files.
+- "ta dùng subdomain 1 cấp thôi, kiểm tra và kế hoạch lại cho việc này sạch từ đầu giúp tôi nhé" (one-level subdomains
+  only; check and re-plan it cleanly from the start): [ADR-0010](../../decisions/0010-first-level-game-hosts.md),
+  games at `game-<id>.<players' host>`.
+- "dùng lại DB nhưng schema mới hoàn toàn nhé" (reuse the database, with entirely new schemas). A `scout` found that
+  v1 uses 13 schemas in database `tohe`, `identity` among them, so the rebuild's `identity` would have collided:
+  [ADR-0011](../../decisions/0011-schemas-under-one-prefix.md), every schema under `tohe_`.
+- "bạn tự làm đi" (do it yourself), on changing the infra repository. Facts found the same day (`vinetic-spaces/infra`
+  at `231c654`): a merge to `master` is the deploy (Argo CD); secrets come only from Infisical; DNS is by hand in
+  Cloudflare; `tohe` has no image pull secret and v1's images and chart are public `[A]`. This machine has no
+  Infisical CLI and no Cloudflare token.
+- Packet [K9c](packets/k9c-hosts-and-schemas.md) builds ADR-0010 and ADR-0011 before the first deploy.
