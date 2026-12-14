@@ -108,23 +108,25 @@ Everything binds to `127.0.0.1`. `*.localhost` resolves to loopback without edit
 | `https://toheplay.localhost:8443/api/*`, `/ws*` | API dev server | `TOHE_API_PORT` (7100) |
 | `https://toheplay.localhost:8443/play`, `/play/*` | Play dev server | `TOHE_PLAY_PORT` (7300) |
 | `https://toheplay.localhost:8443/` (everything else) | Site dev server | `TOHE_SITE_PORT` (7200) |
-| `https://<id>.games.toheplay.localhost:8443/<version>/` | Games server, started by the Play dev server: the game whose built `game.json` has that `id`, from `games/*/dist` ([Play](#play)) | `TOHE_GAMES_PORT` (7400) |
+| `https://game-<id>.toheplay.localhost:8443/<version>/` | Games server, started by the Play dev server: the game whose built `game.json` has that `id`, from `games/*/dist` ([Play](#play)) | `TOHE_GAMES_PORT` (7400) |
 | `127.0.0.1:55432` | PostgreSQL, user, password and database `toheplay` | `TOHE_PG_PORT` (55432) |
 
 The HTTPS port is `TOHE_HTTPS_PORT` (8443). `DATABASE_URL` in `.env.example` points at the database. Caddy runs on the
 host network so it reaches the dev servers on `127.0.0.1`; a dev server listens on `127.0.0.1` at its port. Caddy
 listens on no other port: no HTTP redirect, no admin API.
 
-Each game has its own host, `<id>.games.toheplay.localhost`, under one wildcard certificate from Caddy's CA; Caddy
-passes the `Host` header on, and the games server picks the game from it, as the games service does in prod
-(ADR-0008, decision 8). Every host answers `GET /__stack` with `200 ok` from Caddy itself, so the stack can be checked
+Each game has its own host, `game-<id>.toheplay.localhost`, one level below the players' host, under one wildcard
+certificate (`*.toheplay.localhost`) from Caddy's CA; the exact `toheplay.localhost` site wins for the players' host.
+Caddy passes the `Host` header on, and the games server picks the game from it, as the games service does in prod
+([ADR-0010](../decisions/0010-first-level-game-hosts.md), decisions 1 and 4); a host not named `game-<id>` answers
+`404`. Every host answers `GET /__stack` with `200 ok` from Caddy itself, so the stack can be checked
 before any app runs. A route whose dev server is not running answers `502`.
 
 ```sh
 pnpm stack:up
 pnpm stack:ca
 curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/__stack
-curl --cacert .dev/caddy-root.crt https://hello.games.toheplay.localhost:8443/__stack
+curl --cacert .dev/caddy-root.crt https://game-hello.toheplay.localhost:8443/__stack
 ```
 
 ### Why HTTPS, and trusting Caddy's root certificate
@@ -218,9 +220,11 @@ curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/api/health/rea
   `packages/contract`.
 - **The API never migrates on start.** `pnpm db:migrate` (`pnpm --filter @toheplay/api migrate`) is the only way the
   schema changes in dev, as the migration Job is in prod ([ADR-0005](../decisions/0005-environments-and-delivery.md)).
-  It runs every module's migrations, then installs or upgrades pg-boss's schema `pgboss` with every job queue and
-  schedule ([Events and jobs](../architecture/overview.md#events-and-jobs)). It exits 1 on any failure. The API
-  refuses to start until it has run.
+  It runs every module's migrations, then installs or upgrades pg-boss's schema `tohe_pgboss` with every job queue and
+  schedule ([Events and jobs](../architecture/overview.md#events-and-jobs)). Every schema it makes is `tohe_<name>`
+  ([ADR-0011](../decisions/0011-schemas-under-one-prefix.md)); a dev database migrated before that holds schemas
+  without the prefix: reset it once (`pnpm stack:reset`, then `pnpm stack:up` and `pnpm db:migrate`). It exits 1 on
+  any failure. The API refuses to start until it has run.
 - **`pnpm dev` does not reload.** It runs `src/main.ts` with Node's type stripping and no file watcher, because the
   development host runs out of inotify watches. Stop it (`Ctrl+C`) and start it again after a change.
 - Logs are JSON lines on stdout (pino).
@@ -421,14 +425,14 @@ pnpm build                          # games/*/dist must exist: the games server 
 pnpm db:migrate
 pnpm --filter @toheplay/api dev     # the API on 127.0.0.1:7100: the hub lets a player in and syncs saves through it
 pnpm --filter @toheplay/play dev    # Vite on 127.0.0.1:7300 (base /play/, polling) and the games server on 7400
-curl --cacert .dev/caddy-root.crt https://hello.games.toheplay.localhost:8443/__stack
+curl --cacert .dev/caddy-root.crt https://game-hello.toheplay.localhost:8443/__stack
 pnpm --filter @toheplay/api identity invite create --label dev
 ```
 
 Open the invite's link, take a username, then `https://toheplay.localhost:8443/play/hello`. Until the device holds its
 profile on the server, every page of the hub shows `/play/join`; after that, the hub and its saves work offline, and
-saves reach `saves.saves` when the API answers (`pnpm stack:psql`). The game loads from
-`https://hello.games.toheplay.localhost:8443`. `dev` and `build` read the root `.env` when it exists; a variable set
+saves reach `tohe_saves.saves` when the API answers (`pnpm stack:psql`). The game loads from
+`https://game-hello.toheplay.localhost:8443`. `dev` and `build` read the root `.env` when it exists; a variable set
 in the shell wins. `dev` does not rebuild games; run `pnpm build` again after changing one. There is no Fast Refresh:
 reload the page after a change.
 
@@ -440,9 +444,9 @@ game's origin, or bump the game's `version` ([Game Contract](../architecture/con
 | Variable | Default | What |
 | --- | --- | --- |
 | `TOHE_PLAY_PORT` | `7300` | Port of the Vite dev server; Caddy proxies `/play` and `/play/*` to it |
-| `TOHE_GAMES_PORT` | `7400` | Port of the games server; Caddy proxies `*.games.toheplay.localhost` to it |
+| `TOHE_GAMES_PORT` | `7400` | Port of the games server; Caddy proxies `*.toheplay.localhost` (each `game-<id>`) to it |
 | `TOHE_PLAYERS_ORIGIN` | `https://toheplay.localhost:<TOHE_HTTPS_PORT>` | The origin in the games' `frame-ancestors`; a build refuses a game origin equal to it |
-| `VITE_TOHE_GAME_ORIGINS` | none | At build only: a JSON object from game id to origin, in place of `https://<id>.games.<host>`. Only the E2E build sets it |
+| `VITE_TOHE_GAME_ORIGINS` | none | At build only: a JSON object from game id to origin, in place of `https://game-<id>.<host>`. Only the E2E build sets it |
 
 ### Build
 
@@ -471,7 +475,7 @@ pnpm --filter @toheplay/play e2e --project chromium                     # one br
 - Every test lets a new player in through `/play/join`, with an invite made by the owner's commands' logic
   (`createOwnerCommands`) on the stack's database. `e2e/sync.spec.ts` is M0's end-to-end proof
   ([Play hub, Sync](../architecture/play.md#sync)): it reads the device's data from IndexedDB directly and queries
-  `saves.saves` with `pg`.
+  `tohe_saves.saves` with `pg`.
 - The games are `games/hello/dist` and the fixture games of `apps/play/e2e/fixtures/`, which speak the protocol by
   hand so they can misbehave on purpose.
 - Only the E2E build exposes `window.__toheTest`, which reads and writes the device's data through the app's own
@@ -484,17 +488,18 @@ pnpm --filter @toheplay/play e2e --project chromium                     # one br
   certificate error.
 - WebKit needs its system libraries, as for conformance; CI's `e2e` job runs both browsers.
 - **Against a deployed stack** (K9b; `pnpm cluster` sets these): set `TOHE_E2E_BASE_URL` (the players' origin,
-  `https://...`), `TOHE_E2E_DATABASE_URL` (its database, to make codes and read `saves.saves`) and
+  `https://...`), `TOHE_E2E_DATABASE_URL` (its database, to make codes and read `tohe_saves.saves`) and
   `TOHE_E2E_IDENTITY_CODE_KEY` (its `TOHE_IDENTITY_CODE_KEY`). The harness then starts nothing and builds nothing, and
   only `e2e/sync.spec.ts` and `e2e/csp.spec.ts` run, in Chromium only. Point them only at a throwaway stack: the tests
-  make invites and profiles in that database. The base URL must be `https://` and its host `localhost` or
-  `*.localhost`; a host containing `prod` is refused unless `TOHE_E2E_ALLOW_PROD=1` is set too. On port 443 (no port in
-  the base URL), `TOHE_E2E_CONNECT_TO=127.0.0.1:<port>` is required: Chromium's `--host-resolver-rules` sends the
-  players' host and `*.games.<host>` there, so the pages keep the default port the API's origin check and the games'
-  `frame-ancestors` expect, and nothing else on this machine's port 443 is reached.
+  make invites and profiles in that database. The base URL must be `https://` and its host `localhost` or `*.localhost`;
+  a host containing `prod` is refused unless `TOHE_E2E_ALLOW_PROD=1` is set too. On port 443 (no port in the base URL),
+  `TOHE_E2E_CONNECT_TO=127.0.0.1:<port>` is required: Chromium's `--host-resolver-rules` sends the players' host and
+  `*.<host>` (each game's `game-<id>.<host>`) there, so the pages keep the default port the API's origin check and the
+  games' `frame-ancestors` expect, and nothing else on this machine's port 443 is reached.
 - **Content Security Policy.** Every test fails on any `securitypolicyviolation` event in any document or frame of its
   contexts (`watchCsp` in `e2e/support.ts`; a test watches each context it makes itself). `e2e/csp.spec.ts` loads `/`
-  and `/play/` under the players' host's policy; it runs only against a deployed stack, since the harness's own server
+  and `/play/` under the players' host's policy, whose `frame-src` names exactly the known games' origins (the
+  harness's `hello`, `https://game-hello.<host>`); it runs only against a deployed stack, since the harness's own server
   sends no policy.
 - The harness's API runs in its own process group under a small guard that stops it when the harness exits, a kill
   included; if its port was taken between the probe and the listen, the harness tries another, up to 3 times.
@@ -511,7 +516,7 @@ needs (values, Secrets, hosts, upgrades) is in the chart's own
 | Image | Dockerfile | Runs |
 | --- | --- | --- |
 | `api` | `deploy/docker/api.Dockerfile` | `node dist/main.js` (the API, port 7100); also `node dist/migrate.js` (the migration Job) and `node dist/identity-cli.js` (the owner's commands) |
-| `web` | `deploy/docker/web.Dockerfile` | Caddy on port 8080 (`deploy/docker/web.Caddyfile`): `apps/site` at `/`, `apps/play` at `/play/` |
+| `web` | `deploy/docker/web.Dockerfile` | Caddy on port 8080 (`deploy/docker/web.Caddyfile`): `apps/site` at `/`, `apps/play` at `/play/`. Requires `TOHE_GAME_ORIGINS`, the known games' origins, space-separated (`https://game-hello.toheplay.io.vn`), its CSP's `frame-src`; `deploy/docker/web-start.sh` refuses to start without it or with anything but https origins |
 | `games` | `deploy/docker/games.Dockerfile` | `packages/game-kit/src/serve.ts`, built, on port 8080: every `games/*` build, one host per game |
 
 Each builds from the repository root, from source: `.dockerignore` keeps every local `node_modules` and `dist` out, so
@@ -524,15 +529,16 @@ pnpm smoke                       # builds the three images, then runs them; Dock
 node deploy/smoke.ts --no-build  # runs toheplay-{api,web,games}:smoke as they are
 ```
 
-**`pnpm smoke`** (`deploy/smoke.ts`) runs each image once, locked down as the chart runs it (`--read-only`,
-`--cap-drop ALL`, `no-new-privileges`, uid 1000, a `tmpfs` where the chart mounts an `emptyDir`), on a Docker network
-of its own with a throwaway PostgreSQL from `deploy/compose/compose.yaml`'s image and a `tohe` role limited to 10
-connections. It runs `migrate` twice and the API with a database URL without a password plus `PGPASSWORD`, as the
-chart does; the owner's command in the API's container; then checks the headers and cache rules of the players' host,
-`X-Robots-Tag` on the API, the games' headers by `Host`, that the `games` image holds no Playwright, and that every
-process runs as uid 1000 with no capability. Its containers and network are named `toheplay-smoke-<random>-*`, publish
-only on `127.0.0.1` at ports Docker picks, and are removed at the end. CI's `delivery` workflow builds the images with
-the GitHub Actions cache, runs the smoke test, lints and templates the chart, runs the cluster check (below) and the
+**`pnpm smoke`** (`deploy/smoke.ts`) runs each image once, locked down as the chart runs it (`--read-only`, `--cap-drop
+ALL`, `no-new-privileges`, uid 1000, a `tmpfs` where the chart mounts an `emptyDir`), on a Docker network of its own
+with a throwaway PostgreSQL from `deploy/compose/compose.yaml`'s image and a `tohe` role limited to 10 connections. It
+runs `migrate` twice and the API with a database URL without a password plus `PGPASSWORD`, as the chart does; the
+owner's command in the API's container; then checks the headers and cache rules of the players' host, `X-Robots-Tag` on
+the API, the games' headers by `Host` (`game-<id>.<host>`; the old two-level shape answers `404`), that `web` refuses to
+start without a valid `TOHE_GAME_ORIGINS`, that the `games` image holds no Playwright, and that every process runs as
+uid 1000 with no capability. Its containers and network are named `toheplay-smoke-<random>-*`, publish only on
+`127.0.0.1` at ports Docker picks, and are removed at the end. CI's `delivery` workflow builds the images with the
+GitHub Actions cache, runs the smoke test, lints and templates the chart, runs the cluster check (below) and the
 release's dry run; it pushes only on a release tag.
 
 The games server outside the image, after `pnpm build`: `TOHE_PLAYERS_ORIGIN=https://toheplay.localhost:8443 node
@@ -576,11 +582,13 @@ bash deploy/cluster/run.sh --no-build # with images already built under the name
   the pods, events and logs are printed.
 - **What it does:** imports the images into the cluster (never pushed) and runs PostgreSQL from `compose.yaml`'s image
   in prod's shape (`deploy/cluster/postgres.yaml`: namespace `data`, Service `postgres-rw`, a `tohe` role limited to 10
-  connections). It makes a throwaway CA and one certificate for `toheplay.localhost` and `*.games.toheplay.localhost`,
-  served by k3s's own Traefik, and installs the chart as a release packages it (`deploy/release.sh package`) with
+  connections). It makes a throwaway CA and one certificate for `toheplay.localhost` and `*.toheplay.localhost`, served
+  by k3s's own Traefik, and installs the chart as a release packages it (`deploy/release.sh package`) with
   `deploy/cluster/values.yaml` and NetworkPolicy on, `helm install --wait`. It prints the migration Job's log, streamed
-  while the Job runs, and the applied migrations; checks `GET /api/health/ready` through the Ingress
-  (`curl --connect-to`); then runs the E2E suite against `https://toheplay.localhost` in Chromium (below).
+  while the Job runs, the applied migrations, and the database's schemas, failing on any schema outside `tohe_` or a
+  table in `public` (ADR-0011); checks `GET /api/health/ready` through the Ingress (`curl --connect-to`),
+  `https://game-hello.toheplay.localhost` answering `200` and `game-nope`, a host no Ingress names, `404`; then runs the
+  E2E suite against `https://toheplay.localhost` in Chromium (below).
 
 ### Releases
 

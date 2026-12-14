@@ -75,7 +75,7 @@ describe('me.int', () => {
     }
     expect(await redeemLinkCode(h.app, pending.code)).toMatchObject({ status: 400 });
     const { rows } = await sql<{ n: string }>`
-      select count(*) as n from identity.retired_ids where kind = 'profile_id' and value = ${player.profileId}`.execute(
+      select count(*) as n from tohe_identity.retired_ids where kind = 'profile_id' and value = ${player.profileId}`.execute(
       h.db,
     );
     expect(Number(rows[0]?.n)).toBe(1);

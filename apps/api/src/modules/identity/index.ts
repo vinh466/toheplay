@@ -10,7 +10,7 @@ import type { Logger } from '../../platform/logger.ts';
 import type { Outbox } from '../../platform/outbox.ts';
 import { codeKeys } from './codes.ts';
 import type { IdentityContext } from './context.ts';
-import { IDENTITY_SCHEMA, identityDb } from './db.ts';
+import { IDENTITY_MODULE, identityDb } from './db.ts';
 import { type ResolvedProfile, resolveProfile } from './devices.ts';
 import { createIdentityLimiters, type IdentityLimiters, type LimitOutcome } from './limiter.ts';
 import { type RetentionResult, runRetention } from './profiles.ts';
@@ -65,7 +65,7 @@ export interface IdentityModule {
 }
 
 export function createIdentity(deps: IdentityDependencies): IdentityModule {
-  deps.outbox.addSource(IDENTITY_SCHEMA);
+  deps.outbox.addSource(IDENTITY_MODULE);
   const limiters = deps.limiters ?? createIdentityLimiters(deps.db);
   const ctx: IdentityContext = {
     db: identityDb(deps.db),

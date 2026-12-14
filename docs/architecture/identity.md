@@ -7,6 +7,7 @@ sources:
   - docs/decisions/0009-private-app-for-friends.md
   - docs/decisions/0008-one-origin-per-game.md
   - docs/decisions/0004-identity-own-module.md
+  - docs/decisions/0011-schemas-under-one-prefix.md
   - docs/research/2026-12-07-auth-options.md
   - docs/architecture/overview.md
   - archive/v1/tohe-PRD.md
@@ -98,7 +99,8 @@ ASVS V6.1.3 and V6.3.4 ask for every authentication pathway to be listed [V]. Th
 
 ## 3. Data model
 
-All tables live in the Postgres schema `identity`, accessed with Kysely (ADR-0003). No other module reads them
+All tables live in the Postgres schema `tohe_identity` (ADR-0011: every schema of the rebuild is `tohe_<name>`),
+accessed with Kysely (ADR-0003). No other module reads them
 (ADR-0002, rule 1). Other modules learn about changes through outbox events (§3.7). `now()` in this spec is the
 API's clock, passed to SQL as a parameter, so tests can move it (K8b). Every stamp and every comparison uses that one
 clock, which is safe with one API replica (ADR-0002); several replicas would shift expiry and the replay window by
@@ -200,7 +202,7 @@ keeps them apart. No key holds an IP address **(K8b)**.
 
 ### 3.7 Events published
 
-Written to `identity.outbox` in the transaction of the change (ADR-0002, rule 1; the outbox of
+Written to `tohe_identity.outbox` in the transaction of the change (ADR-0002, rule 1; the outbox of
 [overview, Events and jobs](overview.md#events-and-jobs)):
 
 | Event | When | Consumers |
@@ -227,10 +229,11 @@ Written to `identity.outbox` in the transaction of the change (ADR-0002, rule 1;
 ### 3.9 What K8 created and what K8b changes
 
 K8's migration created `devices`, `profiles` (the K7 shape), `retired_ids`, `rate_limits` and `outbox`. Merged
-migrations are never edited. K8b adds one migration [new]:
+migrations are never edited; the one exception, ADR-0011 (decision 3), renamed the schema of both migrations to
+`tohe_identity` in place, before any database outside dev and tests held them. K8b adds one migration [new]:
 
-1. It **refuses to run** when `identity.profiles` or `identity.devices` holds a row, with a message to reset the dev
-   database. Nothing is deployed before K9, so only dev and test databases have K8 rows `[A]`.
+1. It **refuses to run** when `tohe_identity.profiles` or `tohe_identity.devices` holds a row, with a message to reset
+   the dev database. Nothing is deployed before K9, so only dev and test databases have K8 rows `[A]`.
 2. `profiles`: drops the K7 columns and their constraints and indexes (§3.2); adds `username` with its CHECK and
    unique index.
 3. `devices`: adds `profile_id` NOT NULL with its FK and index.

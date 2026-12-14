@@ -1,4 +1,4 @@
-// Identity's rate limits (identity spec §6), on rate-limiter-flexible's Postgres store in identity.rate_limits, on
+// Identity's rate limits (identity spec §6), on rate-limiter-flexible's Postgres store in tohe_identity.rate_limits, on
 // the API's pool. Rate limits are identity's (ADR-0004), also when another module needs one. No key holds an IP
 // address, and nothing here reads a client address (ADR-0009 §4).
 //

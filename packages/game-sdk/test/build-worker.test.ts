@@ -104,7 +104,7 @@ describe('tohe-game-sw', () => {
   it('the written worker runs: it listens to install, activate and fetch on its global scope', () => {
     const listened: string[] = [];
     const self = {
-      location: { href: 'https://hello.games.example/0.1.0/sw.js' },
+      location: { href: 'https://game-hello.example/0.1.0/sw.js' },
       caches: {},
       fetch: () => {},
       addEventListener: (type: string) => listened.push(type),

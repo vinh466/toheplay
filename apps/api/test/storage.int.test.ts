@@ -81,14 +81,14 @@ describe('storage.int', () => {
     // Every row of every identity table, as text: bytea shows as hex, so a stored secret would show in some form.
     const { rows: tables } = await sql<{ table_name: string }>`
       select table_name from information_schema.tables
-      where table_schema = 'identity' and table_type = 'BASE TABLE' order by table_name`.execute(h.db);
+      where table_schema = 'tohe_identity' and table_type = 'BASE TABLE' order by table_name`.execute(h.db);
     expect(tables.map((t) => t.table_name)).toEqual(
       expect.arrayContaining(['devices', 'invite_codes', 'link_codes', 'outbox', 'profiles', 'rate_limits']),
     );
     let dump = '';
     for (const { table_name } of tables) {
       const { rows } = await sql<{ row: string }>`
-        select row_to_json(t)::text as row from ${sql.table(`identity.${table_name}`)} t`.execute(h.db);
+        select row_to_json(t)::text as row from ${sql.table(`tohe_identity.${table_name}`)} t`.execute(h.db);
       dump += `${rows.map((r) => r.row).join('\n')}\n`;
     }
     expect(dump.length).toBeGreaterThan(1000);
@@ -103,12 +103,12 @@ describe('storage.int', () => {
 
     // No column is made to hold an address, a user agent or a fingerprint.
     const { rows: columns } = await sql<{ column_name: string }>`
-      select column_name from information_schema.columns where table_schema = 'identity'`.execute(h.db);
+      select column_name from information_schema.columns where table_schema = 'tohe_identity'`.execute(h.db);
     for (const { column_name } of columns) {
       expect(column_name).not.toMatch(/(^|_)(ip|ips|address|addr|remote|forwarded|agent|ua|fingerprint)(_|$)/);
     }
     // Every limiter key is one of §6's, keyed by an id.
-    const { rows: keys } = await sql<{ key: string }>`select key from identity.rate_limits`.execute(h.db);
+    const { rows: keys } = await sql<{ key: string }>`select key from tohe_identity.rate_limits`.execute(h.db);
     const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
     expect(keys.length).toBeGreaterThan(0);
     for (const { key } of keys) {

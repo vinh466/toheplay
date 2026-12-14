@@ -29,7 +29,7 @@ beforeEach(async () => {
 
 async function stored(profileId: string): Promise<string | undefined> {
   const { rows } = await sql<{ username: string }>`
-    select username from identity.profiles where id = ${profileId}`.execute(h.db);
+    select username from tohe_identity.profiles where id = ${profileId}`.execute(h.db);
   return rows[0]?.username;
 }
 
@@ -67,7 +67,7 @@ describe('usernames.int', () => {
       const results = await Promise.all(invites.map((i) => redeem(h.app, { code: i.code, username: wanted })));
       expect(results.map((r) => r.status).sort(), `round ${round}`).toEqual([201, 409, 409]);
       const { rows } = await sql<{ n: string }>`
-        select count(*) as n from identity.profiles where username = ${wanted}`.execute(h.db);
+        select count(*) as n from tohe_identity.profiles where username = ${wanted}`.execute(h.db);
       expect(Number(rows[0]?.n)).toBe(1);
     }
 

@@ -2,8 +2,11 @@
 // hand next to the migrations that make them.
 import type { ColumnType, Generated, Kysely } from 'kysely';
 import type { Database } from '../../platform/db.ts';
+import { schemaName } from '../../platform/schemas.ts';
 
-export const IDENTITY_SCHEMA = 'identity';
+// The module's name, which names its outbox's events ('identity.<event>'), and its schema, `tohe_identity` (ADR-0011).
+export const IDENTITY_MODULE = 'identity';
+export const IDENTITY_SCHEMA = schemaName(IDENTITY_MODULE);
 
 type Timestamp = ColumnType<Date, Date, Date>;
 

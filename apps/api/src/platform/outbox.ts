@@ -1,8 +1,9 @@
 // The per-module outbox and its in-process dispatcher (ADR-0002 rule 1; packet K8, decision I2).
 //
-// A module that emits events owns a `<schema>.outbox` table and writes an event into it in the same transaction as
-// the change, through `emit`. The dispatcher, in the API process (one replica, ADR-0002 rule 6), claims due rows with
-// `FOR UPDATE SKIP LOCKED` and calls the in-process subscribers.
+// A module that emits events owns an outbox table in its schema, `tohe_<module>.outbox` (ADR-0011; `schemaName` of
+// schemas.ts), and writes an event into it in the same transaction as the change, through `emit`. Events are named
+// after the module, never its schema: '<module>.<event>'. The dispatcher, in the API process (one replica, ADR-0002
+// rule 6), claims due rows with `FOR UPDATE SKIP LOCKED` and calls the in-process subscribers.
 //
 // - One row per (event, subscriber): delivery is tracked per subscriber, so one failing subscriber never re-runs the
 //   others. The subscribers of an event type are those registered when it is emitted.
@@ -16,10 +17,10 @@
 // The table a module copies into its own migrations, with its own schema name (a merged migration is never edited,
 // so the shape is copied, not imported):
 //
-//   create table <schema>.outbox (
+//   create table tohe_<module>.outbox (
 //     id bigint generated always as identity primary key,
 //     event_id uuid not null,
-//     type text not null,                 -- '<schema>.<event>', e.g. 'identity.profile_deleted'
+//     type text not null,                 -- '<module>.<event>', e.g. 'identity.profile_deleted'
 //     payload jsonb not null,
 //     subscriber text not null,
 //     created_at timestamptz not null,
@@ -30,14 +31,15 @@
 //     last_error text,
 //     unique (event_id, subscriber)
 //   );
-//   create index outbox_due on <schema>.outbox (next_attempt_at) where processed_at is null and failed_at is null;
-//   create index outbox_processed on <schema>.outbox (processed_at) where processed_at is not null;
+//   create index outbox_due on tohe_<module>.outbox (next_attempt_at) where processed_at is null and failed_at is null;
+//   create index outbox_processed on tohe_<module>.outbox (processed_at) where processed_at is not null;
 import { randomUUID } from 'node:crypto';
 import { type QueryExecutorProvider, sql } from 'kysely';
 import { type Clock, systemClock } from './clock.ts';
 import type { Database } from './db.ts';
 import type { ScheduledQueue } from './jobs.ts';
 import type { Logger } from './logger.ts';
+import { schemaName } from './schemas.ts';
 
 export const OUTBOX_POLL_INTERVAL_MS = 1_000;
 export const OUTBOX_BATCH_SIZE = 50;
@@ -71,7 +73,7 @@ export function outboxBackoffMs(attempt: number): number {
   return Math.min(BACKOFF_BASE_MS * 2 ** Math.max(attempt - 1, 0), BACKOFF_MAX_MS);
 }
 
-// An event as a module emits it. `type` is '<schema>.<name>'; the schema is the emitting module's.
+// An event as a module emits it. `type` is '<module>.<name>'; the module is the emitting one.
 export interface OutboxEvent {
   readonly type: string;
   readonly payload: unknown;
@@ -90,6 +92,7 @@ export type EventHandler<E extends OutboxEvent = OutboxEvent> = (event: Delivere
 // A claimed delivery, as `claim` returns it.
 export interface ClaimedDelivery {
   readonly id: string;
+  // The schema of the outbox it was claimed from, `tohe_<module>`.
   readonly schema: string;
   readonly eventId: string;
   readonly type: string;
@@ -107,14 +110,14 @@ interface ClaimedRow {
   attempts: number;
 }
 
-const SCHEMA_NAME = /^[a-z][a-z0-9_]*$/;
 const SUBSCRIBER_NAME = /^[a-z][a-z0-9_.-]*$/;
 
 export class Outbox {
   readonly #db: Database;
   readonly #logger: Logger;
   readonly #clock: Clock;
-  readonly #schemas = new Set<string>();
+  // module → its schema, `tohe_<module>`
+  readonly #sources = new Map<string, string>();
   // type → subscriber name → handler
   readonly #subscribers = new Map<string, Map<string, EventHandler>>();
   #timer: NodeJS.Timeout | undefined;
@@ -132,10 +135,16 @@ export class Outbox {
     this.#clock = clock;
   }
 
-  // Declares that `schema` has an outbox table. Its events are named '<schema>.<name>'.
-  addSource(schema: string): void {
-    if (!SCHEMA_NAME.test(schema)) throw new Error(`outbox: "${schema}" is not a schema name`);
-    this.#schemas.add(schema);
+  // Declares that `module` has an outbox table, in its schema `tohe_<module>`. Its events are named
+  // '<module>.<name>'.
+  addSource(module: string): void {
+    let schema: string;
+    try {
+      schema = schemaName(module);
+    } catch {
+      throw new Error(`outbox: "${module}" is not a module name`);
+    }
+    this.#sources.set(module, schema);
   }
 
   // Registers `handler` as `subscriber` for one event type. Register every subscriber while building the app, before
@@ -173,7 +182,7 @@ export class Outbox {
     this.#running = true;
     this.#schedule(0);
     this.#logger.info(
-      { sources: [...this.#schemas], pollMs: OUTBOX_POLL_INTERVAL_MS, batch: OUTBOX_BATCH_SIZE },
+      { sources: [...this.#sources.values()], pollMs: OUTBOX_POLL_INTERVAL_MS, batch: OUTBOX_BATCH_SIZE },
       'outbox: dispatcher started',
     );
   }
@@ -201,8 +210,8 @@ export class Outbox {
   // One pass over every source: claims due rows and delivers them. Returns how many deliveries ran.
   async dispatchOnce(): Promise<number> {
     let delivered = 0;
-    for (const schema of this.#schemas) {
-      for (const row of await this.claim(schema)) {
+    for (const module of this.#sources.keys()) {
+      for (const row of await this.claim(module)) {
         await this.deliver(row);
         delivered += 1;
       }
@@ -210,9 +219,12 @@ export class Outbox {
     return delivered;
   }
 
-  // Claims up to OUTBOX_BATCH_SIZE due rows of `schema`: counts the attempt and moves `next_attempt_at` to the
-  // back-off time, so the row comes back by itself if this process dies before `deliver` marks it.
-  async claim(schema: string): Promise<ClaimedDelivery[]> {
+  // Claims up to OUTBOX_BATCH_SIZE due rows of the outbox of `module`, a declared source: counts the attempt and moves
+  // `next_attempt_at` to the back-off time, so the row comes back by itself if this process dies before `deliver`
+  // marks it.
+  async claim(module: string): Promise<ClaimedDelivery[]> {
+    const schema = this.#sources.get(module);
+    if (schema === undefined) throw new Error(`outbox: no outbox source "${module}"`);
     const now = this.#clock();
     const table = sql.id(schema, 'outbox');
     // The back-off is computed in SQL from the new attempt count: 30 s · 2^(attempts), capped (see outboxBackoffMs).
@@ -284,7 +296,7 @@ export class Outbox {
   async cleanup(): Promise<number> {
     const cutoff = new Date(this.#clock().getTime() - OUTBOX_RETENTION_DAYS * 86_400_000);
     let deleted = 0;
-    for (const schema of this.#schemas) {
+    for (const schema of this.#sources.values()) {
       const result = await sql`
         delete from ${sql.id(schema, 'outbox')} where processed_at < ${cutoff}`.execute(this.#db);
       deleted += Number(result.numAffectedRows ?? 0n);
@@ -303,12 +315,14 @@ export class Outbox {
     );
   }
 
+  // The schema of the outbox an event type is written to.
   #sourceOf(type: string): string {
-    const [schema, name, ...rest] = type.split('.');
-    if (schema === undefined || name === undefined || name === '' || rest.length > 0) {
-      throw new Error(`outbox: "${type}" is not '<schema>.<event>'`);
+    const [module, name, ...rest] = type.split('.');
+    if (module === undefined || name === undefined || name === '' || rest.length > 0) {
+      throw new Error(`outbox: "${type}" is not '<module>.<event>'`);
     }
-    if (!this.#schemas.has(schema)) throw new Error(`outbox: no outbox source "${schema}" for ${type}`);
+    const schema = this.#sources.get(module);
+    if (schema === undefined) throw new Error(`outbox: no outbox source "${module}" for ${type}`);
     return schema;
   }
 

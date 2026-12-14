@@ -61,7 +61,9 @@ function list(profileId: string, cookie: string | undefined) {
 
 async function rowsOf(profileId: string): Promise<{ game_id: string; revision: string; data: string }[]> {
   const { rows } = await sql<{ game_id: string; revision: string; data: string }>`
-    select game_id, revision, data from saves.saves where profile_id = ${profileId} order by game_id`.execute(h.db);
+    select game_id, revision, data from tohe_saves.saves where profile_id = ${profileId} order by game_id`.execute(
+    h.db,
+  );
   return rows;
 }
 
@@ -123,7 +125,7 @@ async function rawPost(
 // The points the push limit holds for a profile; 0 when it never took one.
 async function pushPointsTaken(profileId: string): Promise<number> {
   const { rows } = await sql<{ points: number }>`
-    select points from identity.rate_limits where key = ${`save_push:${profileId}`}`.execute(h.db);
+    select points from tohe_identity.rate_limits where key = ${`save_push:${profileId}`}`.execute(h.db);
   return rows[0]?.points ?? 0;
 }
 
@@ -585,7 +587,7 @@ describe('a statement timeout', () => {
       expect(await rowsOf(profileId)).toEqual([]);
 
       const [deviceId] = await devicesOf(h.db, profileId);
-      await withHeldLock(sql`select id from identity.devices where id = ${deviceId} for update`, async () => {
+      await withHeldLock(sql`select id from tohe_identity.devices where id = ${deviceId} for update`, async () => {
         expect(await deleteMe(app, username, cookie)).toMatchObject({
           status: 503,
           body: { error: 'unavailable' },
@@ -608,7 +610,7 @@ describe('deleted profiles', () => {
 
   async function deletedRecord(profileId: string): Promise<number> {
     const { rows } = await sql<{ n: string }>`
-      select count(*) as n from saves.deleted_profiles where profile_id = ${profileId}`.execute(h.db);
+      select count(*) as n from tohe_saves.deleted_profiles where profile_id = ${profileId}`.execute(h.db);
     return Number(rows[0]?.n);
   }
 
@@ -621,13 +623,13 @@ describe('deleted profiles', () => {
 
     // At-least-once delivery: the same event, delivered again to the saves subscriber.
     const { rows } = await sql<{ id: string }>`
-      update identity.outbox set processed_at = null, next_attempt_at = ${h.now()}
+      update tohe_identity.outbox set processed_at = null, next_attempt_at = ${h.now()}
       where subscriber = 'saves.profile-deleted' and payload->>'profileId' = ${profileId}
       returning id`.execute(h.db);
     expect(rows).toHaveLength(1);
     expect(await h.outbox.dispatchOnce()).toBeGreaterThanOrEqual(1);
     const { rows: delivered } = await sql<{ attempts: number; processed_at: Date | null }>`
-      select attempts, processed_at from identity.outbox where id = ${rows[0]?.id}::bigint`.execute(h.db);
+      select attempts, processed_at from tohe_identity.outbox where id = ${rows[0]?.id}::bigint`.execute(h.db);
     expect(delivered[0]).toMatchObject({ attempts: 2, processed_at: expect.any(Date) });
     expect(await rowsOf(profileId)).toEqual([]);
     expect(await deletedRecord(profileId)).toBe(1);
@@ -670,7 +672,7 @@ describe('deleted profiles', () => {
     const holder = helper.connection().execute(async (conn) => {
       await sql`begin`.execute(conn);
       await sql`
-        insert into saves.saves (profile_id, game_id, revision, data, bytes, updated_at)
+        insert into tohe_saves.saves (profile_id, game_id, revision, data, bytes, updated_at)
         values (${profileId}, 'hello', 1, '0', 1, ${h.now()})`.execute(conn);
       holding();
       await released;

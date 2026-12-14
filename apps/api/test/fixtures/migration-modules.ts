@@ -1,5 +1,5 @@
 // Two fixture modules for the runner's integration test. `alpha` uses the schema builder without naming its schema
-// (the runner binds it); `beta` uses raw SQL, which names its schema itself.
+// (the runner binds it to `tohe_alpha`); `beta` uses raw SQL, which names its schema, `tohe_beta`, itself.
 import { type Kysely, sql } from 'kysely';
 import type { ModuleMigrations } from '../../src/platform/migrations.ts';
 
@@ -27,7 +27,7 @@ export const beta: ModuleMigrations = {
   migrations: {
     '0001-create-gadgets': {
       async up(db: Kysely<unknown>) {
-        await sql`create table beta.gadgets (id integer primary key)`.execute(db);
+        await sql`create table tohe_beta.gadgets (id integer primary key)`.execute(db);
       },
     },
   },
@@ -43,7 +43,7 @@ export const broken: ModuleMigrations = {
     },
     '0002-fails': {
       async up(db: Kysely<unknown>) {
-        await sql`select * from broken.does_not_exist`.execute(db);
+        await sql`select * from tohe_broken.does_not_exist`.execute(db);
       },
     },
   },

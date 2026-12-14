@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startPostgres } from '@toheplay/api/test/support/postgres.ts';
-import { manifestSchema } from '@toheplay/contract';
+import { GAME_HOST_PREFIX, manifestSchema } from '@toheplay/contract';
 import { contentType, type StaticServer, startGameServer, type Tls } from '@toheplay/game-kit';
 import { BASE_URL_ENV, deployedChromiumArgs, deployedOrigin, refuseNonLocal } from './deployed.ts';
 
@@ -273,12 +273,12 @@ async function startApiOnce(
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const baseUrl = process.env[BASE_URL_ENV];
   if (baseUrl) {
-    // A deployed stack: nothing to start. The players' origin, and hello on <id>.games.<host> (ADR-0008).
+    // A deployed stack: nothing to start. The players' origin, and hello on game-<id>.<host> (ADR-0010).
     const origin = deployedOrigin(baseUrl, process.env);
     refuseNonLocal(origin);
     e2eBackend();
     process.env[PLAY_ENV] = origin;
-    process.env[GAMES_ENV] = JSON.stringify({ hello: `https://hello.games.${new URL(origin).host}` });
+    process.env[GAMES_ENV] = JSON.stringify({ hello: `https://${GAME_HOST_PREFIX}hello.${new URL(origin).host}` });
     return async () => {};
   }
   const work = mkdtempSync(join(tmpdir(), 'toheplay-play-e2e-'));

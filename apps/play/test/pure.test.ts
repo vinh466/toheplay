@@ -85,7 +85,7 @@ describe('the games the build gives the hub (H3)', () => {
   });
 
   it("refuses the hub's own origin for a game, when the build knows it", () => {
-    const raw = JSON.stringify({ alpha: 'https://toheplay.vn', beta: 'https://b.games.toheplay.vn' });
+    const raw = JSON.stringify({ alpha: 'https://toheplay.vn', beta: 'https://game-b.toheplay.vn' });
     expect(() => parseGameOrigins(raw, games, 'https://toheplay.vn')).toThrow(/alpha the hub's own origin/);
     expect(parseGameOrigins(raw, games, 'https://other.vn')).toMatchObject({ alpha: 'https://toheplay.vn' });
   });
@@ -107,13 +107,13 @@ describe('the games the build gives the hub (H3)', () => {
   });
 });
 
-describe("a game's origin (ADR-0008)", () => {
+describe("a game's origin (ADR-0010)", () => {
   const dev = { host: 'toheplay.localhost:8443', origin: 'https://toheplay.localhost:8443' };
 
-  it('is <id>.games.<players host> by default', () => {
-    expect(originFor('hello', dev, null)).toBe('https://hello.games.toheplay.localhost:8443');
+  it('is game-<id>.<players host> by default', () => {
+    expect(originFor('hello', dev, null)).toBe('https://game-hello.toheplay.localhost:8443');
     expect(originFor('hello', { host: 'toheplay.vn', origin: 'https://toheplay.vn' }, null)).toBe(
-      'https://hello.games.toheplay.vn',
+      'https://game-hello.toheplay.vn',
     );
   });
 
@@ -123,7 +123,7 @@ describe("a game's origin (ADR-0008)", () => {
 
   it("never matches an inherited key of the build's map", () => {
     expect(originFor('constructor', dev, { hello: 'https://127.0.0.1:4001' })).toBe(
-      'https://constructor.games.toheplay.localhost:8443',
+      'https://game-constructor.toheplay.localhost:8443',
     );
   });
 
@@ -138,17 +138,17 @@ describe('the frame seam (H4)', () => {
   });
 
   it('loads <origin>/<version>/<entry>#hub=<hub origin>', () => {
-    expect(
-      gameDocumentUrl(game, 'https://hello.games.toheplay.localhost:8443', 'https://toheplay.localhost:8443'),
-    ).toBe('https://hello.games.toheplay.localhost:8443/1.0.0/index.html#hub=https%3A%2F%2Ftoheplay.localhost%3A8443');
+    expect(gameDocumentUrl(game, 'https://game-hello.toheplay.localhost:8443', 'https://toheplay.localhost:8443')).toBe(
+      'https://game-hello.toheplay.localhost:8443/1.0.0/index.html#hub=https%3A%2F%2Ftoheplay.localhost%3A8443',
+    );
   });
 
   it("accepts a message only from the frame's window and the game's origin", () => {
     const frame = {} as MessageEventSource;
-    const origin = 'https://hello.games.toheplay.localhost:8443';
+    const origin = 'https://game-hello.toheplay.localhost:8443';
     expect(isFromFrame({ source: frame, origin }, frame, origin)).toBe(true);
     expect(isFromFrame({ source: {} as MessageEventSource, origin }, frame, origin)).toBe(false);
-    expect(isFromFrame({ source: frame, origin: 'https://other.games.toheplay.localhost:8443' }, frame, origin)).toBe(
+    expect(isFromFrame({ source: frame, origin: 'https://game-other.toheplay.localhost:8443' }, frame, origin)).toBe(
       false,
     );
     expect(isFromFrame({ source: frame, origin: 'null' }, frame, origin)).toBe(false);

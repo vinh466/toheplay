@@ -75,7 +75,7 @@ describe('manifestSchema', () => {
     ['a protocol as a string', { ...manifest, protocol: '1' }],
     ['an id that is not kebab-case', { ...manifest, id: 'Hello_World' }],
     ['an id with a double hyphen', { ...manifest, id: 'hello--world' }],
-    ['an id over 63 characters, one DNS label', { ...manifest, id: 'a'.repeat(64) }],
+    ['an id over 58 characters, so game-<id> stays one DNS label', { ...manifest, id: 'a'.repeat(59) }],
     ['a version that is not semver', { ...manifest, version: 'v1.0' }],
     ['a version over 64 characters', { ...manifest, version: `1.0.0-${'a'.repeat(59)}` }],
     ['an absolute entry', { ...manifest, entry: '/index.html' }],
@@ -96,7 +96,7 @@ describe('manifestSchema', () => {
   it('accepts the longest id, version and title, and the largest save budget', () => {
     const longest = {
       ...manifest,
-      id: 'a'.repeat(63),
+      id: 'a'.repeat(58),
       version: `1.0.0-${'a'.repeat(58)}`,
       title: { vi: 'á'.repeat(80), en: 'a'.repeat(80) },
       budgets: { saveBytes: MAX_SAVE_BYTES },

@@ -120,7 +120,7 @@ describe('rate-limits.int', () => {
     expect(await redeem(h.app, { code: newCode('invite') })).toMatchObject(INVALID);
 
     // No limiter key holds an address: every key is one of §6's.
-    const { rows } = await sql<{ key: string }>`select key from identity.rate_limits`.execute(h.db);
+    const { rows } = await sql<{ key: string }>`select key from tohe_identity.rate_limits`.execute(h.db);
     const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
     const known = new RegExp(`^(redeem:global|(redeem:dev|username_check|link_issue|save_push):${uuid})$`);
     expect(rows.length).toBeGreaterThan(0);
@@ -132,7 +132,7 @@ describe('rate-limits.int', () => {
     const invite = await h.owner.createInvite();
     const link = (await createLinkCode(h.app, player.cookie)).body as { code: string };
     const devices = await count(h.db, 'devices');
-    await sql`alter table identity.rate_limits rename to rate_limits_away`.execute(h.db);
+    await sql`alter table tohe_identity.rate_limits rename to rate_limits_away`.execute(h.db);
     try {
       const unavailable = { status: 503, body: { error: 'unavailable' } };
       expect(await redeem(h.app, { code: invite.code })).toMatchObject(unavailable);
@@ -142,7 +142,7 @@ describe('rate-limits.int', () => {
       expect(await createLinkCode(h.app, player.cookie)).toMatchObject(unavailable);
       expect(await count(h.db, 'devices')).toBe(devices);
     } finally {
-      await sql`alter table identity.rate_limits_away rename to rate_limits`.execute(h.db);
+      await sql`alter table tohe_identity.rate_limits_away rename to rate_limits`.execute(h.db);
     }
     // Nothing was spent: both codes are still live.
     expect((await redeem(h.app, { code: invite.code })).status).toBe(201);

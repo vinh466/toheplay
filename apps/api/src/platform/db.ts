@@ -2,7 +2,7 @@
 //
 // It knows no tables. A module binds it to its own schema and its own hand-written table types (A3 in
 // docs/architecture/overview.md, "Data and migrations"):
-//   const db = platformDb.withSchema('saves').withTables<SavesTables>();
+//   const db = platformDb.withSchema(schemaName('saves')).withTables<SavesTables>();   // tohe_saves (ADR-0011)
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { Logger } from './logger.ts';

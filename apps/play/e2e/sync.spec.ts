@@ -27,7 +27,7 @@ async function openHello(page: Page): Promise<void> {
   await expect(tapButton(page)).toBeEnabled();
 }
 
-/** Waits until `saves.saves` holds the profile's hello save with this many taps. */
+/** Waits until `tohe_saves.saves` holds the profile's hello save with this many taps. */
 async function expectRow(backend: Backend, profileId: string, taps: number) {
   await expect
     .poll(async () => {
@@ -58,7 +58,7 @@ test('(1) a save made offline in the hub reaches PostgreSQL after reconnecting',
   expect(row).toMatchObject({ profile_id: profile.id, game_id: 'hello', revision: '1' });
   await expect.poll(() => deviceRecord(page, profile.id, 'hello')).toMatchObject({ base: 1, unpushed: 0 });
   // The row, for the record of the run.
-  console.log(`saves.saves row: ${JSON.stringify(row)}`);
+  console.log(`tohe_saves.saves row: ${JSON.stringify(row)}`);
 });
 
 test("(3) a device that lost its record gets the server's save from the pull before play", async ({

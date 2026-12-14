@@ -1,4 +1,5 @@
-// The outbox dispatcher of platform/outbox.ts (packet K8, I2), on a fixture schema that copies the documented table.
+// The outbox dispatcher of platform/outbox.ts (packet K8, I2), on a fixture module whose schema, tohe_fixture, copies
+// the documented table.
 import { Writable } from 'node:stream';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'kysely';
@@ -31,9 +32,9 @@ const advance = (ms: number) => {
 beforeAll(async () => {
   container = await startPostgres();
   db = createDb(container.getConnectionUri(), silentLogger, API_DB_POOL);
-  await sql`create schema fixture`.execute(db);
+  await sql`create schema tohe_fixture`.execute(db);
   await sql`
-    create table fixture.outbox (
+    create table tohe_fixture.outbox (
       id bigint generated always as identity primary key,
       event_id uuid not null,
       type text not null,
@@ -56,7 +57,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   now = new Date('2026-12-07T00:00:00.000Z');
-  await sql`truncate fixture.outbox`.execute(db);
+  await sql`truncate tohe_fixture.outbox`.execute(db);
 });
 
 function outboxWith(logger = silentLogger, options: OutboxOptions = {}) {
@@ -162,7 +163,7 @@ describe('outbox dispatcher', () => {
     expect(a.calls).toHaveLength(1);
     expect(bCalls).toBe(1);
     const { rows } = await sql<{ last_error: string | null }>`
-      select last_error from fixture.outbox where subscriber = 'module_b.ping'`.execute(db);
+      select last_error from tohe_fixture.outbox where subscriber = 'module_b.ping'`.execute(db);
     expect(rows[0]?.last_error).toBe('b is down');
 
     advance(outboxBackoffMs(1));
@@ -191,7 +192,7 @@ describe('outbox dispatcher', () => {
     for (let round = 0; round < OUTBOX_MAX_ATTEMPTS + 3; round += 1) {
       await outbox.dispatchOnce();
       const { rows } = await sql<{ next_attempt_at: Date }>`
-        select next_attempt_at from fixture.outbox where event_id = ${eventId}`.execute(db);
+        select next_attempt_at from tohe_fixture.outbox where event_id = ${eventId}`.execute(db);
       const next = rows[0]?.next_attempt_at;
       if (next !== undefined && next > now) waits.push(next.getTime() - now.getTime());
       advance(2 * 3_600_000);
@@ -200,7 +201,7 @@ describe('outbox dispatcher', () => {
     expect(waits.slice(0, 4)).toEqual([30_000, 60_000, 120_000, 240_000]);
     expect(Math.max(...waits)).toBe(3_600_000);
     const { rows } = await sql<{ failed_at: Date | null; attempts: number }>`
-      select failed_at, attempts from fixture.outbox where event_id = ${eventId}`.execute(db);
+      select failed_at, attempts from tohe_fixture.outbox where event_id = ${eventId}`.execute(db);
     expect(rows[0]).toMatchObject({ failed_at: expect.any(Date), attempts: OUTBOX_MAX_ATTEMPTS });
     const given = lines.filter((line) => line.level === 50);
     expect(given).toHaveLength(1);
@@ -217,7 +218,7 @@ describe('outbox dispatcher', () => {
     expect(await outbox.cleanup()).toBe(0);
     advance(2);
     expect(await outbox.cleanup()).toBe(1);
-    const { rows } = await sql<{ n: string }>`select count(*) as n from fixture.outbox`.execute(db);
+    const { rows } = await sql<{ n: string }>`select count(*) as n from tohe_fixture.outbox`.execute(db);
     expect(Number(rows[0]?.n)).toBe(1);
   });
 
@@ -237,7 +238,7 @@ describe('outbox dispatcher', () => {
   it('refuses events and subscriptions outside a declared source', () => {
     const outbox = outboxWith();
     expect(() => outbox.subscribe('other.ping', 'x.y', async () => undefined)).toThrow(/no outbox source/);
-    expect(() => outbox.subscribe('fixture', 'x.y', async () => undefined)).toThrow(/<schema>.<event>/);
+    expect(() => outbox.subscribe('fixture', 'x.y', async () => undefined)).toThrow(/<module>.<event>/);
     outbox.subscribe('fixture.ping', 'x.y', async () => undefined);
     expect(() => outbox.subscribe('fixture.ping', 'x.y', async () => undefined)).toThrow(/already/);
   });
@@ -258,7 +259,7 @@ describe('outbox dispatcher', () => {
     expect(await outbox.dispatchOnce()).toBe(1);
     expect(Date.now() - started).toBeLessThan(2_000);
     const { rows } = await sql<{ attempts: number; processed_at: Date | null; last_error: string | null }>`
-      select attempts, processed_at, last_error from fixture.outbox where event_id = ${eventId}`.execute(db);
+      select attempts, processed_at, last_error from tohe_fixture.outbox where event_id = ${eventId}`.execute(db);
     expect(rows[0]).toEqual({ attempts: 1, processed_at: null, last_error: 'handler timed out after 50 ms' });
     expect(lines.find((line) => line.msg === 'outbox: delivery failed, will retry')).toMatchObject({
       eventId,

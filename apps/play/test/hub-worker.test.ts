@@ -118,7 +118,7 @@ describe("the hub's worker", () => {
     ['the site root', `${HOST}/`, { navigate: true }],
     ['/play without a slash', `${HOST}/play`, { navigate: true }],
     ['/playground', `${HOST}/playground`, { navigate: true }],
-    ['a game on its own host', 'https://hello.games.toheplay.example/0.1.0/index.html', { navigate: true }],
+    ['a game on its own host', 'https://game-hello.toheplay.example/0.1.0/index.html', { navigate: true }],
     ['a file under /play/ that is not built', `${HOST}/play/budget.json`, {}],
     ['the worker itself', `${HOST}/play/sw.js`, {}],
     ['a POST', `${HOST}/play/index.html`, { method: 'POST' }],

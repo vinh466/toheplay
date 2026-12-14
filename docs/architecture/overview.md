@@ -11,6 +11,8 @@ sources:
   - docs/decisions/0006-stack-baseline.md
   - docs/decisions/0008-one-origin-per-game.md
   - docs/decisions/0009-private-app-for-friends.md
+  - docs/decisions/0010-first-level-game-hosts.md
+  - docs/decisions/0011-schemas-under-one-prefix.md
 ---
 
 # Architecture overview
@@ -21,9 +23,10 @@ accepted ADR. The reasons live in the ADRs; this page says what is.
 ## Shape
 
 The decision is ADR-0002: a modular monolith, two static web apps, and games as sandboxed guests.
-[ADR-0008](../decisions/0008-one-origin-per-game.md) gives each game an origin of its own, and
-[ADR-0009](../decisions/0009-private-app-for-friends.md) closes the app to invited players; each supersedes ADR-0002 in
-part.
+[ADR-0008](../decisions/0008-one-origin-per-game.md) gives each game an origin of its own,
+[ADR-0010](../decisions/0010-first-level-game-hosts.md) puts that origin one level below the players' host, and
+[ADR-0009](../decisions/0009-private-app-for-friends.md) closes the app to invited players; ADR-0008 and ADR-0009 each
+supersede ADR-0002 in part, and ADR-0010 supersedes ADR-0008 in part.
 
 ```text
             ┌───────────────────────────── players' host ─────────────────────────────┐
@@ -32,7 +35,7 @@ part.
             │ /api  /ws  API + rooms + jobs, one process     apps/api    (Hono) ──► PostgreSQL
             └──────────────────────────────────────────────────────────────────────────┘
                  │ iframe (sandbox allow-scripts allow-same-origin) + postMessage: the Game Contract
-            ┌────▼──────── <game-id>.games.<players' host> ────────┐
+            ┌────▼──────── game-<game-id>.<players' host> ─────────┐
             │ /<version>/   static, immutable; one origin per game │   one games service, no session, own CSP
             └──────────────────────────────────────────────────────┘
  later:     console.  apps/console        studio.  apps/studio        (own sign-in each)
@@ -40,12 +43,14 @@ part.
 
 - **Entry zone (`/`).** The closed entry page for invited players; a privacy notice comes later. Nothing is
   indexed: `noindex` on every response, and no SEO metadata, JSON-LD or Open Graph (ADR-0009, decision 1).
-- **Games.** Each game is served from its own origin, `https://<game-id>.games.<players' host>/<version>/`, framed by
-  the hub with `sandbox="allow-scripts allow-same-origin"`; the frame is cross-origin to the hub
-  ([Game Contract §6](contracts/game-contract.md#6-sandbox-and-origins)). One `games` service serves every game, and the
-  edge routes `*.games.<players' host>` to it by host. The infra team provides wildcard DNS and a wildcard certificate
-  for `*.games.<players' host>` before K9 deploys (ADR-0008, decision 8). Dev uses
-  `https://<game-id>.games.toheplay.localhost:8443`.
+- **Games.** Each game is served from its own origin, `https://game-<game-id>.<players' host>/<version>/`, one level
+  below the players' host (ADR-0010, decision 1), framed by the hub with `sandbox="allow-scripts allow-same-origin"`;
+  the frame is cross-origin to the hub ([Game Contract §6](contracts/game-contract.md#6-sandbox-and-origins)). No
+  platform host starts with `game-` (ADR-0010, decision 3). One `games` service serves every game; the chart's games
+  Ingress names each known game's host (`knownGames`), no wildcard, so a host it does not list never reaches the
+  service. DNS is one proxied wildcard record `*.<players' host>` in Cloudflare, under its free Universal SSL: no
+  certificate to buy (ADR-0010, decision 4). The players' host frames only those known games: its CSP's `frame-src`
+  lists each origin (decision 5). Dev uses `https://game-<game-id>.toheplay.localhost:8443`.
 - **Identity.** A closed app for invited friends (ADR-0009), in our own `identity` module (ADR-0004). The model lives
   in the [identity spec](identity.md).
 
@@ -64,13 +69,13 @@ part.
 | `packages/ui`, `packages/i18n` | Shared tokens, components and messages | decided by the first packet that needs them |
 | `games/<id>` | `rules/` (pure), `client/` (any engine), manifest | per game |
 | `deploy/compose` | Local dev dependencies | Docker Compose (ADR-0005) |
-| `deploy/docker` | The images `api`, `web` (Caddy) and `games`, one per deployable | Docker (ADR-0005) |
+| `deploy/docker` | The images `api`, `web` (Caddy; frames only the origins of `TOHE_GAME_ORIGINS`) and `games`, one per deployable | Docker (ADR-0005) |
 | `deploy/helm/toheplay` | The chart the infra team installs on k3s | Helm (ADR-0005) |
 
 ## API modules
 
-Each module owns its Postgres schema. Other modules reach it only through its public entry point or through outbox
-events, and a dependency check in CI enforces this (ADR-0002).
+Each module owns its Postgres schema, `tohe_<module>` (ADR-0011). Other modules reach it only through its public entry
+point or through outbox events, and a dependency check in CI enforces this (ADR-0002).
 
 | Module | Owns |
 | --- | --- |
@@ -90,8 +95,14 @@ events, and a dependency check in CI enforces this (ADR-0002).
 "Not decided here"). The skeleton's API packet settled them, accepted by the owner on 2026-12-07
 ([K3](../plans/m0-walking-skeleton/packets/k3-api-skeleton.md#decisions), A1–A3):
 
+- **Schemas (ADR-0011).** Every schema the rebuild creates is `tohe_<name>`: `tohe_identity`, `tohe_saves` and
+  `tohe_pgboss` today. Prod gives Tò He one database, which v1's schemas share; the prefix keeps the two apart, and the
+  rebuild never reads, writes or drops a schema without it, `public` included. `schemaName('<name>')` in
+  `apps/api/src/platform/schemas.ts` is the one way to name one: the migration runner, the outbox and each module's
+  `db.ts` call it. `apps/api/test/schemas.int.test.ts` runs a fresh `migrate` and fails on any other schema, or on
+  anything of ours in `public`.
 - **Migrations (A1).** Kysely's `Migrator`, with migrations written in TypeScript. Each module migrates its own schema,
-  named after the module, and keeps its own history tables (`kysely_migration`, `kysely_migration_lock`) in that
+  `tohe_<module>`, and keeps its own history tables (`kysely_migration`, `kysely_migration_lock`) in that
   schema. The runner, `apps/api/src/platform/migrations.ts`, runs the modules one after the other in a fixed order
   (`apps/api/src/migrate.ts`) and stops at the first failure; a module's pending migrations run in one transaction.
 - **When they run (A2).** Only through the separate `migrate` entry point: the migration Job before the API rolls out
@@ -120,8 +131,9 @@ a new budget.
 Settled by the packet that built device profiles ([K8](../plans/m0-walking-skeleton/packets/k8-device-profiles.md),
 I2 and I3, accepted by the owner on 2026-12-07). The code is `apps/api/src/platform/outbox.ts` and `jobs.ts`.
 
-- **Outbox (I2).** A module that emits events owns a `<schema>.outbox` table, in the shape `outbox.ts` documents, and
-  writes an event in the same transaction as the change. Event types are `<module>.<event>`; their payload types live
+- **Outbox (I2).** A module that emits events owns a `tohe_<module>.outbox` table, in the shape `outbox.ts` documents,
+  and writes an event in the same transaction as the change. Event types are `<module>.<event>`, named after the
+  module, not its schema; their payload types live
   in the emitting module's `index.ts`. One row is written per subscriber registered at that moment, so delivery is
   tracked per subscriber, and an event with no subscriber writes nothing.
 - **Dispatcher.** In the API process (one replica, ADR-0002 rule 6): every second it claims up to 50 due rows with
@@ -132,12 +144,12 @@ I2 and I3, accepted by the owner on 2026-12-07). The code is `apps/api/src/platf
   the event id and the subscriber `[A]`; the row stays, with `failed_at` and `last_error`. One failing subscriber never
   re-runs another. A handler that has not settled after 20 s counts as a failed attempt (below the 30 s lease, so a
   slow handler never runs twice at once), and stopping waits at most 5 s for the pass in progress `[A]`.
-- **Jobs (I3).** pg-boss, in its own schema `pgboss` on the API's database, with its own pool of 4 connections `[A]`
-  (1 in `migrate`), inside the connection budget ([Data and migrations](#data-and-migrations)).
-  Only the `migrate` entry point installs or upgrades that schema, creates every queue (`partition: false`) and stores
-  every cron schedule, in UTC. The API starts pg-boss with `migrate: false` and refuses to start, naming
-  `pnpm db:migrate`, when the schema, a queue or a schedule is missing. A module declares its queues
-  (`<module>.<job>`, cron) in its `index.ts` and registers their handlers while the app is built.
+- **Jobs (I3).** pg-boss, in its own schema `tohe_pgboss` on the API's database, with its own pool of 4 connections
+  `[A]` (1 in `migrate`), inside the connection budget ([Data and migrations](#data-and-migrations)). Only the `migrate`
+  entry point installs or upgrades that schema, creates every queue (`partition: false`) and stores every cron schedule,
+  in UTC. The API starts pg-boss with `migrate: false` and refuses to start, naming `pnpm db:migrate`, when the schema,
+  a queue or a schedule is missing. A module declares its queues (`<module>.<job>`, cron) in its `index.ts` and
+  registers their handlers while the app is built.
 
 | Queue | Schedule (UTC) | Does |
 | --- | --- | --- |

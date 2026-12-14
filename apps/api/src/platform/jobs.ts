@@ -1,4 +1,5 @@
-// Scheduled jobs on pg-boss (ADR-0006; packet K8, decision I3), in its own schema on the API's database.
+// Scheduled jobs on pg-boss (ADR-0006; packet K8, decision I3), in its own schema on the API's database, `tohe_pgboss`
+// (ADR-0011).
 //
 // - The schema is installed or upgraded only by the `migrate` entry point (`installJobs`), which also creates every
 //   queue (`partition: false`) and stores every cron schedule (UTC). The API never changes it: it starts pg-boss with
@@ -10,8 +11,9 @@
 //   JOBS_INSTALL_POOL_MAX in `migrate`; both count against the process's connection budget (platform/db.ts).
 import { PgBoss } from 'pg-boss';
 import type { Logger } from './logger.ts';
+import { schemaName } from './schemas.ts';
 
-export const JOBS_SCHEMA = 'pgboss';
+export const JOBS_SCHEMA = schemaName('pgboss');
 export const JOBS_POOL_MAX = 4;
 // The migrate entry point runs a few statements one after the other: one connection `[A]`.
 export const JOBS_INSTALL_POOL_MAX = 1;

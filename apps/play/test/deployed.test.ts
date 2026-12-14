@@ -37,7 +37,7 @@ describe('deployedChromiumArgs (TOHE_E2E_CONNECT_TO)', () => {
 
   it("maps the players' host and its games to the edge on port 443", () => {
     expect(deployedChromiumArgs('https://toheplay.localhost', { TOHE_E2E_CONNECT_TO: '127.0.0.1:40123' })).toEqual([
-      '--host-resolver-rules=MAP toheplay.localhost:443 127.0.0.1:40123, MAP *.games.toheplay.localhost:443 127.0.0.1:40123',
+      '--host-resolver-rules=MAP toheplay.localhost:443 127.0.0.1:40123, MAP *.toheplay.localhost:443 127.0.0.1:40123',
     ]);
   });
 

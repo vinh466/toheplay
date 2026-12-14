@@ -32,6 +32,8 @@ const prefix = `toheplay-smoke-${randomBytes(4).toString('hex')}`;
 const network = `${prefix}-net`;
 const PLAYERS_HOST = 'toheplay.example';
 const PLAYERS_ORIGIN = `https://${PLAYERS_HOST}`;
+// The origins the players' host may frame, as the chart sets them from `knownGames: hello` (ADR-0010, decision 5).
+const GAME_ORIGINS = `https://game-hello.${PLAYERS_HOST}`;
 // As the chart runs every pod (D6): read-only root, no capability, no privilege gain, uid 1000, and writable scratch
 // folders only where an emptyDir is mounted (an emptyDir is world-writable, so is each tmpfs here).
 const LOCKED = [
@@ -171,8 +173,9 @@ function checkLockedDown(container: string): void {
   check(`${container}: no effective capability`, effective !== undefined && /^0+$/.test(effective), String(effective));
 }
 
-// The players' host's full Content Security Policy (packet K9b, E5): its own files only, and frames from the games'
-// hosts of the request's host. The E2E suite proves it in a browser against the chart (apps/play/e2e/csp.spec.ts).
+// The players' host's full Content Security Policy (packet K9b, E5): its own files only, and frames from the known
+// games' origins, TOHE_GAME_ORIGINS (ADR-0010, decision 5). The E2E suite proves it in a browser against the chart
+// (apps/play/e2e/csp.spec.ts).
 const WEB_CSP = [
   "default-src 'self'",
   "script-src 'self'",
@@ -180,7 +183,7 @@ const WEB_CSP = [
   "img-src 'self' data:",
   "font-src 'self'",
   "connect-src 'self'",
-  `frame-src https://*.games.${PLAYERS_HOST}`,
+  `frame-src ${GAME_ORIGINS}`,
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",
@@ -289,16 +292,29 @@ async function smoke(): Promise<void> {
     ],
     { ...database, TOHE_IDENTITY_CODE_KEY: randomBytes(32).toString('base64url') },
   );
-  const web = run('web', [
-    ...LOCKED,
-    '--tmpfs',
-    '/config:mode=1777',
-    '--tmpfs',
-    '/data:mode=1777',
-    '-p',
-    '127.0.0.1::8080',
-    images.web,
-  ]);
+  const webFlags = [...LOCKED, '--tmpfs', '/config:mode=1777', '--tmpfs', '/data:mode=1777'];
+  // The players' host refuses to start without the games' origins, or with anything but https origins (C5).
+  for (const [what, value] of [
+    ['without TOHE_GAME_ORIGINS', undefined],
+    ['with a blank TOHE_GAME_ORIGINS', ' '],
+    ['with a wildcard origin', `https://*.${PLAYERS_HOST}`],
+    ['with a directive in TOHE_GAME_ORIGINS', `${GAME_ORIGINS}; script-src *`],
+  ] as const) {
+    const refused = `${prefix}-web-refused-${randomBytes(2).toString('hex')}`;
+    created.push(refused);
+    const env = value === undefined ? [] : ['-e', 'TOHE_GAME_ORIGINS'];
+    // A web that starts anyway would run until removed: give up on it after 30 s.
+    const result = docker(['run', '--name', refused, ...webFlags, ...env, images.web], {
+      env: { ...process.env, TOHE_GAME_ORIGINS: value },
+      timeout: 30_000,
+    });
+    check(
+      `web: refuses to start ${what}`,
+      result.status !== 0 && /TOHE_GAME_ORIGINS/.test(result.stderr),
+      `exit ${result.status}: ${result.stderr || result.stdout}`,
+    );
+  }
+  const web = run('web', [...webFlags, '-p', '127.0.0.1::8080', '-e', `TOHE_GAME_ORIGINS=${GAME_ORIGINS}`, images.web]);
   const games = run('games', [
     ...LOCKED,
     '-p',
@@ -379,15 +395,17 @@ async function smoke(): Promise<void> {
     version: string;
     entry: string;
   };
-  const gameHost = `${hello.id}.games.${PLAYERS_HOST}`;
+  const gameHost = `game-${hello.id}.${PLAYERS_HOST}`;
   const entry = await get(gamesAt, `/${hello.version}/${hello.entry}`, gameHost);
   check(`games: ${gameHost}/${hello.version}/${hello.entry}`, entry.status === 200, String(entry.status));
   checkHeaders('games: the entry has the headers of gameFileHeaders', entry, gameFileHeaders(PLAYERS_ORIGIN));
   const gameWorker = await get(gamesAt, `/${hello.version}/sw.js`, gameHost);
   check(`games: ${gameHost}/${hello.version}/sw.js`, gameWorker.status === 200, String(gameWorker.status));
   checkHeaders('games: sw.js has the headers of gameFileHeaders', gameWorker, gameFileHeaders(PLAYERS_ORIGIN, 'sw.js'));
-  const other = await get(gamesAt, `/${hello.version}/${hello.entry}`, `nope.games.${PLAYERS_HOST}`);
+  const other = await get(gamesAt, `/${hello.version}/${hello.entry}`, `game-nope.${PLAYERS_HOST}`);
   check('games: an unknown game is 404', other.status === 404, String(other.status));
+  const oldShape = await get(gamesAt, `/${hello.version}/${hello.entry}`, `${hello.id}.games.${PLAYERS_HOST}`);
+  check('games: the host shape of ADR-0008 is 404 (ADR-0010)', oldShape.status === 404, String(oldShape.status));
   // Every folder uid 1000 can read; the others hold nothing an install writes.
   const noPlaywright = docker([
     'exec',

@@ -10,10 +10,10 @@ yours. Its values and this page are the boundary between us; a change to either 
 | --- | --- | --- |
 | Deployment and Service `<release>-api` | `api` | The API (`node dist/main.js`) on port 7100: HTTP API, jobs. **Always one replica, `strategy: Recreate`**, by design ([ADR-0002](../../../docs/decisions/0002-architecture-backbone.md), rule 6); no value changes it |
 | Job `<release>-migrate` | `api` | `node dist/migrate.js`: the database migrations. A Helm hook `pre-install,pre-upgrade` (an Argo CD `PreSync` hook); deleted once it succeeds |
-| Deployment and Service `<release>-web` | `web` | Caddy on port 8080: the entry page at `/` and the Play hub at `/play/`, static files |
+| Deployment and Service `<release>-web` | `web` | Caddy on port 8080: the entry page at `/` and the Play hub at `/play/`, static files. `TOHE_GAME_ORIGINS`, each known game's origin, is its CSP's `frame-src` |
 | Deployment and Service `<release>-games` | `games` | Node on port 8080: every game, one host per game, static files |
 | Ingress `<release>-players` | | `<playersHost>`: `/api` and `/ws` to `api`, everything else to `web` |
-| Ingress `<release>-games` | | `*.games.<playersHost>` to `games` |
+| Ingress `<release>-games` | | Each known game's host, `game-<id>.<playersHost>` for every id of `knownGames`, to `games`; no wildcard, so a host not listed never reaches it |
 | NetworkPolicy ×4 | | Only with `networkPolicy.enabled` |
 
 Every pod runs as uid 1000, non-root, with a read-only root filesystem, every capability dropped, no privilege
@@ -38,14 +38,16 @@ only on a host that names no game, so it is unreachable through the Ingress.
 2. **An image pull secret** for `ghcr.io`, named in `imagePullSecrets` (such as `ghcr-secret`).
 3. **The database:** a database and a role, both `tohe` by default, that may create schemas in that database. The
    role may open at most 10 connections (below).
-4. **DNS and certificates** for two names:
+4. **DNS** ([ADR-0010](../../../docs/decisions/0010-first-level-game-hosts.md), decision 4):
    - the players' host, `<playersHost>`;
-   - every game's host, `*.games.<playersHost>`: a wildcard DNS record, and an edge certificate for that wildcard.
-     Cloudflare's Universal SSL covers one level of subdomain only, so it does not cover `<id>.games.<playersHost>`
-     ([ADR-0008](../../../docs/decisions/0008-one-origin-per-game.md), decision 8).
-5. **Cloudflare features off on both names**, because they inject scripts or rewrite pages, which the games' Content
-   Security Policy and the Play hub's offline cache refuse: Rocket Loader, Email Obfuscation, and automatic Web
-   Analytics (RUM).
+   - every game's host, `game-<id>.<playersHost>`, one level below it: **one proxied wildcard record
+     `*.<playersHost>`** in Cloudflare. Its free Universal SSL covers the apex and one level of subdomain, so the
+     edge certificate covers every game's host: there is no certificate to buy. A host no Ingress names gets the
+     edge's `404`. The zone's other first-level hosts keep their own explicit records, which win over the wildcard.
+     No platform host may start with `game-` (decision 3).
+5. **Cloudflare features off on the players' host and the games' hosts**, because they inject scripts or rewrite
+   pages, which the games' Content Security Policy and the Play hub's offline cache refuse: Rocket Loader, Email
+   Obfuscation, and automatic Web Analytics (RUM).
 6. **Access logs** at the edge should keep neither client IP addresses nor the query strings of `/play/join` `[A]`:
    the app stores no IP ([ADR-0009](../../../docs/decisions/0009-private-app-for-friends.md), decision 4).
 
@@ -53,8 +55,8 @@ only on a host that names no game, so it is unreachable through the Ingress.
 
 | Value | Default | What |
 | --- | --- | --- |
-| `playersHost` | none, required | The players' host, a DNS name without scheme, port or path. The API and `games` get `TOHE_PLAYERS_ORIGIN=https://<playersHost>`; the games' host is derived from it |
-| `knownGames` | none, required | `TOHE_KNOWN_GAMES`: the games the API accepts saves for, `id` or `id:saveBytes`, comma-separated, such as `hello` |
+| `playersHost` | none, required | The players' host, a DNS name without scheme, port or path. The API and `games` get `TOHE_PLAYERS_ORIGIN=https://<playersHost>`; each game's host, `game-<id>.<playersHost>`, is derived from it |
+| `knownGames` | none, required | `TOHE_KNOWN_GAMES`: the games the API accepts saves for, `id` or `id:saveBytes`, comma-separated, such as `hello`. It also names each game's host on the games' Ingress (`game-<id>.<playersHost>`) and the origins the players' host may frame (`TOHE_GAME_ORIGINS` of `web`): a game not listed is not served. Each id is a manifest id of at most 58 characters |
 | `logLevel` | `info` | `LOG_LEVEL` of the API and the Job: `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 | `image.registry` | `ghcr.io` | The registry of the three images |
 | `image.pullPolicy` | `IfNotPresent` | |
@@ -72,14 +74,15 @@ only on a host that names no game, so it is unreachable through the Ingress.
 | `ingress.enabled` | `true` | Both Ingresses |
 | `ingress.className` | `traefik` | |
 | `ingress.annotations` | `{}` | Added to both Ingresses, such as `traefik.ingress.kubernetes.io/router.entrypoints: websecure` |
-| `ingress.players.tls`, `ingress.games.tls` | `[]` | Each Ingress's `tls` list, as Kubernetes takes it. Empty when the edge terminates TLS |
+| `ingress.players.tls`, `ingress.games.tls` | `[]` | Each Ingress's `tls` list, as Kubernetes takes it (the games' hosts are each `game-<id>.<playersHost>`). Empty when the edge terminates TLS |
 | `networkPolicy.enabled` | `false` | When on: each pod takes traffic only from the ingress controller's namespace; `api` and the Job reach only DNS and the database; `web` and `games` reach nothing |
 | `networkPolicy.ingressNamespace` | `kube-system` | The ingress controller's namespace |
 | `networkPolicy.dns.namespace`, `.podSelector` | `kube-system`, `k8s-app: kube-dns` | The cluster's DNS pods |
 | `networkPolicy.database.namespace`, `.podSelector`, `.port` | `data`, `cnpg.io/cluster: postgres`, `5432` | The database pods |
 
 `helm template` fails, naming the value, when `playersHost`, `knownGames` or a Secret name is missing, when
-`playersHost` is not a bare DNS name, and when `database.url` holds a password. `deploy/helm/toheplay/ci/values.yaml`
+`playersHost` is not a bare DNS name, when an id of `knownGames` is not a game id (kebab-case, at most 58 characters)
+or is listed twice, and when `database.url` holds a password. `deploy/helm/toheplay/ci/values.yaml`
 is a complete example, with prod's shape.
 
 ## The connection budget
@@ -120,17 +123,19 @@ current `games` image.
 ## What each host sends
 
 The players' host (`web`), on every answer, errors included: `X-Robots-Tag: noindex`, `X-Content-Type-Options: nosniff`,
-`Referrer-Policy: no-referrer`, and this Content Security Policy, where `<host>` is the request's host (the players'
-host, the only one its Ingress routes):
+`Referrer-Policy: no-referrer`, and this Content Security Policy, where `<game origins>` is `TOHE_GAME_ORIGINS`: each
+known game's origin, `https://game-<id>.<playersHost>`, space-separated, from `knownGames`
+([ADR-0010](../../../docs/decisions/0010-first-level-game-hosts.md), decision 5). Nothing of the request goes into it.
 
 ```text
 default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self';
-frame-src https://*.games.<host>; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
+frame-src <game origins>; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
 form-action 'self'; frame-ancestors 'none'
 ```
 
-(one line in the header). The entry page and the Play hub load only their own files; the hub frames each game from
-its own host. `/play/assets/*` is cached a year, `immutable`; everything else `Cache-Control: no-cache`; errors
+(one line in the header). The entry page and the Play hub load only their own files; the hub frames each known game
+from its own host, and no other. `web` refuses to start without `TOHE_GAME_ORIGINS`, or with anything in it but
+https origins. `/play/assets/*` is cached a year, `immutable`; everything else `Cache-Control: no-cache`; errors
 `no-store`. The API adds `X-Robots-Tag: noindex` and
 `Cache-Control: no-store` to its answers. Each game's host sends the game's own Content Security Policy and cache
 headers (`packages/game-kit/src/headers.ts`). The edge must pass these through unchanged.

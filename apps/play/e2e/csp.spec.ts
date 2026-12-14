@@ -4,8 +4,11 @@
 import { againstDeployedStack, e2eOrigins } from './harness.ts';
 import { expect, test } from './support.ts';
 
-/** The policy deploy/docker/web.Caddyfile sends on the players' host `host`. */
-function playersPolicy(host: string): string {
+/**
+ * The policy deploy/docker/web.Caddyfile sends with `gameOrigins`, its TOHE_GAME_ORIGINS: the chart sets them from
+ * `knownGames`, each `https://game-<id>.<players' host>` (ADR-0010, decision 5).
+ */
+function playersPolicy(gameOrigins: readonly string[]): string {
   return [
     "default-src 'self'",
     "script-src 'self'",
@@ -13,7 +16,7 @@ function playersPolicy(host: string): string {
     "img-src 'self' data:",
     "font-src 'self'",
     "connect-src 'self'",
-    `frame-src https://*.games.${host}`,
+    `frame-src ${gameOrigins.join(' ')}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
@@ -26,8 +29,9 @@ function playersPolicy(host: string): string {
 test.skip(!againstDeployedStack(), "the policy is the web image's: only a deployed stack sends it");
 
 test("the entry page and the hub load under the players' host's policy with no violation", async ({ page }) => {
-  const origin = e2eOrigins().play;
-  const policy = playersPolicy(new URL(origin).hostname);
+  const { play: origin, games } = e2eOrigins();
+  // The deployed stack's known games are the suite's: hello, on game-hello.<players' host>.
+  const policy = playersPolicy(Object.values(games));
 
   const entry = await page.goto(`${origin}/`);
   expect(entry?.status()).toBe(200);

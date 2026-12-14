@@ -456,7 +456,7 @@ describe('save', () => {
 });
 
 describe('the service worker (packet K5c, O5)', () => {
-  const GAME = 'https://hello.games.example';
+  const GAME = 'https://game-hello.example';
 
   /** Stubs `navigator` and the document's `location`; records each registration and what the hub had by then. */
   const register = (documentUrl = `${GAME}/1.0.0/index.html#hub=x`) => {

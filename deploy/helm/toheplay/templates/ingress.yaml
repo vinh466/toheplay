@@ -43,8 +43,9 @@ spec:
                 port:
                   name: http
 ---
-# One origin per game (ADR-0008): `*.games.<playersHost>`, derived from the players' host, never a value of its own,
-# because the hub frames https://<id>.games.<its own host>. Needs a wildcard DNS record and an edge certificate.
+# One origin per game, one level below the players' host (ADR-0010): `game-<id>.<playersHost>` for each game of
+# `knownGames`, derived from the players' host, because the hub frames https://game-<id>.<its own host>. Each host is
+# named, no wildcard, so a host the chart does not list never reaches the games service.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -62,7 +63,8 @@ spec:
     {{- toYaml . | nindent 4 }}
   {{- end }}
   rules:
-    - host: {{ include "toheplay.gamesHost" . | quote }}
+    {{- range splitList " " (include "toheplay.gameHosts" .) }}
+    - host: {{ . | quote }}
       http:
         paths:
           - path: /
@@ -72,4 +74,5 @@ spec:
                 name: {{ include "toheplay.name" (list $ "games") }}
                 port:
                   name: http
+    {{- end }}
 {{- end }}

@@ -10,6 +10,7 @@ sources:
   - docs/architecture/contracts/game-contract.md
   - docs/architecture/identity.md
   - docs/decisions/0009-private-app-for-friends.md
+  - docs/decisions/0011-schemas-under-one-prefix.md
 ---
 
 # Save sync, the saves API and the client rules
@@ -37,9 +38,10 @@ packet is their record (V8). This page describes what is, not progress: status l
 
 ## 2. Model
 
-Schema `saves`, owned by the module (V1). No foreign key reaches `identity` (ADR-0002, rule 1).
+Schema `tohe_saves`, owned by the module (V1; the prefix, ADR-0011). No foreign key reaches identity's schema
+(ADR-0002, rule 1).
 
-`saves.saves`, primary key `(profile_id, game_id)`:
+`tohe_saves.saves`, primary key `(profile_id, game_id)`:
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -53,8 +55,8 @@ Schema `saves`, owned by the module (V1). No foreign key reaches `identity` (ADR
 - **Why `text`, not `jsonb`.** `jsonb` refuses `\u0000` and lone surrogates, which are valid in a JavaScript string and
   so in a save. `JSON.stringify` writes both as ASCII escapes, so `text` keeps them exactly, and a read gives back the
   pushed value code unit for code unit. The server never queries inside a save.
-- `saves.deleted_profiles (profile_id uuid PK, deleted_at timestamptz)` records every profile identity deleted (§6).
-  It is kept forever: a row is a few dozen bytes, and deleted profile ids never come back (identity §3.8).
+- `tohe_saves.deleted_profiles (profile_id uuid PK, deleted_at timestamptz)` records every profile identity deleted
+  (§6). It is kept forever: a row is a few dozen bytes, and deleted profile ids never come back (identity §3.8).
 
 ## 3. Endpoints
 
@@ -169,13 +171,13 @@ subscribes to it as `saves.profile-deleted` (V5; TH-24):
 - A push and the handler take the same per-profile advisory lock in their transactions
   (`pg_advisory_xact_lock(hashtextextended('saves:<profile id>', 0))`), so the handler either runs after the push
   commits, and deletes its row, or before the push's check, which then sees the record.
-- **A delivery given up.** The outbox stops after 10 failed attempts and leaves the row in `identity.outbox` with
+- **A delivery given up.** The outbox stops after 10 failed attempts and leaves the row in `tohe_identity.outbox` with
   `failed_at` and `last_error` ([overview, Events and jobs](../overview.md#events-and-jobs)). Until it is delivered,
-  the profile's saves stay in `saves.saves`; the profile itself is gone, so nobody can read or push them. Once the
+  the profile's saves stay in `tohe_saves.saves`; the profile itself is gone, so nobody can read or push them. Once the
   cause is fixed, an operator delivers it again by clearing the mark and the count:
 
   ```sql
-  update identity.outbox
+  update tohe_identity.outbox
   set failed_at = null, attempts = 0, next_attempt_at = now()
   where subscriber = 'saves.profile-deleted' and failed_at is not null;
   ```

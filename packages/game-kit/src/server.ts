@@ -4,15 +4,15 @@
 // - `startGameServer` serves one built game at `/<version>/` on a listener of its own, so each game has its own
 //   origin; the kit and the E2E harness use it;
 // - `startHostGamesServer` serves every built game of a folder, picking the game from the `Host` header
-//   (`<id>.games.<rest>`), as the games service does behind an edge that routes by host; dev uses it, and the games
-//   service runs it (`serve.ts`, packet K9a, D3).
+//   (`game-<id>.<rest>`, ADR-0010), as the games service does behind an edge that routes by host; dev uses it, and
+//   the games service runs it (`serve.ts`, packet K9a, D3).
 import { readdirSync, readFileSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { join, relative, resolve, sep } from 'node:path';
-import { GAME_ID_PATTERN, manifestSchema } from '@toheplay/contract';
+import { GAME_HOST_PREFIX, gameIdSchema, manifestSchema } from '@toheplay/contract';
 import { gameFileHeaders } from './headers.ts';
 import { contentType } from './mime.ts';
 
@@ -285,14 +285,17 @@ export function findBuiltGames(gamesDir: string): BuiltGame[] {
   return games;
 }
 
-/** The game id a `Host` header names, `<id>.games.<rest>` with or without a port, or `undefined`. */
+/**
+ * The game id a `Host` header names, `game-<id>.<rest>` with or without a port (ADR-0010), or `undefined`: for any
+ * other host, an id the contract refuses, or no `<rest>`.
+ */
 export function gameIdFromHost(host: string | undefined): string | undefined {
   if (!host) return undefined;
   const name = host.replace(/:\d+$/, '').toLowerCase();
-  const dot = name.indexOf('.games.');
-  if (dot < 1 || name.endsWith('.games.')) return undefined;
-  const id = name.slice(0, dot);
-  return GAME_ID_PATTERN.test(id) ? id : undefined;
+  const dot = name.indexOf('.');
+  if (dot < 0 || dot === name.length - 1 || !name.startsWith(GAME_HOST_PREFIX)) return undefined;
+  const id = name.slice(GAME_HOST_PREFIX.length, dot);
+  return gameIdSchema.safeParse(id).success ? id : undefined;
 }
 
 export interface HostGamesServerOptions extends ListenOptions {
@@ -309,10 +312,10 @@ export interface HostGamesServerOptions extends ListenOptions {
 }
 
 /**
- * Serves every built game of `gamesDir`, one per host: `<id>.games.<rest>` serves the game whose built `game.json`
+ * Serves every built game of `gamesDir`, one per host: `game-<id>.<rest>` serves the game whose built `game.json`
  * has that id, at `/<version>/`. Any other host, and any other path, answers `404`, except `healthPath` on a host that
  * names no game. The games are looked up on every request, so a game built after the start is served too. Dev runs it
- * behind Caddy's `*.games.toheplay.localhost`; the games service runs it from `serve.ts`.
+ * behind Caddy's `*.toheplay.localhost`; the games service runs it from `serve.ts`.
  */
 export function startHostGamesServer(options: HostGamesServerOptions): Promise<StaticServer> {
   const health: Reply = { reply: 'ok\n' };

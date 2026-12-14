@@ -8,6 +8,7 @@ sources:
   - docs/decisions/0002-architecture-backbone.md
   - docs/decisions/0006-stack-baseline.md
   - docs/decisions/0008-one-origin-per-game.md
+  - docs/decisions/0010-first-level-game-hosts.md
   - docs/research/2026-12-07-offline-game-files.md
   - docs/plans/m0-walking-skeleton/packets/k5c-offline.md
   - archive/v1/tohe-PRD.md
@@ -54,9 +55,10 @@ are tested against them (`packages/contract/test/schemas.test.ts`). It describes
 
 A game is a folder of static files (G1, from v1 PRD §10.1):
 
-- served from the game's own origin, `https://<id>.games.<players' host>`, at `/<version>/`
-  ([ADR-0008](../../decisions/0008-one-origin-per-game.md), decision 1); in dev the origin is
-  `https://<id>.games.toheplay.localhost:8443`. Two games never share an origin (§6.1);
+- served from the game's own origin, `https://game-<id>.<players' host>`, one level below the players' host, at
+  `/<version>/` ([ADR-0010](../../decisions/0010-first-level-game-hosts.md), decision 1, which replaced the shape of
+  [ADR-0008](../../decisions/0008-one-origin-per-game.md), decision 1); in dev the origin is
+  `https://game-<id>.toheplay.localhost:8443`. Two games never share an origin (§6.1);
 - holding an entry HTML file, `game.json` (§3), its assets and its service worker, `sw.js` (§11);
 - with every URL relative, so the folder works under any path;
 - immutable once built: any change is a new `version`.
@@ -67,7 +69,7 @@ One JSON object (G2). Unknown fields are refused, at every level.
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `id` | string | Kebab-case: `^[a-z0-9]+(?:-[a-z0-9]+)*$`, at most 63 characters, one DNS label (ADR-0008). The first label of the game's host (§2) |
+| `id` | string | Kebab-case: `^[a-z0-9]+(?:-[a-z0-9]+)*$`, at most 58 characters (`MAX_ID_LENGTH`), so `game-<id>`, the first label of the game's host (§2), is one DNS label of at most 63 (ADR-0010, decision 2) |
 | `version` | string | Semantic Versioning 2.0.0, without a leading `v`, at most 64 characters `[A]` |
 | `protocol` | integer | `1` |
 | `entry` | string | A relative path to an `.html` file in the folder. No leading `/`, no scheme, no `.` or `..` segment, no query |
@@ -203,7 +205,7 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 
 ```text
  hub                                            game (sandboxed iframe)
-  │ load https://<id>.games.<players' host>/<version>/<entry>#hub=<hub origin>
+  │ load https://game-<id>.<players' host>/<version>/<entry>#hub=<hub origin>
   │ ───────────────────────────────────────────────►│
   │◄─────────────────────────────────────── hello    │  window; repeated until init (the SDK: every 250 ms [A])
   │ init (protocol, seed, save, locale, muted) ────►│  window, with a MessagePort transferred
@@ -237,14 +239,21 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 
 ## 6. Sandbox and origins
 
-Each game has an origin of its own under the players' domain
-([ADR-0008](../../decisions/0008-one-origin-per-game.md), owner, 2026-12-13). It replaced the opaque-origin sandbox of
-ADR-0002, under which a game could not play offline: no service worker serves an opaque-origin frame (measured in
-Chromium 159 and WebKit 27.2, [the offline game files note](../../research/2026-12-07-offline-game-files.md), §4). The
-messages did not change, so the protocol stays 1 (§10). The hub, the SDK and the conformance kit moved to this section
-in packet [K5a](../../plans/m0-walking-skeleton/packets/k5a-play-hub.md). Statements below that K10's suite proved under
-the opaque origin say so, and are marked **Re-proof (K5a)**: the kit ran them again under the game's own origin, a
-listener per game on `127.0.0.1` (`packages/game-kit/conformance/browser.spec.ts`), and each records the result.
+Each game has an origin of its own under the players' domain ([ADR-0008](../../decisions/0008-one-origin-per-game.md),
+owner, 2026-12-13). The per-game origin replaced the opaque-origin sandbox of ADR-0002, under which a game could not
+play offline: no service worker serves an opaque-origin frame (measured in Chromium 159 and WebKit 27.2, [the offline
+game files note](../../research/2026-12-07-offline-game-files.md), §4). The messages did not change, so the protocol
+stays 1 (§10). The hub, the SDK and the conformance kit moved to this section in packet
+[K5a](../../plans/m0-walking-skeleton/packets/k5a-play-hub.md). Statements below that K10's suite proved under the
+opaque origin say so, and are marked **Re-proof (K5a)**: the kit ran them again under the game's own origin, a listener
+per game on `127.0.0.1` (`packages/game-kit/conformance/browser.spec.ts`), and each records the result.
+
+**The origin's shape** is `https://game-<id>.<players' host>`, one level below the players' host
+([ADR-0010](../../decisions/0010-first-level-game-hosts.md), owner, 2026-12-14; it replaced the two-level host of
+ADR-0008, decision 1). The hub derives it from its own host (§2), and the games host
+answers a host named `game-<id>.<anything>` with the game of that id, any other host with `404`. The players' host
+frames only the known games: its CSP's `frame-src` lists each known game's origin, never a wildcard (ADR-0010,
+decision 5).
 
 ### 6.1 The sandbox (G4, changed by ADR-0008)
 

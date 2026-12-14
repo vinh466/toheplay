@@ -541,3 +541,18 @@ The owner, in chat, on the master's four questions:
   Cloudflare; `tohe` has no image pull secret and v1's images and chart are public `[A]`. This machine has no
   Infisical CLI and no Cloudflare token.
 - Packet [K9c](packets/k9c-hosts-and-schemas.md) builds ADR-0010 and ADR-0011 before the first deploy.
+
+## 2026-12-14: K9c, game hosts one level down and prefixed schemas
+
+- Built by a `builder` at high effort, one round; reviewed by the master. Every check of the packet passed, the
+  cluster check included: the Job made only `tohe_identity`, `tohe_pgboss` and `tohe_saves`, `public` stayed empty,
+  `game-hello.<host>` answered `200` through the Ingress and an unlisted `game-nope.<host>` the edge's `404`.
+- Accepted deviations:
+  1. Only schemas carry the prefix: modules, events (`identity.profile_deleted`) and queues keep their names. The
+     outbox and the migration runner take a module's name and call `schemaName()` themselves, so no caller can
+     forget the prefix.
+  2. `GAME_HOST_PREFIX` (`'game-'`) is exported by `@toheplay/contract`, beside `MAX_ID_LENGTH`; no schema field,
+     route or OpenAPI document changed.
+  3. The `web` image starts through `web-start.sh`, which refuses a missing `TOHE_GAME_ORIGINS` or anything but https
+     origins in it: Caddy cannot require an environment variable by itself.
+- The master fixed two comments of `.env.example` that still named the old host shape.

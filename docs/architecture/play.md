@@ -10,6 +10,8 @@ sources:
   - docs/decisions/0006-stack-baseline.md
   - docs/decisions/0008-one-origin-per-game.md
   - docs/decisions/0009-private-app-for-friends.md
+  - docs/decisions/0010-first-level-game-hosts.md
+  - docs/decisions/0011-schemas-under-one-prefix.md
   - docs/plans/m0-walking-skeleton/packets/k5c-offline.md
   - docs/plans/m0-walking-skeleton/packets/k5b-play-sync.md
   - docs/architecture/identity.md
@@ -39,12 +41,14 @@ what is.
   `scripts/hub-games.ts`) reads every `games/*/game.json`, validates it against the contract's manifest schema, and
   gives the app each game's id, version, entry, title, capabilities and save budget. A bad manifest, or two games with
   one id, fails the build. There is no `catalog` module yet.
-- **Where a game is served from.** One function, `gameOrigin(id)` in `src/config.ts`: `https://<id>.games.<host>`,
-  where `<host>` is the page's host with its port ([ADR-0008](../decisions/0008-one-origin-per-game.md)). A build
-  with `VITE_TOHE_GAME_ORIGINS`, a JSON object from game id to origin, uses that map instead; it must name an origin
-  for every game, and two games never share one. Only the E2E build sets it. A game is never framed from the hub's
-  own origin, where `allow-same-origin` would let it remove its own sandbox: `gameOrigin` throws, and the build
-  refuses such a map when it knows the players' origin (`TOHE_PLAYERS_ORIGIN`).
+- **Where a game is served from.** One function, `gameOrigin(id)` in `src/config.ts`: `https://game-<id>.<host>`, where
+  `<host>` is the page's host with its port, one level below it ([ADR-0008](../decisions/0008-one-origin-per-game.md);
+  the shape, [ADR-0010](../decisions/0010-first-level-game-hosts.md)). The players' host frames only the known games'
+  origins: its CSP's `frame-src` lists them, from the chart's `knownGames` (`TOHE_GAME_ORIGINS` of the `web` image;
+  ADR-0010, decision 5). A build with `VITE_TOHE_GAME_ORIGINS`, a JSON object from game id to origin, uses that map
+  instead; it must name an origin for every game, and two games never share one. Only the E2E build sets it. A game is
+  never framed from the hub's own origin, where `allow-same-origin` would let it remove its own sandbox: `gameOrigin`
+  throws, and the build refuses such a map when it knows the players' origin (`TOHE_PLAYERS_ORIGIN`).
 - `pnpm --filter @toheplay/play build` checks that the E2E test hook is not in the build and that the service worker
   lists every built file and nothing else (`scripts/check-dist.ts`), and writes the JavaScript `/play/hello` ships,
   raw and gzip, to `apps/play/dist/budget.json` (`scripts/measure-js.ts`). It measures only; no limit is set yet.
@@ -332,10 +336,10 @@ types its username (`POST /api/identity/me/delete`): the hub then deletes the pr
 - **End to end** (`pnpm e2e`, `apps/play/e2e/`): the whole hub with `games/hello` and fixture games in Chromium and
   WebKit, served over HTTPS on `127.0.0.1` with a self-signed certificate, a port per game, with its own API and a
   throwaway PostgreSQL. Every test first lets a new player in through `/play/join`. `e2e/sync.spec.ts` is M0's
-  end-to-end proof: a save made offline reaches `saves.saves` after reconnecting; a push with no answer is retried after
-  a reload; a lost record comes back from the pull before play; a link code puts the profile on a second device; a
-  switch sets the old profile's unpushed save aside. The E2E build alone
-  exposes `window.__toheTest`, which reads and writes through the app's own Dexie. `e2e/offline.spec.ts` visits
-  `/play/hello` online, waits for both workers, then goes offline and opens it in a new page: the hub and `hello` are
-  served by their workers and a tap is stored in IndexedDB; a second test does the same after closing the browser and
-  opening it again on the same profile. How to run it: [development guide, Play](../guides/development.md#play).
+  end-to-end proof: a save made offline reaches `tohe_saves.saves` after reconnecting; a push with no answer is retried
+  after a reload; a lost record comes back from the pull before play; a link code puts the profile on a second device; a
+  switch sets the old profile's unpushed save aside. The E2E build alone exposes `window.__toheTest`, which reads and
+  writes through the app's own Dexie. `e2e/offline.spec.ts` visits `/play/hello` online, waits for both workers, then
+  goes offline and opens it in a new page: the hub and `hello` are served by their workers and a tap is stored in
+  IndexedDB; a second test does the same after closing the browser and opening it again on the same profile. How to run
+  it: [development guide, Play](../guides/development.md#play).

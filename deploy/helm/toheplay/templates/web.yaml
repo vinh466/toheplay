@@ -1,5 +1,5 @@
 # The players' host's static files (apps/site at `/`, apps/play at `/play/`), served by Caddy on 8080
-# (deploy/docker/web.Caddyfile).
+# (deploy/docker/web.Caddyfile), which frames only the known games' origins.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -23,6 +23,10 @@ spec:
           image: {{ include "toheplay.image" (list $ "web") }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           {{- include "toheplay.containerSecurity" . | nindent 10 }}
+          env:
+            # The origins the players' host may frame (ADR-0010, decision 5): each known game's, nothing else.
+            - name: TOHE_GAME_ORIGINS
+              value: {{ include "toheplay.gameOrigins" . | quote }}
           ports:
             - name: http
               containerPort: 8080

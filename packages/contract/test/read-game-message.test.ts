@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ID_LENGTH, manifestSchema, readGameMessage, SAVE_TIMEOUT_MS } from '../src/index.ts';
+import { GAME_HOST_PREFIX, MAX_ID_LENGTH, manifestSchema, readGameMessage, SAVE_TIMEOUT_MS } from '../src/index.ts';
 
 const save = (data: unknown, requestId: unknown = '7') => ({ tohe: true, type: 'save', requestId, data });
 
@@ -46,10 +46,10 @@ describe('readGameMessage', () => {
 });
 
 describe('the numbers of K5a', () => {
-  it('limits an id to one DNS label, 63 characters (ADR-0008)', () => {
-    expect(MAX_ID_LENGTH).toBe(63);
+  it('limits an id to 58 characters, so game-<id> is one DNS label (ADR-0010)', () => {
+    expect(MAX_ID_LENGTH).toBe(58);
     const manifest = {
-      id: 'a'.repeat(63),
+      id: 'a'.repeat(58),
       version: '1.0.0',
       protocol: 1,
       entry: 'index.html',
@@ -57,7 +57,11 @@ describe('the numbers of K5a', () => {
       capabilities: [],
     };
     expect(manifestSchema.safeParse(manifest).success).toBe(true);
-    expect(manifestSchema.safeParse({ ...manifest, id: 'a'.repeat(64) }).success).toBe(false);
+    expect(manifestSchema.safeParse({ ...manifest, id: 'a'.repeat(59) }).success).toBe(false);
+    // RFC 1035 §2.3.4 and §2.3.1: a label is at most 63 characters, letters, digits and inner hyphens.
+    const label = `${GAME_HOST_PREFIX}${'a'.repeat(MAX_ID_LENGTH)}`;
+    expect(label).toHaveLength(63);
+    expect(label).toMatch(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/);
   });
 
   it('gives save() 10 s to settle', () => {

@@ -1,5 +1,5 @@
-// The games service (ADR-0008, decision 8; packet K9a, D3): every built game of a folder, one per host
-// (`<id>.games.<rest>`), with the production headers of `headers.ts`, the one source. The `games` image runs its build,
+// The games service (ADR-0010, decision 4; packet K9a, D3): every built game of a folder, one per host
+// (`game-<id>.<rest>`), with the production headers of `headers.ts`, the one source. The `games` image runs its build,
 // `dist/serve.js`; from the repository root, after `pnpm build`, `node packages/game-kit/src/serve.ts` runs it on
 // `games/*/dist`. Settings, from the environment (docs/guides/development.md, "Images and chart"):
 //
@@ -75,7 +75,7 @@ async function main(): Promise<void> {
     console.error(`games: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   }
-  console.log(`games: ${started.games.join(', ')} on ${config.host}:${config.port}, by host (<id>.games.<host>)`);
+  console.log(`games: ${started.games.join(', ')} on ${config.host}:${config.port}, by host (game-<id>.<host>)`);
   let stopping = false;
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.once(signal, () => {

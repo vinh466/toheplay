@@ -36,7 +36,7 @@ function hubGames(): Plugin {
   };
 }
 
-/** H15: in dev, the games server beside Vite, one game per host behind Caddy's `*.games.toheplay.localhost`. */
+/** H15: in dev, the games server beside Vite, one game per host behind Caddy's `*.toheplay.localhost`. */
 function devGamesServer(): Plugin {
   return {
     name: 'toheplay-dev-games-server',
@@ -46,7 +46,7 @@ function devGamesServer(): Plugin {
       const playersOrigin =
         process.env.TOHE_PLAYERS_ORIGIN ?? `https://toheplay.localhost:${process.env.TOHE_HTTPS_PORT ?? 8443}`;
       const games = await startHostGamesServer({ gamesDir, playersOrigin, port });
-      server.config.logger.info(`  games: every games/*/dist on ${games.origin}, by host (<id>.games.<host>)`);
+      server.config.logger.info(`  games: every games/*/dist on ${games.origin}, by host (game-<id>.<host>)`);
       server.httpServer?.once('close', () => void games.close());
     },
   };

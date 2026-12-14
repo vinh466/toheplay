@@ -207,13 +207,14 @@ create role tohe login password '$(cat "$work/postgres-password")' connection li
 create database tohe owner tohe;
 SQL
 
-# TLS at the edge: a throwaway CA, and one certificate for the players' host and every game's host.
-log "making a throwaway CA and the certificate of $host and *.games.$host"
+# TLS at the edge: a throwaway CA, and one certificate for the players' host and every game's host, one level below
+# it (ADR-0010).
+log "making a throwaway CA and the certificate of $host and *.$host"
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=toheplay cluster check CA" \
   -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign \
   -keyout "$work/ca.key" -out "$work/ca.pem" 2>/dev/null
 openssl req -newkey rsa:2048 -nodes -subj "/CN=$host" -keyout "$work/tls.key" -out "$work/tls.csr" 2>/dev/null
-printf 'subjectAltName=DNS:%s,DNS:*.games.%s\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' "$host" "$host" \
+printf 'subjectAltName=DNS:%s,DNS:*.%s\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' "$host" "$host" \
   >"$work/tls.ext"
 openssl x509 -req -days 1 -in "$work/tls.csr" -CA "$work/ca.pem" -CAkey "$work/ca.key" -CAcreateserial \
   -extfile "$work/tls.ext" -out "$work/tls.pem" 2>/dev/null
@@ -245,18 +246,32 @@ log "the migration Job's log:"
 sed 's/^/  migrate | /' "$work/migrate.log"
 [[ -s "$work/migrate.log" ]] || log "the Job's log was not caught before the Job was deleted; the query below shows its work"
 
-# What the Job applied: every module's migrations, in that module's own history table.
-log "applied migrations (identity.kysely_migration, saves.kysely_migration):"
+# What the Job applied: every module's migrations, in that module's own history table, in schemas under `tohe_`
+# only (ADR-0011).
+log "applied migrations (tohe_identity.kysely_migration, tohe_saves.kysely_migration):"
 kubectl -n data exec -i deploy/postgres -- psql -v ON_ERROR_STOP=1 -U postgres -d tohe <<'SQL'
-select 'identity' as module, name, timestamp from identity.kysely_migration
+select 'tohe_identity' as schema, name, timestamp from tohe_identity.kysely_migration
 union all
-select 'saves', name, timestamp from saves.kysely_migration
-order by module, name;
+select 'tohe_saves', name, timestamp from tohe_saves.kysely_migration
+order by schema, name;
 SQL
-for module in identity saves; do
-  count="$(kubectl -n data exec deploy/postgres -- psql -tA -U postgres -d tohe -c "select count(*) from $module.kysely_migration")"
-  ((count > 0)) || fail "no migration of $module applied"
+for schema in tohe_identity tohe_saves; do
+  count="$(kubectl -n data exec deploy/postgres -- psql -tA -U postgres -d tohe -c "select count(*) from $schema.kysely_migration")"
+  ((count > 0)) || fail "no migration of $schema applied"
 done
+log "the schemas of database tohe, and how many tables each holds:"
+kubectl -n data exec -i deploy/postgres -- psql -v ON_ERROR_STOP=1 -U postgres -d tohe <<'SQL'
+select n.nspname as schema, count(c.oid) as tables
+from pg_namespace n left join pg_class c on c.relnamespace = n.oid and c.relkind in ('r', 'p')
+where n.nspname not like 'pg\_%' and n.nspname <> 'information_schema'
+group by n.nspname order by n.nspname;
+SQL
+# Every schema the release made is tohe_<name>; public, which PostgreSQL makes, holds no table.
+others="$(kubectl -n data exec deploy/postgres -- psql -tA -U postgres -d tohe -c "
+  select n.nspname from pg_namespace n
+  where n.nspname not like 'pg\_%' and n.nspname <> 'information_schema' and n.nspname not like 'tohe\_%'
+    and (n.nspname <> 'public' or exists (select 1 from pg_class c where c.relnamespace = n.oid))")"
+[[ -z "$others" ]] || fail "schemas outside tohe_, or a table in public: $others"
 
 # The edge: k3s installs Traefik itself, after the cluster is up.
 log "waiting for Traefik"
@@ -277,6 +292,20 @@ done
 log "GET https://$host/api/health/ready through the Ingress: $ready $(curl "${edge[@]}" "https://$host/api/health/ready")"
 log "the players' host's Content-Security-Policy on /:"
 curl "${edge[@]}" --head "https://$host/" | grep -i '^content-security-policy:' | sed 's/^/  /'
+
+# The games: each known game on its own host one level below the players' host; a host the chart does not name never
+# reaches the games service (ADR-0010, decision 4).
+game_status() {
+  curl --silent --show-error --cacert "$work/ca.pem" --connect-to "$1:443:127.0.0.1:$edge_port" \
+    --output /dev/null --write-out '%{http_code}' "https://$1$2" || true
+}
+hello_path="/$(node -p "require('./games/hello/game.json').version")/index.html"
+game="$(game_status "game-hello.$host" "$hello_path")"
+[[ "$game" == 200 ]] || fail "GET https://game-hello.$host$hello_path answered $game through the Ingress, not 200"
+log "GET https://game-hello.$host$hello_path through the Ingress: $game"
+unlisted="$(game_status "game-nope.$host" "$hello_path")"
+[[ "$unlisted" == 404 ]] || fail "GET https://game-nope.$host$hello_path answered $unlisted, not the edge's 404"
+log "GET https://game-nope.$host$hello_path, a host no Ingress names: $unlisted"
 
 # The tests' own database connections use the admin role through a port-forward, so the API's 8 stay within tohe's 10.
 postgres_port="$(free_port)"

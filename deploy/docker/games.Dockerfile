@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# The `games` image (ADR-0005, ADR-0008 decision 8; packet K9a, D3): every built game, served one per host
-# (`<id>.games.<players' host>`) by the conformance kit's games server, with the kit's headers, the one source. Built
+# The `games` image (ADR-0005, ADR-0010 decision 4; packet K9a, D3): every built game, served one per host
+# (`game-<id>.<players' host>`) by the conformance kit's games server, with the kit's headers, the one source. Built
 # from the repository root, whose .dockerignore keeps every local node_modules and dist out:
 #   docker build -f deploy/docker/games.Dockerfile -t toheplay-games .
 ARG NODE_IMAGE=node:26.13.1-trixie-slim
