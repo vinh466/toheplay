@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { gameFileHeaders } from '../src/headers.ts';
@@ -226,6 +226,82 @@ describe('the games server that picks the game from Host (dev)', () => {
     const response = await get(byHost, path, 'GET', host);
     expect(response.status).toBe(404);
     expect(response.body).not.toContain('secret');
+  });
+});
+
+/** The status a GET of `/` gets from `address:port`, or the error code of the connection. */
+function statusAt(address: string, port: number): Promise<number | string> {
+  return new Promise((resolve) => {
+    const req = request({ host: address, port, path: '/', timeout: 2000 }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', (error: NodeJS.ErrnoException) => resolve(error.code ?? error.message));
+    req.end();
+  });
+}
+
+/** An IPv4 address of this machine that is not loopback, when it has one. */
+function outsideAddress(): string | undefined {
+  for (const list of Object.values(networkInterfaces())) {
+    for (const entry of list ?? []) if (entry.family === 'IPv4' && !entry.internal) return entry.address;
+  }
+  return undefined;
+}
+
+describe('the games service options (packet K9a, D3)', () => {
+  let open: StaticServer;
+  const health = '/healthz';
+
+  beforeAll(async () => {
+    open = await startHostGamesServer({
+      gamesDir: join(base, 'games'),
+      playersOrigin: players,
+      host: '0.0.0.0',
+      healthPath: health,
+      recordRequests: false,
+    });
+  });
+
+  afterAll(async () => {
+    await open?.close();
+  });
+
+  it('listens on the address it is given, and on 127.0.0.1 only by default', async () => {
+    expect(open.origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(byHost.origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    const response = await get(open, '/1.0.0/assets/main.js', 'GET', 'hello.games.toheplay.localhost');
+    expect(response.status).toBe(200);
+    expect(response.headers['content-security-policy']).toBe(gameFileHeaders(players)['Content-Security-Policy']);
+    const address = outsideAddress();
+    if (address === undefined) return;
+    expect(await statusAt(address, Number(new URL(open.origin).port))).toBe(404);
+    expect(await statusAt(address, Number(new URL(byHost.origin).port))).toBe('ECONNREFUSED');
+  });
+
+  it('answers the health path with 200 ok on a host that names no game, never cached', async () => {
+    for (const host of ['10.42.0.7:8080', '127.0.0.1', 'games.toheplay.localhost']) {
+      const response = await get(open, health, 'GET', host);
+      expect(response.status).toBe(200);
+      expect(response.body).toBe('ok\n');
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['x-robots-tag']).toBe('noindex');
+    }
+    expect((await get(open, health, 'HEAD', '10.42.0.7:8080')).body).toBe('');
+    expect((await get(open, health, 'POST', '10.42.0.7:8080')).status).toBe(405);
+  });
+
+  it("never answers the health path on a game's host, nor any other path on another host", async () => {
+    expect((await get(open, health, 'GET', 'hello.games.toheplay.localhost')).status).toBe(404);
+    expect((await get(open, `${health}/`, 'GET', '10.42.0.7:8080')).status).toBe(404);
+    expect((await get(open, '/', 'GET', '10.42.0.7:8080')).status).toBe(404);
+    expect((await get(byHost, health, 'GET', '10.42.0.7:8080')).status).toBe(404);
+  });
+
+  it('keeps no list of requests with recordRequests: false', () => {
+    expect(open.requests).toEqual([]);
+    expect(byHost.requests.length).toBeGreaterThan(0);
   });
 });
 

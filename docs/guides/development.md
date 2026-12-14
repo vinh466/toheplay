@@ -471,6 +471,60 @@ pnpm --filter @toheplay/play e2e --project chromium                     # one br
 - No Docker, no stack and no API. WebKit needs its system libraries, as for conformance; CI's `e2e` job runs both
   browsers.
 
+## Images and chart
+
+The three images of [ADR-0005](../decisions/0005-environments-and-delivery.md), one per deployable, and the Helm chart
+that runs them on k3s (packet [K9a](../plans/m0-walking-skeleton/packets/k9a-images-chart.md)). What the operator
+needs (values, Secrets, hosts, upgrades) is in the chart's own
+[README](../../deploy/helm/toheplay/README.md).
+
+| Image | Dockerfile | Runs |
+| --- | --- | --- |
+| `api` | `deploy/docker/api.Dockerfile` | `node dist/main.js` (the API, port 7100); also `node dist/migrate.js` (the migration Job) and `node dist/identity-cli.js` (the owner's commands) |
+| `web` | `deploy/docker/web.Dockerfile` | Caddy on port 8080 (`deploy/docker/web.Caddyfile`): `apps/site` at `/`, `apps/play` at `/play/` |
+| `games` | `deploy/docker/games.Dockerfile` | `packages/game-kit/src/serve.ts`, built, on port 8080: every `games/*` build, one host per game |
+
+Each builds from the repository root, from source: `.dockerignore` keeps every local `node_modules` and `dist` out, so
+an image never holds a stale build. The build installs the pnpm that `packageManager` names, then
+`pnpm install --frozen-lockfile`. Workspace packages run from their `dist`: Node strips no types under `node_modules`.
+
+```sh
+docker build -f deploy/docker/api.Dockerfile -t toheplay-api:smoke .
+pnpm smoke                       # builds the three images, then runs them; Docker, no install
+node deploy/smoke.ts --no-build  # runs toheplay-{api,web,games}:smoke as they are
+```
+
+**`pnpm smoke`** (`deploy/smoke.ts`) runs each image once, locked down as the chart runs it (`--read-only`,
+`--cap-drop ALL`, `no-new-privileges`, uid 1000, a `tmpfs` where the chart mounts an `emptyDir`), on a Docker network
+of its own with a throwaway PostgreSQL from `deploy/compose/compose.yaml`'s image and a `tohe` role limited to 10
+connections. It runs `migrate` twice and the API with a database URL without a password plus `PGPASSWORD`, as the
+chart does; the owner's command in the API's container; then checks the headers and cache rules of the players' host,
+`X-Robots-Tag` on the API, the games' headers by `Host`, that the `games` image holds no Playwright, and that every
+process runs as uid 1000 with no capability. Its containers and network are named `toheplay-smoke-<random>-*`, publish
+only on `127.0.0.1` at ports Docker picks, and are removed at the end. CI's `delivery` workflow builds the images with
+the GitHub Actions cache, runs the smoke test, and lints and templates the chart; it pushes nothing.
+
+The games server outside the image, after `pnpm build`: `TOHE_PLAYERS_ORIGIN=https://toheplay.localhost:8443 node
+packages/game-kit/src/serve.ts` (the Play dev server already runs one; this is the image's entry point).
+
+| Variable | Default | What |
+| --- | --- | --- |
+| `TOHE_PLAYERS_ORIGIN` | none, required | The hub's origin, in every game's `frame-ancestors` |
+| `TOHE_GAMES_HOST` | `127.0.0.1` | The address it listens on; the image sets `0.0.0.0` |
+| `TOHE_GAMES_PORT` | `7400` | Its port; the image sets `8080` |
+| `TOHE_GAMES_DIR` | `games` under the working directory | A folder of games, each built in `<folder>/dist/`; the image sets `/app/games` |
+
+`GET /healthz` on a host that names no game answers `200 ok`, for the chart's probes; a game's host never reaches it.
+
+The chart, without a cluster (Helm 4):
+
+```sh
+helm lint --strict deploy/helm/toheplay -f deploy/helm/toheplay/ci/values.yaml
+helm template toheplay deploy/helm/toheplay -f deploy/helm/toheplay/ci/values.yaml
+```
+
+Installing it on a throwaway cluster, and publishing the images and the chart, come with K9b.
+
 ## Watchers
 
 Watchers poll: the development host runs out of inotify watches. Start every dev server or file watcher with:

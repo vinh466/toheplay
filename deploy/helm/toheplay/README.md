@@ -1,0 +1,126 @@
+# The toheplay chart
+
+For the infra team that runs Tò He on k3s ([ADR-0005](../../../docs/decisions/0005-environments-and-delivery.md)). The
+chart runs three images and a migration Job. It brings no database, creates no Secret and sets up no TLS: those are
+yours. Its values and this page are the boundary between us; a change to either is announced in the release notes.
+
+## What it runs
+
+| Resource | Image | What |
+| --- | --- | --- |
+| Deployment and Service `<release>-api` | `api` | The API (`node dist/main.js`) on port 7100: HTTP API, jobs. **Always one replica, `strategy: Recreate`**, by design ([ADR-0002](../../../docs/decisions/0002-architecture-backbone.md), rule 6); no value changes it |
+| Job `<release>-migrate` | `api` | `node dist/migrate.js`: the database migrations. A Helm hook `pre-install,pre-upgrade` (an Argo CD `PreSync` hook); deleted once it succeeds |
+| Deployment and Service `<release>-web` | `web` | Caddy on port 8080: the entry page at `/` and the Play hub at `/play/`, static files |
+| Deployment and Service `<release>-games` | `games` | Node on port 8080: every game, one host per game, static files |
+| Ingress `<release>-players` | | `<playersHost>`: `/api` and `/ws` to `api`, everything else to `web` |
+| Ingress `<release>-games` | | `*.games.<playersHost>` to `games` |
+| NetworkPolicy ×4 | | Only with `networkPolicy.enabled` |
+
+Every pod runs as uid 1000, non-root, with a read-only root filesystem, every capability dropped, no privilege
+escalation, the `RuntimeDefault` seccomp profile, no service account token and no service links. Scratch space is an
+`emptyDir` (`/tmp`; and `/config`, `/data` for Caddy).
+
+**Probes.** `api`: liveness `GET /api/health` (never touches the database), readiness `GET /api/health/ready` (`200`
+when the database answers within 2 s). `web`: `GET /play/`. `games`: `GET /healthz`, which the games server answers
+only on a host that names no game, so it is unreachable through the Ingress.
+
+## Before the first sync
+
+1. **A Secret** in the release's namespace with two keys. Its name and keys are values; with the defaults below:
+
+   | Value | Key | Holds |
+   | --- | --- | --- |
+   | `database.passwordSecret` | `postgres-password` | The password of the role in `database.url`. It reaches the API and the Job as `PGPASSWORD` |
+   | `identity.codeKeySecret` | `identity-code-key` | `TOHE_IDENTITY_CODE_KEY`: 32 random bytes, base64url, 43 characters. The API only; never the Job. Keep it: there is one key for now, so a new one voids every invite and link code not yet used ([identity spec §3](../../../docs/architecture/identity.md#3-data-model)) |
+
+   Make the code key once, for example with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
+   The API refuses a key of the wrong shape, and the public key of the repository's `.env.example`.
+2. **An image pull secret** for `ghcr.io`, named in `imagePullSecrets` (such as `ghcr-secret`).
+3. **The database:** a database and a role, both `tohe` by default, that may create schemas in that database. The
+   role may open at most 10 connections (below).
+4. **DNS and certificates** for two names:
+   - the players' host, `<playersHost>`;
+   - every game's host, `*.games.<playersHost>`: a wildcard DNS record, and an edge certificate for that wildcard.
+     Cloudflare's Universal SSL covers one level of subdomain only, so it does not cover `<id>.games.<playersHost>`
+     ([ADR-0008](../../../docs/decisions/0008-one-origin-per-game.md), decision 8).
+5. **Cloudflare features off on both names**, because they inject scripts or rewrite pages, which the games' Content
+   Security Policy and the Play hub's offline cache refuse: Rocket Loader, Email Obfuscation, and automatic Web
+   Analytics (RUM).
+6. **Access logs** at the edge should keep neither client IP addresses nor the query strings of `/play/join` `[A]`:
+   the app stores no IP ([ADR-0009](../../../docs/decisions/0009-private-app-for-friends.md), decision 4).
+
+## Values
+
+| Value | Default | What |
+| --- | --- | --- |
+| `playersHost` | none, required | The players' host, a DNS name without scheme, port or path. The API and `games` get `TOHE_PLAYERS_ORIGIN=https://<playersHost>`; the games' host is derived from it |
+| `knownGames` | none, required | `TOHE_KNOWN_GAMES`: the games the API accepts saves for, `id` or `id:saveBytes`, comma-separated, such as `hello` |
+| `logLevel` | `info` | `LOG_LEVEL` of the API and the Job: `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
+| `image.registry` | `ghcr.io` | The registry of the three images |
+| `image.pullPolicy` | `IfNotPresent` | |
+| `image.api.repository`, `.tag` | `vinh466/toheplay-api`, the chart's `appVersion` | The `api` image (the API, the Job, the owner's command) |
+| `image.web.repository`, `.tag` | `vinh466/toheplay-web`, the chart's `appVersion` | The `web` image |
+| `image.games.repository`, `.tag` | `vinh466/toheplay-games`, the chart's `appVersion` | The `games` image |
+| `imagePullSecrets` | `[]` | Names of existing pull Secrets |
+| `database.url` | `postgres://tohe@postgres-rw.data.svc.cluster.local:5432/tohe?sslmode=disable` | `DATABASE_URL`, **without a password**; the chart refuses one that holds a password |
+| `database.passwordSecret.name`, `.key` | none (required), `postgres-password` | The Secret and key of the password, given as `PGPASSWORD` |
+| `identity.codeKeySecret.name`, `.key` | none (required), `identity-code-key` | The Secret and key of `TOHE_IDENTITY_CODE_KEY`, for the API only |
+| `api.resources` | requests 50m / 128Mi, limits 500m / 384Mi | |
+| `migrate.resources` | requests 50m / 128Mi, limits 500m / 384Mi | |
+| `web.replicas`, `web.resources` | 1; requests 10m / 32Mi, limits 200m / 128Mi | |
+| `games.replicas`, `games.resources` | 1; requests 10m / 64Mi, limits 200m / 192Mi | |
+| `ingress.enabled` | `true` | Both Ingresses |
+| `ingress.className` | `traefik` | |
+| `ingress.annotations` | `{}` | Added to both Ingresses, such as `traefik.ingress.kubernetes.io/router.entrypoints: websecure` |
+| `ingress.players.tls`, `ingress.games.tls` | `[]` | Each Ingress's `tls` list, as Kubernetes takes it. Empty when the edge terminates TLS |
+| `networkPolicy.enabled` | `false` | When on: each pod takes traffic only from the ingress controller's namespace; `api` and the Job reach only DNS and the database; `web` and `games` reach nothing |
+| `networkPolicy.ingressNamespace` | `kube-system` | The ingress controller's namespace |
+| `networkPolicy.dns.namespace`, `.podSelector` | `kube-system`, `k8s-app: kube-dns` | The cluster's DNS pods |
+| `networkPolicy.database.namespace`, `.podSelector`, `.port` | `data`, `cnpg.io/cluster: postgres`, `5432` | The database pods |
+
+`helm template` fails, naming the value, when `playersHost`, `knownGames` or a Secret name is missing, when
+`playersHost` is not a bare DNS name, and when `database.url` holds a password. `deploy/helm/toheplay/ci/values.yaml`
+is a complete example, with prod's shape.
+
+## The connection budget
+
+The role may open 10 connections: the API holds at most 8, the Job at most 2
+([overview](../../../docs/architecture/overview.md#data-and-migrations), "Connection budget"). During a sync the old
+API still holds its 8 while the Job runs with its 2; `Recreate` then stops the old API before the new one opens its 8.
+A second API replica, or a rolling update, would need more than 10.
+
+The owner's command holds 1 connection beside the API's 8. **Never run it during a sync**: 8 + 2 + 1 is over the
+limit.
+
+## The owner's command
+
+Invites and recovery are made by a command in the API's image, run interactively in the API's pod
+([identity spec §4.6](../../../docs/architecture/identity.md#46-owner-commands-k8b)):
+
+```sh
+kubectl exec -it deploy/<release>-api -- node dist/identity-cli.js invite create --label <who>
+kubectl exec -it deploy/<release>-api -- node dist/identity-cli.js invite list
+```
+
+Never as a Job, and never with its output piped: a command that makes a code prints it only to a terminal, so a code
+never reaches a log pipeline.
+
+## Upgrades
+
+1. Read the release notes for changed values or Secrets, and create any new Secret first.
+2. Sync (or `helm upgrade`). The Job migrates first; if it fails, nothing else changes and the old API keeps running
+   on the old schema. Its logs say why; it is kept until the next sync, which deletes it before running again.
+3. The API is replaced (`Recreate`: a few seconds without it; the Play hub keeps saves on the device and pushes them
+   later). `web` and `games` roll.
+
+The Play hub caches itself on the device and picks up a new build on its next start
+([Play hub](../../../docs/architecture/play.md#offline)). The games host serves only the game versions in the
+current `games` image.
+
+## What each host sends
+
+The players' host (`web`): `X-Robots-Tag: noindex`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`
+and `Content-Security-Policy: frame-ancestors 'none'` on every answer; `/play/assets/*` cached a year, `immutable`;
+everything else `Cache-Control: no-cache`; errors `no-store`. The API adds `X-Robots-Tag: noindex` and
+`Cache-Control: no-store` to its answers. Each game's host sends the game's own Content Security Policy and cache
+headers (`packages/game-kit/src/headers.ts`). The edge must pass these through unchanged.

@@ -304,6 +304,33 @@ describe('Cache-Control', () => {
   });
 });
 
+describe('X-Robots-Tag', () => {
+  it('is noindex on every answer: success, error, refusal, too large, not found and outside /api', async () => {
+    const router = createRouter();
+    router.get('/ok', (c) => c.json({ ok: true }, 200));
+    router.post('/ok', (c) => c.json({ ok: true }, 200));
+    router.get('/boom', () => {
+      throw new Error('boom');
+    });
+    const http = createHttpApp(silentLogger, { allowedOrigin: ORIGIN });
+    http.route('/', router);
+    const tooLarge = 'x'.repeat(DEFAULT_BODY_LIMIT_BYTES + 1);
+    const answers = [
+      await http.request('/api/ok'),
+      await http.request('/api/ok', { method: 'HEAD' }),
+      await http.request('/api/ok', { method: 'POST', headers: JSON_POST, body: '{}' }),
+      await http.request('/api/boom'),
+      await http.request('/api/ok', { method: 'POST' }),
+      await http.request('/api/ok', { method: 'POST', headers: JSON_POST, body: tooLarge }),
+      await http.request('/api/nowhere'),
+      await http.request('/'),
+      await http.request('/play/'),
+    ];
+    expect(answers.map((r) => r.status)).toEqual([200, 200, 200, 500, 403, 413, 404, 404, 404]);
+    for (const answer of answers) expect(answer.headers.get('x-robots-tag')).toBe('noindex');
+  });
+});
+
 describe('setHostCookie', () => {
   it('sets __Host-, Secure, Path=/, HttpOnly, SameSite=Lax and the Max-Age, and no Domain', async () => {
     const router = createRouter();

@@ -1,0 +1,88 @@
+# The API (apps/api): one process, one replica (ADR-0002, rule 6). `Recreate` stops the old pod before the new one
+# starts, so the two never hold the API's 8 database connections each at once (docs/architecture/overview.md,
+# "Connection budget"). Neither the replica count nor the strategy is a value.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "toheplay.name" (list $ "api") }}
+  labels:
+    {{- include "toheplay.labels" (list $ "api") | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "toheplay.selectorLabels" (list $ "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "toheplay.labels" (list $ "api") | nindent 8 }}
+    spec:
+      {{- include "toheplay.podSecurity" . | nindent 6 }}
+      # The API stops within 10 s (apps/api/src/main.ts).
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: api
+          image: {{ include "toheplay.image" (list $ "api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- include "toheplay.containerSecurity" . | nindent 10 }}
+          env:
+            {{- include "toheplay.databaseEnv" . | nindent 12 }}
+            - name: TOHE_API_HOST
+              value: "0.0.0.0"
+            - name: TOHE_API_PORT
+              value: "7100"
+            - name: TOHE_PLAYERS_ORIGIN
+              value: {{ include "toheplay.playersOrigin" . | quote }}
+            - name: TOHE_IDENTITY_CODE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "identity.codeKeySecret.name is required: an existing Secret that holds TOHE_IDENTITY_CODE_KEY" .Values.identity.codeKeySecret.name }}
+                  key: {{ required "identity.codeKeySecret.key is required" .Values.identity.codeKeySecret.key }}
+            - name: TOHE_KNOWN_GAMES
+              value: {{ required "knownGames is required: the games the API accepts saves for, such as hello" .Values.knownGames | quote }}
+          ports:
+            - name: http
+              containerPort: 7100
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # The check waits up to 2 s for the database.
+          readinessProbe:
+            httpGet:
+              path: /api/health/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "toheplay.name" (list $ "api") }}
+  labels:
+    {{- include "toheplay.labels" (list $ "api") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "toheplay.selectorLabels" (list $ "api") | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
