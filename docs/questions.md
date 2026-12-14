@@ -77,7 +77,10 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 
 ### Q-005: Status page and email subdomain
 
-- **Status:** open
+- **Status:** open, left open deliberately (2026-12-14). The email half is settled: no `notify.`, since
+  [ADR-0009](decisions/0009-private-app-for-friends.md) removed email ("no email infrastructure is needed"). The
+  status page stays open; it reopens when an outage leaves invited players unable to tell whether Tò He is down
+  `[A]` (master, 2026-12-14, [P1 log](plans/p1-product-reframe/log.md)).
 - v1 docs list the steps for `status.` and `notify.` but do not confirm they were live. Are they in the rebuild, and
   when?
 - **Options** (added 2026-12-07 by a `builder` for P1):
@@ -128,7 +131,9 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 
 ### Q-008: Where things stood in v1
 
-- **Status:** open
+- **Status:** resolved (2026-12-14). Option 1, closed as historical: [ADR-0009](decisions/0009-private-app-for-friends.md)
+  §1 removed public pages, so `/` is the closed entry page and nothing depends on what v1 had finished there (master,
+  2026-12-14, under the owner's word in the [P1 log](plans/p1-product-reframe/log.md)).
 - v1's "Where things stand" table in `surfaces.md` contradicts the rows above it and the surface-v2 log. The
   extraction treats ADRs and plan logs as more recent. Does anything in the rebuild depend on settling this, or can it
   be closed as historical?
@@ -151,7 +156,8 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 
 ### Q-010: Will third parties build games?
 
-- **Status:** open
+- **Status:** open, left open deliberately (2026-12-14): no owner word settles it. Games stay first-party (ADR-0002).
+  It reopens before the first game built by anyone outside the owner's control, with an ADR.
 - **Raised:** 2026-12-07, master, while drafting ADR-0002.
 - The v1 PRD names "game creators, human or AI" (§10). If people outside the owner's control can ship a game, its
   pure rules module cannot run in the API process: `node:vm` is not a security boundary `[T]`, so it would need
@@ -229,7 +235,10 @@ lists those still open.
 
 ### Q-016: Staff and Studio identities, TOTP enrolment and recovery, and the setup token
 
-- **Status:** open
+- **Status:** open, left open deliberately (2026-12-14). Under [ADR-0009](decisions/0009-private-app-for-friends.md)
+  §4 the only staff is the owner, acting through commands ([identity §4.6](architecture/identity.md#46-owner-commands-k8b));
+  the console and the Studio are LATER ([P1 plan](plans/p1-product-reframe/plan.md)). It reopens with the packet that
+  builds the console or the Studio.
 - **Raised:** 2026-12-07, K7 builder, identity spec §2.1, §4.9; v1 PRD L133–134, L151, L614, L683–686. Extended in
   review round 2 (2026-12-07).
 - Are console staff and Studio members ordinary accounts with roles, or separate identities? Does Studio sign-in
@@ -274,7 +283,9 @@ lists those still open.
 
 ### Q-020: The 7 days before an account is deleted
 
-- **Status:** open
+- **Status:** open, left open deliberately (2026-12-14). ADR-0009 removed email accounts; a profile is deleted at once
+  ([identity §4.5](architecture/identity.md#45-delete-a-profile-retention-k8-k8b)). It reopens if the privacy notice
+  (before the first invite) needs a delay, or a player asks to undo a deletion `[A]`.
 - **Raised:** 2026-12-07, K7 builder, identity spec §4.12; v1 PRD L342–344.
 - v1 deletes an account 7 days after the request, then waits for an admin. During those 7 days: can the user sign in
   and cancel? Do sessions end at the request? Do the account's profiles stay on boards and at tables?

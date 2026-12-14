@@ -1,0 +1,44 @@
+---
+id: PRODUCT-glossary
+title: Glossary
+status: draft
+date: 2026-12-14
+sources:
+  - archive/v1/tohe-PRD.md
+  - docs/decisions/0009-private-app-for-friends.md
+  - docs/architecture/identity.md
+---
+
+# Glossary
+
+The terms players and docs use. Code and docs use the English term; player-facing copy uses the Vietnamese one.
+Vietnamese terms with no source are the master's `[A]`, 2026-12-14, until the copy is written.
+
+| English | Tiếng Việt | Meaning | Source |
+| --- | --- | --- | --- |
+| Tò He | Tò He | The app: small games for friends the owner invites | [vision](vision.md) |
+| owner | chủ | The person who runs Tò He and invites players | ADR-0009 |
+| player | người chơi | A person with a profile, 16 or over | [vision](vision.md) |
+| profile | hồ sơ `[A]` | The one identity of a person, keyed by a UUID | [identity §2.1](../architecture/identity.md#21-actors-and-objects) |
+| username | tên người dùng `[A]` | The name a person picks once; friends see it | ADR-0009 §2 |
+| device | thiết bị | A browser that holds one profile at a time | ADR-0009 §3 |
+| invite code | mã mời `[A]` | The owner's single-use code that lets one person in | ADR-0009 §4 |
+| link code | mã liên kết `[A]` | A single-use code that puts a profile on another device | ADR-0009 §5 |
+| passkey | khóa truy cập `[A]` | The optional account: a device's credential for the profile (NEXT) | ADR-0009 §6 |
+| entry page | trang vào `[A]` | `/`, closed, for invited players | ADR-0009 §1 |
+| hub | (not shown) | The Play app at `/play` that frames games | [Play hub](../architecture/play.md) |
+| shelf | Sạp | The list of games in the hub | v1 PRD §5.2 |
+| game | trò chơi, trò | A sandboxed web app on its own origin, speaking the Game Contract | ADR-0008 |
+| Game Contract | (not shown) | The only interface between a game and the hub | [Game Contract](../architecture/contracts/game-contract.md) |
+| conformance kit | (not shown) | The checks a game passes before it is served | [Game Contract §11](../architecture/contracts/game-contract.md#11-a-game-must-and-must-not-protocol-1) |
+| save | bản lưu `[A]` | A game's data, written on the device first, then synced | [save sync](../architecture/contracts/save-sync.md) |
+| offline | mất mạng | No network: a game opened once still plays | v1 PRD §5.5 |
+| install | cài app, Cài Tò He | Add the hub to the home screen as a web app | v1 PRD §5.5 |
+| play now | Chơi ngay | Start the game at once | v1 PRD §5.1 |
+| daily | Mỗi ngày | A mode seeded by the date; counts days, never consecutive days | Q-002 |
+| personal best | kỷ lục `[A]` | A player's best score, kept on the device | v1 PRD §9 |
+| table, room | bàn, phòng | A turn-based online game among players (NEXT) | v1 PRD §8 |
+| board | bảng xếp hạng | Scores of all players by week and all time (NEXT) | v1 PRD §9 |
+| ranked run | lượt xếp hạng `[A]` | A run the server replays to trust its score (NEXT) | v1 PRD §9 |
+| first invite | (not shown) | The first friend the owner invites; waits for Ghép Khối and Chạm Ghép | [P1 plan](../plans/p1-product-reframe/plan.md#tiers) |
+| tier | (not shown) | A priority: MVP, NEXT, LATER, IDEA; never a status | ADR-0001 |
