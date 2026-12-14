@@ -1,0 +1,75 @@
+{{- if .Values.ingress.enabled }}
+# The players' host: `/api` and `/ws` to the API, everything else to web (ADR-0002, "Shape"). The edge terminates TLS
+# and speaks plain HTTP to the pods.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "toheplay.name" (list $ "players") }}
+  labels:
+    {{- include "toheplay.labels" (list $ "players") | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- with .Values.ingress.players.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ include "toheplay.playersHost" . | quote }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "toheplay.name" (list $ "api") }}
+                port:
+                  name: http
+          - path: /ws
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "toheplay.name" (list $ "api") }}
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "toheplay.name" (list $ "web") }}
+                port:
+                  name: http
+---
+# One origin per game (ADR-0008): `*.games.<playersHost>`, derived from the players' host, never a value of its own,
+# because the hub frames https://<id>.games.<its own host>. Needs a wildcard DNS record and an edge certificate.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "toheplay.name" (list $ "games") }}
+  labels:
+    {{- include "toheplay.labels" (list $ "games") | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- with .Values.ingress.games.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ include "toheplay.gamesHost" . | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "toheplay.name" (list $ "games") }}
+                port:
+                  name: http
+{{- end }}

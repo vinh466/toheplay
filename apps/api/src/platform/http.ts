@@ -77,11 +77,19 @@ export function bodyLimitFor(path: string, overrides: readonly BodyLimitOverride
 }
 
 // The app: routers are mounted on it, under /api. Fetch through this object, which carries the error handlers.
-// Every request under /api, whatever router serves it, passes in this order: `Cache-Control: no-store` on its answer
-// (API answers are per device and never cached), the CSRF and origin checks of identity §5.3 (state-changing methods
-// only), then `Content-Length` where a route requires it, then the request-body limit.
+// Every answer, under /api or not, errors included, carries `X-Robots-Tag: noindex` (ADR-0009, decision 1: the app is
+// closed, and the edge is not ours to configure). Every request under /api, whatever router serves it, passes in this
+// order: `Cache-Control: no-store` on its answer (API answers are per device and never cached), the CSRF and origin
+// checks of identity §5.3 (state-changing methods only), then `Content-Length` where a route requires it, then the
+// request-body limit.
 export function createHttpApp(logger: Logger, options: HttpAppOptions): HttpApp {
-  const app = createRouter().basePath('/api');
+  const root = createRouter();
+  // On the router itself, before the base path, so it runs for every path, the ones outside /api too.
+  root.use('*', async (c, next) => {
+    await next();
+    c.header('X-Robots-Tag', 'noindex');
+  });
+  const app = root.basePath('/api');
   const overrides = options.bodyLimitOverrides ?? [];
   app.use('*', async (c, next) => {
     await next();

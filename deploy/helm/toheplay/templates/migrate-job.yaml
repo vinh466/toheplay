@@ -1,0 +1,40 @@
+# The migration Job (docs/architecture/overview.md, "Data and migrations"): `node dist/migrate.js` from the API image,
+# before every install and upgrade. Under Argo CD it is a PreSync hook, which runs before any other resource of the
+# chart exists, so it uses inline settings and Secrets made outside the chart only: no ConfigMap or ServiceAccount of
+# the chart, and never the identity code key. It holds at most 2 database connections, its own share of the budget.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "toheplay.name" (list $ "migrate") }}
+  labels:
+    {{- include "toheplay.labels" (list $ "migrate") | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        {{- include "toheplay.labels" (list $ "migrate") | nindent 8 }}
+    spec:
+      {{- include "toheplay.podSecurity" . | nindent 6 }}
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: {{ include "toheplay.image" (list $ "api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["node", "dist/migrate.js"]
+          {{- include "toheplay.containerSecurity" . | nindent 10 }}
+          env:
+            {{- include "toheplay.databaseEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.migrate.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

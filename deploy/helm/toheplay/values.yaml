@@ -1,0 +1,115 @@
+# Values of the toheplay chart. README.md describes each one; a change to them is announced in the release notes
+# (ADR-0005). Values marked "required" have no default: `helm template` fails without them.
+
+# Required. The players' host, without scheme or path, such as `toheplay.example.com`. The entry page, the Play hub and
+# the API answer on it; every game answers on `<game id>.games.<playersHost>`. The API and the games service get
+# `TOHE_PLAYERS_ORIGIN=https://<playersHost>`.
+playersHost: ""
+
+# Required. TOHE_KNOWN_GAMES: the games the API accepts saves for, `id` or `id:saveBytes`, comma-separated, such as
+# `hello`. Give each game its manifest's save budget.
+knownGames: ""
+
+# LOG_LEVEL of the API and the migration Job: fatal, error, warn, info, debug, trace or silent.
+logLevel: info
+
+image:
+  registry: ghcr.io
+  pullPolicy: IfNotPresent
+  # Each image: its repository under the registry, and its tag (empty: the chart's appVersion).
+  api:
+    repository: vinh466/toheplay-api
+    tag: ""
+  web:
+    repository: vinh466/toheplay-web
+    tag: ""
+  games:
+    repository: vinh466/toheplay-games
+    tag: ""
+
+# Names of existing image pull Secrets in the release's namespace, such as `[ghcr-secret]`.
+imagePullSecrets: []
+
+database:
+  # The API's and the migration Job's DATABASE_URL, without a password: the password comes from passwordSecret as
+  # PGPASSWORD. The chart refuses a URL that holds one.
+  url: postgres://tohe@postgres-rw.data.svc.cluster.local:5432/tohe?sslmode=disable
+  passwordSecret:
+    # Required. An existing Secret in the release's namespace, created before the first sync.
+    name: ""
+    key: postgres-password
+
+identity:
+  # TOHE_IDENTITY_CODE_KEY, for the API only: 32 random bytes, base64url (43 characters). Never given to the Job.
+  codeKeySecret:
+    # Required. An existing Secret in the release's namespace, created before the first sync.
+    name: ""
+    key: identity-code-key
+
+api:
+  # One replica, always (ADR-0002, rule 6), replaced with `strategy: Recreate`; no value changes either.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+
+migrate:
+  # The migration Job: a Helm hook (pre-install, pre-upgrade), an Argo CD PreSync hook.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+
+web:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+games:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 192Mi
+
+ingress:
+  enabled: true
+  className: traefik
+  # Added to both Ingresses, such as Traefik's entrypoint.
+  annotations: {}
+  players:
+    # The `tls` list of the players' host's Ingress, as Kubernetes takes it.
+    tls: []
+  games:
+    # The `tls` list of the games' Ingress (`*.games.<playersHost>`).
+    tls: []
+
+networkPolicy:
+  # Off by default: prod enforces none yet. When on, each pod takes traffic only from the ingress controller's
+  # namespace; the API and the migration Job reach only DNS and the database; web and games reach nothing.
+  enabled: false
+  # The namespace of the ingress controller.
+  ingressNamespace: kube-system
+  dns:
+    namespace: kube-system
+    podSelector:
+      k8s-app: kube-dns
+  database:
+    namespace: data
+    podSelector:
+      cnpg.io/cluster: postgres
+    port: 5432

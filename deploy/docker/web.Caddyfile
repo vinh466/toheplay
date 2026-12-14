@@ -1,0 +1,71 @@
+# The players' host's static files (packet K9a, D2): the entry page at `/` and the Play hub at `/play/`, from /srv.
+# Plain HTTP on 8080 behind the cluster's edge, which terminates TLS; no admin API, no saved config, no certificates,
+# no access log (no client address is kept: ADR-0009, decision 4). The cache rules are play.md's ("Offline").
+{
+	admin off
+	persist_config off
+	auto_https off
+	http_port 8080
+	servers {
+		protocols h1
+	}
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	# Every answer, errors included (ADR-0009, decision 1). Nobody frames the players' host: `/play/join` redeems codes.
+	header {
+		X-Robots-Tag noindex
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Content-Security-Policy "frame-ancestors 'none'"
+		-Server
+	}
+
+	redir /play /play/ 301
+
+	# Content-hashed names: a year, immutable. A missing file is a 404, never the hub's page under a year-long cache.
+	handle /play/assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# The hub: the file, else the SPA's index.html for its routes. Revalidated, so a new build is found (play.md).
+	handle /play/* {
+		header Cache-Control no-cache
+		header /play/manifest.webmanifest Content-Type application/manifest+json
+		try_files {path} /play/index.html
+		file_server
+	}
+
+	# The entry page and the rest of the site build.
+	handle {
+		header Cache-Control no-cache
+		file_server
+	}
+
+	handle_errors {
+		header Cache-Control no-store
+		header X-Robots-Tag noindex
+		header X-Content-Type-Options nosniff
+		header Referrer-Policy no-referrer
+		header Content-Security-Policy "frame-ancestors 'none'"
+		header -Server
+		# The site's own 404 page when its build has one; otherwise a plain answer.
+		@page404 {
+			expression {err.status_code} == 404
+			file /404.html
+		}
+		handle @page404 {
+			rewrite * /404.html
+			file_server {
+				status 404
+			}
+		}
+		handle {
+			respond "{err.status_code} {err.status_text}" {err.status_code}
+		}
+	}
+}

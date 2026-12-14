@@ -467,3 +467,22 @@ and work end to end; report when stuck):
 - CI's first run failed three tests in WebKit only: Playwright's `page.route` does not see requests that pass through
   the hub's service worker in WebKit. The three tests that cut the API now run with service workers blocked; no
   assertion changed. The master re-ran every check without the cache (play 165 tests) and Chromium E2E (18 passed).
+
+## 2026-12-14: K9a, images and the chart
+
+- A `reviewer` at effort high read [the packet](packets/k9a-images-chart.md) before the build: no critical finding;
+  4 high (the API listening on `127.0.0.1` only, `pnpm deploy`, Caddy under dropped capabilities, a missing asset
+  cached a year as HTML), 8 medium and 9 low, all taken. A `builder` at effort high built it in one round.
+- The builder's checks: `pnpm verify`; the three images from an export of the tree (api 90 MB, games 87 MB, web 43 MB
+  compressed); `helm lint --strict` and `helm template`, which fails without `knownGames`, either Secret name, a
+  bare host or a URL holding a password; `pnpm smoke`, 41 checks with every container read-only, non-root and without
+  capabilities, `migrate` twice, the owner's command, all against a role limited to 10 connections. The master
+  checked the diff and relies on CI's new `delivery` workflow for the images and the smoke test.
+- Choices the master accepted `[A]`: the games server answers `GET /healthz` on a host that names no game, for the
+  probe; a nested `deploy/helm/biome.json` keeps Biome off Helm templates; images default to
+  `ghcr.io/vinh466/toheplay-{api,web,games}`; `enableServiceLinks: false`, or Kubernetes would set `TOHE_API_PORT`
+  from a Service named `tohe-api`.
+- What the infra team must provide is in `deploy/helm/toheplay/README.md`: one Secret (`postgres-password`,
+  `identity-code-key`), a pull secret, DNS and an edge certificate for `*.games.<host>` (Universal SSL does not cover
+  it), Cloudflare's script injection off. The owner's answers on the games host, replacing v1 and who changes the
+  infra repository are open (chat, 2026-12-14).

@@ -1,0 +1,17 @@
+# The build context of deploy/docker/*.Dockerfile: the tree as git sees it, never a local build or install
+# (packet K9a). Everything in .gitignore, plus what git keeps but an image never needs.
+
+# From .gitignore.
+**/node_modules
+.claude
+.env
+.env.*
+.dev
+**/.DS_Store
+**/.turbo
+**/dist
+**/.astro
+
+# Beyond .gitignore.
+.git
+.env*

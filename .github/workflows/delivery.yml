@@ -1,0 +1,94 @@
+name: delivery
+
+# The images and the chart (ADR-0005; packet K9a, D8): every pull request builds the three images and runs them once,
+# locked down as the chart runs them, and lints and templates the chart. Nothing is pushed; publishing comes with the
+# first release (K9b).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # A builder that can use the GitHub Actions cache.
+      - uses: docker/setup-buildx-action@v4
+      - name: api image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/docker/api.Dockerfile
+          tags: toheplay-api:smoke
+          load: true
+          push: false
+          cache-from: type=gha,scope=toheplay-api
+          cache-to: type=gha,scope=toheplay-api,mode=max
+      - name: web image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/docker/web.Dockerfile
+          tags: toheplay-web:smoke
+          load: true
+          push: false
+          cache-from: type=gha,scope=toheplay-web
+          cache-to: type=gha,scope=toheplay-web,mode=max
+      - name: games image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/docker/games.Dockerfile
+          tags: toheplay-games:smoke
+          load: true
+          push: false
+          cache-from: type=gha,scope=toheplay-games
+          cache-to: type=gha,scope=toheplay-games,mode=max
+      - name: Image sizes
+        run: docker image ls --filter 'reference=toheplay-*:smoke'
+      # The smoke test needs Node only: no install.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Smoke test
+        run: node deploy/smoke.ts --no-build
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.2.3
+      - name: Lint
+        run: helm lint --strict deploy/helm/toheplay -f deploy/helm/toheplay/ci/values.yaml
+      - name: Template
+        run: helm template toheplay deploy/helm/toheplay -f deploy/helm/toheplay/ci/values.yaml
+      # Each required value must stop the chart, with its own message.
+      - name: Required values
+        run: |
+          set -u
+          refuses() {
+            local message="$1"
+            shift
+            if out="$(helm template toheplay deploy/helm/toheplay -f deploy/helm/toheplay/ci/values.yaml "$@" 2>&1)"; then
+              echo "::error::helm template passed with $*"
+              return 1
+            fi
+            if ! grep -qF "$message" <<<"$out"; then
+              echo "::error::helm template with $* failed without \"$message\":"
+              echo "$out"
+              return 1
+            fi
+            echo "refused, as it must: $*"
+          }
+          refuses 'knownGames is required' --set knownGames=
+          refuses 'database.passwordSecret.name is required' --set database.passwordSecret.name=
+          refuses 'identity.codeKeySecret.name is required' --set identity.codeKeySecret.name=
+          refuses 'playersHost is required' --set playersHost=
+          refuses 'database.url must not hold a password' --set database.url=postgres://tohe:secret@db/tohe
