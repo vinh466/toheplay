@@ -46,7 +46,7 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 
 ### Q-003: Is there a UAT stage?
 
-- **Status:** open
+- **Status:** resolved (2026-12-14). Option 1: no UAT; what passes the local and CI checks goes to prod.
 - The v1 spec says UAT holds real family data and gates every prod release. The owner set UAT aside on 2026-10-24 to
   test on prod while pre-launch, and the spec never recorded it. Does the rebuild keep a UAT stage?
 - **Options** (added 2026-12-07 by a `builder` for P1):
@@ -58,6 +58,9 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
 - **Proposal:** option 1, with "public launch" written down as the trigger to reopen it `[A]`. It matches what the
   owner did on 2026-10-24 (v1 PRD §22.3), and before launch prod holds no real players' data `[A]`. The chart already
   makes a second stage cheap to add later (ADR-0005).
+- **Resolution:** the owner, 2026-12-14: "không cần, từ test local đây prod cho tôi dùng luôn" (not needed; from the
+  local tests push to prod for me to use straight away). See
+  [the M0 log](plans/m0-walking-skeleton/log.md).
 
 ### Q-004: Communities and invite codes
 

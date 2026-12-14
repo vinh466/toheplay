@@ -423,3 +423,21 @@ Append-only. Newest last.
 - The master re-ran `pnpm verify`, `pnpm conformance` and `pnpm e2e` in Chromium and WebKit. One conformance run
   failed once with `net::ERR_NETWORK_CHANGED` while a parallel run created Docker networks; two re-runs passed.
 - `hello`'s worker stores 4 files, 40 KB. The measurement on a real iPhone waits for K9.
+
+## 2026-12-14: the rest of M0, decided
+
+The owner answered the master's five points in chat, then "ok đủ để bạn cook r nhé, cư tiếp tục giả định hiệu quả và
+làm end-to-end đi, khi nào kẹt thì report cho tôi tiếp" (that is enough to go on; keep making effective assumptions
+and work end to end; report when stuck):
+
+- **Old hubs:** "không cân quan tâm hub cữ, giả định luôn là user sẽ vao từ đâu và cài PWA từ đầu" (do not care about
+  old hubs; assume players always come in and install the PWA from the start). No N−1 rule and no "too old" screen;
+  [play.md](../../architecture/play.md#offline) says what happens. This closes K5c's open item.
+- **K9 splits** where the split is worth it and lasts: "cứ tach nêu bạn thây chung đáng, ổn định dài lâu". K9a is the
+  images and the chart, K9b the proof on a k3d cluster and the publishing. K9a needs no K5b, so the two run at once.
+  "K9" in older entries and docs means both.
+- **P1** is triaged again for ADR-0009, lean: "rà lại đi, nhunng theo huớng mơi hiệu quả tinh gọn nhé, lam saạch luôn"
+  (triage it again, but in the new direction, effective and lean; clean it up).
+- **The first invite** waits for two real games: "khi có Ghep Khôi Chạm Ghép" (when there are Ghép Khối and Chạm Ghép).
+- **No UAT** ([Q-003](../../questions.md#q-003-is-there-a-uat-stage)): "không cần, từ test local đây prod cho tôi dùng
+  luôn" (not needed; from the local tests push to prod for me to use straight away).

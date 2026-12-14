@@ -166,6 +166,11 @@ next open; a phone that keeps the app in the background can stay on the old buil
 - it calls the API with the requests of its own build. Once K5b syncs, an API that changed underneath can refuse
   them.
 
+Nothing more is built for this: the API need not stay compatible with an older hub, and the hub shows no "too old"
+message. The owner, 2026-12-14: "không cân quan tâm hub cữ, giả định luôn là user sẽ vao từ đâu và cài PWA từ đầu"
+(do not care about old hubs; assume players always come in and install the PWA from the start). Closing every
+`/play/` page and the app takes the new build.
+
 Whatever happens, local saves stay safe as [save sync §7](contracts/save-sync.md#7-client-rules-the-play-app-k5)
 requires: a refused or failed push keeps the save on the device (rules 11 to 13), and nothing here deletes a record.
 
@@ -182,10 +187,7 @@ cached for a year, `immutable`. `/play/manifest.webmanifest` is served as `appli
 **Not yet:**
 
 - the measurement on a real iPhone, which needs a deployed host with a real certificate (K9; K5c, O10);
-- a clean-up of older versions' game caches (O6);
-- **open, for K5b and K9:** how an old hub meets a newer API. Either the API stays compatible with the hub one build
-  back (N−1), or it answers an old hub "too old" and the hub asks the player to reload, after its saves are stored.
-  Which one, and how long N−1 lasts, is not decided.
+- a clean-up of older versions' game caches (O6).
 
 ## Data on the device
 
