@@ -1,0 +1,69 @@
+# The games host (ADR-0008, decision 8): every built game, one per host (`<id>.games.<playersHost>`), served by the
+# conformance kit's games server on 8080 with the kit's headers (packages/game-kit/src/serve.ts).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "toheplay.name" (list $ "games") }}
+  labels:
+    {{- include "toheplay.labels" (list $ "games") | nindent 4 }}
+spec:
+  replicas: {{ .Values.games.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "toheplay.selectorLabels" (list $ "games") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "toheplay.labels" (list $ "games") | nindent 8 }}
+    spec:
+      {{- include "toheplay.podSecurity" . | nindent 6 }}
+      containers:
+        - name: games
+          image: {{ include "toheplay.image" (list $ "games") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- include "toheplay.containerSecurity" . | nindent 10 }}
+          env:
+            - name: TOHE_PLAYERS_ORIGIN
+              value: {{ include "toheplay.playersOrigin" . | quote }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          # Answered only on a host that names no game; the kubelet sends the pod's address.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          resources:
+            {{- toYaml .Values.games.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "toheplay.name" (list $ "games") }}
+  labels:
+    {{- include "toheplay.labels" (list $ "games") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "toheplay.selectorLabels" (list $ "games") | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

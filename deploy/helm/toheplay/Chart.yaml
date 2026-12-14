@@ -1,0 +1,10 @@
+apiVersion: v2
+name: toheplay
+description: >-
+  Tò He, a private web portal of small games for invited friends: the API, the players' host (entry page and Play
+  hub) and the games host. The operator brings PostgreSQL, the Secrets, DNS, TLS and the ingress controller.
+type: application
+# The chart's own version; how releases version the chart and the images is not decided yet (ADR-0005).
+version: 0.1.0
+# The image tag used when a value names none.
+appVersion: "0.1.0"

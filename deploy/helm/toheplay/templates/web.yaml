@@ -1,0 +1,74 @@
+# The players' host's static files (apps/site at `/`, apps/play at `/play/`), served by Caddy on 8080
+# (deploy/docker/web.Caddyfile).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "toheplay.name" (list $ "web") }}
+  labels:
+    {{- include "toheplay.labels" (list $ "web") | nindent 4 }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "toheplay.selectorLabels" (list $ "web") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "toheplay.labels" (list $ "web") | nindent 8 }}
+    spec:
+      {{- include "toheplay.podSecurity" . | nindent 6 }}
+      containers:
+        - name: web
+          image: {{ include "toheplay.image" (list $ "web") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- include "toheplay.containerSecurity" . | nindent 10 }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /play/
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /play/
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}
+          # Caddy's scratch folders: XDG_CONFIG_HOME and XDG_DATA_HOME.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: config
+              mountPath: /config
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: config
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "toheplay.name" (list $ "web") }}
+  labels:
+    {{- include "toheplay.labels" (list $ "web") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "toheplay.selectorLabels" (list $ "web") | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
