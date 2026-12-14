@@ -517,3 +517,8 @@ and work end to end; report when stuck):
   check without the cache and the in-process Chromium E2E (18 passed, the CSP test skipped in-process). Accepted
   `[A]`: `frame-src` takes Caddy's request host; a forged `Host` only changes the forger's own answer, and the Ingress
   routes the exact players' host only.
+- CI on PR #29 (run 49278326266): `cluster` passed on GitHub's runner in 2 min 33 s: the migrations applied, `200`
+  from readiness through the Ingress, the offline save of test (1) in the cluster's Postgres, 6 E2E tests passed, the
+  cluster deleted; `publish-dry-run` passed and `publish` skipped (no tag). With #26 to #29 merged, every point of
+  M0's "Done when" is proven in CI, so M0 is done. Prod is not part of M0: switching prod from v1 waits on the owner
+  (the games host's certificate, replacing v1 in namespace `tohe`, the infra repository's change).
