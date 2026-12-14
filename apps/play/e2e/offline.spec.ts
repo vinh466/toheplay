@@ -4,8 +4,9 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type BrowserContext, expect, type Frame, type Page, test } from '@playwright/test';
+import type { BrowserContext, Frame, Page } from '@playwright/test';
 import { CHROMIUM_ARGS, e2eOrigins } from './harness.ts';
+import { type Backend, expect, join as joinNewPlayer, test } from './support.ts';
 
 /** How long a test waits for a service worker to become active. `[A]`: not measured. */
 const WORKER_WAIT_MS = 10_000;
@@ -47,9 +48,10 @@ async function gameFrame(page: Page, id: string): Promise<Frame> {
   return page.frames().find((f) => f.url().startsWith(`${gameOrigin(id)}/`)) as Frame;
 }
 
-/** Online: opens /play/hello and waits until the hub's worker and the game's worker are both active. */
-async function visitOnline(context: BrowserContext): Promise<void> {
+/** Online: joins, opens /play/hello and waits until the hub's worker and the game's worker are both active. */
+async function visitOnline(context: BrowserContext, backend: Backend): Promise<void> {
   const page = context.pages()[0] ?? (await context.newPage());
+  await joinNewPlayer(page, backend);
   await page.goto(url('hello'));
   await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
   expect(await activeWorker(page), "the hub's worker").toBe('activated');
@@ -83,8 +85,9 @@ async function playOffline(context: BrowserContext): Promise<void> {
 
 test('offline after one online visit: the hub opens, hello starts, and a tap is saved to IndexedDB', async ({
   context,
+  backend,
 }) => {
-  await visitOnline(context);
+  await visitOnline(context, backend);
   await context.setOffline(true);
   try {
     await playOffline(context);
@@ -96,6 +99,7 @@ test('offline after one online visit: the hub opens, hello starts, and a tap is 
 test('offline after the browser is closed and opened again with the same storage', async ({
   playwright,
   browserName,
+  backend,
 }) => {
   const profile = mkdtempSync(join(tmpdir(), 'toheplay-play-e2e-profile-'));
   const launch = (offline: boolean) =>
@@ -107,7 +111,7 @@ test('offline after the browser is closed and opened again with the same storage
   try {
     const online = await launch(false);
     try {
-      await visitOnline(online);
+      await visitOnline(online, backend);
     } finally {
       await online.close();
     }

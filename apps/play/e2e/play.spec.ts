@@ -1,13 +1,15 @@
 // The whole Play hub in a browser (packet K5a, "Done when"): games/hello and the fixture games, each on its own
-// origin, the real IndexedDB through the app's Dexie, and the test hook of the E2E build.
+// origin, the real IndexedDB through the app's Dexie, and the test hook of the E2E build. Each test first lets a new
+// player in (K5b: no game starts before the device holds its profile on the server).
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { expect, type Frame, type Page, test } from '@playwright/test';
+import { join as joinPath } from 'node:path';
+import type { Frame, Page } from '@playwright/test';
 import { HANDSHAKE_TIMEOUT_MS } from '@toheplay/contract';
 import { appRoot, e2eOrigins } from './harness.ts';
+import { expect, join, test } from './support.ts';
 
 const helloVersion = (
-  JSON.parse(readFileSync(join(appRoot, '../../games/hello/game.json'), 'utf8')) as { version: string }
+  JSON.parse(readFileSync(joinPath(appRoot, '../../games/hello/game.json'), 'utf8')) as { version: string }
 ).version;
 
 /** Runs in every document: records what arrives on a port the document was transferred (the session's messages). */
@@ -82,11 +84,14 @@ async function setHidden(page: Page, hidden: boolean): Promise<void> {
   }, hidden);
 }
 
-test.beforeEach(async ({ context }) => {
+test.beforeEach(async ({ context, page, backend }) => {
   await context.addInitScript(recordPorts);
+  await join(page, backend);
 });
 
 test('/play/hello: the handshake completes, a tap saves to IndexedDB, and a reload restores it', async ({ page }) => {
+  // The hub's own rules, without sync: the saves API is out of reach, so nothing is pushed.
+  await page.route('**/api/saves/**', (route) => route.abort());
   await page.goto(url('hello'));
   const tap = page.frameLocator('iframe.game-frame').locator('#tap');
   await expect(tap).toBeEnabled();

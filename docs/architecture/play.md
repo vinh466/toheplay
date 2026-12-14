@@ -11,6 +11,8 @@ sources:
   - docs/decisions/0008-one-origin-per-game.md
   - docs/decisions/0009-private-app-for-friends.md
   - docs/plans/m0-walking-skeleton/packets/k5c-offline.md
+  - docs/plans/m0-walking-skeleton/packets/k5b-play-sync.md
+  - docs/architecture/identity.md
   - docs/research/2026-12-07-offline-game-files.md
 ---
 
@@ -20,10 +22,12 @@ sources:
 the game's own origin in a sandboxed iframe, runs the session of the
 [Game Contract](contracts/game-contract.md) over a `MessagePort`, and keeps saves on the device. It is offline first:
 a save is written on the device and answered, and nothing waits for the network. After one online visit the hub and
-its games open offline, and the hub can be installed as a web app (see [Offline](#offline)). Sync with the server
-(K5b) comes later. The decisions behind this page are those of
-[packet K5a](../plans/m0-walking-skeleton/packets/k5a-play-hub.md) (H1–H19) and
-[packet K5c](../plans/m0-walking-skeleton/packets/k5c-offline.md) (O1–O10), which are their record; this page says
+its games open offline, and the hub can be installed as a web app (see [Offline](#offline)). An invited player
+enters once, online, at `/play/join`, and the hub copies saves to the server and back, never in the play path (see
+[Sync](#sync)). The decisions behind this page are those of
+[packet K5a](../plans/m0-walking-skeleton/packets/k5a-play-hub.md) (H1–H19),
+[packet K5c](../plans/m0-walking-skeleton/packets/k5c-offline.md) (O1–O10) and
+[packet K5b](../plans/m0-walking-skeleton/packets/k5b-play-sync.md) (B1–B13), which are their record; this page says
 what is.
 
 ## Stack and build
@@ -49,9 +53,16 @@ what is.
 
 | Path | Shows |
 | --- | --- |
-| `/play/` | Every game the hub knows, one link each |
+| `/play/` | Every game the hub knows, one link each, and a link to `/play/me` |
 | `/play/<id>` | The game: a slim top bar (a link to `/` and the game's title) and the frame filling the rest |
+| `/play/join` | The entry flow: an invite or a link code (see [Sync, Entering](#entering)) |
+| `/play/me` | The profile: username and avatar, a link code for another device, and deleting the profile |
 | anything else, or an unknown id | A short not-found view with a link to `/` |
+
+**The gate** ([save sync §7](contracts/save-sync.md#7-client-rules-the-play-app-k5), rule 3): until the device
+holds its profile on the server (`meta.profile.server` is `created`), every path shows `/play/join`, and no game
+starts. `join` and `me`, like the build's folders `assets` and `icons`, are not available as game ids: the build
+fails on a game that takes one (`RESERVED_GAME_IDS`, `scripts/hub-games.ts`).
 
 Copy is Vietnamese only, `lang="vi"`, and placeholder until P1 designs the shelf.
 
@@ -73,8 +84,8 @@ the CSP, `frame-ancestors` set to the players' origin, and `X-Robots-Tag: noinde
 
 A session runs from `init` until its frame is removed (`src/host/session.ts`):
 
-1. The hub creates the frame and starts the 10-second handshake clock. In parallel it runs `beforeInit(gameId)`
-   (`src/host/before-init.ts`), which resolves at once; K5b fills it with the pull before play.
+1. The hub creates the frame and starts the 10-second handshake clock. In parallel it runs `beforeInit(gameId)`, the
+   sync engine's pull before play (see [Sync](#sync)).
 2. It takes the first window `hello` that passes the frame's check and names the game's id and version. It waits
    for `beforeInit`, or 2.5 s (`PULL_BEFORE_INIT_MS`), whichever is first.
 3. It reads the record, remembers its `version` (0 when there is none), and sends `init`: a seed from
@@ -196,7 +207,7 @@ One Dexie database, `tohe-play`, version 1 (`src/store/dexie.ts`), with the fiel
 
 | Store | Key and indexes | Fields |
 | --- | --- | --- |
-| `records` | key `[profileId+gameId]`, index `unpushed` | `data`, `base` (a server revision or `null`), `unpushed` (`1` or `0`), `version` (raised by every change of `data`), `bytes`, `updatedAt` |
+| `records` | key `[profileId+gameId]`, index `unpushed` | `data`, `base` (a server revision or `null`), `unpushed` (`1` or `0`), `version` (raised by every change of `data`), `bytes`, `updatedAt`; sync's own, not indexed: `pushedAt`, `inFlight`, `refusedVersion`, `notFoundVersion` (see [Sync](#sync)) |
 | `setAside` | key `++id`, index `[profileId+gameId]` | `data`, `keptAt`, `reason`: `stale-session` (rule 2), `conflict` (rule 8), `switched-profile` ([ADR-0009](../decisions/0009-private-app-for-friends.md), decision 7) |
 | `meta` | key `key` | `profile` = `{ id, username, server }` |
 
@@ -205,11 +216,104 @@ One Dexie database, `tohe-play`, version 1 (`src/store/dexie.ts`), with the fiel
   inside `writeSave`, and the store's `setAside(...)` for K5b's rule 8 and the profile switch.
 - A device holds one profile or none (ADR-0009, decision 3). On the first visit the hub creates one locally:
   `crypto.randomUUID()`, `username: null`, `server: 'local'`. It stays `local` until K5b's entry flow succeeds.
-- K5a writes `data`, `version` and `unpushed: 1`, and keeps `base` (`null` for a new record); it never pushes.
+- The hub's write (rule 2) replaces `data`, raises `version`, sets `unpushed: 1`, and keeps `base` (`null` for a new
+  record) and sync's own fields; only the sync engine pushes.
 - A new key or index is a new Dexie version with an upgrade function, never an edit of version 1. Fields that are not
   indexed need no new version.
 
 The store sits behind an interface (`src/store/types.ts`), with an in-memory version for the unit tests.
+
+## Sync
+
+The client half of [save sync](contracts/save-sync.md) and of the identity flows
+([identity §4](identity.md#4-flows)), in `src/sync/` (packet K5b). One engine per page makes every server call about
+saves (`engine.ts`), never in the play path: a game's save is answered once it is in IndexedDB (rule 1), and the
+engine learns of it by watching the `unpushed` index with Dexie's `liveQuery`, which sees every tab's writes. It runs
+only while the device holds its profile on the server, and stops when the device holds none.
+
+**The API client.** `packages/api-client` (`@toheplay/api-client`): types generated from the checked-in
+`apps/api/openapi.json` by its own script (`pnpm --filter @toheplay/api-client generate`; a test fails while they are
+stale), and a thin `fetch` wrapper with the operations the hub calls. Bodies are strings, so the browser always sends
+`Content-Length` (save sync §3.1, check 2); `credentials: 'same-origin'`; a request times out after 10 s `[A]`; every
+outcome, an error included, is a value.
+
+**Locks** (Web Locks; without `navigator.locks` the engine runs unlocked `[A]`, and rule 2 and the server's
+compare-and-set still guard the data):
+
+| Lock | Held for |
+| --- | --- |
+| `tohe-sync` | One redemption, or one pull pass; released after it, never for the tab's life |
+| `tohe-push:<profileId>:<gameId>` | One push, from the transaction that reads the record to the answer applied, rule 8's `GET` included (rule 4) |
+
+**Numbers** (`src/sync/numbers.ts`):
+
+| What | Value | Rule |
+| --- | --- | --- |
+| Spacing: two push starts of one profile and game, retries and re-pushes included | 20 s (`PUSH_SPACING_MS`) | 4 |
+| `keepalive` bodies in flight at once, this body included, for a flush when the page hides | 64 KiB | 5 |
+| The wait before `init` for the pull before play | 2.5 s (`PULL_BEFORE_INIT_MS`) | 6 |
+| Back-off after a `5xx`, a network error or a timeout: full jitter over `min(5 min, 1 s × 2^(n−1))`, never sooner than the spacing | 1 s doubling, cap 5 min `[A]` | 11 |
+| After a `429` | at least `Retry-After`; 60 s when it has none `[A]` | 11 |
+| After a `403` (a configuration fault: the origin), logged once | 5 min | — |
+
+**How it pushes** (rules 4, 5, 7, 8, 11 to 13):
+
+- A push reads `data`, `base` and `version` in one transaction, writes `pushedAt` and keeps the exact body it will send
+  in `inFlight` before the request leaves. A save after a quiet 20 s goes at once; a newer save replaces a waiting
+  one. Offline (`navigator.onLine` false), the engine waits for `online`, which also ends a back-off at once, but not a
+  `Retry-After` or the spacing.
+- **`200`** (rule 7): `base` becomes the revision; the record is pushed only if its `version` is still the one sent.
+- **`409`** (rule 8), by the record's `base`: a number takes the `409`'s revision and pushes again; `revision: null`
+  pushes again with a `null` base and keeps the record's base; a `null` base fetches the server's save, sets the local
+  one aside (`conflict`) and takes the server's, `version` raised (rule 10 restarts a running game). If that `GET`
+  answers `404`, it pushes again with a `null` base.
+- **No usable answer** (a network error, a timeout, a `5xx`, a `429`, a `403`): the same body again, before any newer
+  save, also after a reload (rule 11). The answers that clear `inFlight` are `200`, `409`, `400`, `404` and `413`.
+- **`400` or `413`** (rule 12): `refusedVersion` is that version; the record is not pushed again until the game saves
+  something newer.
+- **`404`** (rule 13): the engine asks `GET /api/identity/me`. A device that no longer holds the profile sets the
+  profile's unpushed saves aside (`switched-profile`), deletes its records and removes `meta.profile`, so the hub shows
+  `/play/join`. A profile still held means the server does not know the game: `notFoundVersion` is the game version
+  the hub frames, and one more push goes at the next app start, or when the hub frames another version. A `404` on the
+  list of saves asks the same.
+- **When the page hides** (rule 5): on `visibilitychange` to `hidden`, every waiting save goes now on the normal path
+  with `keepalive`, ignoring only the spacing. On `pagehide`, the page may freeze before IndexedDB or a lock answers, so
+  each waiting save goes from the engine's memory copy (refreshed after every commit), unlocked, skipping a version
+  already in flight; `pushedAt` is written after, best effort. A flush goes only if its body and every `keepalive` body
+  in flight fit in 64 KiB; otherwise the save waits for its next start.
+
+**How it pulls** (rules 6 and 9): at app start, on `online` and when the page becomes visible, under `tohe-sync`, the
+engine lists the profile's saves and fetches each game whose server revision is above the record's `base` (`null` as
+0). Before a game starts, `beforeInit(gameId)` fetches that one game, or pushes it first when it is unpushed with a
+`null` base, so rule 8 resolves before `init`; it is skipped offline, and at 2.5 s the hub stops waiting but nothing is
+aborted. A fetched save is written in one transaction only if the record is still not unpushed and its `base` below the
+revision (rule 9). A `404` on a fetch means nothing to take.
+
+### Entering
+
+`/play/join` ([identity §4.1, §4.3, §4.4](identity.md#41-enter-with-an-invite-k8b); `src/sync/entry.ts`,
+`src/routes/join.tsx`):
+
+- A link carries `#invite=<code>` or `#link=<code>`. The hub reads it and removes the fragment at once
+  (`history.replaceState`), and no page of the hub sends a `Referer` (`<meta name="referrer" content="no-referrer">`,
+  TH-39). A code can also be typed: after Crockford normalisation, 20 characters is an invite, 10 a link code.
+- **An invite** asks for a username, checked 500 ms after the last key `[A]`; after an `invalid_or_expired` the screen
+  stops checking. The redemption is sent alone, under `tohe-sync`, with a nonce of 32 random bytes kept in memory for
+  the page `[A]`; a retry after a lost answer sends the same body. On a device without a profile on the server, the new
+  profile takes the local profile's id (written first if there is none); `409 profile_id_taken` draws a new id and
+  redeems again, once.
+- **A link code** asks to confirm that the device takes that profile.
+- **A switch** (ADR-0009 §7): on a device holding another profile, a confirm screen first says that profile can come
+  back only with a link code, and how many of its saves are not synced. On success, one transaction sets that profile's
+  unpushed saves aside (`switched-profile`, the cap of 3 applies), deletes its records and writes the new
+  `meta.profile`; the watcher restarts a running game, and the pull fetches the new profile's saves.
+- Outcomes: the game list; a taken username; "Mã này không dùng được. Hãy xin mã mới."; a malformed code or username;
+  a `429` with its wait; anything else, "Cần có mạng để vào lần đầu." with a retry button. Copy is placeholder `[A]`.
+
+`/play/me` shows a link code (`POST /api/identity/link-codes`) in two groups of 5, its link
+`https://<players' host>/play/join#link=<code>` and a 10-minute countdown, and deletes the profile once the player
+types its username (`POST /api/identity/me/delete`): the hub then deletes the profile's records and set-aside saves and
+`meta.profile`. There is no sync indicator: sync is invisible when it works.
 
 ## Tests
 
@@ -218,8 +322,15 @@ The store sits behind an interface (`src/store/types.ts`), with an in-memory ver
   end, none while hidden, the cap), the lock, the frame's checks and the build's game list.
 - **Unit, on Node**, for offline and install: the hub's worker with a fake scope, caches and network (what it answers
   and what it leaves to the network), `check-dist` on a build whose worker misses a file, the manifest and the icons.
+- **Unit, on Node**, for sync (`test/sync-engine.test.ts`, `test/entry.test.ts`): the engine and the entry flow against
+  the in-memory store, a fake API that keeps saves by save sync §4, and fake timers; each of rules 3 to 9 and 11 to 13
+  is named in a test.
 - **End to end** (`pnpm e2e`, `apps/play/e2e/`): the whole hub with `games/hello` and fixture games in Chromium and
-  WebKit, served over HTTPS on `127.0.0.1` with a self-signed certificate, a port per game. The E2E build alone
+  WebKit, served over HTTPS on `127.0.0.1` with a self-signed certificate, a port per game, with its own API and a
+  throwaway PostgreSQL. Every test first lets a new player in through `/play/join`. `e2e/sync.spec.ts` is M0's
+  end-to-end proof: a save made offline reaches `saves.saves` after reconnecting; a push with no answer is retried after
+  a reload; a lost record comes back from the pull before play; a link code puts the profile on a second device; a
+  switch sets the old profile's unpushed save aside. The E2E build alone
   exposes `window.__toheTest`, which reads and writes through the app's own Dexie. `e2e/offline.spec.ts` visits
   `/play/hello` online, waits for both workers, then goes offline and opens it in a new page: the hub and `hello` are
   served by their workers and a tap is stored in IndexedDB; a second test does the same after closing the browser and

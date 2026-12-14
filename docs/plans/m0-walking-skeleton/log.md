@@ -441,3 +441,21 @@ and work end to end; report when stuck):
 - **The first invite** waits for two real games: "khi có Ghep Khôi Chạm Ghép" (when there are Ghép Khối and Chạm Ghép).
 - **No UAT** ([Q-003](../../questions.md#q-003-is-there-a-uat-stage)): "không cần, từ test local đây prod cho tôi dùng
   luôn" (not needed; from the local tests push to prod for me to use straight away).
+
+## 2026-12-14: K5b, sync and the entry flow
+
+- A `builder` at effort high built [K5b](packets/k5b-play-sync.md) in its own worktree, in one round (a first launch
+  was blocked by worktree isolation before any change). The master applied the diff on `main`, re-ran every check
+  without the cache (biome, boundaries, typecheck, test, build: 27 tasks; play 147 tests, api-client 24) and
+  `pnpm e2e` in Chromium (18 passed, B11's five included). WebKit is CI's.
+- `packages/api-client`: types generated from `openapi.json` by our own generator (no new dependency), checked in,
+  with a staleness test that fails when the document changes.
+- Deviations the master accepted `[A]`: K5a's `writeSave` keeps the sync fields of a record (`...current`), or every
+  save would erase the spacing and the same-body retry; B11 reads IndexedDB directly so it runs against a production
+  build (K9b); every E2E test joins first, so `pnpm e2e` needs Docker; the "server has no save" flag of rule 8 lives
+  in memory (a reload costs at most one extra `409`); the E2E harness imports the API's test support and the owner's
+  commands from `@toheplay/api` through a workspace link.
+- The master added `RESERVED_GAME_IDS` (`join`, `me`, `assets`, `icons`): the hub's own paths under `/play/`, which
+  the build now refuses as game ids (an open point of the builder's report).
+- Open, for later: save sync §8 (one `404` for three causes) costs one push and one `getMe` per start for a game the
+  server does not know; `/play/me` shows the avatar id as text (placeholder copy).

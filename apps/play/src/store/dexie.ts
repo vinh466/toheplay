@@ -4,12 +4,13 @@
 import type { JsonValue } from '@toheplay/contract';
 import { Dexie, liveQuery, type Table } from 'dexie';
 import {
-  type DeviceStore,
   MAX_SET_ASIDE,
   type Profile,
   type SaveRecord,
   type SetAsideReason,
   type SetAsideSave,
+  type StoreTransaction,
+  type SyncStore,
   type Watched,
   type WriteOutcome,
   type WriteSaveInput,
@@ -45,7 +46,7 @@ function isProfile(value: unknown): value is Profile {
   return typeof p.id === 'string' && (p.server === 'local' || p.server === 'created');
 }
 
-export class DexieStore implements DeviceStore {
+export class DexieStore implements SyncStore {
   readonly db: PlayDatabase;
 
   constructor(db: PlayDatabase = new PlayDatabase()) {
@@ -103,6 +104,57 @@ export class DexieStore implements DeviceStore {
     }).subscribe({
       next: listener,
       error: (error: unknown) => console.error('play: watching the record failed', error),
+    });
+    return () => subscription.unsubscribe();
+  }
+
+  transaction<T>(body: (tx: StoreTransaction) => Promise<T>): Promise<T> {
+    const { db } = this;
+    // Every key of one profile: [profileId, minKey] to [profileId, maxKey].
+    const ofProfile = (profileId: string) => [
+      [profileId, Dexie.minKey],
+      [profileId, Dexie.maxKey],
+    ];
+    const tx: StoreTransaction = {
+      record: (profileId, gameId) => db.records.get([profileId, gameId]),
+      put: async (record) => {
+        await db.records.put(record);
+      },
+      remove: (profileId, gameId) => db.records.delete([profileId, gameId]),
+      records: (profileId) => {
+        const [lower, upper] = ofProfile(profileId);
+        return db.records.where('[profileId+gameId]').between(lower, upper, true, true).toArray();
+      },
+      setAside: (profileId, gameId, data, reason) => this.keepAside(profileId, gameId, data, reason),
+      removeSetAside: async (profileId) => {
+        const [lower, upper] = ofProfile(profileId);
+        await db.setAside.where('[profileId+gameId]').between(lower, upper, true, true).delete();
+      },
+      profile: async () => {
+        const value = (await db.meta.get('profile'))?.value;
+        return isProfile(value) ? value : undefined;
+      },
+      setProfile: async (profile) => {
+        if (profile) await db.meta.put({ key: 'profile', value: profile });
+        else await db.meta.delete('profile');
+      },
+    };
+    return db.transaction('rw', db.records, db.setAside, db.meta, () => body(tx));
+  }
+
+  watchUnpushed(listener: (records: SaveRecord[]) => void): () => void {
+    // The `unpushed` index; liveQuery sees writes from every tab (packet K5b, B1).
+    const subscription = liveQuery(() => this.db.records.where('unpushed').equals(1).toArray()).subscribe({
+      next: listener,
+      error: (error: unknown) => console.error('play: watching unpushed saves failed', error),
+    });
+    return () => subscription.unsubscribe();
+  }
+
+  watchProfile(listener: (profile: Profile | undefined) => void): () => void {
+    const subscription = liveQuery(() => this.profile()).subscribe({
+      next: listener,
+      error: (error: unknown) => console.error('play: watching the profile failed', error),
     });
     return () => subscription.unsubscribe();
   }
