@@ -6,6 +6,12 @@ import { join } from 'node:path';
 import { manifestSchema } from '@toheplay/contract';
 import type { GameOrigins, HubGame } from '../src/hub-game.ts';
 
+/**
+ * Ids no game may take: they are the hub's own paths under `/play/` (the routes of `src/main.tsx` and the folders of
+ * the build), so a game with one could never be opened.
+ */
+export const RESERVED_GAME_IDS: ReadonlySet<string> = new Set(['join', 'me', 'assets', 'icons']);
+
 /** Every game under the given folders, sorted by id. A folder without `game.json` is skipped. */
 export function loadHubGames(dirs: readonly string[]): HubGame[] {
   const games = new Map<string, HubGame>();
@@ -31,6 +37,8 @@ export function loadHubGames(dirs: readonly string[]): HubGame[] {
         throw new Error(`play: the manifest ${path} is invalid: ${issues.join('; ')}`);
       }
       const m = result.data;
+      if (RESERVED_GAME_IDS.has(m.id))
+        throw new Error(`play: the id "${m.id}" is one of the hub's own paths (${path})`);
       if (games.has(m.id)) throw new Error(`play: two games have the id "${m.id}" (${path})`);
       games.set(m.id, {
         id: m.id,

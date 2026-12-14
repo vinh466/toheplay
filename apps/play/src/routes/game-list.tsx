@@ -1,4 +1,4 @@
-// `/play/`: every game the hub knows, one link each (H2). Placeholder copy `[A]`; P1 designs the shelf.
+// `/play/`: every game the hub knows, one link each (H2), and the profile screen (K5b, B13). Placeholder copy `[A]`; P1 designs the shelf.
 import { Link } from 'react-router';
 import { games } from '../config.ts';
 
@@ -13,6 +13,9 @@ export function GameList() {
           </li>
         ))}
       </ul>
+      <p>
+        <Link to="/me">Hồ sơ của bạn</Link>
+      </p>
       <p>
         <a href="/">Về trang chủ</a>
       </p>

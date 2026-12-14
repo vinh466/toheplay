@@ -2,11 +2,13 @@
 // `tohe-session:<profileId>:<gameId>`, held until the player leaves the route, across restarts. While another tab
 // holds it, this tab waits in the lock's queue and says so.
 
+export type LockMode = 'exclusive' | 'shared';
+
 /** The part of `navigator.locks` the hub uses. */
 export interface LockManagerLike {
   request(
     name: string,
-    options: { ifAvailable?: boolean; signal?: AbortSignal },
+    options: { ifAvailable?: boolean; mode?: LockMode; signal?: AbortSignal },
     callback: (lock: unknown) => Promise<void> | void,
   ): Promise<unknown>;
 }
