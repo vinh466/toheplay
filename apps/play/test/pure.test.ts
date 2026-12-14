@@ -61,6 +61,9 @@ describe('the games the build gives the hub (H3)', () => {
     ['a manifest that is not JSON', { x: '{' }, /not JSON/],
     ['an id over 63 characters', { x: manifest('a'.repeat(64)) }, /invalid: id/],
     ['two games with one id', { x: manifest('same'), y: manifest('same') }, /two games have the id "same"/],
+    ['the id of the entry route', { x: manifest('join') }, /"join" is one of the hub's own paths/],
+    ['the id of the profile route', { x: manifest('me') }, /"me" is one of the hub's own paths/],
+    ['the id of the build assets', { x: manifest('assets') }, /"assets" is one of the hub's own paths/],
   ])('fails the build on %s', (_, manifests, message) => {
     expect(() => loadHubGames([gamesDir(manifests)])).toThrow(message);
   });

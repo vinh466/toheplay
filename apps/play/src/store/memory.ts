@@ -1,12 +1,13 @@
 // The in-memory device store: the same rules as the Dexie store, for the unit tests on Node (packet K5a, H16).
 import type { JsonValue } from '@toheplay/contract';
 import {
-  type DeviceStore,
   MAX_SET_ASIDE,
   type Profile,
   type SaveRecord,
   type SetAsideReason,
   type SetAsideSave,
+  type StoreTransaction,
+  type SyncStore,
   type Watched,
   type WriteOutcome,
   type WriteSaveInput,
@@ -15,7 +16,7 @@ import { writeUnderRule2 } from './write-save.ts';
 
 const key = (profileId: string, gameId: string) => `${profileId}\u0000${gameId}`;
 
-export class MemoryStore implements DeviceStore {
+export class MemoryStore implements SyncStore {
   readonly records = new Map<string, SaveRecord>();
   readonly setAsides: SetAsideSave[] = [];
   current: Profile | undefined;
@@ -28,6 +29,8 @@ export class MemoryStore implements DeviceStore {
   emitOnWrite = false;
   private lastId = 0;
   private readonly watchers = new Set<{ now: () => void; later: () => void }>();
+  /** Transactions run one after another, as IndexedDB runs overlapping read-write transactions. */
+  private queue: Promise<unknown> = Promise.resolve();
 
   private readonly now: () => number;
 
@@ -109,6 +112,68 @@ export class MemoryStore implements DeviceStore {
       if (text === last) return;
       last = text;
       listener(state);
+    };
+    const watcher = { now: emit, later: () => queueMicrotask(emit) };
+    this.watchers.add(watcher);
+    watcher.later();
+    return () => {
+      this.watchers.delete(watcher);
+    };
+  }
+
+  transaction<T>(body: (tx: StoreTransaction) => Promise<T>): Promise<T> {
+    const tx: StoreTransaction = {
+      record: async (profileId, gameId) => this.records.get(key(profileId, gameId)),
+      put: async (record) => {
+        this.records.set(key(record.profileId, record.gameId), record);
+      },
+      remove: async (profileId, gameId) => {
+        this.records.delete(key(profileId, gameId));
+      },
+      records: async (profileId) => [...this.records.values()].filter((r) => r.profileId === profileId),
+      setAside: async (profileId, gameId, data, reason) => this.keepAside(profileId, gameId, data, reason),
+      removeSetAside: async (profileId) => {
+        for (const save of this.setAsides.filter((s) => s.profileId === profileId)) {
+          this.setAsides.splice(this.setAsides.indexOf(save), 1);
+        }
+      },
+      profile: async () => this.current,
+      setProfile: async (profile) => {
+        this.current = profile;
+      },
+    };
+    const run = this.queue.then(() => body(tx));
+    this.queue = run.then(
+      () => this.changed(),
+      () => this.changed(),
+    );
+    return run;
+  }
+
+  watchUnpushed(listener: (records: SaveRecord[]) => void): () => void {
+    let last: string | undefined;
+    const emit = () => {
+      const records = [...this.records.values()].filter((r) => r.unpushed === 1);
+      const text = JSON.stringify(records);
+      if (text === last) return;
+      last = text;
+      listener(records);
+    };
+    const watcher = { now: emit, later: () => queueMicrotask(emit) };
+    this.watchers.add(watcher);
+    watcher.later();
+    return () => {
+      this.watchers.delete(watcher);
+    };
+  }
+
+  watchProfile(listener: (profile: Profile | undefined) => void): () => void {
+    let last: string | undefined = 'none yet';
+    const emit = () => {
+      const text = JSON.stringify(this.current ?? null);
+      if (text === last) return;
+      last = text;
+      listener(this.current);
     };
     const watcher = { now: emit, later: () => queueMicrotask(emit) };
     this.watchers.add(watcher);

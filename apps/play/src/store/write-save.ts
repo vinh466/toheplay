@@ -30,6 +30,8 @@ export async function writeUnderRule2(
   const version = (current?.version ?? 0) + 1;
   input.onWriting(version);
   await tx.put({
+    // Sync's own fields (packet K5b, B10) stay: `pushedAt` keeps rule 4's spacing, `inFlight` rule 11's retry.
+    ...current,
     profileId: input.profileId,
     gameId: input.gameId,
     data: input.data,
