@@ -46,7 +46,7 @@ interface Setup {
 function setup(options: Setup = {}) {
   const store = options.store ?? heldStore();
   const server = options.server ?? new FakeServer();
-  const state = { online: true, gameVersion: '1.0.0' };
+  const state: { online: boolean; gameVersion: string | undefined } = { online: true, gameVersion: '1.0.0' };
   const errors: unknown[] = [];
   const engine = new SyncEngine({
     store,
@@ -116,13 +116,14 @@ describe('rule 4: one push at a time, coalesced, and spaced 20 s', () => {
     expect(bodies(server)[1]).toEqual({ baseRevision: 1, data: { taps: 2 } });
   });
 
-  it('runs each push under the Web Lock tohe-push:<profileId>:<gameId>, and a pull under tohe-sync', async () => {
+  it('runs each push under tohe-push:<profileId>:<gameId>, and every request under tohe-sync shared', async () => {
     const locks = new FakeLocks();
     const { store, engine } = setup({ locks });
     engine.start(P);
+    await flush();
     await save(store, { taps: 1 });
     await flush();
-    expect(locks.taken).toEqual(['tohe-sync', `tohe-push:${P}:${G}`]);
+    expect(locks.taken).toEqual(['tohe-sync:shared', `tohe-push:${P}:${G}:exclusive`, 'tohe-sync:shared']);
   });
 
   it('keeps the spacing across a reload (pushedAt)', async () => {
@@ -756,5 +757,124 @@ describe('rule 13: on 404, stop pushing and ask which profile the device holds',
     expect(server.calls).toEqual(['list', 'me']);
     expect(store.current).toBeUndefined();
     expect(await store.setAsideSaves(P, G)).toMatchObject([{ data: { taps: 4 }, reason: 'switched-profile' }]);
+  });
+});
+
+describe('review round 2', () => {
+  it('M2: while a redemption holds tohe-sync exclusive, the engine sends nothing; then nothing for a profile left', async () => {
+    const locks = new FakeLocks();
+    const { store, server, engine } = setup({ locks });
+    engine.start(P);
+    await flush();
+    const redemption = new Deferred<void>();
+    void locks.request('tohe-sync', { mode: 'exclusive' }, () => redemption.promise);
+    await flush();
+    const calls = server.calls.length;
+    await save(store, { taps: 1 });
+    engine.onVisible();
+    await tick(60_000);
+    expect(server.calls.length).toBe(calls);
+    // The redemption put another profile on the device before it let go.
+    store.setProfile({ id: 'other-profile', username: 'lan', server: 'created' });
+    redemption.resolve();
+    await flush();
+    expect(server.calls.length).toBe(calls);
+    expect(server.pushes).toEqual([]);
+  });
+
+  it('M2: the requests queued behind a redemption go once it ends, when the device still holds the profile', async () => {
+    const locks = new FakeLocks();
+    const { store, server, engine } = setup({ locks });
+    engine.start(P);
+    await flush();
+    const redemption = new Deferred<void>();
+    void locks.request('tohe-sync', { mode: 'exclusive' }, () => redemption.promise);
+    await flush();
+    await save(store, { taps: 1 });
+    await flush();
+    expect(server.pushes).toEqual([]);
+    redemption.resolve();
+    await flush();
+    expect(bodies(server)).toEqual([{ baseRevision: null, data: { taps: 1 } }]);
+  });
+
+  it('L1: a game this hub build does not frame meets a 404 once, then waits for the next start', async () => {
+    const { store, server, engine, state } = setup();
+    server.known.delete(G);
+    state.gameVersion = undefined;
+    engine.start(P);
+    await save(store, { taps: 1 });
+    await flush();
+    expect(await record(store)).toMatchObject({ notFoundVersion: '' });
+    await tick(10 * PUSH_SPACING_MS);
+    expect(server.pushes).toHaveLength(1);
+    expect(server.calls.filter((call) => call === 'me')).toHaveLength(1);
+  });
+
+  it('L2: opening a game cold sends one list and one fetch, not two fetches', async () => {
+    const { store, server, engine } = setup();
+    server.put(3, { taps: 30 });
+    engine.start(P);
+    await engine.beforeInit(G);
+    await flush();
+    expect(server.calls).toEqual(['list', 'get']);
+    expect(await record(store)).toMatchObject({ data: { taps: 30 }, base: 3 });
+  });
+
+  it('L2: the pull before play waits for a pass already running, and fetches nothing the list does not name', async () => {
+    const { server, engine } = setup();
+    const list = new Deferred<Awaited<ReturnType<FakeServer['listSaves']>>>();
+    server.script.list.push(() => list.promise);
+    engine.start(P);
+    const ready = engine.beforeInit(G);
+    await flush();
+    list.resolve({ ok: true, status: 200, body: { saves: [] } });
+    await ready;
+    await flush();
+    expect(server.calls).toEqual(['list']);
+  });
+
+  it("L4: a 429's Retry-After holds every game of the profile", async () => {
+    const { store, server, engine } = setup();
+    server.known.add('other');
+    server.script.push.push(async () => fail(429, 'try_later', { error: 'try_later', retryAfter: 120 }, 120));
+    engine.start(P);
+    await save(store, { taps: 1 });
+    await flush();
+    await save(store, { n: 1 }, 'other');
+    await tick(120_000 - 1);
+    expect(server.pushes.map((push) => push.gameId)).toEqual([G]);
+    await tick(1);
+    expect(server.pushes.map((push) => push.gameId).sort()).toEqual([G, G, 'other'].sort());
+  });
+
+  it("L4: an online event does not end a 403's wait", async () => {
+    const { store, server, engine } = setup();
+    server.script.push.push(async () => fail(403, 'forbidden'));
+    engine.start(P);
+    await save(store, { taps: 1 });
+    await flush();
+    await tick(PUSH_SPACING_MS);
+    engine.onOnline();
+    await flush();
+    expect(server.pushes).toHaveLength(1);
+    await tick(BACKOFF_CAP_MS);
+    expect(server.pushes).toHaveLength(2);
+  });
+
+  it('L5: pagehide sends nothing for a game whose push is running under its lock', async () => {
+    const { store, server, engine } = setup();
+    const answer = new Deferred<Awaited<ReturnType<FakeServer['pushSave']>>>();
+    server.script.push.push(() => answer.promise);
+    engine.start(P);
+    await save(store, { taps: 1 });
+    await flush();
+    await save(store, { taps: 2 });
+    await flush();
+    engine.onPageHide();
+    await flush();
+    expect(server.pushes).toHaveLength(1);
+    answer.resolve({ ok: true, status: 200, body: { revision: 1, updatedAt: 'x' } });
+    await flush();
   });
 });

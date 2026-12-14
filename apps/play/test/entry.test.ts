@@ -1,9 +1,10 @@
 // The entry flow on Node (packet K5b, B2 and B12; save sync §7, rule 3; identity §4.1, §4.3, §4.4).
 import { describe, expect, it } from 'vitest';
 import { MemoryStore } from '../src/store/memory.ts';
+import { SyncEngine } from '../src/sync/engine.ts';
 import { Entry, needsEntry, newNonce, normalizeCode, readFragment, readTypedCode } from '../src/sync/entry.ts';
 import { forgetProfile, switchProfile } from '../src/sync/transactions.ts';
-import { Deferred, FakeServer, fail, G, heldStore, lost, P, save } from './sync-support.ts';
+import { Deferred, FakeLocks, FakeServer, fail, G, heldStore, lost, P, quiet, save } from './sync-support.ts';
 
 const INVITE = 'K7M2Q9XRTB4HV8NPZ3WA';
 const LINK = 'K7M2Q9XRTB';
@@ -11,15 +12,18 @@ const NEW_ID = '9b2e7c1d-4a5f-4c3b-8d2e-1f0a9b8c7d6e';
 const OTHER_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const NONCE = 'n'.repeat(43);
 
-function entryOn(store: MemoryStore, server: FakeServer, ids: string[] = [NEW_ID, OTHER_ID]) {
-  return new Entry({
-    store,
-    api: server,
-    locks: undefined,
-    randomUUID: () => ids.shift() as string,
-    nonce: () => NONCE,
-  });
+function entryOn(
+  store: MemoryStore,
+  server: FakeServer,
+  ids: string[] = [NEW_ID, OTHER_ID],
+  locks: FakeLocks | undefined = undefined,
+) {
+  return new Entry({ store, api: server, locks, randomUUID: () => ids.shift() as string, nonce: () => NONCE });
 }
+
+const turns = async (n = 50) => {
+  for (let i = 0; i < n; i++) await new Promise((resolve) => setImmediate(resolve));
+};
 
 type Answer<K extends keyof FakeServer['script']> = Awaited<ReturnType<FakeServer['script'][K][number]>>;
 
@@ -235,5 +239,80 @@ describe('B12 and B13 transactions', () => {
     expect(store.records.size).toBe(0);
     expect(store.setAsides).toEqual([]);
     expect(store.current).toBeUndefined();
+  });
+});
+
+describe('review round 2', () => {
+  it('M1: a retry after a lost answer sends the same body even when the device lost its profile meanwhile', async () => {
+    const store = heldStore();
+    const server = new FakeServer();
+    server.script.redeemInvite.push(async () => lost());
+    const entry = entryOn(store, server);
+    expect(await entry.redeemInvite(INVITE, 'lan')).toEqual({ kind: 'offline' });
+    // The server had switched the device; a pull's getMe then dropped profile A (identity §4.4, step 3).
+    store.setProfile(undefined);
+    expect(entry.pinnedUsername(INVITE)).toBe('lan');
+    expect(await entry.redeemInvite(INVITE, 'something-else')).toMatchObject({ kind: 'joined' });
+    expect(server.redeemBodies).toHaveLength(2);
+    expect(server.redeemBodies[1]).toEqual(server.redeemBodies[0]);
+    expect(server.redeemBodies[0]).toMatchObject({ profileId: NEW_ID, username: 'lan', nonce: NONCE });
+  });
+
+  it('M1: after a definitive answer (username taken), the player may send another username, on the same id', async () => {
+    const store = new MemoryStore();
+    const server = new FakeServer(undefined);
+    server.script.redeemInvite.push(async () => fail(409, 'username_taken'));
+    const entry = entryOn(store, server);
+    expect(await entry.redeemInvite(INVITE, 'mai')).toEqual({ kind: 'username-taken' });
+    expect(entry.pinnedUsername(INVITE)).toBeUndefined();
+    expect(await entry.redeemInvite(INVITE, 'mai2')).toMatchObject({ kind: 'joined' });
+    const [first, second] = server.redeemBodies as { profileId: string; username: string }[];
+    expect(second?.username).toBe('mai2');
+    expect(second?.profileId).toBe(first?.profileId);
+  });
+
+  it('M2: on a device holding A, no request of the engine runs during the switch, and none for A after it', async () => {
+    const locks = new FakeLocks();
+    const store = heldStore();
+    const server = new FakeServer();
+    const engine = new SyncEngine({
+      store,
+      api: server,
+      locks,
+      online: () => true,
+      gameVersion: () => '1.0.0',
+      log: quiet,
+    });
+    engine.start(P);
+    await turns();
+    const answer = new Deferred<Awaited<ReturnType<FakeServer['redeemInvite']>>>();
+    server.script.redeemInvite.push(() => answer.promise);
+    const entry = entryOn(store, server, [NEW_ID], locks);
+    const pending = entry.redeemInvite(INVITE, 'lan');
+    await turns();
+    const before = server.calls.length;
+    await save(store, { taps: 1 });
+    engine.onVisible();
+    await turns();
+    expect(server.calls.slice(before)).toEqual([]);
+    answer.resolve({ ok: true, status: 201, body: { profileId: NEW_ID, username: 'lan', avatar: 'a' } });
+    expect(await pending).toMatchObject({ kind: 'joined' });
+    await turns();
+    // A's queued push and pull were not sent: the device holds B by the time the lock is free.
+    expect(server.calls.slice(before)).toEqual([]);
+    expect(locks.taken).toContain('tohe-sync:exclusive');
+    engine.stop();
+  });
+
+  it('L3: a dead code does not make the next code dead', async () => {
+    const server = new FakeServer(undefined);
+    server.script.checkUsername.push(async () => fail(400, 'invalid_or_expired'));
+    const entry = entryOn(new MemoryStore(), server);
+    expect(await entry.checkUsername(INVITE, 'mai')).toBe('invalid-code');
+    const next = 'A7M2Q9XRTB4HV8NPZ3WA';
+    expect(await entry.checkUsername(next, 'mai')).toBe('available');
+    expect(entry.isDead(INVITE)).toBe(true);
+    expect(entry.isDead(next)).toBe(false);
+    expect(await entry.redeemInvite(next, 'mai')).toMatchObject({ kind: 'joined' });
   });
 });

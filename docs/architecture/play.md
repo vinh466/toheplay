@@ -237,12 +237,13 @@ stale), and a thin `fetch` wrapper with the operations the hub calls. Bodies are
 `Content-Length` (save sync §3.1, check 2); `credentials: 'same-origin'`; a request times out after 10 s `[A]`; every
 outcome, an error included, is a value.
 
-**Locks** (Web Locks; without `navigator.locks` the engine runs unlocked `[A]`, and rule 2 and the server's
-compare-and-set still guard the data):
+**Locks** (Web Locks; without `navigator.locks` the page keeps the same locks in memory, a guard inside the tab only
+`[A]`, and rule 2 and the server's compare-and-set still guard the data across tabs):
 
 | Lock | Held for |
 | --- | --- |
-| `tohe-sync` | One redemption, or one pull pass; released after it, never for the tab's life |
+| `tohe-sync`, shared | Each request of the sync engine. Once granted, a request for a profile the device no longer holds is not sent |
+| `tohe-sync`, exclusive | One redemption, from its request to the profile it writes: no other request of the device is in flight meanwhile, in any tab, so no answer for the old profile lands a cookie after the new one |
 | `tohe-push:<profileId>:<gameId>` | One push, from the transaction that reads the record to the answer applied, rule 8's `GET` included (rule 4) |
 
 **Numbers** (`src/sync/numbers.ts`):
@@ -253,15 +254,15 @@ compare-and-set still guard the data):
 | `keepalive` bodies in flight at once, this body included, for a flush when the page hides | 64 KiB | 5 |
 | The wait before `init` for the pull before play | 2.5 s (`PULL_BEFORE_INIT_MS`) | 6 |
 | Back-off after a `5xx`, a network error or a timeout: full jitter over `min(5 min, 1 s × 2^(n−1))`, never sooner than the spacing | 1 s doubling, cap 5 min `[A]` | 11 |
-| After a `429` | at least `Retry-After`; 60 s when it has none `[A]` | 11 |
-| After a `403` (a configuration fault: the origin), logged once | 5 min | — |
+| After a `429`, for every game of the profile (the server's limit is per profile) | at least `Retry-After`; 60 s when it has none `[A]` | 11 |
+| After a `403` (a configuration fault: the origin), logged once; an `online` event does not end it | 5 min | — |
 
 **How it pushes** (rules 4, 5, 7, 8, 11 to 13):
 
 - A push reads `data`, `base` and `version` in one transaction, writes `pushedAt` and keeps the exact body it will send
   in `inFlight` before the request leaves. A save after a quiet 20 s goes at once; a newer save replaces a waiting
   one. Offline (`navigator.onLine` false), the engine waits for `online`, which also ends a back-off at once, but not a
-  `Retry-After` or the spacing.
+  `Retry-After`, a `403`'s wait or the spacing.
 - **`200`** (rule 7): `base` becomes the revision; the record is pushed only if its `version` is still the one sent.
 - **`409`** (rule 8), by the record's `base`: a number takes the `409`'s revision and pushes again; `revision: null`
   pushes again with a `null` base and keeps the record's base; a `null` base fetches the server's save, sets the local
@@ -274,19 +275,20 @@ compare-and-set still guard the data):
 - **`404`** (rule 13): the engine asks `GET /api/identity/me`. A device that no longer holds the profile sets the
   profile's unpushed saves aside (`switched-profile`), deletes its records and removes `meta.profile`, so the hub shows
   `/play/join`. A profile still held means the server does not know the game: `notFoundVersion` is the game version
-  the hub frames, and one more push goes at the next app start, or when the hub frames another version. A `404` on the
-  list of saves asks the same.
+  the hub frames (`''` for a game the build does not frame), and one more push goes at the next app start, or when the
+  hub frames another version. A `404` on the list of saves asks the same.
 - **When the page hides** (rule 5): on `visibilitychange` to `hidden`, every waiting save goes now on the normal path
   with `keepalive`, ignoring only the spacing. On `pagehide`, the page may freeze before IndexedDB or a lock answers, so
-  each waiting save goes from the engine's memory copy (refreshed after every commit), unlocked, skipping a version
-  already in flight; `pushedAt` is written after, best effort. A flush goes only if its body and every `keepalive` body
+  each waiting save goes from the engine's memory copy (refreshed after every commit), unlocked, skipping a game whose
+  push is running or a version already in flight; `pushedAt` is written after, best effort. A flush goes only if its body and every `keepalive` body
   in flight fit in 64 KiB; otherwise the save waits for its next start.
 
-**How it pulls** (rules 6 and 9): at app start, on `online` and when the page becomes visible, under `tohe-sync`, the
-engine lists the profile's saves and fetches each game whose server revision is above the record's `base` (`null` as
-0). Before a game starts, `beforeInit(gameId)` fetches that one game, or pushes it first when it is unpushed with a
-`null` base, so rule 8 resolves before `init`; it is skipped offline, and at 2.5 s the hub stops waiting but nothing is
-aborted. A fetched save is written in one transaction only if the record is still not unpushed and its `base` below the
+**How it pulls** (rules 6 and 9): at app start, on `online` and when the page becomes visible, one pass at a time in
+the page, the engine lists the profile's saves and fetches each game whose server revision is above the record's
+`base` (`null` as 0). Before a game starts, `beforeInit(gameId)` fetches that one game, or pushes it first when it is
+unpushed with a `null` base, so rule 8 resolves before `init`; a pass already running answers for the game instead,
+so a game opened cold costs one list and one fetch. It is skipped offline, and at 2.5 s the hub stops waiting but
+nothing is aborted. A fetched save is written in one transaction only if the record is still not unpushed and its `base` below the
 revision (rule 9). A `404` on a fetch means nothing to take.
 
 ### Entering
@@ -298,10 +300,12 @@ revision (rule 9). A `404` on a fetch means nothing to take.
   (`history.replaceState`), and no page of the hub sends a `Referer` (`<meta name="referrer" content="no-referrer">`,
   TH-39). A code can also be typed: after Crockford normalisation, 20 characters is an invite, 10 a link code.
 - **An invite** asks for a username, checked 500 ms after the last key `[A]`; after an `invalid_or_expired` the screen
-  stops checking. The redemption is sent alone, under `tohe-sync`, with a nonce of 32 random bytes kept in memory for
-  the page `[A]`; a retry after a lost answer sends the same body. On a device without a profile on the server, the new
-  profile takes the local profile's id (written first if there is none); `409 profile_id_taken` draws a new id and
-  redeems again, once.
+  stops checking that code. The redemption is sent alone, under `tohe-sync` exclusive, with a nonce of 32 random bytes
+  kept in memory for the page `[A]`. The profile id is chosen once per code: on a device without a profile on the
+  server, the local profile's (written first if there is none); on a device holding one, a new id. After an answer
+  that may have been lost, the retry sends the same body, username included, whatever `meta.profile` holds by then;
+  after a definitive answer (a taken username) the player may change the username. `409 profile_id_taken` draws a new
+  id and redeems again, once.
 - **A link code** asks to confirm that the device takes that profile.
 - **A switch** (ADR-0009 §7): on a device holding another profile, a confirm screen first says that profile can come
   back only with a link code, and how many of its saves are not synced. On success, one transaction sets that profile's

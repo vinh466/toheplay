@@ -486,7 +486,12 @@ pnpm --filter @toheplay/play e2e --project chromium                     # one br
 - **Against a deployed stack** (K9b): set `TOHE_E2E_BASE_URL` (the players' origin, `https://...`),
   `TOHE_E2E_DATABASE_URL` (its database, to make codes and read `saves.saves`) and `TOHE_E2E_IDENTITY_CODE_KEY` (its
   `TOHE_IDENTITY_CODE_KEY`). The harness then starts nothing and builds nothing, and only `e2e/sync.spec.ts` runs.
-  Point them only at a throwaway stack: the tests make invites and profiles in that database.
+  Point them only at a throwaway stack: the tests make invites and profiles in that database. The base URL must be
+  `https://`, and a host containing `prod` is refused unless `TOHE_E2E_ALLOW_PROD=1` is set too.
+- The harness's API runs in its own process group under a small guard that stops it when the harness exits, a kill
+  included; if its port was taken between the probe and the listen, the harness tries another, up to 3 times.
+- The tests that cut the API with `page.route` run with `serviceWorkers: 'block'`: Playwright's route does not see
+  requests that pass through a service worker in WebKit.
 
 ## Watchers
 

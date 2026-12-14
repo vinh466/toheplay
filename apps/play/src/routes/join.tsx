@@ -189,6 +189,9 @@ function InviteFlow({ entry, code, onDone }: FlowProps) {
     const result = await entry.redeemInvite(code, username);
     setSending(false);
     setOutcome(result);
+    // After an answer that may have been lost, the retry sends the same username: the field shows it, locked.
+    const pinned = entry.pinnedUsername(code);
+    if (pinned !== undefined) setUsername(pinned);
     onDone(result);
   };
 
@@ -212,6 +215,7 @@ function InviteFlow({ entry, code, onDone }: FlowProps) {
         autoCapitalize="none"
         spellCheck={false}
         maxLength={20}
+        readOnly={entry.pinnedUsername(code) !== undefined}
         value={username}
         onChange={(event) => {
           setUsername(event.target.value);

@@ -105,16 +105,25 @@ function failure(answer: Failure): EntryOutcome {
   return { kind: 'offline' };
 }
 
+/** What an invite redemption sent under one code: kept so a retry sends the same body (identity §4.1, step 6). */
+interface SentInvite {
+  profileId: string;
+  /** Set while the last answer may have been lost: the retry sends this username, whatever the field holds. */
+  username: string | undefined;
+}
+
 /**
- * One entry, for the life of the `/play/join` page. It keeps the nonce and the new profile's id in memory, so a retry
- * after a lost answer sends the same body, and it sends one redemption at a time.
+ * One entry, for the life of the `/play/join` page. It keeps the nonce and, per code, the profile id it sent, so a
+ * retry after a lost answer sends the same body whatever `meta.profile` holds by then (review round 2, M1). It sends
+ * one redemption at a time, holding `tohe-sync` exclusive from the request to the profile it writes, so no other
+ * request of the device is in flight meanwhile (M2).
  */
 export class Entry {
-  /** A dead code is never checked again: checks would only spend the global bucket (B2). */
-  private deadCode = false;
+  /** Codes that answered `invalid_or_expired`: never checked or sent again (B2). Per code (round 2, L3). */
+  private readonly deadCodes = new Set<string>();
   private readonly nonce: string;
-  /** The new profile's id while the device holds another one: `meta.profile` changes only on success (B12). */
-  private pendingId: string | undefined;
+  /** Per invite code, what was sent. */
+  private readonly sent = new Map<string, SentInvite>();
   private busy: Promise<EntryOutcome> | undefined;
   private readonly options: EntryOptions;
   private readonly randomUUID: () => string;
@@ -130,6 +139,16 @@ export class Entry {
     return this.busy !== undefined;
   }
 
+  /** Whether the code answered `invalid_or_expired`. */
+  isDead(code: string): boolean {
+    return this.deadCodes.has(code);
+  }
+
+  /** The username a retry of this invite will send, when its last answer may have been lost. */
+  pinnedUsername(code: string): string | undefined {
+    return this.sent.get(code)?.username;
+  }
+
   /** When the device holds a profile on the server: who it is, and how many of its saves a switch sets aside. */
   async switchWarning(): Promise<SwitchWarning | undefined> {
     return this.options.store.transaction(async (tx) => {
@@ -141,36 +160,41 @@ export class Entry {
 
   /** Asks whether the username is free under this invite (identity §4.1, step 2). Never while redeeming. */
   async checkUsername(code: string, username: string): Promise<UsernameCheck> {
-    if (this.deadCode) return 'invalid-code';
+    if (this.deadCodes.has(code)) return 'invalid-code';
     const trimmed = username.trim();
     if (!USERNAME_PATTERN.test(trimmed)) return 'malformed';
     if (this.busy) return 'unknown';
     const answer = await this.options.api.checkUsername({ code, username: trimmed });
     if (answer.ok) return answer.body.available ? 'available' : 'taken';
     if (answer.status === 400 && answer.error === 'invalid_or_expired') {
-      this.deadCode = true;
+      this.deadCodes.add(code);
       return 'invalid-code';
     }
     if (answer.status === 400) return 'malformed';
     return 'unknown';
   }
 
-  /** Redeems an invite (identity §4.1): one request at a time, alone, under `tohe-sync`. */
+  /** Redeems an invite (identity §4.1): one request at a time, alone, under `tohe-sync` exclusive. */
   redeemInvite(code: string, username: string): Promise<EntryOutcome> {
     return this.once(() => this.invite(code, username.trim()));
   }
 
-  /** Redeems a link code (identity §4.3), alone, under `tohe-sync`. */
+  /** Redeems a link code (identity §4.3), alone, under `tohe-sync` exclusive. */
   redeemLinkCode(code: string): Promise<EntryOutcome> {
-    return this.once(async () => {
-      const answer = await withLock(this.options.locks, SYNC_LOCK, () => this.options.api.redeemLinkCode({ code }));
-      if (!answer.ok) {
+    return this.once(() =>
+      this.alone(async () => {
+        const answer = await this.options.api.redeemLinkCode({ code });
+        if (answer.ok) return this.joined(answer.body);
         const outcome = failure(answer);
-        if (outcome.kind === 'invalid-code') this.deadCode = true;
+        if (outcome.kind === 'invalid-code') this.deadCodes.add(code);
         return outcome;
-      }
-      return this.joined(answer.body);
-    });
+      }),
+    );
+  }
+
+  /** Holds `tohe-sync` exclusive: every request of the sync engine holds it shared, so none runs meanwhile. */
+  private alone<T>(work: () => Promise<T>): Promise<T> {
+    return withLock(this.options.locks, SYNC_LOCK, work, 'exclusive');
   }
 
   private once(work: () => Promise<EntryOutcome>): Promise<EntryOutcome> {
@@ -187,42 +211,47 @@ export class Entry {
     return busy;
   }
 
-  private async invite(code: string, username: string): Promise<EntryOutcome> {
-    const { store, api, locks } = this.options;
+  private async invite(code: string, typed: string): Promise<EntryOutcome> {
+    const { store, api } = this.options;
+    if (this.deadCodes.has(code)) return { kind: 'invalid-code' };
     let idRetried = false;
     for (;;) {
-      const profileId = await this.profileIdFor();
-      const answer = await withLock(locks, SYNC_LOCK, () =>
-        api.redeemInvite({ code, username, profileId, nonce: this.nonce }),
-      );
-      if (answer.ok) return this.joined(answer.body);
-      if (answer.status === 409 && answer.error === 'profile_id_taken' && !idRetried) {
+      const sent = this.sent.get(code) ?? { profileId: await this.newProfileId(), username: undefined };
+      this.sent.set(code, sent);
+      const username = sent.username ?? typed;
+      const outcome = await this.alone(async (): Promise<EntryOutcome | 'new-id'> => {
+        const answer = await api.redeemInvite({ code, username, profileId: sent.profileId, nonce: this.nonce });
+        if (answer.ok) return this.joined(answer.body);
+        if (answer.status === 409 && answer.error === 'profile_id_taken' && !idRetried) return 'new-id';
+        if (answer.status === 409 && answer.error === 'username_taken') return { kind: 'username-taken' };
+        return failure(answer);
+      });
+      if (outcome === 'new-id') {
         // (2) A new id, then redeem again, once.
         idRetried = true;
         const id = this.randomUUID();
-        const held = await store.profile();
-        if (held?.server === 'created') this.pendingId = id;
-        else await store.transaction((tx) => switchProfile(tx, { id, username: null, server: 'local' }));
+        if ((await store.profile())?.server !== 'created') {
+          await store.transaction((tx) => switchProfile(tx, { id, username: null, server: 'local' }));
+        }
+        this.sent.set(code, { profileId: id, username: undefined });
         continue;
       }
-      if (answer.status === 409 && answer.error === 'username_taken') return { kind: 'username-taken' };
-      const outcome = failure(answer);
-      if (outcome.kind === 'invalid-code') this.deadCode = true;
+      // Only an answer that may have been lost keeps the username for the retry; any other lets the player change it.
+      sent.username = outcome.kind === 'offline' ? username : undefined;
+      if (outcome.kind === 'invalid-code') this.deadCodes.add(code);
       return outcome;
     }
   }
 
   /**
-   * The id the invite creates: on a device without a profile on the server, the local profile's (written now if there
-   * is none, identity §4.1 step 1); on a device holding one, a new id kept in memory until the switch.
+   * The id an invite creates, chosen once per code: on a device without a profile on the server, the local profile's
+   * (written now if there is none, identity §4.1 step 1); on a device holding one, a new id, kept in memory until the
+   * switch (B12).
    */
-  private async profileIdFor(): Promise<string> {
+  private async newProfileId(): Promise<string> {
     const { store } = this.options;
     const held = await store.profile();
-    if (held?.server === 'created') {
-      this.pendingId ??= this.randomUUID();
-      return this.pendingId;
-    }
+    if (held?.server === 'created') return this.randomUUID();
     return (await store.ensureProfile()).id;
   }
 

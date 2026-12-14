@@ -459,3 +459,11 @@ and work end to end; report when stuck):
   the build now refuses as game ids (an open point of the builder's report).
 - Open, for later: save sync §8 (one `404` for three causes) costs one push and one `getMe` per start for a game the
   server does not know; `/play/me` shows the avatar id as text (placeholder copy).
+- **K5b review.** A `reviewer` at effort high read the diff: no critical or high finding; 2 medium (an invite retried
+  after a lost answer on a device holding a profile sent another profile id, so the code was spent; the redemption
+  was not the only request in flight, so a late cookie of the old profile could win) and 6 low, all taken by the
+  builder in a second round. `tohe-sync` is now held shared by every request of the engine and exclusive by a
+  redemption.
+- CI's first run failed three tests in WebKit only: Playwright's `page.route` does not see requests that pass through
+  the hub's service worker in WebKit. The three tests that cut the API now run with service workers blocked; no
+  assertion changed. The master re-ran every check without the cache (play 165 tests) and Chromium E2E (18 passed).

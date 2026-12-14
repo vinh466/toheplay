@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { startPostgres } from '@toheplay/api/test/support/postgres.ts';
 import { manifestSchema } from '@toheplay/contract';
 import { contentType, type StaticServer, startGameServer, type Tls } from '@toheplay/game-kit';
+import { BASE_URL_ENV, deployedOrigin } from './deployed.ts';
 
 export const appRoot = fileURLToPath(new URL('..', import.meta.url));
 const repoRoot = resolve(appRoot, '../..');
@@ -38,7 +39,7 @@ export const CHROMIUM_ARGS = ['--ignore-certificate-errors'];
 export const PLAY_ENV = 'TOHE_E2E_PLAY_ORIGIN';
 export const GAMES_ENV = 'TOHE_E2E_GAME_ORIGINS';
 /** The inputs of packet K5b's B11: a deployed stack's players' origin, its database, and its code key. */
-export const BASE_URL_ENV = 'TOHE_E2E_BASE_URL';
+export { ALLOW_PROD_ENV, BASE_URL_ENV } from './deployed.ts';
 export const DATABASE_ENV = 'TOHE_E2E_DATABASE_URL';
 export const CODE_KEY_ENV = 'TOHE_E2E_IDENTITY_CODE_KEY';
 /** The games the harness's API accepts saves for: `hello` only, as in dev. */
@@ -181,22 +182,75 @@ function freePort(): Promise<number> {
   });
 }
 
+/**
+ * Runs the API (argv[1]) and stops it when its parent goes: the harness holds this process's stdin, which closes when
+ * the harness exits for any reason, a kill included, so no API outlives a run (review round 2, L6).
+ */
+const API_GUARD = `
+import { spawn } from 'node:child_process';
+const api = spawn(process.execPath, [process.argv[1]], { stdio: ['ignore', 'inherit', 'inherit'] });
+const stop = () => { if (api.exitCode === null) api.kill('SIGTERM'); };
+process.stdin.on('close', stop);
+process.stdin.resume();
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, stop);
+api.on('exit', (code) => process.exit(code ?? 1));
+`;
+
+/** How many free ports the harness tries for its API before it gives up: another process may take one first. */
+const API_PORT_TRIES = 3;
+
 /** The API from source, as `pnpm dev` runs it, on a free port; resolves once it answers ready. */
 async function startApi(env: NodeJS.ProcessEnv): Promise<{ port: number; close: () => Promise<void> }> {
-  const port = await freePort();
-  const child: ChildProcess = spawn(process.execPath, [join(repoRoot, 'apps/api/src/main.ts')], {
-    cwd: join(repoRoot, 'apps/api'),
-    env: { ...env, TOHE_API_HOST: '127.0.0.1', TOHE_API_PORT: String(port), LOG_LEVEL: 'error' },
-    stdio: ['ignore', 'inherit', 'inherit'],
-  });
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await startApiOnce(env, await freePort());
+    } catch (error) {
+      // The port went to someone else between the probe and the listen (EADDRINUSE): the API exits early.
+      if (!(error instanceof ApiExited) || attempt >= API_PORT_TRIES) throw error;
+    }
+  }
+}
+
+class ApiExited extends Error {}
+
+async function startApiOnce(
+  env: NodeJS.ProcessEnv,
+  port: number,
+): Promise<{ port: number; close: () => Promise<void> }> {
+  const child: ChildProcess = spawn(
+    process.execPath,
+    ['--input-type=module', '-e', API_GUARD, join(repoRoot, 'apps/api/src/main.ts')],
+    {
+      cwd: join(repoRoot, 'apps/api'),
+      env: { ...env, TOHE_API_HOST: '127.0.0.1', TOHE_API_PORT: String(port), LOG_LEVEL: 'error' },
+      stdio: ['pipe', 'inherit', 'inherit'],
+      // Its own process group, so one signal stops the guard and the API together.
+      detached: true,
+    },
+  );
+  const pid = child.pid;
+  const killGroup = (signal: NodeJS.Signals) => {
+    try {
+      if (pid !== undefined) process.kill(-pid, signal);
+    } catch {
+      // Already gone.
+    }
+  };
+  const onExit = () => killGroup('SIGKILL');
+  process.once('exit', onExit);
   const exited = new Promise<void>((done) => child.once('exit', () => done()));
   const close = async () => {
-    if (child.exitCode === null) child.kill('SIGTERM');
+    process.off('exit', onExit);
+    if (child.exitCode === null && child.signalCode === null) killGroup('SIGTERM');
+    child.stdin?.end();
     await exited;
   };
   const deadline = Date.now() + API_READY_MS;
   for (;;) {
-    if (child.exitCode !== null) throw new Error(`e2e: the API exited with ${child.exitCode} before it was ready`);
+    if (child.exitCode !== null || child.signalCode !== null) {
+      process.off('exit', onExit);
+      throw new ApiExited(`e2e: the API exited with ${child.exitCode ?? child.signalCode} before it was ready`);
+    }
     const ready = await fetch(`http://127.0.0.1:${port}/api/health/ready`).then(
       (answer) => answer.ok,
       () => false,
@@ -214,7 +268,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   const baseUrl = process.env[BASE_URL_ENV];
   if (baseUrl) {
     // A deployed stack: nothing to start. The players' origin, and hello on <id>.games.<host> (ADR-0008).
-    const origin = new URL(baseUrl).origin;
+    const origin = deployedOrigin(baseUrl, process.env);
     e2eBackend();
     process.env[PLAY_ENV] = origin;
     process.env[GAMES_ENV] = JSON.stringify({ hello: `https://hello.games.${new URL(origin).host}` });

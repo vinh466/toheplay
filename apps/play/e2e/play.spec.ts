@@ -89,19 +89,25 @@ test.beforeEach(async ({ context, page, backend }) => {
   await join(page, backend);
 });
 
-test('/play/hello: the handshake completes, a tap saves to IndexedDB, and a reload restores it', async ({ page }) => {
-  // The hub's own rules, without sync: the saves API is out of reach, so nothing is pushed.
-  await page.route('**/api/saves/**', (route) => route.abort());
-  await page.goto(url('hello'));
-  const tap = page.frameLocator('iframe.game-frame').locator('#tap');
-  await expect(tap).toBeEnabled();
-  for (let i = 0; i < 3; i++) await tap.click();
-  await expect.poll(async () => (await record(page, 'hello'))?.data).toMatchObject({ taps: 3 });
-  expect(await record(page, 'hello')).toMatchObject({ version: 3, unpushed: 1, base: null });
+// Playwright's route does not see requests that pass through a service worker in WebKit (its docs: block workers when
+// routing). This test cuts the saves API with page.route to see the hub without sync, so its page runs without workers.
+test.describe('without sync', () => {
+  test.use({ serviceWorkers: 'block' });
 
-  await page.reload();
-  await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toHaveText('3');
-  await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
+  test('/play/hello: the handshake completes, a tap saves to IndexedDB, and a reload restores it', async ({ page }) => {
+    // The hub's own rules, without sync: the saves API is out of reach, so nothing is pushed.
+    await page.route('**/api/saves/**', (route) => route.abort());
+    await page.goto(url('hello'));
+    const tap = page.frameLocator('iframe.game-frame').locator('#tap');
+    await expect(tap).toBeEnabled();
+    for (let i = 0; i < 3; i++) await tap.click();
+    await expect.poll(async () => (await record(page, 'hello'))?.data).toMatchObject({ taps: 3 });
+    expect(await record(page, 'hello')).toMatchObject({ version: 3, unpushed: 1, base: null });
+
+    await page.reload();
+    await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toHaveText('3');
+    await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
+  });
 });
 
 test('offline after the game has loaded: a tap is still answered saved ok and is in IndexedDB', async ({

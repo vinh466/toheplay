@@ -58,24 +58,6 @@ test('(1) a save made offline in the hub reaches PostgreSQL after reconnecting',
   console.log(`saves.saves row: ${JSON.stringify(row)}`);
 });
 
-test('(2) a push with no answer is retried after a reload, once the API answers again', async ({ page, backend }) => {
-  await page.clock.install();
-  const profile = await join(page, backend);
-  await openHello(page);
-  await page.route('**/api/**', (route) => route.abort());
-  await tapButton(page).click();
-  // The push left and got no answer: its body is kept for the retry (rule 11).
-  await expect.poll(async () => (await deviceRecord(page, profile.id, 'hello'))?.inFlight?.version).toBe(1);
-  await page.reload();
-  await expect(tapButton(page)).toHaveText('1');
-  await page.unroute('**/api/**');
-  expect(await serverRow(backend, profile.id, 'hello')).toBeUndefined();
-  // Only the clock of the push's spacing and back-off moves.
-  await page.clock.fastForward(PUSH_SPACING_MS);
-  await expectRow(backend, profile.id, 1);
-  await expect.poll(() => deviceRecord(page, profile.id, 'hello')).toMatchObject({ base: 1, unpushed: 0 });
-});
-
 test("(3) a device that lost its record gets the server's save from the pull before play", async ({
   page,
   backend,
@@ -124,39 +106,64 @@ test("(4) a link code from /play/me puts the profile on another device, which st
   }
 });
 
-test('(5) a device holding C with an unpushed save takes A by a link code: C’s save is set aside', async ({
-  page,
-  context,
-  backend,
-}) => {
-  // A, on another device.
-  const other = await newContext(context);
-  const usernameA = newUsername();
-  let profileA: { id: string };
-  try {
-    profileA = await join(await other.newPage(), backend, usernameA);
-  } finally {
-    await other.close();
-  }
-  // C, with a save made offline that the API never got.
-  const profileC = await join(page, backend);
-  await openHello(page);
-  await page.route('**/api/saves/**', (route) => route.abort());
-  await context.setOffline(true);
-  await tapButton(page).click();
-  await expect.poll(() => deviceRecord(page, profileC.id, 'hello')).toMatchObject({ data: { taps: 1 }, unpushed: 1 });
-  await context.setOffline(false);
+// Playwright's route does not see requests that pass through a service worker in WebKit (its docs: block workers when
+// routing). These tests cut the API with page.route, and the hub's worker (K5c) is not what they test, so their pages
+// run without workers; (1), (3) and (4), and e2e/offline.spec.ts, keep them.
+test.describe('with the API cut by page.route', () => {
+  test.use({ serviceWorkers: 'block' });
 
-  const recovery = await backend.owner.recover(usernameA);
-  if (!recovery) throw new Error('no recovery code');
-  await page.goto(url(`join#link=${recovery.code.replaceAll('-', '')}`));
-  await expect(page.getByText('1 bản lưu chưa đồng bộ.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Đồng ý' }).click();
-  await expect(page).toHaveURL(/\/play\/?$/);
-  expect(await deviceProfile(page)).toMatchObject({ id: profileA.id, username: usernameA, server: 'created' });
-  expect(await setAsideSaves(page, profileC.id, 'hello')).toMatchObject([
-    { data: { taps: 1 }, reason: 'switched-profile' },
-  ]);
-  expect(await deviceRecord(page, profileC.id, 'hello')).toBeUndefined();
-  expect(await serverRow(backend, profileC.id, 'hello')).toBeUndefined();
+  test('(2) a push with no answer is retried after a reload, once the API answers again', async ({ page, backend }) => {
+    await page.clock.install();
+    const profile = await join(page, backend);
+    await openHello(page);
+    await page.route('**/api/**', (route) => route.abort());
+    await tapButton(page).click();
+    // The push left and got no answer: its body is kept for the retry (rule 11).
+    await expect.poll(async () => (await deviceRecord(page, profile.id, 'hello'))?.inFlight?.version).toBe(1);
+    await page.reload();
+    await expect(tapButton(page)).toHaveText('1');
+    await page.unroute('**/api/**');
+    expect(await serverRow(backend, profile.id, 'hello')).toBeUndefined();
+    // Only the clock of the push's spacing and back-off moves.
+    await page.clock.fastForward(PUSH_SPACING_MS);
+    await expectRow(backend, profile.id, 1);
+    await expect.poll(() => deviceRecord(page, profile.id, 'hello')).toMatchObject({ base: 1, unpushed: 0 });
+  });
+
+  test('(5) a device holding C with an unpushed save takes A by a link code: C’s save is set aside', async ({
+    page,
+    context,
+    backend,
+  }) => {
+    // A, on another device.
+    const other = await newContext(context);
+    const usernameA = newUsername();
+    let profileA: { id: string };
+    try {
+      profileA = await join(await other.newPage(), backend, usernameA);
+    } finally {
+      await other.close();
+    }
+    // C, with a save made offline that the API never got.
+    const profileC = await join(page, backend);
+    await openHello(page);
+    await page.route('**/api/saves/**', (route) => route.abort());
+    await context.setOffline(true);
+    await tapButton(page).click();
+    await expect.poll(() => deviceRecord(page, profileC.id, 'hello')).toMatchObject({ data: { taps: 1 }, unpushed: 1 });
+    await context.setOffline(false);
+
+    const recovery = await backend.owner.recover(usernameA);
+    if (!recovery) throw new Error('no recovery code');
+    await page.goto(url(`join#link=${recovery.code.replaceAll('-', '')}`));
+    await expect(page.getByText('1 bản lưu chưa đồng bộ.', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Đồng ý' }).click();
+    await expect(page).toHaveURL(/\/play\/?$/);
+    expect(await deviceProfile(page)).toMatchObject({ id: profileA.id, username: usernameA, server: 'created' });
+    expect(await setAsideSaves(page, profileC.id, 'hello')).toMatchObject([
+      { data: { taps: 1 }, reason: 'switched-profile' },
+    ]);
+    expect(await deviceRecord(page, profileC.id, 'hello')).toBeUndefined();
+    expect(await serverRow(backend, profileC.id, 'hello')).toBeUndefined();
+  });
 });

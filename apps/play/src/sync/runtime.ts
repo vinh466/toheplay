@@ -6,9 +6,13 @@ import type { BeforeInit } from '../host/before-init.ts';
 import { deviceStore } from '../store/device.ts';
 import { SyncEngine } from './engine.ts';
 import { Entry, needsEntry } from './entry.ts';
+import { MemoryLocks } from './locks.ts';
 
 /** The API on the page's own origin: only the hub calls it (ADR-0002, rule 3). */
 export const api = createApiClient();
+
+/** Web Locks, or the same guard inside the page without them (`tohe-sync`: shared for sync, exclusive to redeem). */
+const locks = typeof navigator !== 'undefined' && navigator.locks ? navigator.locks : new MemoryLocks();
 
 let engine: SyncEngine | undefined;
 
@@ -19,7 +23,7 @@ export function startSync(): void {
   const created = new SyncEngine({
     store,
     api,
-    locks: navigator.locks,
+    locks,
     online: () => navigator.onLine,
     gameVersion: (gameId) => findGame(gameId)?.version,
   });
@@ -41,5 +45,5 @@ export const beforeInit: BeforeInit = (gameId) => engine?.beforeInit(gameId) ?? 
 
 /** A new entry flow for the `/play/join` page. */
 export function newEntry(): Entry {
-  return new Entry({ store: deviceStore(), api, locks: navigator.locks });
+  return new Entry({ store: deviceStore(), api, locks });
 }

@@ -2,12 +2,13 @@
 // instead, and the hub's rule-2 write against the in-memory store.
 import type { Failure, Result } from '@toheplay/api-client';
 import type { JsonValue } from '@toheplay/contract';
-import type { LockManagerLike } from '../src/host/lock.ts';
+import type { LockMode } from '../src/host/lock.ts';
 import { MemoryStore } from '../src/store/memory.ts';
 import type { SaveRecord } from '../src/store/types.ts';
 import { writeUnderRule2 } from '../src/store/write-save.ts';
 import type { SyncApi } from '../src/sync/engine.ts';
 import type { EntryApi } from '../src/sync/entry.ts';
+import { MemoryLocks } from '../src/sync/locks.ts';
 
 export const P = '3f1c2a8e-5b7d-4e2f-9a1b-6c8d0e2f4a6b';
 export const G = 'hello';
@@ -203,26 +204,19 @@ export async function save(store: MemoryStore, data: JsonValue, gameId = G, prof
   return (await store.record(profileId, gameId)) as SaveRecord;
 }
 
-/** Web Locks in memory: one holder per name, the others wait in order. Records every name taken. */
-export class FakeLocks implements LockManagerLike {
+/** The page's in-memory Web Locks, recording every lock granted as `<name>:<mode>`. */
+export class FakeLocks extends MemoryLocks {
   readonly taken: string[] = [];
-  private readonly tails = new Map<string, Promise<unknown>>();
 
-  request(
+  override request(
     name: string,
-    _options: { ifAvailable?: boolean; signal?: AbortSignal },
+    options: { ifAvailable?: boolean; mode?: LockMode; signal?: AbortSignal },
     callback: (lock: unknown) => Promise<void> | void,
   ): Promise<unknown> {
-    const previous = this.tails.get(name) ?? Promise.resolve();
-    const run = previous.then(() => {
-      this.taken.push(name);
-      return callback({ name });
+    return super.request(name, options, (lock) => {
+      if (lock) this.taken.push(`${name}:${options.mode ?? 'exclusive'}`);
+      return callback(lock);
     });
-    this.tails.set(
-      name,
-      run.catch(() => {}),
-    );
-    return run;
   }
 }
 
