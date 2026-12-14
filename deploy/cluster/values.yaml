@@ -1,0 +1,24 @@
+# The chart's values on the cluster check's k3d cluster (deploy/cluster/run.sh; packet K9b, E3): prod's shape, with
+# `toheplay.localhost` as the players' host, TLS at k3s's own Traefik from a throwaway CA, and NetworkPolicy on, which
+# k3s enforces. The images are the chart's defaults: the packaged chart names the release's version.
+playersHost: toheplay.localhost
+knownGames: hello
+database:
+  passwordSecret:
+    name: tohe-secrets
+identity:
+  codeKeySecret:
+    name: tohe-secrets
+ingress:
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+  players:
+    tls:
+      - hosts: [toheplay.localhost]
+        secretName: toheplay-tls
+  games:
+    tls:
+      - hosts: ["*.games.toheplay.localhost"]
+        secretName: toheplay-tls
+networkPolicy:
+  enabled: true

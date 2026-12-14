@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BrowserContext, Frame, Page } from '@playwright/test';
 import { CHROMIUM_ARGS, e2eOrigins } from './harness.ts';
-import { type Backend, expect, join as joinNewPlayer, test } from './support.ts';
+import { type Backend, expect, join as joinNewPlayer, test, watchCsp } from './support.ts';
 
 /** How long a test waits for a service worker to become active. `[A]`: not measured. */
 const WORKER_WAIT_MS = 10_000;
@@ -102,12 +102,15 @@ test('offline after the browser is closed and opened again with the same storage
   backend,
 }) => {
   const profile = mkdtempSync(join(tmpdir(), 'toheplay-play-e2e-profile-'));
-  const launch = (offline: boolean) =>
-    playwright[browserName].launchPersistentContext(profile, {
+  const launch = async (offline: boolean) => {
+    const context = await playwright[browserName].launchPersistentContext(profile, {
       ignoreHTTPSErrors: true,
       offline,
       ...(browserName === 'chromium' ? { args: CHROMIUM_ARGS } : {}),
     });
+    await watchCsp(context);
+    return context;
+  };
   try {
     const online = await launch(false);
     try {

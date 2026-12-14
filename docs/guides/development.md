@@ -483,11 +483,19 @@ pnpm --filter @toheplay/play e2e --project chromium                     # one br
   `ignoreHTTPSErrors` alone, pages load but Chromium refuses to register a service worker whose script came with a
   certificate error.
 - WebKit needs its system libraries, as for conformance; CI's `e2e` job runs both browsers.
-- **Against a deployed stack** (K9b): set `TOHE_E2E_BASE_URL` (the players' origin, `https://...`),
-  `TOHE_E2E_DATABASE_URL` (its database, to make codes and read `saves.saves`) and `TOHE_E2E_IDENTITY_CODE_KEY` (its
-  `TOHE_IDENTITY_CODE_KEY`). The harness then starts nothing and builds nothing, and only `e2e/sync.spec.ts` runs.
-  Point them only at a throwaway stack: the tests make invites and profiles in that database. The base URL must be
-  `https://`, and a host containing `prod` is refused unless `TOHE_E2E_ALLOW_PROD=1` is set too.
+- **Against a deployed stack** (K9b; `pnpm cluster` sets these): set `TOHE_E2E_BASE_URL` (the players' origin,
+  `https://...`), `TOHE_E2E_DATABASE_URL` (its database, to make codes and read `saves.saves`) and
+  `TOHE_E2E_IDENTITY_CODE_KEY` (its `TOHE_IDENTITY_CODE_KEY`). The harness then starts nothing and builds nothing, and
+  only `e2e/sync.spec.ts` and `e2e/csp.spec.ts` run, in Chromium only. Point them only at a throwaway stack: the tests
+  make invites and profiles in that database. The base URL must be `https://` and its host `localhost` or
+  `*.localhost`; a host containing `prod` is refused unless `TOHE_E2E_ALLOW_PROD=1` is set too. On port 443 (no port in
+  the base URL), `TOHE_E2E_CONNECT_TO=127.0.0.1:<port>` is required: Chromium's `--host-resolver-rules` sends the
+  players' host and `*.games.<host>` there, so the pages keep the default port the API's origin check and the games'
+  `frame-ancestors` expect, and nothing else on this machine's port 443 is reached.
+- **Content Security Policy.** Every test fails on any `securitypolicyviolation` event in any document or frame of its
+  contexts (`watchCsp` in `e2e/support.ts`; a test watches each context it makes itself). `e2e/csp.spec.ts` loads `/`
+  and `/play/` under the players' host's policy; it runs only against a deployed stack, since the harness's own server
+  sends no policy.
 - The harness's API runs in its own process group under a small guard that stops it when the harness exits, a kill
   included; if its port was taken between the probe and the listen, the harness tries another, up to 3 times.
 - The tests that cut the API with `page.route` run with `serviceWorkers: 'block'`: Playwright's route does not see
@@ -524,7 +532,8 @@ chart does; the owner's command in the API's container; then checks the headers 
 `X-Robots-Tag` on the API, the games' headers by `Host`, that the `games` image holds no Playwright, and that every
 process runs as uid 1000 with no capability. Its containers and network are named `toheplay-smoke-<random>-*`, publish
 only on `127.0.0.1` at ports Docker picks, and are removed at the end. CI's `delivery` workflow builds the images with
-the GitHub Actions cache, runs the smoke test, and lints and templates the chart; it pushes nothing.
+the GitHub Actions cache, runs the smoke test, lints and templates the chart, runs the cluster check (below) and the
+release's dry run; it pushes only on a release tag.
 
 The games server outside the image, after `pnpm build`: `TOHE_PLAYERS_ORIGIN=https://toheplay.localhost:8443 node
 packages/game-kit/src/serve.ts` (the Play dev server already runs one; this is the image's entry point).
@@ -545,7 +554,39 @@ helm lint --strict deploy/helm/toheplay -f deploy/helm/toheplay/ci/values.yaml
 helm template toheplay deploy/helm/toheplay -f deploy/helm/toheplay/ci/values.yaml
 ```
 
-Installing it on a throwaway cluster, and publishing the images and the chart, come with K9b.
+### Cluster check
+
+The release's chart on a throwaway k3d cluster, as CI's `cluster` job runs it (packet
+[K9b](../plans/m0-walking-skeleton/packets/k9b-cluster-proof.md); [ADR-0005](../decisions/0005-environments-and-delivery.md):
+never the owner's running k3s):
+
+```sh
+pnpm --filter @toheplay/play exec playwright install chromium   # once per Playwright version
+pnpm cluster                          # builds the three images, then the whole check (a few minutes)
+bash deploy/cluster/run.sh --no-build # with images already built under the names `deploy/release.sh images` prints
+```
+
+- **Needs** Docker, `openssl`, `curl`, Node 26 and pnpm after `pnpm install`, and Playwright's Chromium; Linux on
+  x86-64. It fetches k3d, kubectl and Helm at the versions pinned in `deploy/cluster/run.sh`, checked by SHA-256, into
+  a folder of the run's own under the system temp folder (`TMPDIR`), which it deletes at the end. Nothing is
+  installed; no `sudo`.
+- **Never another cluster.** `KUBECONFIG`, Helm's folders and kubectl's cache are files of the run's own; k3d writes no
+  default kubeconfig and switches no context. The cluster is `toheplay-check-<random>`; its API and its HTTPS load
+  balancer listen on free ports of `127.0.0.1`, never 80, 443 or 5432. It is deleted at the end, on failure too, after
+  the pods, events and logs are printed.
+- **What it does:** imports the images into the cluster (never pushed) and runs PostgreSQL from `compose.yaml`'s image
+  in prod's shape (`deploy/cluster/postgres.yaml`: namespace `data`, Service `postgres-rw`, a `tohe` role limited to 10
+  connections). It makes a throwaway CA and one certificate for `toheplay.localhost` and `*.games.toheplay.localhost`,
+  served by k3s's own Traefik, and installs the chart as a release packages it (`deploy/release.sh package`) with
+  `deploy/cluster/values.yaml` and NetworkPolicy on, `helm install --wait`. It prints the migration Job's log, streamed
+  while the Job runs, and the applied migrations; checks `GET /api/health/ready` through the Ingress
+  (`curl --connect-to`); then runs the E2E suite against `https://toheplay.localhost` in Chromium (below).
+
+### Releases
+
+`deploy/release.sh` names a release `<x.y.z>-g<sha7>` (Chart.yaml's `version`, then the commit) and packages the chart
+with it; `deploy/release.sh dry-run` prints what a release would push and pushes nothing. How to cut a release, and what
+it publishes, is in the chart's [README](../../deploy/helm/toheplay/README.md#releasing).
 
 ## Watchers
 

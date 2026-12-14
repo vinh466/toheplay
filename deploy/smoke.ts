@@ -171,11 +171,29 @@ function checkLockedDown(container: string): void {
   check(`${container}: no effective capability`, effective !== undefined && /^0+$/.test(effective), String(effective));
 }
 
+// The players' host's full Content Security Policy (packet K9b, E5): its own files only, and frames from the games'
+// hosts of the request's host. The E2E suite proves it in a browser against the chart (apps/play/e2e/csp.spec.ts).
+const WEB_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  `frame-src https://*.games.${PLAYERS_HOST}`,
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 const WEB_HEADERS = {
   'X-Robots-Tag': 'noindex',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
-  'Content-Security-Policy': "frame-ancestors 'none'",
+  'Content-Security-Policy': WEB_CSP,
 };
 
 async function smoke(): Promise<void> {
@@ -292,9 +310,11 @@ async function smoke(): Promise<void> {
 
   const apiAt = published(api, 7100);
   const webAt = published(web, 8080);
+  // As the Ingress forwards them: with the players' host, which the policy's frame-src names.
+  const webGet = (path: string) => get(webAt, path, PLAYERS_HOST);
   const gamesAt = published(games, 8080);
   await waitFor('api', async () => (await get(apiAt, '/api/health/ready')).status === 200, 60, api);
-  await waitFor('web', async () => (await get(webAt, '/play/')).status === 200, 30, web);
+  await waitFor('web', async () => (await webGet('/play/')).status === 200, 30, web);
   await waitFor('games', async () => (await get(gamesAt, '/healthz')).status === 200, 30, games);
 
   // The API.
@@ -311,22 +331,22 @@ async function smoke(): Promise<void> {
   check('api: `invite create` refuses without a terminal', create.status !== 0 && !/invite=/.test(create.stdout));
 
   // The players' host's static files (D2).
-  const site = await get(webAt, '/');
+  const site = await webGet('/');
   check('web: / is the entry page', site.status === 200 && /<html/i.test(site.body), String(site.status));
   checkHeaders('web: / headers', site, { ...WEB_HEADERS, 'Cache-Control': 'no-cache' });
-  const bare = await get(webAt, '/play');
+  const bare = await webGet('/play');
   checkHeaders(`web: /play redirects to /play/ (${bare.status})`, bare, { ...WEB_HEADERS, Location: '/play/' });
   check('web: /play is a redirect', bare.status === 301, String(bare.status));
-  const hub = await get(webAt, '/play/');
+  const hub = await webGet('/play/');
   check('web: /play/ is the hub', hub.status === 200 && /<html/i.test(hub.body), String(hub.status));
   checkHeaders('web: /play/ headers', hub, { ...WEB_HEADERS, 'Cache-Control': 'no-cache' });
-  const route = await get(webAt, '/play/hello');
+  const route = await webGet('/play/hello');
   check('web: a hub route answers the hub', route.status === 200 && route.body === hub.body, String(route.status));
   checkHeaders('web: /play/hello headers', route, { ...WEB_HEADERS, 'Cache-Control': 'no-cache' });
-  const worker = await get(webAt, '/play/sw.js');
+  const worker = await webGet('/play/sw.js');
   check('web: /play/sw.js', worker.status === 200 && /javascript/.test(header(worker, 'content-type') ?? ''));
   checkHeaders('web: /play/sw.js headers', worker, { ...WEB_HEADERS, 'Cache-Control': 'no-cache' });
-  const manifest = await get(webAt, '/play/manifest.webmanifest');
+  const manifest = await webGet('/play/manifest.webmanifest');
   check('web: the web app manifest', manifest.status === 200, String(manifest.status));
   checkHeaders('web: the manifest headers', manifest, {
     ...WEB_HEADERS,
@@ -336,21 +356,21 @@ async function smoke(): Promise<void> {
   const asset = /\/play\/assets\/[^"'\s]+\.js/.exec(hub.body)?.[0];
   check('web: the hub names a built script', asset !== undefined);
   if (asset !== undefined) {
-    const file = await get(webAt, asset);
+    const file = await webGet(asset);
     check(`web: ${asset}`, file.status === 200, String(file.status));
     checkHeaders(`web: ${asset} headers`, file, {
       ...WEB_HEADERS,
       'Cache-Control': 'public, max-age=31536000, immutable',
     });
   }
-  const missing = await get(webAt, '/play/assets/missing.js');
+  const missing = await webGet('/play/assets/missing.js');
   check('web: a missing asset is 404, not the hub', missing.status === 404, String(missing.status));
   checkHeaders('web: a missing asset is never cached', missing, { ...WEB_HEADERS, 'Cache-Control': 'no-store' });
-  const nowhere = await get(webAt, '/nowhere');
+  const nowhere = await webGet('/nowhere');
   check('web: an unknown page is 404', nowhere.status === 404, String(nowhere.status));
   checkHeaders('web: 404 headers', nowhere, { ...WEB_HEADERS, 'Cache-Control': 'no-store' });
-  check('web: no build report at /budget.json', (await get(webAt, '/budget.json')).status === 404);
-  const hubReport = await get(webAt, '/play/budget.json');
+  check('web: no build report at /budget.json', (await webGet('/budget.json')).status === 404);
+  const hubReport = await webGet('/play/budget.json');
   check('web: no build report at /play/budget.json', !/json/.test(header(hubReport, 'content-type') ?? ''));
 
   // The games host (D3): one game per host, the kit's headers.

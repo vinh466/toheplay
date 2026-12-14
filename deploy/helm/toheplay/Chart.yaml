@@ -4,7 +4,8 @@ description: >-
   Tò He, a private web portal of small games for invited friends: the API, the players' host (entry page and Play
   hub) and the games host. The operator brings PostgreSQL, the Secrets, DNS, TLS and the ingress controller.
 type: application
-# The chart's own version; how releases version the chart and the images is not decided yet (ADR-0005).
+# The release's `x.y.z` (packet K9b, E6; README, "Releasing"). A release publishes this chart with version and
+# appVersion `<x.y.z>-g<sha7>` (deploy/release.sh), and its images under the same tag; a tag `v<x.y.z>` must match it.
 version: 0.1.0
-# The image tag used when a value names none.
+# The image tag used when a value names none. A release sets it to `<x.y.z>-g<sha7>`.
 appVersion: "0.1.0"

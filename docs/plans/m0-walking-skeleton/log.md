@@ -486,3 +486,34 @@ and work end to end; report when stuck):
   `identity-code-key`), a pull secret, DNS and an edge certificate for `*.games.<host>` (Universal SSL does not cover
   it), Cloudflare's script injection off. The owner's answers on the games host, replacing v1 and who changes the
   infra repository are open (chat, 2026-12-14).
+
+## 2026-12-14: K9b, the chart on a cluster, and publishing
+
+- A `builder` at effort high built [K9b](packets/k9b-cluster-proof.md) in one round. `pnpm cluster`
+  (`deploy/cluster/run.sh`) passed locally in 189 s: k3d v5.9.0 (k3s v1.35.5-k3s1), kubectl v1.35.5 and Helm v4.2.3
+  fetched and checked by SHA-256 into the run's own folder; the release's packaged chart installed with
+  `helm install --wait` and NetworkPolicy on; the migration Job's log streamed (3 migrations, 2 job queues); the query
+  on `identity.kysely_migration` and `saves.kysely_migration` showed the 3 applied; `GET /api/health/ready` answered
+  `200` through k3s's Traefik; and the E2E suite passed in Chromium against `https://toheplay.localhost`, 6 tests
+  (sync's five and the CSP test), in 7.7 s. The cluster was deleted at the end. CI's `cluster` job is the master's to
+  watch.
+- **Reaching the cluster on port 443:** Chromium's `--host-resolver-rules="MAP toheplay.localhost:443 127.0.0.1:<port>,
+  MAP *.games.toheplay.localhost:443 127.0.0.1:<port>"` works for `.localhost` names (Chromium of Playwright 1.65.2,
+  run above): the pages keep the default port, so the API's origin check and the games' `frame-ancestors` hold.
+- **The players' host's CSP** (`web.Caddyfile`, every answer, errors included): `default-src 'self'; script-src
+  'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src
+  https://*.games.<host>; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action
+  'self'; frame-ancestors 'none'`. No directive beyond the packet's was needed; the site's global style is now a file
+  (`inlineStylesheets: 'never'`). Every E2E test fails on a `securitypolicyviolation` event, in any frame.
+- **Versioning (ADR-0005 left it to this packet):** a release is `<x.y.z>-g<sha7>`, `x.y.z` from `Chart.yaml`'s
+  `version`, for the chart's `version` and `appVersion` and the images' tag (plus `sha-<sha7>`), as the infra
+  repository's bump contract pins charts. A tag `v<x.y.z>` on a commit of `main` publishes, after `cluster` passes in
+  the same run, the images that job tested and the chart to `oci://ghcr.io/vinh466/charts`; every pull request runs
+  the dry run (`deploy/release.sh`). The chart's README, "Releasing", is the procedure.
+- Docker's containerd image store saves an image as an index with attestations, which `k3d image import` took without
+  error but the cluster did not find (`ImagePullBackOff` against ghcr.io on the first local run); the script now saves
+  one `linux/amd64` archive and checks each image is in the cluster's containerd before installing.
+- The master added unit tests for the deployed mode's guards (`refuseNonLocal`, `deployedChromiumArgs`), re-ran every
+  check without the cache and the in-process Chromium E2E (18 passed, the CSP test skipped in-process). Accepted
+  `[A]`: `frame-src` takes Caddy's request host; a forged `Host` only changes the forger's own answer, and the Ingress
+  routes the exact players' host only.

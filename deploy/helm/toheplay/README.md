@@ -119,8 +119,44 @@ current `games` image.
 
 ## What each host sends
 
-The players' host (`web`): `X-Robots-Tag: noindex`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`
-and `Content-Security-Policy: frame-ancestors 'none'` on every answer; `/play/assets/*` cached a year, `immutable`;
-everything else `Cache-Control: no-cache`; errors `no-store`. The API adds `X-Robots-Tag: noindex` and
+The players' host (`web`), on every answer, errors included: `X-Robots-Tag: noindex`, `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: no-referrer`, and this Content Security Policy, where `<host>` is the request's host (the players'
+host, the only one its Ingress routes):
+
+```text
+default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self';
+frame-src https://*.games.<host>; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
+form-action 'self'; frame-ancestors 'none'
+```
+
+(one line in the header). The entry page and the Play hub load only their own files; the hub frames each game from
+its own host. `/play/assets/*` is cached a year, `immutable`; everything else `Cache-Control: no-cache`; errors
+`no-store`. The API adds `X-Robots-Tag: noindex` and
 `Cache-Control: no-store` to its answers. Each game's host sends the game's own Content Security Policy and cache
 headers (`packages/game-kit/src/headers.ts`). The edge must pass these through unchanged.
+
+## Releasing
+
+A release is one version for the chart and its three images: `<x.y.z>-g<sha7>`, where `x.y.z` is `version` in
+`Chart.yaml` and `sha7` the first seven characters of the released commit, such as `0.1.0-g1a2b3c4`
+([ADR-0005](../../../docs/decisions/0005-environments-and-delivery.md); `deploy/release.sh`).
+
+1. Bump `version` in `Chart.yaml` in a pull request, with release notes for any change to the values or Secrets.
+2. Once it is merged, tag that commit of `main` `v<x.y.z>` and push the tag. CI's `delivery` workflow fails if the tag
+   does not equal `Chart.yaml`'s version or the commit is not on `main`.
+3. The same run builds the images, installs the chart on a throwaway k3d cluster and runs the end-to-end suite against
+   it. Only then does it publish:
+   - the images that cluster ran, each tagged `<x.y.z>-g<sha7>` and `sha-<sha7>`: `ghcr.io/vinh466/toheplay-api`,
+     `ghcr.io/vinh466/toheplay-web`, `ghcr.io/vinh466/toheplay-games`;
+   - the chart `toheplay`, with `version` and `appVersion` `<x.y.z>-g<sha7>`, to `oci://ghcr.io/vinh466/charts`. Its
+     images default to the same tag.
+
+**Pin** the chart in the infra repository by that version: the chart `toheplay` of `oci://ghcr.io/vinh466/charts` at
+`targetRevision: <x.y.z>-g<sha7>`. Every pull request runs `deploy/release.sh dry-run`, which prints the version and
+the references a release would push, and pushes nothing.
+
+- **New packages are private.** Making them readable by prod's pull secret is the owner's step on GitHub.
+- **Prod still runs v1** (`vinh466/tohe-play`, chart `tohe`). Switching it to this chart is a change in the infra
+  repository, with this chart's values and the Secrets above; nothing here changes prod.
+- **Migrations do not roll back.** The Job only migrates forward; going back to an older release keeps the newer
+  schema.

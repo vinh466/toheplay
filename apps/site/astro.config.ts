@@ -5,7 +5,9 @@ import { defineConfig } from 'astro/config';
 export default defineConfig({
   output: 'static',
   trailingSlash: 'always',
-  build: { format: 'directory' },
+  // Every stylesheet a file of its own, never inlined: the players' host's Content Security Policy allows
+  // `style-src 'self'` and no inline style (deploy/docker/web.Caddyfile; packet K9b, E5).
+  build: { format: 'directory', inlineStylesheets: 'never' },
   server: { host: '127.0.0.1', port: Number(process.env.TOHE_SITE_PORT ?? 7200) },
   vite: {
     // The development host runs out of inotify watches: watch by polling (docs/guides/development.md, Watchers).

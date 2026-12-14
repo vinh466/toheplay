@@ -11,18 +11,26 @@
 	}
 }
 
-:8080 {
-	root * /srv
-	encode zstd gzip
-
-	# Every answer, errors included (ADR-0009, decision 1). Nobody frames the players' host: `/play/join` redeems codes.
+# The headers of every answer, errors included (ADR-0009, decision 1; packet K9b, E5). Nobody frames the players' host:
+# `/play/join` redeems codes. The Content Security Policy allows only the host's own files, data: images, and frames
+# from the games' hosts, `https://<id>.games.<this host>` (ADR-0008): `{host}` is the request's host without its port,
+# which the Ingress routes only when it is the players' host. The entry page and the hub carry no inline script or
+# style (apps/site/astro.config.ts: `inlineStylesheets: 'never'`).
+(players_headers) {
 	header {
 		X-Robots-Tag noindex
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
-		Content-Security-Policy "frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src https://*.games.{host}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		-Server
 	}
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	import players_headers
 
 	redir /play /play/ 301
 
@@ -47,12 +55,8 @@
 	}
 
 	handle_errors {
+		import players_headers
 		header Cache-Control no-store
-		header X-Robots-Tag noindex
-		header X-Content-Type-Options nosniff
-		header Referrer-Policy no-referrer
-		header Content-Security-Policy "frame-ancestors 'none'"
-		header -Server
 		# The site's own 404 page when its build has one; otherwise a plain answer.
 		@page404 {
 			expression {err.status_code} == 404

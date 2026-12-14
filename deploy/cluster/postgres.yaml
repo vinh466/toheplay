@@ -1,0 +1,49 @@
+# The cluster check's database (packet K9b, E2), in prod's shape: namespace `data`, Service `postgres-rw`, pods labelled
+# `cnpg.io/cluster: postgres`, so the chart's default `database.url` and NetworkPolicy hold unchanged. Throwaway: no
+# volume. run.sh fills in the image (deploy/compose/compose.yaml's) and creates the Secret `postgres-admin` first.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: data
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      cnpg.io/cluster: postgres
+  template:
+    metadata:
+      labels:
+        cnpg.io/cluster: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: POSTGRES_IMAGE
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-admin
+                  key: password
+          ports:
+            - name: postgres
+              containerPort: 5432
+          # Over TCP: the image's first start runs a server on its socket only, then restarts it.
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, postgres]
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-rw
+  namespace: data
+spec:
+  selector:
+    cnpg.io/cluster: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
