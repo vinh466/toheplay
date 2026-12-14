@@ -1,13 +1,36 @@
-// The API's configuration, read once from the environment at start. `pnpm dev` and `pnpm db:migrate` load the root
-// .env first when it exists (docs/guides/development.md, "API").
+// The API's configuration, read once from the environment at start. `pnpm dev`, `pnpm db:migrate` and the owner's
+// commands load the root .env first when it exists (docs/guides/development.md, "API").
 import { DEFAULT_SAVE_BYTES, GAME_ID_PATTERN, MAX_ID_LENGTH, MAX_SAVE_BYTES } from '@toheplay/contract';
 import { z } from 'zod';
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
+const databaseUrl = z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// or postgresql:// URL' });
+
+// The exact Origin the CSRF check of identity §5.3 expects on the players' host: scheme, host and port, nothing else.
+// Never derived from the request's Host header. Required by the API and the owner's commands (checked by their
+// loaders).
+const playersOrigin = z
+  .string()
+  .refine(isExactHttpsOrigin, 'must be an https:// origin with no path, query or trailing slash')
+  .optional();
+
+// The code key of identity §3: 32 random bytes, base64url (43 characters), from a Secret. Required by the API and the
+// owner's commands (checked by their loaders). No message ever repeats the value.
+const identityCodeKey = z
+  .string()
+  .optional()
+  .transform((value, context) => {
+    if (value === undefined) return undefined;
+    const key = parseCodeKey(value);
+    if (key !== undefined) return key;
+    context.issues.push({ code: 'custom', message: 'must be 32 bytes, base64url (43 characters)', input: undefined });
+    return z.NEVER;
+  });
+
 // What `migrate` reads. It validates nothing else, so a bad API-only value never stops a migration.
 const migrateSchema = z.object({
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// or postgresql:// URL' }),
+  DATABASE_URL: databaseUrl,
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
 });
 
@@ -15,14 +38,8 @@ const migrateSchema = z.object({
 const apiSchema = migrateSchema.extend({
   TOHE_API_HOST: z.string().min(1).default('127.0.0.1'),
   TOHE_API_PORT: z.coerce.number().int().min(1).max(65_535).default(7100),
-  // The exact Origin the CSRF check of identity §5.3 expects on the players' host: scheme, host and port, nothing
-  // else. Never derived from the request's Host header. Required (checked in loadApiConfig).
-  TOHE_PLAYERS_ORIGIN: z
-    .string()
-    .refine(isExactHttpsOrigin, 'must be an https:// origin with no path, query or trailing slash')
-    .optional(),
-  // N of identity §6: how many proxies in front of the API append to X-Forwarded-For. Required.
-  TOHE_TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(10).optional(),
+  TOHE_PLAYERS_ORIGIN: playersOrigin,
+  TOHE_IDENTITY_CODE_KEY: identityCodeKey,
   // The games the `saves` module accepts saves for, until the `catalog` module exists (packet K11, V4). Required, with
   // at least one game: an empty list would answer every push 404 without a sign.
   TOHE_KNOWN_GAMES: z
@@ -35,6 +52,31 @@ const apiSchema = migrateSchema.extend({
       return z.NEVER;
     }),
 });
+
+// What the owner's commands read (identity §4.6; src/identity-cli.ts): these three and nothing else.
+const ownerCliSchema = z.object({
+  DATABASE_URL: databaseUrl,
+  TOHE_IDENTITY_CODE_KEY: identityCodeKey,
+  TOHE_PLAYERS_ORIGIN: playersOrigin,
+});
+
+// The code key `.env.example` carries for the local stack. It is public, so the API and the owner's commands refuse it
+// unless the players' host is `localhost` or ends in `.localhost` (test/config.test.ts checks the file still holds it).
+export const LOCAL_ONLY_CODE_KEY = '-_KWgXc9wilPYNAIU-7AYGizKWTkcO--VVp9-aiiYHk';
+
+// True when a players' origin is a local one, where the public dev key may be used.
+export function isLocalOrigin(origin: string): boolean {
+  const host = new URL(origin).hostname;
+  return host === 'localhost' || host.endsWith('.localhost');
+}
+
+// A code key from its base64url form: exactly 43 characters that decode to 32 bytes, or undefined.
+export function parseCodeKey(value: string): Buffer | undefined {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(value)) return undefined;
+  const key = Buffer.from(value, 'base64url');
+  // 43 characters carry 258 bits; the last one must leave its 2 spare bits clear, so the value has one spelling.
+  return key.length === 32 && key.toString('base64url') === value ? key : undefined;
+}
 
 // A game the API accepts saves for, with its save budget in UTF-8 bytes (Game Contract §8).
 export interface KnownGame {
@@ -90,14 +132,22 @@ export interface MigrateConfig {
   readonly logLevel: LogLevel;
 }
 
-// What the API process needs. No default for the origin, the proxy hops or the games, since a wrong value is a
-// security fault (§5.3, §6) or a silent loss of every push.
+// What the API process needs. No default for the origin, the code key or the games, since a wrong value is a
+// security fault (identity §3, §5.3) or a silent loss of every push.
 export interface ApiConfig extends MigrateConfig {
   readonly host: string;
   readonly port: number;
   readonly playersOrigin: string;
-  readonly trustedProxyHops: number;
+  // TOHE_IDENTITY_CODE_KEY, decoded. Never logged.
+  readonly identityCodeKey: Buffer;
   readonly knownGames: readonly KnownGame[];
+}
+
+// What the owner's commands need.
+export interface OwnerCliConfig {
+  readonly databaseUrl: string;
+  readonly playersOrigin: string;
+  readonly identityCodeKey: Buffer;
 }
 
 export class ConfigError extends Error {
@@ -124,23 +174,52 @@ export function loadMigrateConfig(environment: NodeJS.ProcessEnv = process.env):
 export function loadApiConfig(environment: NodeJS.ProcessEnv = process.env): ApiConfig {
   const env = parse(apiSchema, environment);
   const playersOrigin = env.TOHE_PLAYERS_ORIGIN;
-  const trustedProxyHops = env.TOHE_TRUSTED_PROXY_HOPS;
+  const identityCodeKey = env.TOHE_IDENTITY_CODE_KEY;
   const knownGames = env.TOHE_KNOWN_GAMES;
-  if (playersOrigin === undefined || trustedProxyHops === undefined || knownGames.length === 0) {
-    const missing = [
+  if (playersOrigin === undefined || identityCodeKey === undefined || knownGames.length === 0) {
+    missing([
       playersOrigin === undefined ? 'TOHE_PLAYERS_ORIGIN: required by the API' : undefined,
-      trustedProxyHops === undefined ? 'TOHE_TRUSTED_PROXY_HOPS: required by the API' : undefined,
+      identityCodeKey === undefined ? 'TOHE_IDENTITY_CODE_KEY: required by the API' : undefined,
       knownGames.length === 0 ? 'TOHE_KNOWN_GAMES: required by the API, with at least one game' : undefined,
-    ].filter((line) => line !== undefined);
-    throw new ConfigError(`invalid configuration:\n  ${missing.join('\n  ')}`);
+    ]);
   }
   return {
     databaseUrl: env.DATABASE_URL,
     logLevel: env.LOG_LEVEL,
     host: env.TOHE_API_HOST,
     port: env.TOHE_API_PORT,
-    playersOrigin,
-    trustedProxyHops,
+    ...refuseLocalOnlyKey(playersOrigin, identityCodeKey),
     knownGames,
   };
+}
+
+// The public dev key with a players' origin that is not local is a configuration error: anyone could make that
+// host's codes. Returns both values when they may go together.
+function refuseLocalOnlyKey(playersOrigin: string, identityCodeKey: Buffer) {
+  if (identityCodeKey.equals(Buffer.from(LOCAL_ONLY_CODE_KEY, 'base64url')) && !isLocalOrigin(playersOrigin)) {
+    missing([
+      "TOHE_IDENTITY_CODE_KEY: the key of .env.example is public, for a *.localhost players' origin only; " +
+        'give this environment its own',
+    ]);
+  }
+  return { playersOrigin, identityCodeKey };
+}
+
+// The settings of the owner's commands. Throws a ConfigError naming each bad or missing one.
+export function loadOwnerCliConfig(environment: NodeJS.ProcessEnv = process.env): OwnerCliConfig {
+  const env = parse(ownerCliSchema, environment);
+  const playersOrigin = env.TOHE_PLAYERS_ORIGIN;
+  const identityCodeKey = env.TOHE_IDENTITY_CODE_KEY;
+  if (playersOrigin === undefined || identityCodeKey === undefined) {
+    missing([
+      playersOrigin === undefined ? 'TOHE_PLAYERS_ORIGIN: required by the owner commands' : undefined,
+      identityCodeKey === undefined ? 'TOHE_IDENTITY_CODE_KEY: required by the owner commands' : undefined,
+    ]);
+  }
+  return { databaseUrl: env.DATABASE_URL, ...refuseLocalOnlyKey(playersOrigin, identityCodeKey) };
+}
+
+function missing(lines: readonly (string | undefined)[]): never {
+  const problems = lines.filter((line) => line !== undefined);
+  throw new ConfigError(`invalid configuration:\n  ${problems.join('\n  ')}`);
 }

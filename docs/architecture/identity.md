@@ -99,7 +99,10 @@ ASVS V6.1.3 and V6.3.4 ask for every authentication pathway to be listed [V]. Th
 ## 3. Data model
 
 All tables live in the Postgres schema `identity`, accessed with Kysely (ADR-0003). No other module reads them
-(ADR-0002, rule 1). Other modules learn about changes through outbox events (§3.7). `now()` is the database clock.
+(ADR-0002, rule 1). Other modules learn about changes through outbox events (§3.7). `now()` in this spec is the
+API's clock, passed to SQL as a parameter, so tests can move it (K8b). Every stamp and every comparison uses that one
+clock, which is safe with one API replica (ADR-0002); several replicas would shift expiry and the replay window by
+their clock skew `[A]`.
 
 **Secrets at rest** [new]. Only derived values are stored:
 
@@ -584,7 +587,7 @@ stored secrets and the code key; A6 the owner's commands.
 | T-16 **(K8b)** | Integration | `link-codes.int › a device code lives 10 minutes and an owner code 7 days; a new code replaces the live one; redeeming puts the profile on the device and leaves the issuer holding it; single use under concurrency` | §4.3, TH-15, TH-34 |
 | T-17 **(K8b)** | Integration | `link-codes.int › a device holding A that redeems B holds only B, with a new credential; the old credential answers not_found; A is unchanged` | §4.4, §5.1, TH-09 |
 | T-18 **(K8b)** | Integration | `rate-limits.int › of 50 concurrent wrong redemptions at most 30 reach the code check; then every redemption answers 429 before the code is checked; a live code gives its point back; a device stops at 10 without spending global points; X-Forwarded-For changes nothing` | §6, TH-34, TH-36 |
-| T-19 **(K8b)** | Integration | `cookies.int › a valid credential in a cookie without the __Host- prefix is ignored; no code outside platform/http.ts reads a cookie` | §5.2, TH-37 |
+| T-19 **(K8b)** | Integration and unit | `cookies.int › a valid credential in a cookie without the __Host- prefix is ignored`; `cookie-guard › cookies › no code outside platform/http.ts reads a cookie` | §5.2, TH-37 |
 | T-34 **(K8b)** | Integration | `me.int › getMe answers the device's profile; deleteMe needs the username, retires the id, frees the username, deletes the devices, emits identity.profile_deleted and clears the cookie` | §4.2, §4.5, TH-24 |
 | T-35 **(K8b)** | Integration | `owner-cli.int › invite create, list and revoke; recover makes a 7-day link code; signout deletes every device and live link code of the profile; limits reset empties the redemption buckets; a command that makes a code refuses without a terminal; no log line holds a code` | §4.6, TH-36, TH-38, TH-40 |
 | T-65 **(K8)** | Integration | `rate-limits.int › routes that need the limiter answer 503 when its store is unreachable` | §6 |

@@ -117,6 +117,11 @@ export function createHttpApp(logger: Logger, options: HttpAppOptions): HttpApp 
       logger.warn({ err: error, method: c.req.method, path: c.req.path }, 'http: statement timed out');
       return c.json({ error: 'unavailable' }, 503);
     }
+    if (isDeadlock(error)) {
+      // PostgreSQL broke a lock cycle by failing this transaction: a retry may pass. Fail closed the same way.
+      logger.warn({ err: error, method: c.req.method, path: c.req.path }, 'http: deadlock detected');
+      return c.json({ error: 'unavailable' }, 503);
+    }
     const status = (error instanceof HTTPException ? error.status : 500) as ContentfulStatusCode;
     if (status >= 500) {
       logger.error({ err: error, method: c.req.method, path: c.req.path }, 'http: server error');
@@ -130,13 +135,23 @@ export function createHttpApp(logger: Logger, options: HttpAppOptions): HttpApp 
 
 // PostgreSQL's `query_canceled` (SQLSTATE 57014), which a statement_timeout raises, on the error or a cause of it.
 const QUERY_CANCELED = '57014';
+// PostgreSQL's `deadlock_detected` (SQLSTATE 40P01).
+const DEADLOCK_DETECTED = '40P01';
 
-export function isStatementTimeout(error: unknown): boolean {
+function hasSqlState(error: unknown, state: string): boolean {
   for (let current = error, depth = 0; current instanceof Error && depth < 5; depth += 1) {
-    if ((current as { code?: unknown }).code === QUERY_CANCELED) return true;
+    if ((current as { code?: unknown }).code === state) return true;
     current = current.cause;
   }
   return false;
+}
+
+export function isStatementTimeout(error: unknown): boolean {
+  return hasSqlState(error, QUERY_CANCELED);
+}
+
+export function isDeadlock(error: unknown): boolean {
+  return hasSqlState(error, DEADLOCK_DETECTED);
 }
 
 // The CSRF and origin checks of identity §5.3, applied by createHttpApp to every request. GET, HEAD and OPTIONS
@@ -161,8 +176,9 @@ function forbidden(c: Context) {
   return c.json({ error: 'forbidden' }, 403);
 }
 
-// Cookies of identity §5.2: always `__Host-` (so Secure, Path=/, no Domain), HttpOnly, SameSite=Lax. There is no
-// other way to set a cookie in the API and no dev-only relaxation. `name` is given without its prefix.
+// Cookies of identity §5.2: always `__Host-` (so Secure, Path=/, no Domain), HttpOnly, SameSite=Lax. These three
+// functions are the only way the API reads, sets or clears a cookie (test/cookies.int.test.ts fails if any other file
+// imports hono/cookie), and there is no dev-only relaxation. `name` is given without its prefix.
 export function setHostCookie(c: Context, name: string, value: string, maxAgeSeconds: number): void {
   setCookie(c, name, value, {
     prefix: 'host',
@@ -174,6 +190,13 @@ export function setHostCookie(c: Context, name: string, value: string, maxAgeSec
   });
 }
 
+// Tells the browser to drop the cookie: an empty value with Max-Age=0, under the same attributes.
+export function clearHostCookie(c: Context, name: string): void {
+  setHostCookie(c, name, '', 0);
+}
+
+// The value of the `__Host-` cookie `name`. A cookie of the same name without the prefix, which another host under the
+// same domain could have set, is ignored (identity §5.2; ADR-0008 §6, condition 2).
 export function readHostCookie(c: Context, name: string): string | undefined {
   return getCookie(c, name, 'host');
 }

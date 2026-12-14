@@ -5,8 +5,8 @@ import { DEFAULT_SAVE_BYTES, MAX_SAVE_DEPTH } from '@toheplay/contract';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app.ts';
-import { RETENTION_DAYS } from '../src/modules/identity/device-profiles.ts';
 import { SAVE_PUSH_POINTS } from '../src/modules/identity/index.ts';
+import { RETENTION_DAYS } from '../src/modules/identity/profiles.ts';
 import { SAVES_BODY_LIMIT_BYTES } from '../src/modules/saves/index.ts';
 import { createDb, type Database } from '../src/platform/db.ts';
 import { DEFAULT_BODY_LIMIT_BYTES } from '../src/platform/http.ts';
@@ -14,12 +14,13 @@ import {
   type CallOptions,
   call,
   DEVICE_COOKIE_NAME,
-  deleteProfile,
-  freshIp,
+  deleteMe,
+  devicesOf,
   type Harness,
-  newDevice,
-  PROFILES_PATH,
-  profileOwner,
+  newPlayer,
+  type Player,
+  profileExists,
+  REDEEM_PATH,
   startHarness,
 } from './support/identity-harness.ts';
 import { BIG_GAME_SAVE_BYTES, PLAYERS_ORIGIN, testSettings } from './support/settings.ts';
@@ -64,10 +65,9 @@ async function rowsOf(profileId: string): Promise<{ game_id: string; revision: s
   return rows;
 }
 
-// A device with one profile.
-async function player(): Promise<{ profileId: string; cookie: string }> {
-  const profileId = randomUUID();
-  return { profileId, cookie: await newDevice(h.app, profileId) };
+// A device holding a profile made through an invite.
+function player(): Promise<Player> {
+  return newPlayer(h);
 }
 
 // A string save of exactly `bytes` UTF-8 bytes once stringified (the two quotes count).
@@ -109,14 +109,13 @@ async function rawPost(
   const headers = new Headers({
     origin: PLAYERS_ORIGIN,
     'content-type': 'application/json',
-    'x-forwarded-for': freshIp(),
   });
   if (options.cookie !== undefined) headers.set('cookie', `${DEVICE_COOKIE_NAME}=${options.cookie}`);
   const contentLength = typeof body === 'string' ? Buffer.byteLength(body, 'utf8') : options.contentLength;
   if (contentLength !== undefined) headers.set('content-length', String(contentLength));
   if (options.transferEncoding !== undefined) headers.set('transfer-encoding', options.transferEncoding);
   const init = { method: 'POST', headers, body, duplex: 'half' } as RequestInit;
-  const response = await h.app.http.request(path, init, { incoming: { socket: { remoteAddress: '127.0.0.1' } } });
+  const response = await h.app.http.request(path, init);
   const text = await response.text();
   return { status: response.status, body: text === '' ? undefined : JSON.parse(text) };
 }
@@ -411,7 +410,7 @@ describe('the order of the push checks (save sync §3.1)', () => {
     const { cookie } = await player();
     const overDefault = DEFAULT_BODY_LIMIT_BYTES + 1;
     // An identity route, and a path that only starts like the save routes.
-    for (const path of [PROFILES_PATH, '/api/saves', '/api/savesx/a/b']) {
+    for (const path of [REDEEM_PATH, '/api/saves', '/api/savesx/a/b']) {
       const announced = trackedBody(overDefault);
       expect(await rawPost(path, announced.stream, { cookie, contentLength: overDefault }), path).toEqual({
         status: 413,
@@ -420,7 +419,7 @@ describe('the order of the push checks (save sync §3.1)', () => {
       expect(announced.read()).toBe(0);
     }
     const streamed = trackedBody(overDefault);
-    expect(await rawPost(PROFILES_PATH, streamed.stream, { cookie })).toEqual({
+    expect(await rawPost(REDEEM_PATH, streamed.stream, { cookie })).toEqual({
       status: 413,
       body: { error: 'too_large' },
     });
@@ -571,7 +570,7 @@ describe('a statement timeout', () => {
   }
 
   it('answers 503 unavailable on a push and on an identity route, and stores nothing', async () => {
-    const { profileId, cookie } = await player();
+    const { profileId, username, cookie } = await player();
     const db = createDb(h.container.getConnectionUri(), silentLogger, {
       max: 2,
       idleTimeoutMillis: 1_000,
@@ -585,14 +584,14 @@ describe('a statement timeout', () => {
       });
       expect(await rowsOf(profileId)).toEqual([]);
 
-      const deviceId = await profileOwner(h.db, profileId);
+      const [deviceId] = await devicesOf(h.db, profileId);
       await withHeldLock(sql`select id from identity.devices where id = ${deviceId} for update`, async () => {
-        expect(await deleteProfile(app, profileId, cookie)).toMatchObject({
+        expect(await deleteMe(app, username, cookie)).toMatchObject({
           status: 503,
           body: { error: 'unavailable' },
         });
       });
-      expect(await profileOwner(h.db, profileId)).toBe(deviceId);
+      expect(await devicesOf(h.db, profileId)).toEqual([deviceId]);
     } finally {
       await db.destroy();
     }
@@ -614,8 +613,8 @@ describe('deleted profiles', () => {
   }
 
   it("removes a deleted profile's saves, also when the event is delivered twice", async () => {
-    const { profileId, cookie } = await savedPlayer();
-    expect((await deleteProfile(h.app, profileId, cookie)).status).toBe(204);
+    const { profileId, username, cookie } = await savedPlayer();
+    expect((await deleteMe(h.app, username, cookie)).status).toBe(204);
     await h.outbox.dispatchOnce();
     expect(await rowsOf(profileId)).toEqual([]);
     expect(await deletedRecord(profileId)).toBe(1);
@@ -635,12 +634,12 @@ describe('deleted profiles', () => {
   });
 
   it('leaves no row from a push that resolves before a delete and commits after it', async () => {
-    const { profileId, cookie } = await savedPlayer();
+    const { profileId, username, cookie } = await savedPlayer();
     const resolve = h.app.identity.resolveProfile;
     const spy = vi.spyOn(h.app.identity, 'resolveProfile').mockImplementationOnce(async (c, id) => {
       const resolved = await resolve(c, id);
       // Between the resolver and the push's transaction: the profile is deleted and the event delivered.
-      expect((await deleteProfile(h.app, profileId, cookie)).status).toBe(204);
+      expect((await deleteMe(h.app, username, cookie)).status).toBe(204);
       await h.outbox.dispatchOnce();
       return resolved;
     });
@@ -656,7 +655,7 @@ describe('deleted profiles', () => {
   });
 
   it('leaves no row when the delete is delivered while a first push is in its transaction', async () => {
-    const { profileId, cookie } = await player();
+    const { profileId, username, cookie } = await player();
     // Another transaction holds an uncommitted row with the same key, so the push's insert waits inside its
     // transaction, after its deleted-profile check. Without the per-profile lock, the delete would be delivered
     // meanwhile (its DELETE cannot see an uncommitted row), and the push would then commit a row nothing deletes.
@@ -682,7 +681,7 @@ describe('deleted profiles', () => {
       const pushing = push(profileId, cookie, { baseRevision: null, data: 'first' });
       await waitUntil(async () => (await lockWaits()) >= 1, 'the push to wait for the uncommitted row');
 
-      expect((await deleteProfile(h.app, profileId, cookie)).status).toBe(204);
+      expect((await deleteMe(h.app, username, cookie)).status).toBe(204);
       let delivered = false;
       const delivery = h.outbox.dispatchOnce().finally(() => {
         delivered = true;
@@ -729,8 +728,8 @@ describe('use through saves', () => {
     h.advance(RETENTION_DAYS - 60 + 1);
 
     await h.app.identity.runRetention();
-    expect(await profileOwner(h.db, pushed.profileId)).toEqual(expect.any(String));
-    expect(await profileOwner(h.db, listed.profileId)).toEqual(expect.any(String));
-    expect(await profileOwner(h.db, idle.profileId)).toBeUndefined();
+    expect(await profileExists(h.db, pushed.profileId)).toBe(true);
+    expect(await profileExists(h.db, listed.profileId)).toBe(true);
+    expect(await profileExists(h.db, idle.profileId)).toBe(false);
   });
 });

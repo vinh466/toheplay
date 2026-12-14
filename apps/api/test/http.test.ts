@@ -7,6 +7,7 @@ import {
   createHttpApp,
   createRouter,
   DEFAULT_BODY_LIMIT_BYTES,
+  isDeadlock,
   isStatementTimeout,
   readHostCookie,
   setHostCookie,
@@ -195,6 +196,27 @@ describe('isStatementTimeout', () => {
     const http = createHttpApp(silentLogger, { allowedOrigin: ORIGIN });
     http.route('/', router);
     const response = await http.request('/api/slow');
+    expect({ status: response.status, body: await response.json() }).toEqual({
+      status: 503,
+      body: { error: 'unavailable' },
+    });
+  });
+});
+
+describe('isDeadlock', () => {
+  it('finds SQLSTATE 40P01 on the error or its causes, and turns it into 503 unavailable', async () => {
+    const deadlock = Object.assign(new Error('deadlock detected'), { code: '40P01' });
+    expect(isDeadlock(deadlock)).toBe(true);
+    expect(isDeadlock(new Error('wrapped', { cause: deadlock }))).toBe(true);
+    expect(isDeadlock(Object.assign(new Error('timeout'), { code: '57014' }))).toBe(false);
+    expect(isDeadlock(undefined)).toBe(false);
+    const router = createRouter();
+    router.get('/locked', () => {
+      throw deadlock;
+    });
+    const http = createHttpApp(silentLogger, { allowedOrigin: ORIGIN });
+    http.route('/', router);
+    const response = await http.request('/api/locked');
     expect({ status: response.status, body: await response.json() }).toEqual({
       status: 503,
       body: { error: 'unavailable' },
