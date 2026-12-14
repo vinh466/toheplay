@@ -1,29 +1,32 @@
 # Packet K9b: Proof on a cluster, and publishing
 
 - **Milestone:** M0, the walking skeleton. This packet closes M0's "Done when".
-- **Tier:** T2. A `reviewer` at effort high reads it before the build and the master takes every finding. It adds no
-  npm package and changes no contract, schema or route; one that would is a stop.
-- **Worker:** `builder`, effort high (a cluster in CI, TLS, a CSP that must not break the hub or the games).
+- **Tier:** T2. A `reviewer` at effort high read it before the build (2026-12-14: 1 critical, 4 high, 8 medium and
+  7 low, all taken). It adds no npm package and changes no contract, schema or route; one that would is a stop.
+- **Worker:** `builder`, effort high (a cluster in CI, TLS, a CSP that must not break the hub, the site or the games).
 - **Depends on:** K5b (PR #26) and K9a (PR #27) merged. Not before.
 
 ## Goal
 
 M0's last proof ([plan](../plan.md), "Done when"): CI installs the chart on a throwaway k3d cluster, the migration
-Job runs, `/api/health/ready` answers `200`, and K5b's end-to-end test passes against the installed stack. The
-players' host gets its full Content-Security-Policy, proven by that run. A release tag publishes the images and the
-chart in the form the infra repository's bump contract reads. Nothing here touches prod.
+Job runs, `/api/health/ready` answers `200`, and K5b's end-to-end tests pass against the installed stack. The players'
+host gets its full Content-Security-Policy, proven by that run. A release tag publishes the very images the cluster
+ran, and the chart, in a version format the infra repository can pin. Nothing here touches prod.
 
 ## Read first
 
-- `AGENTS.md`, `docs/lessons.md`; ADR-0005 (CI publishes "only on a release tag"), ADR-0008, ADR-0009.
-- Packets [K9a](k9a-images-chart.md) and [K5b](k5b-play-sync.md) (B11: `TOHE_E2E_BASE_URL`,
-  `TOHE_E2E_DATABASE_URL`, `TOHE_E2E_IDENTITY_CODE_KEY`; the refusal of a prod-like URL), and the M0 log entries of
-  both.
-- `deploy/helm/toheplay/` (values, README), `deploy/docker/`, `deploy/smoke.ts`, `.github/workflows/delivery.yml`,
-  `apps/play/e2e/`, `docs/architecture/play.md`, `docs/architecture/contracts/game-contract.md` §6.
-- The infra repository's bump contract, read by the master on 2026-12-14 (`vinetic-spaces/infra`,
-  `contracts/product-bump.md` at `231c654`): Tò He's chart is pinned by `targetRevision` = `<x.y.z>-g<sha7>`, "the
-  chart's images default to the same commit".
+- `AGENTS.md`, `docs/lessons.md`; ADR-0005 (CI "publishes images and the chart only on a release tag"; the chart can
+  be tested "on a throwaway k3d/kind cluster"; the versioning scheme "comes with the first release packet": this
+  one), ADR-0008, ADR-0009.
+- Packets [K9a](k9a-images-chart.md) and [K5b](k5b-play-sync.md) (B11 and its deployed mode: `TOHE_E2E_BASE_URL`,
+  `TOHE_E2E_DATABASE_URL`, `TOHE_E2E_IDENTITY_CODE_KEY`), and the M0 log entries of both.
+- `deploy/helm/toheplay/` (`values.yaml`, `ci/values.yaml`, `templates/`, README), `deploy/docker/` (the
+  `web.Caddyfile`, its `handle_errors` too), `deploy/smoke.ts`, `.github/workflows/delivery.yml`, `apps/play/e2e/`
+  (`harness.ts` and its `CHROMIUM_ARGS`, `support.ts`, `playwright.config.ts`), `apps/site` (`astro.config.ts`,
+  `Page.astro`), `docs/architecture/play.md`, `docs/architecture/contracts/game-contract.md` §6.
+- The infra repository's bump contract (`vinetic-spaces/infra`, `contracts/product-bump.md` at `231c654`, read on
+  2026-12-14): a chart is pinned by `targetRevision` = `<x.y.z>-g<sha7>`, its images default to the same commit.
+  Its `tohe` row belongs to v1 (`vinh466/tohe-play`, chart `tohe`); nothing there reads this repository's chart yet.
 
 ## Decisions
 
@@ -32,41 +35,41 @@ Proposed by the master (2026-12-14) under the owner's words "cư tiếp tục gi
 
 | # | Point | Proposal | Why |
 | --- | --- | --- | --- |
-| E1 | The cluster | A job `cluster` in `delivery.yml`, after the images build: k3d at a pinned version (installed from its release with a checksum, or a pinned action), one server, k3s's own Traefik like prod, the load balancer on a free `127.0.0.1` port. The three images are imported into the cluster (`k3d image import`), never pushed. A throwaway Postgres runs in the cluster from the image tag of `deploy/compose/compose.yaml`, with a role `tohe` limited to 10 connections, as prod has. The Secrets of the chart README are made by the job, with a random identity key | ADR-0005: "a prod-like check runs on a throwaway k3d"; the chart meets the same edge kind as prod |
-| E2 | Hosts and TLS | Players' host `toheplay.localhost`, games `*.games.toheplay.localhost`. The job makes a throwaway CA and a certificate for both names, stores it as a TLS Secret, and installs the chart with `ingress.tls` naming it. Playwright trusts that CA or ignores certificate errors for this run only; the browser resolves both names to the load balancer (Chromium's host resolver rules) | `__Host-` cookies need HTTPS (identity §5.2); prod's TLS is Cloudflare's, so here the Ingress holds it |
-| E3 | The proof | `helm install` with `--wait`; the Job's log shows the migrations; `GET /api/health/ready` through the Ingress answers `200`; then K5b's B11 tests run with `TOHE_E2E_BASE_URL=https://toheplay.localhost:<port>`, the database URL through a port-forward, and the identity key, in Chromium. On failure the job prints the pods, events and logs, then deletes the cluster | M0's "Done when": the chart installed, the Job run, `200`, and the E2E test against it |
-| E4 | The players' host's CSP | In `deploy/docker/web.Caddyfile`, for `/` and `/play/`: `default-src 'self'`, `script-src 'self'`, `style-src 'self'` (or `'unsafe-inline'` only if the builds need it, with the reason), `img-src 'self' data:`, `font-src 'self'`, `connect-src 'self'`, `frame-src https://*.games.{host}` from Caddy's request host, `worker-src 'self'`, `manifest-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`. Proven by E3's run and by `pnpm smoke` (the header is present); a violation the E2E run reports fails the job | K9a left it to this packet (its review, M6): only a run through the `web` image proves it |
-| E5 | Publishing | On a tag `v<x.y.z>` only (ADR-0005), a job `publish` after `cluster` passes: the images to `ghcr.io/vinh466/toheplay-{api,web,games}` tagged `<x.y.z>-g<sha7>` and `sha-<sha7>`; the chart, its `version` and `appVersion` set to `<x.y.z>-g<sha7>` (so its images default to the same commit), pushed to `oci://ghcr.io/vinh466/charts`. `GITHUB_TOKEN` with `packages: write` on that job only. The tag must point at a commit on `main`. No bump PR into the infra repository: that needs the owner's decision and a credential this repository does not hold; the job prints the `targetRevision` to set | The infra contract's format; publishing stays on a tag |
-| E6 | Release docs | `deploy/helm/toheplay/README.md` gains "Releasing": tag, what is published, the `targetRevision`, rollback by reverting the bump (the infra contract), and that migrations do not roll back. `docs/guides/development.md` gains how to run the cluster check locally (`pnpm cluster`, a script in `deploy/`), which never touches another cluster or kube context | ADR-0005 item 3 |
+| E1 | The cluster | A job `cluster` in `delivery.yml`. It builds the three images itself from the Actions cache (images do not cross jobs), tags them as the chart names them (`ghcr.io/vinh466/toheplay-<c>:<x.y.z>-g<sha7>`, `pullPolicy: IfNotPresent`) and imports them with `k3d image import`; never pushed. k3d at a pinned version with a checksum; a random cluster name; `--kubeconfig-update-default=false --kubeconfig-switch-context=false`, then `k3d kubeconfig get > $KUBECONFIG` (a file of the run's own); `--api-port 127.0.0.1:<free>`, `-p 127.0.0.1:<free>:443@loadbalancer`; k3s's own Traefik, like prod; a `trap` deletes the cluster on any exit. Tools (k3d, kubectl, helm) are fetched at pinned versions into a folder of the run's own, never with `sudo`; the job also runs `pnpm install` and installs Playwright's Chromium | ADR-0005's throwaway cluster; the run must never touch another cluster or kube context |
+| E2 | The database | PostgreSQL from the image tag of `deploy/compose/compose.yaml`, in namespace `data`, Service `postgres-rw`, pod label `cnpg.io/cluster: postgres`, so the chart's default `database.url` and NetworkPolicy defaults hold. An admin role for the tests; `tohe` a non-superuser that owns database `tohe`, may create schemas, with `CONNECTION LIMIT 10` (as `deploy/smoke.ts` makes it). The job waits for `pg_isready` before `helm install`. The chart is installed with `networkPolicy.enabled=true`: k3s enforces NetworkPolicy, so the run proves it | Prod's shape (a non-superuser holds the limit; a superuser ignores it) |
+| E3 | Hosts, ports and TLS | Players' host `toheplay.localhost`, games `*.games.toheplay.localhost`, both reached on port **443 as the browser sees it**: the API's origin check, the games' `frame-ancestors` and the CSP's `frame-src` all assume the default port. Chromium gets, in deployed mode only, `--host-resolver-rules="MAP toheplay.localhost:443 127.0.0.1:<port>, MAP *.games.toheplay.localhost:443 127.0.0.1:<port>"` beside the harness's existing `CHROMIUM_ARGS`; the run proves the rule applies to `.localhost` names, or the builder stops and reports. TLS: a throwaway CA and one certificate for both names, as a TLS Secret named by `ingress.players.tls` and `ingress.games.tls`, with the annotation `traefik.ingress.kubernetes.io/router.entrypoints: websecure` as `ci/values.yaml` has. Command-line checks use `curl --connect-to` | A non-443 port would make every `POST` a `403` and every game refuse its frame |
+| E4 | The proof | `helm install --wait`. The Job's log is streamed (`kubectl logs -f job/<release>-migrate`) while it runs, since `hook-succeeded` deletes it; afterwards a query on the module migration tables shows them applied. `GET /api/health/ready` through the Ingress answers `200`. Then B11's tests run in deployed mode, in **Chromium only** (WebKit is the in-process `e2e` job's), with `TOHE_E2E_BASE_URL=https://toheplay.localhost`, the admin database URL through a port-forward, and the identity key. The tests' own database connections use the admin role, so the API's 8 stay inside `tohe`'s 10. The deployed mode refuses any base URL whose host is not `localhost` or `*.localhost` (a guard in `harness.ts`, beside K5b's `TOHE_E2E_ALLOW_PROD`). On failure the job prints pods, events and logs | M0's "Done when" |
+| E5 | The players' host's CSP | In `web.Caddyfile`, on every answer, `handle_errors` included: `default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`, `font-src 'self'`, `connect-src 'self'`, `frame-src https://*.games.{host}` (Caddy's request host, no port), `worker-src 'self'`, `manifest-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`. The site inlines its global style today (`Page.astro`, Astro's `inlineStylesheets: 'auto'`): set `build.inlineStylesheets: 'never'` in `apps/site/astro.config.ts` rather than allow `'unsafe-inline'`. **Enforcement:** `support.ts` adds, to every context the tests create, an init script that records `securitypolicyviolation` events, and each test fails on any; one test loads `/` and `/play/` with none. `pnpm smoke` asserts the new header; the chart README's "What each host sends" says it | K9a's review (M6): only a run through the `web` image proves a CSP |
+| E6 | Version and publishing | The release version is `Chart.yaml`'s `version` (`x.y.z`); a tag `v<x.y.z>` must equal it, and the tagged commit must be on `main` (`fetch-depth: 0`, `git merge-base --is-ancestor`), or `publish` fails. `delivery.yml` gains `push: tags: ['v*']`. On a tag, after `cluster` passes in the same run: push the images `cluster` tested (retagged `<x.y.z>-g<sha7>` and `sha-<sha7>`) to `ghcr.io/vinh466/toheplay-{api,web,games}`, and the chart with `version` and `appVersion` `<x.y.z>-g<sha7>` to `oci://ghcr.io/vinh466/charts` (`toheplay`). `packages: write` on that job only. **Dry run on every pull request:** `helm package` with the computed version and the image tags printed, nothing pushed. Packages start private; making them readable by prod, and pointing prod at this chart, are the owner's and the infra repository's steps | ADR-0005 (same images in CI and prod; publish on a tag); the infra contract's format |
+| E7 | Docs | The chart README gains "Releasing": bump `Chart.yaml`, tag, what is published, the `targetRevision` to pin, that prod's switch from v1 needs an infra change, and that migrations do not roll back. `docs/guides/development.md` gains "Cluster check": `pnpm cluster` (a script in `deploy/`), the tools it needs and where it puts them. The M0 plan row and log record the result and the versioning scheme | ADR-0005 item 3; ADR-0005 defers the scheme to this packet |
 
 ## Scope
 
-**In:** E1 to E6; the `cluster` and `publish` jobs; `deploy/cluster.ts` (or a shell script) that `pnpm cluster` runs
-locally.
+**In:** E1 to E7.
 
 **Out:** any change in the infra repository, a bump PR, DNS, certificates for prod, making packages public, a deploy;
-WebKit against the cluster (CI's in-process `e2e` job proves WebKit); the measurement on a real iPhone, which follows
-the first deploy (the owner, with a phone).
+WebKit against the cluster; the measurement on a real iPhone, which follows the first deploy (the owner, with a
+phone; the M0 plan row says so).
 
 ## Paths you may change
 
-`.github/workflows/delivery.yml`, `deploy/**`, `apps/play/e2e/**` (only what a run against an installed stack needs),
-`package.json` (the `cluster` script only), `docs/guides/development.md` (its K9 sections), `deploy/helm/toheplay/README.md`.
+`.github/workflows/delivery.yml`, `deploy/**`, `apps/play/e2e/**` (what a run against an installed stack needs),
+`apps/site/astro.config.ts` (E5 only), `package.json` (the `cluster` script only), `docs/guides/development.md` (its
+K9 sections), `docs/plans/m0-walking-skeleton/plan.md` and `log.md` (the K9b row and entry).
 
 ## Done when
 
 - `pnpm verify` passes; the lockfile is unchanged (revert `@pnpm/exe` entries a local pnpm writes).
-- `pnpm cluster` passes locally: paste its tail, with the Job's log and the E2E result. It uses its own kubeconfig
-  file and cluster name, and deletes the cluster at the end, on failure too.
-- `pnpm smoke` passes with the CSP header asserted.
-- The master: CI's `delivery` workflow green on the pull request, `cluster` included. `publish` is proven by a dry run
-  on the pull request (`helm package` and the image tags printed, nothing pushed).
+- `pnpm e2e` (in-process, Chromium) still passes with the CSP listener; `pnpm smoke` passes with the new header.
+- `pnpm cluster` passes locally: paste its tail with the Job's log, the migration query and the E2E result. It uses
+  its own kubeconfig file and cluster name and deletes the cluster at the end, on failure too.
+- The master: CI's `delivery` workflow green on the pull request, `cluster` and the publish dry run included.
 
 ## Constraints
 
-- Never touch the owner's k3s, its kube contexts or `~/.kube/config`: set `KUBECONFIG` to a file of the run's own.
-  Never ports 80, 443 or 5432 on the host, never a Compose project, never `tohe-uat-*` or any container you did not
-  start. No `sudo`. Never push an image or a chart from a local run.
+- Never touch the owner's k3s, its kube contexts or `~/.kube/config`. Never ports 80, 443 or 5432 on the host, never
+  a Compose project, never `tohe-uat-*` or any container you did not start. No `sudo`. Never push an image or a
+  chart from a local run.
 - Do not commit, push or open a PR.
 
 ## Report
