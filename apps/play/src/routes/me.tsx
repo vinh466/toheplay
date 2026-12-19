@@ -1,11 +1,11 @@
 // `/play/me`: the profile screen (packet identity-oidc, O6; identity §4.3, §4.5). The username, signing this device
 // out, and deleting the profile. Copy: docs/architecture/look.md §5.
 import { type FormEvent, useEffect, useState } from 'react';
-import { Link } from 'react-router';
 import { deviceStore } from '../store/device.ts';
 import { signOut, switchWarning } from '../sync/entry.ts';
 import { api, entryOptions } from '../sync/runtime.ts';
 import { forgetProfile } from '../sync/transactions.ts';
+import { BackToShelf } from './back-to-shelf.tsx';
 import { useProfile } from './use-profile.ts';
 
 export function Me() {
@@ -96,7 +96,7 @@ export function Me() {
       </section>
 
       <p>
-        <Link to="/">‹ Trò chơi</Link>
+        <BackToShelf />
       </p>
     </main>
   );

@@ -69,7 +69,10 @@ export interface Session {
   onPause(callback: () => void): () => void;
   /** Calls `callback` on every `resume`; returns a function that stops it. */
   onResume(callback: () => void): () => void;
-  /** Calls `callback` with the new settings whenever the hub changes one during play; returns a function that stops it. */
+  /**
+   * Calls `callback` with the new settings whenever the hub changes one during play, paused or not; returns a function
+   * that stops it. Read `theme` and `muted` when subscribing: a change sent before is not replayed.
+   */
   onSettings(callback: (settings: Settings) => void): () => void;
 }
 

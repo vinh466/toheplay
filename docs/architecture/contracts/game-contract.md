@@ -483,7 +483,9 @@ From v1 PRD §10.2, only what protocol 1 covers. Contrast, layout and the shell 
 - stop on `pause`, and go on only on `resume`;
 - respect `muted`, and follow it when `settings` changes it;
 - follow the theme: start in `init.theme` (the SDK's `session.theme`) and follow each `settings`, without a restart
-  (ADR-0013);
+  (ADR-0013). `settings` may come at any time after `ready`, paused or not; a game that subscribes with
+  `onSettings` after another `await` reads `session.theme` and `session.muted` first, since a change sent right after
+  `ready` may have passed;
 - keep working, without errors, when the hub covers it for orientation: it gets `pause` and then `resume`;
 - keep each save within its budget;
 - accept or discard a save written by an earlier version of itself: `init.save` is not tied to a version (§8);

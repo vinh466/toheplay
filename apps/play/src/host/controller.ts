@@ -156,15 +156,8 @@ export class PlayController {
     });
     this.session = session;
     this.restartWhenVisible = undefined;
-    this.show({ kind: 'playing', ready: false, restarted });
     clearTimeout(this.noticeTimer);
-    if (restarted) {
-      this.noticeTimer = setTimeout(() => {
-        if (session === this.session && this.view.kind === 'playing' && this.view.restarted) {
-          this.show({ ...this.view, restarted: false });
-        }
-      }, NOTICE_MS);
-    }
+    this.show({ kind: 'playing', ready: false, restarted });
     session.start();
   }
 
@@ -172,7 +165,16 @@ export class PlayController {
     if (this.disposed || session !== this.session) return;
     switch (event.type) {
       case 'ready':
-        if (this.view.kind === 'playing') this.show({ ...this.view, ready: true });
+        if (this.view.kind !== 'playing') return;
+        this.show({ ...this.view, ready: true });
+        // The notice shows for NOTICE_MS once the game is there to see (look §5).
+        if (this.view.restarted) {
+          this.noticeTimer = setTimeout(() => {
+            if (session === this.session && this.view.kind === 'playing' && this.view.restarted) {
+              this.show({ ...this.view, restarted: false });
+            }
+          }, NOTICE_MS);
+        }
         return;
       case 'handshake-timeout':
         void session.end();

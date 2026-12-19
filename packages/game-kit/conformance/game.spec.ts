@@ -64,13 +64,17 @@ for (const game of gamesFromEnv()) {
 
     const savesSeen = async (hub: HubPage) => (await hub.record()).saves.length;
 
-    /** The usual session: handshake, taps, pause, resume, a quiet moment. Interacts only after `ready`. */
+    /**
+     * The usual session: handshake, taps, pause, settings while paused, resume, settings, a quiet moment. Interacts
+     * only after `ready`.
+     */
     async function playSession(page: Parameters<typeof openHub>[0]) {
       const hub = await open(page);
       const ready = await hub.waitForReady();
       if (ready) {
         if (game.tap) for (let i = 0; i < TAPS; i++) await tap(hub, game.tap);
         await pause(hub);
+        await sendSettings(hub, 'dark', false);
         await resume(hub);
         await sendSettings(hub, 'dark', true);
         if (game.tap) await tap(hub, game.tap);

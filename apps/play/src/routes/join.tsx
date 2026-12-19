@@ -2,7 +2,6 @@
 // account's profile on the device; an account's first sign-in carries an invite (from a link or typed) and a username.
 // A device holding another profile is told what a switch does. Placeholder copy `[A]`.
 import { type FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Link } from 'react-router';
 import {
   type EntryOutcome,
   readTypedCode,
@@ -15,6 +14,7 @@ import {
   UsernameChecker,
 } from '../sync/entry.ts';
 import { api, entryOptions } from '../sync/runtime.ts';
+import { BackToShelf } from './back-to-shelf.tsx';
 import { type EntryCode, entryCode, offerEntryCode } from './entry-code.ts';
 import { useProfile } from './use-profile.ts';
 
@@ -71,7 +71,7 @@ export function Join() {
       {fromLink === undefined ? <SignIn /> : <InviteFlow key={fromLink.code} invite={fromLink} />}
       {profile.profile?.server === 'created' ? (
         <p>
-          <Link to="/">‹ Trò chơi</Link>
+          <BackToShelf />
         </p>
       ) : null}
     </main>

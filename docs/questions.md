@@ -452,3 +452,16 @@ lists those still open.
      that code becomes public.
   3. **Delete it as planned**, and port from the master's memory of the research only.
 - **Proposal:** option 1: nothing becomes public, and the runbook changes in one row.
+
+### Q-030: Show the "open in a browser" card on the entry screen too?
+
+- **Status:** open.
+- **Raised:** 2026-12-19, master (the reviewer's finding), packet [play-look](plans/p3-mvp/packets/play-look.md).
+- [The look](architecture/look.md) §6 puts the in-app card ("Mở bằng trình duyệt") on the shelf only. A new player
+  who opens an invite inside Zalo or Facebook lands on `/play/join` and must sign in with Google before reaching the
+  shelf. Google refuses sign-in in embedded browsers (its `disallowed_useragent` error) `[A]`: not checked on a phone
+  here. So that player may be stuck before the card can help.
+- **Options:**
+  1. **Show the in-app card on `/play/join` too**, above the sign-in button, with the same copy and **Chép link**.
+  2. **Leave it on the shelf only**, and check on a phone first whether Google's refusal really happens in Zalo.
+- **Proposal:** option 1: it costs one component already built, and the invite link is the way most players arrive.

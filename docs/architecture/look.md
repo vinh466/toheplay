@@ -7,6 +7,7 @@ sources:
   - docs/plans/p3-mvp/packets/spec-play-look.md
   - docs/architecture/play.md
   - docs/product/requirements/play.md
+  - docs/decisions/0013-theme-settings-orientation.md
 ---
 
 # The look: voice, themes and the Play screens

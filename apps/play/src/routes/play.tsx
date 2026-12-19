@@ -1,7 +1,7 @@
 // `/play/:gameId`: plays one game (H2, H6–H8; look §5). A top bar with the one way back, the title and the sound
 // switch, the frame filling the rest, and a line or a message over it. Copy: docs/architecture/look.md §5.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { findGame, gameOrigin } from '../config.ts';
 import { PlayController, type PlayView, type Visibility } from '../host/controller.ts';
 import { createGameFrame } from '../host/game-frame.ts';
@@ -10,6 +10,7 @@ import { pageSettings } from '../host/settings.ts';
 import type { HubGame } from '../hub-game.ts';
 import { deviceStore } from '../store/device.ts';
 import { beforeInit } from '../sync/runtime.ts';
+import { BackToShelf } from './back-to-shelf.tsx';
 import { Waiting } from './delayed.tsx';
 import { NotFound } from './not-found.tsx';
 
@@ -87,16 +88,15 @@ function Player({ game }: { game: HubGame }) {
   return (
     <div className="player">
       <header className="bar">
-        <Link className="tohe-button" to="/">
-          ‹ Trò chơi
-        </Link>
+        <BackToShelf />
         <h1 className="bar-title">{game.title.vi}</h1>
         <button type="button" onClick={() => source.setMuted(!sound.muted)}>
           {sound.muted ? 'Bật tiếng' : 'Tắt tiếng'}
         </button>
       </header>
       <div className="stage" ref={stage}>
-        {turned && game.orientation !== 'any' ? (
+        {/* The turn line only over a game that runs or starts: an error view and its Thử lại stay. */}
+        {turned && game.orientation !== 'any' && (view.kind === 'playing' || view.kind === 'starting') ? (
           <Message text={turnLine(game.orientation)} />
         ) : (
           <Overlay view={view} retry={() => controller?.retry()} />

@@ -92,9 +92,14 @@ button:active:not(:disabled),
   background: var(--tohe-brand-strong);
 }
 
+/* Reduced motion: a pressed button neither moves nor loses its shadow (look §4: all of it off). */
 @media (prefers-reduced-motion: reduce) {
   button:active:not(:disabled),
   .tohe-button:active {
     transform: none;
+  }
+
+  .tohe-primary:active:not(:disabled) {
+    box-shadow: var(--tohe-shadow) var(--tohe-shadow) 0 var(--tohe-line-ink);
   }
 }

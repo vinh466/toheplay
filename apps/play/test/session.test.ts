@@ -4,7 +4,7 @@ import { GameSession, PULL_BEFORE_INIT_MS, type SessionEvent } from '../src/host
 import type { GameSettings } from '../src/host/settings.ts';
 import type { HubGame } from '../src/hub-game.ts';
 import { MemoryStore } from '../src/store/memory.ts';
-import { eventually, FakeFrame, game, hello, settle } from './support.ts';
+import { eventually, FakeFrame, game, hello, inexactSent, settle } from './support.ts';
 
 const PROFILE = '0b6a5c1e-1111-4222-8333-444455556666';
 const sessions: GameSession[] = [];
@@ -62,6 +62,7 @@ const save = (requestId: string, data: unknown) => ({ tohe: true, type: 'save', 
 afterEach(async () => {
   vi.useRealTimers();
   for (const session of sessions.splice(0)) await session.end();
+  expect(inexactSent.splice(0)).toEqual([]);
 });
 
 describe('the handshake', () => {

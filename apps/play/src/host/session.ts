@@ -10,8 +10,9 @@
 // - Settings (ADR-0013): the theme and `muted` go in `init`; after `ready`, each change goes in `settings`, and one
 //   that happened between `init` and `ready` is sent right after `ready`.
 import {
+  type ExactHubMessage,
+  type ExactInitMessage,
   HANDSHAKE_TIMEOUT_MS,
-  type InitMessage,
   type JsonValue,
   PROTOCOL_VERSION,
   readGameMessage,
@@ -190,7 +191,7 @@ export class GameSession {
     this.port.start();
     const settings = this.currentSettings();
     this.sentSettings = settings;
-    const init: InitMessage = {
+    const init: ExactInitMessage = {
       tohe: true,
       type: 'init',
       protocol: PROTOCOL_VERSION,
@@ -280,7 +281,7 @@ export class GameSession {
     );
   }
 
-  private post(message: unknown): void {
+  private post(message: ExactHubMessage): void {
     // After `end` the port is closed, and a post on it goes nowhere.
     this.port?.postMessage(message);
   }

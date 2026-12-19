@@ -62,14 +62,19 @@ export const installPrompt = {
       listeners.delete(listener);
     };
   },
-  /** Shows the browser's prompt; it can be used once. */
+  /** Shows the browser's prompt; it can be used once, so the card goes whatever happens. Never rejects. */
   async use(): Promise<void> {
     const event = deferred;
     if (!event) return;
     deferred = undefined;
-    await event.prompt();
-    await event.userChoice.catch(() => undefined);
-    for (const listener of [...listeners]) listener();
+    try {
+      await event.prompt();
+      await event.userChoice;
+    } catch {
+      // The browser refused the prompt: nothing to show the player but the card going.
+    } finally {
+      for (const listener of [...listeners]) listener();
+    }
   },
 };
 

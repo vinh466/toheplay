@@ -108,15 +108,20 @@ export function exactGameMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
 }
 
 /** Exactly the messages the hub may send. */
+/** `init` exactly as a sender sends it: `theme` required (ADR-0013). */
+export const exactInitMessageSchema = z.strictObject(initFields);
+/** `settings` exactly as a sender sends it. */
+export const exactSettingsMessageSchema = z.strictObject(settingsFields);
+
 export const exactHubMessageSchema = z.discriminatedUnion('type', [
-  z.strictObject(initFields),
+  exactInitMessageSchema,
   z.discriminatedUnion('ok', [
     z.strictObject(savedOkFields),
     z.strictObject({ ...savedErrorFields, error: z.enum(SAVE_ERROR_CODES) }),
   ]),
   z.strictObject(pauseFields),
   z.strictObject(resumeFields),
-  z.strictObject(settingsFields),
+  exactSettingsMessageSchema,
 ]);
 
 export type HelloMessage = z.output<typeof helloMessageSchema>;
@@ -133,3 +138,5 @@ export type SettingsMessage = z.output<typeof settingsMessageSchema>;
 export type HubMessage = z.output<typeof hubMessageSchema>;
 /** A message the hub sends. */
 export type ExactHubMessage = z.output<typeof exactHubMessageSchema>;
+export type ExactInitMessage = z.output<typeof exactInitMessageSchema>;
+export type ExactSettingsMessage = z.output<typeof exactSettingsMessageSchema>;

@@ -1,7 +1,7 @@
 // The game-frame seam (packet K5a, H4; ADR-0008; Game Contract §6): the only module that touches the game's iframe.
 // It owns the iframe's attributes and its `src` with `#hub=`, the check on a window message from the frame, the target
 // origin of `init`, and the count of the frame's `load` events. The session talks to it through `GameFrame`.
-import type { InitMessage } from '@toheplay/contract';
+import type { ExactInitMessage } from '@toheplay/contract';
 import type { HubGame } from '../hub-game.ts';
 
 /** What a session needs of the frame. */
@@ -11,7 +11,7 @@ export interface GameFrame {
   /** Calls `listener` with each window message that passes the check of §6.2; returns a function that stops it. */
   onMessage(listener: (data: unknown) => void): () => void;
   /** Posts `init` to the game's origin, transferring `port`: the session's only channel from then on. */
-  postInit(message: InitMessage, port: MessagePort): void;
+  postInit(message: ExactInitMessage, port: MessagePort): void;
   /** Calls `listener` when the frame loads a second document: the game navigated itself (§6.1). */
   onNavigated(listener: () => void): () => void;
   /** Removes the frame; the session ends with it. */

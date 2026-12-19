@@ -101,3 +101,10 @@ Append-only. Newest last.
     the brief, applied as is.
   - The look's e2e contrast check is the suite's own, with `packages/ui`'s `contrastRatio`, not axe: a new
     dependency would be T3 (ADR-0006).
+  - The `reviewer` (Claude, effort high) found no blocking bug. Fixed from its findings: the hub's `init` and
+    `settings` now typed by the exact schemas, and its unit tests check every message it sends against them; tests
+    for the page settings, the wrong-way query, the controller's settings wiring, and an e2e of a portrait game held
+    sideways on a phone; the turn line no longer hides an error view; the restart notice's 4 s start at `ready`; a
+    refused install prompt no longer leaves a dead button; every "‹ Trò chơi" link is a 44 px button; conformance
+    sends `settings` while paused, and the contract says a game may get them then. Raised for the owner:
+    [Q-030](../../questions.md#q-030-show-the-open-in-a-browser-card-on-the-entry-screen-too).
