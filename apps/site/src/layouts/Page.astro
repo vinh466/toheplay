@@ -1,6 +1,11 @@
 ---
 // The one layout: the head tags scripts/check-pages.ts requires, and none it refuses (packet K6b, C3 and C4).
 // No canonical link, no Open Graph, no JSON-LD: the app is closed and never indexed (ADR-0009 §1).
+// The look is the hub's (docs/architecture/look.md §2–§4): the tokens, the font and the base of @toheplay/ui, light or
+// dark as the device is.
+import '@toheplay/ui/tokens.css';
+import '@toheplay/ui/fonts.css';
+import '@toheplay/ui/base.css';
 
 interface Props {
   /** The page's own title; the layout appends the site name. Left out on the entry page. */
@@ -21,22 +26,16 @@ const fullTitle = title === undefined ? SITE_NAME : `${title} · ${SITE_NAME}`;
     <meta name="robots" content="noindex, nofollow" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6efe3" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171310" />
     <style is:global>
       body {
         max-width: 36rem;
         margin: 0 auto;
-        padding: 1.5rem 1rem;
-        font-family: system-ui, sans-serif;
-        line-height: 1.5;
+        padding: calc(1.5rem + env(safe-area-inset-top)) 1rem calc(1.5rem + env(safe-area-inset-bottom));
       }
-      .button {
-        display: inline-block;
-        padding: 0.75rem 1.5rem;
-        border-radius: 0.5rem;
-        background: #b3261e;
-        color: #fff;
-        font-weight: 600;
-        text-decoration: none;
+      h1 {
+        color: var(--tohe-brand);
       }
     </style>
   </head>

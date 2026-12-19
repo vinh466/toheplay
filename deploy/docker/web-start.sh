@@ -2,8 +2,8 @@
 # The `web` image's start (packet K9c, C5; ADR-0010, decision 5). TOHE_GAME_ORIGINS names the origins the players'
 # host may frame, space-separated, such as `https://game-hello.toheplay.io.vn`; the chart sets it from `knownGames`.
 # This script refuses to start without it, or with anything but https origins (a wildcard, a path, a quote or a `;`
-# would change the policy), then runs Caddy, which reads it once into the Content-Security-Policy's frame-src
-# (web.Caddyfile).
+# would change the policy), then runs Caddy, which reads it once into the Content-Security-Policy's frame-src, and its
+# img-src for the games' covers (ADR-0013) (web.Caddyfile).
 set -eu
 # The value is split on blanks, never expanded as a pattern.
 set -f

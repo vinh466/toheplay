@@ -16,6 +16,17 @@ export const SEMVER_PATTERN =
  */
 export const ENTRY_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\.html$/;
 
+/**
+ * A relative path to an image inside the game's folder, the card's cover (ADR-0013): the same segments as `entry`,
+ * ending in `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif` or `.svg`.
+ */
+export const COVER_PATTERN =
+  /^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\.(?:png|jpe?g|webp|avif|svg)$/;
+
+/** How a game wants the screen held (ADR-0013). `any` lets the device decide. */
+export const ORIENTATIONS = ['any', 'portrait', 'landscape'] as const;
+export type Orientation = (typeof ORIENTATIONS)[number];
+
 /** The capabilities protocol 1 knows. A game declares the ones it uses; the hub refuses the others. */
 export const CAPABILITIES = ['save'] as const;
 export type Capability = (typeof CAPABILITIES)[number];
@@ -30,10 +41,13 @@ export const MAX_ID_LENGTH = 58;
 /** Length limits `[A]`: chosen, not measured. */
 export const MAX_VERSION_LENGTH = 64;
 export const MAX_TITLE_LENGTH = 80;
+/** A hook is one line on a card (v1's voice guide: at most 60 characters). */
+export const MAX_HOOK_LENGTH = 60;
 
 export const gameIdSchema = z.string().check(z.maxLength(MAX_ID_LENGTH), z.regex(GAME_ID_PATTERN));
 export const gameVersionSchema = z.string().check(z.maxLength(MAX_VERSION_LENGTH), z.regex(SEMVER_PATTERN));
 const titleSchema = z.string().check(z.minLength(1), z.maxLength(MAX_TITLE_LENGTH));
+const hookSchema = z.string().check(z.minLength(1), z.maxLength(MAX_HOOK_LENGTH));
 
 const capabilitiesSchema = z
   .array(z.enum(CAPABILITIES))
@@ -49,6 +63,9 @@ export const manifestSchema = z.strictObject({
     en: titleSchema,
   }),
   capabilities: capabilitiesSchema,
+  orientation: z._default(z.enum(ORIENTATIONS), 'any'),
+  cover: z.optional(z.string().check(z.regex(COVER_PATTERN))),
+  hook: z.optional(z.strictObject({ vi: hookSchema, en: hookSchema })),
   budgets: z._default(
     z.strictObject({
       saveBytes: z._default(z.int().check(z.gte(1), z.lte(MAX_SAVE_BYTES)), DEFAULT_SAVE_BYTES),

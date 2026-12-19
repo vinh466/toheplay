@@ -145,13 +145,13 @@ known game's origin, `https://game-<id>.<playersHost>`, space-separated, from `k
 ([ADR-0010](../../../docs/decisions/0010-first-level-game-hosts.md), decision 5). Nothing of the request goes into it.
 
 ```text
-default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self';
-frame-src <game origins>; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
+default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: <game origins>; font-src 'self';
+connect-src 'self'; frame-src <game origins>; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none';
 form-action 'self'; frame-ancestors 'none'
 ```
 
 (one line in the header). The entry page and the Play hub load only their own files; the hub frames each known game
-from its own host, and no other. `web` refuses to start without `TOHE_GAME_ORIGINS`, or with anything in it but
+from its own host, and no other, and shows each game's cover from there (ADR-0013). `web` refuses to start without `TOHE_GAME_ORIGINS`, or with anything in it but
 https origins. `/play/assets/*` is cached a year, `immutable`; everything else `Cache-Control: no-cache`; errors
 `no-store`. The API adds `X-Robots-Tag: noindex` and
 `Cache-Control: no-store` to its answers. Each game's host sends the game's own Content Security Policy and cache

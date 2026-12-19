@@ -13,7 +13,7 @@ function playersPolicy(gameOrigins: readonly string[]): string {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
-    "img-src 'self' data:",
+    `img-src 'self' data: ${gameOrigins.join(' ')}`,
     "font-src 'self'",
     "connect-src 'self'",
     `frame-src ${gameOrigins.join(' ')}`,
@@ -38,7 +38,7 @@ test("the entry page and the hub load under the players' host's policy with no v
   expect(await entry?.headerValue('content-security-policy')).toBe(policy);
   await expect(page.getByRole('link', { name: 'Vào chơi' })).toBeVisible();
   // The site's stylesheet is a file of its own, which style-src 'self' lets in: its button is styled.
-  await expect(page.getByRole('link', { name: 'Vào chơi' })).toHaveCSS('background-color', 'rgb(179, 38, 30)');
+  await expect(page.getByRole('link', { name: 'Vào chơi' })).toHaveCSS('background-color', 'rgb(200, 64, 42)');
 
   const hub = await page.goto(`${origin}/play/`);
   expect(hub?.status()).toBe(200);

@@ -45,6 +45,32 @@
       },
       "uniqueItems": true
     },
+    "orientation": {
+      "default": "any",
+      "type": "string",
+      "enum": ["any", "portrait", "landscape"]
+    },
+    "cover": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\\.(?:png|jpe?g|webp|avif|svg)$"
+    },
+    "hook": {
+      "type": "object",
+      "properties": {
+        "vi": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        }
+      },
+      "required": ["vi", "en"],
+      "additionalProperties": false
+    },
     "budgets": {
       "default": {
         "saveBytes": 65536

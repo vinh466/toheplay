@@ -1,5 +1,5 @@
 // A game the hub knows, as the build reads it from the game's manifest (packet K5a, H3). No `catalog` module yet.
-import type { Capability } from '@toheplay/contract';
+import type { Capability, Orientation } from '@toheplay/contract';
 
 export interface HubGame {
   readonly id: string;
@@ -10,6 +10,12 @@ export interface HubGame {
   readonly capabilities: readonly Capability[];
   /** The game's save budget, in bytes (contract §8). */
   readonly saveBytes: number;
+  /** How the game wants the screen held (ADR-0013). */
+  readonly orientation: Orientation;
+  /** The cover image, a path relative to the game's folder, when the game has one (ADR-0013). */
+  readonly cover?: string;
+  /** One line under the title on the shelf, when the game has one (ADR-0013). */
+  readonly hook?: { readonly vi: string; readonly en: string };
 }
 
 /** A map from game id to the origin that serves it, when the build sets one (`VITE_TOHE_GAME_ORIGINS`). */

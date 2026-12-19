@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { wrongWayQuery } from '../src/host/orientation.ts';
+import { MUTED_KEY, pageSettings } from '../src/host/settings.ts';
+
+/** A window with what pageSettings uses: a media query, localStorage and events. */
+function stubWindow(options: { dark?: boolean; storage?: Map<string, string> | 'refused' } = {}) {
+  const mediaListeners = new Set<() => void>();
+  const windowListeners = new Set<(event: { key: string | null }) => void>();
+  const media = {
+    matches: options.dark ?? false,
+    addEventListener: (_: string, l: () => void) => mediaListeners.add(l),
+  };
+  const store = options.storage ?? new Map<string, string>();
+  const refuse = () => {
+    throw new DOMException('refused', 'SecurityError');
+  };
+  const localStorage =
+    store === 'refused'
+      ? { getItem: refuse, setItem: refuse, removeItem: refuse }
+      : {
+          getItem: (key: string) => store.get(key) ?? null,
+          setItem: (key: string, value: string) => store.set(key, value),
+          removeItem: (key: string) => store.delete(key),
+        };
+  const win = {
+    matchMedia: () => media,
+    localStorage,
+    addEventListener: (_: string, l: (event: { key: string | null }) => void) => windowListeners.add(l),
+  } as unknown as Window;
+  return {
+    win,
+    store,
+    setDark(dark: boolean) {
+      media.matches = dark;
+      for (const l of [...mediaListeners]) l();
+    },
+    storageEvent(key: string) {
+      for (const l of [...windowListeners]) l({ key });
+    },
+  };
+}
+
+describe('the page settings (ADR-0013)', () => {
+  it('starts from the device theme and the stored sound setting', () => {
+    const stored = stubWindow({ dark: true, storage: new Map([[MUTED_KEY, '1']]) });
+    expect(pageSettings(stored.win).current()).toEqual({ theme: 'dark', muted: true });
+    expect(pageSettings(stubWindow().win).current()).toEqual({ theme: 'light', muted: false });
+  });
+
+  it('follows the device theme, and tells listeners once per change', () => {
+    const s = stubWindow();
+    const settings = pageSettings(s.win);
+    let calls = 0;
+    const stop = settings.onChange(() => calls++);
+    s.setDark(true);
+    s.setDark(true);
+    expect(settings.current().theme).toBe('dark');
+    stop();
+    s.setDark(false);
+    expect(calls).toBe(1);
+  });
+
+  it('keeps the sound setting on the device, and hears another tab change it', () => {
+    const s = stubWindow();
+    const settings = pageSettings(s.win);
+    settings.setMuted(true);
+    expect(s.store instanceof Map && s.store.get(MUTED_KEY)).toBe('1');
+    settings.setMuted(false);
+    expect(s.store instanceof Map && s.store.has(MUTED_KEY)).toBe(false);
+    if (s.store instanceof Map) s.store.set(MUTED_KEY, '1');
+    s.storageEvent('other');
+    expect(settings.current().muted).toBe(false);
+    s.storageEvent(MUTED_KEY);
+    expect(settings.current().muted).toBe(true);
+  });
+
+  it('holds the sound setting for the page when storage is refused', () => {
+    const settings = pageSettings(stubWindow({ storage: 'refused' }).win);
+    expect(settings.current().muted).toBe(false);
+    settings.setMuted(true);
+    expect(settings.current().muted).toBe(true);
+  });
+});
+
+describe('the wrong way (ADR-0013)', () => {
+  it('asks a phone, never a tablet or a computer, to turn', () => {
+    expect(wrongWayQuery('any')).toBeUndefined();
+    expect(wrongWayQuery('portrait')).toBe('(orientation: landscape) and (pointer: coarse) and (max-height: 500px)');
+    expect(wrongWayQuery('landscape')).toBe('(orientation: portrait) and (pointer: coarse) and (max-width: 500px)');
+  });
+});

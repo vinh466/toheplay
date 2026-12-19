@@ -42,11 +42,15 @@ describe('the built hello', () => {
   it("holds the SDK's service worker, which lists every other file of the build", () => {
     const config = readGameWorkerConfig(readFileSync(join(outDir, 'sw.js'), 'utf8'));
     expect(config?.files).toEqual(files.filter((file) => file !== 'sw.js').sort());
-    expect(config?.cache).toMatch(/^tohe-game:0\.1\.0:[0-9a-f]{16}$/);
+    expect(config?.cache).toMatch(/^tohe-game:0\.2\.0:[0-9a-f]{16}$/);
   });
 
   it('holds no absolute http: or https: URL in any file', () => {
-    const offenders = files.filter((file) => /https?:\/\//i.test(readFileSync(join(outDir, file), 'latin1')));
+    // An SVG's namespace (`xmlns="http://www.w3.org/2000/svg"`) is a name, never fetched.
+    const namespace = /\sxmlns(?::[a-z]+)?="http:\/\/www\.w3\.org\/[^"]*"/gi;
+    const offenders = files.filter((file) =>
+      /https?:\/\//i.test(readFileSync(join(outDir, file), 'latin1').replace(namespace, '')),
+    );
     expect(offenders).toEqual([]);
   });
 

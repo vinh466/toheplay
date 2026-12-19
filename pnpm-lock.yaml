@@ -372,6 +372,9 @@ importers:
       '@toheplay/contract':
         specifier: workspace:*
         version: link:../../packages/contract
+      '@toheplay/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       dexie:
         specifier: 'catalog:'
         version: 4.4.7
@@ -424,6 +427,9 @@ importers:
       '@toheplay/contract':
         specifier: workspace:*
         version: link:../../packages/contract
+      '@toheplay/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       astro:
         specifier: 'catalog:'
         version: 7.4.14(@types/node@26.6.11)(yaml@2.9.1)
@@ -533,6 +539,18 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
 
   packages/rules:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
+
+  packages/ui:
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

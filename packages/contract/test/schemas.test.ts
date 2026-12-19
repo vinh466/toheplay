@@ -57,7 +57,7 @@ describe('the examples in the contract doc', () => {
     for (const example of examples) expect(exactHubMessageSchema.safeParse(example).error).toBeUndefined();
     for (const example of examples) expect(hubMessageSchema.safeParse(example).error).toBeUndefined();
     const types = new Set(examples.map((e) => (e as { type: string }).type));
-    expect([...types].sort()).toEqual(['init', 'pause', 'resume', 'saved']);
+    expect([...types].sort()).toEqual(['init', 'pause', 'resume', 'saved', 'settings']);
   });
 });
 
@@ -89,6 +89,14 @@ describe('manifestSchema', () => {
     ['a missing title', { ...manifest, title: undefined }],
     ['a zero save budget', { ...manifest, budgets: { saveBytes: 0 } }],
     ['a save budget over 1 MiB', { ...manifest, budgets: { saveBytes: MAX_SAVE_BYTES + 1 } }],
+    ['an unknown orientation', { ...manifest, orientation: 'upside-down' }],
+    ['a cover leaving the folder', { ...manifest, cover: '../cover.png' }],
+    ['an absolute cover', { ...manifest, cover: '/cover.png' }],
+    ['a cover with a scheme', { ...manifest, cover: 'https://example.com/cover.png' }],
+    ['a cover that is not an image', { ...manifest, cover: 'cover.html' }],
+    ['a hook without English', { ...manifest, hook: { vi: 'Một dòng.' } }],
+    ['an empty hook', { ...manifest, hook: { vi: '', en: 'One line.' } }],
+    ['a hook over 60 characters', { ...manifest, hook: { vi: 'Một dòng.', en: 'a'.repeat(61) } }],
   ])('refuses %s', (_, value) => {
     expect(manifestSchema.safeParse(value).success).toBe(false);
   });
@@ -105,6 +113,17 @@ describe('manifestSchema', () => {
     expect(MAX_SAVE_BYTES).toBe(1_048_576);
   });
 
+  it('defaults the orientation to any, and takes a cover and a hook (ADR-0013)', () => {
+    expect(manifestSchema.parse(manifest).orientation).toBe('any');
+    const full = {
+      ...manifest,
+      orientation: 'landscape',
+      cover: 'img/cover.webp',
+      hook: { vi: 'á'.repeat(60), en: 'a'.repeat(60) },
+    };
+    expect(manifestSchema.parse(full)).toMatchObject({ orientation: 'landscape', cover: 'img/cover.webp' });
+  });
+
   it('accepts a nested entry and a game without capabilities', () => {
     expect(manifestSchema.safeParse({ ...manifest, entry: 'play/index.html', capabilities: [] }).success).toBe(true);
   });
@@ -112,7 +131,17 @@ describe('manifestSchema', () => {
 
 describe('message schemas', () => {
   const hello = { tohe: true, type: 'hello', protocol: 1, id: 'hello', version: '1.0.0' };
-  const init = { tohe: true, type: 'init', protocol: 1, seed: 42, save: null, locale: 'vi', muted: false };
+  const init = {
+    tohe: true,
+    type: 'init',
+    protocol: 1,
+    seed: 42,
+    save: null,
+    locale: 'vi',
+    muted: false,
+    theme: 'light',
+  };
+  const settings = { tohe: true, type: 'settings', theme: 'dark', muted: true };
 
   it.each([
     ['an unknown type', { tohe: true, type: 'scores' }],
@@ -136,6 +165,9 @@ describe('message schemas', () => {
     ['a seed that is not a 32-bit unsigned integer', { ...init, seed: 2 ** 32 }],
     ['a negative seed', { ...init, seed: -1 }],
     ['an unknown locale', { ...init, locale: 'fr' }],
+    ['an unknown theme in init', { ...init, theme: 'dim' }],
+    ['settings without muted', { tohe: true, type: 'settings', theme: 'dark' }],
+    ['settings with an unknown theme', { ...settings, theme: 'dim' }],
     ['a failed save without an error code', { tohe: true, type: 'saved', requestId: '1', ok: false }],
     ['a game message', hello],
   ])('hub → game refuses %s', (_, value) => {
@@ -146,7 +178,8 @@ describe('message schemas', () => {
   it('readers strip unknown fields, so a newer sender can add optional ones', () => {
     expect(gameMessageSchema.parse({ tohe: true, type: 'ready', extra: 1 })).toEqual({ tohe: true, type: 'ready' });
     expect(gameMessageSchema.parse({ ...hello, engine: 'x' })).toEqual(hello);
-    expect(hubMessageSchema.parse({ ...init, theme: 'dark' })).toEqual(init);
+    expect(hubMessageSchema.parse({ ...init, contrast: 'more' })).toEqual(init);
+    expect(hubMessageSchema.parse({ ...settings, contrast: 'more' })).toEqual(settings);
     expect(hubMessageSchema.parse({ tohe: true, type: 'pause', reason: 'menu' })).toEqual({
       tohe: true,
       type: 'pause',
@@ -156,7 +189,8 @@ describe('message schemas', () => {
   it('exact schemas refuse unknown fields, which a sender must not send', () => {
     expect(exactGameMessageSchema().safeParse({ tohe: true, type: 'ready', extra: 1 }).success).toBe(false);
     expect(exactGameMessageSchema().safeParse({ ...hello, engine: 'x' }).success).toBe(false);
-    expect(exactHubMessageSchema.safeParse({ ...init, theme: 'dark' }).success).toBe(false);
+    expect(exactHubMessageSchema.safeParse({ ...init, contrast: 'more' }).success).toBe(false);
+    expect(exactHubMessageSchema.safeParse({ ...settings, contrast: 'more' }).success).toBe(false);
     expect(exactHubMessageSchema.safeParse({ tohe: true, type: 'pause', reason: 'menu' }).success).toBe(false);
   });
 
@@ -167,6 +201,12 @@ describe('message schemas', () => {
     expect(exactHubMessageSchema.safeParse({ ...saved, error: 'storage-failed' }).success).toBe(true);
     const okWithError = { tohe: true, type: 'saved', requestId: '1', ok: true, error: 'invalid' };
     expect(exactHubMessageSchema.safeParse(okWithError).success).toBe(false);
+  });
+
+  it('readers take an init without a theme, from a hub before ADR-0013; exact schemas do not', () => {
+    const { theme: _, ...old } = init;
+    expect(hubMessageSchema.parse(old)).toEqual(old);
+    expect(exactHubMessageSchema.safeParse(old).success).toBe(false);
   });
 
   it('accepts the largest seed', () => {

@@ -20,6 +20,12 @@ function gameManifest(): Plugin {
       if (!result.success) this.error(`game.json does not parse: ${result.error.message}`);
       else if (!(result.data.entry in bundle)) this.error(`game.json names entry "${result.data.entry}", not built`);
       this.emitFile({ type: 'asset', fileName: 'game.json', source });
+      // The cover (ADR-0013) is a file of the game's folder, next to the entry, so the hub can show it on the shelf.
+      const cover = result.success ? result.data.cover : undefined;
+      if (cover !== undefined) {
+        const file = fileURLToPath(new URL(`./client/${cover}`, import.meta.url));
+        this.emitFile({ type: 'asset', fileName: cover, source: readFileSync(file) });
+      }
     },
   };
 }

@@ -1,14 +1,18 @@
 import { HANDSHAKE_TIMEOUT_MS } from '@toheplay/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GameSession, PULL_BEFORE_INIT_MS, type SessionEvent } from '../src/host/session.ts';
+import type { GameSettings } from '../src/host/settings.ts';
 import type { HubGame } from '../src/hub-game.ts';
 import { MemoryStore } from '../src/store/memory.ts';
-import { eventually, FakeFrame, game, hello, settle } from './support.ts';
+import { eventually, FakeFrame, game, hello, inexactSent, settle } from './support.ts';
 
 const PROFILE = '0b6a5c1e-1111-4222-8333-444455556666';
 const sessions: GameSession[] = [];
 
-function setup(options: { beforeInit?: () => Promise<void>; hidden?: boolean; game?: HubGame } = {}) {
+function setup(
+  options: { beforeInit?: () => Promise<void>; hidden?: boolean; game?: HubGame; settings?: GameSettings } = {},
+) {
+  let settings: GameSettings = options.settings ?? { theme: 'light', muted: false };
   const store = new MemoryStore();
   store.setProfile({ id: PROFILE, username: null, server: 'local' });
   const frame = new FakeFrame();
@@ -21,6 +25,7 @@ function setup(options: { beforeInit?: () => Promise<void>; hidden?: boolean; ga
     frame,
     beforeInit: options.beforeInit ?? (async () => {}),
     hidden: () => hidden,
+    settings: () => settings,
     onEvent: (event) => events.push(event.type),
     seed: () => 7,
   });
@@ -33,6 +38,10 @@ function setup(options: { beforeInit?: () => Promise<void>; hidden?: boolean; ga
     setHidden(value: boolean) {
       hidden = value;
       session.setHidden(value);
+    },
+    setSettings(value: GameSettings) {
+      settings = value;
+      session.setSettings(value);
     },
   };
 }
@@ -53,6 +62,7 @@ const save = (requestId: string, data: unknown) => ({ tohe: true, type: 'save', 
 afterEach(async () => {
   vi.useRealTimers();
   for (const session of sessions.splice(0)) await session.end();
+  expect(inexactSent.splice(0)).toEqual([]);
 });
 
 describe('the handshake', () => {
@@ -79,6 +89,7 @@ describe('the handshake', () => {
       save: { taps: 4 },
       locale: 'vi',
       muted: false,
+      theme: 'light',
     });
     expect(s.session.expectedVersion).toBe(3);
   });
@@ -372,6 +383,35 @@ describe('pause and resume (H13)', () => {
     s.frame.send({ tohe: true, type: 'ready' });
     await eventually(() => s.frame.received.length === 1);
     expect(s.frame.types()).toEqual(['pause']);
+  });
+});
+
+describe('settings (ADR-0013)', () => {
+  it('puts the theme and muted in init, then sends settings only when one changes after ready', async () => {
+    const s = await ready({ settings: { theme: 'dark', muted: true } });
+    expect(s.frame.init).toMatchObject({ theme: 'dark', muted: true });
+    s.setSettings({ theme: 'dark', muted: true });
+    s.setSettings({ theme: 'light', muted: true });
+    s.setSettings({ theme: 'light', muted: false });
+    await eventually(() => s.frame.received.length === 2);
+    await settle();
+    expect(s.frame.received).toEqual([
+      { tohe: true, type: 'settings', theme: 'light', muted: true },
+      { tohe: true, type: 'settings', theme: 'light', muted: false },
+    ]);
+  });
+
+  it('holds a change made between init and ready, and sends it right after ready', async () => {
+    const s = setup();
+    s.session.start();
+    s.frame.fromWindow(hello);
+    await eventually(() => s.frame.port !== undefined);
+    s.setSettings({ theme: 'dark', muted: false });
+    await settle();
+    expect(s.frame.received).toEqual([]);
+    s.frame.send({ tohe: true, type: 'ready' });
+    await eventually(() => s.frame.received.length === 1);
+    expect(s.frame.received[0]).toEqual({ tohe: true, type: 'settings', theme: 'dark', muted: false });
   });
 });
 

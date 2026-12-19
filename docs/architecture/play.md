@@ -57,12 +57,12 @@ what is.
 
 | Path | Shows |
 | --- | --- |
-| `/play/` | Every game the hub knows, one link each, and a link to `/play/me` |
-| `/play/<id>` | The game: a slim top bar (a link to `/` and the game's title) and the frame filling the rest |
+| `/play/` | The shelf: the wordmark, a link to `/play/me` with the username, the install card, and a card per game with **Chơi** |
+| `/play/<id>` | The game: a top bar ("‹ Trò chơi" back to `/play/`, the game's title, the sound switch) and the frame filling the rest |
 | `/play/join` | The entry flow: sign in with Google, and an invite with a username the first time (see [Sync, Entering](#entering)) |
 | `/play/auth` | The provider's way back: finishes the sign-in, then the game list (see [Sync, Entering](#entering)) |
-| `/play/me` | The profile: username and avatar, signing this device out, and deleting the profile |
-| anything else, or an unknown id | A short not-found view with a link to `/` |
+| `/play/me` | The profile: the username, signing this device out, and deleting the profile |
+| anything else, or an unknown id | "Không có trang này." with "‹ Trò chơi" back to `/play/` |
 
 **The gate** ([save sync §7](contracts/save-sync.md#7-client-rules-the-play-app-k5), rule 3): until the device
 holds its profile on the server (`meta.profile.server` is `created`), every path shows `/play/join`, and no game
@@ -70,9 +70,9 @@ starts; `/play/auth` alone is let through, so the provider's redirect can finish
 build's folders `assets` and `icons`, are not available as game ids: the build
 fails on a game that takes one (`RESERVED_GAME_IDS`, `scripts/hub-games.ts`).
 
-Copy is Vietnamese only, `lang="vi"`. The look, the shelf's cards, the top bar and the final copy are specified in
-[The look](look.md) (packet `play-look` builds them). Where it changes what this page describes (the top bar's link
-to `/`, the not-found link, the restart notice's words and its staying), this page is updated with that build.
+Copy is Vietnamese only, `lang="vi"`. The look, the shelf's cards, the top bar, the install card and the final copy
+are specified in [The look](look.md); the colours, the font and the shared styles come from `packages/ui`. The router's
+basename is `/play/`, so a link to the shelf is `/play/`, inside the hub worker's scope.
 
 ## The frame
 
@@ -97,9 +97,20 @@ A session runs from `init` until its frame is removed (`src/host/session.ts`):
 2. It takes the first window `hello` that passes the frame's check and names the game's id and version. It waits
    for `beforeInit`, or 2.5 s (`PULL_BEFORE_INIT_MS`), whichever is first.
 3. It reads the record, remembers its `version` (0 when there is none), and sends `init`: a seed from
-   `crypto.getRandomValues`, the record's data or `null`, `locale: "vi"`, `muted: false`. From then on every
-   message, both ways, goes over the port; later window messages from the frame are ignored.
-4. On `ready` the clock stops. A page hidden at that moment gets `pause` right after it.
+   `crypto.getRandomValues`, the record's data or `null`, `locale: "vi"`, and the settings now, `muted` and `theme`.
+   From then on every message, both ways, goes over the port; later window messages from the frame are ignored.
+4. On `ready` the clock stops. A setting that changed since `init` is sent right after it, then a page hidden at that
+   moment gets `pause`.
+
+**Settings** ([ADR-0013](../decisions/0013-theme-settings-orientation.md); `src/host/settings.ts`). The theme follows
+the device (`prefers-color-scheme`), as the hub's own colours do; the sound switch in the top bar ("Tắt tiếng" /
+"Bật tiếng") sets `muted`, kept per device in `localStorage` (`toheplay.muted`) and shared with other tabs. After
+`ready`, each change goes to the game as `settings`, never a repeat.
+
+**Orientation** (ADR-0013; `src/host/orientation.ts`). The hub never locks the screen. A game that declares
+`portrait` or `landscape`, on a phone held the other way (a coarse pointer and a short side under 500 px `[A]`), is
+covered with "Xoay dọc máy để chơi." or "Xoay ngang máy để chơi." and paused, as a hidden page is; turned back, it
+resumes.
 
 Without `ready` within 10 s the hub closes the port and shows an error with "Thử lại". Offline, it says the game
 needs the network to open the first time.
@@ -133,7 +144,7 @@ device's profile changes its id or is removed.
 
 The restart (`src/host/controller.ts`) is one function, idempotent per session: it ends the session, waits for the
 saves it accepted, and starts the game in a new frame with a new `init` carrying the record's current save, with one
-quiet line, "Đã cập nhật bản lưu.". A hidden page never restarts; it restarts when it is visible again. Each session
+notice, "Đã lấy bản lưu mới nhất.", for 4 s (`NOTICE_MS`). A hidden page never restarts; it restarts when it is visible again. Each session
 ended this way counts once; a fourth restart within a minute shows the error view.
 
 A second `load` of the frame (the game navigated itself) ends the session and shows "Trò chơi đã dừng." with
@@ -200,7 +211,9 @@ cached for a year, `immutable`. `/play/manifest.webmanifest` is served as `appli
 
 **Install** (O9): the build writes `manifest.webmanifest` (name "Tò He", `start_url` and `scope` `/play/`, `display`
 `standalone`) and placeholder icons `[A]`, 192 and 512 px in the manifest and a 180 px `apple-touch-icon`, drawn by
-`scripts/png.ts` with no dependency. `index.html` links them, with a `theme-color`. The start URL is `/play/`, not
+`scripts/png.ts` with no dependency. `index.html` links them, with two `theme-color` tags, the light and the dark page
+(look §3); the manifest takes the light page as its colours. The fonts are built files, so the worker stores them
+too. The start URL is `/play/`, not
 `/play`: a start URL outside the scope makes browsers drop the scope.
 
 **Not yet:**

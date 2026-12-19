@@ -152,9 +152,9 @@ test('a hello that names another version never gets init, and the hub shows the 
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
   await page.clock.fastForward(HANDSHAKE_TIMEOUT_MS - 6_000);
   expect(await fixture(frame, (state) => state.inits.length)).toBe(0);
-  await expect(page.getByText('Không mở được trò này.')).toBeHidden();
+  await expect(page.getByText('Chưa mở được trò này.')).toBeHidden();
   await page.clock.fastForward(7_000);
-  await expect(page.getByText('Không mở được trò này.')).toBeVisible();
+  await expect(page.getByText('Chưa mở được trò này.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Thử lại' })).toBeVisible();
 });
 
@@ -208,7 +208,7 @@ test('a stale session (rules 2 and 10): its save is set aside, and the game rest
   await expect.poll(() => first.isDetached()).toBe(true);
   const second = await gameFrame(page, 'saver');
   await expect.poll(() => fixture(second, (state) => state.inits.map((i) => i.save))).toEqual([{ n: 100 }]);
-  await expect(page.getByText('Đã cập nhật bản lưu.')).toBeVisible();
+  await expect(page.getByText('Đã lấy bản lưu mới nhất.')).toBeVisible();
   await second.evaluate(() => Object.assign(window, { marker: 1 }));
   await page.waitForTimeout(1_000);
   expect(second.isDetached()).toBe(false);
@@ -224,17 +224,51 @@ test('two tabs: the second waits with the other-tab line, and starts by itself w
   await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
   const second = await context.newPage();
   await second.goto(url('hello'));
-  await expect(second.getByText('Trò này đang mở ở một thẻ khác.')).toBeVisible();
+  await expect(second.getByText('Trò này đang mở ở thẻ khác.')).toBeVisible();
   await expect(second.locator('iframe.game-frame')).toHaveCount(0);
   await page.close();
   await expect(second.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
-  await expect(second.getByText('Trò này đang mở ở một thẻ khác.')).toBeHidden();
+  await expect(second.getByText('Trò này đang mở ở thẻ khác.')).toBeHidden();
 });
 
-test('/play/nope shows the not-found view', async ({ page }) => {
+test('/play/nope shows the not-found view, with the way back to the shelf', async ({ page }) => {
   await page.goto(url('nope'));
-  await expect(page.getByRole('heading', { name: 'Không tìm thấy trò này.' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Về trang chủ' })).toHaveAttribute('href', '/');
+  await expect(page.getByRole('heading', { name: 'Không có trang này.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Trò chơi', exact: true })).toHaveAttribute('href', '/play/');
+});
+
+test('the shelf has a card with Chơi for each game, and the back button returns to it (look §5)', async ({ page }) => {
+  await page.goto(url(''));
+  await expect(page.getByRole('heading', { name: 'Tò He', level: 1 })).toBeVisible();
+  for (const title of ['Xin chào', 'Fixture: saver', 'Fixture: wanderer']) {
+    await expect(page.getByRole('link', { name: `Chơi ${title}` })).toBeVisible();
+  }
+  await expect(page.getByRole('link', { name: 'Trò chơi', exact: true })).toHaveCount(0);
+  // hello's cover comes from its own origin (ADR-0013); a fixture without one shows its band's letter.
+  await expect(page.locator(`img[src="${gameOrigin('hello')}/${helloVersion}/cover.svg"]`)).toBeVisible();
+  await expect(page.getByText('Chạm đủ số lần là xong.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Chơi Xin chào' }).click();
+  await expect(page).toHaveURL(url('hello'));
+  await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
+  const back = page.getByRole('link', { name: 'Trò chơi', exact: true });
+  await expect(back).toHaveAttribute('href', '/play/');
+  await back.click();
+  await expect(page).toHaveURL(url(''));
+  await expect(page.locator('iframe.game-frame')).toHaveCount(0);
+});
+
+test('the sound switch reaches the game during play, and holds on this device (ADR-0013)', async ({ page }) => {
+  await page.goto(url('hello'));
+  await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
+  await page.getByRole('button', { name: 'Tắt tiếng' }).click();
+  await expect(page.getByRole('button', { name: 'Bật tiếng' })).toBeVisible();
+  const frame = await gameFrame(page, 'hello');
+  await expect
+    .poll(() => frame.evaluate(() => (globalThis as unknown as { __portLog: { type: unknown }[] }).__portLog))
+    .toContainEqual(expect.objectContaining({ type: 'settings' }));
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Bật tiếng' })).toBeVisible();
 });
 
 test("the game's frame has the game's own origin, and messages from another frame or origin are ignored", async ({
@@ -252,7 +286,7 @@ test("the game's frame has the game's own origin, and messages from another fram
 
   // Forged from the hub's own window, and from a frame on another game's origin.
   await page.evaluate(() => {
-    window.postMessage({ tohe: true, type: 'hello', protocol: 1, id: 'hello', version: '0.1.0' }, '*');
+    window.postMessage({ tohe: true, type: 'hello', protocol: 1, id: 'hello', version: '0.2.0' }, '*');
     window.postMessage({ tohe: true, type: 'save', requestId: 'forged', data: { taps: 999 } }, '*');
   });
   await page.evaluate(
@@ -273,7 +307,7 @@ test("the game's frame has the game's own origin, and messages from another fram
   await page.waitForTimeout(500);
   expect(await record(page, 'hello')).toMatchObject({ data: { taps: 1 }, version: 1 });
   await expect(page.locator('iframe.game-frame')).toHaveCount(1);
-  await expect(page.getByText('Đã cập nhật bản lưu.')).toBeHidden();
+  await expect(page.getByText('Đã lấy bản lưu mới nhất.')).toBeHidden();
   expect(frame.isDetached()).toBe(false);
 
   // One game's origin serves none of another game's files (ADR-0008, decision 2).
@@ -313,4 +347,22 @@ test("during a handshake, a matching hello from the hub's own window or from ano
   expect(await record(page, 'other-version')).toBeUndefined();
   await expect(page.locator('iframe.game-frame')).toHaveCount(1);
   expect(frame.isDetached()).toBe(false);
+});
+
+test.describe('on a phone (ADR-0013)', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 800, height: 400 } });
+
+  test('a portrait game held sideways is covered and paused, and resumes when the phone is turned back', async ({
+    page,
+  }) => {
+    await page.goto(url('hello'));
+    await expect(page.getByText('Xoay dọc máy để chơi.')).toBeVisible();
+    const frame = await gameFrame(page, 'hello');
+    const portLog = () => frame.evaluate(() => (globalThis as unknown as { __portLog: { type: unknown }[] }).__portLog);
+    await expect.poll(async () => (await portLog()).map((m) => m.type)).toContain('pause');
+    await page.setViewportSize({ width: 400, height: 800 });
+    await expect(page.getByText('Xoay dọc máy để chơi.')).toBeHidden();
+    await expect.poll(async () => (await portLog()).map((m) => m.type)).toContain('resume');
+    await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
+  });
 });

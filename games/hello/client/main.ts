@@ -39,6 +39,11 @@ const status = element<HTMLParagraphElement>('status');
 function play(session: Session): void {
   const text = copy[session.locale];
   document.documentElement.lang = session.locale;
+  // The hub's theme, then each change of it (ADR-0013). Hello makes no sound, so `muted` needs nothing.
+  document.documentElement.dataset.theme = session.theme;
+  session.onSettings((settings) => {
+    document.documentElement.dataset.theme = settings.theme;
+  });
   document.title = manifest.title[session.locale];
   title.textContent = manifest.title[session.locale];
 

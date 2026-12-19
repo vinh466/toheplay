@@ -298,6 +298,8 @@ export interface HubConfig {
   readonly save: unknown;
   readonly locale: 'vi' | 'en';
   readonly muted: boolean;
+  /** The theme in `init`; `null` leaves it out, as a hub before ADR-0013 does. */
+  readonly theme: 'light' | 'dark' | null;
   readonly encodeHub: boolean;
 }
 
@@ -344,6 +346,7 @@ export async function openHub(page: Page, servers: Servers, config: Partial<HubC
     save: null,
     locale: 'vi',
     muted: false,
+    theme: 'light',
     encodeHub: true,
     ...config,
   };
@@ -383,6 +386,7 @@ interface FakeHubWindow {
     start(config: HubConfig): void;
     pause(): void;
     resume(): void;
+    settings(theme: 'light' | 'dark', muted: boolean): void;
     record(): HubRecord;
   };
 }
@@ -423,6 +427,11 @@ export function gameUrl(servers: Servers, manifest: GameManifest): string {
 
 export const pause = (hub: HubPage) => hub.page.evaluate(() => (window as unknown as FakeHubWindow).fakeHub.pause());
 export const resume = (hub: HubPage) => hub.page.evaluate(() => (window as unknown as FakeHubWindow).fakeHub.resume());
+export const sendSettings = (hub: HubPage, theme: 'light' | 'dark', muted: boolean) =>
+  hub.page.evaluate(
+    ([t, m]) => (window as unknown as FakeHubWindow).fakeHub.settings(t as 'light' | 'dark', m as boolean),
+    [theme, muted] as const,
+  );
 
 /** Polls `read` until `done` holds or `timeout` ms pass; returns the last value read. */
 export async function until<T>(read: () => Promise<T>, done: (value: T) => boolean, timeout = 5_000): Promise<T> {

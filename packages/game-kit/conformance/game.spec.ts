@@ -18,6 +18,7 @@ import {
   readManifest,
   resume,
   type Servers,
+  sendSettings,
   startServers,
   until,
   WORKER_WAIT_MS,
@@ -44,13 +45,18 @@ for (const game of gamesFromEnv()) {
       await servers?.close();
     });
 
-    const open = (page: Parameters<typeof openHub>[0], save: unknown = null) =>
+    const open = (
+      page: Parameters<typeof openHub>[0],
+      save: unknown = null,
+      theme: 'light' | 'dark' | null = 'light',
+    ) =>
       openHub(page, servers, {
         gameUrl: gameUrl(servers, manifest),
         id: manifest.id,
         version: manifest.version,
         saveBytes: manifest.budgets.saveBytes,
         save,
+        theme,
       });
 
     const tap = (hub: HubPage, selector: string, force = false) =>
@@ -58,14 +64,19 @@ for (const game of gamesFromEnv()) {
 
     const savesSeen = async (hub: HubPage) => (await hub.record()).saves.length;
 
-    /** The usual session: handshake, taps, pause, resume, a quiet moment. Interacts only after `ready`. */
+    /**
+     * The usual session: handshake, taps, pause, settings while paused, resume, settings, a quiet moment. Interacts
+     * only after `ready`.
+     */
     async function playSession(page: Parameters<typeof openHub>[0]) {
       const hub = await open(page);
       const ready = await hub.waitForReady();
       if (ready) {
         if (game.tap) for (let i = 0; i < TAPS; i++) await tap(hub, game.tap);
         await pause(hub);
+        await sendSettings(hub, 'dark', false);
         await resume(hub);
+        await sendSettings(hub, 'dark', true);
         if (game.tap) await tap(hub, game.tap);
       }
       await page.waitForTimeout(QUIET_MS);
@@ -187,6 +198,37 @@ for (const game of gamesFromEnv()) {
         );
         expect(after, 'the game did not save after resume').toBeGreaterThan(before);
       }
+    });
+
+    test('settings reach the game during play, and it goes on (ADR-0013)', async ({ page }) => {
+      const hub = await open(page);
+      expect(await hub.waitForReady(), 'no ready within the handshake limit').toBe(true);
+      await sendSettings(hub, 'dark', true);
+      await sendSettings(hub, 'light', false);
+      const settings = await until(
+        async () => (await hub.frameRecord()).received.filter((m) => m.type === 'settings' && m.via === 'port').length,
+        (n) => n >= 2,
+      );
+      expect(settings, 'settings did not reach the game').toBe(2);
+      if (game.tap && manifest.capabilities.includes('save')) {
+        const before = await savesSeen(hub);
+        await tap(hub, game.tap);
+        expect(
+          await until(
+            () => savesSeen(hub),
+            (n) => n > before,
+          ),
+          'the game stopped saving after settings',
+        ).toBeGreaterThan(before);
+      }
+      const frame = await hub.frameRecord();
+      expect(frame.errors, 'uncaught errors in the game').toEqual([]);
+    });
+
+    test('starts on an init without a theme, from a hub before ADR-0013', async ({ page }) => {
+      const hub = await open(page, null, null);
+      expect(await hub.waitForReady(), 'no ready on an init without a theme').toBe(true);
+      expect((await hub.frameRecord()).errors, 'uncaught errors in the game').toEqual([]);
     });
 
     test(`no request leaves ${prefix} on the game's origin`, async ({ page }) => {

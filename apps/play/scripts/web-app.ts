@@ -6,10 +6,12 @@ import { encodePng, type Rgb } from './png.ts';
 
 export const MANIFEST_FILE = 'manifest.webmanifest';
 
-/** Placeholder colours and art `[A]`: the owner's real art comes later. */
-const BACKGROUND: Rgb = [0xd9, 0x48, 0x2b];
-const FOREGROUND: Rgb = [0xfb, 0xf1, 0xe0];
-export const THEME_COLOR = '#d9482b';
+/** Placeholder art `[A]` in the look's brand and page colours: the owner's real art comes later. */
+const BACKGROUND: Rgb = [0xc8, 0x40, 0x2a];
+const FOREGROUND: Rgb = [0xf6, 0xef, 0xe3];
+/** The look's `page`, light and dark (look §3; packages/ui/tokens.css). The manifest takes one: the light page. */
+export const THEME_COLOR = '#f6efe3';
+export const THEME_COLOR_DARK = '#171310';
 
 /** The icons the build writes, under `/play/icons/`: the manifest's two and Apple's touch icon. */
 export const ICONS = [
@@ -91,7 +93,16 @@ export function webApp(): Plugin {
       return [
         { tag: 'link', attrs: { rel: 'manifest', href: `${base}${MANIFEST_FILE}` }, injectTo: 'head' },
         { tag: 'link', attrs: { rel: 'apple-touch-icon', href: `${base}${ICONS[2].file}` }, injectTo: 'head' },
-        { tag: 'meta', attrs: { name: 'theme-color', content: THEME_COLOR }, injectTo: 'head' },
+        {
+          tag: 'meta',
+          attrs: { name: 'theme-color', media: '(prefers-color-scheme: light)', content: THEME_COLOR },
+          injectTo: 'head',
+        },
+        {
+          tag: 'meta',
+          attrs: { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: THEME_COLOR_DARK },
+          injectTo: 'head',
+        },
       ];
     },
     generateBundle(_options, bundle) {

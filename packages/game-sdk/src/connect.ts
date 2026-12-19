@@ -12,6 +12,7 @@ import {
   SAVE_ERROR_CODES,
   SAVE_TIMEOUT_MS,
   type SaveErrorCode,
+  type Theme,
 } from '@toheplay/contract';
 import { GameSdkError } from './errors.ts';
 import { browserPort, type Port } from './port.ts';
@@ -37,6 +38,17 @@ export interface ConnectOptions {
   worker?: string | false;
 }
 
+/** The settings a game follows during play (ADR-0013). */
+export interface Settings {
+  readonly theme: Theme;
+  readonly muted: boolean;
+}
+
+/** The device's theme, for a hub too old to send one (before ADR-0013). */
+function deviceTheme(): Theme {
+  return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 /** A game's session with the hub, after the handshake. */
 export interface Session {
   /** The seed for all of the game's randomness: a 32-bit unsigned integer. */
@@ -44,7 +56,10 @@ export interface Session {
   /** The last save of this game, possibly from an earlier version, or `null` when there is none. */
   readonly lastSave: JsonValue | null;
   readonly locale: Locale;
+  /** Whether the game must stay silent now: from `init`, then from each `settings`. */
   readonly muted: boolean;
+  /** The hub's theme now, `light` or `dark`: from `init`, then from each `settings`. */
+  readonly theme: Theme;
   /**
    * Saves `data`. Resolves when the hub has stored it; rejects with a `GameSdkError`, never throws. Always settles:
    * without an answer within `SAVE_TIMEOUT_MS` it rejects with `save-timeout`.
@@ -54,6 +69,11 @@ export interface Session {
   onPause(callback: () => void): () => void;
   /** Calls `callback` on every `resume`; returns a function that stops it. */
   onResume(callback: () => void): () => void;
+  /**
+   * Calls `callback` with the new settings whenever the hub changes one during play, paused or not; returns a function
+   * that stops it. Read `theme` and `muted` when subscribing: a change sent before is not replayed.
+   */
+  onSettings(callback: (settings: Settings) => void): () => void;
 }
 
 /** Reports an error thrown by a game's callback without stopping the other callbacks. */
@@ -91,6 +111,8 @@ export function connect(options: ConnectOptions): Promise<Session> {
   >();
   const pauseListeners = new Set<() => void>();
   const resumeListeners = new Set<() => void>();
+  const settingsListeners = new Set<(settings: Settings) => void>();
+  let settings: Settings = { theme: 'light', muted: false };
   let lastRequest = 0;
   /** The port the hub transferred in `init`: the session's only channel once connected. */
   let session: MessagePort | undefined;
@@ -182,6 +204,19 @@ export function connect(options: ConnectOptions): Promise<Session> {
         }
         return;
       }
+      if (message.type === 'settings') {
+        const next: Settings = { theme: message.theme, muted: message.muted };
+        if (next.theme === settings.theme && next.muted === settings.muted) return;
+        settings = next;
+        for (const callback of [...settingsListeners]) {
+          try {
+            callback(next);
+          } catch (error) {
+            report(error);
+          }
+        }
+        return;
+      }
       notify(message.type === 'pause' ? pauseListeners : resumeListeners);
     };
 
@@ -192,6 +227,7 @@ export function connect(options: ConnectOptions): Promise<Session> {
       const [hubPort] = ports;
       if (!hubPort) return;
       const message = result.data;
+      settings = { theme: message.theme ?? deviceTheme(), muted: message.muted };
       session = hubPort;
       clearInterval(retry);
       clearTimeout(timeout);
@@ -208,10 +244,21 @@ export function connect(options: ConnectOptions): Promise<Session> {
         seed: message.seed,
         lastSave: message.save,
         locale: message.locale,
-        muted: message.muted,
+        get muted() {
+          return settings.muted;
+        },
+        get theme() {
+          return settings.theme;
+        },
         save,
         onPause: listen(pauseListeners),
         onResume: listen(resumeListeners),
+        onSettings: (callback) => {
+          settingsListeners.add(callback);
+          return () => {
+            settingsListeners.delete(callback);
+          };
+        },
       });
     });
 

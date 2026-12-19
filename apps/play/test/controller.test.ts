@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { MAX_RESTARTS, PlayController, RESTART_WINDOW_MS } from '../src/host/controller.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_RESTARTS, NOTICE_MS, PlayController, RESTART_WINDOW_MS } from '../src/host/controller.ts';
 import type { LockManagerLike } from '../src/host/lock.ts';
+import type { GameSettings, SettingsSource } from '../src/host/settings.ts';
 import { MemoryStore } from '../src/store/memory.ts';
 import type { SaveRecord } from '../src/store/types.ts';
-import { eventually, FakeFrame, game, hello, settle } from './support.ts';
+import { eventually, FakeFrame, game, hello, inexactSent, settle } from './support.ts';
 
 const controllers: PlayController[] = [];
 
@@ -21,7 +22,9 @@ class FakeVisibility {
   }
 }
 
-function setup(options: { store?: MemoryStore; locks?: LockManagerLike; now?: () => number } = {}) {
+function setup(
+  options: { store?: MemoryStore; locks?: LockManagerLike; now?: () => number; settings?: SettingsSource } = {},
+) {
   const store = options.store ?? new MemoryStore();
   const frames: FakeFrame[] = [];
   const visibility = new FakeVisibility();
@@ -38,6 +41,7 @@ function setup(options: { store?: MemoryStore; locks?: LockManagerLike; now?: ()
     online: () => true,
     beforeInit: async () => {},
     ...(options.now ? { now: options.now } : {}),
+    ...(options.settings ? { settings: options.settings } : {}),
   });
   controllers.push(controller);
   const last = () => frames.at(-1) as FakeFrame;
@@ -72,8 +76,37 @@ function pulled(profile: string, version: number, data: unknown = { taps: 100 })
 }
 
 afterEach(async () => {
+  vi.useRealTimers();
   for (const controller of controllers.splice(0)) controller.dispose();
   await settle();
+  expect(inexactSent.splice(0)).toEqual([]);
+});
+
+describe('settings (ADR-0013)', () => {
+  it("sends the source's settings in init and each change to the running game, and stops on dispose", async () => {
+    let value: GameSettings = { theme: 'dark', muted: false };
+    const listeners = new Set<() => void>();
+    const source: SettingsSource = {
+      current: () => value,
+      onChange: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const change = (next: GameSettings) => {
+      value = next;
+      for (const listener of [...listeners]) listener();
+    };
+    const s = setup({ settings: source });
+    void s.controller.start();
+    const frame = await s.handshake();
+    expect(frame.init).toMatchObject({ theme: 'dark', muted: false });
+    change({ theme: 'dark', muted: true });
+    await eventually(() => frame.received.length === 1);
+    expect(frame.received[0]).toEqual({ tohe: true, type: 'settings', theme: 'dark', muted: true });
+    s.controller.dispose();
+    expect(listeners.size).toBe(0);
+  });
 });
 
 describe('the restart (rule 10, H6)', () => {
@@ -89,6 +122,22 @@ describe('the restart (rule 10, H6)', () => {
     expect(second.init?.save).toEqual({ taps: 100 });
     expect(s.controller.restartCount).toBe(1);
     expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: true });
+  });
+
+  it(`clears the restarted notice after ${NOTICE_MS} ms (look §5)`, async () => {
+    // Only the timers the controller sets: the test's own waits run on setImmediate.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const s = setup();
+    void s.controller.start();
+    await s.handshake();
+    s.store.putRecord(pulled(await profileId(s.store), 1));
+    await eventually(() => s.frames.length === 2);
+    await s.handshake();
+    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: true });
+    vi.advanceTimersByTime(NOTICE_MS - 1);
+    expect(s.controller.getView()).toMatchObject({ restarted: true });
+    vi.advanceTimersByTime(1);
+    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: false });
   });
 
   it('ends a session once when both the watcher and a set-aside save ask for a restart', async () => {

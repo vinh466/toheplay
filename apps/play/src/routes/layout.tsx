@@ -2,12 +2,13 @@
 // on the server, every path but `/play/auth` (the provider's way back) shows `/play/join`, and no game starts.
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { needsEntry } from '../sync/entry.ts';
+import { Waiting } from './delayed.tsx';
 import { ProfileContext, useWatchedProfile } from './use-profile.ts';
 
 export function Layout() {
   const state = useWatchedProfile();
   const { pathname } = useLocation();
-  if (state.loading) return null;
+  if (state.loading) return <Waiting text="Đang tải…" />;
   if (needsEntry(state.profile) && pathname !== '/join' && pathname !== '/auth') {
     return <Navigate to="/join" replace />;
   }

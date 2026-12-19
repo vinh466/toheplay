@@ -9,6 +9,7 @@ sources:
   - docs/decisions/0006-stack-baseline.md
   - docs/decisions/0008-one-origin-per-game.md
   - docs/decisions/0010-first-level-game-hosts.md
+  - docs/decisions/0013-theme-settings-orientation.md
   - docs/research/2026-12-07-offline-game-files.md
   - docs/plans/m0-walking-skeleton/packets/k5c-offline.md
   - archive/v1/tohe-PRD.md
@@ -76,6 +77,9 @@ One JSON object (G2). Unknown fields are refused, at every level.
 | `title` | object | `vi` and `en`, each a string of 1 to 80 characters `[A]` |
 | `capabilities` | array | What the game uses, each at most once. Protocol 1 knows only `save` |
 | `budgets` | object | Optional. `saveBytes`: an integer from 1 to 1 048 576 (1 MiB), default 65 536 (64 KiB); see §8 |
+| `orientation` | string | Optional. `any` (the default), `portrait` or `landscape`: how the game wants the screen held (ADR-0013). The hub never locks the screen; held the other way, it covers the game with a line to turn it and pauses it |
+| `cover` | string | Optional. A relative path to an image in the folder, ending in `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif` or `.svg`, with the same path rules as `entry`. The shelf's card shows it at 16:9 (ADR-0013) |
+| `hook` | object | Optional. `vi` and `en`, each a string of 1 to 60 characters: one line under the title on the shelf's card (ADR-0013) |
 
 A manifest with the defaults left out:
 
@@ -104,6 +108,22 @@ A manifest with a budget, and one without capabilities:
 }
 ```
 
+A manifest with the shelf's fields and an orientation (ADR-0013):
+
+```json manifest
+{
+  "id": "hello",
+  "version": "0.2.0",
+  "protocol": 1,
+  "entry": "index.html",
+  "title": { "vi": "Xin chào", "en": "Hello" },
+  "hook": { "vi": "Chạm đủ số lần là xong.", "en": "Tap enough times and you are done." },
+  "cover": "cover.svg",
+  "orientation": "portrait",
+  "capabilities": ["save"]
+}
+```
+
 ```json manifest
 {
   "id": "tap-tap",
@@ -126,7 +146,8 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 - Every message is one plain object, sent with `postMessage`, with the marker `tohe: true` and a string `type` (G3).
 - **Two channels, one after the other** (Q-023, option 1; packet K5a, H5). `hello` and `init` go between the windows:
   the game posts `hello` to `window.parent`, and the hub posts `init` to the game's window with a `MessagePort`
-  transferred. Every later message, both ways, goes over that port: `ready`, `save`, `saved`, `pause` and `resume`.
+  transferred. Every later message, both ways, goes over that port: `ready`, `save`, `saved`, `pause`, `resume` and
+  `settings`.
   The port travels in `event.ports`, not in the data, so the message schemas are the same on both channels (§6.2).
 - **Senders are exact.** A sender sends exactly the fields listed below for each type, and only the listed error
   codes. `exactGameMessageSchema` and `exactHubMessageSchema` in `packages/contract` check this; the SDK's tests and
@@ -144,7 +165,7 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 | `type` | Fields | When |
 | --- | --- | --- |
 | `hello` | `protocol` (`1`), `id`, `version` (as in the manifest) | First, then repeated until `init` arrives (§5) |
-| `ready` | none | Once, in answer to `init`. From then on the game takes `saved`, `pause` and `resume` |
+| `ready` | none | Once, in answer to `init`. From then on the game takes `saved`, `pause`, `resume` and `settings` |
 | `save` | `requestId` (string, 1–64 characters, unique among the game's pending saves), `data` (§8) | After `ready`, whenever the game saves |
 
 ```json game-to-hub
@@ -163,17 +184,21 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 
 | `type` | Fields | When |
 | --- | --- | --- |
-| `init` | `protocol` (`1`), `seed` (integer 0 to 2³²−1), `save` (the last save of this game, or `null` for none; §8), `locale` (`vi` or `en`), `muted` (boolean) | Once, in answer to the first valid `hello`, posted to the game's window with a `MessagePort` transferred (§6.2). An `init` that carries no port is ignored |
+| `init` | `protocol` (`1`), `seed` (integer 0 to 2³²−1), `save` (the last save of this game, or `null` for none; §8), `locale` (`vi` or `en`), `muted` (boolean), `theme` (`light` or `dark`, the hub's theme now; ADR-0013) | Once, in answer to the first valid `hello`, posted to the game's window with a `MessagePort` transferred (§6.2). An `init` that carries no port is ignored |
 | `saved` | `requestId` (from the `save`), `ok`; when `ok` is `false`, `error` (§7) | Once per `save`, on the port |
 | `pause` | none | After `ready`, whenever the hub needs the game to stop. The game stops until `resume` |
 | `resume` | none | After a `pause`. The game may go on |
+| `settings` | `theme` (`light` or `dark`), `muted` (boolean), both always present | After `ready`, on the port, each time one of them changes; a change made between `init` and `ready` is sent right after `ready`. Never a repeat of what the game has. The game follows it at once (ADR-0013) |
+
+A reader takes an `init` without `theme`, as a hub older than ADR-0013 sends it; the SDK then uses the device's
+`prefers-color-scheme`. A sender always sends it.
 
 ```json hub-to-game
-{ "tohe": true, "type": "init", "protocol": 1, "seed": 2654435769, "save": null, "locale": "vi", "muted": false }
+{ "tohe": true, "type": "init", "protocol": 1, "seed": 2654435769, "save": null, "locale": "vi", "muted": false, "theme": "light" }
 ```
 
 ```json hub-to-game
-{ "tohe": true, "type": "init", "protocol": 1, "seed": 7, "save": { "target": 12, "taps": 4 }, "locale": "en", "muted": true }
+{ "tohe": true, "type": "init", "protocol": 1, "seed": 7, "save": { "target": 12, "taps": 4 }, "locale": "en", "muted": true, "theme": "dark" }
 ```
 
 ```json hub-to-game
@@ -192,6 +217,10 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 { "tohe": true, "type": "resume" }
 ```
 
+```json hub-to-game
+{ "tohe": true, "type": "settings", "theme": "dark", "muted": true }
+```
+
 ### 4.4 Validation
 
 - The game side (the SDK) reads every hub message with `hubMessageSchema`.
@@ -208,7 +237,7 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
   │ load https://game-<id>.<players' host>/<version>/<entry>#hub=<hub origin>
   │ ───────────────────────────────────────────────►│
   │◄─────────────────────────────────────── hello    │  window; repeated until init (the SDK: every 250 ms [A])
-  │ init (protocol, seed, save, locale, muted) ────►│  window, with a MessagePort transferred
+  │ init (protocol, seed, save, locale, muted, theme)►│  window, with a MessagePort transferred
   │ ═══════════ from here on, only the port ═══════ │
   │◄─────────────────────────────────────── ready    │  the SDK sends it as connect() resolves
   │                  … play …                        │
@@ -216,6 +245,7 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
   │ saved (requestId, ok | error) ─────────────────►│
   │ pause ─────────────────────────────────────────►│  the game stops
   │ resume ────────────────────────────────────────►│
+  │ settings (theme, muted) ───────────────────────►│  when one changes
 ```
 
 - **The handshake limit is 10 seconds** (v1 PRD §10.4), `HANDSHAKE_TIMEOUT_MS`:
@@ -229,7 +259,7 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 - **`save()` always settles.** The SDK rejects a pending `save()` with `save-timeout` when no `saved` arrives within
   10 seconds of sending it, `SAVE_TIMEOUT_MS` `[A]` (chosen to match the handshake limit, not measured), and ignores a
   `saved` that arrives later for it. So a game is never left waiting when the hub is gone.
-- `save` before `ready`, and `saved`, `pause` or `resume` before `init`, are out of sequence; a receiver may ignore
+- `save` before `ready`, and `saved`, `pause`, `resume` or `settings` before `init`, are out of sequence; a receiver may ignore
   them.
 - The game starts running after `ready`. A hub that needs the game paused before play, for example because the page is
   hidden, sends `pause` right after `ready`.
@@ -433,10 +463,12 @@ never throws. Adding a code keeps the protocol number (§10).
 - Protocol 1 has no predecessor, so the hub supports only 1.
 - ADR-0008 changed the sandbox and the origin checks (§6) inside protocol 1, as Q-023's port did: the messages and
   their schemas did not change, and no game build had shipped.
+- ADR-0013 added, inside protocol 1, `init.theme` (optional to readers), the message `settings`, and the optional
+  manifest fields `orientation`, `cover` and `hook`.
 
 ## 11. A game must and must not (protocol 1)
 
-From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the shell come back with their features.
+From v1 PRD §10.2, only what protocol 1 covers. Contrast, layout and the shell come back with their features.
 
 **A game must:**
 
@@ -449,7 +481,12 @@ From v1 PRD §10.2, only what protocol 1 covers. Theme, contrast, layout and the
   ([Q-010](../../questions.md#q-010-will-third-parties-build-games)), so the rule also rests on review;
 - take all its randomness from the `seed`;
 - stop on `pause`, and go on only on `resume`;
-- respect `muted`;
+- respect `muted`, and follow it when `settings` changes it;
+- follow the theme: start in `init.theme` (the SDK's `session.theme`) and follow each `settings`, without a restart
+  (ADR-0013). `settings` may come at any time after `ready`, paused or not; a game that subscribes with
+  `onSettings` after another `await` reads `session.theme` and `session.muted` first, since a change sent right after
+  `ready` may have passed;
+- keep working, without errors, when the hub covers it for orientation: it gets `pause` and then `resume`;
 - keep each save within its budget;
 - accept or discard a save written by an earlier version of itself: `init.save` is not tied to a version (§8);
 - play offline after one online load: once the hub has framed it online, it starts, finishes the handshake and saves

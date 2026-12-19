@@ -13,7 +13,7 @@
 
 # The headers of every answer, errors included (ADR-0009, decision 1; packet K9b, E5). Nobody frames the players' host:
 # `/play/join` redeems codes. The Content Security Policy allows only the host's own files, data: images, and frames
-# from the known games' origins, `https://game-<id>.<players' host>` each (ADR-0010, decision 5): TOHE_GAME_ORIGINS,
+# and cover images (ADR-0013) from the known games' origins, `https://game-<id>.<players' host>` each (ADR-0010, decision 5): TOHE_GAME_ORIGINS,
 # space-separated, read once at start (`{$...}`), which web-start.sh requires and checks before Caddy runs. Nothing of
 # the request goes into a header. The entry page and the hub carry no inline script or style
 # (apps/site/astro.config.ts: `inlineStylesheets: 'never'`).
@@ -22,7 +22,7 @@
 		X-Robots-Tag noindex
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src {$TOHE_GAME_ORIGINS}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: {$TOHE_GAME_ORIGINS}; font-src 'self'; connect-src 'self'; frame-src {$TOHE_GAME_ORIGINS}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 		-Server
 	}
 }

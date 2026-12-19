@@ -246,7 +246,7 @@ export interface Joined {
 export async function join(page: Page, backend: Backend, username = newUsername()): Promise<Joined> {
   const invite = await backend.owner.createInvite({ label: 'e2e' });
   await page.goto(url(`join#invite=${invite.code.replaceAll('-', '')}`));
-  await page.getByLabel('Tên của bạn').fill(username);
+  await page.getByLabel('Tên', { exact: true }).fill(username);
   await expect(page.getByText('Tên này dùng được.')).toBeVisible();
   await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
   const subject = newSubject();

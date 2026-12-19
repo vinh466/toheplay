@@ -1,5 +1,5 @@
 // What the unit tests share: a fake game frame whose game holds the real other end of the session's MessageChannel.
-import type { InitMessage } from '@toheplay/contract';
+import { type ExactInitMessage, exactHubMessageSchema } from '@toheplay/contract';
 import type { GameFrame } from '../src/host/game-frame.ts';
 import type { HubGame } from '../src/hub-game.ts';
 
@@ -10,15 +10,26 @@ export const game: HubGame = {
   title: { vi: 'Xin chào', en: 'Hello' },
   capabilities: ['save'],
   saveBytes: 100,
+  orientation: 'any',
 };
 
 export const hello = { tohe: true, type: 'hello', protocol: 1, id: 'hello', version: '1.0.0' };
+
+/**
+ * Every message a hub sent in any test that does not pass `exactHubMessageSchema` (contract §4.1: senders are exact).
+ * Each test file checks it is empty after each test.
+ */
+export const inexactSent: unknown[] = [];
+
+function checkSent(message: unknown): void {
+  if (!exactHubMessageSchema.safeParse(message).success) inexactSent.push(message);
+}
 
 /** A frame the test plays the game in: window messages in, `init` and the port out. */
 export class FakeFrame implements GameFrame {
   readonly gameOrigin = 'https://game-hello.toheplay.localhost:8443';
   removed = false;
-  init: InitMessage | undefined;
+  init: ExactInitMessage | undefined;
   port: MessagePort | undefined;
   /** Every message the hub sent the game on the port. */
   readonly received: { type?: string; requestId?: string; ok?: boolean; error?: string }[] = [];
@@ -30,10 +41,14 @@ export class FakeFrame implements GameFrame {
     return () => this.messages.delete(listener);
   }
 
-  postInit(message: InitMessage, port: MessagePort): void {
+  postInit(message: ExactInitMessage, port: MessagePort): void {
     this.init = structuredClone(message);
+    checkSent(this.init);
     this.port = port;
-    port.addEventListener('message', (event: MessageEvent) => this.received.push(event.data));
+    port.addEventListener('message', (event: MessageEvent) => {
+      checkSent(event.data);
+      this.received.push(event.data);
+    });
     port.start();
   }
 

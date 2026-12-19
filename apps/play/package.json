@@ -13,6 +13,7 @@
   "dependencies": {
     "@toheplay/api-client": "workspace:*",
     "@toheplay/contract": "workspace:*",
+    "@toheplay/ui": "workspace:*",
     "dexie": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
