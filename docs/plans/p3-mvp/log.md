@@ -69,3 +69,18 @@ Append-only. Newest last.
   written.** Results: [the port research](../../research/2026-12-19-v1-port.md) (recommends no Phaser: the owner
   decides) and [the look spec](../../architecture/look.md) (two questions for the owner). v1's repository is still
   needed until the owner's decision; runbook step 9 deletes it.
+- **2026-12-19. Crew reviewed and hardened.** The `reviewer` (Claude, effort high) found the tool unsafe as first
+  written; all fixed, then the canary was widened to prove it:
+  - opencode scouts could read `.env` (its default `ask` becomes yes under `--auto`) and folders outside their own;
+    its `grep` read `.env` even past a `read` deny, so crew agents lose `grep`. Claude workers read `.env` too, until
+    deny rules; they now run `--restricted`, which drops settings, hooks and code-running tools.
+  - The build gate missed git-ignored files and ran `pnpm install` and the checks before checking the scope, so a
+    worker's `package.json` scripts could run; the scope is now checked first, ignored paths included. Worktrees
+    moved outside the repository.
+  - A timeout did not end a check's grandchildren; UTF-8 split across chunks broke Vietnamese text; a gate error lost
+    the run's ledger line. Fixed, with tests.
+  - An opencode `review` of the docs ($0) found the spec's gaps for a builder; the Claude reviewer found the safety
+    holes; neither found the other's. The guide's routing now runs both.
+  - First build through the gate: the crew's README, 36 s, gate passed, applied by the master.
+- **Waiting on the owner:** Q-026 (Phaser 4), Q-027 (covers and hooks), Q-028 (the font), Q-029 (keep v1's
+  repository until M6), and a read of [the look spec](../../architecture/look.md) before `play-look` starts.

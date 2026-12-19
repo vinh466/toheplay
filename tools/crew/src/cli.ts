@@ -6,7 +6,7 @@
 //   crew stats [--by worker|preamble]
 //   crew show <runId>                          print a run's report
 //   crew clean <runId>... | --all              remove build worktrees (run folders and the ledger stay)
-//   crew canary [opencode|claude]              prove a read-only worker cannot change files (after any update)
+//   crew canary [opencode|claude]              prove no worker can break its limits (after any update)
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
