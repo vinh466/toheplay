@@ -159,9 +159,13 @@ test.describe('with the API cut by page.route', () => {
     await expect.poll(async () => (await deviceRecord(page, profile.id, 'hello'))?.inFlight?.version).toBe(1);
     await page.reload();
     await expect(tapButton(page)).toHaveText('1');
-    // Nothing reached the server while the API was cut; checked before the API answers again, because the reloaded
-    // page may retry at once.
-    expect(await serverRow(backend, profile.id, 'hello')).toBeUndefined();
+    // While the API is cut, the server holds nothing newer than the push's own body. It may hold that body: the
+    // reload hides the page, and the hidden flush (rule 5) sends the in-flight push again with `keepalive`, which
+    // Chromium sometimes lets past `page.route` (it failed about 1 run in 10 on main, 2026-12-19). The same body at
+    // the same revision is the retry this test is about, so either way is right; what follows proves the reloaded page
+    // gets its answer.
+    const early = await serverRow(backend, profile.id, 'hello');
+    if (early !== undefined) expect(early).toMatchObject({ revision: '1', data: expect.stringContaining('"taps":1') });
     await page.unroute('**/api/**');
     // Only the clock of the push's spacing and back-off moves.
     await page.clock.fastForward(PUSH_SPACING_MS);

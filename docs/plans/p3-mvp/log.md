@@ -112,3 +112,8 @@ Append-only. Newest last.
   So: ADR-0013 accepted, with the sound switch; the look's e2e contrast check without axe stands; Q-030 option 1, the
   in-app card on `/play/join` too, built in the same pull request. Its **Chép link** copies the invite link again,
   since the page drops the invite from the address as it starts.
+- **2026-12-19. A flaky sync test, found by #35's CI.** `sync.spec.ts` (2) failed twice in a row on CI, and 2 runs in
+  20 on main locally: the reload's hidden flush sends the in-flight push again with `keepalive`, which Chromium
+  sometimes lets past `page.route`, so the server could hold the push before the API "answered again". The same body
+  at the same revision is the retry the test is about, so the test now accepts that body there; 30 runs in Chromium
+  and 15 in WebKit passed. Not caused by #35; fixed in it so the merge is green.
