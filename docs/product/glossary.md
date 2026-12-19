@@ -23,8 +23,9 @@ Vietnamese terms with no source are the master's `[A]`, 2026-12-14, until the co
 | username | tên người dùng `[A]` | The name a person picks once; friends see it | ADR-0009 §2 |
 | device | thiết bị | A browser that holds one profile at a time | ADR-0009 §3 |
 | invite code | mã mời `[A]` | The owner's single-use code that lets one person in | ADR-0009 §4 |
-| link code | mã liên kết `[A]` | A single-use code that puts a profile on another device | ADR-0009 §5 |
-| passkey | khóa truy cập `[A]` | The optional account: a device's credential for the profile (NEXT) | ADR-0009 §6 |
+| account | tài khoản Google `[A]` | The Google account a profile is bound to; one account, one profile | ADR-0012 |
+| sign in | đăng nhập `[A]` | Signing in with the profile's Google account puts the profile on a device | ADR-0012 |
+| sign out | đăng xuất `[A]` | A device leaves its profile | ADR-0012 |
 | entry page | trang vào `[A]` | `/`, closed, for invited players | ADR-0009 §1 |
 | hub | (not shown) | The Play app at `/play` that frames games | [Play hub](../architecture/play.md) |
 | shelf | Sạp | The list of games in the hub | v1 PRD §5.2 |

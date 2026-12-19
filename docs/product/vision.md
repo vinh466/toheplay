@@ -6,6 +6,7 @@ date: 2026-12-07
 sources:
   - docs/decisions/0007-product-vision.md
   - docs/decisions/0009-private-app-for-friends.md
+  - docs/decisions/0012-sign-in-with-google.md
   - archive/v1/tohe-PRD.md
   - docs/questions.md
 ---
@@ -47,11 +48,11 @@ v1 (its PRD and code) is an input to compare against, not a default to copy.
 - **Every game declares its own age** (Q-001).
 - **Languages:** Vietnamese is the face, English is the support (v1 PRD §3).
 - **What a 16+ player needs** (v1 PRD §3):
-  - after a one-time entry (the owner's invite code and a username), play in seconds without signing in, and see what
-    a game is before starting it;
+  - after a one-time entry (the owner's invite code, a username and a Google sign-in), play in seconds without
+    signing in again, and see what a game is before starting it;
   - one username, chosen once, which friends see;
-  - an account (a passkey) only when it is worth it: to keep the username safe, to sign in on a new phone without
-    a code;
+  - a new phone that gets the profile back by signing in with the same Google account
+    ([ADR-0012](../decisions/0012-sign-in-with-google.md));
   - a link that brings a friend who is already in to the same table or the same game.
 - These needs follow [ADR-0009](../decisions/0009-private-app-for-friends.md): a private app for friends, entered
   with an invite code.
@@ -59,12 +60,13 @@ v1 (its PRD and code) is an input to compare against, not a default to copy.
 
 ## The player's loop
 
-1. Open the owner's invite link and pick a username, once.
-2. Play at once, with no account.
-3. Add a passkey to keep the username safe; a link code or the passkey brings it to another phone.
+1. Open the owner's invite link, pick a username and sign in with Google, once.
+2. Play at once; the device stays in.
+3. On another phone, sign in with the same Google account to bring the profile there.
 4. Bring a friend who is in to the same game with a link.
 
-(v1 PRD §1, changed by [ADR-0009](../decisions/0009-private-app-for-friends.md))
+(v1 PRD §1, changed by [ADR-0009](../decisions/0009-private-app-for-friends.md) and
+[ADR-0012](../decisions/0012-sign-in-with-google.md))
 
 ## What it must be good at
 
@@ -80,10 +82,11 @@ v1 (its PRD and code) is an input to compare against, not a default to copy.
 ## Principles
 
 From v1 PRD §2, kept as written (ADR-0007), except principle 1, which
-[ADR-0009](../decisions/0009-private-app-for-friends.md) amends.
+[ADR-0009](../decisions/0009-private-app-for-friends.md) and [ADR-0012](../decisions/0012-sign-in-with-google.md)
+amend.
 
-1. **Play first.** After the one-time entry, no sign-in before playing: a link always plays at once for a player who
-   is in and never hits a sign-in wall. A passkey is suggested only after the player has had something worth keeping.
+1. **Play first.** After the one-time entry (which includes a Google sign-in), no sign-in before playing: a link
+   always plays at once for a player who is in and never hits a sign-in wall.
 2. **Offline first.** Saves and scores are written on the device first and nothing waits for the network. A ranked
    run needs the network only to start.
 3. **Calm.**

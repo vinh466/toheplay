@@ -5,11 +5,12 @@ How to build and check this repository locally. The stack and its versions are d
 
 ## Prerequisites
 
-- **Node.js 26**, through [nvm](https://github.com/nvm-sh/nvm). The version lives in `.node-version`:
+- **Node.js 26**, through [nvm](https://github.com/nvm-sh/nvm). The version lives in `.node-version` (CI) and
+  `.nvmrc` (`nvm use`):
 
   ```sh
-  nvm install 26
-  nvm use 26
+  nvm install
+  nvm use
   ```
 
 - **pnpm.** Any recent pnpm switches itself to the version pinned in `packageManager` in `package.json`. Check with
