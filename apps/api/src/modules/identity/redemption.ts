@@ -1,9 +1,9 @@
-// The redemption buckets of identity spec §6, shared by invite and link-code redemptions and `checkUsername`.
+// The redemption buckets of identity spec §6, shared by sign-ins with an invite and `checkUsername`.
 //
 // Take first, give back on success: before a code is looked up, the request takes one point from its device's bucket
 // (only with a valid device cookie), then one from the global bucket. Each `consume` is one atomic statement in the
 // store (limiter.ts), so concurrent requests cannot all pass on one remaining point. A request that then finds a live
-// code, or a valid replay, gives its points back with `reward`; a wrong code keeps them spent.
+// code gives its points back with `reward`; a wrong code keeps them spent.
 import type { IdentityContext, Limited, Unavailable } from './context.ts';
 import type { Device } from './devices.ts';
 import { type Limiter, REDEEM_GLOBAL_KEY } from './limiter.ts';
@@ -40,7 +40,7 @@ export async function takeRedemptionPoints(
   return { kind: 'taken', taken };
 }
 
-// Gives the points back after a live code or a valid replay. A store failure here only leaves the points taken.
+// Gives the points back after a live code. A store failure here only leaves the points taken.
 export async function giveBack(ctx: IdentityContext, points: TakenPoints): Promise<void> {
   for (const [limiter, key] of points.taken) {
     const error = await limiter.reward(key);

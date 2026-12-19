@@ -10,7 +10,7 @@ import type { GameOrigins, HubGame } from '../src/hub-game.ts';
  * Ids no game may take: they are the hub's own paths under `/play/` (the routes of `src/main.tsx` and the folders of
  * the build), so a game with one could never be opened.
  */
-export const RESERVED_GAME_IDS: ReadonlySet<string> = new Set(['join', 'me', 'assets', 'icons']);
+export const RESERVED_GAME_IDS: ReadonlySet<string> = new Set(['join', 'auth', 'me', 'assets', 'icons']);
 
 /** Every game under the given folders, sorted by id. A folder without `game.json` is skipped. */
 export function loadHubGames(dirs: readonly string[]): HubGame[] {

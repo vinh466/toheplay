@@ -5,8 +5,7 @@
 //   invite create [--label <text>]    make an invite code; prints its id, link and expiry, once
 //   invite list                       the invites not yet consumed, revoked or expired
 //   invite revoke <id>                revoke a live invite
-//   recover <username>                an owner link code of 7 days for that profile
-//   signout <username>                delete every device holding the profile and its live link codes
+//   signout <username>                delete every device holding the profile; the person signs in again
 //   limits reset                      empty the redemption buckets (redeem:%)
 //
 // A command that makes a code prints it only when stdout is a terminal; otherwise it exits 1 before it connects, and
@@ -23,7 +22,6 @@ const USAGE = `usage: identity <command>
   invite create [--label <text>]
   invite list
   invite revoke <id>
-  recover <username>
   signout <username>
   limits reset`;
 
@@ -31,12 +29,11 @@ type Command =
   | { readonly name: 'invite create'; readonly label: string | undefined }
   | { readonly name: 'invite list' }
   | { readonly name: 'invite revoke'; readonly id: string }
-  | { readonly name: 'recover'; readonly username: string }
   | { readonly name: 'signout'; readonly username: string }
   | { readonly name: 'limits reset' };
 
 // The commands that print a code.
-const MAKES_A_CODE: ReadonlySet<Command['name']> = new Set(['invite create', 'recover']);
+const MAKES_A_CODE: ReadonlySet<Command['name']> = new Set(['invite create']);
 
 function parse(args: readonly string[]): Command | undefined {
   const [first, second, ...rest] = args;
@@ -49,15 +46,15 @@ function parse(args: readonly string[]): Command | undefined {
   if (first === 'invite' && second === 'revoke' && rest.length === 1 && rest[0] !== undefined) {
     return { name: 'invite revoke', id: rest[0] };
   }
-  if ((first === 'recover' || first === 'signout') && second !== undefined && rest.length === 0) {
-    return { name: first, username: second };
+  if (first === 'signout' && second !== undefined && rest.length === 0) {
+    return { name: 'signout', username: second };
   }
   if (first === 'limits' && second === 'reset' && rest.length === 0) return { name: 'limits reset' };
   return undefined;
 }
 
-function link(config: OwnerCliConfig, kind: 'invite' | 'link', code: string): string {
-  return `${config.playersOrigin}/play/join#${kind}=${code}`;
+function link(config: OwnerCliConfig, code: string): string {
+  return `${config.playersOrigin}/play/join#invite=${code}`;
 }
 
 async function run(command: Command, commands: OwnerCommands, config: OwnerCliConfig): Promise<number> {
@@ -66,7 +63,7 @@ async function run(command: Command, commands: OwnerCommands, config: OwnerCliCo
     case 'invite create': {
       const invite = await commands.createInvite({ label: command.label });
       print(`invite ${invite.id}`);
-      print(`link    ${link(config, 'invite', invite.code)}`);
+      print(`link    ${link(config, invite.code)}`);
       print(`code    ${invite.code}`);
       print(`expires ${invite.expiresAt.toISOString()}`);
       return 0;
@@ -87,27 +84,13 @@ async function run(command: Command, commands: OwnerCommands, config: OwnerCliCo
       print(revoked ? `revoked ${command.id}` : `no live invite ${command.id}`);
       return revoked ? 0 : 1;
     }
-    case 'recover': {
-      const recovery = await commands.recover(command.username);
-      if (recovery === undefined) {
-        print('no profile has that username');
-        return 1;
-      }
-      print(`profile ${recovery.profileId}, created ${recovery.profileCreatedAt.toISOString()}: check it is them`);
-      print(`link    ${link(config, 'link', recovery.code)}`);
-      print(`code    ${recovery.code}`);
-      print(`expires ${recovery.expiresAt.toISOString()}`);
-      return 0;
-    }
     case 'signout': {
       const signedOut = await commands.signout(command.username);
       if (signedOut === undefined) {
         print('no profile has that username');
         return 1;
       }
-      print(
-        `profile ${signedOut.profileId}: ${signedOut.devices} devices and ${signedOut.linkCodes} link codes removed`,
-      );
+      print(`profile ${signedOut.profileId}: ${signedOut.devices} devices signed out`);
       return 0;
     }
     case 'limits reset': {

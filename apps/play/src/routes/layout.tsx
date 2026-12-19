@@ -1,5 +1,5 @@
 // Every route of the hub, behind the gate (packet K5b, B2; save sync §7, rule 3): until the device holds its profile
-// on the server, every path shows `/play/join`, and no game starts.
+// on the server, every path but `/play/auth` (the provider's way back) shows `/play/join`, and no game starts.
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { needsEntry } from '../sync/entry.ts';
 import { ProfileContext, useWatchedProfile } from './use-profile.ts';
@@ -8,7 +8,9 @@ export function Layout() {
   const state = useWatchedProfile();
   const { pathname } = useLocation();
   if (state.loading) return null;
-  if (needsEntry(state.profile) && pathname !== '/join') return <Navigate to="/join" replace />;
+  if (needsEntry(state.profile) && pathname !== '/join' && pathname !== '/auth') {
+    return <Navigate to="/join" replace />;
+  }
   return (
     <ProfileContext.Provider value={state}>
       <Outlet />

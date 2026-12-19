@@ -12,10 +12,10 @@ import { silentLogger } from './support/silent-logger.ts';
 // The M0 flows of identity §4.1 to §4.5 (packet K8b, B2).
 const IDENTITY_ROUTES = [
   'GET /api/identity/me',
-  'POST /api/identity/invites/redeem',
-  'POST /api/identity/link-codes',
-  'POST /api/identity/link-codes/redeem',
   'POST /api/identity/me/delete',
+  'POST /api/identity/me/sign-out',
+  'POST /api/identity/sign-in/finish',
+  'POST /api/identity/sign-in/start',
   'POST /api/identity/usernames/check',
 ];
 
@@ -40,7 +40,7 @@ function offlineDb(): Database {
 }
 
 describe('routes.int', () => {
-  it('the identity route table equals the M0 flows of §4.1 to §4.5; nothing else is mounted', () => {
+  it('the identity route table equals the flows of §4.1 to §4.5; nothing else is mounted', () => {
     const { http } = buildApp({ db: offlineDb(), logger: silentLogger, settings: testSettings });
     const mounted = [
       ...new Set(http.routes.filter((r) => r.method !== 'ALL').map((r) => `${r.method} ${r.path}`)),

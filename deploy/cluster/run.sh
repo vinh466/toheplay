@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The cluster check (packet K9b; ADR-0005: the chart is tested "on a throwaway k3d/kind cluster"): the release's chart on
-# a k3d cluster of its own, with k3s's Traefik as in prod, a PostgreSQL in prod's shape, and NetworkPolicy on. It proves
+# a k3d cluster of its own, with k3s's Traefik as in prod, a PostgreSQL in prod's shape, the mock sign-in provider in
+# place of Google (ADR-0012 §8), and NetworkPolicy on. It proves
 # M0's last point: the migration Job runs, `/api/health/ready` answers 200 through the Ingress, and the Play hub's
 # end-to-end suite (apps/play/e2e, sync and CSP) passes against the installed stack in Chromium.
 #
@@ -76,7 +77,7 @@ diagnose() {
   kubectl get pods,jobs,services,ingresses,networkpolicies -A -o wide >&2 || true
   kubectl get events -A --sort-by=.lastTimestamp 2>/dev/null | tail -n 60 >&2 || true
   local ns pod
-  for ns in "$namespace" data; do
+  for ns in "$namespace" data idp; do
     for pod in $(kubectl -n "$ns" get pods -o name 2>/dev/null); do
       echo "cluster: --- $ns/$pod" >&2
       kubectl -n "$ns" describe "$pod" 2>/dev/null | tail -n 25 >&2 || true
@@ -147,6 +148,9 @@ done
 postgres_image="$(sed -n 's/^[[:space:]]*image:[[:space:]]*["'\'']\{0,1\}\(postgres:[^"'\''[:space:]]*\).*$/\1/p' deploy/compose/compose.yaml)"
 [[ "$postgres_image" =~ ^postgres:[^[:space:]]+$ ]] || fail "expected one postgres image in deploy/compose/compose.yaml"
 docker image inspect "$postgres_image" >/dev/null 2>&1 || docker pull -q "$postgres_image" >/dev/null
+idp_image="$(sed -n 's/^[[:space:]]*image:[[:space:]]*["'\'']\{0,1\}\(ghcr\.io\/navikt\/mock-oauth2-server:[^"'\''[:space:]]*\).*$/\1/p' deploy/compose/compose.yaml)"
+[[ "$idp_image" =~ ^ghcr\.io/navikt/mock-oauth2-server:[^[:space:]]+$ ]] || fail "expected one mock provider image in deploy/compose/compose.yaml"
+docker image inspect "$idp_image" >/dev/null 2>&1 || docker pull -q "$idp_image" >/dev/null
 docker image inspect "$K3S_IMAGE" >/dev/null 2>&1 || docker pull -q "$K3S_IMAGE" >/dev/null
 
 # The cluster: one server, k3s's Traefik, the API and the load balancer on free loopback ports.
@@ -165,6 +169,15 @@ k3d cluster create "$cluster" \
   cat "$work/k3d-create.log" >&2
   fail "k3d cluster create"
 }
+# The host's DNS search domains (a VPN's among them) reach the node's /etc/resolv.conf, and from it every pod's; with
+# Kubernetes' ndots:5 each in-cluster name is first tried against them, and one whose server is slow made every lookup
+# take seconds (the API's database and provider connections timed out). The kubelet reads the file for each new pod,
+# so the chart's pods get only the cluster's own search domains. The file is bind-mounted: rewritten, not replaced.
+for node in $(docker ps --filter "label=k3d.cluster=$cluster" --filter "label=k3d.role=server" --format '{{.Names}}'); do
+  docker exec "$node" sh -c 'grep -v "^search " /etc/resolv.conf >/tmp/resolv.conf; cat /tmp/resolv.conf >/etc/resolv.conf' ||
+    fail "could not drop the host's search domains in $node"
+done
+
 k3d kubeconfig get "$cluster" >"$KUBECONFIG"
 [[ "$(kubectl config current-context)" == "k3d-$cluster" ]] || fail "the kubeconfig does not name k3d-$cluster"
 grep -q "server: https://127.0.0.1:$api_port" "$KUBECONFIG" || fail "the kubeconfig does not point at 127.0.0.1:$api_port"
@@ -172,14 +185,14 @@ grep -q "server: https://127.0.0.1:$api_port" "$KUBECONFIG" || fail "the kubecon
 # One archive for linux/amd64 only: with Docker's containerd image store an image is an index that may name other
 # platforms and build attestations, which the cluster's import does not take.
 log "importing the images"
-docker save --platform linux/amd64 --output "$work/images.tar" "${images[@]}" "$postgres_image"
+docker save --platform linux/amd64 --output "$work/images.tar" "${images[@]}" "$postgres_image" "$idp_image"
 k3d image import --cluster "$cluster" "$work/images.tar" >"$work/k3d-import.log" 2>&1 || {
   cat "$work/k3d-import.log" >&2
   fail "k3d image import"
 }
 rm -f "$work/images.tar"
 imported="$(docker exec "k3d-$cluster-server-0" ctr --namespace k8s.io images list --quiet)"
-for image in "${images[@]}" "docker.io/library/$postgres_image"; do
+for image in "${images[@]}" "docker.io/library/$postgres_image" "$idp_image"; do
   grep -qxF "$image" <<<"$imported" || fail "$image is not in the cluster after the import"
 done
 
@@ -189,7 +202,14 @@ done
   random_hex 16 >"$work/postgres-admin"
   random_hex 16 >"$work/postgres-password"
   node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64url'))" >"$work/identity-code-key"
+  random_hex 16 >"$work/oidc-client-secret"
 )
+
+# The sign-in provider, before the release: the API discovers it on the first sign-in.
+log "starting the mock sign-in provider ($idp_image)"
+kubectl create namespace idp >/dev/null
+sed "s|MOCK_IDP_IMAGE|$idp_image|" deploy/cluster/mock-idp.yaml | kubectl apply -f - >/dev/null
+kubectl -n idp rollout status deployment/mock-idp --timeout=180s >/dev/null
 
 log "starting PostgreSQL ($postgres_image)"
 kubectl create namespace data >/dev/null
@@ -222,7 +242,8 @@ openssl x509 -req -days 1 -in "$work/tls.csr" -CA "$work/ca.pem" -CAkey "$work/c
 kubectl create namespace "$namespace" >/dev/null
 kubectl -n "$namespace" create secret generic tohe-secrets \
   --from-file=postgres-password="$work/postgres-password" \
-  --from-file=identity-code-key="$work/identity-code-key" >/dev/null
+  --from-file=identity-code-key="$work/identity-code-key" \
+  --from-file=oidc-client-secret="$work/oidc-client-secret" >/dev/null
 kubectl -n "$namespace" create secret tls toheplay-tls --cert="$work/tls.pem" --key="$work/tls.key" >/dev/null
 
 # The chart as a release would publish it.
@@ -317,6 +338,16 @@ for _ in $(seq 1 50); do
 done
 grep -q 'Forwarding from' "$work/port-forward.log" || fail "the port-forward to PostgreSQL did not start"
 
+# The browser reaches the provider at the address the API uses, through a port-forward (apps/play/e2e/deployed.ts).
+idp_port="$(free_port)"
+kubectl -n idp port-forward --address 127.0.0.1 service/mock-idp "$idp_port:8080" >"$work/idp-forward.log" 2>&1 &
+background+=($!)
+for _ in $(seq 1 50); do
+  grep -q 'Forwarding from' "$work/idp-forward.log" && break
+  sleep 0.2
+done
+grep -q 'Forwarding from' "$work/idp-forward.log" || fail "the port-forward to the mock provider did not start"
+
 # The suite imports the workspace's packages, which run from their builds.
 log "building the end-to-end suite's workspace packages"
 pnpm exec turbo run build --filter='@toheplay/play^...' --output-logs=errors-only >/dev/null
@@ -325,6 +356,8 @@ TOHE_E2E_BASE_URL="https://$host" \
   TOHE_E2E_CONNECT_TO="127.0.0.1:$edge_port" \
   TOHE_E2E_DATABASE_URL="postgres://postgres:$(cat "$work/postgres-admin")@127.0.0.1:$postgres_port/tohe" \
   TOHE_E2E_IDENTITY_CODE_KEY="$(cat "$work/identity-code-key")" \
+  TOHE_E2E_IDP_HOST="mock-idp.idp.svc.cluster.local:8080" \
+  TOHE_E2E_IDP_CONNECT_TO="127.0.0.1:$idp_port" \
   pnpm --filter @toheplay/play e2e
 
 log "every check passed on $cluster ($version)"

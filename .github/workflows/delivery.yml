@@ -93,7 +93,12 @@ jobs:
           refuses 'knownGames is required' --set knownGames=
           refuses 'database.passwordSecret.name is required' --set database.passwordSecret.name=
           refuses 'identity.codeKeySecret.name is required' --set identity.codeKeySecret.name=
+          refuses 'identity.oidc.clientId is required' --set identity.oidc.clientId=
+          refuses 'identity.oidc.clientSecretSecret.name is required' --set identity.oidc.clientSecretSecret.name=
+          refuses 'identity.oidc.issuer is required' --set identity.oidc.issuer=
           refuses 'playersHost is required' --set playersHost=
+          refuses 'networkPolicy.identityProvider.to must name' --set-json 'networkPolicy.identityProvider.to=[]'
+          refuses 'networkPolicy.identityProvider.ports must name' --set-json 'networkPolicy.identityProvider.ports=[]'
           refuses 'database.url must not hold a password' --set database.url=postgres://tohe:secret@db/tohe
 
   # The chart as a release packages it, and what a release would push, printed; nothing is pushed. On a tag it first

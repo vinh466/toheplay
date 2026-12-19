@@ -252,6 +252,9 @@ catalogs:
     kysely:
       specifier: 0.29.9
       version: 0.29.9
+    openid-client:
+      specifier: 6.9.1
+      version: 6.9.1
     pg:
       specifier: 8.23.1
       version: 8.23.1
@@ -273,6 +276,9 @@ catalogs:
     react-router:
       specifier: 8.5.4
       version: 8.5.4
+    testcontainers:
+      specifier: 12.2.2
+      version: 12.2.2
     turbo:
       specifier: 2.11.14
       version: 2.11.14
@@ -320,6 +326,9 @@ importers:
       kysely:
         specifier: 'catalog:'
         version: 0.29.9
+      openid-client:
+        specifier: 'catalog:'
+        version: 6.9.1
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -345,6 +354,9 @@ importers:
       '@types/pg':
         specifier: 'catalog:'
         version: 8.23.1
+      testcontainers:
+        specifier: 'catalog:'
+        version: 12.2.2(bare-buffer@3.7.4)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -1954,6 +1966,9 @@ packages:
   jackspeak@3.4.3:
     resolution: {integrity: sha512-OGlZQpz2yfahA/Rd1Y8Cd9SIEsqvXkLVoSw/cgwhnhFMDbsQFeZYoJJ7bIZBS9BcamUW96asq/npPWugM+RQBw==}
 
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
+
   jsonc-parser@3.3.1:
     resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
 
@@ -2158,6 +2173,9 @@ packages:
   nth-check@2.1.1:
     resolution: {integrity: sha512-lqjrjmaOoAnWfMmBPL+XNnynZh2+swxiX3WUE0s4yEHI6m+AwrK2UZOimIRl3X/4QctVqS8AiZjFqyOGrMXb/w==}
 
+  oauth4webapi@3.8.9:
+    resolution: {integrity: sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==}
+
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
@@ -2180,6 +2198,9 @@ packages:
 
   openapi3-ts@4.6.2:
     resolution: {integrity: sha512-gyyil3DweqhXiEhTqtAs9wwRLfWHmetwhI4kmM5Rn0d6gtmK863Ki7qqbQnp9+Wwlqoe3B1LFWj7kMp5ctE4rQ==}
+
+  openid-client@6.9.1:
+    resolution: {integrity: sha512-wysSRjtNRRpu1S/HCVaQ7LRPSNc42lhS1szB1SihVTcA2kAarpzKyvAd+sjFX41ky7iDblGerORC8ASwpt3zqA==}
 
   p-limit@7.3.3:
     resolution: {integrity: sha512-SKgVvDU5TNIxQ4r30U75BNLC6a+6GOEjngrk/ysM5+Zu3oJuk1SC5ApzIzY/7PjCEjoVPMWJ0zho/4QUiEB7TQ==}
@@ -4180,6 +4201,8 @@ snapshots:
     optionalDependencies:
       '@pkgjs/parseargs': 0.11.0
 
+  jose@6.3.1: {}
+
   jsonc-parser@3.3.1: {}
 
   kysely@0.29.9: {}
@@ -4338,6 +4361,8 @@ snapshots:
     dependencies:
       boolbase: 1.0.0
 
+  oauth4webapi@3.8.9: {}
+
   obug@3.0.0: {}
 
   ofetch@1.5.1:
@@ -4363,6 +4388,11 @@ snapshots:
   openapi3-ts@4.6.2:
     dependencies:
       yaml: 2.9.1
+
+  openid-client@6.9.1:
+    dependencies:
+      jose: 6.3.1
+      oauth4webapi: 3.8.9
 
   p-limit@7.3.3:
     dependencies:

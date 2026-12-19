@@ -270,8 +270,10 @@ with `response_type=code`, `scope=openid` only [ADR-0012 §4], `redirect_uri`, `
 **Finish** `finishSignIn {query, invite?: {code, username, avatar?}}` **(M1)**. `query` is the redirect's query string
 as the hub received it (at most 2048 characters); the hub strips it from its address bar at once (TH-39).
 
-1. The schema refuses a malformed body with `400 {error: "invalid_request"}`. Every answer of this route clears
-   `__Host-tohe_signin`.
+1. The schema refuses a malformed body with `400 {error: "invalid_request"}`; so does an `invite` whose code or
+   username does not normalise as in step 1 of the hub, before the provider is asked and without a rate point. Every
+   answer of this route's handler clears `__Host-tohe_signin`; a request refused before it (the schema's `400`, the
+   origin check's `403`, the body limit's `413`) leaves the cookie to its 10 minutes or to the next start `[A]`.
 2. No `__Host-tohe_signin` cookie, or one that does not parse → `400 {error: "sign_in_failed"}`.
 3. **The code grant.** `authorizationCodeGrant` with the redirect URI plus `query`, the cookie's `code_verifier`, the
    expected `state` and the expected `nonce`, and an ID token required. `openid-client` checks the `state`, exchanges
@@ -284,8 +286,7 @@ as the hub received it (at most 2048 characters); the hub strips it from its add
    carries a valid device cookie, otherwise a new `devices` row), with a new credential and cookie (§5). Any
    `invite` in the body is ignored and stays live `[A]`. → `200 {profileId, username, avatar, created: false}`.
 6. **An unbound account with no `invite`** → `400 {error: "no_profile"}`. Nothing is written.
-7. **An unbound account with an `invite`**: the code and username are normalised as in step 1 of the hub (a bad one
-   → `400 {error: "invalid_request"}`). Before the code is looked up, the request takes one point from the device's
+7. **An unbound account with an `invite`** (normalised in step 1): before the code is looked up, the request takes one point from the device's
    redemption bucket when it carries a valid device cookie, then one from the global bucket (§6). Either one empty →
    `429 {error: "try_later", retryAfter}`, without checking the code. A request that then finds a live code gives its
    points back. Then, in one transaction:
@@ -297,14 +298,18 @@ as the hub received it (at most 2048 characters); the hub strips it from its add
    2. If `$profileId` is in `retired_ids` → draw another and retry the transaction once `[A]`.
    3. Insert the profile with the account. A unique clash on `username` → roll back, the code stays live, one point
       of `username_check:<invite id>` → `409 {error: "username_taken"}`. A unique clash on `account_mac` (the same
-      account finished twice at once) → roll back, the code stays live, and the request goes on as step 5.
+      account finished twice at once) → roll back, the code stays live, and the request goes on as step 5. When the same
+      account finishes twice at once with one code, or with one username, the second request finds the code consumed
+      or the username taken by the first; before answering `invalid_or_expired` or `username_taken` it tries step 5
+      once, and signs in when the account is now bound.
    4. The device, as in step 5.
    5. → `201 {profileId, username, avatar, created: true}`.
 8. A lost answer is not replayed: the provider's code is spent, and the hub starts a new sign-in, which finds the
    account bound (step 5) [ADR-0012 §5].
-9. **On the hub** (`/play/auth`): `?error=access_denied` shows that the sign-in was cancelled; `no_profile` asks for
-   an invite; `username_taken` sends the player back to the username with the invite kept, and the next try goes
-   through the provider again (its code is spent) `[A]`.
+9. **On the hub** (`/play/auth`): the query goes to the finish whatever it holds, so a cancelled sign-in
+   (`?error=access_denied`) answers `sign_in_failed` like any other; `no_profile` asks for an invite; `username_taken`
+   offers the username screen again with the invite kept, and the next try goes through the provider again (its code
+   is spent) `[A]`.
 
 ### 4.2 Use a profile: the resolver and "me" (K8)
 
@@ -322,7 +327,8 @@ as the hub received it (at most 2048 characters); the hub strips it from its add
 
 `signOut {}` → `204` **(M1)** [ADR-0012 §6]. Deletes the request's device row and clears `__Host-tohe_dev`. Without a
 valid device it answers `204` too, and clears the cookie `[A]`. The profile and its other devices are untouched. On the
-hub, the profile's unpushed saves are set aside first, as in a switch (§4.4 step 2); the hub then shows the entry flow.
+hub, the request comes first: without the network the device stays signed in. Once the server answered, the
+profile's unpushed saves are set aside, as in a switch (§4.4 step 2), and the hub shows the entry flow.
 
 ### 4.4 Switch the profile of a device (K8b)
 
@@ -559,9 +565,12 @@ the code key and the client secret; A6 the owner's commands; A7 account bindings
 
 - **Unit**: pure functions, no database (Vitest).
 - **Integration**: the `identity` module against a throwaway Postgres from Testcontainers (ADR-0006), through its HTTP
-  routes, with a fake clock and a recording outbox subscriber, and the mock provider
-  (`ghcr.io/navikt/mock-oauth2-server`, the tag `deploy/compose/compose.yaml` pins) in a container: the tests post its
-  login form with a subject of their choosing and follow its redirect. Never the owner's databases.
+  routes, with a fake clock and a recording outbox subscriber. Most tests stand a fake provider behind the
+  `OidcProvider` seam (`test/support/fake-provider.ts`): a "code" is the subject, and the redirect must carry the
+  started state. `sign-in-provider.int` runs the real code grant through `openid-client` against the mock provider
+  (`ghcr.io/navikt/mock-oauth2-server`, the tag `deploy/compose/compose.yaml` pins) in a container, behind a proxy that
+  can take it away: the tests post its login form with a subject of their choosing and follow its redirect. Never the
+  owner's databases, never Google.
 - **End to end**: the Play hub's suite signs in through the same mock's login page (packet `identity-oidc`).
 - Names are the Vitest `describe › it` strings. IDs of removed tests (T-11, T-16) are not reused.
 
@@ -572,20 +581,20 @@ the code key and the client secret; A6 the owner's commands; A7 account bindings
 | T-06 **(K8)** | Integration | `identity.int › retention deletes profiles unused and devices unseen for 90 days, retires the profile ids and emits identity.profile_deleted for each; a profile used only through the resolver survives` | §4.5, TH-24 |
 | T-12 **(K8)** | Integration | `identity.int › __Host-tohe_dev has Secure, HttpOnly, SameSite=Lax, Path=/ and no Domain; POSTs without JSON, with another Origin or with cross-site Sec-Fetch-Site answer 403` | §5.2, §5.3, TH-10, TH-33 |
 | T-13 **(M1)** | Integration | `sign-in.int › a first sign-in with an invite and a free username creates the profile bound to the account and its device, sets the cookie and consumes the code; a second sign-in of that account on another browser gets the same profile without an invite and leaves an invite it carries live` | §4.1, TH-22 |
-| T-14 **(M1)** | Integration | `sign-in.int › an invite is single use; of two concurrent sign-ins of two accounts with one code exactly one creates a profile; expired, revoked and wrong codes answer the same 400` | §4.1, TH-15, TH-34 |
+| T-14 **(M1)** | Integration | `sign-in.int › an invite is single use; of two concurrent sign-ins of two accounts with one code exactly one creates a profile; expired, revoked and wrong codes answer the same 400`; `sign-in.int › the same account finishing twice at once ends with one profile: with two invites the other stays live; with one invite or one username the second signs in` | §4.1, TH-15, TH-34 |
 | T-15 **(K8b)** | Integration | `usernames.int › refuses usernames outside the pattern and non-ASCII look-alikes, stores lower case, keeps one owner under concurrent sign-ins; checkUsername needs a live invite and stops at its bucket` | §2.2, §4.1, TH-15, TH-35 |
 | T-17 **(M1)** | Integration | `sign-in.int › a device holding A that signs in as B holds only B, with a new credential; the old credential answers not_found; A is unchanged; signing in again as B gives yet another credential` | §4.4, §5.1, TH-09 |
-| T-18 **(K8b)** | Integration | `rate-limits.int › of 50 concurrent wrong invite uses at most 30 reach the code check; then every one answers 429 before the code is checked; a live code gives its point back; a device stops at 10 without spending global points; X-Forwarded-For changes nothing` | §6, TH-34, TH-36 |
+| T-18 **(K8b)** | Integration | `rate-limits.int › of 50 concurrent wrong redemptions at most 30 reach the code check; then every redemption answers 429 before the code is checked; a live code gives its point back; a device stops at 10 without spending global points; X-Forwarded-For changes nothing; a bound account signs in through all of it` | §6, TH-34, TH-36 |
 | T-19 **(K8b)** | Integration and unit | `cookies.int › a valid credential in a cookie without the __Host- prefix is ignored`; `cookie-guard › cookies › no code outside platform/http.ts reads a cookie` | §5.2, TH-37 |
 | T-34 **(K8b)** | Integration | `me.int › getMe answers the device's profile; deleteMe needs the username, retires the id, frees the username and the account, deletes the devices, emits identity.profile_deleted and clears the cookie` | §4.2, §4.5, TH-24 |
 | T-35 **(M1)** | Integration | `owner-cli.int › invite create, list and revoke; signout deletes every device of the profile; limits reset empties the redemption buckets; a command that makes a code refuses without a terminal; no log line holds a code` | §4.6, TH-36, TH-38, TH-40 |
 | T-36 **(M1)** | Integration | `sign-in.int › signOut deletes only this device, clears the cookie, and the credential then answers not_found; the profile's other devices keep it` | §4.3, TH-24 |
-| T-37 **(M1)** | Integration | `sign-in.int › finish refuses without the sign-in cookie, with another state, with a code from another sign-in, with a wrong nonce or a token for another client, and clears the cookie every time; an unbound account without an invite answers no_profile and writes nothing` | §4.1, TH-43 |
-| T-38 **(M1)** | Integration | `sign-in.int › start answers the provider's URL with scope openid only, S256 and prompt; an unreachable provider answers 503 and the next sign-in works once it is back` | §4.1, TH-42 |
-| T-39 **(M1)** | End to end | `sync.spec › the hub strips the redirect's query from its address at once` | TH-39 |
-| T-40 **(M1)** | Unit | `config › refuses a missing provider setting, and an http:// issuer unless the players' host is localhost, *.localhost or 127.0.0.1` | §4.1, TH-33 |
+| T-37 **(M1)** | Integration | `sign-in.int › finish refuses without the sign-in cookie, with another state, with a code from another sign-in or a provider error, and clears the cookie every time`; `sign-in.int › an unbound account without an invite answers no_profile and writes nothing`; `sign-in-provider.int › the real code grant: a new account with an invite gets a profile, and signs in again without one`; `sign-in-provider.int › finish refuses a code from another sign-in, a wrong nonce or verifier, and a code used twice, and writes nothing` | §4.1, TH-43 |
+| T-38 **(M1)** | Integration | `sign-in-provider.int › start answers the provider's URL with scope openid only, S256 and prompt`; `sign-in-provider.int › an unreachable provider answers 503 and the next sign-in works once it is back`; `sign-in-provider.int › a discovery that fails is tried again on the next sign-in`; `sign-in.int › an unreachable provider answers 503 to start and finish, and the next sign-in works once it is back`; `oidc › maps a timeout, an abort, a failed fetch and a 5xx of the provider to unavailable, and a refusal to failed` | §4.1, TH-42 |
+| T-39 **(M1)** | End to end | `sync.spec › with the API cut by page.route › (7) the hub strips the redirect's query from its address at once` | TH-39 |
+| T-40 **(M1)** | Unit | `loadApiConfig › requires TOHE_PLAYERS_ORIGIN, TOHE_IDENTITY_CODE_KEY, at least one game in TOHE_KNOWN_GAMES and the sign-in provider`; `loadApiConfig › takes an http:// issuer only with a loopback players origin: the mock provider in dev and tests (ADR-0012 §8)` | §4.1, TH-33 |
 | T-65 **(K8)** | Integration | `rate-limits.int › routes that need the limiter answer 503 when its store is unreachable` | §6 |
-| T-91 **(M1)** | Integration | `storage.int › after every flow runs, no identity table holds a plaintext credential, code or subject, and no column or limiter key holds an IP address` | §3, §6, TH-18 |
+| T-91 **(M1)** | Integration | `storage.int › after every flow runs, no identity table holds a plaintext credential, code, sign-in check or the account's subject, and no column or limiter key holds an IP address` | §3, §6, TH-18 |
 | T-92 **(M1)** | Integration | `routes.int › the identity route table equals the flows of §4.1 to §4.5; nothing else is mounted` | V6.3.4 |
 
 ## 11. Libraries

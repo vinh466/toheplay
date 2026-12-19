@@ -30,6 +30,16 @@ export function deployedOrigin(baseUrl: string, env: Readonly<Record<string, str
 export const CONNECT_TO_ENV = 'TOHE_E2E_CONNECT_TO';
 
 /**
+ * The sign-in provider of a deployed stack, when it runs inside the cluster (the cluster check's mock, packet
+ * identity-oidc, O7): its `host:port` as the API reaches it, which the browser must reach too, since the provider names
+ * its issuer after the request's host; and `127.0.0.1:<port>`, a port-forward to it.
+ */
+export const IDP_HOST_ENV = 'TOHE_E2E_IDP_HOST';
+export const IDP_CONNECT_TO_ENV = 'TOHE_E2E_IDP_CONNECT_TO';
+
+const LOOPBACK_PORT = /^127\.0\.0\.1:[1-9][0-9]{0,4}$/;
+
+/**
  * Refuses a deployed stack that is not on this machine: its host must be `localhost` or a `*.localhost` name (packet
  * K9b, E4). The suite makes invites and profiles in that stack's database, so it never drives a shared one.
  */
@@ -60,9 +70,24 @@ export function deployedChromiumArgs(
   if (!connectTo) {
     throw new Error(`e2e: ${BASE_URL_ENV} on port 443 needs ${CONNECT_TO_ENV}=127.0.0.1:<port>, the stack's edge`);
   }
-  if (!/^127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(connectTo)) {
+  if (!LOOPBACK_PORT.test(connectTo)) {
     throw new Error(`e2e: ${CONNECT_TO_ENV} must be 127.0.0.1:<port>, not ${connectTo}`);
   }
   const host = url.hostname;
-  return [`--host-resolver-rules=MAP ${host}:443 ${connectTo}, MAP *.${host}:443 ${connectTo}`];
+  const rules = [`MAP ${host}:443 ${connectTo}`, `MAP *.${host}:443 ${connectTo}`];
+  const idpHost = env[IDP_HOST_ENV];
+  const idpConnectTo = env[IDP_CONNECT_TO_ENV];
+  if (Boolean(idpHost) !== Boolean(idpConnectTo)) {
+    throw new Error(`e2e: ${IDP_HOST_ENV} and ${IDP_CONNECT_TO_ENV} go together`);
+  }
+  if (idpHost && idpConnectTo) {
+    if (!/^[a-z0-9.-]+:[1-9][0-9]{0,4}$/.test(idpHost)) {
+      throw new Error(`e2e: ${IDP_HOST_ENV} must be <host>:<port>, not ${idpHost}`);
+    }
+    if (!LOOPBACK_PORT.test(idpConnectTo)) {
+      throw new Error(`e2e: ${IDP_CONNECT_TO_ENV} must be 127.0.0.1:<port>, not ${idpConnectTo}`);
+    }
+    rules.push(`MAP ${idpHost} ${idpConnectTo}`);
+  }
+  return [`--host-resolver-rules=${rules.join(', ')}`];
 }

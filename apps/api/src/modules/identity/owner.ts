@@ -10,7 +10,6 @@ import { DAY_MS } from './context.ts';
 import { identityDb } from './db.ts';
 import { isUuidV4 } from './ids.ts';
 import { LIMITER_TABLE, REDEEM_KEY_PREFIX } from './limiter.ts';
-import { issueLinkCode } from './link-codes.ts';
 import { parseUsername } from './usernames.ts';
 
 // An invite lives 7 days `[A]` [ADR-0009 §4].
@@ -39,19 +38,9 @@ export interface LiveInvite {
   readonly expiresAt: Date;
 }
 
-export interface RecoveryCode {
-  readonly profileId: string;
-  // Shown once; only its MAC is stored.
-  readonly code: string;
-  readonly expiresAt: Date;
-  // So the owner checks it is the person they mean: a freed username may have a new holder (§2.2).
-  readonly profileCreatedAt: Date;
-}
-
 export interface SignedOut {
   readonly profileId: string;
   readonly devices: number;
-  readonly linkCodes: number;
 }
 
 export class OwnerCommandError extends Error {
@@ -65,10 +54,8 @@ export interface OwnerCommands {
   listInvites(): Promise<LiveInvite[]>;
   // `invite revoke <id>`: false when no live code has that id.
   revokeInvite(id: string): Promise<boolean>;
-  // `recover <username>`: an `owner` link code of 7 days for that profile; undefined when no profile has it.
-  recover(username: string): Promise<RecoveryCode | undefined>;
-  // `signout <username>`: every device holding the profile and its live link codes, in one transaction; undefined
-  // when no profile has that username.
+  // `signout <username>`: every device holding the profile, in one transaction; undefined when no profile has that
+  // username. The person signs in again (§4.6).
   signout(username: string): Promise<SignedOut | undefined>;
   // `limits reset`: deletes the rows of the redemption buckets (`redeem:%`); returns how many.
   resetLimits(): Promise<number>;
@@ -83,7 +70,7 @@ export function createOwnerCommands(deps: OwnerCommandsDependencies): OwnerComma
   async function profileByUsername(username: string) {
     const parsed = parseUsername(username);
     if (parsed === undefined) return undefined;
-    return db.selectFrom('profiles').select(['id', 'created_at']).where('username', '=', parsed).executeTakeFirst();
+    return db.selectFrom('profiles').select(['id']).where('username', '=', parsed).executeTakeFirst();
   }
 
   return {
@@ -147,39 +134,12 @@ export function createOwnerCommands(deps: OwnerCommandsDependencies): OwnerComma
       return revoked !== undefined;
     },
 
-    async recover(username) {
-      const profile = await profileByUsername(username);
-      if (profile === undefined) return undefined;
-      const issued = await db.transaction().execute(async (tx) => {
-        // Lock order (context.ts): the profile first, FOR NO KEY UPDATE, so two recoveries leave one live code.
-        const locked = await tx
-          .selectFrom('profiles')
-          .select(['id'])
-          .where('id', '=', profile.id)
-          .forNoKeyUpdate()
-          .executeTakeFirst();
-        if (locked === undefined) return undefined;
-        return issueLinkCode(tx, keys, clock(), profile.id, 'owner');
-      });
-      if (issued === undefined) return undefined;
-      logger.info(
-        { profileId: profile.id, linkCodeId: issued.id, expiresAt: issued.expiresAt },
-        'identity: recovery link code made',
-      );
-      return {
-        profileId: profile.id,
-        code: issued.code,
-        expiresAt: issued.expiresAt,
-        profileCreatedAt: profile.created_at,
-      };
-    },
-
     async signout(username) {
       const profile = await profileByUsername(username);
       if (profile === undefined) return undefined;
       const result = await db.transaction().execute(async (tx) => {
-        // Lock order (context.ts): the profile first, FOR UPDATE, so a link code being issued or redeemed for it
-        // either commits before (and is deleted here) or waits and then finds its device gone.
+        // Lock order (context.ts): the profile first, FOR UPDATE, so a sign-in putting it on a device either commits
+        // before (and its device is deleted here) or waits and then adds its device after.
         const locked = await tx
           .selectFrom('profiles')
           .select(['id'])
@@ -188,16 +148,7 @@ export function createOwnerCommands(deps: OwnerCommandsDependencies): OwnerComma
           .executeTakeFirst();
         if (locked === undefined) return undefined;
         const devices = await tx.deleteFrom('devices').where('profile_id', '=', profile.id).executeTakeFirst();
-        const linkCodes = await tx
-          .deleteFrom('link_codes')
-          .where('profile_id', '=', profile.id)
-          .where('consumed_at', 'is', null)
-          .executeTakeFirst();
-        return {
-          profileId: profile.id,
-          devices: Number(devices.numDeletedRows),
-          linkCodes: Number(linkCodes.numDeletedRows),
-        };
+        return { profileId: profile.id, devices: Number(devices.numDeletedRows) };
       });
       if (result !== undefined) logger.info(result, 'identity: profile signed out of every device');
       return result;

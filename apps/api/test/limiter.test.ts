@@ -39,14 +39,12 @@ describe('identity limiters', () => {
     expect(await limiters.redeemGlobal.consume('global')).toEqual({ kind: 'allowed' });
     expect(await limiters.redeemDevice.consume('d1')).toEqual({ kind: 'allowed' });
     expect(await limiters.usernameCheck.consume('i1')).toEqual({ kind: 'allowed' });
-    expect(await limiters.linkIssue.consume('p1')).toEqual({ kind: 'allowed' });
     expect(await limiters.savePush.consume('p1')).toEqual({ kind: 'allowed' });
     expect(await limiters.redeemGlobal.reward('global')).toBeUndefined();
     expect(db.values.map((v) => [v[0], v[1]])).toEqual([
       ['redeem:global', 1],
       ['redeem:dev:d1', 1],
       ['username_check:i1', 1],
-      ['link_issue:p1', 1],
       ['save_push:p1', 1],
       ['redeem:global', -1],
     ]);

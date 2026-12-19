@@ -10,6 +10,9 @@ export const TEST_CODE_KEY = randomBytes(32);
 export const testSettings: AppSettings = {
   playersOrigin: PLAYERS_ORIGIN,
   identityCodeKey: TEST_CODE_KEY,
+  // Never reached: the harness stands in for the provider (fake-provider.ts), and sign-in-provider.int.test.ts runs
+  // the mock provider in a container with its own settings.
+  oidc: { issuer: new URL('http://localhost:1/tohe'), clientId: 'toheplay', clientSecret: 'unused' },
   knownGames: [
     { id: 'hello', saveBytes: DEFAULT_SAVE_BYTES },
     { id: 'big', saveBytes: BIG_GAME_SAVE_BYTES },

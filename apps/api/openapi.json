@@ -26,7 +26,31 @@
         },
         "required": ["status"]
       },
-      "Profile": {
+      "SignInStarted": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": ["url"],
+        "description": "The provider's authorization URL; the hub sets `location` to it."
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": ["error"]
+      },
+      "Empty": {
+        "type": "object",
+        "properties": {}
+      },
+      "SignedIn": {
         "type": "object",
         "properties": {
           "profileId": {
@@ -38,18 +62,12 @@
           },
           "avatar": {
             "type": "string"
+          },
+          "created": {
+            "type": "boolean"
           }
         },
-        "required": ["profileId", "username", "avatar"]
-      },
-      "Error": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "string"
-          }
-        },
-        "required": ["error"]
+        "required": ["profileId", "username", "avatar", "created"]
       },
       "TryLater": {
         "type": "object",
@@ -64,37 +82,39 @@
         },
         "required": ["error", "retryAfter"]
       },
-      "RedeemInvite": {
+      "FinishSignIn": {
         "type": "object",
         "properties": {
-          "code": {
+          "query": {
             "type": "string",
-            "maxLength": 64,
-            "description": "Crockford base32, 20 characters; case, dashes and spaces are ignored, and I, L and O are read as 1, 1 and 0. Any other length answers 400 invalid_request and takes no rate point.",
-            "example": "K7M2Q-9XRTB-4HV8N-PZ3WA"
+            "maxLength": 2048,
+            "description": "The query string of the provider's redirect to /play/auth, as the hub received it, without `?`.",
+            "example": "code=4%2F0AbC&state=Xy7"
           },
-          "username": {
-            "type": "string",
-            "maxLength": 64,
-            "description": "Trimmed, then 3 to 20 characters from A-Z, a-z, 0-9, `_` and `.`; stored and compared in lower case.",
-            "example": "mai.anh"
-          },
-          "profileId": {
-            "type": "string",
-            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
-            "description": "A UUIDv4 the client generated (crypto.randomUUID()); the redemption keeps it as the profile id.",
-            "example": "3f1c2a8e-5b7d-4e2f-9a1b-6c8d0e2f4a6b"
-          },
-          "nonce": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9_-]{43}$",
-            "description": "32 random bytes, base64url, drawn by the hub for this redemption; sent only in request bodies."
-          },
-          "avatar": {
-            "$ref": "#/components/schemas/Avatar"
+          "invite": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "An invite code: Crockford base32, 20 characters; case, dashes and spaces are ignored, and I, L and O are read as 1, 1 and 0. Any other length answers 400 invalid_request and takes no rate point.",
+                "example": "K7M2Q-9XRTB-4HV8N-PZ3WA"
+              },
+              "username": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "Trimmed, then 3 to 20 characters from A-Z, a-z, 0-9, `_` and `.`; stored and compared in lower case.",
+                "example": "mai.anh"
+              },
+              "avatar": {
+                "$ref": "#/components/schemas/Avatar"
+              }
+            },
+            "required": ["code", "username"],
+            "description": "Only for an account that holds no profile yet: the invite and the chosen username."
           }
         },
-        "required": ["code", "username", "profileId", "nonce"]
+        "required": ["query"]
       },
       "Avatar": {
         "type": "string",
@@ -115,7 +135,7 @@
           "code": {
             "type": "string",
             "maxLength": 64,
-            "description": "Crockford base32, 20 characters; case, dashes and spaces are ignored, and I, L and O are read as 1, 1 and 0. Any other length answers 400 invalid_request and takes no rate point.",
+            "description": "An invite code: Crockford base32, 20 characters; case, dashes and spaces are ignored, and I, L and O are read as 1, 1 and 0. Any other length answers 400 invalid_request and takes no rate point.",
             "example": "K7M2Q-9XRTB-4HV8N-PZ3WA"
           },
           "username": {
@@ -126,6 +146,22 @@
           }
         },
         "required": ["code", "username"]
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string"
+          }
+        },
+        "required": ["profileId", "username", "avatar"]
       },
       "DeleteMe": {
         "type": "object",
@@ -138,36 +174,6 @@
           }
         },
         "required": ["username"]
-      },
-      "LinkCode": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": ["code", "expiresAt"],
-        "description": "The code, two groups of 5; shown once."
-      },
-      "Empty": {
-        "type": "object",
-        "properties": {}
-      },
-      "RedeemLinkCode": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "maxLength": 64,
-            "description": "Crockford base32, 10 characters; case, dashes and spaces are ignored, and I, L and O are read as 1, 1 and 0. Any other length answers 400 invalid_request and takes no rate point.",
-            "example": "K7M2Q-9XRTB"
-          }
-        },
-        "required": ["code"]
       },
       "SaveList": {
         "type": "object",
@@ -326,43 +332,101 @@
         }
       }
     },
-    "/api/identity/invites/redeem": {
+    "/api/identity/sign-in/start": {
       "post": {
         "tags": ["identity"],
-        "summary": "Redeem an invite: creates the profile with this username on this device and sets __Host-tohe_dev.",
+        "summary": "Start a sign-in: sets __Host-tohe_signin (state, nonce, PKCE verifier) and answers the provider's URL.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RedeemInvite"
+                "$ref": "#/components/schemas/Empty"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "A replay of a lost answer (same profile id and nonce, within 10 minutes).",
+            "description": "Started.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Profile"
+                  "$ref": "#/components/schemas/SignInStarted"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: not JSON, wrong Origin, or a cross-site Sec-Fetch-Site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`too_large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`unavailable`: the provider cannot be reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/sign-in/finish": {
+      "post": {
+        "tags": ["identity"],
+        "summary": "Finish a sign-in with the provider's redirect: the device takes the account's profile, or a new one made with the invite, with a new __Host-tohe_dev. Always clears __Host-tohe_signin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishSignIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in to the account's profile (`created: false`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
                 }
               }
             }
           },
           "201": {
-            "description": "Created; the device holds the new profile with a new credential.",
+            "description": "A new profile bound to the account, made with the invite (`created: true`).",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Profile"
+                  "$ref": "#/components/schemas/SignedIn"
                 }
               }
             }
           },
           "400": {
-            "description": "`invalid_request`, or `invalid_or_expired` for a wrong, expired, consumed or revoked code.",
+            "description": "`invalid_request`; `sign_in_failed` (no sign-in cookie, another state, a refused code or ID token); `no_profile` (the account holds no profile and no invite came); `invalid_or_expired` (the invite).",
             "content": {
               "application/json": {
                 "schema": {
@@ -382,7 +446,7 @@
             }
           },
           "409": {
-            "description": "`profile_id_taken` (draw a new id) or `username_taken`. The code stays live.",
+            "description": "`username_taken`; the invite stays live, and the next try needs a new sign-in.",
             "content": {
               "application/json": {
                 "schema": {
@@ -407,6 +471,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TryLater"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`unavailable`: the provider, the rate-limit store or the database cannot answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/me/sign-out": {
+      "post": {
+        "tags": ["identity"],
+        "summary": "Sign this device out: its device row is deleted and __Host-tohe_dev cleared. The profile stays.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Signed out (also without a valid device)."
+          },
+          "403": {
+            "description": "`forbidden`: not JSON, wrong Origin, or a cross-site Sec-Fetch-Site.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`too_large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -584,162 +699,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`unavailable`: the rate-limit store or the database cannot answer.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/identity/link-codes": {
-      "post": {
-        "tags": ["identity"],
-        "summary": "A link code for this device's profile, live 10 minutes; it replaces the device's previous one.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Empty"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Created.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LinkCode"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`forbidden`: not JSON, wrong Origin, or a cross-site Sec-Fetch-Site.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no valid device cookie.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "`too_large`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many link codes for this profile; Retry-After is set.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TryLater"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`unavailable`: the rate-limit store or the database cannot answer.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/identity/link-codes/redeem": {
-      "post": {
-        "tags": ["identity"],
-        "summary": "Redeem a link code: this device takes the code's profile, with a new credential.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RedeemLinkCode"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Linked; the device holds this profile only.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Profile"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`, or `invalid_or_expired` for a wrong, expired or consumed code.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`forbidden`: not JSON, wrong Origin, or a cross-site Sec-Fetch-Site.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "`too_large`.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "A rate limit (identity §6); Retry-After is set. The code was not checked.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TryLater"
                 }
               }
             }

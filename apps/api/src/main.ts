@@ -34,6 +34,7 @@ const { http } = buildApp({
   settings: {
     playersOrigin: config.playersOrigin,
     identityCodeKey: config.identityCodeKey,
+    oidc: config.oidc,
     knownGames: config.knownGames,
   },
   outbox,

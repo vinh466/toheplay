@@ -17,6 +17,10 @@ database:
 identity:
   codeKeySecret:
     name: tohe-secrets
+  oidc:
+    clientId: ci.apps.googleusercontent.com
+    clientSecretSecret:
+      name: tohe-secrets
 ingress:
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure

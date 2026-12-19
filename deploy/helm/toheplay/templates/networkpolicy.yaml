@@ -27,6 +27,17 @@ spec:
   {{- if eq $component "api" }}
   egress:
     {{- include "toheplay.databaseEgress" $ | nindent 4 }}
+    # The sign-in provider: discovery, its keys and the code grant (ADR-0012).
+    {{- if empty $np.identityProvider.to }}
+    {{- fail "networkPolicy.identityProvider.to must name the sign-in provider's peers: an empty list allows every address" }}
+    {{- end }}
+    {{- if empty $np.identityProvider.ports }}
+    {{- fail "networkPolicy.identityProvider.ports must name the provider's ports: an empty list allows every port" }}
+    {{- end }}
+    - to:
+        {{- toYaml $np.identityProvider.to | nindent 8 }}
+      ports:
+        {{- toYaml $np.identityProvider.ports | nindent 8 }}
   {{- else }}
   # Static files: no traffic out.
   egress: []

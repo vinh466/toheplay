@@ -59,13 +59,15 @@ what is.
 | --- | --- |
 | `/play/` | Every game the hub knows, one link each, and a link to `/play/me` |
 | `/play/<id>` | The game: a slim top bar (a link to `/` and the game's title) and the frame filling the rest |
-| `/play/join` | The entry flow: an invite or a link code (see [Sync, Entering](#entering)) |
-| `/play/me` | The profile: username and avatar, a link code for another device, and deleting the profile |
+| `/play/join` | The entry flow: sign in with Google, and an invite with a username the first time (see [Sync, Entering](#entering)) |
+| `/play/auth` | The provider's way back: finishes the sign-in, then the game list (see [Sync, Entering](#entering)) |
+| `/play/me` | The profile: username and avatar, signing this device out, and deleting the profile |
 | anything else, or an unknown id | A short not-found view with a link to `/` |
 
 **The gate** ([save sync §7](contracts/save-sync.md#7-client-rules-the-play-app-k5), rule 3): until the device
 holds its profile on the server (`meta.profile.server` is `created`), every path shows `/play/join`, and no game
-starts. `join` and `me`, like the build's folders `assets` and `icons`, are not available as game ids: the build
+starts; `/play/auth` alone is let through, so the provider's redirect can finish. `join`, `auth` and `me`, like the
+build's folders `assets` and `icons`, are not available as game ids: the build
 fails on a game that takes one (`RESERVED_GAME_IDS`, `scripts/hub-games.ts`).
 
 Copy is Vietnamese only, `lang="vi"`, and placeholder until P1 designs the shelf.
@@ -297,31 +299,37 @@ revision (rule 9). A `404` on a fetch means nothing to take.
 
 ### Entering
 
-`/play/join` ([identity §4.1, §4.3, §4.4](identity.md#41-enter-with-an-invite-k8b); `src/sync/entry.ts`,
-`src/routes/join.tsx`):
+`/play/join` and `/play/auth` ([identity §4.1, §4.4](identity.md#41-sign-in-and-enter); ADR-0012;
+`src/sync/entry.ts`, `src/routes/join.tsx`, `src/routes/auth.tsx`):
 
-- A link carries `#invite=<code>` or `#link=<code>`. The hub reads it and removes the fragment at once
-  (`history.replaceState`), and no page of the hub sends a `Referer` (`<meta name="referrer" content="no-referrer">`,
-  TH-39). A code can also be typed: after Crockford normalisation, 20 characters is an invite, 10 a link code.
-- **An invite** asks for a username, checked 500 ms after the last key `[A]`; after an `invalid_or_expired` the screen
-  stops checking that code. The redemption is sent alone, under `tohe-sync` exclusive, with a nonce of 32 random bytes
-  kept in memory for the page `[A]`. The profile id is chosen once per code: on a device without a profile on the
-  server, the local profile's (written first if there is none); on a device holding one, a new id. After an answer
-  that may have been lost, the retry sends the same body, username included, whatever `meta.profile` holds by then;
-  after a definitive answer (a taken username) the player may change the username. `409 profile_id_taken` draws a new
-  id and redeems again, once.
-- **A link code** asks to confirm that the device takes that profile.
-- **A switch** (ADR-0009 §7): on a device holding another profile, a confirm screen first says that profile can come
-  back only with a link code, and how many of its saves are not synced. On success, one transaction sets that profile's
-  unpushed saves aside (`switched-profile`, the cap of 3 applies), deletes its records and writes the new
-  `meta.profile`; the watcher restarts a running game, and the pull fetches the new profile's saves.
-- Outcomes: the game list; a taken username; "Mã này không dùng được. Hãy xin mã mới."; a malformed code or username;
-  a `429` with its wait; anything else, "Cần có mạng để vào lần đầu." with a retry button. Copy is placeholder `[A]`.
+- **Signing in.** "Đăng nhập với Google" posts `/api/identity/sign-in/start` and sends the browser to the provider's
+  URL it answers. The provider sends it back to `/play/auth?code=…&state=…`; `main.tsx` takes that query and removes
+  it with `history.replaceState` before the router starts (TH-39), and the screen posts it to
+  `/api/identity/sign-in/finish` once per page load. No page of the hub sends a `Referer`
+  (`<meta name="referrer" content="no-referrer">`).
+- **An invite** comes from a link (`#invite=<code>`, read and removed at once) or is typed (20 Crockford characters
+  after normalisation). It asks for a username, checked 500 ms after the last key `[A]`; after an `invalid_or_expired`
+  the screen stops checking that code. "Tiếp tục với Google" keeps the invite and the username in the tab's
+  `sessionStorage` `[A]` for the provider's round trip; the finish reads them once and removes them, and sends them
+  only then. Without an invite the start drops any kept one. The server makes the profile's id.
+- **The finish** runs alone, under `tohe-sync` exclusive, from the request to the profile it writes, so no request of
+  the old profile is in flight meanwhile. It is never retried: the provider's code is single use, so "Thử lại" starts
+  a new sign-in from `/play/join`, with the invite and the username offered again (a new username after
+  `username_taken`).
+- **A switch** (ADR-0009 §7): on a device holding a profile, `/play/join` says that signing in with another account
+  makes that profile leave the device, that it comes back by signing in with its own account, and how many of its saves
+  are not synced. On success, one transaction sets that profile's unpushed saves aside (`switched-profile`, the cap of 3
+  applies), deletes its records and writes the new `meta.profile`; the watcher restarts a running game, and the pull
+  fetches the new profile's saves.
+- Outcomes: the game list; "this account has no profile, an invite is needed the first time" (`no_profile`); the
+  sign-in did not finish (`sign_in_failed`); a taken username; "Mã mời này không dùng được. Hãy xin mã mới."; a
+  malformed code or username; a `429` with its wait; anything else, "the network is needed". Copy is placeholder `[A]`.
 
-`/play/me` shows a link code (`POST /api/identity/link-codes`) in two groups of 5, its link
-`https://<players' host>/play/join#link=<code>` and a 10-minute countdown, and deletes the profile once the player
-types its username (`POST /api/identity/me/delete`): the hub then deletes the profile's records and set-aside saves and
-`meta.profile`. There is no sync indicator: sync is invisible when it works.
+`/play/me` signs this device out (`POST /api/identity/me/sign-out`, [identity §4.3](identity.md#43-sign-out)): the
+server deletes the device first, so without the network the device stays signed in; then one transaction sets the
+profile's unpushed saves aside and removes `meta.profile`, and the gate shows `/play/join`. It also deletes the profile
+once the player types its username (`POST /api/identity/me/delete`): the hub then deletes the profile's records and
+set-aside saves and `meta.profile`. There is no sync indicator: sync is invisible when it works.
 
 ## Tests
 
@@ -334,11 +342,13 @@ types its username (`POST /api/identity/me/delete`): the hub then deletes the pr
   the in-memory store, a fake API that keeps saves by save sync §4, and fake timers; each of rules 3 to 9 and 11 to 13
   is named in a test.
 - **End to end** (`pnpm e2e`, `apps/play/e2e/`): the whole hub with `games/hello` and fixture games in Chromium and
-  WebKit, served over HTTPS on `127.0.0.1` with a self-signed certificate, a port per game, with its own API and a
-  throwaway PostgreSQL. Every test first lets a new player in through `/play/join`. `e2e/sync.spec.ts` is M0's
+  WebKit, served over HTTPS on `127.0.0.1` with a self-signed certificate, a port per game, with its own API, a
+  throwaway PostgreSQL and the mock sign-in provider (ADR-0012 §8). Every test first lets a new player in through
+  `/play/join` and the mock's login form, as a new account. `e2e/sync.spec.ts` is M0's
   end-to-end proof: a save made offline reaches `tohe_saves.saves` after reconnecting; a push with no answer is retried
-  after a reload; a lost record comes back from the pull before play; a link code puts the profile on a second device; a
-  switch sets the old profile's unpushed save aside. The E2E build alone exposes `window.__toheTest`, which reads and
+  after a reload; a lost record comes back from the pull before play; a second browser signing in with the same account
+  starts from the first one's save; a switch sets the old profile's unpushed save aside; signing out sends the device
+  to `/play/join` and signing in again brings the profile back; the redirect's query leaves the address at once. The E2E build alone exposes `window.__toheTest`, which reads and
   writes through the app's own Dexie. `e2e/offline.spec.ts` visits `/play/hello` online, waits for both workers, then
   goes offline and opens it in a new page: the hub and `hello` are served by their workers and a tap is stored in
   IndexedDB; a second test does the same after closing the browser and opening it again on the same profile. How to run

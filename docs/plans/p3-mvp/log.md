@@ -25,3 +25,19 @@ Append-only. Newest last.
     packet [prod-cutover](packets/prod-cutover.md)); the earlier M1–M5 become M3–M7. ADR-0011's prefix stays, though
     the database it shared with v1 is dropped: it costs nothing and is already built. The plan is accepted by these
     words.
+- **2026-12-19. Packet [identity-oidc](packets/identity-oidc.md) built** (M1), on branch `identity-oidc`, stacked on
+  the plan's pull request.
+  - Sign-in with Google through `openid-client` 6.9.1; link codes, owner recovery and the redemption replay removed;
+    migration `2026-12-19-001-sign-in` refuses to run over existing profiles (dev: `pnpm stack:reset`). The mock
+    provider runs in the dev stack, the integration tests, the E2E harness and the cluster check.
+  - The reviewer (effort high) found four bugs, all fixed: a provider timeout or an HTML 5xx answered
+    `sign_in_failed` instead of `unavailable`; the ID token's signature was not checked (openid-client v6 checks it
+    only after `enableNonRepudiationChecks`); the same account finishing twice with one code or one username was
+    refused instead of signed in; the provider egress rule allowed every address when its list was empty (now
+    refused, and `100.64.0.0/10` excluded). Answered by narrowing the spec: requests refused before the finish handler
+    (schema, origin, body limit) leave the sign-in cookie to expire.
+  - The cluster check first failed on sign-in timeouts: the k3d node inherited the development host's DNS search
+    domains, and each lookup took 4 s ([lessons](../../lessons.md)). `run.sh` now drops them.
+  - The master walked the dev stack by hand (invite, username, mock login, `hello`, sign-out, sign-in again: same
+    profile). Slip: one early `npx biome` ran an unrelated npm package `biome@0.3.3` instead of the workspace's Biome;
+    it changed nothing in the repository. Use `pnpm exec biome`.

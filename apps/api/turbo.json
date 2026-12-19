@@ -15,7 +15,10 @@
         "LOG_LEVEL",
         "TOHE_PLAYERS_ORIGIN",
         "TOHE_IDENTITY_CODE_KEY",
-        "TOHE_KNOWN_GAMES"
+        "TOHE_KNOWN_GAMES",
+        "TOHE_OIDC_ISSUER",
+        "TOHE_OIDC_CLIENT_ID",
+        "TOHE_OIDC_CLIENT_SECRET"
       ]
     }
   }

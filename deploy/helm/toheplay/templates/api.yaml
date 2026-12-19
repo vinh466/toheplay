@@ -43,6 +43,16 @@ spec:
                   key: {{ required "identity.codeKeySecret.key is required" .Values.identity.codeKeySecret.key }}
             - name: TOHE_KNOWN_GAMES
               value: {{ required "knownGames is required: the games the API accepts saves for, such as hello" .Values.knownGames | quote }}
+            {{- $oidc := .Values.identity.oidc }}
+            - name: TOHE_OIDC_ISSUER
+              value: {{ required "identity.oidc.issuer is required: the sign-in provider, such as https://accounts.google.com" $oidc.issuer | quote }}
+            - name: TOHE_OIDC_CLIENT_ID
+              value: {{ required "identity.oidc.clientId is required: the sign-in provider's OAuth client id" $oidc.clientId | quote }}
+            - name: TOHE_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "identity.oidc.clientSecretSecret.name is required: an existing Secret that holds the OAuth client secret" $oidc.clientSecretSecret.name }}
+                  key: {{ required "identity.oidc.clientSecretSecret.key is required" $oidc.clientSecretSecret.key }}
           ports:
             - name: http
               containerPort: 7100

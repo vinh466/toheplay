@@ -26,30 +26,41 @@ only on a host that names no game, so it is unreachable through the Ingress.
 
 ## Before the first sync
 
-1. **A Secret** in the release's namespace with two keys. Its name and keys are values; with the defaults below:
+1. **A Secret** in the release's namespace with three keys. Its name and keys are values; with the defaults below:
 
    | Value | Key | Holds |
    | --- | --- | --- |
    | `database.passwordSecret` | `postgres-password` | The password of the role in `database.url`. It reaches the API and the Job as `PGPASSWORD` |
-   | `identity.codeKeySecret` | `identity-code-key` | `TOHE_IDENTITY_CODE_KEY`: 32 random bytes, base64url, 43 characters. The API only; never the Job. Keep it: there is one key for now, so a new one voids every invite and link code not yet used ([identity spec §3](../../../docs/architecture/identity.md#3-data-model)) |
+   | `identity.codeKeySecret` | `identity-code-key` | `TOHE_IDENTITY_CODE_KEY`: 32 random bytes, base64url, 43 characters. The API only; never the Job. Keep it: there is one key for now, so a new one voids every invite not yet used and unbinds every profile from its Google account ([identity spec §3](../../../docs/architecture/identity.md#3-data-model)) |
+   | `identity.oidc.clientSecretSecret` | `oidc-client-secret` | `TOHE_OIDC_CLIENT_SECRET`: the Google OAuth client's secret (step 2). The API only |
 
    Make the code key once, for example with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`.
    The API refuses a key of the wrong shape, and the public key of the repository's `.env.example`.
-2. **An image pull secret** for `ghcr.io`, named in `imagePullSecrets` (such as `ghcr-secret`).
-3. **The database:** a database and a role, both `tohe` by default, that may create schemas in that database. The
+2. **A Google OAuth client** ([ADR-0012](../../../docs/decisions/0012-sign-in-with-google.md)), in the Google Cloud
+   console of a project of yours:
+   - the OAuth consent screen: type External, the app's name, a support e-mail, and the only scope `openid` (no e-mail,
+     no profile). In Testing mode only listed test users can sign in; publish it to let anyone with an invite in. With
+     `openid` alone Google asks for no verification;
+   - Credentials → Create credentials → OAuth client ID, type **Web application**, authorised redirect URI exactly
+     `https://<playersHost>/play/auth` (no JavaScript origin is needed);
+   - its client id goes in `identity.oidc.clientId`, its secret in the Secret of step 1.
+   The API reaches Google only when someone signs in (discovery on the first sign-in, then the token endpoint and its
+   keys), so it starts and answers ready without it.
+3. **An image pull secret** for `ghcr.io`, named in `imagePullSecrets` (such as `ghcr-secret`).
+4. **The database:** a database and a role, both `tohe` by default, that may create schemas in that database. The
    role may open at most 10 connections (below).
-4. **DNS** ([ADR-0010](../../../docs/decisions/0010-first-level-game-hosts.md), decision 4):
+5. **DNS** ([ADR-0010](../../../docs/decisions/0010-first-level-game-hosts.md), decision 4):
    - the players' host, `<playersHost>`;
    - every game's host, `game-<id>.<playersHost>`, one level below it: **one proxied wildcard record
      `*.<playersHost>`** in Cloudflare. Its free Universal SSL covers the apex and one level of subdomain, so the
      edge certificate covers every game's host: there is no certificate to buy. A host no Ingress names gets the
      edge's `404`. The zone's other first-level hosts keep their own explicit records, which win over the wildcard.
      No platform host may start with `game-` (decision 3).
-5. **Cloudflare features off on the players' host and the games' hosts**, because they inject scripts or rewrite
+6. **Cloudflare features off on the players' host and the games' hosts**, because they inject scripts or rewrite
    pages, which the games' Content Security Policy and the Play hub's offline cache refuse: Rocket Loader, Email
    Obfuscation, and automatic Web Analytics (RUM).
-6. **Access logs** at the edge should keep neither client IP addresses nor the query strings of `/play/join` `[A]`:
-   the app stores no IP ([ADR-0009](../../../docs/decisions/0009-private-app-for-friends.md), decision 4).
+7. **Access logs** at the edge should keep neither client IP addresses nor the query strings of `/play/join` and
+   `/play/auth` `[A]` (the latter holds Google's single-use code): the app stores no IP ([ADR-0009](../../../docs/decisions/0009-private-app-for-friends.md), decision 4).
 
 ## Values
 
@@ -67,6 +78,9 @@ only on a host that names no game, so it is unreachable through the Ingress.
 | `database.url` | `postgres://tohe@postgres-rw.data.svc.cluster.local:5432/tohe?sslmode=disable` | `DATABASE_URL`, **without a password**; the chart refuses one that holds a password |
 | `database.passwordSecret.name`, `.key` | none (required), `postgres-password` | The Secret and key of the password, given as `PGPASSWORD` |
 | `identity.codeKeySecret.name`, `.key` | none (required), `identity-code-key` | The Secret and key of `TOHE_IDENTITY_CODE_KEY`, for the API only |
+| `identity.oidc.issuer` | `https://accounts.google.com` | `TOHE_OIDC_ISSUER`, the sign-in provider. An `http://` issuer is refused unless `playersHost` is `localhost` or `*.localhost` |
+| `identity.oidc.clientId` | none, required | `TOHE_OIDC_CLIENT_ID`, the OAuth client's id |
+| `identity.oidc.clientSecretSecret.name`, `.key` | none (required), `oidc-client-secret` | The Secret and key of `TOHE_OIDC_CLIENT_SECRET`, for the API only |
 | `api.resources` | requests 50m / 128Mi, limits 500m / 384Mi | |
 | `migrate.resources` | requests 50m / 128Mi, limits 500m / 384Mi | |
 | `web.replicas`, `web.resources` | 1; requests 10m / 32Mi, limits 200m / 128Mi | |
@@ -75,12 +89,14 @@ only on a host that names no game, so it is unreachable through the Ingress.
 | `ingress.className` | `traefik` | |
 | `ingress.annotations` | `{}` | Added to both Ingresses, such as `traefik.ingress.kubernetes.io/router.entrypoints: websecure` |
 | `ingress.players.tls`, `ingress.games.tls` | `[]` | Each Ingress's `tls` list, as Kubernetes takes it. Empty when the edge terminates TLS. When it is not, `ingress.games.tls` must list every game's host, `game-<id>.<playersHost>`, and change with `knownGames` |
-| `networkPolicy.enabled` | `false` | When on: each pod takes traffic only from the ingress controller's namespace; `api` and the Job reach only DNS and the database; `web` and `games` reach nothing |
+| `networkPolicy.enabled` | `false` | When on: each pod takes traffic only from the ingress controller's namespace; `api` and the Job reach only DNS and the database, and `api` the sign-in provider too; `web` and `games` reach nothing |
 | `networkPolicy.ingressNamespace` | `kube-system` | The ingress controller's namespace |
 | `networkPolicy.dns.namespace`, `.podSelector` | `kube-system`, `k8s-app: kube-dns` | The cluster's DNS pods |
 | `networkPolicy.database.namespace`, `.podSelector`, `.port` | `data`, `cnpg.io/cluster: postgres`, `5432` | The database pods |
+| `networkPolicy.identityProvider.to`, `.ports` | any IPv4 address outside `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `100.64.0.0/10`; TCP 443 | Where `api` may reach the sign-in provider: NetworkPolicy peers and ports, neither empty (an empty `to` would allow every address). Google's endpoints have no fixed addresses |
 
-`helm template` fails, naming the value, when `playersHost`, `knownGames` or a Secret name is missing, when
+`helm template` fails, naming the value, when `playersHost`, `knownGames`, `identity.oidc.clientId`,
+`identity.oidc.issuer` or a Secret name is missing, when
 `playersHost` is not a bare DNS name, when an id of `knownGames` is not a game id (kebab-case, at most 58 characters)
 or is listed twice, and when `database.url` holds a password. `deploy/helm/toheplay/ci/values.yaml`
 is a complete example, with prod's shape.
@@ -97,12 +113,13 @@ limit.
 
 ## The owner's command
 
-Invites and recovery are made by a command in the API's image, run interactively in the API's pod
+Invites, and signing a lost device out, are done by a command in the API's image, run interactively in the API's pod
 ([identity spec §4.6](../../../docs/architecture/identity.md#46-owner-commands-k8b)):
 
 ```sh
 kubectl exec -it deploy/<release>-api -- node dist/identity-cli.js invite create --label <who>
 kubectl exec -it deploy/<release>-api -- node dist/identity-cli.js invite list
+kubectl exec -it deploy/<release>-api -- node dist/identity-cli.js signout <username>
 ```
 
 Never as a Job, and never with its output piped: a command that makes a code prints it only to a terminal, so a code

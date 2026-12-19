@@ -1,0 +1,57 @@
+# The cluster check's sign-in provider (packet identity-oidc, O7; ADR-0012 §8): the mock provider in namespace `idp`,
+# Service `mock-idp` on port 8080. The API reaches it at http://mock-idp.idp.svc.cluster.local:8080/tohe, and Chromium
+# at the same address through a host-resolver rule and a port-forward (run.sh), since the mock names its issuer after
+# the request's host. run.sh fills in the image (deploy/compose/compose.yaml's). Throwaway: no volume.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-idp
+  namespace: idp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mock-idp
+  template:
+    metadata:
+      labels:
+        app: mock-idp
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mock-idp
+          image: MOCK_IDP_IMAGE
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: JSON_CONFIG
+              value: '{"interactiveLogin":true}'
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /tohe/.well-known/openid-configuration
+              port: http
+            periodSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-idp
+  namespace: idp
+spec:
+  selector:
+    app: mock-idp
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

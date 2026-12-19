@@ -53,11 +53,15 @@ export class FakeServer implements SyncApi, EntryApi {
     get: [] as Scripted<Result<'GET /api/saves/{profileId}/{gameId}'>>[],
     list: [] as Scripted<Result<'GET /api/saves/{profileId}'>>[],
     me: [] as Scripted<Result<'GET /api/identity/me'>>[],
-    redeemInvite: [] as Scripted<Result<'POST /api/identity/invites/redeem'>>[],
+    startSignIn: [] as Scripted<Result<'POST /api/identity/sign-in/start'>>[],
+    finishSignIn: [] as Scripted<Result<'POST /api/identity/sign-in/finish'>>[],
     checkUsername: [] as Scripted<Result<'POST /api/identity/usernames/check'>>[],
-    redeemLinkCode: [] as Scripted<Result<'POST /api/identity/link-codes/redeem'>>[],
+    signOut: [] as Scripted<Result<'POST /api/identity/me/sign-out'>>[],
   };
-  readonly redeemBodies: unknown[] = [];
+  /** Every finish body sent. */
+  readonly finishBodies: unknown[] = [];
+  /** The profile the signing-in account holds at the provider, if any; a finish with an invite makes one. */
+  account: { profileId: string; username: string } | undefined;
   revisionCounter = 0;
 
   constructor(held: string | undefined = P) {
@@ -144,17 +148,27 @@ export class FakeServer implements SyncApi, EntryApi {
     return { ok: true, status: 200, body: { profileId: this.held, username: 'mai', avatar: 'avatar-1' } } as const;
   }
 
-  async redeemInvite(body: { code: string; username: string; profileId: string; nonce: string }) {
-    this.calls.push('redeemInvite');
-    this.redeemBodies.push(structuredClone(body));
-    const scripted = this.script.redeemInvite.shift();
+  async startSignIn() {
+    this.calls.push('startSignIn');
+    const scripted = this.script.startSignIn.shift();
     if (scripted) return scripted();
-    this.held = body.profileId;
-    return {
-      ok: true,
-      status: 201,
-      body: { profileId: body.profileId, username: body.username, avatar: 'avatar-1' },
-    } as const;
+    return { ok: true, status: 200, body: { url: 'https://idp.test/authorize?state=s' } } as const;
+  }
+
+  async finishSignIn(body: { query: string; invite?: { code: string; username: string; avatar?: string } }) {
+    this.calls.push('finishSignIn');
+    this.finishBodies.push(structuredClone(body));
+    const scripted = this.script.finishSignIn.shift();
+    if (scripted) return scripted();
+    let created = false;
+    if (!this.account) {
+      if (!body.invite) return fail(400, 'no_profile');
+      this.account = { profileId: crypto.randomUUID(), username: body.invite.username.toLowerCase() };
+      created = true;
+    }
+    this.held = this.account.profileId;
+    const answer = { ...this.account, avatar: 'avatar-1', created };
+    return { ok: true, status: created ? 201 : 200, body: answer } as const;
   }
 
   async checkUsername(_body: { code: string; username: string }) {
@@ -164,12 +178,12 @@ export class FakeServer implements SyncApi, EntryApi {
     return { ok: true, status: 200, body: { available: true } } as const;
   }
 
-  async redeemLinkCode(body: { code: string }) {
-    this.calls.push('redeemLinkCode');
-    this.redeemBodies.push(structuredClone(body));
-    const scripted = this.script.redeemLinkCode.shift();
+  async signOut() {
+    this.calls.push('signOut');
+    const scripted = this.script.signOut.shift();
     if (scripted) return scripted();
-    return fail(400, 'invalid_or_expired');
+    this.held = undefined;
+    return { ok: true, status: 204, body: undefined } as const;
   }
 }
 

@@ -1,5 +1,6 @@
-// The local dev stack (ADR-0005): PostgreSQL and Caddy under the Compose project `toheplay`. Zero dependencies;
-// runs on Node >= 23.6 (type stripping). See docs/guides/development.md, "Local stack".
+// The local dev stack (ADR-0005): PostgreSQL, the mock sign-in provider (ADR-0012) and Caddy under the Compose
+// project `toheplay`. Zero dependencies; runs on Node >= 23.6 (type stripping). See docs/guides/development.md,
+// "Local stack".
 //
 //   node scripts/stack.ts up       start detached, wait until healthy
 //   node scripts/stack.ts down     stop and remove the containers, keep the volumes

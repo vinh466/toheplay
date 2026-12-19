@@ -26,3 +26,9 @@ area; they are not copied here.
   with the standalone `pnpm` and with Node 26's own. CI does not. Before committing, check `git diff pnpm-lock.yaml`
   for `@pnpm/exe`: revert the file, or remove only those entries when the change also holds a real dependency.
   Evidence: [M0 log](plans/m0-walking-skeleton/log.md), 2026-12-13 (K10).
+- **2026-12-19. A k3d cluster inherits the host's DNS search domains.** The cluster check's sign-ins timed out: every
+  in-cluster lookup took 4 s, because the node's `/etc/resolv.conf` carried the development host's search domains (a
+  VPN's among them), and with Kubernetes' `ndots:5` each name was first tried against a server that answered
+  SERVFAIL after 2 s. Long-lived database connections had hidden it until the API opened new ones per request. When
+  a cluster test times out on the network, time a lookup from inside the pod before suspecting the code; `run.sh`
+  now drops the host's search domains. Evidence: [P3 log](plans/p3-mvp/log.md), 2026-12-19 (identity-oidc).

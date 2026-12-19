@@ -288,9 +288,20 @@ async function smoke(): Promise<void> {
       'TOHE_IDENTITY_CODE_KEY',
       '-e',
       'TOHE_KNOWN_GAMES=hello',
+      // The provider is discovered on the first sign-in only, so the API starts and answers ready with no route to it.
+      '-e',
+      'TOHE_OIDC_ISSUER=https://accounts.google.com',
+      '-e',
+      'TOHE_OIDC_CLIENT_ID=smoke.apps.googleusercontent.com',
+      '-e',
+      'TOHE_OIDC_CLIENT_SECRET',
       images.api,
     ],
-    { ...database, TOHE_IDENTITY_CODE_KEY: randomBytes(32).toString('base64url') },
+    {
+      ...database,
+      TOHE_IDENTITY_CODE_KEY: randomBytes(32).toString('base64url'),
+      TOHE_OIDC_CLIENT_SECRET: randomBytes(16).toString('hex'),
+    },
   );
   const webFlags = [...LOCKED, '--tmpfs', '/config:mode=1777', '--tmpfs', '/data:mode=1777'];
   // The players' host refuses to start without the games' origins, or with anything but https origins (C5).

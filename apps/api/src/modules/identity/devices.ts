@@ -1,5 +1,5 @@
 // Devices and the device credential (identity spec §3.1, §4.2, §4.4, §5): who a request is, the resolver other modules
-// call, `getMe`, and putting a profile on a device inside a redemption's transaction.
+// call, `getMe`, and putting a profile on a device inside a sign-in's transaction.
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -114,7 +114,7 @@ export interface IssuedDevice {
   readonly credential: string;
 }
 
-// Inside a redemption's transaction: puts `profileId` on the request's device with a new credential (the switch of
+// Inside a sign-in's transaction: puts `profileId` on the request's device with a new credential (the switch of
 // §4.4, one UPDATE under the row's lock, B8), or on a new device row when the request had no valid device or its
 // credential changed meanwhile. The old credential stops working at once; the server never adopts a credential the
 // client brings (§5.1).
@@ -143,26 +143,6 @@ export async function takeProfile(
     .values({ id, credential_hash: hash, profile_id: profileId, created_at: now, last_seen_at: now })
     .execute();
   return { deviceId: id, credential };
-}
-
-// Gives an existing device row a new credential, if it still holds `profileId` (the replay of §4.1 step 6).
-export async function renewCredential(
-  tx: Transaction<IdentityTables>,
-  now: Date,
-  deviceId: string,
-  profileId: string,
-): Promise<IssuedDevice | undefined> {
-  const credential = newCredential();
-  const hash = tokenHash(credential);
-  if (hash === undefined) throw new Error('identity: a new credential failed its own format check');
-  const renewed = await tx
-    .updateTable('devices')
-    .set({ credential_hash: hash, last_seen_at: now })
-    .where('id', '=', deviceId)
-    .where('profile_id', '=', profileId)
-    .returning(['id'])
-    .executeTakeFirst();
-  return renewed === undefined ? undefined : { deviceId, credential };
 }
 
 export function setDeviceCookie(c: Context, credential: string): void {

@@ -34,8 +34,19 @@ const migrateSchema = z.object({
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
 });
 
+// The sign-in provider of identity §4.1 (ADR-0012): its issuer, an http(s) URL; checked against the players' origin
+// by the loader (an http:// issuer only on a loopback players' host).
+const oidcIssuer = z
+  .string()
+  .optional()
+  .refine((value) => value === undefined || isIssuerUrl(value), 'must be an http:// or https:// URL with no query');
+
 // What the API process reads: the migrate settings and its own.
 const apiSchema = migrateSchema.extend({
+  TOHE_OIDC_ISSUER: oidcIssuer,
+  TOHE_OIDC_CLIENT_ID: z.string().min(1).optional(),
+  // Never logged; no message repeats it.
+  TOHE_OIDC_CLIENT_SECRET: z.string().min(1).optional(),
   TOHE_API_HOST: z.string().min(1).default('127.0.0.1'),
   TOHE_API_PORT: z.coerce.number().int().min(1).max(65_535).default(7100),
   TOHE_PLAYERS_ORIGIN: playersOrigin,
@@ -68,6 +79,21 @@ export const LOCAL_ONLY_CODE_KEY = '-_KWgXc9wilPYNAIU-7AYGizKWTkcO--VVp9-aiiYHk'
 export function isLocalOrigin(origin: string): boolean {
   const host = new URL(origin).hostname;
   return host === 'localhost' || host.endsWith('.localhost');
+}
+
+// True when a players' origin is on this machine: a local name or 127.0.0.1 (the E2E harness). Only there may the
+// sign-in provider be http:// (identity §4.1, ADR-0012 §8): prod's players' host can never be one of these.
+export function isLoopbackOrigin(origin: string): boolean {
+  return isLocalOrigin(origin) || new URL(origin).hostname === '127.0.0.1';
+}
+
+function isIssuerUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.search === '' && url.hash === '';
+  } catch {
+    return false;
+  }
 }
 
 // A code key from its base64url form: exactly 43 characters that decode to 32 bytes, or undefined.
@@ -135,8 +161,16 @@ export interface MigrateConfig {
   readonly logLevel: LogLevel;
 }
 
-// What the API process needs. No default for the origin, the code key or the games, since a wrong value is a
-// security fault (identity §3, §5.3) or a silent loss of every push.
+// The one sign-in provider (identity §4.1; ADR-0012 §1). The redirect URI is derived from the players' origin.
+export interface OidcSettings {
+  readonly issuer: URL;
+  readonly clientId: string;
+  // Never logged.
+  readonly clientSecret: string;
+}
+
+// What the API process needs. No default for the origin, the code key, the provider or the games, since a wrong value
+// is a security fault (identity §3, §4.1, §5.3) or a silent loss of every push.
 export interface ApiConfig extends MigrateConfig {
   readonly host: string;
   readonly port: number;
@@ -144,6 +178,7 @@ export interface ApiConfig extends MigrateConfig {
   // TOHE_IDENTITY_CODE_KEY, decoded. Never logged.
   readonly identityCodeKey: Buffer;
   readonly knownGames: readonly KnownGame[];
+  readonly oidc: OidcSettings;
 }
 
 // What the owner's commands need.
@@ -179,11 +214,31 @@ export function loadApiConfig(environment: NodeJS.ProcessEnv = process.env): Api
   const playersOrigin = env.TOHE_PLAYERS_ORIGIN;
   const identityCodeKey = env.TOHE_IDENTITY_CODE_KEY;
   const knownGames = env.TOHE_KNOWN_GAMES;
-  if (playersOrigin === undefined || identityCodeKey === undefined || knownGames.length === 0) {
+  const issuer = env.TOHE_OIDC_ISSUER;
+  const clientId = env.TOHE_OIDC_CLIENT_ID;
+  const clientSecret = env.TOHE_OIDC_CLIENT_SECRET;
+  if (
+    playersOrigin === undefined ||
+    identityCodeKey === undefined ||
+    knownGames.length === 0 ||
+    issuer === undefined ||
+    clientId === undefined ||
+    clientSecret === undefined
+  ) {
     missing([
       playersOrigin === undefined ? 'TOHE_PLAYERS_ORIGIN: required by the API' : undefined,
       identityCodeKey === undefined ? 'TOHE_IDENTITY_CODE_KEY: required by the API' : undefined,
       knownGames.length === 0 ? 'TOHE_KNOWN_GAMES: required by the API, with at least one game' : undefined,
+      issuer === undefined ? 'TOHE_OIDC_ISSUER: required by the API (the sign-in provider, ADR-0012)' : undefined,
+      clientId === undefined ? 'TOHE_OIDC_CLIENT_ID: required by the API' : undefined,
+      clientSecret === undefined ? 'TOHE_OIDC_CLIENT_SECRET: required by the API' : undefined,
+    ]);
+  }
+  const issuerUrl = new URL(issuer);
+  if (issuerUrl.protocol !== 'https:' && !isLoopbackOrigin(playersOrigin)) {
+    missing([
+      "TOHE_OIDC_ISSUER: must be https://; http:// is only for a players' origin on localhost, *.localhost or " +
+        '127.0.0.1 (identity §4.1)',
     ]);
   }
   return {
@@ -193,6 +248,7 @@ export function loadApiConfig(environment: NodeJS.ProcessEnv = process.env): Api
     port: env.TOHE_API_PORT,
     ...refuseLocalOnlyKey(playersOrigin, identityCodeKey),
     knownGames,
+    oidc: { issuer: issuerUrl, clientId, clientSecret },
   };
 }
 
