@@ -173,14 +173,14 @@ function checkLockedDown(container: string): void {
   check(`${container}: no effective capability`, effective !== undefined && /^0+$/.test(effective), String(effective));
 }
 
-// The players' host's full Content Security Policy (packet K9b, E5): its own files only, and frames from the known
-// games' origins, TOHE_GAME_ORIGINS (ADR-0010, decision 5). The E2E suite proves it in a browser against the chart
+// The players' host's full Content Security Policy (packet K9b, E5): its own files only, and frames and covers
+// (ADR-0013) from the known games' origins, TOHE_GAME_ORIGINS (ADR-0010, decision 5). The E2E suite proves it in a browser against the chart
 // (apps/play/e2e/csp.spec.ts).
 const WEB_CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self' data:",
+  `img-src 'self' data: ${GAME_ORIGINS}`,
   "font-src 'self'",
   "connect-src 'self'",
   `frame-src ${GAME_ORIGINS}`,

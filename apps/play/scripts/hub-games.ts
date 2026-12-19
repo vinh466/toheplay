@@ -47,6 +47,9 @@ export function loadHubGames(dirs: readonly string[]): HubGame[] {
         title: m.title,
         capabilities: m.capabilities,
         saveBytes: m.budgets.saveBytes,
+        orientation: m.orientation,
+        ...(m.cover === undefined ? {} : { cover: m.cover }),
+        ...(m.hook === undefined ? {} : { hook: m.hook }),
       });
     }
   }

@@ -90,6 +90,8 @@ window.addEventListener('message', (event) => {
     save: config.save,
     locale: config.locale,
     muted: config.muted,
+    // A hub before ADR-0013 sends no theme: `theme: null` in the config leaves it out.
+    ...(config.theme === null ? {} : { theme: config.theme }),
   };
   record.toGame.push({ at, data: init });
   frame.contentWindow.postMessage(init, gameOrigin, [channel.port2]);
@@ -98,7 +100,7 @@ window.addEventListener('message', (event) => {
 window.fakeHub = {
   /**
    * Frames the game. `config`: `gameUrl` (the entry's URL, on the game's own origin), `id`, `version`, `saveBytes`,
-   * `seed`, `save` (or null), `locale`, `muted`, and `encodeHub` (true: `#hub=` holds the URL-encoded origin; false:
+   * `seed`, `save` (or null), `locale`, `muted`, `theme` (`light`, `dark`, or null for none), and `encodeHub` (true: `#hub=` holds the URL-encoded origin; false:
    * the origin as is).
    */
   start(options) {
@@ -119,6 +121,10 @@ window.fakeHub = {
   },
   resume() {
     post({ tohe: true, type: 'resume' });
+  },
+  /** Sends `settings` (ADR-0013). */
+  settings(theme, muted) {
+    post({ tohe: true, type: 'settings', theme, muted });
   },
   /** Sends any message to the game over the session's port. */
   post,

@@ -14,6 +14,10 @@ import { saveDataSchema } from './save-data.ts';
 export const LOCALES = ['vi', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 
+/** The theme the hub shows, resolved: the hub follows the device (ADR-0013). */
+export const THEMES = ['light', 'dark'] as const;
+export type Theme = (typeof THEMES)[number];
+
 /** Why the hub refused a save. A reader accepts any string here; new codes may be added without a new protocol. */
 export const SAVE_ERROR_CODES = ['invalid', 'too-large', 'not-declared', 'storage-failed'] as const;
 export type SaveErrorCode = (typeof SAVE_ERROR_CODES)[number];
@@ -45,7 +49,12 @@ const initFields = {
   save: z.nullable(saveDataSchema(MAX_SAVE_BYTES)),
   locale: z.enum(LOCALES),
   muted: z.boolean(),
+  theme: z.enum(THEMES),
 };
+// A hub cached on a phone may be older than the game (§4.1), and hubs before ADR-0013 send no theme: a reader takes
+// `init` without one.
+const initReaderFields = { ...initFields, theme: z.optional(z.enum(THEMES)) };
+const settingsFields = { tohe: marker, type: z.literal('settings'), muted: z.boolean(), theme: z.enum(THEMES) };
 const savedOkFields = { tohe: marker, type: z.literal('saved'), requestId, ok: z.literal(true) };
 const savedErrorFields = { tohe: marker, type: z.literal('saved'), requestId, ok: z.literal(false) };
 const pauseFields = { tohe: marker, type: z.literal('pause') };
@@ -69,7 +78,8 @@ export function createGameMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) 
 /** What the hub reads from a game, with the default save budget. */
 export const gameMessageSchema = createGameMessageSchema();
 
-export const initMessageSchema = z.object(initFields);
+export const initMessageSchema = z.object(initReaderFields);
+export const settingsMessageSchema = z.object(settingsFields);
 export const savedMessageSchema = z.discriminatedUnion('ok', [
   z.object(savedOkFields),
   z.object({ ...savedErrorFields, error: z.string() }),
@@ -83,6 +93,7 @@ export const hubMessageSchema = z.discriminatedUnion('type', [
   savedMessageSchema,
   pauseMessageSchema,
   resumeMessageSchema,
+  settingsMessageSchema,
 ]);
 
 // Exact: what a sender must send.
@@ -105,6 +116,7 @@ export const exactHubMessageSchema = z.discriminatedUnion('type', [
   ]),
   z.strictObject(pauseFields),
   z.strictObject(resumeFields),
+  z.strictObject(settingsFields),
 ]);
 
 export type HelloMessage = z.output<typeof helloMessageSchema>;
@@ -116,6 +128,7 @@ export type InitMessage = z.output<typeof initMessageSchema>;
 export type SavedMessage = z.output<typeof savedMessageSchema>;
 export type PauseMessage = z.output<typeof pauseMessageSchema>;
 export type ResumeMessage = z.output<typeof resumeMessageSchema>;
+export type SettingsMessage = z.output<typeof settingsMessageSchema>;
 /** A hub message as a game reads it: `saved.error` may be a code this version does not know. */
 export type HubMessage = z.output<typeof hubMessageSchema>;
 /** A message the hub sends. */

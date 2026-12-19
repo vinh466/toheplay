@@ -10,6 +10,7 @@ export const game: HubGame = {
   title: { vi: 'Xin chào', en: 'Hello' },
   capabilities: ['save'],
   saveBytes: 100,
+  orientation: 'any',
 };
 
 export const hello = { tohe: true, type: 'hello', protocol: 1, id: 'hello', version: '1.0.0' };

@@ -193,7 +193,7 @@ test.describe('with the API cut by page.route', () => {
     await context.setOffline(false);
 
     await page.goto(url('join'));
-    await expect(page.getByText('1 bản lưu chưa đồng bộ', { exact: false })).toBeVisible();
+    await expect(page.getByText('1 bản lưu chưa gửi lên', { exact: false })).toBeVisible();
     await page.getByRole('button', { name: 'Đăng nhập với Google' }).click();
     await loginAtProvider(page, profileA.subject);
     expect(await deviceProfile(page)).toMatchObject({ id: profileA.id, username: usernameA, server: 'created' });

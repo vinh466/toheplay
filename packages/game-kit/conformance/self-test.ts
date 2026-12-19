@@ -105,15 +105,17 @@ const fixtures: Record<string, { breakIt: (dir: string) => void; fails: string[]
     fails: ['plays offline after one online load'],
   },
   'wrong-hello': {
-    // The game's hello says 0.1.0; the manifest the hub loads says otherwise, so the hub must not answer it.
+    // The game's hello says its built version; the manifest the hub loads says otherwise, so the hub must not answer.
     breakIt: (dir) =>
-      editFile(join(dir, 'game.json'), (json) => JSON.stringify({ ...JSON.parse(json), version: '0.1.1' })),
+      editFile(join(dir, 'game.json'), (json) => JSON.stringify({ ...JSON.parse(json), version: '9.9.9' })),
     fails: [
       'the handshake completes within 10 s',
       'the first message is a hello that matches the manifest',
       'a save round-trips',
       'pause and resume are delivered',
       'plays offline after one online load',
+      'settings reach the game during play',
+      'starts on an init without a theme',
     ],
   },
 };

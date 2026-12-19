@@ -43,11 +43,11 @@ MVP · [Q-010](../../questions.md#q-010-will-third-parties-build-games) · ADR-0
 
 ### REQ-GAMES-007: Contract addition: the hub tells a game the theme, and when it changes
 
-MVP, first invite · not designed · both games use it (P1 plan, the games)
+MVP, first invite · [ADR-0013](../../decisions/0013-theme-settings-orientation.md), [Game Contract §4.3](../../architecture/contracts/game-contract.md#43-hub--game) · both games use it (P1 plan, the games)
 
 ### REQ-GAMES-008: Contract addition: the hub tells a game when a setting changes during play
 
-MVP, first invite · not designed · both games use it (P1 plan, the games)
+MVP, first invite · [ADR-0013](../../decisions/0013-theme-settings-orientation.md), [Game Contract §4.3](../../architecture/contracts/game-contract.md#43-hub--game) · both games use it (P1 plan, the games)
 
 ### REQ-GAMES-009: The kit pieces both games use: HUD, synthesized sound, haptics
 

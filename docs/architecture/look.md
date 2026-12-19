@@ -90,7 +90,8 @@ lists every pair the screens use, and its test fails below the target. The pairs
 - Two `<meta name="theme-color">` tags with `media="(prefers-color-scheme: …)"`, from `page` light and dark. The web
   app manifest takes the light `page` as `theme_color` and `background_color` (one value only).
 - Dark is warm charcoal, never pure black.
-- The theme a game receives is `contract-theme-settings`' work; until then games follow the device themselves.
+- A game receives the hub's theme in `init` and each change in `settings`
+  ([ADR-0013](../decisions/0013-theme-settings-orientation.md)).
 
 ## 4. Type, shape, motion
 
@@ -125,16 +126,19 @@ already passes §1. "‹ Trò chơi" is the one label for going back to the shel
   clay `#f3c9b8`, turmeric `#f5dba0`, leaf `#cfe0cf`, indigo `#c9d8ea`; the index is the sum of the UTF-16 code units
   of the game id, modulo 4. The band shows the title's first character, upper case, 4 rem, 700, centred, in `#201a16`
   (11.35 to 12.72:1 on the four) `[A]`. The card's
-  ink border separates it from the page. There is no cover in the manifest yet (Q-027).
+  ink border separates it from the page. A game with a `cover` (ADR-0013) shows it in the band, from its own origin;
+  the band's letter stays when it has none or it does not load. A game's `hook` is one line under the title, in
+  `ink-soft`.
+- The install card's buttons are quiet: on the shelf, brand is for **Chơi** (§7, item 4).
 - With no game: "Chưa có trò nào."
 - **Loading:** the game list is built in, so it never waits; the whole hub waits for the profile from the device
   (`routes/layout.tsx`). After 300 ms of that wait, it shows "Đang tải…" centred, instead of a blank page.
 
 ### The game, `/play/<id>`
 
-- A top bar 48 px high: a back button **"‹ Trò chơi"**, a router link to `/play/` (today a full-page link to `/`, a
-  bug), then the game's title. That is the one way back (REQ-PLAY-003). No confirmation: the game saves on the device
-  as it plays (REQ-PLAY-004).
+- A top bar 48 px high: a back button **"‹ Trò chơi"**, a router link to `/play/`, then the game's title, then the
+  sound switch, **"Tắt tiếng"** or **"Bật tiếng"** (ADR-0013, the master's `[A]`). The back button is the one way
+  back (REQ-PLAY-003). No confirmation: the game saves on the device as it plays (REQ-PLAY-004).
 - The bar is not fixed: it is the first row of the full-height column, and the frame fills the rest. The title is one
   line, at most the bar's width less the button; a longer title wraps to a second line and the bar grows.
 - While the frame starts: "Đang mở…" after 300 ms, centred.
@@ -147,7 +151,8 @@ already passes §1. "‹ Trò chơi" is the one label for going back to the shel
 | First open, offline | "Trò này cần mạng để mở lần đầu." + Thử lại |
 | It did not start (`handshake-failed`, online) | "Chưa mở được trò này." + Thử lại |
 | It crashed (`failed`) | "Trò này vừa gặp lỗi." + Thử lại |
-| Restarted on a newer save (`playing` with `restarted`) | "Đã lấy bản lưu mới nhất." as a `notice` pill at the top centre of the frame, as today, gone after 4 s (today it never clears) |
+| Restarted on a newer save (`playing` with `restarted`) | "Đã lấy bản lưu mới nhất." as a `notice` pill at the top centre of the frame, gone after 4 s |
+| Held the wrong way (ADR-0013) | "Xoay dọc máy để chơi." or "Xoay ngang máy để chơi.", the game paused |
 
 ### Entering, `/play/join` and `/play/auth`
 
@@ -223,7 +228,9 @@ nữa." Then **Đã hiểu**, which closes the sheet and sets the key.
 - `packages/ui`: the contrast test over `contrast.ts`, both themes.
 - `apps/play` unit: the install card's choice of row from the browser it is given; the notice clears.
 - E2E (`pnpm e2e`): each game on the shelf has a card with **Chơi**; the back button returns to `/play/`; the pages
-  render in dark (`colorScheme: 'dark'`) with no failing contrast pair (axe's `color-contrast` rule).
+  render in light and dark (`colorScheme`) and every piece of text meets its target against the colour behind it
+  (`apps/play/e2e/look.spec.ts`, with `contrastRatio` from `packages/ui`: axe's `color-contrast` rule would be a new
+  dependency, a T3 change under ADR-0006).
 - Strings that change also change where tests assert them today: `apps/play/e2e/play.spec.ts` (the restarted notice,
   the links back) and `docs/architecture/play.md` (the restarted notice).
 

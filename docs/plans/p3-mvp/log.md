@@ -88,3 +88,16 @@ Append-only. Newest last.
   kit goes into `game-ui` (Q-026); `cover` and `hook` go into `contract-theme-settings` (Q-027); Be Vietnam Pro
   (Q-028); v1's repository is archived now and deleted after M6 (Q-029, runbook step 9); the look spec is accepted
   for `play-look`. The plan's M3 and M4–M6 rows changed to match.
+- **2026-12-19. Packets [contract-theme-settings](packets/contract-theme-settings.md) and
+  [play-look](packets/play-look.md) built** (M3), on branch `m3-theme-look`. The owner asked: "ok làm
+  contract-theme-settings và play-look đi".
+  - [ADR-0013](../../decisions/0013-theme-settings-orientation.md), proposed: `init.theme`, the message `settings`,
+    and the optional manifest fields `orientation`, `cover` and `hook`, all inside protocol 1. Conformance gained two
+    checks; `hello` 0.2.0 follows the theme and has a cover, a hook and `portrait`.
+  - `packages/ui` holds the look's tokens, fonts and shared styles; the hub and the entry page use them, light and
+    dark as the device is. The sound switch in the game's top bar is the master's addition to the look `[A]`, so
+    `muted` can change.
+  - One crew `build` (opencode, 123 s, $0) changed the entry and profile screens' copy: gate passed, the diff exact to
+    the brief, applied as is.
+  - The look's e2e contrast check is the suite's own, with `packages/ui`'s `contrastRatio`, not axe: a new
+    dependency would be T3 (ADR-0006).

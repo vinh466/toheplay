@@ -7,17 +7,20 @@ import type { BeforeInit } from './before-init.ts';
 import type { GameFrame } from './game-frame.ts';
 import { acquireLock, type HeldLock, type LockManagerLike, sessionLockName } from './lock.ts';
 import { GameSession, type SessionEvent } from './session.ts';
+import type { SettingsSource } from './settings.ts';
 
 /** Restarts allowed within `RESTART_WINDOW_MS`; one more shows the error view (H6) `[A]`. */
 export const MAX_RESTARTS = 3;
 export const RESTART_WINDOW_MS = 60_000;
+/** How long the "restarted" notice shows (look §5). */
+export const NOTICE_MS = 4_000;
 
 /** What the route shows. */
 export type PlayView =
   | { readonly kind: 'starting' }
   /** Another tab holds the session lock; this one waits in its queue (H7). */
   | { readonly kind: 'other-tab' }
-  /** The frame is shown. `restarted`: the game was restarted on a changed save (H6). */
+  /** The frame is shown. `restarted`: the game was restarted on a changed save (H6), for `NOTICE_MS`. */
   | { readonly kind: 'playing'; readonly ready: boolean; readonly restarted: boolean }
   /** The game navigated its own frame; the session ended (H6). */
   | { readonly kind: 'stopped' }
@@ -41,6 +44,8 @@ export interface ControllerOptions {
   readonly visibility: Visibility;
   readonly online: () => boolean;
   readonly beforeInit: BeforeInit;
+  /** The theme and sound setting the game follows (ADR-0013). Default: light, sound on, never changing. */
+  readonly settings?: SettingsSource;
   readonly now?: () => number;
   readonly seed?: () => number;
 }
@@ -57,6 +62,8 @@ export class PlayController {
   private readonly restarted = new WeakSet<GameSession>();
   private restarts: number[] = [];
   private stopVisibility: () => void = () => {};
+  private stopSettings: () => void = () => {};
+  private noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly options: ControllerOptions;
 
@@ -82,6 +89,12 @@ export class PlayController {
 
   async start(): Promise<void> {
     this.stopVisibility = this.options.visibility.onChange(() => this.onVisibility());
+    const settings = this.options.settings;
+    if (settings) {
+      this.stopSettings = settings.onChange(() => {
+        if (!this.disposed) this.session?.setSettings(settings.current());
+      });
+    }
     try {
       await this.holdLockAndPlay(false);
     } catch {
@@ -106,6 +119,8 @@ export class PlayController {
     if (this.disposed) return;
     this.disposed = true;
     this.stopVisibility();
+    this.stopSettings();
+    clearTimeout(this.noticeTimer);
     // The lock covers the whole session (save sync §7): release it once the session's saves are stored.
     const lock = this.lock;
     void (this.session?.end() ?? Promise.resolve()).finally(() => lock?.release());
@@ -135,12 +150,21 @@ export class PlayController {
       frame: this.options.createFrame(),
       beforeInit: this.options.beforeInit,
       hidden: () => this.options.visibility.hidden(),
+      ...(this.options.settings ? { settings: () => (this.options.settings as SettingsSource).current() } : {}),
       onEvent: (event) => this.onSessionEvent(session, event),
       ...(this.options.seed ? { seed: this.options.seed } : {}),
     });
     this.session = session;
     this.restartWhenVisible = undefined;
     this.show({ kind: 'playing', ready: false, restarted });
+    clearTimeout(this.noticeTimer);
+    if (restarted) {
+      this.noticeTimer = setTimeout(() => {
+        if (session === this.session && this.view.kind === 'playing' && this.view.restarted) {
+          this.show({ ...this.view, restarted: false });
+        }
+      }, NOTICE_MS);
+    }
     session.start();
   }
 

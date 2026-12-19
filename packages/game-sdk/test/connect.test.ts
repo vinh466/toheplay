@@ -110,7 +110,16 @@ const manifest = {
   budgets: { saveBytes: 100 },
 };
 
-const init = { tohe: true, type: 'init', protocol: 1, seed: 1234, save: { taps: 3 }, locale: 'vi', muted: true };
+const init = {
+  tohe: true,
+  type: 'init',
+  protocol: 1,
+  seed: 1234,
+  save: { taps: 3 },
+  locale: 'vi',
+  muted: true,
+  theme: 'light',
+};
 
 async function connected(hub = new FakeHub(), m: typeof manifest | Omit<typeof manifest, 'budgets'> = manifest) {
   const session = connect({ manifest: m, port: hub });
@@ -226,9 +235,24 @@ describe('the handshake', () => {
     hub.sendInit({ ...init, theme: 'dark', telemetry: { level: 1 } });
     const session = await pending;
     await hub.settle();
-    expect(session).toMatchObject({ seed: 1234, lastSave: { taps: 3 }, locale: 'vi', muted: true });
+    expect(session).toMatchObject({ seed: 1234, lastSave: { taps: 3 }, locale: 'vi', muted: true, theme: 'dark' });
     expect(hub.types()).toEqual(['hello', 'ready']);
   });
+
+  it.each([
+    [true, 'dark'],
+    [false, 'light'],
+  ] as const)(
+    'takes an init without a theme, from an older hub, and follows the device (dark: %s)',
+    async (dark, theme) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: dark && query === '(prefers-color-scheme: dark)' }));
+      const hub = new FakeHub();
+      const pending = connect({ manifest, port: hub });
+      const { theme: _, ...old } = init;
+      hub.sendInit(old);
+      expect((await pending).theme).toBe(theme);
+    },
+  );
 
   it('completes when the window answers hello synchronously', async () => {
     const listeners: ((data: unknown, ports: readonly MessagePort[]) => void)[] = [];
@@ -348,6 +372,31 @@ describe('pause and resume', () => {
     await hub.send({ tohe: true, type: 'pause' });
     expect(calls).toEqual(['second']);
     expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'game bug' }));
+  });
+});
+
+describe('settings (ADR-0013)', () => {
+  it('updates muted and theme, and tells every listener once per change until it stops', async () => {
+    const { hub, session } = await connected();
+    expect(session).toMatchObject({ muted: true, theme: 'light' });
+    const calls: unknown[] = [];
+    const stop = session.onSettings((settings) => calls.push(settings));
+    session.onSettings(() => calls.push('second'));
+    await hub.send({ tohe: true, type: 'settings', theme: 'dark', muted: true });
+    await hub.send({ tohe: true, type: 'settings', theme: 'dark', muted: true });
+    expect(session).toMatchObject({ muted: true, theme: 'dark' });
+    stop();
+    await hub.send({ tohe: true, type: 'settings', theme: 'dark', muted: false, extra: 1 });
+    await hub.send({ tohe: true, type: 'settings', theme: 'dim', muted: true });
+    expect(session).toMatchObject({ muted: false, theme: 'dark' });
+    expect(calls).toEqual([{ theme: 'dark', muted: true }, 'second', 'second']);
+  });
+
+  it('ignores settings on the window', async () => {
+    const { hub, session } = await connected();
+    hub.sendWindow({ tohe: true, type: 'settings', theme: 'dark', muted: false });
+    await hub.settle();
+    expect(session).toMatchObject({ muted: true, theme: 'light' });
   });
 });
 

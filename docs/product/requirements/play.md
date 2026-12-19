@@ -42,7 +42,7 @@ MVP · [Play hub: offline](../../architecture/play.md#offline) · owner, 2026-12
 
 ### REQ-PLAY-007: The hub installs as a web app, with a how-to on iPhone
 
-MVP `[A]` · [Play hub: offline](../../architecture/play.md#offline) (install) · v1 PRD §5.5
+MVP `[A]` · [Play hub: offline](../../architecture/play.md#offline) (install), [the look §6](../../architecture/look.md#6-installing-req-play-007) (the cards) · v1 PRD §5.5
 
 ### REQ-PLAY-008: A new hub build never applies during a game; only the current build is supported
 

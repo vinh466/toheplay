@@ -7,6 +7,8 @@
 // - Watching (H12): the record's version above the one the session expects, the record gone, or another profile on
 //   the device asks for a restart (rule 10). The controller decides when it happens.
 // - Pause and resume (H13): never before `ready`, never two `pause`s in a row.
+// - Settings (ADR-0013): the theme and `muted` go in `init`; after `ready`, each change goes in `settings`, and one
+//   that happened between `init` and `ready` is sent right after `ready`.
 import {
   HANDSHAKE_TIMEOUT_MS,
   type InitMessage,
@@ -21,6 +23,7 @@ import type { DeviceStore, Watched } from '../store/types.ts';
 import type { BeforeInit } from './before-init.ts';
 import type { GameFrame } from './game-frame.ts';
 import { SaveQueue } from './save-queue.ts';
+import { type GameSettings, sameSettings } from './settings.ts';
 
 /** The longest the hub waits for `beforeInit` before it sends `init` (H14). */
 export const PULL_BEFORE_INIT_MS = 2_500;
@@ -46,6 +49,8 @@ export interface SessionOptions {
   readonly beforeInit: BeforeInit;
   /** Whether the page is hidden now. */
   readonly hidden: () => boolean;
+  /** The settings now (ADR-0013). Default: light, sound on. */
+  readonly settings?: () => GameSettings;
   readonly onEvent: (event: SessionEvent) => void;
   /** A 32-bit unsigned integer per session (§9). Default: `crypto.getRandomValues`. */
   readonly seed?: () => number;
@@ -62,6 +67,8 @@ export class GameSession {
   private paused = false;
   private ended = false;
   private restartAsked = false;
+  /** The settings the game last heard, in `init` or `settings`. */
+  private sentSettings: GameSettings | undefined;
   /** The record version this session last saw: the one read for `init`, then each of its own writes (rule 2). */
   private expected = 0;
   /** Whether the record was there, at `init` or in what the watcher reported: only then can it disappear. */
@@ -122,6 +129,18 @@ export class GameSession {
     }
   }
 
+  /** Tells the game the settings changed (ADR-0013). Before `ready` it waits: `ready` sends what changed since `init`. */
+  setSettings(settings: GameSettings): void {
+    if (!this.ready || this.ended || this.sentSettings === undefined) return;
+    if (sameSettings(settings, this.sentSettings)) return;
+    this.sentSettings = settings;
+    this.post({ tohe: true, type: 'settings', theme: settings.theme, muted: settings.muted });
+  }
+
+  private currentSettings(): GameSettings {
+    return this.options.settings?.() ?? { theme: 'light', muted: false };
+  }
+
   /**
    * Ends the session: closes the port, removes the frame and stops watching. Resolves once the saves it accepted are
    * stored, so the next session reads the record after them. Idempotent.
@@ -169,6 +188,8 @@ export class GameSession {
     this.port = channel.port1;
     this.port.addEventListener('message', (event: MessageEvent) => this.onPortMessage(event.data));
     this.port.start();
+    const settings = this.currentSettings();
+    this.sentSettings = settings;
     const init: InitMessage = {
       tohe: true,
       type: 'init',
@@ -176,7 +197,8 @@ export class GameSession {
       seed: (this.options.seed ?? randomSeed)(),
       save,
       locale: 'vi',
-      muted: false,
+      muted: settings.muted,
+      theme: settings.theme,
     };
     frame.postInit(init, channel.port2);
     this.stops.push(store.watch(profileId, game.id, (state) => this.onWatched(state)));
@@ -197,6 +219,7 @@ export class GameSession {
       this.ready = true;
       clearTimeout(this.handshake);
       this.emit({ type: 'ready' });
+      this.setSettings(this.currentSettings());
       if (this.options.hidden()) this.setHidden(true);
       return;
     }

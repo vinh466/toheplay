@@ -71,7 +71,7 @@ export function Join() {
       {fromLink === undefined ? <SignIn /> : <InviteFlow key={fromLink.code} invite={fromLink} />}
       {profile.profile?.server === 'created' ? (
         <p>
-          <Link to="/">Về danh sách trò chơi</Link>
+          <Link to="/">‹ Trò chơi</Link>
         </p>
       ) : null}
     </main>
@@ -82,8 +82,8 @@ function SwitchLine({ warning }: { warning: SwitchWarning }) {
   const name = warning.username ?? 'hiện tại';
   return (
     <p className="hint">
-      Máy này đang dùng hồ sơ “{name}”. Đăng nhập tài khoản khác thì hồ sơ này rời máy; muốn quay lại, đăng nhập lại
-      bằng tài khoản của nó. {warning.unsynced} bản lưu chưa đồng bộ sẽ được cất riêng trên máy này.
+      Máy này đang giữ hồ sơ “{name}”. Đăng nhập tài khoản khác thì hồ sơ này rời máy. Muốn quay lại, đăng nhập lại bằng
+      tài khoản đó. {warning.unsynced} bản lưu chưa gửi lên sẽ nằm riêng trên máy này.
     </p>
   );
 }
@@ -115,7 +115,7 @@ function SignIn() {
   return (
     <>
       <div className="form">
-        <button type="button" disabled={sending} onClick={() => void signIn()}>
+        <button type="button" className="tohe-primary" disabled={sending} onClick={() => void signIn()}>
           Đăng nhập với Google
         </button>
         <p className="hint" role="alert">
@@ -202,7 +202,7 @@ function InviteFlow({ invite }: { invite: EntryCode }) {
 
   return (
     <form className="form" onSubmit={(event) => void submit(event)}>
-      <label htmlFor="username">Tên của bạn</label>
+      <label htmlFor="username">Tên</label>
       <input
         id="username"
         autoComplete="off"
@@ -218,7 +218,11 @@ function InviteFlow({ invite }: { invite: EntryCode }) {
       <p className="hint" role="status">
         {hint}
       </p>
-      <button type="submit" disabled={sending || check === 'taken' || !USERNAME_PATTERN.test(username.trim())}>
+      <button
+        type="submit"
+        className="tohe-primary"
+        disabled={sending || check === 'taken' || !USERNAME_PATTERN.test(username.trim())}
+      >
         Tiếp tục với Google
       </button>
     </form>

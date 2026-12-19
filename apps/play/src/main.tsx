@@ -2,6 +2,7 @@
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
+import { captureInstallPrompt } from './install.ts';
 import { Auth } from './routes/auth.tsx';
 import { captureEntryCode, captureSignInRedirect } from './routes/entry-code.ts';
 import { GameList } from './routes/game-list.tsx';
@@ -18,6 +19,8 @@ import { startSync } from './sync/runtime.ts';
 captureSignInRedirect();
 captureEntryCode();
 addEventListener('hashchange', captureEntryCode);
+// The browser's install prompt may come before the shelf renders (look §6).
+captureInstallPrompt();
 
 const router = createBrowserRouter(
   [
@@ -35,7 +38,8 @@ const router = createBrowserRouter(
       ],
     },
   ],
-  { basename: '/play' },
+  // With the trailing slash, a link to the shelf is `/play/`, inside the hub worker's scope (look §5), not `/play`.
+  { basename: '/play/' },
 );
 
 if (__TOHE_E2E__) void import('./test-hook.ts');

@@ -1,0 +1,100 @@
+/*
+ * The elements both the hub and the site share (look §4): the page, type, focus, and the two kinds of button. Import
+ * after tokens.css and fonts.css. Classes are prefixed `tohe-`; an app's own styles come after.
+ */
+html {
+  background: var(--tohe-page);
+  color: var(--tohe-ink);
+  font-family: var(--tohe-font);
+  font-size: 17px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+a {
+  color: var(--tohe-accent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--tohe-focus);
+  outline-offset: 2px;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+input {
+  min-height: var(--tohe-target);
+  box-sizing: border-box;
+  padding: 0.5rem 0.75rem;
+  border: var(--tohe-border) solid var(--tohe-line-ink);
+  border-radius: var(--tohe-radius-button);
+  background: var(--tohe-surface);
+  color: var(--tohe-ink);
+}
+
+/*
+ * Every button, and a link that acts as one (`tohe-button`), is a quiet button; `tohe-primary` makes it the one action
+ * to take (brand). Depth is a sticker: an ink border, and a hard shadow on the primary one (look §4).
+ */
+button,
+.tohe-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  min-width: var(--tohe-target);
+  min-height: var(--tohe-target);
+  padding: 0.5rem 1rem;
+  border: var(--tohe-border) solid var(--tohe-line-ink);
+  border-radius: var(--tohe-radius-button);
+  background: var(--tohe-soft);
+  color: var(--tohe-accent);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tohe-primary {
+  background: var(--tohe-brand);
+  color: var(--tohe-on-brand);
+  box-shadow: var(--tohe-shadow) var(--tohe-shadow) 0 var(--tohe-line-ink);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+button:active:not(:disabled),
+.tohe-button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.tohe-primary:active:not(:disabled) {
+  background: var(--tohe-brand-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:active:not(:disabled),
+  .tohe-button:active {
+    transform: none;
+  }
+}

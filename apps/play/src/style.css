@@ -1,22 +1,181 @@
-/* Placeholder styles until design tokens exist (packet K5a, H2). */
-:root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
-}
+/* The hub's styles (look §4, §5), on the shared tokens, fonts and base of @toheplay/ui. */
+@import "@toheplay/ui/tokens.css";
+@import "@toheplay/ui/fonts.css";
+@import "@toheplay/ui/base.css";
 
 html,
 body,
 #root {
   height: 100%;
-  margin: 0;
 }
 
 .page {
   max-width: 40rem;
   margin: 0 auto;
-  padding: 1.5rem 1rem;
+  padding: calc(1.5rem + env(safe-area-inset-top)) calc(1rem + env(safe-area-inset-right))
+    calc(1.5rem + env(safe-area-inset-bottom)) calc(1rem + env(safe-area-inset-left));
 }
 
+.waiting {
+  margin: 0;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: var(--tohe-ink-soft);
+}
+
+/* The shelf. */
+.shelf {
+  max-width: 75rem;
+}
+
+.shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.wordmark {
+  margin: 0;
+  font-size: 24px;
+  color: var(--tohe-brand);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: var(--tohe-border) solid var(--tohe-line-ink);
+  border-radius: var(--tohe-radius-card);
+  background: var(--tohe-surface);
+  box-shadow: var(--tohe-shadow) var(--tohe-shadow) 0 var(--tohe-line-ink);
+}
+
+.card-band {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border-bottom: var(--tohe-border) solid var(--tohe-line-ink);
+  color: var(--tohe-band-ink);
+  font-size: 4rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.card-band img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.band-clay {
+  background: var(--tohe-band-clay);
+}
+
+.band-turmeric {
+  background: var(--tohe-band-turmeric);
+}
+
+.band-leaf {
+  background: var(--tohe-band-leaf);
+}
+
+.band-indigo {
+  background: var(--tohe-band-indigo);
+}
+
+.card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: break-word;
+}
+
+.card-hook {
+  margin: 0;
+  color: var(--tohe-ink-soft);
+  font-size: 0.9rem;
+}
+
+.card-play {
+  width: 100%;
+  margin-top: auto;
+}
+
+/* The install card and the iPhone steps (look §6). */
+.install {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: var(--tohe-border) solid var(--tohe-line-ink);
+  border-radius: var(--tohe-radius-card);
+  background: var(--tohe-surface);
+}
+
+.install h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.install p {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.install-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sheet {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 32rem;
+  margin: auto auto 0;
+  padding: 1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
+  border: var(--tohe-border) solid var(--tohe-line-ink);
+  border-radius: var(--tohe-radius-card) var(--tohe-radius-card) 0 0;
+  background: var(--tohe-surface);
+  color: var(--tohe-ink);
+}
+
+.sheet::backdrop {
+  background: var(--tohe-scrim);
+}
+
+.sheet h2 {
+  margin-top: 0;
+}
+
+.sheet ol {
+  padding-left: 1.25rem;
+}
+
+.sheet-note {
+  color: var(--tohe-ink-soft);
+}
+
+/* The game: a top bar, then the frame. */
 .player {
   display: flex;
   flex-direction: column;
@@ -25,10 +184,21 @@ body,
 
 .bar {
   display: flex;
-  gap: 1rem;
   align-items: center;
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  gap: 0.75rem;
+  min-height: 48px;
+  padding: calc(0.25rem + env(safe-area-inset-top)) calc(0.5rem + env(safe-area-inset-right)) 0.25rem
+    calc(0.5rem + env(safe-area-inset-left));
+  border-bottom: 1px solid var(--tohe-line);
+  background: var(--tohe-page);
+}
+
+.bar-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: break-word;
 }
 
 .stage {
@@ -52,7 +222,8 @@ body,
   margin: 0;
   padding: 0.25rem 0.75rem;
   border-radius: 1rem;
-  background: Canvas;
+  background: var(--tohe-notice);
+  color: var(--tohe-notice-ink);
   z-index: 1;
 }
 
@@ -61,29 +232,41 @@ body,
   inset: 0;
   display: grid;
   place-content: center;
+  justify-items: center;
   gap: 1rem;
+  padding: 1rem;
   text-align: center;
-  background: Canvas;
+  background: var(--tohe-page);
   z-index: 1;
 }
 
+.message p {
+  margin: 0;
+}
+
+/* Forms: joining and the profile. */
 .form {
   display: grid;
   gap: 0.75rem;
 }
 
-.form input {
-  font: inherit;
-  padding: 0.5rem;
-}
-
 .hint {
   margin: 0;
   min-height: 1.5em;
+  color: var(--tohe-ink-soft);
+}
+
+.hint[role="alert"] {
+  color: var(--tohe-danger);
 }
 
 .danger {
   margin-top: 2rem;
   padding-top: 1rem;
-  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-top: 1px solid var(--tohe-line);
+}
+
+.danger button {
+  color: var(--tohe-danger);
+  background: var(--tohe-surface);
 }

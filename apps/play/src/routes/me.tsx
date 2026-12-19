@@ -1,5 +1,5 @@
-// `/play/me`: the profile screen (packet identity-oidc, O6; identity §4.3, §4.5). The username and avatar, signing
-// this device out, and deleting the profile. Placeholder copy `[A]`.
+// `/play/me`: the profile screen (packet identity-oidc, O6; identity §4.3, §4.5). The username, signing this device
+// out, and deleting the profile. Copy: docs/architecture/look.md §5.
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { deviceStore } from '../store/device.ts';
@@ -11,7 +11,6 @@ import { useProfile } from './use-profile.ts';
 export function Me() {
   const state = useProfile();
   const profile = state.loading ? undefined : state.profile;
-  const [avatar, setAvatar] = useState<string>();
   const [unsynced, setUnsynced] = useState(0);
   const [signOutError, setSignOutError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
@@ -21,9 +20,6 @@ export function Me() {
 
   useEffect(() => {
     let live = true;
-    void api.getMe().then((me) => {
-      if (live && me.ok) setAvatar(me.body.avatar);
-    });
     void switchWarning(deviceStore()).then((warning) => {
       if (live) setUnsynced(warning?.unsynced ?? 0);
     });
@@ -64,13 +60,12 @@ export function Me() {
   return (
     <main className="page">
       <h1>{profile.username ?? 'Hồ sơ'}</h1>
-      <p>Hình đại diện: {avatar ?? '…'}</p>
 
       <section>
         <h2>Đăng xuất</h2>
         <p>
-          Máy này sẽ không còn giữ hồ sơ của bạn. Đăng nhập lại bằng tài khoản Google để quay lại.
-          {unsynced > 0 ? ` ${unsynced} bản lưu chưa đồng bộ sẽ được cất riêng trên máy này.` : ''}
+          Máy này sẽ thôi giữ hồ sơ. Muốn quay lại, đăng nhập lại bằng Google.
+          {unsynced > 0 ? ` ${unsynced} bản lưu chưa gửi lên sẽ nằm riêng trên máy này.` : ''}
         </p>
         <p className="hint" role="alert">
           {signOutError}
@@ -83,7 +78,7 @@ export function Me() {
       <section className="danger">
         <h2>Xoá hồ sơ</h2>
         <form className="form" onSubmit={(event) => void remove(event)}>
-          <label htmlFor="confirm-username">Gõ tên của bạn để xoá hồ sơ và mọi bản lưu</label>
+          <label htmlFor="confirm-username">Gõ tên để xoá hồ sơ và mọi bản lưu</label>
           <input
             id="confirm-username"
             autoComplete="off"
@@ -101,7 +96,7 @@ export function Me() {
       </section>
 
       <p>
-        <Link to="/">Về danh sách trò chơi</Link>
+        <Link to="/">‹ Trò chơi</Link>
       </p>
     </main>
   );

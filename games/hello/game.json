@@ -1,8 +1,11 @@
 {
   "id": "hello",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "protocol": 1,
   "entry": "index.html",
   "title": { "vi": "Xin chào", "en": "Hello" },
+  "hook": { "vi": "Chạm đủ số lần là xong.", "en": "Tap enough times and you are done." },
+  "cover": "cover.svg",
+  "orientation": "portrait",
   "capabilities": ["save"]
 }

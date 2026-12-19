@@ -34,7 +34,15 @@ const manifest = (id: string) => ({
 
 describe('the games the build gives the hub (H3)', () => {
   it('reads every manifest, applies the default budget, and sorts by id', () => {
-    const dir = gamesDir({ b: manifest('beta'), a: { ...manifest('alpha'), budgets: { saveBytes: 10 } } });
+    const dir = gamesDir({
+      b: {
+        ...manifest('beta'),
+        orientation: 'portrait',
+        cover: 'cover.png',
+        hook: { vi: 'Một dòng.', en: 'One line.' },
+      },
+      a: { ...manifest('alpha'), budgets: { saveBytes: 10 } },
+    });
     mkdirSync(join(dir, 'no-manifest'));
     expect(loadHubGames([dir])).toEqual([
       {
@@ -44,6 +52,7 @@ describe('the games the build gives the hub (H3)', () => {
         title: { vi: 'alpha', en: 'alpha' },
         capabilities: ['save'],
         saveBytes: 10,
+        orientation: 'any',
       },
       {
         id: 'beta',
@@ -52,6 +61,9 @@ describe('the games the build gives the hub (H3)', () => {
         title: { vi: 'beta', en: 'beta' },
         capabilities: ['save'],
         saveBytes: 65536,
+        orientation: 'portrait',
+        cover: 'cover.png',
+        hook: { vi: 'Một dòng.', en: 'One line.' },
       },
     ]);
   });

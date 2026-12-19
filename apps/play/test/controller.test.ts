@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { MAX_RESTARTS, PlayController, RESTART_WINDOW_MS } from '../src/host/controller.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_RESTARTS, NOTICE_MS, PlayController, RESTART_WINDOW_MS } from '../src/host/controller.ts';
 import type { LockManagerLike } from '../src/host/lock.ts';
 import { MemoryStore } from '../src/store/memory.ts';
 import type { SaveRecord } from '../src/store/types.ts';
@@ -72,6 +72,7 @@ function pulled(profile: string, version: number, data: unknown = { taps: 100 })
 }
 
 afterEach(async () => {
+  vi.useRealTimers();
   for (const controller of controllers.splice(0)) controller.dispose();
   await settle();
 });
@@ -89,6 +90,22 @@ describe('the restart (rule 10, H6)', () => {
     expect(second.init?.save).toEqual({ taps: 100 });
     expect(s.controller.restartCount).toBe(1);
     expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: true });
+  });
+
+  it(`clears the restarted notice after ${NOTICE_MS} ms (look §5)`, async () => {
+    // Only the timers the controller sets: the test's own waits run on setImmediate.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const s = setup();
+    void s.controller.start();
+    await s.handshake();
+    s.store.putRecord(pulled(await profileId(s.store), 1));
+    await eventually(() => s.frames.length === 2);
+    await s.handshake();
+    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: true });
+    vi.advanceTimersByTime(NOTICE_MS - 1);
+    expect(s.controller.getView()).toMatchObject({ restarted: true });
+    vi.advanceTimersByTime(1);
+    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: false });
   });
 
   it('ends a session once when both the watcher and a set-aside save ask for a restart', async () => {
