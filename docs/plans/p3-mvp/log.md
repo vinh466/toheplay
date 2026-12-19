@@ -51,3 +51,40 @@ Append-only. Newest last.
     to `0.1.0` in place, keeping v1's data and without sign-in. It contradicts the owner's decision of 2026-12-19; the
     runbook's step 0 asks the owner to close it unmerged. The master did not close it.
   - Waiting on the owner: everything from the runbook's step 0 on.
+- **2026-12-19. M1 checked by the owner.** After the merges of #31 to #33, the owner ran the stack from `main`: "ok
+  stack stack ok", then, once the dev certificate was trusted, "ok game chạy rồi, trông chạy ổn". M1's Done-when is met.
+- **2026-12-19. The owner opens M3 and asks for a crew.** Quote: "ok bắt đầu spec-play-look và research-port đi,
+  ngoài ra có 1 việc tôi muốn bàn là tôi muốn bạn (ClaudeCode) deep dive orchectrator phiên làm việc này, bạn đc quyền
+  gọi worker claude hay opencode (deepseak flash Go model) phối hợp làm việc song song chia việc rẻ để làm, hãy dựa
+  bộ tiêu chuẩn làm việc kỹ càng có thể cải thiện liên tục trong lúc làm việc, bộ được xây dựng có thể tách roif cũng
+  scripts (nodejs, typescript), ... nói chúng tôi muốn bạn tận dụng cả ClaudeCode cùng Opencode trên máy này thông
+  mình tự phát triển để làm việc rẻ và năng xuất hiệu quả theo điều khiển của bạn".
+  - Built `tools/crew` and its standard, [Crew](../../guides/crew.md). Found while building: an opencode agent with
+    `edit: deny` still changed a file through its `subagent` tool; the crew agents are now tool whitelists, and
+    `pnpm crew canary` proves it for both workers.
+  - First batch: five opencode scouts in parallel (four at once) read v1's three games, v1's hub look and today's
+    Play UI; 8 minutes of wall time, $0 (flat-rate plan). All five accepted after the master opened their main
+    citations. One lesson, a brief fault: scouts cannot measure file sizes; the guide now says so.
+- **2026-12-19. Packets [research-port](packets/research-port.md) and [spec-play-look](packets/spec-play-look.md)
+  written.** Results: [the port research](../../research/2026-12-19-v1-port.md) (recommends no Phaser: the owner
+  decides) and [the look spec](../../architecture/look.md) (two questions for the owner). v1's repository is still
+  needed until the owner's decision; runbook step 9 deletes it.
+- **2026-12-19. Crew reviewed and hardened.** The `reviewer` (Claude, effort high) found the tool unsafe as first
+  written; all fixed, then the canary was widened to prove it:
+  - opencode scouts could read `.env` (its default `ask` becomes yes under `--auto`) and folders outside their own;
+    its `grep` read `.env` even past a `read` deny, so crew agents lose `grep`. Claude workers read `.env` too, until
+    deny rules; they now run `--restricted`, which drops settings, hooks and code-running tools.
+  - The build gate missed git-ignored files and ran `pnpm install` and the checks before checking the scope, so a
+    worker's `package.json` scripts could run; the scope is now checked first, ignored paths included. Worktrees
+    moved outside the repository.
+  - A timeout did not end a check's grandchildren; UTF-8 split across chunks broke Vietnamese text; a gate error lost
+    the run's ledger line. Fixed, with tests.
+  - An opencode `review` of the docs ($0) found the spec's gaps for a builder; the Claude reviewer found the safety
+    holes; neither found the other's. The guide's routing now runs both.
+  - First build through the gate: the crew's README, 36 s, gate passed, applied by the master.
+- **Waiting on the owner:** Q-026 (Phaser 4), Q-027 (covers and hooks), Q-028 (the font), Q-029 (keep v1's
+  repository until M6), and a read of [the look spec](../../architecture/look.md) before `play-look` starts.
+- **2026-12-19. The owner accepts every proposal and merges #34.** Quote: "ok theo đề xuất hết, merge PR 34 đi". So: no Phaser, the canvas
+  kit goes into `game-ui` (Q-026); `cover` and `hook` go into `contract-theme-settings` (Q-027); Be Vietnam Pro
+  (Q-028); v1's repository is archived now and deleted after M6 (Q-029, runbook step 9); the look spec is accepted
+  for `play-look`. The plan's M3 and M4–M6 rows changed to match.

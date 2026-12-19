@@ -222,7 +222,7 @@ After the rebuild has run for a day:
 | R2 | v1's dumps of `tohe` (`tohe-<timestamp>.dump` from before step 4) in the logical-backup bucket | the newest `tohe-*.dump` is from after step 6 |
 | Resend | the domain `toheplay.io.vn` and its API key | Resend lists neither |
 | Google | v1's OAuth client (step 2) | the project lists only `toheplay prod` |
-| GitHub | the repository `vinh466/tohe-play` (archive it first if you prefer; the owner said delete) | `gh repo view vinh466/tohe-play` fails |
+| GitHub | the repository `vinh466/tohe-play`: **archive it now, delete it after M6**, when the ports no longer read it ([Q-029](../questions.md#q-029-keep-v1s-repository-until-the-ports-are-done)) | now: `gh repo view vinh466/tohe-play --json isArchived` says `true`; after M6: it fails |
 | Cluster | nothing of release `tohe` | `kubectl get all -A -l app.kubernetes.io/instance=tohe` prints nothing |
 | Infisical | nothing of v1 (step 5) | `/` holds the three keys only |
 | Cloudflare | v1's hosts (step 7) | the zone's records are `@`, `www`, `*` and any the owner kept |

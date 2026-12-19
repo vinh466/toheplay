@@ -97,7 +97,7 @@ REQ-IDENTITY-010 ([ADR-0012](../../decisions/0012-sign-in-with-google.md)).
 | [`identity-oidc`](packets/identity-oidc.md) | T3 (decided by ADR-0012) | — | Sign-in through one OIDC provider with `openid-client`; invites create profiles on first sign-in; sign-out; link codes and recovery removed; the hub's entry flow; the mock provider in Compose, the E2E harness and the cluster check; chart values and Secret key. | `docs/architecture/identity.md`, `apps/api`, `apps/play`, `packages/api-client`, `deploy/`, docs |
 
 **Done when:** `pnpm verify`, `pnpm e2e` and `pnpm cluster` pass with the mock provider; the owner has signed in
-locally through `pnpm dev` with the mock; a `reviewer` at effort high has read the change (ADR-0004 guardrail 4).
+locally through `pnpm dev` with the mock; a `reviewer` at effort high has read the change (ADR-0004 guardrail 3).
 
 ### M2 — Clean prod
 
@@ -119,9 +119,9 @@ REQ-PLAY-010; P1 §5.4 orientation.
 | Packet | Requirement IDs | Tier | Depends on | Goal | Main paths |
 | --- | --- | --- | --- | --- | --- |
 | `research-port` | — (de-risks REQ-GAMES-001, 002, 003) | T3 | — | Read v1 `games/merge-block` and `games/tap-merge`; measure Phaser 4 bundle and frame weight on the reference weak phone; report a recommendation; owner decides whether Phaser 4 enters the catalog (ADR if needed). | `docs/research/`, throwaway spike |
-| `contract-theme-settings` | REQ-GAMES-007, REQ-GAMES-008; P1 §5.4 | T3 | — | ADR and Game Contract update: the hub sends the theme at `init` and on change, sends setting changes during play, and a game declares its orientation; schemas, SDK, hub, fake hub and conformance. | `docs/decisions/`, `docs/architecture/contracts/`, `packages/contract`, `packages/game-sdk`, `packages/game-kit`, `apps/play` |
+| `contract-theme-settings` | REQ-GAMES-007, REQ-GAMES-008; P1 §5.4 | T3 | — | ADR and Game Contract update: the hub sends the theme at `init` and on change, sends setting changes during play, and a game declares its orientation; two optional manifest fields, `cover` and `hook`, for the shelf's cards (Q-027); schemas, SDK, hub, fake hub and conformance. | `docs/decisions/`, `docs/architecture/contracts/`, `packages/contract`, `packages/game-sdk`, `packages/game-kit`, `apps/play` |
 | `play-look` | REQ-PLAY-002, REQ-PLAY-003, REQ-PLAY-007, REQ-PLAY-009, REQ-PLAY-010 | T2 | `spec-play-look` | Implement the spec: `packages/ui` tokens and light/dark themes with WCAG AA contrast, final Vietnamese copy, shelf cards with Play, one way back, the iPhone install how-to; finish the site copy it touches. | `packages/ui`, `apps/play`, `apps/site`, docs |
-| `game-ui` | REQ-GAMES-009 | T2 | `contract-theme-settings`, `play-look` | New `packages/game-ui`: HUD, synthesized sound and haptics for games, using the shared values; tests. | `packages/game-ui`, docs |
+| `game-ui` | REQ-GAMES-009 | T2 | `contract-theme-settings`, `play-look` | New `packages/game-ui`: HUD, synthesized sound and haptics for games, using the shared values, and a small canvas kit for the board games (frame loop, tweens, texture cache, pointer to cell, particle burst, shake; no Phaser, Q-026); tests. | `packages/game-ui`, docs |
 
 **Done when:** `pnpm verify` passes; the contract docs, schemas, SDK and fake hub agree; a contrast check covers the
 theme tokens; the Play look matches the spec; the research report and the owner's Phaser 4 decision are recorded.
@@ -133,7 +133,7 @@ REQ-GAMES-008, REQ-GAMES-009.
 
 | Packet | Tier | Depends on | Goal | Main paths |
 | --- | --- | --- | --- | --- |
-| `merge-block` | T2 | M3, owner's Phaser 4 decision | Write `docs/product/games/merge-block.md` with the port; implement pure rules, the client, manifest, assets and their licences; apply theme, settings and the kit; daily counts days, personal bests stay in the save; passes conformance. MVP scope per P1; ranked play and the challenge link stay NEXT. | `docs/product/games/`, `games/merge-block/`, root `conformance` script, docs |
+| `merge-block` | T2 | M3 (`game-ui`'s canvas kit) | Write `docs/product/games/merge-block.md` with the port; implement pure rules, the client, manifest, assets and their licences; apply theme, settings and the kit; daily counts days, personal bests stay in the save; passes conformance. MVP scope per P1; ranked play and the challenge link stay NEXT. | `docs/product/games/`, `games/merge-block/`, root `conformance` script, docs |
 
 **Done when:** the game spec is written; `pnpm conformance` passes the game in Chromium and WebKit; `pnpm verify` and
 `pnpm e2e` pass; the game plays from `/play` with offline saves and sync; its JS budget is measured and logged.
@@ -144,7 +144,7 @@ Requirements: REQ-GAMES-002; REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012; REQ-GA
 
 | Packet | Tier | Depends on | Goal | Main paths |
 | --- | --- | --- | --- | --- |
-| `tap-merge` | T2 | M3, owner's Phaser 4 decision | Write `docs/product/games/tap-merge.md` with the port; same quality bar as M4 for rules, client, manifest, licences, daily count, personal bests, theme, settings, kit and conformance. | `docs/product/games/`, `games/tap-merge/`, root `conformance` script, docs |
+| `tap-merge` | T2 | M3 (`game-ui`'s canvas kit) | Write `docs/product/games/tap-merge.md` with the port; same quality bar as M4 for rules, client, manifest, licences, daily count, personal bests, theme, settings, kit and conformance. | `docs/product/games/`, `games/tap-merge/`, root `conformance` script, docs |
 | `privacy-notice` | T2 | — | Short notice listing what is stored and claiming only what code and delivery prove; live on the players' host before the first invite. | `apps/site`, `apps/play`, docs |
 
 **Done when (first-invite gate):**
@@ -161,7 +161,7 @@ Requirements: REQ-GAMES-003; REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012; REQ-GA
 
 | Packet | Tier | Depends on | Goal | Main paths |
 | --- | --- | --- | --- | --- |
-| `fill-blocks` | T2 | M3, owner's Phaser 4 decision | Write `docs/product/games/fill-blocks.md` with the port; rules, client, manifest, licences, daily count, personal bests, theme, kit and conformance; no streak board (Q-002). | `docs/product/games/`, `games/fill-blocks/`, root `conformance` script, docs |
+| `fill-blocks` | T2 | M3 (DOM only, no engine) | Write `docs/product/games/fill-blocks.md` with the port; rules, client, manifest, licences, daily count, personal bests, theme, kit and conformance; no streak board (Q-002). | `docs/product/games/`, `games/fill-blocks/`, root `conformance` script, docs |
 
 **Done when:** the game passes conformance and the same checks as M4; `pnpm verify` and `pnpm e2e` pass; its JS budget
 is measured and logged.

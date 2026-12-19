@@ -406,3 +406,49 @@ lists those still open.
   2. **Allowed as a cache** that the game can lose at any time, never for progress.
 - **Proposal:** option 1 `[A]`: first-party games do not need it, and one rule is easier to check. It changes the
   contract (T3), so it needs the owner's call.
+
+### Q-026: Does Phaser 4 enter the catalog for the ports?
+
+- **Status:** resolved (2026-12-19). Option 1, no Phaser. The owner, in chat: "ok theo đề xuất hết, merge PR 34 đi". `game-ui` carries the canvas kit
+  ([P3 plan](plans/p3-mvp/plan.md), M3).
+- **Raised:** 2026-12-19, master, packet [research-port](plans/p3-mvp/packets/research-port.md).
+- Ghép Khối and Chạm Ghép were Phaser 4 games in v1; Lấp Ô was DOM only. Facts and measurements are in
+  [the port research](research/2026-12-19-v1-port.md).
+- **Options:**
+  1. **No Phaser.** A small shared canvas kit in `game-ui` (M3); the two views are rewritten on it.
+  2. **Phaser 4 in the catalog**, through an ADR; the views are copied nearly as they are.
+- **Proposal:** option 1. Phaser adds about 430 KB gzip to each Phaser game and 2.4–4.0 s to a first visit on a slow
+  link in the measurement, for a slice of it a small kit covers.
+
+### Q-027: Covers and hooks on the shelf's cards
+
+- **Status:** resolved (2026-12-19). Option 1, in packet `contract-theme-settings`. The owner, in chat: "ok theo đề xuất hết, merge PR 34 đi".
+- **Raised:** 2026-12-19, master, packet [spec-play-look](plans/p3-mvp/packets/spec-play-look.md).
+- A card would show a picture and a one-line hook, as v1 planned (v1-ADR-0057). The manifest has neither; adding two
+  optional fields (`cover`, `hook`) changes the Game Contract (T3).
+- **Options:** 1. add them in packet `contract-theme-settings` (M3); 2. later, after the MVP.
+- **Proposal:** option 1. Until then, [the look](architecture/look.md) §5 gives each card a colour band.
+
+### Q-028: The interface font
+
+- **Status:** resolved (2026-12-19). Option 1, Be Vietnam Pro. The owner, in chat: "ok theo đề xuất hết, merge PR 34 đi".
+- **Raised:** 2026-12-19, master, packet [spec-play-look](plans/p3-mvp/packets/spec-play-look.md).
+- **Options:** 1. Be Vietnam Pro, self-hosted (SIL OFL 1.1), as v1 (v1-ADR-0049): about 67 KB once, then cached;
+  2. the system font: nothing to load, renders Vietnamese well on current phones.
+- **Proposal:** option 1.
+
+### Q-029: Keep v1's repository until the ports are done?
+
+- **Status:** resolved (2026-12-19). Option 1, archive now, delete after M6. The owner, in chat: "ok theo đề xuất hết, merge PR 34 đi". The
+  [runbook](ops/prod-cutover.md) step 9 says so.
+- **Raised:** 2026-12-19, master, packet [research-port](plans/p3-mvp/packets/research-port.md).
+- The runbook's step 9 deletes `vinh466/tohe-play` (owner, 2026-12-19). The ports (M4–M6) read its games' rules,
+  content and tests, and the look spec cites v1's voice guide and ADRs (v1-ADR-0013, v1-ADR-0049, v1-ADR-0057), which
+  are not in `archive/v1/`.
+- **Options:**
+  1. **Archive the repository now, delete it after M6.**
+  2. **Delete it as planned**, after copying what the ports and specs cite into `archive/v1/` (the three games'
+     `SPEC.md`, `src/` rules and content and tests; the voice guide and the three ADRs). The repository is public, so
+     that code becomes public.
+  3. **Delete it as planned**, and port from the master's memory of the research only.
+- **Proposal:** option 1: nothing becomes public, and the runbook changes in one row.

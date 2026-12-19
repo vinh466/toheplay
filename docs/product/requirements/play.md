@@ -50,7 +50,7 @@ MVP · [Play hub: offline](../../architecture/play.md#offline) (updates) · v1 P
 
 ### REQ-PLAY-009: Light and dark themes follow the device, and every screen meets WCAG AA contrast
 
-MVP `[A]` · spec in P3 · v1 PRD §5.8, §21.9
+MVP `[A]` · [The look](../../architecture/look.md) · v1 PRD §5.8, §21.9
 
 ### REQ-PLAY-010: Player-facing copy is Vietnamese
 
