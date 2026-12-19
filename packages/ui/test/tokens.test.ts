@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { BAND_INK, BANDS, TOKENS } from '../src/contrast.ts';
 
 const css = readFileSync(new URL('../tokens.css', import.meta.url), 'utf8');
-const [light = '', dark = ''] = css.split('@media (prefers-color-scheme: dark)');
+const [light = '', rest = ''] = css.split('@media (prefers-color-scheme: dark)');
+const [dark = '', forced = ''] = rest.split(':root[data-theme="dark"]');
 
 function declared(block: string): Record<string, string> {
   return Object.fromEntries([...block.matchAll(/--tohe-([a-z-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]?.trim()]));
@@ -29,5 +30,12 @@ describe('tokens.css', () => {
   it('follows the device, with no script: light on :root, dark under prefers-color-scheme', () => {
     expect(css).toContain('color-scheme: light dark;');
     expect(dark).not.toBe('');
+  });
+
+  it("lets a game's data-theme win over the device, with the same dark values (ADR-0013)", () => {
+    expect(dark).toContain(':root:not([data-theme="light"])');
+    expect(css).toContain(':root[data-theme="light"] {\n  color-scheme: light;');
+    expect(forced).toContain('color-scheme: dark;');
+    expect(declared(forced)).toEqual(declared(dark));
   });
 });

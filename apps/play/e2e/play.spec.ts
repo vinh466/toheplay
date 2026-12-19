@@ -286,7 +286,7 @@ test("the game's frame has the game's own origin, and messages from another fram
 
   // Forged from the hub's own window, and from a frame on another game's origin.
   await page.evaluate(() => {
-    window.postMessage({ tohe: true, type: 'hello', protocol: 1, id: 'hello', version: '0.2.0' }, '*');
+    window.postMessage({ tohe: true, type: 'hello', protocol: 1, id: 'hello', version: '0.3.0' }, '*');
     window.postMessage({ tohe: true, type: 'save', requestId: 'forged', data: { taps: 999 } }, '*');
   });
   await page.evaluate(

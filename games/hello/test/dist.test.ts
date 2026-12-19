@@ -42,7 +42,7 @@ describe('the built hello', () => {
   it("holds the SDK's service worker, which lists every other file of the build", () => {
     const config = readGameWorkerConfig(readFileSync(join(outDir, 'sw.js'), 'utf8'));
     expect(config?.files).toEqual(files.filter((file) => file !== 'sw.js').sort());
-    expect(config?.cache).toMatch(/^tohe-game:0\.2\.0:[0-9a-f]{16}$/);
+    expect(config?.cache).toMatch(/^tohe-game:0\.3\.0:[0-9a-f]{16}$/);
   });
 
   it('holds no absolute http: or https: URL in any file', () => {

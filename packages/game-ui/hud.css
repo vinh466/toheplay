@@ -1,0 +1,72 @@
+/*
+ * The HUD (src/hud.ts), on the look's tokens (@toheplay/ui/tokens.css): import both in the game. Numbers use tabular
+ * figures so a count does not jitter (look §1); the best box lights up on a record.
+ */
+.tohe-hud {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: calc(0.5rem + env(safe-area-inset-top)) calc(0.5rem + env(safe-area-inset-right)) 0.5rem
+    calc(0.5rem + env(safe-area-inset-left));
+}
+
+.tohe-hud-start,
+.tohe-hud-end {
+  display: flex;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.tohe-hud-end {
+  justify-content: flex-end;
+}
+
+.tohe-stat {
+  display: grid;
+  min-width: 0;
+  padding: 0.25rem 0.75rem;
+  border: var(--tohe-border, 1.5px) solid var(--tohe-line-ink);
+  border-radius: var(--tohe-radius-button, 10px);
+  background: var(--tohe-surface);
+  color: var(--tohe-ink);
+}
+
+.tohe-stat-label {
+  color: var(--tohe-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.tohe-stat-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.tohe-stat-best.is-record {
+  background: var(--tohe-notice);
+  color: var(--tohe-notice-ink);
+}
+
+.tohe-stat-best.is-record .tohe-stat-label {
+  color: var(--tohe-notice-ink);
+}
+
+.tohe-bump {
+  animation: tohe-bump 180ms ease-out;
+}
+
+@keyframes tohe-bump {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tohe-bump {
+    animation: none;
+  }
+}

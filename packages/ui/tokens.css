@@ -1,7 +1,9 @@
 /*
  * The shared look's values (docs/architecture/look.md §2, §3): custom properties on :root, light by default and dark
- * under `prefers-color-scheme: dark`. The theme follows the device: no script, no picker. src/contrast.ts holds the
- * same values and checks every pair the screens use; test/tokens.test.ts fails when the two differ.
+ * under `prefers-color-scheme: dark`. The hub follows the device: no script, no picker. A game follows the hub's theme
+ * (ADR-0013) by setting `data-theme` on its root (@toheplay/game-ui `applyTheme`), which wins over the device. The dark
+ * values are written twice for that; src/contrast.ts holds the same values and checks every pair the screens use, and
+ * test/tokens.test.ts fails when any copy differs.
  */
 :root {
   color-scheme: light dark;
@@ -39,7 +41,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --tohe-page: #171310;
     --tohe-surface: #221c18;
     --tohe-soft: #332820;
@@ -57,4 +59,28 @@
     --tohe-focus: #f08a6a;
     --tohe-scrim: rgb(0 0 0 / 0.6);
   }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --tohe-page: #171310;
+  --tohe-surface: #221c18;
+  --tohe-soft: #332820;
+  --tohe-line: #3a2e26;
+  --tohe-line-ink: #e9d9c6;
+  --tohe-ink: #f7ebdd;
+  --tohe-ink-soft: #cdb6a1;
+  --tohe-accent: #f0b38f;
+  --tohe-brand: #c8402a;
+  --tohe-brand-strong: #a62f1f;
+  --tohe-on-brand: #ffffff;
+  --tohe-danger: #fca5a5;
+  --tohe-notice: #3a2e12;
+  --tohe-notice-ink: #fcd34d;
+  --tohe-focus: #f08a6a;
+  --tohe-scrim: rgb(0 0 0 / 0.6);
 }

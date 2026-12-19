@@ -1,6 +1,8 @@
 // The client of hello: plain TypeScript and DOM. It counts taps toward the target, saves after each tap, stops on
-// pause and restores the last save from init. Spec: docs/product/games/hello.md.
+// pause and restores the last save from init. Spec: docs/product/games/hello.md. The game kit's theme, sound and
+// haptics (@toheplay/game-ui) are used here first, as the smallest example of them.
 import { connect, GameSdkError, type Locale, type Session } from '@toheplay/game-sdk';
+import { applyTheme, createHaptics, createSound } from '@toheplay/game-ui';
 import manifest from '../game.json' with { type: 'json' };
 import { type HelloState, hello, isHelloState, reachedTarget } from '../rules/index.ts';
 
@@ -39,10 +41,14 @@ const status = element<HTMLParagraphElement>('status');
 function play(session: Session): void {
   const text = copy[session.locale];
   document.documentElement.lang = session.locale;
-  // The hub's theme, then each change of it (ADR-0013). Hello makes no sound, so `muted` needs nothing.
-  document.documentElement.dataset.theme = session.theme;
+  // The hub's theme and sound switch, then each change of them (ADR-0013). Muted also keeps the phone still `[A]`.
+  const sound = createSound({ muted: session.muted });
+  const haptics = createHaptics({ enabled: !session.muted });
+  applyTheme(session.theme);
   session.onSettings((settings) => {
-    document.documentElement.dataset.theme = settings.theme;
+    applyTheme(settings.theme);
+    sound.setMuted(settings.muted);
+    haptics.setEnabled(!settings.muted);
   });
   document.title = manifest.title[session.locale];
   title.textContent = manifest.title[session.locale];
@@ -59,7 +65,15 @@ function play(session: Session): void {
 
   button.addEventListener('click', () => {
     if (paused) return;
+    const before = reachedTarget(state);
     state = hello.apply(state, { type: 'tap' });
+    if (!before && reachedTarget(state)) {
+      sound.play('fanfare');
+      haptics.play('success');
+    } else {
+      sound.play('pop');
+      haptics.play('tap');
+    }
     render();
     session.save(state).catch(() => render(text.saveFailed));
   });

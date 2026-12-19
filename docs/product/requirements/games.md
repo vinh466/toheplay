@@ -51,7 +51,7 @@ MVP, first invite · [ADR-0013](../../decisions/0013-theme-settings-orientation.
 
 ### REQ-GAMES-009: The kit pieces both games use: HUD, synthesized sound, haptics
 
-MVP, first invite · not designed; where they live is P3's call · v1 PRD §10.6
+MVP, first invite · `packages/game-ui` ([packet game-ui](../../plans/p3-mvp/packets/game-ui.md)), with the canvas kit that replaces Phaser ([Q-026](../../questions.md#q-026-does-phaser-4-enter-the-catalog-for-the-ports)) · v1 PRD §10.6
 
 ### REQ-GAMES-010: A daily counts days played, never consecutive days
 

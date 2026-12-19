@@ -117,3 +117,15 @@ Append-only. Newest last.
   sometimes lets past `page.route`, so the server could hold the push before the API "answered again". The same body
   at the same revision is the retry the test is about, so the test now accepts that body there; 30 runs in Chromium
   and 15 in WebKit passed. Not caused by #35; fixed in it so the merge is green.
+- **2026-12-19. game-ui built.** Asked: "lam di, khi merge xong bao toi test nhe". `@toheplay/game-ui` holds the HUD,
+  eight synthesised sounds, haptics, the theme and the canvas kit (loop, tweens, stage, texture cache, cells,
+  particles, shake), ported from v1's kit with its values, no new dependency, tests on small fakes. `tokens.css` lets a
+  game's `data-theme` win over the device. `hello` 0.3.0 is the first user: a pop and a buzz per tap, a fanfare at the
+  target, silent and still when muted; the kit adds 1.1 kB gzipped to it. Left out of v1's kit: the Menu button (the
+  hub's bar is the way back), the compact score, and the blocked-audio count (telemetry, M7).
+- **2026-12-19. game-ui reviewed.** No blocking bug; the fixes are traps the ports would have hit: particles and
+  shake now read reduced motion from the system; a cancelled tween resolves `false`, so a sequence stops; tweens run on
+  the loop's play time, so a pause does not end them; the texture cache paints a dropped picture again and gives its
+  memory back (iOS); the stage ignores its own resize; a muted game leaves the audio alone (iOS pauses the player's
+  music); a lost pointer capture ends the pointer; effects use the rules' PRNG on a salted seed; the shake follows the
+  time; a count-up to a fraction ends; one broken tween callback no longer drops the others. 81 tests.

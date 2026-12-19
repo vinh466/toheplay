@@ -30,6 +30,8 @@ One big button. Tap it until the counter reaches the target.
 - The state is the target and the count. It is saved after every tap and restored from `init`, so a restored game
   keeps its own target.
 - On `pause` the button is disabled until `resume`.
+- From 0.3.0 it uses the game kit (`@toheplay/game-ui`): a pop and a short buzz on each tap, a fanfare and a longer
+  buzz on the tap that reaches the target; silent and still when the hub's sound is off.
 
 ## Modes
 
@@ -38,8 +40,8 @@ One: solo, offline. No scores, no rooms.
 ## Budgets
 
 - **Save:** the state is under 30 bytes of JSON, far inside the default save budget of 64 KiB.
-- **Size:** about 38 kB of JavaScript (12 kB gzipped), measured locally with Vite 8.4.1 on 2026-12-07; almost all
-  of it is the SDK and `zod/mini`. No budget is set yet `[A]`.
+- **Size:** 43.8 kB of JavaScript (14.4 kB gzipped) for 0.3.0, measured locally on 2026-12-19; almost all of it is
+  the SDK and `zod/mini`, and the kit's sound, haptics and theme add 2.8 kB (1.1 kB gzipped). No budget is set yet `[A]`.
 - **Weak phone:** not measured yet.
 
 ## Requirements
