@@ -178,13 +178,8 @@ A release is one version for the chart and its three images: `<x.y.z>-g<sha7>`, 
 the references a release would push, and pushes nothing.
 
 - **New packages are private.** Making them readable by prod's pull secret is the owner's step on GitHub.
-- **Prod still runs v1** (`vinh466/tohe-play`, chart `tohe`). Switching it to this chart is a change in the infra
-  repository, with this chart's values and the Secrets above; nothing here changes prod. Use a release name other
-  than v1's `tohe`: v1's Deployments `tohe-api` and `tohe-games` have other selectors, which Kubernetes cannot change.
-  v1's data stays: this chart's schemas are `tohe_*` only
-  ([ADR-0011](../../../docs/decisions/0011-schemas-under-one-prefix.md)).
-- **The switch from v1 shares the role's 10 connections once.** The Job (2) runs while v1's API still holds up to 8;
-  this chart's API then starts while v1's is being pruned, so its first start may fail on the connection limit and
-  restart once v1's pods are gone. Nothing is lost; the site may answer errors for a minute or two.
+- **Prod** gets this chart by the [cutover runbook](../../../docs/ops/prod-cutover.md): v1 (`vinh466/tohe-play`, chart
+  `tohe`) is removed entirely first, its database dropped, and this chart installed fresh as release `toheplay` in
+  namespace `tohe`; nothing of v1's data is kept.
 - **Migrations do not roll back.** The Job only migrates forward; going back to an older release keeps the newer
   schema.
