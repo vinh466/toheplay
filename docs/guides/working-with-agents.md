@@ -16,6 +16,9 @@ typecheck, tests, screenshots) are added once P2 picks the stack.
 
 Workers never commit, push, deploy or decide design. At most four at a time, never two on the same files.
 
+Cheap parallel workers (opencode, headless Claude) run through `pnpm crew`, with briefs, gates, a safety canary and a
+ledger the master learns from: [Crew](crew.md).
+
 ## The loop
 
 sync → classify → research → spec or packet → build → verify → review → PR → merge → log.

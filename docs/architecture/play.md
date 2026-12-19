@@ -70,7 +70,9 @@ starts; `/play/auth` alone is let through, so the provider's redirect can finish
 build's folders `assets` and `icons`, are not available as game ids: the build
 fails on a game that takes one (`RESERVED_GAME_IDS`, `scripts/hub-games.ts`).
 
-Copy is Vietnamese only, `lang="vi"`, and placeholder until P1 designs the shelf.
+Copy is Vietnamese only, `lang="vi"`. The look, the shelf's cards, the top bar and the final copy are specified in
+[The look](look.md) (packet `play-look` builds them). Where it changes what this page describes (the top bar's link
+to `/`, the not-found link, the restart notice's words and its staying), this page is updated with that build.
 
 ## The frame
 

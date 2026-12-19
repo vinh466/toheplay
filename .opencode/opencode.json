@@ -1,0 +1,91 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agent": {
+    "crew-scout": {
+      "description": "crew worker: reads and reports (docs/guides/crew.md). A whitelist: denying edit alone is not enough (the execute and subagent tools reach other agents and MCP tools), and grep is off because it reads .env past a read rule. No .env or key files, nothing outside its folder.",
+      "mode": "primary",
+      "tools": {
+        "*": false,
+        "read": true,
+        "glob": true,
+        "list": true,
+        "grep": false
+      },
+      "permission": {
+        "edit": "deny",
+        "bash": "deny",
+        "webfetch": "deny",
+        "task": "deny",
+        "external_directory": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*.env.example": "allow",
+          "*.pem": "deny",
+          "*.key": "deny"
+        },
+        "grep": "deny"
+      }
+    },
+    "crew-review": {
+      "description": "crew worker: reviews and reports (docs/guides/crew.md). Same whitelist as crew-scout.",
+      "mode": "primary",
+      "tools": {
+        "*": false,
+        "read": true,
+        "glob": true,
+        "list": true,
+        "grep": false
+      },
+      "permission": {
+        "edit": "deny",
+        "bash": "deny",
+        "webfetch": "deny",
+        "task": "deny",
+        "external_directory": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*.env.example": "allow",
+          "*.pem": "deny",
+          "*.key": "deny"
+        },
+        "grep": "deny"
+      }
+    },
+    "crew-build": {
+      "description": "crew worker: edits in its own worktree, never a shell, a subagent or an MCP tool (docs/guides/crew.md).",
+      "mode": "primary",
+      "tools": {
+        "*": false,
+        "read": true,
+        "glob": true,
+        "list": true,
+        "edit": true,
+        "write": true,
+        "patch": true,
+        "apply_patch": true,
+        "multiedit": true,
+        "grep": false
+      },
+      "permission": {
+        "edit": "allow",
+        "bash": "deny",
+        "webfetch": "deny",
+        "task": "deny",
+        "external_directory": "deny",
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*.env.example": "allow",
+          "*.pem": "deny",
+          "*.key": "deny"
+        },
+        "grep": "deny"
+      }
+    }
+  }
+}

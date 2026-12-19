@@ -1,6 +1,7 @@
 # AGENTS.md
 
-Entry point for every contributor, human or agent. Tool folders (`.claude/`, `.opencode/`) only point here.
+Entry point for every contributor, human or agent. Tool folders (`.claude/`, `.opencode/`) only point here;
+`.opencode/opencode.json` also holds the crew agents' tool limits ([Crew](docs/guides/crew.md)).
 
 ## What this is
 
@@ -35,6 +36,7 @@ is its rebuild on full-stack Node.js / TypeScript (owner, 2026-12-07). The v1 pr
 | Open questions (`Q-NNN`) | `docs/questions.md` | Resolved by a link to where the answer lives |
 | Lessons learned | `docs/lessons.md` | Append-only |
 | How to work | `docs/guides/` | Living |
+| The master's tools (`crew`) | `tools/` | Living; no app imports them |
 | Runbooks, incidents | `docs/ops/` | Once something runs |
 | Templates | `docs/templates/` | Copy, do not link |
 | Raw ideas, owner notes | `inbox/` | Triaged and emptied each planning session |

@@ -51,3 +51,21 @@ Append-only. Newest last.
     to `0.1.0` in place, keeping v1's data and without sign-in. It contradicts the owner's decision of 2026-12-19; the
     runbook's step 0 asks the owner to close it unmerged. The master did not close it.
   - Waiting on the owner: everything from the runbook's step 0 on.
+- **2026-12-19. M1 checked by the owner.** After the merges of #31 to #33, the owner ran the stack from `main`: "ok
+  stack stack ok", then, once the dev certificate was trusted, "ok game chạy rồi, trông chạy ổn". M1's Done-when is met.
+- **2026-12-19. The owner opens M3 and asks for a crew.** Quote: "ok bắt đầu spec-play-look và research-port đi,
+  ngoài ra có 1 việc tôi muốn bàn là tôi muốn bạn (ClaudeCode) deep dive orchectrator phiên làm việc này, bạn đc quyền
+  gọi worker claude hay opencode (deepseak flash Go model) phối hợp làm việc song song chia việc rẻ để làm, hãy dựa
+  bộ tiêu chuẩn làm việc kỹ càng có thể cải thiện liên tục trong lúc làm việc, bộ được xây dựng có thể tách roif cũng
+  scripts (nodejs, typescript), ... nói chúng tôi muốn bạn tận dụng cả ClaudeCode cùng Opencode trên máy này thông
+  mình tự phát triển để làm việc rẻ và năng xuất hiệu quả theo điều khiển của bạn".
+  - Built `tools/crew` and its standard, [Crew](../../guides/crew.md). Found while building: an opencode agent with
+    `edit: deny` still changed a file through its `subagent` tool; the crew agents are now tool whitelists, and
+    `pnpm crew canary` proves it for both workers.
+  - First batch: five opencode scouts in parallel (four at once) read v1's three games, v1's hub look and today's
+    Play UI; 8 minutes of wall time, $0 (flat-rate plan). All five accepted after the master opened their main
+    citations. One lesson, a brief fault: scouts cannot measure file sizes; the guide now says so.
+- **2026-12-19. Packets [research-port](packets/research-port.md) and [spec-play-look](packets/spec-play-look.md)
+  written.** Results: [the port research](../../research/2026-12-19-v1-port.md) (recommends no Phaser: the owner
+  decides) and [the look spec](../../architecture/look.md) (two questions for the owner). v1's repository is still
+  needed until the owner's decision; runbook step 9 deletes it.

@@ -1,0 +1,19 @@
+{
+  "name": "@toheplay/crew",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The master's tool for cheap parallel AI workers (opencode, Claude Code): briefs, gates, a ledger.",
+  "type": "module",
+  "bin": {
+    "crew": "./src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -97,7 +97,7 @@ REQ-IDENTITY-010 ([ADR-0012](../../decisions/0012-sign-in-with-google.md)).
 | [`identity-oidc`](packets/identity-oidc.md) | T3 (decided by ADR-0012) | — | Sign-in through one OIDC provider with `openid-client`; invites create profiles on first sign-in; sign-out; link codes and recovery removed; the hub's entry flow; the mock provider in Compose, the E2E harness and the cluster check; chart values and Secret key. | `docs/architecture/identity.md`, `apps/api`, `apps/play`, `packages/api-client`, `deploy/`, docs |
 
 **Done when:** `pnpm verify`, `pnpm e2e` and `pnpm cluster` pass with the mock provider; the owner has signed in
-locally through `pnpm dev` with the mock; a `reviewer` at effort high has read the change (ADR-0004 guardrail 4).
+locally through `pnpm dev` with the mock; a `reviewer` at effort high has read the change (ADR-0004 guardrail 3).
 
 ### M2 — Clean prod
 
