@@ -6,6 +6,6 @@ description: >-
 type: application
 # The release's `x.y.z` (packet K9b, E6; README, "Releasing"). A release publishes this chart with version and
 # appVersion `<x.y.z>-g<sha7>` (deploy/release.sh), and its images under the same tag; a tag `v<x.y.z>` must match it.
-version: 0.1.0
+version: 0.2.0
 # The image tag used when a value names none. A release sets it to `<x.y.z>-g<sha7>`.
-appVersion: "0.1.0"
+appVersion: "0.2.0"

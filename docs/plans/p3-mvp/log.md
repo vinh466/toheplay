@@ -41,3 +41,13 @@ Append-only. Newest last.
   - The master walked the dev stack by hand (invite, username, mock login, `hello`, sign-out, sign-in again: same
     profile). Slip: one early `npx biome` ran an unrelated npm package `biome@0.3.3` instead of the workspace's Biome;
     it changed nothing in the repository. Use `pnpm exec biome`.
+- **2026-12-19. Packet [prod-cutover](packets/prod-cutover.md): the runbook and the infra pull requests** (M2).
+  - [Runbook](../../ops/prod-cutover.md); the chart goes to `0.2.0`, the first release with sign-in, tagged by the
+    owner after merge.
+  - Infra drafts: [#536](https://github.com/vinetic-spaces/infra/pull/536) removes v1;
+    [#537](https://github.com/vinetic-spaces/infra/pull/537), stacked on it, installs the rebuild and waits for the
+    release version and the Google client id.
+  - Found: infra [#514](https://github.com/vinetic-spaces/infra/pull/514), opened 2026-12-14, still open, switches prod
+    to `0.1.0` in place, keeping v1's data and without sign-in. It contradicts the owner's decision of 2026-12-19; the
+    runbook's step 0 asks the owner to close it unmerged. The master did not close it.
+  - Waiting on the owner: everything from the runbook's step 0 on.
