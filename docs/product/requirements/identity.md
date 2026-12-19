@@ -2,9 +2,10 @@
 id: REQ-IDENTITY
 title: Identity
 status: draft
-date: 2026-12-14
+date: 2026-12-19
 sources:
   - docs/decisions/0009-private-app-for-friends.md
+  - docs/decisions/0012-sign-in-with-google.md
   - docs/architecture/identity.md
   - docs/plans/p1-product-reframe/plan.md
 ---
@@ -12,12 +13,13 @@ sources:
 # Identity
 
 Who may play and how a person keeps one username across devices. The model is
-[ADR-0009](../../decisions/0009-private-app-for-friends.md); the detail is [the identity spec](../../architecture/identity.md).
+[ADR-0009](../../decisions/0009-private-app-for-friends.md), with sign-in by
+[ADR-0012](../../decisions/0012-sign-in-with-google.md); the detail is [the identity spec](../../architecture/identity.md).
 One line each: tier, where the detail lives, source.
 
-### REQ-IDENTITY-001: A profile is created only by redeeming the owner's invite code with a free username
+### REQ-IDENTITY-001: A profile is created only by a first sign-in that carries the owner's invite code and a free username
 
-MVP · [identity §4.1](../../architecture/identity.md#41-enter-with-an-invite-k8b) · ADR-0009 §4
+MVP · [identity §4.1](../../architecture/identity.md#41-sign-in-and-enter) · ADR-0009 §4, ADR-0012 §2
 
 ### REQ-IDENTITY-002: Invite codes are issued by the owner, single use, expire after 7 days, and travel in the URL fragment
 
@@ -31,9 +33,9 @@ MVP · [identity §2.2](../../architecture/identity.md#22-usernames) · ADR-0009
 
 MVP · [identity §4.2](../../architecture/identity.md#42-use-a-profile-the-resolver-and-me-k8) · ADR-0009 §3
 
-### REQ-IDENTITY-005: A link code puts the profile on another device, or recovers it through the owner
+### REQ-IDENTITY-005: Dropped: link codes
 
-MVP · [identity §4.3](../../architecture/identity.md#43-put-a-profile-on-another-device-link-codes-k8b) · ADR-0009 §5
+Dropped by ADR-0012 §5; signing in on another device (REQ-IDENTITY-011) replaces it. The ID is not reused.
 
 ### REQ-IDENTITY-006: Switching a device's profile asks first and sets the old profile's unpushed saves aside
 
@@ -47,10 +49,18 @@ MVP · [identity §4.5](../../architecture/identity.md#45-delete-a-profile-reten
 
 MVP · [identity §6](../../architecture/identity.md#6-rate-limits) · ADR-0009 §4
 
-### REQ-IDENTITY-009: The owner manages invites, recovery and sign-out by command
+### REQ-IDENTITY-009: The owner manages invites, a profile's sign-out and the limits by command
 
 MVP · [identity §4.6](../../architecture/identity.md#46-owner-commands-k8b) · ADR-0009 §4
 
-### REQ-IDENTITY-010: A passkey is an optional account that brings the profile to a new device
+### REQ-IDENTITY-010: Dropped: passkeys
 
-NEXT · [identity §4.7](../../architecture/identity.md#47-passkeys-after-m0) · ADR-0009 §6
+Dropped by ADR-0012 §5. The ID is not reused.
+
+### REQ-IDENTITY-011: Every profile is bound to one Google account; signing in with it puts the profile on any device
+
+MVP · [identity §4.1](../../architecture/identity.md#41-sign-in-and-enter) · ADR-0012 §1–§4
+
+### REQ-IDENTITY-012: A player can sign a device out
+
+MVP · [identity §4.3](../../architecture/identity.md#43-sign-out) · ADR-0012 §6
