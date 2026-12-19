@@ -92,7 +92,8 @@ lists every pair the screens use, and its test fails below the target. The pairs
   app manifest takes the light `page` as `theme_color` and `background_color` (one value only).
 - Dark is warm charcoal, never pure black.
 - A game receives the hub's theme in `init` and each change in `settings`
-  ([ADR-0013](../decisions/0013-theme-settings-orientation.md)).
+  ([ADR-0013](../decisions/0013-theme-settings-orientation.md)). It sets `data-theme` on its root
+  (`@toheplay/game-ui` `applyTheme`), which wins over the device in `tokens.css`.
 
 ## 4. Type, shape, motion
 

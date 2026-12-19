@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@toheplay/game-sdk": "workspace:*",
+    "@toheplay/game-ui": "workspace:*",
     "@toheplay/rules": "workspace:*"
   },
   "devDependencies": {

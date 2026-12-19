@@ -63,6 +63,7 @@ supersede ADR-0002 in part, and ADR-0010 supersedes ADR-0008 in part.
 | `apps/api` | HTTP API, WebSocket rooms, jobs; one process, one replica | Hono, @hono/zod-openapi, Zod, Kysely, pg-boss, ws |
 | `packages/contract` | Game Contract: manifest schema, `postMessage` protocol, versions N and N−1 ([spec](contracts/game-contract.md)) | Zod (`zod/mini`) |
 | `packages/game-sdk` | The SDK a game imports | `zod/mini`, no other dependencies |
+| `packages/game-ui` | The game kit: HUD, synthesised sound, haptics, theme, and a canvas kit in place of an engine (REQ-GAMES-009) | plain TS and DOM; `@toheplay/rules` |
 | `packages/game-kit` | Conformance: fake hub, the production headers of game files, deterministic checks | Playwright |
 | `packages/rules` | Pure rules interface and seeded RNG; runs in the browser, in API worker threads and in the kit | plain TS |
 | `packages/api-client` | Typed client, generated from the checked-in OpenAPI document | generated |
