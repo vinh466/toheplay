@@ -409,7 +409,8 @@ lists those still open.
 
 ### Q-026: Does Phaser 4 enter the catalog for the ports?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-19). Option 1, no Phaser. The owner, in chat: "ok theo đề xuất hết, merge PR 34 đi". `game-ui` carries the canvas kit
+  ([P3 plan](plans/p3-mvp/plan.md), M3).
 - **Raised:** 2026-12-19, master, packet [research-port](plans/p3-mvp/packets/research-port.md).
 - Ghép Khối and Chạm Ghép were Phaser 4 games in v1; Lấp Ô was DOM only. Facts and measurements are in
   [the port research](research/2026-12-19-v1-port.md).
@@ -421,7 +422,7 @@ lists those still open.
 
 ### Q-027: Covers and hooks on the shelf's cards
 
-- **Status:** open.
+- **Status:** resolved (2026-12-19). Option 1, in packet `contract-theme-settings`. The owner, in chat: "ok theo đề xuất hết, merge PR 34 đi".
 - **Raised:** 2026-12-19, master, packet [spec-play-look](plans/p3-mvp/packets/spec-play-look.md).
 - A card would show a picture and a one-line hook, as v1 planned (v1-ADR-0057). The manifest has neither; adding two
   optional fields (`cover`, `hook`) changes the Game Contract (T3).
@@ -430,7 +431,7 @@ lists those still open.
 
 ### Q-028: The interface font
 
-- **Status:** open.
+- **Status:** resolved (2026-12-19). Option 1, Be Vietnam Pro. The owner, in chat: "ok theo đề xuất hết, merge PR 34 đi".
 - **Raised:** 2026-12-19, master, packet [spec-play-look](plans/p3-mvp/packets/spec-play-look.md).
 - **Options:** 1. Be Vietnam Pro, self-hosted (SIL OFL 1.1), as v1 (v1-ADR-0049): about 67 KB once, then cached;
   2. the system font: nothing to load, renders Vietnamese well on current phones.
@@ -438,7 +439,8 @@ lists those still open.
 
 ### Q-029: Keep v1's repository until the ports are done?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-19). Option 1, archive now, delete after M6. The owner, in chat: "ok theo đề xuất hết, merge PR 34 đi". The
+  [runbook](ops/prod-cutover.md) step 9 says so.
 - **Raised:** 2026-12-19, master, packet [research-port](plans/p3-mvp/packets/research-port.md).
 - The runbook's step 9 deletes `vinh466/tohe-play` (owner, 2026-12-19). The ports (M4–M6) read its games' rules,
   content and tests, and the look spec cites v1's voice guide and ADRs (v1-ADR-0013, v1-ADR-0049, v1-ADR-0057), which

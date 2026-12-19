@@ -84,3 +84,7 @@ Append-only. Newest last.
   - First build through the gate: the crew's README, 36 s, gate passed, applied by the master.
 - **Waiting on the owner:** Q-026 (Phaser 4), Q-027 (covers and hooks), Q-028 (the font), Q-029 (keep v1's
   repository until M6), and a read of [the look spec](../../architecture/look.md) before `play-look` starts.
+- **2026-12-19. The owner accepts every proposal and merges #34.** Quote: "ok theo đề xuất hết, merge PR 34 đi". So: no Phaser, the canvas
+  kit goes into `game-ui` (Q-026); `cover` and `hook` go into `contract-theme-settings` (Q-027); Be Vietnam Pro
+  (Q-028); v1's repository is archived now and deleted after M6 (Q-029, runbook step 9); the look spec is accepted
+  for `play-look`. The plan's M3 and M4–M6 rows changed to match.

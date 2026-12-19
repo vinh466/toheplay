@@ -1,7 +1,7 @@
 ---
 id: ARCH-look
 title: "The look: voice, themes and the Play screens"
-status: draft
+status: accepted
 date: 2026-12-19
 sources:
   - docs/plans/p3-mvp/packets/spec-play-look.md
@@ -227,8 +227,8 @@ nữa." Then **Đã hiểu**, which closes the sheet and sets the key.
 - Strings that change also change where tests assert them today: `apps/play/e2e/play.spec.ts` (the restarted notice,
   the links back) and `docs/architecture/play.md` (the restarted notice).
 
-## 9. Open questions for the owner
+## 9. The owner's questions
 
-- [Q-027](../questions.md#q-027-covers-and-hooks-on-the-shelfs-cards): covers and hooks on the cards (proposal: two
-  optional manifest fields in `contract-theme-settings`; until then the colour band).
-- [Q-028](../questions.md#q-028-the-interface-font): the font (proposal: Be Vietnam Pro, as v1).
+Both resolved by the owner on 2026-12-19, as proposed: [Q-027](../questions.md#q-027-covers-and-hooks-on-the-shelfs-cards)
+(`cover` and `hook` come with `contract-theme-settings`; the colour band until then) and
+[Q-028](../questions.md#q-028-the-interface-font) (Be Vietnam Pro).
