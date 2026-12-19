@@ -92,7 +92,16 @@ function IphoneCard({ close }: { close: () => void }) {
   );
 }
 
-function InAppCard() {
+/**
+ * The in-app card alone, for `/play/join` (Q-030): a player who opens an invite inside Zalo or Facebook sees it before
+ * signing in, since Google may refuse an embedded browser. `link` is what **Chép link** copies.
+ */
+export function InAppNotice({ link }: { link: string }) {
+  const [facts] = useState(browserFacts);
+  return chooseInstallCard(facts) === 'in-app' ? <InAppCard link={link} /> : null;
+}
+
+function InAppCard({ link = location.href }: { link?: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -101,7 +110,7 @@ function InAppCard() {
   }, [copied]);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(location.href);
+      await navigator.clipboard.writeText(link);
       setCopied(true);
     } catch {
       // The browser refused: the player can still copy it from the ⋯ menu.

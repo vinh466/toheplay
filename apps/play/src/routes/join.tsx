@@ -1,6 +1,7 @@
 // `/play/join`: the entry flow (packet identity-oidc, O6; identity §4.1, §4.4). Signing in with the provider puts the
 // account's profile on the device; an account's first sign-in carries an invite (from a link or typed) and a username.
-// A device holding another profile is told what a switch does. Placeholder copy `[A]`.
+// A device holding another profile is told what a switch does. Inside an in-app browser, the card to open the link in a
+// browser comes first (Q-030). Copy: docs/architecture/look.md §5, §6.
 import { type FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   type EntryOutcome,
@@ -16,6 +17,7 @@ import {
 import { api, entryOptions } from '../sync/runtime.ts';
 import { BackToShelf } from './back-to-shelf.tsx';
 import { type EntryCode, entryCode, offerEntryCode } from './entry-code.ts';
+import { InAppNotice } from './install-card.tsx';
 import { useProfile } from './use-profile.ts';
 
 export const DEAD_CODE = 'Mã mời này không dùng được. Hãy xin mã mới.';
@@ -67,6 +69,14 @@ export function Join() {
   return (
     <main className="page">
       <h1>Vào Tò He</h1>
+      {/* The invite left the address as the page started: the copied link carries it again. */}
+      <InAppNotice
+        link={
+          fromLink === undefined
+            ? `${location.origin}/play/join`
+            : `${location.origin}/play/join#invite=${encodeURIComponent(fromLink.code)}`
+        }
+      />
       {warning ? <SwitchLine warning={warning} /> : null}
       {fromLink === undefined ? <SignIn /> : <InviteFlow key={fromLink.code} invite={fromLink} />}
       {profile.profile?.server === 'created' ? (

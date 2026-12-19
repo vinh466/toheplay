@@ -83,3 +83,21 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test.describe('inside Zalo (Q-030)', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36 Zalo android/12',
+  });
+
+  test('an invite opens on the in-app card, whose link still carries the invite', async ({ page, browserName }) => {
+    await page.goto(url('join#invite=ABCD2345'));
+    await expect(page.getByRole('heading', { name: 'Mở bằng trình duyệt' })).toBeVisible();
+    await expect(page).toHaveURL(url('join'));
+    test.skip(browserName !== 'chromium', 'the clipboard is read only where Playwright can grant it');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByRole('button', { name: 'Chép link' }).click();
+    await expect(page.getByRole('button', { name: 'Đã chép' })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/play\/join#invite=ABCD2345$/);
+  });
+});

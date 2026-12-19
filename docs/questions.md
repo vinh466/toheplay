@@ -455,7 +455,7 @@ lists those still open.
 
 ### Q-030: Show the "open in a browser" card on the entry screen too?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-19). Option 1, [the look](architecture/look.md) §6. The owner, in chat: "ok theo đề xuất hết, merge PR 35 đi".
 - **Raised:** 2026-12-19, master (the reviewer's finding), packet [play-look](plans/p3-mvp/packets/play-look.md).
 - [The look](architecture/look.md) §6 puts the in-app card ("Mở bằng trình duyệt") on the shelf only. A new player
   who opens an invite inside Zalo or Facebook lands on `/play/join` and must sign in with Google before reaching the

@@ -108,3 +108,7 @@ Append-only. Newest last.
     refused install prompt no longer leaves a dead button; every "‹ Trò chơi" link is a 44 px button; conformance
     sends `settings` while paused, and the contract says a game may get them then. Raised for the owner:
     [Q-030](../../questions.md#q-030-show-the-open-in-a-browser-card-on-the-entry-screen-too).
+- **2026-12-19. The owner accepts every proposal of #35 and merges it.** Quote: "ok theo đề xuất hết, merge PR 35 đi".
+  So: ADR-0013 accepted, with the sound switch; the look's e2e contrast check without axe stands; Q-030 option 1, the
+  in-app card on `/play/join` too, built in the same pull request. Its **Chép link** copies the invite link again,
+  since the page drops the invite from the address as it starts.

@@ -1,7 +1,7 @@
 ---
 id: ADR-0013
 title: The Game Contract tells a game the theme and settings, and a game declares its orientation, cover and hook
-status: proposed
+status: accepted
 date: 2026-12-19
 deciders: owner
 sources:
@@ -29,7 +29,9 @@ sources:
   no theme switch of its own.
 - The contract's §10: an optional field, a new message type a receiver may ignore, or an optional manifest field keeps
   protocol 1; a manifest field is added to the schema before any game uses it. No game build has shipped to players.
-- The owner asked for the packet, 2026-12-19, in chat: "ok làm contract-theme-settings và play-look đi".
+- The owner asked for the packet, 2026-12-19, in chat: "ok làm contract-theme-settings và play-look đi"; and accepted
+  this ADR as proposed, with the sound switch of decision 5, on pull request #35, 2026-12-19, in chat: "ok theo đề xuất hết, merge PR 35 đi" (ok,
+  all as proposed; merge PR 35).
 
 ## Options
 

@@ -203,6 +203,12 @@ The install card sits on the shelf, under the header. Which one shows is decided
 
 **Để sau** sets the key and hides the card. The in-app card has no close: it goes when the page opens in a browser.
 
+The in-app card also shows on `/play/join`, above the sign-in, by the same rule (rows 1 and 2): a player who opens
+an invite inside Zalo or Facebook must reach a browser before signing in with Google
+([Q-030](../questions.md#q-030-show-the-open-in-a-browser-card-on-the-entry-screen-too)). There, **Chép link**
+copies `/play/join` with the invite the page was opened with (`#invite=<code>`), since the page took it out of the
+address as it started.
+
 The iPhone steps open in a sheet (a `<dialog>` from the bottom, over `scrim`), v1's steps, which v1's players used.
 Safari's own labels are quoted as Safari writes them:
 
@@ -237,6 +243,7 @@ nữa." Then **Đã hiểu**, which closes the sheet and sets the key.
 
 ## 9. The owner's questions
 
-Both resolved by the owner on 2026-12-19, as proposed: [Q-027](../questions.md#q-027-covers-and-hooks-on-the-shelfs-cards)
-(`cover` and `hook` come with `contract-theme-settings`; the colour band until then) and
+Q-030 (the in-app card on `/play/join`) was resolved by the owner on 2026-12-19, as proposed, with ADR-0013 and the
+sound switch. Both earlier ones were resolved by the owner on 2026-12-19, as proposed: [Q-027](../questions.md#q-027-covers-and-hooks-on-the-shelfs-cards)
+(`cover` and `hook`, built in `contract-theme-settings`) and
 [Q-028](../questions.md#q-028-the-interface-font) (Be Vietnam Pro).

@@ -2,8 +2,8 @@
 
 - **Milestone:** M3 of the [P3 plan](../plan.md); REQ-GAMES-007, REQ-GAMES-008; v1 PRD §5.4 (orientation);
   [Q-027](../../../questions.md#q-027-covers-and-hooks-on-the-shelfs-cards) (covers and hooks).
-- **Tier:** T3: the Game Contract changes. The owner accepts [ADR-0013](../../../decisions/0013-theme-settings-orientation.md)
-  with the pull request.
+- **Tier:** T3: the Game Contract changes. The owner accepted [ADR-0013](../../../decisions/0013-theme-settings-orientation.md)
+  on pull request #35.
 - **Worker:** the master builds; a `reviewer` at effort high reads the change.
 - **Depends on:** nothing. Built together with [play-look](play-look.md), which uses the settings and the shelf's
   fields.
