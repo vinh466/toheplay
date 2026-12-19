@@ -9,8 +9,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { OwnerCommandError } from '../src/modules/identity/index.ts';
 import { INVITE_LIFETIME_MS } from '../src/modules/identity/owner.ts';
 import {
+  checkUsername,
   count,
-  createLinkCode,
   DAY_MS,
   devicesOf,
   getMe,
@@ -18,8 +18,8 @@ import {
   newPlayer,
   pointsOf,
   profileExists,
-  redeem,
-  redeemLinkCode,
+  signIn,
+  signUp,
   startHarness,
 } from './support/identity-harness.ts';
 import { PLAYERS_ORIGIN, TEST_CODE_KEY } from './support/settings.ts';
@@ -76,7 +76,7 @@ async function runCli(args: readonly string[]): Promise<{ code: number; stdout: 
 }
 
 describe('owner-cli.int', () => {
-  it('invite create, list and revoke; recover makes a 7-day link code; signout deletes every device and live link code of the profile; limits reset empties the redemption buckets; a command that makes a code refuses without a terminal; no log line holds a code', async () => {
+  it('invite create, list and revoke; signout deletes every device of the profile; limits reset empties the redemption buckets; a command that makes a code refuses without a terminal; no log line holds a code', async () => {
     // invite create, list, revoke.
     const labelled = await h.owner.createInvite({ label: 'dev' });
     remember(labelled.code);
@@ -97,73 +97,48 @@ describe('owner-cli.int', () => {
     expect(await h.owner.revokeInvite(labelled.id)).toBe(false);
     expect(await h.owner.revokeInvite('not-a-uuid')).toBe(false);
     expect((await h.owner.listInvites()).map((i) => i.id)).not.toContain(labelled.id);
-    expect(await redeem(h.app, { code: labelled.code })).toMatchObject({
+    expect(await signUp(h.app, { code: labelled.code })).toMatchObject({
       status: 400,
       body: { error: 'invalid_or_expired' },
     });
     // A consumed invite leaves the list too, and cannot be revoked.
-    expect((await redeem(h.app, { code: plain.code })).status).toBe(201);
+    expect((await signUp(h.app, { code: plain.code })).status).toBe(201);
     expect((await h.owner.listInvites()).map((i) => i.id)).not.toContain(plain.id);
     expect(await h.owner.revokeInvite(plain.id)).toBe(false);
 
-    // recover: a 7-day owner link code, with the profile's creation date.
+    // signout: every device of the profile, in one go; the profile and its account stay.
     const player = await newPlayer(h);
-    const created = h.now();
-    h.advance(3);
-    const recovery = await h.owner.recover(` ${player.username.toUpperCase()} `);
-    remember(recovery?.code);
-    expect(recovery).toEqual({
-      profileId: player.profileId,
-      code: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/),
-      expiresAt: new Date(h.now().getTime() + 7 * DAY_MS),
-      profileCreatedAt: created,
-    });
-    expect(await h.owner.recover('nobody_here')).toBeUndefined();
-    expect(await h.owner.recover('!')).toBeUndefined();
-    const recovered = await redeemLinkCode(h.app, recovery?.code ?? '');
-    expect(recovered).toMatchObject({ status: 200, body: { profileId: player.profileId } });
-
-    // signout: every device and every live link code of the profile, in one go; the profile stays.
-    const deviceCode = (await createLinkCode(h.app, player.cookie)).body as { code: string };
-    remember(deviceCode.code);
-    const ownerCode = await h.owner.recover(player.username);
-    remember(ownerCode?.code);
+    const laptop = await signIn(h.app, player.subject);
     const other = await newPlayer(h);
-    expect(await h.owner.signout(player.username)).toEqual({
+    expect(await h.owner.signout(` ${player.username.toUpperCase()} `)).toEqual({
       profileId: player.profileId,
       devices: 2,
-      linkCodes: 2,
     });
     expect(await devicesOf(h.db, player.profileId)).toEqual([]);
-    for (const cookie of [player.cookie, recovered.setDevice]) expect((await getMe(h.app, cookie)).status).toBe(404);
-    for (const code of [deviceCode.code, ownerCode?.code ?? '']) {
-      expect((await redeemLinkCode(h.app, code)).status).toBe(400);
-    }
+    for (const cookie of [player.cookie, laptop.setDevice]) expect((await getMe(h.app, cookie)).status).toBe(404);
     expect(await profileExists(h.db, player.profileId)).toBe(true);
     expect((await getMe(h.app, other.cookie)).status).toBe(200);
     expect(await h.owner.signout('nobody_here')).toBeUndefined();
-    // The person comes back with `recover`.
-    const back = await h.owner.recover(player.username);
-    remember(back?.code);
-    expect((await redeemLinkCode(h.app, back?.code ?? '')).status).toBe(200);
+    expect(await h.owner.signout('!')).toBeUndefined();
+    // The person comes back by signing in.
+    expect(await signIn(h.app, player.subject)).toMatchObject({ status: 200, body: { profileId: player.profileId } });
 
     // limits reset: only the redemption buckets.
     await h.owner.resetLimits();
-    for (let i = 0; i < 3; i += 1) await redeemLinkCode(h.app, 'ABCDE-FGHJK', other.cookie);
-    const linkIssue = await pointsOf(h.db, `link_issue:${player.profileId}`);
-    expect(linkIssue).toBeGreaterThan(0);
+    for (let i = 0; i < 3; i += 1) await signUp(h.app, { code: 'ABCDE-FGHJK-MNPQR-STVWX' }, { cookie: other.cookie });
+    const checked = await h.owner.createInvite();
+    remember(checked.code);
+    expect((await checkUsername(h.app, checked.code, 'free_name')).status).toBe(200);
     expect(await pointsOf(h.db, 'redeem:global')).toBe(3);
     expect(await h.owner.resetLimits()).toBe(2);
     expect(await pointsOf(h.db, 'redeem:global')).toBe(0);
-    expect(await pointsOf(h.db, `link_issue:${player.profileId}`)).toBe(linkIssue);
+    expect(await pointsOf(h.db, `username_check:${checked.id}`)).toBe(1);
 
     // The entry point, run without a terminal: commands that make a code refuse and make none; others run.
     const invites = await count(h.db, 'invite_codes');
-    const links = await count(h.db, 'link_codes');
     for (const args of [
       ['invite', 'create', '--label', 'dev'],
       ['invite', 'create'],
-      ['recover', other.username],
     ]) {
       const refused = await runCli(args);
       expect(refused.code, args.join(' ')).toBe(1);
@@ -171,19 +146,19 @@ describe('owner-cli.int', () => {
       expect(refused.stdout).toBe('');
     }
     expect(await count(h.db, 'invite_codes')).toBe(invites);
-    expect(await count(h.db, 'link_codes')).toBe(links);
     const list = await runCli(['invite', 'list']);
     expect(list.code).toBe(0);
     expect(list.stdout).not.toMatch(/[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}/);
     expect((await runCli(['limits', 'reset'])).code).toBe(0);
     expect((await runCli(['nonsense'])).code).toBe(1);
     expect((await runCli(['invite', 'revoke', 'not-a-uuid'])).code).toBe(1);
+    // recover is gone (ADR-0012 §5).
+    expect((await runCli(['recover', other.username])).code).toBe(1);
 
     // No log line holds a code, in either spelling.
     const logs = [...logLines, list.stdout, list.stderr].join('\n');
     expect(logLines.length).toBeGreaterThan(0);
     expect(logs).toMatch(/identity: invite created/);
-    expect(logs).toMatch(/identity: recovery link code made/);
     for (const code of codes) expect(logs).not.toContain(code);
   });
 });

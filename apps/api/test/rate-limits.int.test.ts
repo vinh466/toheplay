@@ -7,14 +7,13 @@ import {
   type CallResult,
   checkUsername,
   count,
-  createLinkCode,
   devicesOf,
   type Harness,
   newPlayer,
   newUsername,
   pointsOf,
-  redeem,
-  redeemLinkCode,
+  signIn,
+  signUp,
   startHarness,
 } from './support/identity-harness.ts';
 
@@ -49,17 +48,13 @@ function someAddress(): string {
 }
 
 describe('rate-limits.int', () => {
-  it('of 50 concurrent wrong redemptions at most 30 reach the code check; then every redemption answers 429 before the code is checked; a live code gives its point back; a device stops at 10 without spending global points; X-Forwarded-For changes nothing', async () => {
+  it('of 50 concurrent wrong redemptions at most 30 reach the code check; then every redemption answers 429 before the code is checked; a live code gives its point back; a device stops at 10 without spending global points; X-Forwarded-For changes nothing; a bound account signs in through all of it', async () => {
     expect(REDEEM_GLOBAL_POINTS).toBe(30);
     expect(REDEEM_DEVICE_POINTS).toBe(10);
 
-    // 50 wrong guesses at once, each from "another address", invites and link codes mixed.
+    // 50 wrong guesses at once, each from "another address".
     const guesses = await Promise.all(
-      Array.from({ length: 50 }, (_, i) =>
-        i % 2 === 0
-          ? redeem(h.app, { code: newCode('invite') }, { forwardedFor: someAddress() })
-          : redeemLinkCode(h.app, newCode('link'), undefined, { forwardedFor: someAddress() }),
-      ),
+      Array.from({ length: 50 }, () => signUp(h.app, { code: newCode('invite') }, { forwardedFor: someAddress() })),
     );
     const checked = guesses.filter((r) => r.status === 400);
     const limited = guesses.filter((r) => r.status === 429);
@@ -68,84 +63,76 @@ describe('rate-limits.int', () => {
     for (const r of checked) expect(r).toMatchObject(INVALID);
     for (const r of limited) expectTryLater(r);
 
-    // Now every redemption answers 429 before its code is checked, live ones and the owner's included.
+    // Now every redemption answers 429 before its code is checked, live ones included.
     const player = await (async () => {
       await h.owner.resetLimits();
       const p = await newPlayer(h);
-      for (let i = 0; i < REDEEM_GLOBAL_POINTS; i += 1) await redeem(h.app, { code: newCode('invite') });
+      for (let i = 0; i < REDEEM_GLOBAL_POINTS; i += 1) await signUp(h.app, { code: newCode('invite') });
       return p;
     })();
     const [deviceId] = await devicesOf(h.db, player.profileId);
     const invite = await h.owner.createInvite();
-    const link = (await createLinkCode(h.app, player.cookie)).body as { code: string };
-    const recovery = await h.owner.recover(player.username);
     const devices = await count(h.db, 'devices');
-    expectTryLater(await redeem(h.app, { code: invite.code }, { forwardedFor: someAddress() }));
-    expectTryLater(await redeemLinkCode(h.app, link.code));
-    expectTryLater(await redeemLinkCode(h.app, recovery?.code ?? ''));
+    expectTryLater(await signUp(h.app, { code: invite.code }, { forwardedFor: someAddress() }));
     expectTryLater(await checkUsername(h.app, invite.code, newUsername()));
     expect(await count(h.db, 'devices')).toBe(devices);
-    // Devices that hold a profile play on.
-    expect((await createLinkCode(h.app, player.cookie)).status).toBe(201);
+    // An account that holds a profile spends no redemption point: it signs in, here on a second device.
+    const spent = await pointsOf(h.db, GLOBAL);
+    const laptop = await signIn(h.app, player.subject);
+    expect(laptop).toMatchObject({ status: 200, body: { profileId: player.profileId } });
+    expect(await pointsOf(h.db, GLOBAL)).toBe(spent);
 
-    // The owner's lever: `limits reset`. The codes stayed live.
+    // The owner's lever: `limits reset`. The code stayed live.
     await h.owner.resetLimits();
-    expect((await redeem(h.app, { code: invite.code })).status).toBe(201);
-    expect((await redeemLinkCode(h.app, recovery?.code ?? '')).status).toBe(200);
+    expect((await signUp(h.app, { code: invite.code })).status).toBe(201);
 
     // A live code gives its points back; a wrong one keeps them.
     await h.owner.resetLimits();
     for (let i = 0; i < REDEEM_GLOBAL_POINTS - 1; i += 1) {
-      expect(await redeem(h.app, { code: newCode('invite') })).toMatchObject(INVALID);
+      expect(await signUp(h.app, { code: newCode('invite') })).toMatchObject(INVALID);
     }
     expect(await pointsOf(h.db, GLOBAL)).toBe(REDEEM_GLOBAL_POINTS - 1);
     const live = await h.owner.createInvite();
     expect((await checkUsername(h.app, live.code, newUsername())).status).toBe(200);
-    expect((await redeem(h.app, { code: live.code })).status).toBe(201);
-    const fresh = (await createLinkCode(h.app, player.cookie)).body as { code: string };
-    expect((await redeemLinkCode(h.app, fresh.code)).status).toBe(200);
+    expect((await signUp(h.app, { code: live.code })).status).toBe(201);
     expect(await pointsOf(h.db, GLOBAL)).toBe(REDEEM_GLOBAL_POINTS - 1);
-    expect(await redeem(h.app, { code: newCode('invite') })).toMatchObject(INVALID);
-    expectTryLater(await redeem(h.app, { code: newCode('invite') }));
+    expect(await signUp(h.app, { code: newCode('invite') })).toMatchObject(INVALID);
+    expectTryLater(await signUp(h.app, { code: newCode('invite') }));
 
     // A device stops at its 10 without spending global points; requests without a cookie still get through.
     await h.owner.resetLimits();
     for (let i = 0; i < REDEEM_DEVICE_POINTS; i += 1) {
-      expect(await redeemLinkCode(h.app, newCode('link'), player.cookie)).toMatchObject(INVALID);
+      expect(await signUp(h.app, { code: newCode('invite') }, { cookie: player.cookie })).toMatchObject(INVALID);
     }
-    expectTryLater(await redeemLinkCode(h.app, newCode('link'), player.cookie));
-    expectTryLater(await redeem(h.app, { code: newCode('invite') }, { cookie: player.cookie }));
+    expectTryLater(await signUp(h.app, { code: newCode('invite') }, { cookie: player.cookie }));
     expect(await pointsOf(h.db, GLOBAL)).toBe(REDEEM_DEVICE_POINTS);
     expect(await pointsOf(h.db, `redeem:dev:${deviceId}`)).toBeGreaterThan(REDEEM_DEVICE_POINTS);
-    expect(await redeem(h.app, { code: newCode('invite') })).toMatchObject(INVALID);
+    expect(await signUp(h.app, { code: newCode('invite') })).toMatchObject(INVALID);
 
     // No limiter key holds an address: every key is one of §6's.
     const { rows } = await sql<{ key: string }>`select key from tohe_identity.rate_limits`.execute(h.db);
     const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-    const known = new RegExp(`^(redeem:global|(redeem:dev|username_check|link_issue|save_push):${uuid})$`);
+    const known = new RegExp(`^(redeem:global|(redeem:dev|username_check|save_push):${uuid})$`);
     expect(rows.length).toBeGreaterThan(0);
     for (const { key } of rows) expect(key).toMatch(known);
   });
 
-  it('routes that need the limiter answer 503 when its store is unreachable', async () => {
+  it('routes that need the limiter answer 503 when its store is unreachable; a bound sign-in needs none', async () => {
     const player = await newPlayer(h);
     const invite = await h.owner.createInvite();
-    const link = (await createLinkCode(h.app, player.cookie)).body as { code: string };
     const devices = await count(h.db, 'devices');
     await sql`alter table tohe_identity.rate_limits rename to rate_limits_away`.execute(h.db);
     try {
       const unavailable = { status: 503, body: { error: 'unavailable' } };
-      expect(await redeem(h.app, { code: invite.code })).toMatchObject(unavailable);
-      expect(await redeem(h.app, { code: invite.code }, { cookie: player.cookie })).toMatchObject(unavailable);
+      expect(await signUp(h.app, { code: invite.code })).toMatchObject(unavailable);
+      expect(await signUp(h.app, { code: invite.code }, { cookie: player.cookie })).toMatchObject(unavailable);
       expect(await checkUsername(h.app, invite.code, newUsername())).toMatchObject(unavailable);
-      expect(await redeemLinkCode(h.app, link.code)).toMatchObject(unavailable);
-      expect(await createLinkCode(h.app, player.cookie)).toMatchObject(unavailable);
       expect(await count(h.db, 'devices')).toBe(devices);
+      expect((await signIn(h.app, player.subject)).status).toBe(200);
     } finally {
       await sql`alter table tohe_identity.rate_limits_away rename to rate_limits`.execute(h.db);
     }
-    // Nothing was spent: both codes are still live.
-    expect((await redeem(h.app, { code: invite.code })).status).toBe(201);
-    expect((await redeemLinkCode(h.app, link.code)).status).toBe(200);
+    // Nothing was spent: the code is still live.
+    expect((await signUp(h.app, { code: invite.code })).status).toBe(201);
   });
 });

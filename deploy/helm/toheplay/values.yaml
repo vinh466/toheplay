@@ -46,6 +46,18 @@ identity:
     # Required. An existing Secret in the release's namespace, created before the first sync.
     name: ""
     key: identity-code-key
+  # The sign-in provider (ADR-0012), for the API only. Its redirect URI is https://<playersHost>/play/auth, which the
+  # provider's client must list.
+  oidc:
+    # TOHE_OIDC_ISSUER. An http:// issuer is refused unless playersHost is localhost or *.localhost.
+    issuer: https://accounts.google.com
+    # Required. TOHE_OIDC_CLIENT_ID: the OAuth client's id, such as `….apps.googleusercontent.com`.
+    clientId: ""
+    # TOHE_OIDC_CLIENT_SECRET, from a Secret.
+    clientSecretSecret:
+      # Required. An existing Secret in the release's namespace, created before the first sync.
+      name: ""
+      key: oidc-client-secret
 
 api:
   # One replica, always (ADR-0002, rule 6), replaced with `strategy: Recreate`; no value changes either.
@@ -101,7 +113,8 @@ ingress:
 
 networkPolicy:
   # Off by default: prod enforces none yet. When on, each pod takes traffic only from the ingress controller's
-  # namespace; the API and the migration Job reach only DNS and the database; web and games reach nothing.
+  # namespace; the API and the migration Job reach only DNS and the database, and the API the sign-in provider too;
+  # web and games reach nothing.
   enabled: false
   # The namespace of the ingress controller.
   ingressNamespace: kube-system
@@ -114,3 +127,18 @@ networkPolicy:
     podSelector:
       cnpg.io/cluster: postgres
     port: 5432
+  # Where the API may reach the sign-in provider: NetworkPolicy `to` peers and `ports`. By default any public address
+  # on TCP 443 (Google's endpoints have no fixed addresses), never the cluster's private ranges.
+  identityProvider:
+    to:
+      - ipBlock:
+          cidr: 0.0.0.0/0
+          except:
+            - 10.0.0.0/8
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 169.254.0.0/16
+            - 100.64.0.0/10
+    ports:
+      - port: 443
+        protocol: TCP

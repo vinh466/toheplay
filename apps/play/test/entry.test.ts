@@ -1,52 +1,62 @@
-// The entry flow on Node (packet K5b, B2 and B12; save sync §7, rule 3; identity §4.1, §4.3, §4.4).
+// The entry flow on Node (packet identity-oidc, O6; save sync §7, rule 3; identity §4.1, §4.3, §4.4).
 import { describe, expect, it } from 'vitest';
 import { MemoryStore } from '../src/store/memory.ts';
 import { SyncEngine } from '../src/sync/engine.ts';
-import { Entry, needsEntry, newNonce, normalizeCode, readFragment, readTypedCode } from '../src/sync/entry.ts';
+import {
+  finishSignIn,
+  needsEntry,
+  normalizeCode,
+  type PendingInvite,
+  type PendingStore,
+  readFragment,
+  readTypedCode,
+  signOut,
+  startSignIn,
+  switchWarning,
+  UsernameChecker,
+} from '../src/sync/entry.ts';
 import { forgetProfile, switchProfile } from '../src/sync/transactions.ts';
 import { Deferred, FakeLocks, FakeServer, fail, G, heldStore, lost, P, quiet, save } from './sync-support.ts';
 
 const INVITE = 'K7M2Q9XRTB4HV8NPZ3WA';
-const LINK = 'K7M2Q9XRTB';
-const NEW_ID = '9b2e7c1d-4a5f-4c3b-8d2e-1f0a9b8c7d6e';
 const OTHER_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
-const NONCE = 'n'.repeat(43);
+const QUERY = 'code=c&state=s';
 
-function entryOn(
-  store: MemoryStore,
-  server: FakeServer,
-  ids: string[] = [NEW_ID, OTHER_ID],
-  locks: FakeLocks | undefined = undefined,
-) {
-  return new Entry({ store, api: server, locks, randomUUID: () => ids.shift() as string, nonce: () => NONCE });
+class MemoryPending implements PendingStore {
+  value: PendingInvite | undefined;
+  read() {
+    return this.value;
+  }
+  write(invite: PendingInvite) {
+    this.value = invite;
+  }
+  clear() {
+    this.value = undefined;
+  }
+}
+
+function options(store: MemoryStore, server: FakeServer, locks?: FakeLocks) {
+  return { store, api: server, locks, pending: new MemoryPending() };
 }
 
 const turns = async (n = 50) => {
   for (let i = 0; i < n; i++) await new Promise((resolve) => setImmediate(resolve));
 };
 
-type Answer<K extends keyof FakeServer['script']> = Awaited<ReturnType<FakeServer['script'][K][number]>>;
-
 describe('codes', () => {
-  it('reads #invite= and #link= from the fragment, normalised as the server reads them', () => {
-    expect(readFragment('#invite=k7m2q-9xrtb-4hv8n-pz3wa')).toEqual({ kind: 'invite', code: INVITE });
-    expect(readFragment('#link=K7M2Q%209XRTB')).toEqual({ kind: 'link', code: LINK });
+  it('reads #invite= from the fragment, normalised as the server reads it; nothing else', () => {
+    expect(readFragment('#invite=k7m2q-9xrtb-4hv8n-pz3wa')).toBe(INVITE);
+    expect(readFragment('#invite=K7M2Q%209XRTB-4HV8N-PZ3WA')).toBe(INVITE);
+    expect(readFragment('#link=K7M2Q9XRTB')).toBeUndefined();
     expect(readFragment('#other=1')).toBeUndefined();
     expect(readFragment('')).toBeUndefined();
   });
 
-  it('tells a typed invite (20) from a link code (10) after Crockford normalisation', () => {
+  it('reads a typed invite after Crockford normalisation; any other length is refused', () => {
     expect(normalizeCode('k7m2q-9xrtb IlOo')).toBe('K7M2Q9XRTB1100');
-    expect(readTypedCode('k7m2q 9xrtb 4hv8n pz3wa')).toEqual({ kind: 'invite', code: INVITE });
-    expect(readTypedCode('k7m2q-9xrtb')).toEqual({ kind: 'link', code: LINK });
-    expect(readTypedCode('K7M2Q9XRT')).toBeUndefined();
-    expect(readTypedCode('K7M2Q9XRTU')).toBeUndefined();
-  });
-
-  it('draws a nonce of 32 random bytes, base64url', () => {
-    const nonce = newNonce();
-    expect(nonce).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(newNonce()).not.toBe(nonce);
+    expect(readTypedCode('k7m2q 9xrtb 4hv8n pz3wa')).toBe(INVITE);
+    expect(readTypedCode('k7m2q-9xrtb')).toBeUndefined();
+    expect(readTypedCode('K7M2Q9XRTB4HV8NPZ3WU')).toBeUndefined();
   });
 });
 
@@ -56,168 +66,194 @@ describe('rule 3: the device plays only once it holds its profile on the server'
     expect(needsEntry({ id: P, username: null, server: 'local' })).toBe(true);
     expect(needsEntry({ id: P, username: 'mai', server: 'created' })).toBe(false);
   });
+});
 
-  it('writes a local profile before the redemption, reuses its id, and marks it created only on success', async () => {
-    const store = new MemoryStore();
+describe('starting a sign-in', () => {
+  it('keeps the invite and the trimmed username for the way back, and answers the provider URL', async () => {
     const server = new FakeServer(undefined);
-    const answer = new Deferred<Answer<'redeemInvite'>>();
-    server.script.redeemInvite.push(() => answer.promise);
-    const entry = entryOn(store, server);
-    const pending = entry.redeemInvite(INVITE, ' Mai ');
-    await new Promise((resolve) => setImmediate(resolve));
-    const local = store.current;
-    expect(local).toMatchObject({ username: null, server: 'local' });
-    expect(server.redeemBodies).toEqual([{ code: INVITE, username: 'Mai', profileId: local?.id, nonce: NONCE }]);
-    answer.resolve({ ok: true, status: 201, body: { profileId: local?.id as string, username: 'mai', avatar: 'a' } });
-    expect(await pending).toEqual({ kind: 'joined', profile: { id: local?.id, username: 'mai', server: 'created' } });
-    expect(store.current).toEqual({ id: local?.id, username: 'mai', server: 'created' });
+    const o = options(new MemoryStore(), server);
+    expect(await startSignIn(o, { code: INVITE, username: ' Mai ' })).toEqual({
+      kind: 'redirect',
+      url: 'https://idp.test/authorize?state=s',
+    });
+    expect(o.pending.value).toEqual({ code: INVITE, username: 'Mai' });
+  });
+
+  it('without an invite, drops one left from an earlier try', async () => {
+    const o = options(new MemoryStore(), new FakeServer(undefined));
+    o.pending.write({ code: INVITE, username: 'mai' });
+    expect((await startSignIn(o)).kind).toBe('redirect');
+    expect(o.pending.value).toBeUndefined();
+  });
+
+  it('refuses a malformed invite or username before asking the server; a 503 or a lost answer is offline', async () => {
+    const server = new FakeServer(undefined);
+    const o = options(new MemoryStore(), server);
+    expect(await startSignIn(o, { code: 'ABC', username: 'mai' })).toEqual({ kind: 'malformed' });
+    expect(await startSignIn(o, { code: INVITE, username: 'm' })).toEqual({ kind: 'malformed' });
+    expect(server.calls).toEqual([]);
+    server.script.startSignIn.push(async () => fail(503, 'unavailable'));
+    expect(await startSignIn(o)).toEqual({ kind: 'offline' });
+    server.script.startSignIn.push(async () => lost());
+    expect(await startSignIn(o)).toEqual({ kind: 'offline' });
   });
 });
 
-describe('the invite (B2)', () => {
-  it('sends the first redemption alone: no second request, and no username check, until it answers', async () => {
+describe('finishing a sign-in', () => {
+  it('sends the query with the kept invite once, writes the profile as created, and forgets the invite', async () => {
     const store = new MemoryStore();
     const server = new FakeServer(undefined);
-    const answer = new Deferred<Answer<'redeemInvite'>>();
-    server.script.redeemInvite.push(() => answer.promise);
-    const entry = entryOn(store, server);
-    const first = entry.redeemInvite(INVITE, 'mai');
-    const second = entry.redeemInvite(INVITE, 'mai');
-    expect(await entry.checkUsername(INVITE, 'mai')).toBe('unknown');
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(entry.redeeming).toBe(true);
-    expect(server.calls).toEqual(['redeemInvite']);
-    answer.resolve({
-      ok: true,
-      status: 201,
-      body: { profileId: store.current?.id as string, username: 'mai', avatar: 'a' },
-    });
-    expect(await first).toMatchObject({ kind: 'joined' });
-    expect(await second).toMatchObject({ kind: 'joined' });
-    expect(server.calls).toEqual(['redeemInvite']);
+    const o = options(store, server);
+    o.pending.write({ code: INVITE, username: 'Mai' });
+    const { outcome, invite } = await finishSignIn(o, QUERY);
+    expect(server.finishBodies).toEqual([{ query: QUERY, invite: { code: INVITE, username: 'Mai' } }]);
+    const id = server.account?.profileId as string;
+    expect(outcome).toEqual({ kind: 'joined', profile: { id, username: 'mai', server: 'created' }, created: true });
+    expect(invite).toEqual({ code: INVITE, username: 'Mai' });
+    expect(store.current).toEqual({ id, username: 'mai', server: 'created' });
+    expect(o.pending.value).toBeUndefined();
   });
 
-  it('a retry after a lost answer sends the same body, nonce included', async () => {
+  it('an account that holds a profile signs in without an invite', async () => {
     const store = new MemoryStore();
     const server = new FakeServer(undefined);
-    server.script.redeemInvite.push(async () => lost());
-    const entry = entryOn(store, server);
-    expect(await entry.redeemInvite(INVITE, 'mai')).toEqual({ kind: 'offline' });
-    expect(await entry.redeemInvite(INVITE, 'mai')).toMatchObject({ kind: 'joined' });
-    expect(server.redeemBodies).toHaveLength(2);
-    expect(server.redeemBodies[1]).toEqual(server.redeemBodies[0]);
+    server.account = { profileId: OTHER_ID, username: 'lan' };
+    const { outcome } = await finishSignIn(options(store, server), QUERY);
+    expect(outcome).toMatchObject({ kind: 'joined', created: false, profile: { id: OTHER_ID } });
+    expect(server.finishBodies).toEqual([{ query: QUERY }]);
   });
 
-  it('409 profile_id_taken: a new id, then redeem again, once', async () => {
-    const store = new MemoryStore();
-    const server = new FakeServer(undefined);
-    server.script.redeemInvite.push(
-      async () => fail(409, 'profile_id_taken'),
-      async () => fail(409, 'profile_id_taken'),
-    );
-    const entry = entryOn(store, server);
-    // A second clash in a row is not the player's fault: the retry button tries again.
-    expect(await entry.redeemInvite(INVITE, 'mai')).toEqual({ kind: 'offline' });
-    const ids = server.redeemBodies.map((body) => (body as { profileId: string }).profileId);
-    expect(ids).toHaveLength(2);
-    expect(ids[1]).toBe(NEW_ID);
-    expect(ids[0]).not.toBe(NEW_ID);
-    expect(store.current).toEqual({ id: NEW_ID, username: null, server: 'local' });
-  });
-
-  it('maps every other answer to its outcome', async () => {
-    const cases: [Answer<'redeemInvite'>, unknown][] = [
-      [fail(409, 'username_taken'), { kind: 'username-taken' }],
+  it('maps every refusal to its outcome, and leaves the device as it was', async () => {
+    const cases = [
+      [fail(400, 'no_profile'), { kind: 'no-profile' }],
+      [fail(400, 'sign_in_failed'), { kind: 'sign-in-failed' }],
       [fail(400, 'invalid_or_expired'), { kind: 'invalid-code' }],
       [fail(400, 'invalid_request'), { kind: 'malformed' }],
-      [fail(429, 'try_later', { error: 'try_later', retryAfter: 42 }, 42), { kind: 'try-later', retryAfter: 42 }],
-      [fail(403, 'forbidden'), { kind: 'offline' }],
+      [fail(409, 'username_taken'), { kind: 'username-taken' }],
+      [fail(429, 'try_later', undefined, 42), { kind: 'try-later', retryAfter: 42 }],
       [fail(503, 'unavailable'), { kind: 'offline' }],
+      [fail(403, 'forbidden'), { kind: 'offline' }],
       [lost(), { kind: 'offline' }],
-    ];
-    for (const [answer, outcome] of cases) {
-      const server = new FakeServer(undefined);
-      server.script.redeemInvite.push(async () => answer);
-      expect(await entryOn(new MemoryStore(), server).redeemInvite(INVITE, 'mai')).toEqual(outcome);
+    ] as const;
+    for (const [answer, expected] of cases) {
+      const store = heldStore();
+      const server = new FakeServer();
+      server.script.finishSignIn.push(async () => answer);
+      expect((await finishSignIn(options(store, server), QUERY)).outcome, answer.error).toEqual(expected);
+      expect(store.current).toEqual({ id: P, username: 'mai', server: 'created' });
     }
   });
 
-  it('checks a username, and never again after the code answers invalid_or_expired', async () => {
-    const server = new FakeServer(undefined);
-    server.script.checkUsername.push(
-      async () => ({ ok: true, status: 200, body: { available: false } }) as const,
-      async () => fail(400, 'invalid_or_expired'),
-    );
-    const entry = entryOn(new MemoryStore(), server);
-    expect(await entry.checkUsername(INVITE, 'ab')).toBe('malformed');
-    expect(await entry.checkUsername(INVITE, 'mai')).toBe('taken');
-    expect(await entry.checkUsername(INVITE, 'mai2')).toBe('invalid-code');
-    expect(await entry.checkUsername(INVITE, 'mai3')).toBe('invalid-code');
-    expect(server.calls).toEqual(['checkUsername', 'checkUsername']);
+  it('on a device holding A, a sign-in as B sets aside A’s unpushed saves and holds B', async () => {
+    const store = heldStore();
+    await save(store, { taps: 3 });
+    const server = new FakeServer();
+    server.account = { profileId: OTHER_ID, username: 'lan' };
+    expect(await switchWarning(store)).toEqual({ username: 'mai', unsynced: 1 });
+    const { outcome } = await finishSignIn(options(store, server), QUERY);
+    expect(outcome).toMatchObject({ kind: 'joined', profile: { id: OTHER_ID } });
+    expect(store.current?.id).toBe(OTHER_ID);
+    expect((await store.setAsideSaves(P, G)).map((s) => [s.data, s.reason])).toEqual([
+      [{ taps: 3 }, 'switched-profile'],
+    ]);
+    expect(await store.record(P, G)).toBeUndefined();
   });
 
-  it('on a device holding profile A: warns first, keeps A until the answer, then switches (B12)', async () => {
+  it('signing in again as the profile already held keeps its saves', async () => {
     const store = heldStore();
-    await save(store, { taps: 1 });
-    const saved = await save(store, { n: 1 }, 'pushed');
-    store.putRecord({ ...saved, unpushed: 0, base: 3 });
+    await save(store, { taps: 3 });
     const server = new FakeServer();
-    const answer = new Deferred<Answer<'redeemInvite'>>();
-    server.script.redeemInvite.push(() => answer.promise);
-    const entry = entryOn(store, server);
-    expect(await entry.switchWarning()).toEqual({ username: 'mai', unsynced: 1 });
-
-    const pending = entry.redeemInvite(INVITE, 'lan');
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(server.redeemBodies[0]).toMatchObject({ profileId: NEW_ID });
-    expect(store.current?.id).toBe(P);
-    answer.resolve({ ok: true, status: 201, body: { profileId: NEW_ID, username: 'lan', avatar: 'a' } });
-    expect(await pending).toMatchObject({ kind: 'joined' });
-    expect(store.current).toEqual({ id: NEW_ID, username: 'lan', server: 'created' });
-    expect([...store.records.values()]).toEqual([]);
-    expect(await store.setAsideSaves(P, G)).toMatchObject([{ data: { taps: 1 }, reason: 'switched-profile' }]);
-    expect(await store.setAsideSaves(P, 'pushed')).toEqual([]);
-  });
-});
-
-describe('the link code (B2)', () => {
-  it('takes the profile it names; a device holding another one switches (B12)', async () => {
-    const store = heldStore();
-    await save(store, { taps: 2 });
-    const server = new FakeServer();
-    server.script.redeemLinkCode.push(
-      async () => ({ ok: true, status: 200, body: { profileId: OTHER_ID, username: 'lan', avatar: 'a' } }) as const,
-    );
-    const entry = entryOn(store, server);
-    expect(await entry.redeemLinkCode(LINK)).toEqual({
-      kind: 'joined',
-      profile: { id: OTHER_ID, username: 'lan', server: 'created' },
-    });
-    expect(server.redeemBodies).toEqual([{ code: LINK }]);
-    expect(store.current).toEqual({ id: OTHER_ID, username: 'lan', server: 'created' });
-    expect(await store.setAsideSaves(P, G)).toMatchObject([{ data: { taps: 2 }, reason: 'switched-profile' }]);
-  });
-
-  it('a link code for the profile already held changes nothing but the profile', async () => {
-    const store = heldStore();
-    await save(store, { taps: 2 });
-    const server = new FakeServer();
-    server.script.redeemLinkCode.push(
-      async () => ({ ok: true, status: 200, body: { profileId: P, username: 'mai', avatar: 'a' } }) as const,
-    );
-    expect(await entryOn(store, server).redeemLinkCode(LINK)).toMatchObject({ kind: 'joined' });
-    expect(await store.record(P, G)).toMatchObject({ data: { taps: 2 }, unpushed: 1 });
+    server.account = { profileId: P, username: 'mai' };
+    expect((await finishSignIn(options(store, server), QUERY)).outcome).toMatchObject({ kind: 'joined' });
+    expect((await store.record(P, G))?.data).toEqual({ taps: 3 });
     expect(await store.setAsideSaves(P, G)).toEqual([]);
   });
 
-  it('an invalid code is said once and not sent again', async () => {
-    const server = new FakeServer(undefined);
-    const entry = entryOn(new MemoryStore(), server);
-    expect(await entry.redeemLinkCode(LINK)).toEqual({ kind: 'invalid-code' });
+  it('on a device holding A, no request of the engine runs during the finish, and none for A after it', async () => {
+    const locks = new FakeLocks();
+    const store = heldStore();
+    const server = new FakeServer();
+    server.account = { profileId: OTHER_ID, username: 'lan' };
+    const engine = new SyncEngine({
+      store,
+      api: server,
+      locks,
+      online: () => true,
+      gameVersion: () => '1.0.0',
+      log: quiet,
+    });
+    engine.start(P);
+    await turns();
+    const answer = new Deferred<Awaited<ReturnType<FakeServer['finishSignIn']>>>();
+    server.script.finishSignIn.push(() => answer.promise);
+    const pending = finishSignIn(options(store, server, locks), QUERY);
+    await turns();
+    const before = server.calls.length;
+    await save(store, { taps: 1 });
+    engine.onVisible();
+    await turns();
+    expect(server.calls.slice(before)).toEqual([]);
+    answer.resolve({
+      ok: true,
+      status: 200,
+      body: { profileId: OTHER_ID, username: 'lan', avatar: 'avatar-1', created: false },
+    });
+    expect((await pending).outcome).toMatchObject({ kind: 'joined' });
+    await turns();
+    // A's queued push and pull were not sent: the device holds B by the time the lock is free.
+    expect(server.calls.slice(before)).toEqual([]);
+    expect(locks.taken).toContain('tohe-sync:exclusive');
+    engine.stop();
   });
 });
 
-describe('B12 and B13 transactions', () => {
+describe('the username check', () => {
+  it('answers available or taken; a dead invite is never checked again, and does not make the next one dead', async () => {
+    const server = new FakeServer(undefined);
+    const checker = new UsernameChecker(server);
+    expect(await checker.check(INVITE, 'm')).toBe('malformed');
+    expect(server.calls).toEqual([]);
+    server.script.checkUsername.push(async () => ({ ok: true, status: 200, body: { available: false } }) as const);
+    expect(await checker.check(INVITE, 'mai')).toBe('taken');
+    server.script.checkUsername.push(async () => fail(400, 'invalid_or_expired'));
+    expect(await checker.check(INVITE, 'mai')).toBe('invalid-code');
+    expect(await checker.check(INVITE, 'mai2')).toBe('invalid-code');
+    expect(server.calls.filter((c) => c === 'checkUsername')).toHaveLength(2);
+    expect(checker.isDead(INVITE)).toBe(true);
+    const next = 'A7M2Q9XRTB4HV8NPZ3WA';
+    expect(await checker.check(next, 'mai')).toBe('available');
+    server.script.checkUsername.push(async () => lost());
+    expect(await checker.check(next, 'mai')).toBe('unknown');
+  });
+});
+
+describe('signing out', () => {
+  it('asks the server first, then sets the unpushed saves aside and removes the profile, under tohe-sync exclusive', async () => {
+    const locks = new FakeLocks();
+    const store = heldStore();
+    await save(store, { taps: 5 });
+    const server = new FakeServer();
+    expect(await signOut({ store, api: server, locks })).toEqual({ kind: 'signed-out', setAside: 1 });
+    expect(server.calls).toContain('signOut');
+    expect(store.current).toBeUndefined();
+    expect((await store.setAsideSaves(P, G)).map((s) => s.data)).toEqual([{ taps: 5 }]);
+    expect(locks.taken).toContain('tohe-sync:exclusive');
+  });
+
+  it('without the network the device stays signed in, its saves untouched', async () => {
+    const store = heldStore();
+    await save(store, { taps: 5 });
+    const server = new FakeServer();
+    for (const answer of [lost(), fail(503, 'unavailable')]) {
+      server.script.signOut.push(async () => answer);
+      expect(await signOut({ store, api: server, locks: undefined })).toEqual({ kind: 'offline' });
+    }
+    expect(store.current?.id).toBe(P);
+    expect((await store.record(P, G))?.data).toEqual({ taps: 5 });
+  });
+});
+
+describe('the switch and delete transactions', () => {
   it('the switch sets aside every unpushed record of A (cap of 3), deletes A’s records, and sets B', async () => {
     const store = heldStore();
     for (let i = 0; i < 3; i++) await store.setAside(P, G, { old: i }, 'conflict');
@@ -239,80 +275,5 @@ describe('B12 and B13 transactions', () => {
     expect(store.records.size).toBe(0);
     expect(store.setAsides).toEqual([]);
     expect(store.current).toBeUndefined();
-  });
-});
-
-describe('review round 2', () => {
-  it('M1: a retry after a lost answer sends the same body even when the device lost its profile meanwhile', async () => {
-    const store = heldStore();
-    const server = new FakeServer();
-    server.script.redeemInvite.push(async () => lost());
-    const entry = entryOn(store, server);
-    expect(await entry.redeemInvite(INVITE, 'lan')).toEqual({ kind: 'offline' });
-    // The server had switched the device; a pull's getMe then dropped profile A (identity §4.4, step 3).
-    store.setProfile(undefined);
-    expect(entry.pinnedUsername(INVITE)).toBe('lan');
-    expect(await entry.redeemInvite(INVITE, 'something-else')).toMatchObject({ kind: 'joined' });
-    expect(server.redeemBodies).toHaveLength(2);
-    expect(server.redeemBodies[1]).toEqual(server.redeemBodies[0]);
-    expect(server.redeemBodies[0]).toMatchObject({ profileId: NEW_ID, username: 'lan', nonce: NONCE });
-  });
-
-  it('M1: after a definitive answer (username taken), the player may send another username, on the same id', async () => {
-    const store = new MemoryStore();
-    const server = new FakeServer(undefined);
-    server.script.redeemInvite.push(async () => fail(409, 'username_taken'));
-    const entry = entryOn(store, server);
-    expect(await entry.redeemInvite(INVITE, 'mai')).toEqual({ kind: 'username-taken' });
-    expect(entry.pinnedUsername(INVITE)).toBeUndefined();
-    expect(await entry.redeemInvite(INVITE, 'mai2')).toMatchObject({ kind: 'joined' });
-    const [first, second] = server.redeemBodies as { profileId: string; username: string }[];
-    expect(second?.username).toBe('mai2');
-    expect(second?.profileId).toBe(first?.profileId);
-  });
-
-  it('M2: on a device holding A, no request of the engine runs during the switch, and none for A after it', async () => {
-    const locks = new FakeLocks();
-    const store = heldStore();
-    const server = new FakeServer();
-    const engine = new SyncEngine({
-      store,
-      api: server,
-      locks,
-      online: () => true,
-      gameVersion: () => '1.0.0',
-      log: quiet,
-    });
-    engine.start(P);
-    await turns();
-    const answer = new Deferred<Awaited<ReturnType<FakeServer['redeemInvite']>>>();
-    server.script.redeemInvite.push(() => answer.promise);
-    const entry = entryOn(store, server, [NEW_ID], locks);
-    const pending = entry.redeemInvite(INVITE, 'lan');
-    await turns();
-    const before = server.calls.length;
-    await save(store, { taps: 1 });
-    engine.onVisible();
-    await turns();
-    expect(server.calls.slice(before)).toEqual([]);
-    answer.resolve({ ok: true, status: 201, body: { profileId: NEW_ID, username: 'lan', avatar: 'a' } });
-    expect(await pending).toMatchObject({ kind: 'joined' });
-    await turns();
-    // A's queued push and pull were not sent: the device holds B by the time the lock is free.
-    expect(server.calls.slice(before)).toEqual([]);
-    expect(locks.taken).toContain('tohe-sync:exclusive');
-    engine.stop();
-  });
-
-  it('L3: a dead code does not make the next code dead', async () => {
-    const server = new FakeServer(undefined);
-    server.script.checkUsername.push(async () => fail(400, 'invalid_or_expired'));
-    const entry = entryOn(new MemoryStore(), server);
-    expect(await entry.checkUsername(INVITE, 'mai')).toBe('invalid-code');
-    const next = 'A7M2Q9XRTB4HV8NPZ3WA';
-    expect(await entry.checkUsername(next, 'mai')).toBe('available');
-    expect(entry.isDead(INVITE)).toBe(true);
-    expect(entry.isDead(next)).toBe(false);
-    expect(await entry.redeemInvite(next, 'mai')).toMatchObject({ kind: 'joined' });
   });
 });

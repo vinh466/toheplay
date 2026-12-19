@@ -6,7 +6,6 @@
 // | redeemGlobal   | `redeem:global`              | 30 / 600 s `[A]`  |
 // | redeemDevice   | `redeem:dev:<device id>`     | 10 / 600 s `[A]`  |
 // | usernameCheck  | `username_check:<invite id>` | 30 / 600 s `[A]`  |
-// | linkIssue      | `link_issue:<profile id>`    | 10 / 3600 s `[A]` |
 // | savePush       | `save_push:<profile id>`     | 60 / 600 s `[A]` (packet K11, V6) |
 //
 // The table is created by identity's migration, so the limiters run with `tableCreated: true` and create nothing on
@@ -28,8 +27,6 @@ export const REDEEM_DEVICE_POINTS = 10;
 export const REDEEM_WINDOW_SECONDS = 600;
 export const USERNAME_CHECK_POINTS = 30;
 export const USERNAME_CHECK_WINDOW_SECONDS = 600;
-export const LINK_ISSUE_POINTS = 10;
-export const LINK_ISSUE_WINDOW_SECONDS = 3_600;
 export const SAVE_PUSH_POINTS = 60;
 export const SAVE_PUSH_WINDOW_SECONDS = 600;
 // Every key of the two redemption buckets starts with this; `limits reset` (§4.6) deletes them by it.
@@ -56,8 +53,6 @@ export interface IdentityLimiters {
   readonly redeemDevice: Limiter;
   // Keyed by the invite id.
   readonly usernameCheck: Limiter;
-  // Keyed by the profile id.
-  readonly linkIssue: Limiter;
   // Keyed by the profile id; consumed by the `saves` module through IdentityModule.limitSavePush.
   readonly savePush: Limiter;
 }
@@ -121,6 +116,5 @@ export function createIdentityLimiters(db: Database): IdentityLimiters {
     redeemGlobal: createLimiter(db, 'redeem', REDEEM_GLOBAL_POINTS, REDEEM_WINDOW_SECONDS, false),
     redeemDevice: createLimiter(db, 'redeem:dev', REDEEM_DEVICE_POINTS, REDEEM_WINDOW_SECONDS, false),
     usernameCheck: createLimiter(db, 'username_check', USERNAME_CHECK_POINTS, USERNAME_CHECK_WINDOW_SECONDS, false),
-    linkIssue: createLimiter(db, 'link_issue', LINK_ISSUE_POINTS, LINK_ISSUE_WINDOW_SECONDS, false),
   };
 }

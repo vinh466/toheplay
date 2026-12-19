@@ -2,7 +2,8 @@
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
-import { captureEntryCode } from './routes/entry-code.ts';
+import { Auth } from './routes/auth.tsx';
+import { captureEntryCode, captureSignInRedirect } from './routes/entry-code.ts';
 import { GameList } from './routes/game-list.tsx';
 import { Join } from './routes/join.tsx';
 import { Layout } from './routes/layout.tsx';
@@ -12,7 +13,9 @@ import { PlayRoute } from './routes/play.tsx';
 import { registerHubWorker } from './sw/register.ts';
 import { startSync } from './sync/runtime.ts';
 
-// A code in the fragment is taken and removed before anything else runs (identity TH-39).
+// An invite in the fragment, and the provider's redirect query on /play/auth, are taken and removed from the address
+// before anything else runs, the router included (identity TH-39).
+captureSignInRedirect();
 captureEntryCode();
 addEventListener('hashchange', captureEntryCode);
 
@@ -23,8 +26,9 @@ const router = createBrowserRouter(
       element: <Layout />,
       children: [
         { index: true, element: <GameList /> },
-        // `join` and `me` are not game ids: a game id is lower-case kebab-case, and no game may take these two.
+        // `join`, `auth` and `me` are not game ids: a game id is lower-case kebab-case, and no game may take these.
         { path: 'join', element: <Join /> },
+        { path: 'auth', element: <Auth /> },
         { path: 'me', element: <Me /> },
         { path: ':gameId', element: <PlayRoute /> },
         { path: '*', element: <NotFound /> },

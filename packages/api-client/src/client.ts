@@ -46,12 +46,12 @@ export interface ApiClientOptions {
 }
 
 export interface ApiClient {
-  redeemInvite(body: Schemas['RedeemInvite']): Promise<Result<'POST /api/identity/invites/redeem'>>;
+  startSignIn(): Promise<Result<'POST /api/identity/sign-in/start'>>;
+  finishSignIn(body: Schemas['FinishSignIn']): Promise<Result<'POST /api/identity/sign-in/finish'>>;
   checkUsername(body: Schemas['CheckUsername']): Promise<Result<'POST /api/identity/usernames/check'>>;
   getMe(): Promise<Result<'GET /api/identity/me'>>;
   deleteMe(body: Schemas['DeleteMe']): Promise<Result<'POST /api/identity/me/delete'>>;
-  createLinkCode(): Promise<Result<'POST /api/identity/link-codes'>>;
-  redeemLinkCode(body: Schemas['RedeemLinkCode']): Promise<Result<'POST /api/identity/link-codes/redeem'>>;
+  signOut(): Promise<Result<'POST /api/identity/me/sign-out'>>;
   listSaves(profileId: string): Promise<Result<'GET /api/saves/{profileId}'>>;
   getSave(profileId: string, gameId: string): Promise<Result<'GET /api/saves/{profileId}/{gameId}'>>;
   /**
@@ -154,12 +154,12 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   const json = (value: unknown) => JSON.stringify(value);
 
   return {
-    redeemInvite: (body) => call('POST', '/api/identity/invites/redeem', json(body)),
+    startSignIn: () => call('POST', '/api/identity/sign-in/start', json({} satisfies Schemas['Empty'])),
+    finishSignIn: (body) => call('POST', '/api/identity/sign-in/finish', json(body)),
     checkUsername: (body) => call('POST', '/api/identity/usernames/check', json(body)),
     getMe: () => call('GET', '/api/identity/me', undefined),
     deleteMe: (body) => call('POST', '/api/identity/me/delete', json(body)),
-    createLinkCode: () => call('POST', '/api/identity/link-codes', json({} satisfies Schemas['Empty'])),
-    redeemLinkCode: (body) => call('POST', '/api/identity/link-codes/redeem', json(body)),
+    signOut: () => call('POST', '/api/identity/me/sign-out', json({} satisfies Schemas['Empty'])),
     listSaves: (profileId) => call('GET', `/api/saves/${segment(profileId)}`, undefined),
     getSave: (profileId, gameId) => call('GET', `/api/saves/${segment(profileId)}/${segment(gameId)}`, undefined),
     pushSave: (profileId, gameId, body, callOptions) =>

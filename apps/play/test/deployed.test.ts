@@ -41,6 +41,26 @@ describe('deployedChromiumArgs (TOHE_E2E_CONNECT_TO)', () => {
     ]);
   });
 
+  it('maps the in-cluster sign-in provider to its port-forward, when both of its settings are given', () => {
+    const env = {
+      TOHE_E2E_CONNECT_TO: '127.0.0.1:40123',
+      TOHE_E2E_IDP_HOST: 'mock-idp.idp.svc.cluster.local:8080',
+      TOHE_E2E_IDP_CONNECT_TO: '127.0.0.1:40124',
+    };
+    expect(deployedChromiumArgs('https://toheplay.localhost', env)).toEqual([
+      '--host-resolver-rules=MAP toheplay.localhost:443 127.0.0.1:40123, MAP *.toheplay.localhost:443 127.0.0.1:40123, ' +
+        'MAP mock-idp.idp.svc.cluster.local:8080 127.0.0.1:40124',
+    ]);
+    const { TOHE_E2E_IDP_CONNECT_TO: _, ...half } = env;
+    expect(() => deployedChromiumArgs('https://toheplay.localhost', half)).toThrow(/go together/);
+    expect(() =>
+      deployedChromiumArgs('https://toheplay.localhost', { ...env, TOHE_E2E_IDP_CONNECT_TO: '10.0.0.5:8080' }),
+    ).toThrow(/127\.0\.0\.1/);
+    expect(() =>
+      deployedChromiumArgs('https://toheplay.localhost', { ...env, TOHE_E2E_IDP_HOST: 'mock idp, MAP * 1.2.3.4' }),
+    ).toThrow(/<host>:<port>/);
+  });
+
   it('refuses port 443 without the edge, an edge off loopback, or both a port and an edge', () => {
     expect(() => deployedChromiumArgs('https://toheplay.localhost', {})).toThrow(/needs TOHE_E2E_CONNECT_TO/);
     expect(() => deployedChromiumArgs('https://toheplay.localhost', { TOHE_E2E_CONNECT_TO: '10.0.0.5:443' })).toThrow(

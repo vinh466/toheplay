@@ -4,16 +4,15 @@
 import type { Context } from 'hono';
 import type { Transaction } from 'kysely';
 import { clearHostCookie } from '../../platform/http.ts';
-import { DAY_MS, HOUR_MS, type IdentityContext } from './context.ts';
+import { DAY_MS, type IdentityContext } from './context.ts';
 import { DEVICE_COOKIE } from './credential.ts';
 import type { IdentityTables } from './db.ts';
 import { authenticate } from './devices.ts';
 import type { ProfileDeletedEvent } from './events.ts';
 
 export const RETENTION_DAYS = 90;
-// Codes are kept this long after they expired, were consumed or were revoked (§3.3 `[A]`, §3.4).
+// Invite codes are kept this long after they expired, were consumed or were revoked (§3.3 `[A]`).
 export const INVITE_CODE_RETENTION_MS = 30 * DAY_MS;
-export const LINK_CODE_RETENTION_MS = HOUR_MS;
 const RETENTION_BATCH = 500;
 
 export type DeleteMeOutcome =
@@ -22,7 +21,7 @@ export type DeleteMeOutcome =
   | { readonly kind: 'username_mismatch' };
 
 // deleteMe (§4.5 step 1): the typed username must equal the profile's. At once, in one transaction: the id retired,
-// the event written, the profile deleted with every device holding it and its link codes. The cookie is cleared.
+// the event written, the profile deleted with every device holding it and its account binding. The cookie is cleared.
 export async function deleteMe(ctx: IdentityContext, c: Context, username: string): Promise<DeleteMeOutcome> {
   const device = await authenticate(ctx, c);
   if (device === undefined) return { kind: 'not_found' };
@@ -54,8 +53,8 @@ export interface RetentionResult {
 }
 
 // The daily retention of §4.5 step 2: profiles unused for 90 days, each retired with its event, in batches of one
-// transaction each; devices unseen for 90 days (no event: no other module keys data by device); invite and link codes
-// past their retention.
+// transaction each; devices unseen for 90 days (no event: no other module keys data by device); invite codes past
+// their retention.
 export async function runRetention(ctx: IdentityContext): Promise<RetentionResult> {
   const { db, clock, logger } = ctx;
   const now = clock();
@@ -91,22 +90,17 @@ export async function runRetention(ctx: IdentityContext): Promise<RetentionResul
       ]),
     )
     .executeTakeFirst();
-  const linkCutoff = new Date(now.getTime() - LINK_CODE_RETENTION_MS);
-  const links = await db
-    .deleteFrom('link_codes')
-    .where((eb) => eb.or([eb('expires_at', '<', linkCutoff), eb('consumed_at', '<', linkCutoff)]))
-    .executeTakeFirst();
   const result = {
     profiles,
     devices: Number(devices.numDeletedRows),
-    codes: Number(invites.numDeletedRows) + Number(links.numDeletedRows),
+    codes: Number(invites.numDeletedRows),
   };
   logger.info({ ...result, cutoff }, 'identity: retention done');
   return result;
 }
 
-// Inside `tx`: retire every id, emit identity.profile_deleted for each, then delete the rows; their devices, link
-// codes (and, after M0, passkeys) go with them by cascade (§3.7, §3.8).
+// Inside `tx`: retire every id, emit identity.profile_deleted for each, then delete the rows; their devices go with
+// them by cascade (§3.7, §3.8).
 export async function retireAndDelete(
   ctx: IdentityContext,
   tx: Transaction<IdentityTables>,

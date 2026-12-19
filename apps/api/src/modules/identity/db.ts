@@ -1,4 +1,4 @@
-// The identity module's tables (identity spec §3.1 to §3.4, §3.6, §3.8; the outbox of platform/outbox.ts), written by
+// The identity module's tables (identity spec §3.1 to §3.3, §3.5, §3.8; the outbox of platform/outbox.ts), written by
 // hand next to the migrations that make them.
 import type { ColumnType, Generated, Kysely } from 'kysely';
 import type { Database } from '../../platform/db.ts';
@@ -22,6 +22,8 @@ export interface ProfilesTable {
   id: string;
   username: string;
   avatar: string;
+  account_mac: Buffer;
+  account_key_id: number;
   created_at: Timestamp;
   last_used_at: Timestamp;
 }
@@ -35,22 +37,7 @@ export interface InviteCodesTable {
   expires_at: Timestamp;
   consumed_at: Timestamp | null;
   consumed_profile_id: string | null;
-  consumed_device_id: string | null;
-  redeem_nonce_hash: Buffer | null;
   revoked_at: Timestamp | null;
-}
-
-export type LinkCodeIssuer = 'device' | 'owner';
-
-export interface LinkCodesTable {
-  id: string;
-  profile_id: string;
-  issuer: LinkCodeIssuer;
-  code_mac: Buffer;
-  key_id: number;
-  created_at: Timestamp;
-  expires_at: Timestamp;
-  consumed_at: Timestamp | null;
 }
 
 export interface RetiredIdsTable {
@@ -85,7 +72,6 @@ export type IdentityTables = {
   devices: DevicesTable;
   profiles: ProfilesTable;
   invite_codes: InviteCodesTable;
-  link_codes: LinkCodesTable;
   retired_ids: RetiredIdsTable;
   rate_limits: RateLimitsTable;
   outbox: OutboxTable;

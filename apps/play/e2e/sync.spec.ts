@@ -1,6 +1,7 @@
 // M0's end-to-end proof (packet K5b, B11): a save made offline in the hub reaches PostgreSQL after reconnecting, and
 // the rest of sync's path in real browsers, against a real API and database. It reads the device's data from IndexedDB
-// directly and makes codes with the owner's commands' logic, so it also runs against a deployed stack
+// directly, makes invites with the owner's commands' logic and signs in at the mock provider, so it also runs against a
+// deployed stack
 // (TOHE_E2E_BASE_URL, TOHE_E2E_DATABASE_URL, TOHE_E2E_IDENTITY_CODE_KEY; harness.ts).
 import type { BrowserContext, Page } from '@playwright/test';
 import { PUSH_SPACING_MS } from '../src/sync/numbers.ts';
@@ -11,9 +12,11 @@ import {
   deviceRecord,
   expect,
   join,
+  loginAtProvider,
   newUsername,
   serverRow,
   setAsideSaves,
+  signInAs,
   test,
   url,
   watchCsp,
@@ -85,7 +88,7 @@ test("(3) a device that lost its record gets the server's save from the pull bef
   expect(await deviceRecord(page, profile.id, 'hello')).toMatchObject({ data: { taps: 1 }, base: 1, unpushed: 0 });
 });
 
-test("(4) a link code from /play/me puts the profile on another device, which starts from the first one's save", async ({
+test("(4) a second browser that signs in with the same account starts from the first one's save", async ({
   page,
   context,
   backend,
@@ -94,19 +97,11 @@ test("(4) a link code from /play/me puts the profile on another device, which st
   await openHello(page);
   await tapButton(page).click();
   await expectRow(backend, profile.id, 1);
-  await page.goto(url('me'));
-  await page.getByRole('button', { name: 'Mã liên kết' }).click();
-  const code = await page.locator('.link-code').getAttribute('data-code');
-  expect(code).toMatch(/^[0-9A-Z]{10}$/);
-  await expect(page.locator('code.link')).toHaveText(`${new URL(page.url()).origin}/play/join#link=${code}`);
 
   const other = await newContext(context);
   try {
     const second = await other.newPage();
-    await second.goto(url(`join#link=${code}`));
-    await expect(second).toHaveURL(url('join'));
-    await second.getByRole('button', { name: 'Đồng ý' }).click();
-    await expect(second).toHaveURL(/\/play\/?$/);
+    await signInAs(second, profile.subject);
     expect(await deviceProfile(second)).toMatchObject({ id: profile.id, username: profile.username });
     await openHello(second);
     await expect(tapButton(second)).toHaveText('1');
@@ -115,9 +110,42 @@ test("(4) a link code from /play/me puts the profile on another device, which st
   }
 });
 
+test('(6) signing out from /play/me sends the device to /play/join; signing in again brings the profile and its save back', async ({
+  page,
+  backend,
+}) => {
+  const profile = await join(page, backend);
+  await openHello(page);
+  await tapButton(page).click();
+  await expectRow(backend, profile.id, 1);
+  const before = await backend.query<{ n: string }>(
+    'select count(*) as n from tohe_identity.devices where profile_id = $1',
+    [profile.id],
+  );
+  expect(Number(before[0]?.n)).toBe(1);
+
+  await page.goto(url('me'));
+  await page.getByRole('button', { name: 'Đăng xuất' }).click();
+  await expect(page).toHaveURL(url('join'));
+  expect(await deviceProfile(page)).toBeUndefined();
+  const after = await backend.query<{ n: string }>(
+    'select count(*) as n from tohe_identity.devices where profile_id = $1',
+    [profile.id],
+  );
+  expect(Number(after[0]?.n)).toBe(0);
+  // The gate holds: a game's page shows /play/join.
+  await page.goto(url('hello'));
+  await expect(page).toHaveURL(url('join'));
+
+  await signInAs(page, profile.subject);
+  expect(await deviceProfile(page)).toMatchObject({ id: profile.id, server: 'created' });
+  await openHello(page);
+  await expect(tapButton(page)).toHaveText('1');
+});
+
 // Playwright's route does not see requests that pass through a service worker in WebKit (its docs: block workers when
-// routing). These tests cut the API with page.route, and the hub's worker (K5c) is not what they test, so their pages
-// run without workers; (1), (3) and (4), and e2e/offline.spec.ts, keep them.
+// routing). These tests cut or hold the API with page.route, and the hub's worker (K5c) is not what they test, so their
+// pages run without workers; (1), (3), (4) and (6), and e2e/offline.spec.ts, keep them.
 test.describe('with the API cut by page.route', () => {
   test.use({ serviceWorkers: 'block' });
 
@@ -141,7 +169,7 @@ test.describe('with the API cut by page.route', () => {
     await expect.poll(() => deviceRecord(page, profile.id, 'hello')).toMatchObject({ base: 1, unpushed: 0 });
   });
 
-  test('(5) a device holding C with an unpushed save takes A by a link code: C’s save is set aside', async ({
+  test('(5) a device holding C with an unpushed save signs in as A: C’s save is set aside', async ({
     page,
     context,
     backend,
@@ -149,7 +177,7 @@ test.describe('with the API cut by page.route', () => {
     // A, on another device.
     const other = await newContext(context);
     const usernameA = newUsername();
-    let profileA: { id: string };
+    let profileA: { id: string; subject: string };
     try {
       profileA = await join(await other.newPage(), backend, usernameA);
     } finally {
@@ -164,12 +192,10 @@ test.describe('with the API cut by page.route', () => {
     await expect.poll(() => deviceRecord(page, profileC.id, 'hello')).toMatchObject({ data: { taps: 1 }, unpushed: 1 });
     await context.setOffline(false);
 
-    const recovery = await backend.owner.recover(usernameA);
-    if (!recovery) throw new Error('no recovery code');
-    await page.goto(url(`join#link=${recovery.code.replaceAll('-', '')}`));
-    await expect(page.getByText('1 bản lưu chưa đồng bộ.', { exact: false })).toBeVisible();
-    await page.getByRole('button', { name: 'Đồng ý' }).click();
-    await expect(page).toHaveURL(/\/play\/?$/);
+    await page.goto(url('join'));
+    await expect(page.getByText('1 bản lưu chưa đồng bộ', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Đăng nhập với Google' }).click();
+    await loginAtProvider(page, profileA.subject);
     expect(await deviceProfile(page)).toMatchObject({ id: profileA.id, username: usernameA, server: 'created' });
     expect(await setAsideSaves(page, profileC.id, 'hello')).toMatchObject([
       { data: { taps: 1 }, reason: 'switched-profile' },
@@ -178,5 +204,28 @@ test.describe('with the API cut by page.route', () => {
     // C's save never becomes A's. (Whether the server got it as C's is not this test's point: leaving the game's page
     // flushes it with a keepalive request (rule 5), which page.route cannot stop once the page unloads.)
     expect(await serverRow(backend, profileA.id, 'hello')).toBeUndefined();
+  });
+
+  test("(7) the hub strips the redirect's query from its address at once", async ({ page, backend }) => {
+    const profile = await join(page, backend);
+    await page.goto(url('join'));
+    // Hold the finish, so the page is caught while it signs in.
+    let release: () => void = () => {};
+    const held = new Promise<void>((done) => {
+      release = done;
+    });
+    await page.route('**/api/identity/sign-in/finish', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.getByRole('button', { name: 'Đăng nhập với Google' }).click();
+    await page.locator('input[name="username"]').fill(profile.subject);
+    await page.locator('input[type="submit"]').click();
+    await expect(page.getByText('Đang đăng nhập…')).toBeVisible();
+    expect(page.url()).toBe(url('auth'));
+    expect(await page.evaluate(() => location.search)).toBe('');
+    release();
+    await expect(page).toHaveURL(/\/play\/?$/);
+    await page.unroute('**/api/identity/sign-in/finish');
   });
 });

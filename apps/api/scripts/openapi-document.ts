@@ -29,6 +29,8 @@ export function expectedOpenApiDocument(): unknown {
       // Describing the routes signs nothing: any 32 bytes do.
       identityCodeKey: Buffer.alloc(32),
       knownGames: [{ id: 'hello', saveBytes: DEFAULT_SAVE_BYTES }],
+      // The provider is discovered on the first sign-in only, so describing the routes never reaches it.
+      oidc: { issuer: new URL('http://localhost:7500/tohe'), clientId: 'toheplay', clientSecret: 'unused' },
     },
   });
   return http.getOpenAPI31Document({

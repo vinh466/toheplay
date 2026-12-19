@@ -1,7 +1,7 @@
-// What the E2E specs share (packet K5b, B11): the stack's database, invites and link codes made by the owner's
+// What the E2E specs share (packets K5b, B11, and identity-oidc, O10): the stack's database, invites made by the owner's
 // commands' logic (`createOwnerCommands`, run against the stack's database: the command line prints a code only to a
-// terminal, K8b B4), and joining through the hub's own entry flow. Works against the harness's stack and against a
-// deployed one (TOHE_E2E_BASE_URL).
+// terminal, K8b B4), and joining through the hub's own entry flow and the mock sign-in provider's login form. Works
+// against the harness's stack and against a deployed one (TOHE_E2E_BASE_URL).
 import { randomBytes } from 'node:crypto';
 import { type BrowserContext, test as base, expect, type Page } from '@playwright/test';
 import { createOwnerCommands, type OwnerCommands } from '@toheplay/api/src/modules/identity/index.ts';
@@ -216,18 +216,49 @@ export async function serverRow(backend: Backend, profileId: string, gameId: str
   return rows[0];
 }
 
+/** A Google account, as the mock provider has them: any username is its own subject. */
+export function newSubject(): string {
+  return `e2e-${randomBytes(6).toString('hex')}`;
+}
+
 /**
- * Lets a new player in through `/play/join#invite=<code>`: an invite from the owner's commands, a username, then the
- * game list. Returns the profile the device holds.
+ * What the person does at the mock provider (ADR-0012 §8): types the account's name on its login form and submits;
+ * the provider sends the browser back to /play/auth, and the hub lands on the game list.
  */
-export async function join(page: Page, backend: Backend, username = newUsername()) {
+export async function loginAtProvider(page: Page, subject: string): Promise<void> {
+  await page.locator('input[name="username"]').fill(subject);
+  await page.locator('input[type="submit"]').click();
+  await expect(page).toHaveURL(/\/play\/?$/);
+}
+
+export interface Joined {
+  readonly id: string;
+  readonly username: string;
+  readonly server: 'created';
+  /** The account at the provider. */
+  readonly subject: string;
+}
+
+/**
+ * Lets a new player in through `/play/join#invite=<code>`: an invite from the owner's commands, a username, the
+ * provider's login with a new account, then the game list. Returns the profile the device holds, and its account.
+ */
+export async function join(page: Page, backend: Backend, username = newUsername()): Promise<Joined> {
   const invite = await backend.owner.createInvite({ label: 'e2e' });
   await page.goto(url(`join#invite=${invite.code.replaceAll('-', '')}`));
   await page.getByLabel('Tên của bạn').fill(username);
   await expect(page.getByText('Tên này dùng được.')).toBeVisible();
-  await page.getByRole('button', { name: 'Vào chơi' }).click();
-  await expect(page).toHaveURL(/\/play\/?$/);
+  await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
+  const subject = newSubject();
+  await loginAtProvider(page, subject);
   const profile = await deviceProfile(page);
   expect(profile).toMatchObject({ username, server: 'created' });
-  return profile as { id: string; username: string; server: 'created' };
+  return { ...(profile as { id: string; username: string; server: 'created' }), subject };
+}
+
+/** Signs this browser in with an account that holds a profile: `/play/join`, the button, the provider's login. */
+export async function signInAs(page: Page, subject: string): Promise<void> {
+  await page.goto(url('join'));
+  await page.getByRole('button', { name: 'Đăng nhập với Google' }).click();
+  await loginAtProvider(page, subject);
 }

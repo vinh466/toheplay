@@ -191,16 +191,21 @@ Read from the environment at start. `pnpm dev` and `pnpm db:migrate` load the ro
 | `TOHE_API_PORT` | `7100` | Port; Caddy proxies `/api/*` and `/ws*` to it |
 | `LOG_LEVEL` | `info` | pino level: `fatal`, `error`, `warn`, `info`, `debug`, `trace`, `silent` |
 | `TOHE_PLAYERS_ORIGIN` | none, required by the API | The exact `Origin` a state-changing request on the players' host must carry ([identity §5.3](../architecture/identity.md#53-csrf-and-origin-checks)): `https://`, host and port, no path. Keep its port in step with `TOHE_HTTPS_PORT` |
-| `TOHE_IDENTITY_CODE_KEY` | none, required by the API and the owner commands | The key of the invite and link codes' MACs ([identity §3](../architecture/identity.md#3-data-model)): 32 random bytes, base64url (43 characters). `.env.example` has a public key for the local stack only: the API and the owner commands refuse it unless the host of `TOHE_PLAYERS_ORIGIN` is `localhost` or ends in `.localhost`. Every other environment gets its own from a Secret. Never logged |
+| `TOHE_IDENTITY_CODE_KEY` | none, required by the API and the owner commands | The key of the invite codes' and accounts' MACs ([identity §3](../architecture/identity.md#3-data-model)): 32 random bytes, base64url (43 characters). `.env.example` has a public key for the local stack only: the API and the owner commands refuse it unless the host of `TOHE_PLAYERS_ORIGIN` is `localhost` or ends in `.localhost`. Every other environment gets its own from a Secret. Never logged |
 | `TOHE_KNOWN_GAMES` | none, required by the API | The games the API accepts saves for until the `catalog` module exists ([save sync §5](../architecture/contracts/save-sync.md#5-limits)): a comma-separated list of `id` or `id:saveBytes`, the budget `DEFAULT_SAVE_BYTES` (64 KiB) when left out and at most 1 MiB. Give each game its manifest's budget. Dev: `hello`. The API refuses to start without at least one game |
+| `TOHE_OIDC_ISSUER` | none, required by the API | The sign-in provider's issuer ([identity §4.1](../architecture/identity.md#41-sign-in-and-enter); [ADR-0012](../decisions/0012-sign-in-with-google.md)). Prod: `https://accounts.google.com`. Dev: the stack's mock, `http://localhost:7500/tohe`. `http://` is refused unless the host of `TOHE_PLAYERS_ORIGIN` is `localhost`, `*.localhost` or `127.0.0.1` |
+| `TOHE_OIDC_CLIENT_ID` | none, required by the API | The provider's OAuth client id. The mock takes any |
+| `TOHE_OIDC_CLIENT_SECRET` | none, required by the API | The client's secret; in prod from a Secret. The mock takes any. Never logged |
 
 Without `DATABASE_URL` the API and the migrations refuse to start and name the variable; a bad value is refused the
 same way, and no error repeats a value. The migrations read only `DATABASE_URL` and `LOG_LEVEL`, so a bad value of any
-other variable never stops them. The API also refuses to start without `TOHE_PLAYERS_ORIGIN` and
-`TOHE_IDENTITY_CODE_KEY`, which have no default because a wrong value is a security fault, and without at least one game
-in `TOHE_KNOWN_GAMES`, since otherwise every push answers `404`. `.env.example` has the dev values
-(`https://toheplay.localhost:8443`, a local key, and `hello`): copy it to `.env` once. K9's chart must set all three,
-the key as a Secret.
+other variable never stops them. The API also refuses to start without `TOHE_PLAYERS_ORIGIN`,
+`TOHE_IDENTITY_CODE_KEY` and the three `TOHE_OIDC_*`, which have no default because a wrong value is a security fault,
+and without at least one game in `TOHE_KNOWN_GAMES`, since otherwise every push answers `404`. `.env.example` has the
+dev values (`https://toheplay.localhost:8443`, a local key, `hello` and the mock provider): copy it to `.env` once; an
+`.env` from before M1 lacks the `TOHE_OIDC_*` lines, so copy them over. The chart sets them all, the key and the client
+secret from a Secret. The API reaches the provider only on the first sign-in, so it starts and answers ready without
+it.
 
 The API reads no client address: no limit keys on an IP, and `X-Forwarded-For` is ignored
 ([identity §6](../architecture/identity.md#6-rate-limits); [ADR-0009](../decisions/0009-private-app-for-friends.md)
@@ -209,7 +214,7 @@ The API reads no client address: no limit keys on an IP, and `X-Forwarded-For` i
 ### Run it
 
 ```sh
-pnpm stack:up        # PostgreSQL and Caddy
+pnpm stack:up        # PostgreSQL, the mock sign-in provider and Caddy
 pnpm build           # the workspace packages the API imports (@toheplay/contract), to their dist/
 pnpm db:migrate      # every module's migrations, then exit
 pnpm dev             # the API on 127.0.0.1:7100, behind https://toheplay.localhost:8443/api/
@@ -232,7 +237,7 @@ curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/api/health/rea
 
 ### Owner commands
 
-Until a console exists, the owner lets people in and helps them back with commands
+Until a console exists, the owner lets people in and signs lost devices out with commands
 ([identity §4.6](../architecture/identity.md#46-owner-commands-k8b)). They read `DATABASE_URL`,
 `TOHE_IDENTITY_CODE_KEY` and `TOHE_PLAYERS_ORIGIN` (from the root `.env`, like `pnpm db:migrate`) and use one
 connection.
@@ -242,11 +247,10 @@ connection.
 | `invite create [--label <text>]` | Makes an invite code (7 days); prints its id, its link and its expiry. The code is shown only here, once |
 | `invite list` | The invites not yet consumed, revoked or expired |
 | `invite revoke <id>` | Revokes a live invite |
-| `recover <username>` | A link code of 7 days for that profile, with the profile's creation date: check it is the person you mean |
-| `signout <username>` | Removes every device holding the profile and its live link codes; the person comes back with `recover` |
+| `signout <username>` | Removes every device holding the profile, as for a lost phone; the person comes back by signing in with their Google account |
 | `limits reset` | Empties the redemption buckets, to let invited players in while someone floods wrong codes |
 
-A command that makes a code (`invite create`, `recover`) prints it only when stdout is a terminal; piped or run as a
+A command that makes a code (`invite create`) prints it only when stdout is a terminal; piped or run as a
 Job, it refuses and makes no code. In prod it runs by `kubectl exec -it` into the API pod, never as a Job, so a code
 reaches no log pipeline (K9 ships it in the API image).
 
@@ -257,20 +261,25 @@ pnpm --filter @toheplay/api identity invite create --label dev
 ```
 
 It prints a link, `https://toheplay.localhost:8443/play/join#invite=<code>`. The code sits in the fragment, which no
-server sees. Open it in a browser with the API and the Play dev server running ([Play](#play)): the hub's entry flow
-asks for a username and lets the player in. To redeem it by hand instead:
+server sees. Open it in a browser with the API and the Play dev server running ([Play](#play)): the hub asks for a
+username, then "Tiếp tục với Google" goes to the mock provider's login page at `http://localhost:7500`. Type any name
+there (it becomes the account's subject; the claims box can stay empty) and press "Sign-in": the hub creates the
+profile bound to that account and opens the game list. Later, "Đăng nhập với Google" with the same name signs any
+browser in to that profile, with no invite; another name is another account.
 
-```sh
-curl --cacert .dev/caddy-root.crt -c .dev/jar.txt -H 'Origin: https://toheplay.localhost:8443' \
-  -H 'Content-Type: application/json' https://toheplay.localhost:8443/api/identity/invites/redeem \
-  -d '{"code":"<code>","username":"mai","profileId":"<a UUIDv4>","nonce":"<43 base64url characters>"}'
-```
+### Sign-in provider in dev
+
+The stack's `idp` service is `ghcr.io/navikt/mock-oauth2-server` ([ADR-0012](../decisions/0012-sign-in-with-google.md)
+§8) on `127.0.0.1:${TOHE_IDP_PORT:-7500}`, with an interactive login form. It names its issuer after the request's
+host, so the API and the browser must both use `http://localhost:7500/tohe` (not `127.0.0.1`). Nothing in the
+repository holds a Google credential, and no test calls Google; the integration tests and the E2E harness start their
+own mock with Testcontainers, and the cluster check runs one in its cluster.
 
 ### Identity routes
 
 Under `/api/identity` ([identity §4](../architecture/identity.md#4-flows); shapes in `apps/api/openapi.json`):
-`POST /invites/redeem`, `POST /usernames/check`, `GET /me`, `POST /me/delete`, `POST /link-codes` and
-`POST /link-codes/redeem`. A device holds one profile; the resolver other modules call answers `404 not_found` for any
+`POST /sign-in/start`, `POST /sign-in/finish`, `POST /usernames/check`, `GET /me`, `POST /me/sign-out` and
+`POST /me/delete`. A device holds one profile; the resolver other modules call answers `404 not_found` for any
 other.
 
 ### Health
@@ -311,8 +320,8 @@ with a message that says so. Testcontainers finds Docker through `DOCKER_HOST` o
 ([ADR-0006](../decisions/0006-stack-baseline.md)) with no client-side JavaScript.
 Nothing in it is indexed ([ADR-0009](../decisions/0009-private-app-for-friends.md)). Packet
 [K6](../plans/m0-walking-skeleton/packets/k6-site-app.md) built it; packet
-[K6b](../plans/m0-walking-skeleton/packets/k6b-closed-site.md) closed it. It handles no code: invite and link-code
-links land on `/play/join`, which the hub serves.
+[K6b](../plans/m0-walking-skeleton/packets/k6b-closed-site.md) closed it. It handles no code: invite links land on
+`/play/join`, which the hub serves.
 
 ### Run it
 

@@ -28,11 +28,11 @@ describe('createApiClient', () => {
     const { sent, fetch } = fakeFetch(() => json(200, { revision: 1, updatedAt: '2026-12-14T00:00:00.000Z' }));
     const api = createApiClient({ fetch });
     const calls: ((client: ApiClient) => Promise<unknown>)[] = [
-      (c) => c.redeemInvite({ code: 'c', username: 'mai', profileId: 'p', nonce: 'n' }),
+      (c) => c.startSignIn(),
+      (c) => c.finishSignIn({ query: 'code=x&state=y', invite: { code: 'c', username: 'mai' } }),
       (c) => c.checkUsername({ code: 'c', username: 'mai' }),
       (c) => c.deleteMe({ username: 'mai' }),
-      (c) => c.createLinkCode(),
-      (c) => c.redeemLinkCode({ code: 'c' }),
+      (c) => c.signOut(),
       (c) => c.pushSave('p', 'hello', pushBody(null, { taps: 1 })),
     ];
     for (const call of calls) await call(api);
@@ -45,14 +45,15 @@ describe('createApiClient', () => {
       expect(init.keepalive).toBeUndefined();
     }
     expect(sent.map((s) => s.url)).toEqual([
-      '/api/identity/invites/redeem',
+      '/api/identity/sign-in/start',
+      '/api/identity/sign-in/finish',
       '/api/identity/usernames/check',
       '/api/identity/me/delete',
-      '/api/identity/link-codes',
-      '/api/identity/link-codes/redeem',
+      '/api/identity/me/sign-out',
       '/api/saves/p/hello',
     ]);
-    expect(sent[3]?.init.body).toBe('{}');
+    expect(sent[0]?.init.body).toBe('{}');
+    expect(sent[4]?.init.body).toBe('{}');
   });
 
   it('sends a push body exactly as given, and keepalive when asked', async () => {

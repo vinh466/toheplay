@@ -1,7 +1,7 @@
-// A throwaway PostgreSQL with every module migrated, the app built on it with a fake clock, a recording subscriber of
-// identity.profile_deleted (the "fake outbox reader" of identity spec §10), the owner's commands on the same clock, and
-// a small client that keeps the device cookie like a browser does.
-import { randomBytes, randomUUID } from 'node:crypto';
+// A throwaway PostgreSQL with every module migrated, the app built on it with a fake clock and a fake sign-in provider
+// (fake-provider.ts), a recording subscriber of identity.profile_deleted (the "fake outbox reader" of identity spec
+// §10), the owner's commands on the same clock, and a small client that keeps the device cookie like a browser does.
+import { randomBytes } from 'node:crypto';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'kysely';
 import { type App, buildApp } from '../../src/app.ts';
@@ -13,25 +13,28 @@ import {
   type ProfileDeletedEvent,
 } from '../../src/modules/identity/index.ts';
 import { savesMigrations } from '../../src/modules/saves/index.ts';
+import type { OidcSettings } from '../../src/platform/config.ts';
 import { API_DB_POOL, createDb, type Database } from '../../src/platform/db.ts';
 import type { Logger } from '../../src/platform/logger.ts';
 import { runMigrations } from '../../src/platform/migrations.ts';
 import { Outbox } from '../../src/platform/outbox.ts';
+import { type FakeProvider, fakeProvider } from './fake-provider.ts';
 import { startPostgres } from './postgres.ts';
 import { PLAYERS_ORIGIN, TEST_CODE_KEY, testSettings } from './settings.ts';
 import { silentLogger } from './silent-logger.ts';
 
 export const DEVICE_COOKIE_NAME = '__Host-tohe_dev';
+export const SIGNIN_COOKIE_NAME = '__Host-tohe_signin';
 export const T0 = new Date('2026-12-07T00:00:00.000Z');
 export const MINUTE_MS = 60_000;
 export const DAY_MS = 86_400_000;
 
-export const REDEEM_PATH = '/api/identity/invites/redeem';
+export const START_PATH = '/api/identity/sign-in/start';
+export const FINISH_PATH = '/api/identity/sign-in/finish';
 export const CHECK_PATH = '/api/identity/usernames/check';
 export const ME_PATH = '/api/identity/me';
 export const DELETE_ME_PATH = '/api/identity/me/delete';
-export const LINK_CODES_PATH = '/api/identity/link-codes';
-export const LINK_REDEEM_PATH = '/api/identity/link-codes/redeem';
+export const SIGN_OUT_PATH = '/api/identity/me/sign-out';
 
 export interface Harness {
   readonly container: StartedPostgreSqlContainer;
@@ -42,6 +45,8 @@ export interface Harness {
   readonly owner: OwnerCommands;
   // Every identity.profile_deleted delivered so far, by profile id.
   readonly deleted: string[];
+  // The fake sign-in provider the app uses, unless HarnessOptions.provider named a real one.
+  readonly provider: FakeProvider;
   // The fake clock: `advance(days)` and `advanceMs(ms)` move it.
   now(): Date;
   advance(days: number): void;
@@ -52,6 +57,8 @@ export interface Harness {
 export interface HarnessOptions {
   // The logger of the app and the owner's commands; silent by default.
   readonly logger?: Logger;
+  // A real provider at this issuer (the mock in a container, mock-provider.ts) instead of the fake one.
+  readonly provider?: OidcSettings;
 }
 
 export async function startHarness(options: HarnessOptions = {}): Promise<Harness> {
@@ -62,7 +69,15 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
   let now = T0;
   const clock = () => new Date(now.getTime());
   const outbox = new Outbox(db, silentLogger, clock);
-  const app = buildApp({ db, logger, settings: testSettings, clock, outbox });
+  const provider = fakeProvider();
+  const app = buildApp({
+    db,
+    logger,
+    settings: options.provider === undefined ? testSettings : { ...testSettings, oidc: options.provider },
+    clock,
+    outbox,
+    ...(options.provider === undefined ? { oidcProvider: provider } : {}),
+  });
   const owner = createOwnerCommands({ db, logger, codeKey: TEST_CODE_KEY, clock });
   const deleted: string[] = [];
   outbox.subscribe<ProfileDeletedEvent>(PROFILE_DELETED, 'test.recorder', async (event) => {
@@ -75,6 +90,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     outbox,
     owner,
     deleted,
+    provider,
     now: clock,
     advance(days) {
       now = new Date(now.getTime() + days * DAY_MS);
@@ -92,7 +108,9 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
 export interface CallOptions {
   // The device credential, sent as __Host-tohe_dev.
   readonly cookie?: string | undefined;
-  // A whole Cookie header instead (T-19).
+  // The sign-in cookie's value, sent as __Host-tohe_signin beside the device cookie.
+  readonly signin?: string | undefined;
+  // A whole Cookie header instead of the device cookie (T-19); the sign-in cookie is still added.
   readonly cookieHeader?: string;
   readonly origin?: string | null;
   readonly contentType?: string | null;
@@ -108,6 +126,10 @@ export interface CallResult {
   readonly setDevice: string | undefined;
   // The full Set-Cookie line of that device cookie, if any.
   readonly setCookieLine: string | undefined;
+  // The sign-in cookie's value the response set last, if it set one ('' when it cleared it).
+  readonly setSignin: string | undefined;
+  // The full Set-Cookie line of that sign-in cookie, if any.
+  readonly signinCookieLine: string | undefined;
 }
 
 export async function call(
@@ -125,8 +147,15 @@ export async function call(
     if (contentType !== null) headers.set('content-type', contentType);
   }
   if (options.secFetchSite !== undefined) headers.set('sec-fetch-site', options.secFetchSite);
-  if (options.cookie !== undefined) headers.set('cookie', `${DEVICE_COOKIE_NAME}=${options.cookie}`);
-  if (options.cookieHeader !== undefined) headers.set('cookie', options.cookieHeader);
+  const cookies = [
+    ...(options.cookieHeader !== undefined
+      ? [options.cookieHeader]
+      : options.cookie === undefined
+        ? []
+        : [`${DEVICE_COOKIE_NAME}=${options.cookie}`]),
+    ...(options.signin === undefined ? [] : [`${SIGNIN_COOKIE_NAME}=${options.signin}`]),
+  ];
+  if (cookies.length > 0) headers.set('cookie', cookies.join('; '));
   if (options.forwardedFor !== undefined) headers.set('x-forwarded-for', options.forwardedFor);
   const init: RequestInit = { method, headers };
   if (body !== undefined) {
@@ -142,17 +171,20 @@ export async function call(
     .filter((line) => line.startsWith(`${DEVICE_COOKIE_NAME}=`))
     .at(-1);
   const setDevice = setCookieLine?.slice(DEVICE_COOKIE_NAME.length + 1).split(';', 1)[0];
+  const signinCookieLine = response.headers
+    .getSetCookie()
+    .filter((line) => line.startsWith(`${SIGNIN_COOKIE_NAME}=`))
+    .at(-1);
+  const setSignin = signinCookieLine?.slice(SIGNIN_COOKIE_NAME.length + 1).split(';', 1)[0];
   return {
     status: response.status,
     body: text === '' ? undefined : JSON.parse(text),
     headers: response.headers,
     setDevice,
     setCookieLine,
+    setSignin,
+    signinCookieLine,
   };
-}
-
-export function newNonce(): string {
-  return randomBytes(32).toString('base64url');
 }
 
 // A fresh username of the pattern of §2.2.
@@ -160,23 +192,51 @@ export function newUsername(): string {
   return `p${randomBytes(6).toString('hex')}`;
 }
 
-export interface RedeemBody {
+// A fresh subject at the provider: one Google account.
+export function newSubject(): string {
+  return `sub-${randomBytes(8).toString('hex')}`;
+}
+
+export interface StartedSignIn {
+  // The sign-in cookie's value.
+  readonly signin: string;
+  // The state the provider sends back.
+  readonly state: string;
+}
+
+// POST /sign-in/start; throws unless it answered 200 with a URL and the cookie.
+export async function startSignIn(app: App, options: CallOptions = {}): Promise<StartedSignIn> {
+  const started = await call(app, 'POST', START_PATH, {}, options);
+  const url = (started.body as { url?: string } | undefined)?.url;
+  const state = url === undefined ? null : new URL(url).searchParams.get('state');
+  if (started.status !== 200 || started.setSignin === undefined || state === null) {
+    throw new Error(`could not start a sign-in: ${started.status} ${JSON.stringify(started.body)}`);
+  }
+  return { signin: started.setSignin, state };
+}
+
+export interface InviteBody {
   readonly code: string;
   readonly username?: string;
-  readonly profileId?: string;
-  readonly nonce?: string;
   readonly avatar?: string;
 }
 
-// POST /invites/redeem with a fresh username, profile id and nonce unless given.
-export function redeem(app: App, body: RedeemBody, options: CallOptions = {}) {
-  return call(
-    app,
-    'POST',
-    REDEEM_PATH,
-    { username: newUsername(), profileId: randomUUID(), nonce: newNonce(), ...body },
-    options,
-  );
+export interface SignInOptions extends CallOptions {
+  // An invite; its username is a fresh one unless given.
+  readonly invite?: InviteBody;
+  // The query the hub sends back; by default `code=<subject>&state=<the started state>`.
+  readonly query?: (started: StartedSignIn) => string;
+}
+
+// A whole sign-in as the hub runs it: start, the provider (fake), then finish with the redirect's query.
+export async function signIn(app: App, subject: string, options: SignInOptions = {}): Promise<CallResult> {
+  const { invite, query, ...callOptions } = options;
+  const started = await startSignIn(app, callOptions);
+  const body = {
+    query: query?.(started) ?? `code=${encodeURIComponent(subject)}&state=${encodeURIComponent(started.state)}`,
+    ...(invite === undefined ? {} : { invite: { username: newUsername(), ...invite } }),
+  };
+  return call(app, 'POST', FINISH_PATH, body, { ...callOptions, signin: started.signin });
 }
 
 export function checkUsername(app: App, code: string, username: string, options: CallOptions = {}) {
@@ -191,30 +251,34 @@ export function deleteMe(app: App, username: string, cookie: string | undefined)
   return call(app, 'POST', DELETE_ME_PATH, { username }, { cookie });
 }
 
-export function createLinkCode(app: App, cookie: string | undefined) {
-  return call(app, 'POST', LINK_CODES_PATH, {}, { cookie });
+// A new account signing in with an invite: the old "redeem".
+export function signUp(app: App, invite: InviteBody, options: CallOptions = {}): Promise<CallResult> {
+  return signIn(app, newSubject(), { ...options, invite });
 }
 
-export function redeemLinkCode(app: App, code: string, cookie?: string, options: CallOptions = {}) {
-  return call(app, 'POST', LINK_REDEEM_PATH, { code }, { cookie, ...options });
+export function signOut(app: App, cookie: string | undefined) {
+  return call(app, 'POST', SIGN_OUT_PATH, {}, { cookie });
 }
 
 export interface Player {
   readonly profileId: string;
   readonly username: string;
   readonly cookie: string;
+  // The account at the provider.
+  readonly subject: string;
 }
 
-// A new profile on a new device, through an invite the owner made.
+// A new profile on a new device: a new account signs in with an invite the owner made.
 export async function newPlayer(h: Harness, options: CallOptions = {}): Promise<Player> {
   const invite = await h.owner.createInvite();
-  const profileId = randomUUID();
   const username = newUsername();
-  const redeemed = await redeem(h.app, { code: invite.code, profileId, username }, options);
-  if (redeemed.status !== 201 || redeemed.setDevice === undefined) {
-    throw new Error(`could not redeem an invite: ${redeemed.status} ${JSON.stringify(redeemed.body)}`);
+  const subject = newSubject();
+  const signedIn = await signIn(h.app, subject, { ...options, invite: { code: invite.code, username } });
+  const profileId = (signedIn.body as { profileId?: string } | undefined)?.profileId;
+  if (signedIn.status !== 201 || signedIn.setDevice === undefined || profileId === undefined) {
+    throw new Error(`could not sign in with an invite: ${signedIn.status} ${JSON.stringify(signedIn.body)}`);
   }
-  return { profileId, username, cookie: redeemed.setDevice };
+  return { profileId, username, cookie: signedIn.setDevice, subject };
 }
 
 export async function count(db: Database, table: string): Promise<number> {

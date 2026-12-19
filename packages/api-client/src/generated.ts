@@ -23,15 +23,19 @@ export interface Schemas {
   readonly Error: {
     readonly error: string;
   };
+  readonly FinishSignIn: {
+    readonly query: string;
+    readonly invite?: {
+      readonly code: string;
+      readonly username: string;
+      readonly avatar?: Schemas['Avatar'];
+    };
+  };
   readonly HealthOk: {
     readonly status: 'ok';
   };
   readonly HealthUnavailable: {
     readonly status: 'unavailable';
-  };
-  readonly LinkCode: {
-    readonly code: string;
-    readonly expiresAt: string;
   };
   readonly Profile: {
     readonly profileId: string;
@@ -41,16 +45,6 @@ export interface Schemas {
   readonly PushSave: {
     readonly baseRevision: number | null;
     readonly data?: unknown;
-  };
-  readonly RedeemInvite: {
-    readonly code: string;
-    readonly username: string;
-    readonly profileId: string;
-    readonly nonce: string;
-    readonly avatar?: Schemas['Avatar'];
-  };
-  readonly RedeemLinkCode: {
-    readonly code: string;
   };
   readonly Save: {
     readonly gameId: string;
@@ -77,6 +71,15 @@ export interface Schemas {
     readonly updatedAt: string;
     readonly bytes: number;
   };
+  readonly SignInStarted: {
+    readonly url: string;
+  };
+  readonly SignedIn: {
+    readonly profileId: string;
+    readonly username: string;
+    readonly avatar: string;
+    readonly created: boolean;
+  };
   readonly TryLater: {
     readonly error: 'try_later';
     readonly retryAfter: number;
@@ -99,41 +102,6 @@ export interface Operations {
       readonly 503: Schemas['HealthUnavailable'];
     };
   };
-  readonly 'POST /api/identity/invites/redeem': {
-    readonly body: Schemas['RedeemInvite'];
-    readonly responses: {
-      readonly 200: Schemas['Profile'];
-      readonly 201: Schemas['Profile'];
-      readonly 400: Schemas['Error'];
-      readonly 403: Schemas['Error'];
-      readonly 409: Schemas['Error'];
-      readonly 413: Schemas['Error'];
-      readonly 429: Schemas['TryLater'];
-      readonly 503: Schemas['Error'];
-    };
-  };
-  readonly 'POST /api/identity/link-codes': {
-    readonly body: Schemas['Empty'];
-    readonly responses: {
-      readonly 201: Schemas['LinkCode'];
-      readonly 403: Schemas['Error'];
-      readonly 404: Schemas['Error'];
-      readonly 413: Schemas['Error'];
-      readonly 429: Schemas['TryLater'];
-      readonly 503: Schemas['Error'];
-    };
-  };
-  readonly 'POST /api/identity/link-codes/redeem': {
-    readonly body: Schemas['RedeemLinkCode'];
-    readonly responses: {
-      readonly 200: Schemas['Profile'];
-      readonly 400: Schemas['Error'];
-      readonly 403: Schemas['Error'];
-      readonly 413: Schemas['Error'];
-      readonly 429: Schemas['TryLater'];
-      readonly 503: Schemas['Error'];
-    };
-  };
   readonly 'GET /api/identity/me': {
     readonly responses: {
       readonly 200: Schemas['Profile'];
@@ -147,6 +115,37 @@ export interface Operations {
       readonly 400: Schemas['Error'];
       readonly 403: Schemas['Error'];
       readonly 404: Schemas['Error'];
+      readonly 413: Schemas['Error'];
+      readonly 503: Schemas['Error'];
+    };
+  };
+  readonly 'POST /api/identity/me/sign-out': {
+    readonly body: Schemas['Empty'];
+    readonly responses: {
+      readonly 204: undefined;
+      readonly 403: Schemas['Error'];
+      readonly 413: Schemas['Error'];
+      readonly 503: Schemas['Error'];
+    };
+  };
+  readonly 'POST /api/identity/sign-in/finish': {
+    readonly body: Schemas['FinishSignIn'];
+    readonly responses: {
+      readonly 200: Schemas['SignedIn'];
+      readonly 201: Schemas['SignedIn'];
+      readonly 400: Schemas['Error'];
+      readonly 403: Schemas['Error'];
+      readonly 409: Schemas['Error'];
+      readonly 413: Schemas['Error'];
+      readonly 429: Schemas['TryLater'];
+      readonly 503: Schemas['Error'];
+    };
+  };
+  readonly 'POST /api/identity/sign-in/start': {
+    readonly body: Schemas['Empty'];
+    readonly responses: {
+      readonly 200: Schemas['SignInStarted'];
+      readonly 403: Schemas['Error'];
       readonly 413: Schemas['Error'];
       readonly 503: Schemas['Error'];
     };

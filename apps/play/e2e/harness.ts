@@ -1,7 +1,8 @@
 // The E2E harness (packets K5a, H16, and K5b, B11): HTTPS on 127.0.0.1, a self-signed certificate made by openssl at
 // start, the Play build on one port and each game on a port of its own, so each game has its own origin (ADR-0008). It
-// takes its ports first, then starts its own stack: a throwaway PostgreSQL (Testcontainers, the image compose.yaml
-// pins), the migrations, and the API from source on a free port, which the Play server proxies at /api/. Then it makes
+// takes its ports first, then starts its own stack: a throwaway PostgreSQL and the mock sign-in provider (Testcontainers,
+// the images compose.yaml pins), the migrations, and the API from source on a free port, which the Play server proxies
+// at /api/. Then it makes
 // the E2E build with `VITE_TOHE_GAME_ORIGINS`. Playwright runs it as global setup; the tests read the origins, the
 // database and the code key from the environment.
 //
@@ -20,6 +21,7 @@ import { type AddressInfo, createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startMockProvider } from '@toheplay/api/test/support/mock-provider.ts';
 import { startPostgres } from '@toheplay/api/test/support/postgres.ts';
 import { GAME_HOST_PREFIX, manifestSchema } from '@toheplay/contract';
 import { contentType, type StaticServer, startGameServer, type Tls } from '@toheplay/game-kit';
@@ -306,6 +308,12 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       stdio: 'inherit',
     });
     if (migrate.status !== 0) throw new Error(`e2e: the migrations failed (exit ${migrate.status})`);
+    // The mock provider: the API and the browsers both reach it at http://localhost:<port>/tohe, which the players'
+    // origin on 127.0.0.1 allows (identity §4.1).
+    const provider = await startMockProvider();
+    closers.push(async () => {
+      await provider.container.stop();
+    });
     const codeKey = randomBytes(32).toString('base64url');
     const api = await startApi({
       ...process.env,
@@ -313,6 +321,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       TOHE_PLAYERS_ORIGIN: play.origin,
       TOHE_IDENTITY_CODE_KEY: codeKey,
       TOHE_KNOWN_GAMES: KNOWN_GAMES,
+      TOHE_OIDC_ISSUER: provider.issuer.href,
+      TOHE_OIDC_CLIENT_ID: 'toheplay-e2e',
+      TOHE_OIDC_CLIENT_SECRET: 'e2e-only',
     });
     closers.unshift(api.close);
     apiPort = api.port;

@@ -22,6 +22,7 @@
     "@toheplay/contract": "workspace:*",
     "hono": "catalog:",
     "kysely": "catalog:",
+    "openid-client": "catalog:",
     "pg": "catalog:",
     "pg-boss": "catalog:",
     "pino": "catalog:",
@@ -32,6 +33,7 @@
     "@testcontainers/postgresql": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
+    "testcontainers": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

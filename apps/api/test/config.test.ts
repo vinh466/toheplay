@@ -21,6 +21,14 @@ const API_ENV = {
   TOHE_PLAYERS_ORIGIN: 'https://toheplay.localhost:8443',
   TOHE_IDENTITY_CODE_KEY: CODE_KEY_TEXT,
   TOHE_KNOWN_GAMES: 'hello',
+  TOHE_OIDC_ISSUER: 'https://accounts.google.com',
+  TOHE_OIDC_CLIENT_ID: 'client-id.apps.googleusercontent.com',
+  TOHE_OIDC_CLIENT_SECRET: 'oidc-client-secret',
+};
+const OIDC = {
+  issuer: new URL('https://accounts.google.com'),
+  clientId: 'client-id.apps.googleusercontent.com',
+  clientSecret: 'oidc-client-secret',
 };
 
 describe('loadApiConfig', () => {
@@ -33,6 +41,7 @@ describe('loadApiConfig', () => {
       playersOrigin: 'https://toheplay.localhost:8443',
       identityCodeKey: CODE_KEY,
       knownGames: [{ id: 'hello', saveBytes: 65_536 }],
+      oidc: OIDC,
     });
   });
 
@@ -46,6 +55,9 @@ describe('loadApiConfig', () => {
         TOHE_PLAYERS_ORIGIN: 'https://tohe.example',
         TOHE_IDENTITY_CODE_KEY: CODE_KEY_TEXT,
         TOHE_KNOWN_GAMES: 'hello,big-game:1048576',
+        TOHE_OIDC_ISSUER: 'https://idp.example/realms/tohe',
+        TOHE_OIDC_CLIENT_ID: 'tohe',
+        TOHE_OIDC_CLIENT_SECRET: 's3cret',
       }),
     ).toEqual({
       databaseUrl: 'postgresql://db.internal/tohe',
@@ -58,6 +70,7 @@ describe('loadApiConfig', () => {
         { id: 'hello', saveBytes: 65_536 },
         { id: 'big-game', saveBytes: 1_048_576 },
       ],
+      oidc: { issuer: new URL('https://idp.example/realms/tohe'), clientId: 'tohe', clientSecret: 's3cret' },
     });
   });
 
@@ -67,14 +80,23 @@ describe('loadApiConfig', () => {
     expect(() => loadApiConfig(rest)).toThrow(/DATABASE_URL/);
   });
 
-  it('requires TOHE_PLAYERS_ORIGIN, TOHE_IDENTITY_CODE_KEY and at least one game in TOHE_KNOWN_GAMES', () => {
+  it('requires TOHE_PLAYERS_ORIGIN, TOHE_IDENTITY_CODE_KEY, at least one game in TOHE_KNOWN_GAMES and the sign-in provider', () => {
     expect(() => loadApiConfig({ DATABASE_URL })).toThrow(
       new RegExp(
         '^invalid configuration:\\n {2}TOHE_PLAYERS_ORIGIN: required by the API\\n {2}' +
-          'TOHE_IDENTITY_CODE_KEY: required by the API\\n {2}TOHE_KNOWN_GAMES: required by the API, with at least one game$',
+          'TOHE_IDENTITY_CODE_KEY: required by the API\\n {2}TOHE_KNOWN_GAMES: required by the API, with at least one game' +
+          '\\n {2}TOHE_OIDC_ISSUER: required by the API \\(the sign-in provider, ADR-0012\\)' +
+          '\\n {2}TOHE_OIDC_CLIENT_ID: required by the API\\n {2}TOHE_OIDC_CLIENT_SECRET: required by the API$',
       ),
     );
-    for (const name of ['TOHE_PLAYERS_ORIGIN', 'TOHE_IDENTITY_CODE_KEY', 'TOHE_KNOWN_GAMES'] as const) {
+    for (const name of [
+      'TOHE_PLAYERS_ORIGIN',
+      'TOHE_IDENTITY_CODE_KEY',
+      'TOHE_KNOWN_GAMES',
+      'TOHE_OIDC_ISSUER',
+      'TOHE_OIDC_CLIENT_ID',
+      'TOHE_OIDC_CLIENT_SECRET',
+    ] as const) {
       const { [name]: _, ...rest } = API_ENV;
       expect(() => loadApiConfig(rest), name).toThrow(new RegExp(`^invalid configuration:\\n  ${name}: required`));
     }
@@ -118,6 +140,11 @@ describe('loadApiConfig', () => {
     ['TOHE_KNOWN_GAMES', 'hello:'],
     ['TOHE_KNOWN_GAMES', 'hello:1:2'],
     ['TOHE_KNOWN_GAMES', 'a'.repeat(65)],
+    ['TOHE_OIDC_ISSUER', 'accounts.google.com'],
+    ['TOHE_OIDC_ISSUER', 'ftp://accounts.google.com'],
+    ['TOHE_OIDC_ISSUER', 'https://accounts.google.com?x=1'],
+    ['TOHE_OIDC_CLIENT_ID', ''],
+    ['TOHE_OIDC_CLIENT_SECRET', ''],
   ])('rejects %s=%j', (name, value) => {
     expect(() => loadApiConfig({ ...API_ENV, [name]: value })).toThrow(
       new RegExp(`^invalid configuration:\\n  ${name}:`),
@@ -137,6 +164,23 @@ describe('loadApiConfig', () => {
     expect(() => loadApiConfig({ ...API_ENV, TOHE_IDENTITY_CODE_KEY: badKey })).toThrow(
       /^(?!.*!!!)invalid configuration:\n {2}TOHE_IDENTITY_CODE_KEY: must be 32 bytes/s,
     );
+    expect(() => loadApiConfig({ ...API_ENV, TOHE_OIDC_CLIENT_SECRET: '' })).toThrow(
+      /^(?!.*oidc-client-secret)invalid configuration:\n {2}TOHE_OIDC_CLIENT_SECRET:/s,
+    );
+  });
+
+  it('takes an http:// issuer only with a loopback players origin: the mock provider in dev and tests (ADR-0012 §8)', () => {
+    const mock = { ...API_ENV, TOHE_OIDC_ISSUER: 'http://localhost:7500/tohe' };
+    for (const origin of ['https://toheplay.localhost:8443', 'https://localhost', 'https://127.0.0.1:4443']) {
+      expect(loadApiConfig({ ...mock, TOHE_PLAYERS_ORIGIN: origin }).oidc.issuer.href, origin).toBe(
+        'http://localhost:7500/tohe',
+      );
+    }
+    for (const origin of ['https://tohe.example', 'https://localhost.example', 'https://127.0.0.2']) {
+      expect(() => loadApiConfig({ ...mock, TOHE_PLAYERS_ORIGIN: origin }), origin).toThrow(
+        /^invalid configuration:\n {2}TOHE_OIDC_ISSUER: must be https:\/\//,
+      );
+    }
   });
 });
 

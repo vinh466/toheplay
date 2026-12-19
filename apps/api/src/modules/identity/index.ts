@@ -1,9 +1,10 @@
-// The identity module's public entry point (identity spec; packets K8 and K8b): the model of ADR-0009, without
-// passkeys (after M0). Other modules use the resolver, the save-push limit, the event types and nothing else; they
+// The identity module's public entry point (identity spec; packets K8, K8b and identity-oidc): the model of ADR-0009
+// with sign-in by ADR-0012. Other modules use the resolver, the save-push limit, the event types and nothing else; they
 // never read identity's tables. The owner's commands (§4.6) are exported for src/identity-cli.ts.
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { Clock } from '../../platform/clock.ts';
+import type { OidcSettings } from '../../platform/config.ts';
 import type { Database } from '../../platform/db.ts';
 import type { JobRegistry, ScheduledQueue } from '../../platform/jobs.ts';
 import type { Logger } from '../../platform/logger.ts';
@@ -13,6 +14,7 @@ import type { IdentityContext } from './context.ts';
 import { IDENTITY_MODULE, identityDb } from './db.ts';
 import { type ResolvedProfile, resolveProfile } from './devices.ts';
 import { createIdentityLimiters, type IdentityLimiters, type LimitOutcome } from './limiter.ts';
+import { createOidcProvider, type OidcProvider } from './oidc.ts';
 import { type RetentionResult, runRetention } from './profiles.ts';
 import { identityRoutes } from './routes.ts';
 
@@ -23,6 +25,8 @@ export { UUID_V4_PATTERN as PROFILE_ID_PATTERN } from './ids.ts';
 export type { LimitOutcome } from './limiter.ts';
 export { SAVE_PUSH_POINTS, SAVE_PUSH_WINDOW_SECONDS } from './limiter.ts';
 export { identityMigrations } from './migrations/index.ts';
+export type { OidcProvider, ProvenAccount, SignInChecks } from './oidc.ts';
+export { SignInError } from './oidc.ts';
 export {
   type CreatedInvite,
   createOwnerCommands,
@@ -30,7 +34,6 @@ export {
   OwnerCommandError,
   type OwnerCommands,
   type OwnerCommandsDependencies,
-  type RecoveryCode,
   type SignedOut,
 } from './owner.ts';
 export type { RetentionResult } from './profiles.ts';
@@ -47,7 +50,13 @@ export interface IdentityDependencies {
   readonly jobs: JobRegistry;
   // TOHE_IDENTITY_CODE_KEY, decoded (§3). The origin check of §5.3 runs in platform/http.ts.
   readonly codeKey: Buffer;
+  // TOHE_PLAYERS_ORIGIN, for the redirect URI (§4.1).
+  readonly playersOrigin: string;
+  // The sign-in provider's settings (§4.1).
+  readonly oidc: OidcSettings;
   readonly limiters?: IdentityLimiters;
+  // Tests may stand in for the provider; by default the real one, from `oidc`.
+  readonly provider?: OidcProvider;
 }
 
 export interface IdentityModule {
@@ -74,6 +83,7 @@ export function createIdentity(deps: IdentityDependencies): IdentityModule {
     outbox: deps.outbox,
     limiters,
     codeKeys: codeKeys(deps.codeKey),
+    provider: deps.provider ?? createOidcProvider(deps.oidc, deps.playersOrigin, deps.logger),
   };
   deps.jobs.register(RETENTION_QUEUE, async () => {
     await runRetention(ctx);

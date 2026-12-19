@@ -68,7 +68,8 @@ package() {
   file="$out/toheplay-$release.tgz"
   [[ -f "$file" ]] || fail "helm package made no $file"
   rendered="$(helm template toheplay "$file" --set playersHost=toheplay.example --set knownGames=hello \
-    --set database.passwordSecret.name=s --set identity.codeKeySecret.name=s |
+    --set database.passwordSecret.name=s --set identity.codeKeySecret.name=s \
+    --set identity.oidc.clientId=c --set identity.oidc.clientSecretSecret.name=s |
     sed -n 's/^[[:space:]]*image:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/p' | sort -u)"
   expected="$(images | sort -u)"
   [[ "$rendered" == "$expected" ]] || fail "the packaged chart names other images:"$'\n'"$rendered"$'\n'"not:"$'\n'"$expected"

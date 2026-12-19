@@ -1,6 +1,7 @@
-// The entry flow (packet K5b, B2 and B12; identity §4.1, §4.3, §4.4; save sync §7, rule 3): an invite or a link code
-// puts a profile on the device, and a device holding another profile switches. The screens are routes/join.tsx; this
-// is their logic, with no DOM, so the unit tests drive it on Node.
+// The entry flow (packet identity-oidc, O6; identity §4.1, §4.3, §4.4; save sync §7, rule 3): a device gets a profile
+// only by signing in with the provider, and the first sign-in of an account carries an invite and a username. The
+// screens are routes/join.tsx, routes/auth.tsx and routes/me.tsx; this is their logic, with no DOM, so the unit tests
+// drive it on Node.
 import type { ApiClient, Failure } from '@toheplay/api-client';
 import type { LockManagerLike } from '../host/lock.ts';
 import type { Profile, SyncStore } from '../store/types.ts';
@@ -8,7 +9,6 @@ import { SYNC_LOCK, withLock } from './locks.ts';
 import { switchProfile, unsyncedCount } from './transactions.ts';
 
 export const INVITE_CODE_LENGTH = 20;
-export const LINK_CODE_LENGTH = 10;
 /** How long the username screen waits after the last key before it asks whether the name is free `[A]`. */
 export const USERNAME_CHECK_DELAY_MS = 500;
 /** A username as the server reads it (identity §2.2), after trimming. */
@@ -16,17 +16,9 @@ export const USERNAME_PATTERN = /^[A-Za-z0-9_.]{3,20}$/;
 
 const CROCKFORD = /^[0-9A-HJKMNP-TV-Z]+$/;
 
-export type CodeKind = 'invite' | 'link';
-
 /** Rule 3: until the device holds its profile on the server, every route shows `/play/join` and no game starts. */
 export function needsEntry(profile: Profile | undefined): boolean {
   return profile?.server !== 'created';
-}
-
-export interface EntryCode {
-  readonly kind: CodeKind;
-  /** Normalised: upper case, `I` and `L` as `1`, `O` as `0`, no dashes or spaces. */
-  readonly code: string;
 }
 
 /** Crockford base32 as the server reads it (identity §4): upper case, I and L as 1, O as 0, no dashes or spaces. */
@@ -34,137 +26,125 @@ export function normalizeCode(input: string): string {
   return input.toUpperCase().replace(/[\s-]/g, '').replace(/[IL]/g, '1').replace(/O/g, '0');
 }
 
-/** A typed code: 20 characters is an invite, 10 a link code (identity §4); anything else is `undefined`. */
-export function readTypedCode(input: string): EntryCode | undefined {
+/** A typed invite, normalised; anything but 20 Crockford characters is `undefined`. */
+export function readTypedCode(input: string): string | undefined {
   const code = normalizeCode(input);
-  if (!CROCKFORD.test(code)) return undefined;
-  if (code.length === INVITE_CODE_LENGTH) return { kind: 'invite', code };
-  if (code.length === LINK_CODE_LENGTH) return { kind: 'link', code };
-  return undefined;
+  return CROCKFORD.test(code) && code.length === INVITE_CODE_LENGTH ? code : undefined;
 }
 
-/** `#invite=<code>` or `#link=<code>`, as the owner's command and `/play/me` write the links. */
-export function readFragment(hash: string): EntryCode | undefined {
-  const match = /^#(invite|link)=([^&]*)$/.exec(hash);
+/** `#invite=<code>`, as the owner's command writes the link; normalised, not yet checked. */
+export function readFragment(hash: string): string | undefined {
+  const match = /^#invite=([^&]*)$/.exec(hash);
   if (!match) return undefined;
-  let raw: string;
   try {
-    raw = decodeURIComponent(match[2] as string);
+    return normalizeCode(decodeURIComponent(match[1] as string));
   } catch {
     return undefined;
   }
-  return { kind: match[1] as CodeKind, code: normalizeCode(raw) };
 }
 
-/** The redemption's nonce (identity §4.1, step 3): 32 random bytes, base64url. Kept in memory for this page only. */
-export function newNonce(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+/** The invite and username a first sign-in carries through the provider's round trip. */
+export interface PendingInvite {
+  readonly code: string;
+  readonly username: string;
 }
 
-/** What a redemption came to: B2's outcomes (1) to (7). */
+/**
+ * Where the invite waits while the browser is at the provider: the tab's `sessionStorage` in the page (runtime.ts).
+ * Read once by the finish, then cleared.
+ */
+export interface PendingStore {
+  read(): PendingInvite | undefined;
+  write(invite: PendingInvite): void;
+  clear(): void;
+}
+
+/** What starting or finishing a sign-in came to. */
 export type EntryOutcome =
-  /** (1) The device holds the profile. */
-  | { readonly kind: 'joined'; readonly profile: Profile }
-  /** (3) Someone has that username. */
+  /** The device holds the profile. `created`: the invite made it. */
+  | { readonly kind: 'joined'; readonly profile: Profile; readonly created: boolean }
+  /** The account holds no profile, and no invite came: an invite is needed once. */
+  | { readonly kind: 'no-profile' }
+  /** The provider's round trip did not check out (another tab, an old link, a refusal): sign in again. */
+  | { readonly kind: 'sign-in-failed' }
+  /** Someone has that username; the invite is still live. */
   | { readonly kind: 'username-taken' }
-  /** (4) A wrong, expired, used or revoked code. */
+  /** A wrong, expired, used or revoked invite. */
   | { readonly kind: 'invalid-code' }
-  /** (5) The code or the username is malformed. */
+  /** The invite or the username is malformed. */
   | { readonly kind: 'malformed' }
-  /** (6) Too many tries: wait `retryAfter` seconds. */
+  /** Too many tries: wait `retryAfter` seconds. */
   | { readonly kind: 'try-later'; readonly retryAfter: number }
-  /** (7) `403`, `5xx`, a network error: the network is needed once. */
+  /** `403`, `5xx`, a network error, or the provider is down: try again later. */
   | { readonly kind: 'offline' };
 
 export type UsernameCheck = 'available' | 'taken' | 'invalid-code' | 'malformed' | 'unknown';
 
-/** What B12's confirm screen says: the profile the device would leave, and how many of its saves are not synced. */
+/** What the switch warning says: the profile the device would leave, and how many of its saves are not synced. */
 export interface SwitchWarning {
   readonly username: string | null;
   readonly unsynced: number;
 }
 
-export type EntryApi = Pick<ApiClient, 'redeemInvite' | 'checkUsername' | 'redeemLinkCode'>;
+export type EntryApi = Pick<ApiClient, 'startSignIn' | 'finishSignIn' | 'checkUsername' | 'signOut'>;
 
 export interface EntryOptions {
   readonly store: SyncStore;
   readonly api: EntryApi;
   readonly locks: LockManagerLike | undefined;
-  readonly randomUUID?: () => string;
-  readonly nonce?: () => string;
+  readonly pending: PendingStore;
 }
 
 function failure(answer: Failure): EntryOutcome {
-  if (answer.status === 400)
-    return answer.error === 'invalid_request' ? { kind: 'malformed' } : { kind: 'invalid-code' };
+  if (answer.status === 400) {
+    switch (answer.error) {
+      case 'no_profile':
+        return { kind: 'no-profile' };
+      case 'sign_in_failed':
+        return { kind: 'sign-in-failed' };
+      case 'invalid_or_expired':
+        return { kind: 'invalid-code' };
+      default:
+        return { kind: 'malformed' };
+    }
+  }
+  if (answer.status === 409) return { kind: 'username-taken' };
   if (answer.status === 429) return { kind: 'try-later', retryAfter: answer.retryAfter ?? 60 };
   return { kind: 'offline' };
 }
 
-/** What an invite redemption sent under one code: kept so a retry sends the same body (identity §4.1, step 6). */
-interface SentInvite {
-  profileId: string;
-  /** Set while the last answer may have been lost: the retry sends this username, whatever the field holds. */
-  username: string | undefined;
+/** Holds `tohe-sync` exclusive: every request of the sync engine holds it shared, so none runs meanwhile. */
+function alone<T>(options: EntryOptions, work: () => Promise<T>): Promise<T> {
+  return withLock(options.locks, SYNC_LOCK, work, 'exclusive');
 }
 
-/**
- * One entry, for the life of the `/play/join` page. It keeps the nonce and, per code, the profile id it sent, so a
- * retry after a lost answer sends the same body whatever `meta.profile` holds by then (review round 2, M1). It sends
- * one redemption at a time, holding `tohe-sync` exclusive from the request to the profile it writes, so no other
- * request of the device is in flight meanwhile (M2).
- */
-export class Entry {
-  /** Codes that answered `invalid_or_expired`: never checked or sent again (B2). Per code (round 2, L3). */
+/** When the device holds a profile on the server: who it is, and how many of its saves a switch sets aside. */
+export async function switchWarning(store: SyncStore): Promise<SwitchWarning | undefined> {
+  return store.transaction(async (tx) => {
+    const held = await tx.profile();
+    if (held?.server !== 'created') return undefined;
+    return { username: held.username, unsynced: await unsyncedCount(tx, held.id) };
+  });
+}
+
+/** The username screen's check (identity §4.1, start): it needs a live invite, and remembers one that is dead. */
+export class UsernameChecker {
   private readonly deadCodes = new Set<string>();
-  private readonly nonce: string;
-  /** Per invite code, what was sent. */
-  private readonly sent = new Map<string, SentInvite>();
-  private busy: Promise<EntryOutcome> | undefined;
-  private readonly options: EntryOptions;
-  private readonly randomUUID: () => string;
+  private readonly api: Pick<EntryApi, 'checkUsername'>;
 
-  constructor(options: EntryOptions) {
-    this.options = options;
-    this.randomUUID = options.randomUUID ?? (() => crypto.randomUUID());
-    this.nonce = (options.nonce ?? newNonce)();
+  constructor(api: Pick<EntryApi, 'checkUsername'>) {
+    this.api = api;
   }
 
-  /** Whether a redemption is waiting for its answer. */
-  get redeeming(): boolean {
-    return this.busy !== undefined;
-  }
-
-  /** Whether the code answered `invalid_or_expired`. */
   isDead(code: string): boolean {
     return this.deadCodes.has(code);
   }
 
-  /** The username a retry of this invite will send, when its last answer may have been lost. */
-  pinnedUsername(code: string): string | undefined {
-    return this.sent.get(code)?.username;
-  }
-
-  /** When the device holds a profile on the server: who it is, and how many of its saves a switch sets aside. */
-  async switchWarning(): Promise<SwitchWarning | undefined> {
-    return this.options.store.transaction(async (tx) => {
-      const held = await tx.profile();
-      if (held?.server !== 'created') return undefined;
-      return { username: held.username, unsynced: await unsyncedCount(tx, held.id) };
-    });
-  }
-
-  /** Asks whether the username is free under this invite (identity §4.1, step 2). Never while redeeming. */
-  async checkUsername(code: string, username: string): Promise<UsernameCheck> {
+  async check(code: string, username: string): Promise<UsernameCheck> {
     if (this.deadCodes.has(code)) return 'invalid-code';
     const trimmed = username.trim();
     if (!USERNAME_PATTERN.test(trimmed)) return 'malformed';
-    if (this.busy) return 'unknown';
-    const answer = await this.options.api.checkUsername({ code, username: trimmed });
+    const answer = await this.api.checkUsername({ code, username: trimmed });
     if (answer.ok) return answer.body.available ? 'available' : 'taken';
     if (answer.status === 400 && answer.error === 'invalid_or_expired') {
       this.deadCodes.add(code);
@@ -173,92 +153,70 @@ export class Entry {
     if (answer.status === 400) return 'malformed';
     return 'unknown';
   }
+}
 
-  /** Redeems an invite (identity §4.1): one request at a time, alone, under `tohe-sync` exclusive. */
-  redeemInvite(code: string, username: string): Promise<EntryOutcome> {
-    return this.once(() => this.invite(code, username.trim()));
+/**
+ * Starts a sign-in (identity §4.1, start): keeps the invite for the way back, and answers the provider's URL for the
+ * page to go to. Without an invite, any pending one is dropped, so an old invite never rides along.
+ */
+export async function startSignIn(
+  options: Pick<EntryOptions, 'api' | 'pending'>,
+  invite?: PendingInvite,
+): Promise<{ readonly kind: 'redirect'; readonly url: string } | EntryOutcome> {
+  if (invite === undefined) options.pending.clear();
+  else {
+    const username = invite.username.trim();
+    if (readTypedCode(invite.code) === undefined || !USERNAME_PATTERN.test(username)) return { kind: 'malformed' };
+    options.pending.write({ code: invite.code, username });
   }
+  const answer = await options.api.startSignIn().catch(() => undefined);
+  if (answer?.ok) return { kind: 'redirect', url: answer.body.url };
+  return answer ? failure(answer) : { kind: 'offline' };
+}
 
-  /** Redeems a link code (identity §4.3), alone, under `tohe-sync` exclusive. */
-  redeemLinkCode(code: string): Promise<EntryOutcome> {
-    return this.once(() =>
-      this.alone(async () => {
-        const answer = await this.options.api.redeemLinkCode({ code });
-        if (answer.ok) return this.joined(answer.body);
-        const outcome = failure(answer);
-        if (outcome.kind === 'invalid-code') this.deadCodes.add(code);
-        return outcome;
-      }),
-    );
-  }
+/** What finishing came to, with the invite it carried, so the screen can offer it again (a new username, a retry). */
+export interface Finished {
+  readonly outcome: EntryOutcome;
+  readonly invite: PendingInvite | undefined;
+}
 
-  /** Holds `tohe-sync` exclusive: every request of the sync engine holds it shared, so none runs meanwhile. */
-  private alone<T>(work: () => Promise<T>): Promise<T> {
-    return withLock(this.options.locks, SYNC_LOCK, work, 'exclusive');
-  }
+/**
+ * Finishes a sign-in with the provider's redirect (identity §4.1, finish): alone under `tohe-sync` exclusive, from
+ * the request to the profile it writes, so no request of the old profile is in flight meanwhile. On success the
+ * device switches to the profile (§4.4): the old profile's unpushed saves are set aside.
+ */
+export async function finishSignIn(options: EntryOptions, query: string): Promise<Finished> {
+  const invite = options.pending.read();
+  options.pending.clear();
+  const outcome = await alone(options, async (): Promise<EntryOutcome> => {
+    const answer = await options.api.finishSignIn({ query, ...(invite === undefined ? {} : { invite }) });
+    if (!answer.ok) return failure(answer);
+    const profile: Profile = { id: answer.body.profileId, username: answer.body.username, server: 'created' };
+    await options.store.transaction((tx) => switchProfile(tx, profile));
+    return { kind: 'joined', profile, created: answer.body.created };
+  }).catch((error: unknown): EntryOutcome => {
+    console.error('play: the sign-in did not finish', error);
+    return { kind: 'offline' };
+  });
+  return { outcome, invite };
+}
 
-  private once(work: () => Promise<EntryOutcome>): Promise<EntryOutcome> {
-    if (this.busy) return this.busy;
-    const busy = work()
-      .catch((error: unknown): EntryOutcome => {
-        console.error('play: the entry flow failed', error);
-        return { kind: 'offline' };
-      })
-      .finally(() => {
-        this.busy = undefined;
-      });
-    this.busy = busy;
-    return busy;
-  }
+export type SignOutOutcome = { readonly kind: 'signed-out'; readonly setAside: number } | { readonly kind: 'offline' };
 
-  private async invite(code: string, typed: string): Promise<EntryOutcome> {
-    const { store, api } = this.options;
-    if (this.deadCodes.has(code)) return { kind: 'invalid-code' };
-    let idRetried = false;
-    for (;;) {
-      const sent = this.sent.get(code) ?? { profileId: await this.newProfileId(), username: undefined };
-      this.sent.set(code, sent);
-      const username = sent.username ?? typed;
-      const outcome = await this.alone(async (): Promise<EntryOutcome | 'new-id'> => {
-        const answer = await api.redeemInvite({ code, username, profileId: sent.profileId, nonce: this.nonce });
-        if (answer.ok) return this.joined(answer.body);
-        if (answer.status === 409 && answer.error === 'profile_id_taken' && !idRetried) return 'new-id';
-        if (answer.status === 409 && answer.error === 'username_taken') return { kind: 'username-taken' };
-        return failure(answer);
-      });
-      if (outcome === 'new-id') {
-        // (2) A new id, then redeem again, once.
-        idRetried = true;
-        const id = this.randomUUID();
-        if ((await store.profile())?.server !== 'created') {
-          await store.transaction((tx) => switchProfile(tx, { id, username: null, server: 'local' }));
-        }
-        this.sent.set(code, { profileId: id, username: undefined });
-        continue;
-      }
-      // Only an answer that may have been lost keeps the username for the retry; any other lets the player change it.
-      sent.username = outcome.kind === 'offline' ? username : undefined;
-      if (outcome.kind === 'invalid-code') this.deadCodes.add(code);
-      return outcome;
-    }
-  }
-
-  /**
-   * The id an invite creates, chosen once per code: on a device without a profile on the server, the local profile's
-   * (written now if there is none, identity §4.1 step 1); on a device holding one, a new id, kept in memory until the
-   * switch (B12).
-   */
-  private async newProfileId(): Promise<string> {
-    const { store } = this.options;
-    const held = await store.profile();
-    if (held?.server === 'created') return this.randomUUID();
-    return (await store.ensureProfile()).id;
-  }
-
-  /** (1): the switch of B12 when the device held another profile, then `meta.profile` as the server answered. */
-  private async joined(body: { profileId: string; username: string }): Promise<EntryOutcome> {
-    const profile: Profile = { id: body.profileId, username: body.username, server: 'created' };
-    await this.options.store.transaction((tx) => switchProfile(tx, profile));
-    return { kind: 'joined', profile };
-  }
+/**
+ * Signs this device out (identity §4.3): the server deletes the device first, so a failure leaves the device signed
+ * in; then, in one transaction, the profile's unpushed saves are set aside and `meta.profile` goes.
+ */
+export async function signOut(options: Pick<EntryOptions, 'store' | 'api' | 'locks'>): Promise<SignOutOutcome> {
+  return withLock(
+    options.locks,
+    SYNC_LOCK,
+    async (): Promise<SignOutOutcome> => {
+      const answer = await options.api.signOut().catch(() => undefined);
+      if (!answer?.ok) return { kind: 'offline' };
+      const setAside = await options.store.transaction((tx) => switchProfile(tx, undefined));
+      return { kind: 'signed-out', setAside };
+    },
+    'exclusive',
+  );
 }

@@ -1,31 +1,35 @@
-// Identity spec §10: T-03, T-04, T-06 and T-12, plus K8's checks that still apply (the body limit, Cache-Control) and
-// the K8b migration's refusal over K8 rows (§3.9), against a throwaway PostgreSQL.
+// Identity spec §10: T-03, T-04, T-06 and T-12, plus K8's checks that still apply (the body limit, Cache-Control), the
+// K8b migration's refusal over K8 rows and the M1 migration's refusal over profiles (§3.6), against a throwaway
+// PostgreSQL.
 import { randomBytes } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { identityMigrations } from '../src/modules/identity/index.ts';
 import { K8_ROWS_REFUSAL } from '../src/modules/identity/migrations/2026-12-13-001-private-identity.ts';
+import { PROFILES_REFUSAL } from '../src/modules/identity/migrations/2026-12-19-001-sign-in.ts';
 import { RETENTION_DAYS } from '../src/modules/identity/profiles.ts';
 import { createDb, MIGRATE_DB_POOL } from '../src/platform/db.ts';
 import { MigrationError, runMigrations } from '../src/platform/migrations.ts';
 import {
+  type CallOptions,
   type CallResult,
   call,
   count,
-  createLinkCode,
   DEVICE_COOKIE_NAME,
   devicesOf,
+  FINISH_PATH,
   getMe,
   type Harness,
-  LINK_CODES_PATH,
   ME_PATH,
   newPlayer,
+  newSubject,
   newUsername,
   profileExists,
-  REDEEM_PATH,
-  redeem,
-  redeemLinkCode,
+  SIGN_OUT_PATH,
+  START_PATH,
+  signIn,
   startHarness,
+  startSignIn,
 } from './support/identity-harness.ts';
 import { PLAYERS_ORIGIN } from './support/settings.ts';
 import { silentLogger } from './support/silent-logger.ts';
@@ -89,7 +93,7 @@ describe('identity.int', () => {
 
   it('__Host-tohe_dev has Secure, HttpOnly, SameSite=Lax, Path=/ and no Domain; POSTs without JSON, with another Origin or with cross-site Sec-Fetch-Site answer 403', async () => {
     const invite = await h.owner.createInvite();
-    const created = await redeem(h.app, { code: invite.code });
+    const created = await signIn(h.app, newSubject(), { invite: { code: invite.code } });
     expect(created.status).toBe(201);
     const attributes = (created.setCookieLine ?? '').split(';').map((part) => part.trim());
     expect(attributes[0]?.startsWith(`${DEVICE_COOKIE_NAME}=`)).toBe(true);
@@ -100,19 +104,31 @@ describe('identity.int', () => {
 
     const next = await h.owner.createInvite();
     const devices = await count(h.db, 'devices');
+    // One sign-in, started as a same-origin POST; every refused finish carries its cookie, the provider's redirect and
+    // the invite, so a refusal that ran anything would spend the code.
+    const subject = newSubject();
+    const started = await startSignIn(h.app);
+    const finishBody = {
+      query: `code=${subject}&state=${started.state}`,
+      invite: { code: next.code, username: newUsername() },
+    };
+    const finish = (options: CallOptions) =>
+      call(h.app, 'POST', FINISH_PATH, finishBody, { signin: started.signin, ...options });
     const refusals: CallResult[] = [
-      await redeem(h.app, { code: next.code }, { contentType: null }),
-      await redeem(h.app, { code: next.code }, { contentType: 'text/plain' }),
-      await redeem(h.app, { code: next.code }, { contentType: 'application/x-www-form-urlencoded' }),
-      await redeem(h.app, { code: next.code }, { origin: null }),
-      await redeem(h.app, { code: next.code }, { origin: 'https://evil.example' }),
-      await redeem(h.app, { code: next.code }, { origin: 'https://game-hello.toheplay.localhost:8443' }),
-      await redeem(h.app, { code: next.code }, { origin: `${PLAYERS_ORIGIN}/` }),
-      await redeem(h.app, { code: next.code }, { origin: 'null' }),
-      await redeem(h.app, { code: next.code }, { secFetchSite: 'cross-site' }),
-      await redeem(h.app, { code: next.code }, { secFetchSite: 'same-site' }),
-      await redeem(h.app, { code: next.code }, { secFetchSite: 'none' }),
-      await call(h.app, 'POST', LINK_CODES_PATH, {}, { cookie: created.setDevice, origin: 'https://evil.example' }),
+      await finish({ contentType: null }),
+      await finish({ contentType: 'text/plain' }),
+      await finish({ contentType: 'application/x-www-form-urlencoded' }),
+      await finish({ origin: null }),
+      await finish({ origin: 'https://evil.example' }),
+      await finish({ origin: 'https://game-hello.toheplay.localhost:8443' }),
+      await finish({ origin: `${PLAYERS_ORIGIN}/` }),
+      await finish({ origin: 'null' }),
+      await finish({ secFetchSite: 'cross-site' }),
+      await finish({ secFetchSite: 'same-site' }),
+      await finish({ secFetchSite: 'none' }),
+      await call(h.app, 'POST', START_PATH, {}, { origin: 'https://evil.example' }),
+      await call(h.app, 'POST', START_PATH, {}, { secFetchSite: 'cross-site' }),
+      await call(h.app, 'POST', SIGN_OUT_PATH, {}, { cookie: created.setDevice, origin: 'https://evil.example' }),
       await call(h.app, 'POST', '/api/identity/me/delete', { username: 'x' }, { origin: 'https://evil.example' }),
       await call(
         h.app,
@@ -128,14 +144,6 @@ describe('identity.int', () => {
         { code: next.code, username: 'abc' },
         { contentType: 'text/plain' },
       ),
-      await call(h.app, 'POST', '/api/identity/link-codes/redeem', { code: 'ABCDE-FGHJK' }, { origin: null }),
-      await call(
-        h.app,
-        'POST',
-        '/api/identity/link-codes/redeem',
-        { code: 'ABCDE-FGHJK' },
-        { secFetchSite: 'cross-site' },
-      ),
     ];
     for (const refusal of refusals) {
       expect(refusal).toMatchObject({ status: 403, body: { error: 'forbidden' } });
@@ -143,16 +151,12 @@ describe('identity.int', () => {
     }
     expect(await count(h.db, 'devices')).toBe(devices);
 
-    // The code stayed live through every refusal.
-    const sameOrigin = await redeem(
-      h.app,
-      { code: next.code },
-      { secFetchSite: 'same-origin', contentType: 'application/json; charset=utf-8' },
-    );
+    // The code stayed live through every refusal, and the account is still unbound.
+    const sameOrigin = await finish({ secFetchSite: 'same-origin', contentType: 'application/json; charset=utf-8' });
     expect(sameOrigin.status).toBe(201);
 
     // No CORS preflight is answered.
-    const preflight = await call(h.app, 'OPTIONS', REDEEM_PATH, undefined, {});
+    const preflight = await call(h.app, 'OPTIONS', FINISH_PATH, undefined, {});
     expect(preflight.headers.get('access-control-allow-origin')).toBeNull();
     expect(preflight.status).toBe(404);
   });
@@ -160,8 +164,8 @@ describe('identity.int', () => {
   it('answers 413 to a body over the limit before parsing it', async () => {
     const invite = await h.owner.createInvite();
     const devices = await count(h.db, 'devices');
-    const big = JSON.stringify({ code: invite.code, username: newUsername(), pad: 'x'.repeat(17 * 1024) });
-    expect(await call(h.app, 'POST', REDEEM_PATH, big)).toMatchObject({ status: 413, body: { error: 'too_large' } });
+    const big = JSON.stringify({ query: '', invite: { code: invite.code }, pad: 'x'.repeat(17 * 1024) });
+    expect(await call(h.app, 'POST', FINISH_PATH, big)).toMatchObject({ status: 413, body: { error: 'too_large' } });
     expect(await count(h.db, 'devices')).toBe(devices);
   });
 
@@ -172,23 +176,18 @@ describe('identity.int', () => {
     expect((await call(h.app, 'GET', `${ME_PATH}x`)).headers.get('cache-control')).toBe('no-store');
   });
 
-  it('retention deletes invite codes 30 days and link codes 1 hour after they ended, and nothing earlier', async () => {
+  it('retention deletes invite codes 30 days after they ended, and nothing earlier', async () => {
     const consumed = await h.owner.createInvite();
-    expect((await redeem(h.app, { code: consumed.code })).status).toBe(201);
+    expect((await signIn(h.app, newSubject(), { invite: { code: consumed.code } })).status).toBe(201);
     const revoked = await h.owner.createInvite();
     await h.owner.revokeInvite(revoked.id);
     const live = await h.owner.createInvite();
-    const player = await newPlayer(h);
-    const spent = (await createLinkCode(h.app, player.cookie)).body as { code: string };
-    expect((await redeemLinkCode(h.app, spent.code)).status).toBe(200);
-    expect((await createLinkCode(h.app, (await newPlayer(h)).cookie)).status).toBe(201);
 
-    const codes = async () => (await count(h.db, 'invite_codes')) + (await count(h.db, 'link_codes'));
-    const before = await codes();
+    const before = await count(h.db, 'invite_codes');
     h.advance(1);
-    // A day on: both link codes ended more than an hour ago (one consumed, one expired); the invites are kept.
-    expect((await h.app.identity.runRetention()).codes).toBe(2);
-    expect(await codes()).toBe(before - 2);
+    // A day on: every invite is kept.
+    expect((await h.app.identity.runRetention()).codes).toBe(0);
+    expect(await count(h.db, 'invite_codes')).toBe(before);
     // 31 days after the consumed and revoked ones ended, and 24 after the live one expired (it lived 7 days).
     h.advance(30);
     const result = await h.app.identity.runRetention();
@@ -209,8 +208,7 @@ describe('identity.int', () => {
     const kept = await newPlayer(h);
     // `kept` on a second device; only that one is used from now on, so the first ages out and the profile stays.
     const [firstDevice] = await devicesOf(h.db, kept.profileId);
-    const link = (await createLinkCode(h.app, kept.cookie)).body as { code: string };
-    const second = await redeemLinkCode(h.app, link.code);
+    const second = await signIn(h.app, kept.subject);
     const keptCookie = second.setDevice ?? '';
     const secondDevice = (await devicesOf(h.db, kept.profileId)).find((id) => id !== firstDevice);
     expect(secondDevice).toBeDefined();
@@ -249,10 +247,11 @@ describe('identity.int', () => {
       where type = 'identity.profile_deleted' and payload->>'profileId' = ${unused.profileId}`.execute(h.db);
     expect(Number(events[0]?.n)).toBe(1);
 
-    // The device that comes back with its retired id gets profile_id_taken from a new invite.
-    const invite = await h.owner.createInvite();
-    const back = await redeem(h.app, { code: invite.code, profileId: unused.profileId }, { cookie: unused.cookie });
-    expect(back).toMatchObject({ status: 409, body: { error: 'profile_id_taken' } });
+    // The account comes back to nothing: it needs a new invite, and gets a new profile id.
+    expect(await signIn(h.app, unused.subject, { cookie: unused.cookie })).toMatchObject({
+      status: 400,
+      body: { error: 'no_profile' },
+    });
   });
 });
 
@@ -285,8 +284,48 @@ describe('identity migration 2026-12-13-001-private-identity', () => {
 
       await sql`delete from tohe_identity.devices`.execute(db);
       const applied = await runMigrations(db, [identityMigrations], silentLogger);
-      expect(applied.map((m) => m.migration)).toEqual(['2026-12-13-001-private-identity']);
+      expect(applied.map((m) => m.migration)).toEqual(['2026-12-13-001-private-identity', '2026-12-19-001-sign-in']);
       expect(await runMigrations(db, [identityMigrations], silentLogger)).toEqual([]);
+      const { rows } = await sql<{ key: string }>`select key from tohe_identity.rate_limits order by key`.execute(db);
+      expect(rows.map((row) => row.key)).toEqual(['save_push:y']);
+    } finally {
+      await db.destroy();
+    }
+  });
+});
+
+describe('identity migration 2026-12-19-001-sign-in', () => {
+  it('refuses to run over profiles, then applies once they are gone: link codes and the replay columns are dropped', async () => {
+    await sql`create database k8b_rows`.execute(h.db);
+    const url = new URL(h.container.getConnectionUri());
+    url.pathname = '/k8b_rows';
+    const db = createDb(url.toString(), silentLogger, MIGRATE_DB_POOL);
+    try {
+      const { '2026-12-19-001-sign-in': _, ...k8b } = identityMigrations.migrations;
+      expect(await runMigrations(db, [{ ...identityMigrations, migrations: k8b }], silentLogger)).toHaveLength(2);
+      await sql`
+        insert into tohe_identity.profiles (id, username, avatar, created_at, last_used_at)
+        values (gen_random_uuid(), 'mai', 'avatar-1', now(), now())`.execute(db);
+      await sql`
+        insert into tohe_identity.rate_limits (key, points, expire) values
+          ('link_issue:x', 1, null), ('save_push:y', 1, null)`.execute(db);
+
+      await expect(runMigrations(db, [identityMigrations], silentLogger)).rejects.toThrow(MigrationError);
+      await expect(runMigrations(db, [identityMigrations], silentLogger)).rejects.toThrow(/pnpm stack:reset/);
+      expect(PROFILES_REFUSAL).toMatch(/pnpm stack:reset/);
+      expect(await count(db, 'profiles')).toBe(1);
+
+      await sql`delete from tohe_identity.profiles`.execute(db);
+      const applied = await runMigrations(db, [identityMigrations], silentLogger);
+      expect(applied.map((m) => m.migration)).toEqual(['2026-12-19-001-sign-in']);
+      const { rows: tables } = await sql<{ name: string | null }>`
+        select to_regclass('tohe_identity.link_codes')::text as name`.execute(db);
+      expect(tables[0]?.name).toBeNull();
+      const { rows: columns } = await sql<{ column_name: string }>`
+        select column_name from information_schema.columns
+        where table_schema = 'tohe_identity' and table_name = 'invite_codes'
+          and column_name in ('redeem_nonce_hash', 'consumed_device_id')`.execute(db);
+      expect(columns).toEqual([]);
       const { rows } = await sql<{ key: string }>`select key from tohe_identity.rate_limits order by key`.execute(db);
       expect(rows.map((row) => row.key)).toEqual(['save_push:y']);
     } finally {

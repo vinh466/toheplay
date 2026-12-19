@@ -77,8 +77,8 @@ describe('jobs', () => {
     const profileId = randomUUID();
     const stale = new Date(Date.now() - 100 * 86_400_000);
     await sql`
-      insert into tohe_identity.profiles (id, username, avatar, created_at, last_used_at)
-      values (${profileId}, 'old_player', 'avatar-1', ${stale}, ${stale})`.execute(db);
+      insert into tohe_identity.profiles (id, username, avatar, account_mac, account_key_id, created_at, last_used_at)
+      values (${profileId}, 'old_player', 'avatar-1', ${randomBytes(32)}, 1, ${stale}, ${stale})`.execute(db);
     await sql`
       insert into tohe_identity.devices (id, credential_hash, profile_id, created_at, last_seen_at)
       values (${deviceId}, ${randomBytes(32)}, ${profileId}, ${stale}, ${stale})`.execute(db);

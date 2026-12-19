@@ -9,6 +9,12 @@ database:
 identity:
   codeKeySecret:
     name: tohe-secrets
+  # The mock provider in namespace idp (run.sh): http:// is allowed because the players' host is *.localhost.
+  oidc:
+    issuer: http://mock-idp.idp.svc.cluster.local:8080/tohe
+    clientId: toheplay-cluster
+    clientSecretSecret:
+      name: tohe-secrets
 ingress:
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
@@ -22,3 +28,11 @@ ingress:
         secretName: toheplay-tls
 networkPolicy:
   enabled: true
+  identityProvider:
+    to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: idp
+    ports:
+      - port: 8080
+        protocol: TCP

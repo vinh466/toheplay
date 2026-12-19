@@ -1,20 +1,21 @@
-// Invite and link codes (identity spec §3, §4): Crockford base32 from the CSPRNG, read leniently, stored only as an
-// HMAC-SHA-256 under the code key (TOHE_IDENTITY_CODE_KEY), so a database dump alone yields no usable code.
+// Invite codes and account MACs (identity spec §3, §4): codes in Crockford base32 from the CSPRNG, read leniently; codes
+// and accounts stored only as an HMAC-SHA-256 under the code key (TOHE_IDENTITY_CODE_KEY), so a database dump alone
+// yields no usable code and joins no profile to an account at the provider.
 import { createHmac, randomInt } from 'node:crypto';
 
 // Crockford's base32: no I, L, O or U.
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const CANONICAL = /^[0-9A-HJKMNP-TV-Z]+$/;
 
-export type CodeKind = 'invite' | 'link';
+export type CodeKind = 'invite';
 
-// 100 bits for an invite, 50 for a link code (§3).
-export const CODE_LENGTH: Readonly<Record<CodeKind, number>> = { invite: 20, link: 10 };
+// 100 bits for an invite (§3).
+export const CODE_LENGTH: Readonly<Record<CodeKind, number>> = { invite: 20 };
 // What a route accepts before reading the code: room for dashes and spaces around 20 characters.
 export const CODE_INPUT_MAX_LENGTH = 64;
 const GROUP = 5;
 
-// A key that MACs codes. M0 has one, id 1 `[A]`; `key_id` on every row lets a rotation add a second live key.
+// A key that MACs codes and accounts. There is one, id 1 `[A]`; `key_id` on every row lets a rotation add a second live key.
 export interface CodeKey {
   readonly id: number;
   readonly key: Buffer;
@@ -38,7 +39,7 @@ export function newCode(kind: CodeKind): string {
   return code;
 }
 
-// A code as a person reads it: groups of 5 joined by dashes (4 groups for an invite, 2 for a link code).
+// A code as a person reads it: groups of 5 joined by dashes.
 export function formatCode(code: string): string {
   const groups: string[] = [];
   for (let i = 0; i < code.length; i += GROUP) groups.push(code.slice(i, i + GROUP));
@@ -74,4 +75,16 @@ export function codeMac(key: CodeKey, kind: CodeKind, code: string): Buffer {
 // The MACs of a canonical code under every live key, for `code_mac = ANY($macs)`.
 export function liveMacs(keys: CodeKeys, kind: CodeKind, code: string): Buffer[] {
   return keys.live.map((key) => codeMac(key, kind, code));
+}
+
+// The account of a sign-in (§3): HMAC over ("account", issuer, subject), so the plain subject is never stored.
+export function accountMac(key: CodeKey, issuer: string, subject: string): Buffer {
+  return createHmac('sha256', key.key)
+    .update(lengthPrefixed(['account', issuer, subject]))
+    .digest();
+}
+
+// The MACs of an account under every live key, for `account_mac = ANY($macs)`.
+export function liveAccountMacs(keys: CodeKeys, issuer: string, subject: string): Buffer[] {
+  return keys.live.map((key) => accountMac(key, issuer, subject));
 }

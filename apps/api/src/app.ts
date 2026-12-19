@@ -1,9 +1,9 @@
 // Builds the whole HTTP app: the platform's routes, then each module's routes, through their index.ts. Modules
 // register their outbox sources, subscriptions and job handlers here, in dependency order.
-import { createIdentity, type IdentityModule } from './modules/identity/index.ts';
+import { createIdentity, type IdentityModule, type OidcProvider } from './modules/identity/index.ts';
 import { createSaves, type SavesModule, savesBodyLimits } from './modules/saves/index.ts';
 import { type Clock, systemClock } from './platform/clock.ts';
-import type { KnownGame } from './platform/config.ts';
+import type { KnownGame, OidcSettings } from './platform/config.ts';
 import type { Database } from './platform/db.ts';
 import { healthRoutes } from './platform/health.ts';
 import { createHttpApp, type HttpApp } from './platform/http.ts';
@@ -14,8 +14,10 @@ import { OUTBOX_CLEANUP_QUEUE, Outbox } from './platform/outbox.ts';
 export interface AppSettings {
   // TOHE_PLAYERS_ORIGIN: the exact Origin of the players' host (identity §5.3).
   readonly playersOrigin: string;
-  // TOHE_IDENTITY_CODE_KEY, decoded: the key of the invite and link codes' MACs (identity §3). Never logged.
+  // TOHE_IDENTITY_CODE_KEY, decoded: the key of the invite codes' and accounts' MACs (identity §3). Never logged.
   readonly identityCodeKey: Buffer;
+  // TOHE_OIDC_*: the sign-in provider (identity §4.1).
+  readonly oidc: OidcSettings;
   // TOHE_KNOWN_GAMES: the games the saves module accepts pushes for (packet K11, V4).
   readonly knownGames: readonly KnownGame[];
 }
@@ -29,6 +31,8 @@ export interface AppDependencies {
   readonly outbox?: Outbox;
   // Where modules register their job handlers; main.ts passes the pg-boss Jobs. Ignored by default.
   readonly jobs?: JobRegistry;
+  // Tests may stand in for the sign-in provider; by default the real one, from settings.oidc.
+  readonly oidcProvider?: OidcProvider;
 }
 
 export interface App {
@@ -40,7 +44,15 @@ export interface App {
 
 const noJobs: JobRegistry = { register: () => undefined };
 
-export function buildApp({ db, logger, settings, clock = systemClock, outbox, jobs = noJobs }: AppDependencies): App {
+export function buildApp({
+  db,
+  logger,
+  settings,
+  clock = systemClock,
+  outbox,
+  jobs = noJobs,
+  oidcProvider,
+}: AppDependencies): App {
   const events = outbox ?? new Outbox(db, logger, clock);
   jobs.register(OUTBOX_CLEANUP_QUEUE, async () => {
     const deleted = await events.cleanup();
@@ -60,6 +72,9 @@ export function buildApp({ db, logger, settings, clock = systemClock, outbox, jo
     outbox: events,
     jobs,
     codeKey: settings.identityCodeKey,
+    playersOrigin: settings.playersOrigin,
+    oidc: settings.oidc,
+    ...(oidcProvider === undefined ? {} : { provider: oidcProvider }),
   });
   http.route('/', identity.routes);
 

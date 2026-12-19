@@ -10,9 +10,10 @@ import {
   devicesOf,
   getMe,
   type Harness,
-  LINK_CODES_PATH,
   newPlayer,
-  redeem,
+  newSubject,
+  SIGN_OUT_PATH,
+  signIn,
   startHarness,
 } from './support/identity-harness.ts';
 
@@ -45,17 +46,22 @@ describe('cookies.int', () => {
       `${DEVICE_COOKIE_NAME}=${forged}; tohe_dev=${player.cookie}`,
     ]) {
       expect(await getMe(h.app, undefined, { cookieHeader }), cookieHeader).toMatchObject(none);
-      expect(await call(h.app, 'POST', LINK_CODES_PATH, {}, { cookieHeader }), cookieHeader).toMatchObject(none);
+      // A sign-out with it signs nothing out.
+      expect((await call(h.app, 'POST', SIGN_OUT_PATH, {}, { cookieHeader })).status, cookieHeader).toBe(204);
+      expect(await getMe(h.app, player.cookie), cookieHeader).toMatchObject(me);
     }
     expect(
       await getMe(h.app, undefined, { cookieHeader: `tohe_dev=${forged}; ${DEVICE_COOKIE_NAME}=${player.cookie}` }),
     ).toMatchObject(me);
 
-    // A redemption with only a plain cookie does not switch that device: it makes a new one.
+    // A sign-in with an invite and only a plain cookie does not switch that device: it makes a new one.
     const [deviceId] = await devicesOf(h.db, player.profileId);
     const devices = await count(h.db, 'devices');
     const invite = await h.owner.createInvite();
-    const redeemed = await redeem(h.app, { code: invite.code }, { cookieHeader: `tohe_dev=${player.cookie}` });
+    const redeemed = await signIn(h.app, newSubject(), {
+      invite: { code: invite.code },
+      cookieHeader: `tohe_dev=${player.cookie}`,
+    });
     expect(redeemed.status).toBe(201);
     expect(await count(h.db, 'devices')).toBe(devices + 1);
     expect(await devicesOf(h.db, player.profileId)).toEqual([deviceId]);

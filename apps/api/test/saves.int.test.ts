@@ -16,11 +16,11 @@ import {
   DEVICE_COOKIE_NAME,
   deleteMe,
   devicesOf,
+  FINISH_PATH,
   type Harness,
   newPlayer,
   type Player,
   profileExists,
-  REDEEM_PATH,
   startHarness,
 } from './support/identity-harness.ts';
 import { BIG_GAME_SAVE_BYTES, PLAYERS_ORIGIN, testSettings } from './support/settings.ts';
@@ -412,7 +412,7 @@ describe('the order of the push checks (save sync §3.1)', () => {
     const { cookie } = await player();
     const overDefault = DEFAULT_BODY_LIMIT_BYTES + 1;
     // An identity route, and a path that only starts like the save routes.
-    for (const path of [REDEEM_PATH, '/api/saves', '/api/savesx/a/b']) {
+    for (const path of [FINISH_PATH, '/api/saves', '/api/savesx/a/b']) {
       const announced = trackedBody(overDefault);
       expect(await rawPost(path, announced.stream, { cookie, contentLength: overDefault }), path).toEqual({
         status: 413,
@@ -421,7 +421,7 @@ describe('the order of the push checks (save sync §3.1)', () => {
       expect(announced.read()).toBe(0);
     }
     const streamed = trackedBody(overDefault);
-    expect(await rawPost(REDEEM_PATH, streamed.stream, { cookie })).toEqual({
+    expect(await rawPost(FINISH_PATH, streamed.stream, { cookie })).toEqual({
       status: 413,
       body: { error: 'too_large' },
     });
