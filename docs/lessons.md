@@ -32,3 +32,10 @@ area; they are not copied here.
   SERVFAIL after 2 s. Long-lived database connections had hidden it until the API opened new ones per request. When
   a cluster test times out on the network, time a lookup from inside the pod before suspecting the code; `run.sh`
   now drops the host's search domains. Evidence: [P3 log](plans/p3-mvp/log.md), 2026-12-19 (identity-oidc).
+- **2026-12-27. A busy machine fails browser tests that are fine.** Three false failures in one evening, on the commit CI
+  had passed. Two E2E suites started together in one checkout: the second stopped on Vite's build lock. A suite whose
+  containers start or stop while Chromium loads a page anywhere on the machine gives it `ERR_NETWORK_CHANGED`: Docker
+  changes the host's network. And with another repository's CI runner on the same machine (load above 100 on 24 cores),
+  Playwright's default of 12 workers made nearly every WebKit test time out; 4 workers passed them all. Before believing
+  a local browser failure, look at the load, run one suite at a time, and lower `--workers`. Evidence:
+  [P3 log](plans/p3-mvp/log.md), 2026-12-27.

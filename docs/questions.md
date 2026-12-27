@@ -131,6 +131,8 @@ Q-001 to Q-008 come from v1 PRD §22 ([archive](../archive/v1/tohe-PRD.md)), rai
   forward. Not verified: the cost of porting each v1 game to the new contract, since no v1 game code was read.
 - **Resolution:** the owner accepted the proposal (option 2), 2026-12-07: "ok hết, merge và làm đi". See
   [the P1 log](plans/p1-product-reframe/log.md).
+- **Changed (2026-12-27):** only Chạm Ghép is ported now. The owner, in chat: "ta chi port game chạm ghép thôi nhé".
+  Ghép Khối and Lấp Ô are set aside ([P3 log](plans/p3-mvp/log.md)).
 
 ### Q-008: Where things stood in v1
 
@@ -452,6 +454,8 @@ lists those still open.
      that code becomes public.
   3. **Delete it as planned**, and port from the master's memory of the research only.
 - **Proposal:** option 1: nothing becomes public, and the runbook changes in one row.
+- **Changed (2026-12-27):** M6 is set aside, so the repository stays archived until the owner says no other v1 game will
+  be ported `[A]`.
 
 ### Q-030: Show the "open in a browser" card on the entry screen too?
 

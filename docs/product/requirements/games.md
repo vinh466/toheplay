@@ -18,15 +18,15 @@ the game that needs it. `[A]`: the master's call, 2026-12-14.
 
 ### REQ-GAMES-001: Ghép Khối (`merge-block`) plays on the Game Contract
 
-MVP, first invite · game spec written with its port · v1 PRD §18; Q-007; owner, 2026-12-14
+LATER `[A]` · game spec written with its port · v1 PRD §18; Q-007, changed by the owner, 2026-12-27
 
 ### REQ-GAMES-002: Chạm Ghép (`tap-merge`) plays on the Game Contract
 
-MVP, first invite · game spec written with its port · v1 PRD §18; Q-007; owner, 2026-12-14
+MVP · game spec written with its port · v1 PRD §18; Q-007; owner, 2026-12-14 and 2026-12-27
 
 ### REQ-GAMES-003: Lấp Ô (`fill-blocks`) plays on the Game Contract
 
-MVP, not needed for the first invite · game spec written with its port · v1 PRD §18; Q-007
+LATER `[A]` · game spec written with its port · v1 PRD §18; Q-007, changed by the owner, 2026-12-27
 
 ### REQ-GAMES-004: `hello` stays the technical reference
 
