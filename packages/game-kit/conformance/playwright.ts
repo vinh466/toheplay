@@ -1,5 +1,6 @@
 // What the browser suites share on a developer's machine (packet local-loop, L4 and L5): how many workers they use, and
-// a reporter that says when a failure may be the machine's. Both Playwright configurations read this file.
+// a reporter that says when a failure may be the machine's. Both Playwright configurations read this file. It is here and
+// not in src/, because the games image takes the package's dist/ and nothing of Playwright may reach it.
 //
 // L5: Chromium drops every open connection with `net::ERR_NETWORK_CHANGED` when an IPv4 address appears on or leaves
 // the machine. Starting a container does not do that; making or removing a Docker network does: any project's

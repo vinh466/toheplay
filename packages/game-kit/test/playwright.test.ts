@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { networkNotes, resultsFolder, testWorkers } from '../src/playwright.ts';
+import { networkNotes, resultsFolder, testWorkers } from '../conformance/playwright.ts';
 
 describe('testWorkers', () => {
   it("is 4 on a developer's machine and Playwright's own choice in CI", () => {

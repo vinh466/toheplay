@@ -14,8 +14,8 @@
       "default": "./dist/headers.js"
     },
     "./playwright": {
-      "types": "./dist/playwright.d.ts",
-      "default": "./dist/playwright.js"
+      "types": "./conformance/playwright.ts",
+      "default": "./conformance/playwright.ts"
     }
   },
   "files": [

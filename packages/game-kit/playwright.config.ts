@@ -1,7 +1,7 @@
 // The conformance suite (packet K10): Chromium and WebKit (decision C1). Run it through `src/cli.ts`, which hands
 // the games over; `pnpm conformance` at the root runs it for every game.
 import { defineConfig, devices } from '@playwright/test';
-import { networkReporter, resultsFolder, testWorkers } from './src/playwright.ts';
+import { networkReporter, resultsFolder, testWorkers } from './conformance/playwright.ts';
 
 export default defineConfig({
   testDir: './conformance',

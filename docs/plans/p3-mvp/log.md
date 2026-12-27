@@ -175,4 +175,7 @@ Append-only. Newest last.
   - **The `reviewer`** (Claude, effort high) found no blocking bug; all ten findings are fixed. The two that mattered: a
     game whose build is missing now stops conformance and E2E instead of being skipped in silence, and the entry screen's
     picture now fails when the page does not open.
+  - **CI's `images` job caught what no local check does:** the module both Playwright configurations share was in the
+    package's `src/`, so the games image took it. It is beside the browser suite now. After a change to a package an
+    image takes, build that image: `docker build -f deploy/docker/games.Dockerfile .`
   - **What an agent still cannot do here:** play on a real phone, sign in with the real Google, or hear a game's sound.
