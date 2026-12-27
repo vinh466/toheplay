@@ -2,7 +2,7 @@
 # `toheplay.localhost` as the players' host, TLS at k3s's own Traefik from a throwaway CA, and NetworkPolicy on, which
 # k3s enforces. The images are the chart's defaults: the packaged chart names the release's version.
 playersHost: toheplay.localhost
-knownGames: hello
+knownGames: hello,tap-merge
 database:
   passwordSecret:
     name: tohe-secrets
@@ -24,7 +24,7 @@ ingress:
         secretName: toheplay-tls
   games:
     tls:
-      - hosts: [game-hello.toheplay.localhost]
+      - hosts: [game-hello.toheplay.localhost, game-tap-merge.toheplay.localhost]
         secretName: toheplay-tls
 networkPolicy:
   enabled: true

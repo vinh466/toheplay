@@ -1,7 +1,7 @@
 # The values CI lints and templates the chart with (.github/workflows/delivery.yml): prod's shape, with example
 # hosts and Secret names, and every optional part turned on.
 playersHost: toheplay.example.com
-knownGames: hello
+knownGames: hello,tap-merge
 imagePullSecrets:
   - ghcr-secret
 image:

@@ -31,6 +31,8 @@ export interface TextureOptions {
 }
 
 export const DEFAULT_TEXTURE_LIMIT = 256;
+/** How far a scale may be from the device's and still count as the same. */
+const EXACT = 1e-6;
 
 /** Gives a dropped canvas's memory back at once: iOS Safari caps the memory of all canvases together. */
 function release(canvas: HTMLCanvasElement | undefined): void {
@@ -69,7 +71,19 @@ export function createTextureCache(options: TextureOptions): TextureCache {
       return canvas;
     },
     draw(ctx, key, x, y, width, height, paint) {
-      ctx.drawImage(cache.get(key, width, height, paint), x, y, width, height);
+      const picture = cache.get(key, width, height, paint);
+      const dpr = options.dpr();
+      const { a, b, c, d, e, f } = ctx.getTransform();
+      if (b !== 0 || c !== 0 || Math.abs(a - dpr) > EXACT || Math.abs(d - dpr) > EXACT) {
+        ctx.drawImage(picture, x, y, width, height);
+        return;
+      }
+      // Only moved, not scaled or turned: its pixels go onto the canvas's pixels, one to one. Else the browser mixes
+      // each from its neighbours: at a pixel ratio of 2.625, without a GPU, tap-merge's frames then took 18 ms, not 13.
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(picture, Math.round(e + x * dpr), Math.round(f + y * dpr));
+      ctx.restore();
     },
     clear() {
       for (const picture of pictures.values()) release(picture);

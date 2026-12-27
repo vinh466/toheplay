@@ -69,6 +69,7 @@ export const PAIRS: readonly Pair[] = [
   { fg: 'ink', bg: 'surface', target: TEXT, use: 'text on a card, an input or a sheet' },
   { fg: 'ink-soft', bg: 'page', target: TEXT, use: 'secondary text on the page' },
   { fg: 'ink-soft', bg: 'surface', target: TEXT, use: 'secondary text on a card or a sheet' },
+  { fg: 'ink-soft', bg: 'soft', target: TEXT, use: 'secondary text on a quiet button or box' },
   { fg: 'accent', bg: 'soft', target: TEXT, use: 'a quiet button' },
   { fg: 'accent', bg: 'page', target: TEXT, use: 'a link on the page' },
   { fg: 'accent', bg: 'surface', target: TEXT, use: 'a link on a card' },

@@ -1,0 +1,24 @@
+{
+  "name": "@toheplay/game-tap-merge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && tohe-game-sw dist",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toheplay/game-sdk": "workspace:*",
+    "@toheplay/game-ui": "workspace:*",
+    "@toheplay/rules": "workspace:*",
+    "@toheplay/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@toheplay/contract": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

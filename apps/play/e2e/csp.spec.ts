@@ -30,7 +30,7 @@ test.skip(!againstDeployedStack(), "the policy is the web image's: only a deploy
 
 test("the entry page and the hub load under the players' host's policy with no violation", async ({ page }) => {
   const { play: origin, games } = e2eOrigins();
-  // The deployed stack's known games are the suite's: hello, on game-hello.<players' host>.
+  // The deployed stack's known games are the suite's, each on game-<id>.<players' host>.
   const policy = playersPolicy(Object.values(games));
 
   const entry = await page.goto(`${origin}/`);

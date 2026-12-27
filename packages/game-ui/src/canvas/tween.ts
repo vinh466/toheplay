@@ -7,6 +7,7 @@ export type Easing = (t: number) => number;
 
 export const ease = {
   linear: (t) => t,
+  quadIn: (t) => t * t,
   quadOut: (t) => 1 - (1 - t) * (1 - t),
   cubicOut: (t) => 1 - (1 - t) ** 3,
   sineInOut: (t) => -(Math.cos(Math.PI * t) - 1) / 2,
@@ -15,6 +16,19 @@ export const ease = {
     const c1 = 1.70158;
     const c3 = c1 + 1;
     return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2;
+  },
+  /** A little back first, then in: things pulled away. */
+  backIn: (t) => {
+    const c1 = 1.70158;
+    return (c1 + 1) * t ** 3 - c1 * t ** 2;
+  },
+  /** Lands and bounces, less each time: things that fall. */
+  bounceOut: (t) => {
+    const n = 7.5625;
+    if (t < 1 / 2.75) return n * t * t;
+    if (t < 2 / 2.75) return n * (t - 1.5 / 2.75) ** 2 + 0.75;
+    if (t < 2.5 / 2.75) return n * (t - 2.25 / 2.75) ** 2 + 0.9375;
+    return n * (t - 2.625 / 2.75) ** 2 + 0.984375;
   },
 } satisfies Record<string, Easing>;
 

@@ -1,0 +1,11 @@
+{
+  "id": "tap-merge",
+  "version": "0.10.0",
+  "protocol": 1,
+  "entry": "index.html",
+  "title": { "vi": "Chạm Ghép", "en": "Tap Merge" },
+  "hook": { "vi": "Gom khối giống nhau, ghép tới 4K.", "en": "Gather equal blocks, merge up to 4K." },
+  "cover": "cover.svg",
+  "orientation": "portrait",
+  "capabilities": ["save"]
+}

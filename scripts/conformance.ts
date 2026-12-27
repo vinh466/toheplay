@@ -19,6 +19,7 @@ const kit = join(root, 'packages/game-kit');
 /** The element the kit taps to make each game save. A game that declares `save` needs one. */
 const TAPS: Readonly<Record<string, string>> = {
   hello: '#tap',
+  'tap-merge': '#board',
 };
 
 function fail(message: string): never {

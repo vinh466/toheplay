@@ -472,6 +472,37 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
 
+  games/tap-merge:
+    dependencies:
+      '@toheplay/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@toheplay/game-ui':
+        specifier: workspace:*
+        version: link:../../packages/game-ui
+      '@toheplay/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
+      '@toheplay/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+    devDependencies:
+      '@toheplay/contract':
+        specifier: workspace:*
+        version: link:../../packages/contract
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.1(@types/node@26.6.11)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(yaml@2.9.1))
+
   packages/api-client:
     devDependencies:
       '@types/node':

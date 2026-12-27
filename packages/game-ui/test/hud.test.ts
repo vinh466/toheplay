@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNT_MS, countUp, createHud, formatScore } from '../src/hud.ts';
+import { COUNT_MS, countUp, createHud, formatCompact, formatScore } from '../src/hud.ts';
 import { FakeDocument, type FakeElement, manualFrames } from './support.ts';
 
 function hud(reducedMotion = false) {
@@ -22,6 +22,22 @@ describe('formatScore', () => {
     [12.9, '12'],
   ])('writes %d as %s, grouped by a no-break space (look §1)', (n, text) => {
     expect(formatScore(n)).toBe(text);
+  });
+});
+
+describe('formatCompact', () => {
+  it.each([
+    [9_999_999, 9, 'vi', '9\u00a0999\u00a0999'],
+    [12_345_678, 9, 'vi', '12,34M'],
+    [12_345_678, 9, 'en', '12.34M'],
+    [56_000_000, 9, 'vi', '56M'],
+    [0, 9, 'vi', '0'],
+    [12_288, 6, 'vi', '12\u00a0288'],
+    [812_999, 6, 'vi', '812,9K'],
+  ] as const)('writes %d in at most %d characters (%s) as %s', (value, chars, locale, text) => {
+    const written = formatCompact(value, chars, locale);
+    expect(written.replaceAll('\u00a0', ' ')).toBe(text.replaceAll('\u00a0', ' '));
+    expect(written.length).toBeLessThanOrEqual(chars);
   });
 });
 
