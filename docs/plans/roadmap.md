@@ -11,7 +11,7 @@ The only source of status (ADR-0001). Updated in the same change that moves a ph
 | P2 | Architecture and stack: Node/TS stack ADRs, architecture overview | done (2026-12-07; started before P1 at the owner's request) | [p2-architecture](p2-architecture/plan.md) |
 | M0 | Walking skeleton: the thinnest slice through every boundary (ADR-0002 growth path) | done (2026-12-14) | [m0-walking-skeleton](m0-walking-skeleton/plan.md) |
 | P3 | MVP plan: milestones with requirement IDs and packets, after P1 | done (2026-12-19; the two P3 specs are written in M3 and M7) | [p3-mvp](p3-mvp/plan.md) |
-| Build | Milestones from P3 | active (M1) | [p3-mvp](p3-mvp/plan.md#milestones-and-packets) |
+| Build | Milestones from P3 | active (M5) | [p3-mvp](p3-mvp/plan.md#milestones-and-packets) |
 
 States: `not started`, `next`, `active`, `blocked (reason)`, `done (date)`.
 
@@ -21,10 +21,12 @@ From the [P3 plan](p3-mvp/plan.md); each milestone carries its requirement IDs a
 
 | Milestone | Goal | Requirements | Packets | State |
 | --- | --- | --- | --- | --- |
-| M1 | Sign-in with Google (ADR-0012) | REQ-IDENTITY-001, REQ-IDENTITY-009, REQ-IDENTITY-011, REQ-IDENTITY-012 | `identity-oidc` | active |
-| M2 | Clean prod: v1 removed, the rebuild installed fresh | REQ-OPS-001 to REQ-OPS-005 in prod | `prod-cutover` | not started |
-| M3 | Contract additions, Play look and the kit | REQ-GAMES-007, REQ-GAMES-008, REQ-GAMES-009, REQ-PLAY-002, REQ-PLAY-003, REQ-PLAY-007, REQ-PLAY-009, REQ-PLAY-010 | `research-port`, `contract-theme-settings`, `play-look`, `game-ui` | not started |
-| M4 | Ghép Khối (`merge-block`) | REQ-GAMES-001, REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012 | `merge-block` | not started |
-| M5 | Chạm Ghép and the first invite | REQ-GAMES-002, REQ-OPS-006 | `tap-merge`, `privacy-notice` | not started |
-| M6 | Lấp Ô (`fill-blocks`) | REQ-GAMES-003, REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012 | `fill-blocks` | not started |
+| M1 | Sign-in with Google (ADR-0012) | REQ-IDENTITY-001, REQ-IDENTITY-009, REQ-IDENTITY-011, REQ-IDENTITY-012 | `identity-oidc` | done (2026-12-19) |
+| M3 | Contract additions, Play look and the kit | REQ-GAMES-007, REQ-GAMES-008, REQ-GAMES-009, REQ-PLAY-002, REQ-PLAY-003, REQ-PLAY-007, REQ-PLAY-009, REQ-PLAY-010 | `research-port`, `contract-theme-settings`, `play-look`, `game-ui` | done (2026-12-19) |
+| M5 | The local loop and Chạm Ghép (`tap-merge`) | REQ-GAMES-002, REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012 | `local-loop`, `tap-merge`, `tap-merge-modes` | next |
+| M8 | Platform review: UI/UX for 20 and more games, client stacks, architecture, refactoring | set by its decisions | `research-ux-20-games`, `research-client-stacks`, `review-architecture`, `platform-decisions`, then build packets | not started |
 | M7 | Error and frame-time telemetry | REQ-PLAY-011, REQ-GAMES-013 | `telemetry` | not started |
+| M2 | Go-live: clean prod, v1 removed, the privacy notice, the first invite | REQ-OPS-001 to REQ-OPS-005 in prod, REQ-OPS-006 | `prod-cutover`, `privacy-notice` | blocked (the owner decides when; no date, 2026-12-27) |
+
+In the order of work; M2 waits for the owner, not for a milestone. Set aside on 2026-12-27, with their requirements moved
+to LATER: M4, Ghép Khối (REQ-GAMES-001), and M6, Lấp Ô (REQ-GAMES-003).

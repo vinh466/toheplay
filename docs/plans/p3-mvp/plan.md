@@ -2,14 +2,16 @@
 
 ## Goal
 
-Turn the walking skeleton ([M0](../m0-walking-skeleton/plan.md), done 2026-12-14) and the P1 requirements into ordered
-milestones and packets that deliver the MVP. Before the games, two owner decisions of 2026-12-19 come first
-([log](log.md)): sign-in through Google ([ADR-0012](../../decisions/0012-sign-in-with-google.md)), and prod rebuilt
-from nothing, with v1 removed entirely. There are three gates:
+Turn the walking skeleton ([M0](../m0-walking-skeleton/plan.md), done 2026-12-14) and the P1 requirements into a
+platform that is whole and stable **on the local stack**, with one real game, before anything goes live. The owner
+changed the order on 2026-12-27 ([log](log.md)): prod waits without a date, only Chạm Ghép is ported, and a review of
+the whole platform follows the port. There are three gates:
 
-1. **Clean prod** — the rebuild, with sign-in, runs in prod; v1 and its data are gone. No invite is sent yet.
-2. **First invite** — Ghép Khối, Chạm Ghép, the Play polish and the privacy notice are ready, in prod.
-3. **MVP complete** — adds Lấp Ô and error telemetry.
+1. **Local platform, one game** (M5): Chạm Ghép plays whole on the local stack, and an agent can build, run, look at
+   and test everything there by itself.
+2. **Platform review** (M8): the UI/UX for 20 and more games, room for many client stacks, the architecture, and the
+   refactoring they ask for.
+3. **Go-live** (M2): clean prod, the privacy notice and the first invite, when the owner says so. Nothing waits for it.
 
 P3 also settles the two specs P1 left to it ([theme and copy](../../product/requirements/play.md) and
 [telemetry](../../product/requirements/play.md)) before the work that depends on them. The shared game kit pieces live
@@ -33,7 +35,7 @@ in a new framework-free package, `packages/game-ui`; shared design tokens and th
   - the P3 specs (`spec-play-look`, `spec-telemetry`);
   - milestones and packets for every MVP requirement, their tiers and dependencies;
   - the T3 decision gates that must be answered before their packets are written;
-  - the first-invite gate and the path past it to MVP completion.
+  - the three gates above, and what each one needs.
 - **Out:**
   - implementation (Build follows each packet);
   - NEXT and LATER work beyond the short section at the end;
@@ -41,10 +43,12 @@ in a new framework-free package, `packages/game-ui`; shared design tokens and th
 
 ## Calls made here `[A]`
 
-- **Order.** Sign-in (M1) → clean prod (M2) → foundation (M3) → Ghép Khối → Chạm Ghép and first-invite readiness →
-  first-invite gate → Lấp Ô → telemetry. Prod comes before the games so the delivery risk is retired early; it is
-  closed and no invite goes out until the first-invite gate. The first invite blocks on first-invite items only; Lấp Ô and telemetry follow without delaying it. The owner's
-  standing rule (make effective, lean assumptions and work end to end) and the tiers in the P1 plan stand.
+- **Order** (owner, 2026-12-27). Sign-in (M1, done) → foundation (M3, done) → the local loop and Chạm Ghép (M5) → the
+  platform review (M8) → telemetry (M7) `[A]`. Go-live (M2) stands outside the order: the owner starts it. Ghép Khối
+  (M4) and Lấp Ô (M6) are set aside. Milestones keep their numbers, since packets and logs cite them.
+- **What waiting on prod costs.** Google's real sign-in, DNS, Cloudflare, Infisical and a real iPhone (K5c O10) stay
+  unproven until go-live. CI's `delivery` run keeps the rest honest: every pull request installs the chart on a k3d
+  cluster and runs the E2E suite there.
 - **Kit location.** `packages/game-ui` (`@toheplay/game-ui`): HUD, synthesized sound and haptics, framework- and
   engine-free TypeScript/DOM. `@toheplay/game-sdk` stays the small protocol client (`zod/mini` only). Shared tokens
   and light/dark values live in `packages/ui`, created by the Play look work; the game kit uses the same values.
@@ -53,8 +57,9 @@ in a new framework-free package, `packages/game-ui`; shared design tokens and th
   after that, with an ADR if needed. P1 records that the port cost and weight are not measured yet.
 - **Contract additions.** Theme and setting-change messages are one T3 contract packet, together with the orientation
   declaration P1 §5.4 names (protocol 1 cut orientation and no REQ names it). Telemetry messages belong to the
-  telemetry spec and its own T3 packet, after the first invite.
-- **Privacy notice.** The notice ships before the first invite. The telemetry packet updates it before telemetry ships.
+  telemetry spec and its own T3 packet (M7).
+- **Privacy notice.** It ships before the first invite, so it is part of go-live (M2) `[A]`: the review may change
+  what is stored. If telemetry ships first, the notice covers it.
 - **Games' shared requirements.** REQ-GAMES-010 (a daily counts days), REQ-GAMES-011 (personal bests on the device) and
   REQ-GAMES-012 (asset licences) are checked in each game's packet; the conformance gate REQ-GAMES-005 applies to every
   game.
@@ -99,17 +104,21 @@ REQ-IDENTITY-010 ([ADR-0012](../../decisions/0012-sign-in-with-google.md)).
 **Done when:** `pnpm verify`, `pnpm e2e` and `pnpm cluster` pass with the mock provider; the owner has signed in
 locally through `pnpm dev` with the mock; a `reviewer` at effort high has read the change (ADR-0004 guardrail 3).
 
-### M2 — Clean prod
+### M2 — Go-live: clean prod (on hold)
+
+**On hold until the owner decides** (2026-12-27). No packet waits for it. Before it starts, the runbook is read again
+against `main`: the chart version, `knownGames`, and the two draft infra pull requests, written on 2026-12-19.
 
 Requirements: REQ-OPS-001 to REQ-OPS-005 in prod. The owner's words of 2026-12-19 are in the [log](log.md).
 
 | Packet | Tier | Depends on | Goal | Main paths |
 | --- | --- | --- | --- | --- |
 | [`prod-cutover`](packets/prod-cutover.md) | T3 (decided by the owner, 2026-12-19) | M1 | A runbook the owner follows: remove v1 entirely (Argo CD application, namespace, database and role, secrets, DNS, images); register the Google OAuth client; install the rebuild fresh from a release; smoke test; the K5c O10 measurement on a real iPhone. The master opens the infra repository's pull request; the owner merges it. | `docs/ops/`, `deploy/helm/toheplay/README.md`, `vinetic-spaces/infra` (a pull request) |
+| `privacy-notice` | T2 | — | Short notice listing what is stored and claiming only what code and delivery prove; live on the players' host before the first invite (REQ-OPS-006). | `apps/site`, `apps/play`, docs |
 
 **Done when:** the smoke test passes against prod; the owner signed in with Google in prod with an invite made by
 `kubectl exec -it`; nothing of v1 is left in the cluster, the database, Infisical or DNS; the iPhone measurement is
-recorded in the [log](log.md).
+recorded in the [log](log.md); the privacy notice is live; the owner sends the first invite, and its date is in the log.
 
 ### M3 — Contract additions, Play look and the kit
 
@@ -126,45 +135,49 @@ REQ-PLAY-010; P1 §5.4 orientation.
 **Done when:** `pnpm verify` passes; the contract docs, schemas, SDK and fake hub agree; a contrast check covers the
 theme tokens; the Play look matches the spec; the research report and the owner's Phaser 4 decision are recorded.
 
-### M4 — Ghép Khối (`merge-block`)
+### M4 — Ghép Khối (`merge-block`), set aside
 
-Requirements: REQ-GAMES-001; REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012; REQ-GAMES-005 (gate); uses REQ-GAMES-007,
+Not ported now (owner, 2026-12-27: "ta chi port game chạm ghép thôi nhé"). REQ-GAMES-001 moves to LATER `[A]`. Its rules
+are read and measured in [the port research](../../research/2026-12-19-v1-port.md), so it can come back after M8.
+
+### M5 — The local loop and Chạm Ghép
+
+Requirements: REQ-GAMES-002; REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012; REQ-GAMES-005 (gate); uses REQ-GAMES-007,
 REQ-GAMES-008, REQ-GAMES-009.
 
 | Packet | Tier | Depends on | Goal | Main paths |
 | --- | --- | --- | --- | --- |
-| `merge-block` | T2 | M3 (`game-ui`'s canvas kit) | Write `docs/product/games/merge-block.md` with the port; implement pure rules, the client, manifest, assets and their licences; apply theme, settings and the kit; daily counts days, personal bests stay in the save; passes conformance. MVP scope per P1; ranked play and the challenge link stay NEXT. | `docs/product/games/`, `games/merge-block/`, root `conformance` script, docs |
+| [`local-loop`](packets/local-loop.md) | T2 | — | One command gives an agent a throwaway stack with a signed-in player, pictures of every screen, and tests that do not fail because the machine is busy. | `apps/play/e2e`, `scripts/`, `packages/game-kit`, `docs/guides/development.md` |
+| [`tap-merge`](packets/tap-merge.md) | T2 | `local-loop` | The rules and Vô Tận, on the canvas kit: the first real game on the shelf. | `games/tap-merge/`, `docs/product/games/`, docs |
+| [`tap-merge-modes`](packets/tap-merge-modes.md) | T2 | `tap-merge` | Hành Trình, Mỗi Ngày and Sổ Tay Khối, so the port is whole. | `games/tap-merge/`, `docs/product/games/` |
 
-**Done when:** the game spec is written; `pnpm conformance` passes the game in Chromium and WebKit; `pnpm verify` and
-`pnpm e2e` pass; the game plays from `/play` with offline saves and sync; its JS budget is measured and logged.
+**Done when:**
 
-### M5 — Chạm Ghép and the first invite
+- `docs/product/games/tap-merge.md` is written, and the game does what it says in its three modes.
+- `pnpm conformance` passes the game in Chromium and WebKit; `pnpm verify` and `pnpm e2e` pass; CI is green.
+- It plays from `/play` with offline saves and sync; its JavaScript and its save are measured and logged.
+- An agent has run the whole loop of [local-loop](packets/local-loop.md) on it, and the owner has played it locally.
 
-Requirements: REQ-GAMES-002; REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012; REQ-GAMES-005 (gate); REQ-OPS-006.
+### M6 — Lấp Ô (`fill-blocks`), set aside
 
-| Packet | Tier | Depends on | Goal | Main paths |
-| --- | --- | --- | --- | --- |
-| `tap-merge` | T2 | M3 (`game-ui`'s canvas kit) | Write `docs/product/games/tap-merge.md` with the port; same quality bar as M4 for rules, client, manifest, licences, daily count, personal bests, theme, settings, kit and conformance. | `docs/product/games/`, `games/tap-merge/`, root `conformance` script, docs |
-| `privacy-notice` | T2 | — | Short notice listing what is stored and claiming only what code and delivery prove; live on the players' host before the first invite. | `apps/site`, `apps/play`, docs |
+As M4: REQ-GAMES-003 moves to LATER `[A]` (owner, 2026-12-27).
 
-**Done when (first-invite gate):**
+### M8 — Platform review
 
-- Ghép Khối and Chạm Ghép pass conformance and the entry → play → offline save → sync end-to-end proof.
-- The privacy notice is live; `pnpm verify` and CI are green.
-- A release tag publishes the images and chart ([ADR-0005](../../decisions/0005-environments-and-delivery.md)), and
-  prod is upgraded to it through the infra repository (prod itself exists since M2).
-- The owner sends the first invite; the date is written in this log.
+After the port (owner, 2026-12-27). It reads the platform as a whole, with 20 and more games in mind, and changes what
+does not hold. Everything runs on the local stack. Research first, then the owner decides, then building.
 
-### M6 — Lấp Ô (`fill-blocks`)
+| Packet | Tier | Depends on | Goal |
+| --- | --- | --- | --- |
+| `research-ux-20-games` | T2 (R2) | M5 | How today's game portals, launchers and app shelves let people find, start, resume and come back to one game among many, on a phone. How our entry, shelf, game bar, in-game menu and profile hold at 1, 5, 20 and 50 games, with stand-in games on the local stack. Two or three flows, drawn as screens; the owner picks one. |
+| `research-client-stacks` | T3 (R3) | M5 | What the platform needs to host games on different client stacks (DOM, canvas, a JavaScript engine, WebGL, WebAssembly) behind one contract: the CSP, size and load budgets, saves, offline, the kit, and what conformance costs per game. One throwaway game per kind of stack. |
+| `review-architecture` | T3 | M5 | The whole system against 20 and more games: the contract, the hub, the games host, the API's modules, the data model, build and test time per game, and the agent's loop. Findings ranked, each keep, change or drop, with its cost. |
+| `platform-decisions` | T3 | the three above | The ADRs the owner accepts. One is the target itself: the vision quotes v1's "a handful of small games", and 20 and more is a new aim (a change to the vision needs an ADR, ADR-0001). |
+| build packets | by content | `platform-decisions` | The new flow and the refactoring, one packet each, written once the decisions stand. |
 
-Requirements: REQ-GAMES-003; REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012; REQ-GAMES-005 (gate).
-
-| Packet | Tier | Depends on | Goal | Main paths |
-| --- | --- | --- | --- | --- |
-| `fill-blocks` | T2 | M3 (DOM only, no engine) | Write `docs/product/games/fill-blocks.md` with the port; rules, client, manifest, licences, daily count, personal bests, theme, kit and conformance; no streak board (Q-002). | `docs/product/games/`, `games/fill-blocks/`, root `conformance` script, docs |
-
-**Done when:** the game passes conformance and the same checks as M4; `pnpm verify` and `pnpm e2e` pass; its JS budget
-is measured and logged.
+**Done when:** the owner has accepted one flow and the ADRs; the build packets are merged; the shelf holds 20 stand-in
+games on the local stack; Chạm Ghép runs on the new flow; a game on a second client stack passes conformance;
+`pnpm verify`, `pnpm conformance` and `pnpm e2e` pass.
 
 ### M7 — Error and frame-time telemetry
 
@@ -172,7 +185,7 @@ Requirements: REQ-PLAY-011, REQ-GAMES-013; updates REQ-OPS-006.
 
 | Packet | Tier | Depends on | Goal | Main paths |
 | --- | --- | --- | --- | --- |
-| `telemetry` | T3 | `spec-telemetry`, M5 | Implement the accepted spec: contract messages, game and hub reporting, first-party storage and retention in a `telemetry` API module (`tohe_telemetry`), the player-visible last batch, and the privacy-notice update before it ships. | `docs/architecture/`, `packages/contract`, `packages/game-sdk`, `packages/game-ui`, `apps/api`, `apps/play`, `apps/site` |
+| `telemetry` | T3 | `spec-telemetry`, M8 | Implement the accepted spec: contract messages, game and hub reporting, first-party storage and retention in a `telemetry` API module (`tohe_telemetry`), the player-visible last batch, and the privacy-notice update before it ships. | `docs/architecture/`, `packages/contract`, `packages/game-sdk`, `packages/game-ui`, `apps/api`, `apps/play`, `apps/site` |
 
 **Done when:** the spec's tests pass; no raw telemetry leaves the first-party origin; retention works; the player can
 see the last batch; the privacy notice names what is stored; `pnpm verify`, conformance and e2e pass.
@@ -181,16 +194,17 @@ see the last batch; the privacy notice names what is stored; `pnpm verify`, conf
 
 Not planned here; the tiers stay in the [P1 plan](../p1-product-reframe/plan.md#tiers). NEXT: passkeys
 (REQ-IDENTITY-010), rooms with Tiến Lên, boards and ranked runs (REQ-GAMES-014, REQ-GAMES-015), share links
-(REQ-GAMES-016), English, the new-game guide. LATER: Studio and console (Q-016), Vân Du Ký and Vườn Rau. Q-005, Q-010,
-Q-016 and Q-020 stay open deliberately, each with its reopen trigger in [questions.md](../../questions.md).
+(REQ-GAMES-016), English, the new-game guide. LATER: Ghép Khối and Lấp Ô
+(M4, M6), Studio and console (Q-016), Vân Du Ký and Vườn Rau. Q-005, Q-010, Q-016 and Q-020 stay open deliberately, each with its reopen trigger in [questions.md](../../questions.md).
 
 ## Done when
 
 - **P3:** this plan, the two P3 specs and the roadmap's milestones are accepted (the plan and ADR-0012 by the owner,
   2026-12-19); each T3 gate has the owner's recorded
   decision before its packet is written.
-- **MVP:** the first-invite gate passed once and its log date is recorded; Lấp Ô and telemetry shipped; every MVP
-  requirement in the four requirement files passes its tests; the privacy notice includes telemetry.
+- **MVP:** M5, M8 and M7 are done on the local stack: Chạm Ghép is whole, the review's decisions are built, telemetry
+  works, and every MVP requirement passes its tests except those only prod can prove, which wait for M2.
+- **Live:** M2 is done, and the date of the first invite is in the log.
 
 ## Log
 

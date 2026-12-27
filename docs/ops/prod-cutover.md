@@ -1,5 +1,9 @@
 # Runbook: remove v1, install the rebuild fresh
 
+> **On hold.** The owner decides when this runs (2026-12-27, [log](../plans/p3-mvp/log.md)). It was written on 2026-12-19
+> for chart `0.2.0`: read every step again against `main` first, and give `knownGames` in infra pull request #537 every
+> game the release ships.
+
 Packet [prod-cutover](../plans/p3-mvp/packets/prod-cutover.md) (M2 of the [P3 plan](../plans/p3-mvp/plan.md)). The
 owner runs every step on prod, Google, Cloudflare, Infisical and GitHub; the master only opens the two pull requests
 on `vinetic-spaces/infra` and writes the results into the [log](../plans/p3-mvp/log.md). Nothing of v1 is kept: no
@@ -222,7 +226,7 @@ After the rebuild has run for a day:
 | R2 | v1's dumps of `tohe` (`tohe-<timestamp>.dump` from before step 4) in the logical-backup bucket | the newest `tohe-*.dump` is from after step 6 |
 | Resend | the domain `toheplay.io.vn` and its API key | Resend lists neither |
 | Google | v1's OAuth client (step 2) | the project lists only `toheplay prod` |
-| GitHub | the repository `vinh466/tohe-play`: **archive it now, delete it after M6**, when the ports no longer read it ([Q-029](../questions.md#q-029-keep-v1s-repository-until-the-ports-are-done)) | now: `gh repo view vinh466/tohe-play --json isArchived` says `true`; after M6: it fails |
+| GitHub | the repository `vinh466/tohe-play`: **archived; delete it when the owner says no other v1 game will be ported** ([Q-029](../questions.md#q-029-keep-v1s-repository-until-the-ports-are-done)) | until then: `gh repo view vinh466/tohe-play --json isArchived` says `true`; after: it fails |
 | Cluster | nothing of release `tohe` | `kubectl get all -A -l app.kubernetes.io/instance=tohe` prints nothing |
 | Infisical | nothing of v1 (step 5) | `/` holds the three keys only |
 | Cloudflare | v1's hosts (step 7) | the zone's records are `@`, `www`, `*` and any the owner kept |

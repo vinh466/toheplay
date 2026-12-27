@@ -41,5 +41,5 @@ Vietnamese terms with no source are the master's `[A]`, 2026-12-14, until the co
 | table, room | bàn, phòng | A turn-based online game among players (NEXT) | v1 PRD §8 |
 | board | bảng xếp hạng | Scores of all players by week and all time (NEXT) | v1 PRD §9 |
 | ranked run | lượt xếp hạng `[A]` | A run the server replays to trust its score (NEXT) | v1 PRD §9 |
-| first invite | (not shown) | The first friend the owner invites; waits for Ghép Khối and Chạm Ghép | [P1 plan](../plans/p1-product-reframe/plan.md#tiers) |
+| first invite | (not shown) | The first friend the owner invites; part of go-live, which the owner decides | [P3 plan](../plans/p3-mvp/plan.md#goal) |
 | tier | (not shown) | A priority: MVP, NEXT, LATER, IDEA; never a status | ADR-0001 |

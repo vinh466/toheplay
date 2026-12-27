@@ -129,3 +129,28 @@ Append-only. Newest last.
   memory back (iOS); the stage ignores its own resize; a muted game leaves the audio alone (iOS pauses the player's
   music); a lost pointer capture ends the pointer; effects use the rules' PRNG on a salted seed; the shake follows the
   time; a count-up to a fraction ends; one broken tween callback no longer drops the others. 81 tests.
+- **2026-12-27. The owner puts prod off, keeps one game, and asks for a platform review.** Asked by the master for a
+  local-first strategy's three choices (prod after the local MVP; two games; a way to test on a real phone), the owner,
+  in chat, word for word: "dời prod ra vô hạn , tôi sẽ ra quyết định golive khi cảm thấy toàn bọ sẵn sàng, ko gấp",
+  "ta chi port game chạm ghép thôi nhé", "sau khi port xong game, chúng ta sẽ tổng review UIUX (sẽ reseach và lên flow
+  hiện đại hợp lý hơn với 20+ game cùng độ mở và ổn định các viecj pahts triển nhìu client game stack trên cùng nền
+  tảng), kiến trúc phần mềm, refactor code nếu cần, tất cả sẽ chạy stack local toàn bộ để Agent có thể vòng lặp kiểm
+  tra phát triển test" (prod is put off without a date, the owner decides go-live when everything feels ready, no hurry;
+  port only Chạm Ghép; after the port, a full review of the UI/UX, with research and a more modern flow that fits 20 and
+  more games and stays open and stable for many client game stacks on one platform, of the software architecture, and
+  refactoring where needed; everything runs on the local stack so that an agent can loop through checking, building and
+  testing).
+  - The plan's order changes: M5 is the local loop and Chạm Ghép, then the new M8 (platform review), then M7. M2 is on
+    hold and holds the privacy notice and the first invite. M4 and M6 are set aside; REQ-GAMES-001 and REQ-GAMES-003 go
+    from MVP to LATER `[A]`.
+  - Chạm Ghép keeps the scope P1 gave it: v1's 0.9.1 whole, without ranked play `[A]`.
+  - Not answered: testing on a real phone against the local stack. Not planned; asked again when the game can be played.
+  - Not touched: the infra pull requests. #536 and #537 stay drafts; #514 is still open and should be closed unmerged
+    (runbook, step 0).
+- **2026-12-27. The roadmap was behind.** It still said M1 active and M3 not started. Both are done: the owner checked M1
+  on 2026-12-19, and M3's four packets merged in #34 to #36 with every item of its Done-when met. The owner has not
+  said yet how M3 looks to them.
+- **2026-12-27. `main` at `18ce278` checked on the owner's machine**, uncached: 860 unit and integration tests; E2E 26 in
+  Chromium and 25 in WebKit; the conformance self-test, and `hello` with 38 checks. All green, but only one suite at a
+  time and WebKit with 4 workers: the failures before that were the machine's ([lessons](../../lessons.md)), and are why
+  M5 starts with [local-loop](packets/local-loop.md).
