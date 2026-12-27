@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join as joinPath } from 'node:path';
 import type { Frame, Page } from '@playwright/test';
 import { HANDSHAKE_TIMEOUT_MS } from '@toheplay/contract';
-import { appRoot, e2eOrigins } from './harness.ts';
+import { e2eOrigins } from './harness.ts';
+import { appRoot } from './stack.ts';
 import { expect, join, test } from './support.ts';
 
 const helloVersion = (

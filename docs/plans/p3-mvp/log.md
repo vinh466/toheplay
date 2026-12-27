@@ -154,3 +154,25 @@ Append-only. Newest last.
   Chromium and 25 in WebKit; the conformance self-test, and `hello` with 38 checks. All green, but only one suite at a
   time and WebKit with 4 workers: the failures before that were the machine's ([lessons](../../lessons.md)), and are why
   M5 starts with [local-loop](packets/local-loop.md).
+- **2026-12-28. The owner starts M5.** Asked by the master whether to merge the plan (#37), then build `local-loop` and
+  Chạm Ghép, the owner, in chat, word for word: "dong y nha, ban cu hoan thanh , xong va revire reaseach theo y toi xong
+  thi report bang excalidraw nhe, sang mai toi review" (agreed; go on and finish, then do the review and the research as I
+  described, then report in Excalidraw; I review in the morning). The master merged #37. Code pull requests stay open for
+  the owner.
+- **2026-12-28. local-loop built.** `pnpm lab` gives an agent a throwaway stack with a signed-in player (`.dev/lab.json`),
+  and `pnpm lab shots` a picture of every screen; the loop is written down in the
+  [development guide](../../guides/development.md). What it costs on the owner's machine: 42 pictures of 7 screens in
+  60 s; two worktrees at the same time, one of them clean, in under 2 minutes each, with the dev PostgreSQL port taken.
+  - **`ERR_NETWORK_CHANGED`** (L5) was blamed on our own containers. Measured, it is `docker network create` and `rm`, by
+    any project on the machine; starting and stopping containers does not cause it, and no Chromium flag was found. A lock
+    inside this repository would not help, so there is none: a reporter names the failures that fall on a network change,
+    and they still fail ([lessons](../../lessons.md)).
+  - **Checked:** E2E three times in a row beside other heavy work (load 56, 33 and 21), 51 passed and 3 skipped each time;
+    conformance with the whole self-test; `pnpm lab` ended by SIGTERM, SIGINT and a kill leaves no process or container.
+    After a kill, `.dev/lab.json` and a folder in `/tmp` stay.
+  - **The self-test** (L7) runs in CI, when git cannot tell what changed, or when the kit, what `hello` is built from or
+    the lockfile differ from `origin/main` (`scripts/conformance-plan.ts`).
+  - **The `reviewer`** (Claude, effort high) found no blocking bug; all ten findings are fixed. The two that mattered: a
+    game whose build is missing now stops conformance and E2E instead of being skipped in silence, and the entry screen's
+    picture now fails when the page does not open.
+  - **What an agent still cannot do here:** play on a real phone, sign in with the real Google, or hear a game's sound.

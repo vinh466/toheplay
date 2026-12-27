@@ -1,0 +1,88 @@
+// Every screen of the app, for `pnpm lab shots` (packet local-loop, L2). This is the one list: a new page, a new state
+// worth seeing or a new game adds its lines here. A screen opens itself from any page, waits until it is ready to be
+// looked at, and changes nothing another screen depends on: each run of the list has a browser context of its own.
+import type { Page } from '@playwright/test';
+import { type Backend, expect, url } from './support.ts';
+
+export interface Tools {
+  readonly backend: Backend;
+  /** The players' origin. */
+  readonly play: string;
+}
+
+export interface Screen {
+  /** The picture's file name: `<name>.png`. */
+  readonly name: string;
+  /** Who looks at it: the lab's player, or somebody this browser does not know. */
+  readonly as: 'player' | 'guest';
+  open(page: Page, tools: Tools): Promise<void>;
+}
+
+/** Opens a game from its own address and waits for `ready` inside its frame. */
+async function openGame(page: Page, id: string, ready: string) {
+  await page.goto(url(id));
+  const game = page.frameLocator('iframe.game-frame');
+  await expect(game.locator(ready)).toBeVisible({ timeout: 15_000 });
+  return game;
+}
+
+export const screens: readonly Screen[] = [
+  {
+    name: 'entry',
+    as: 'guest',
+    open: async (page, { play }) => {
+      await page.goto(`${play}/`);
+      await expect(page.getByRole('link', { name: 'Vào chơi' })).toBeVisible();
+    },
+  },
+  {
+    name: 'join',
+    as: 'guest',
+    open: async (page) => {
+      await page.goto(url('join'));
+      await expect(page.getByRole('button', { name: 'Đăng nhập với Google' })).toBeVisible();
+    },
+  },
+  {
+    name: 'join-invited',
+    as: 'guest',
+    open: async (page, { backend }) => {
+      const invite = await backend.owner.createInvite({ label: 'lab' });
+      await page.goto(url(`join#invite=${invite.code.replaceAll('-', '')}`));
+      await page.getByLabel('Tên', { exact: true }).fill('nguoimoi');
+      await expect(page.getByText('Tên này dùng được.')).toBeVisible();
+    },
+  },
+  {
+    name: 'shelf',
+    as: 'player',
+    open: async (page) => {
+      await page.goto(url(''));
+      await expect(page.getByRole('heading', { name: 'Tò He', level: 1 })).toBeVisible();
+    },
+  },
+  {
+    name: 'me',
+    as: 'player',
+    open: async (page) => {
+      await page.goto(url('me'));
+      await expect(page.getByRole('button', { name: 'Đăng xuất' })).toBeVisible();
+    },
+  },
+  {
+    name: 'not-found',
+    as: 'player',
+    open: async (page) => {
+      await page.goto(url('khong/co'));
+      await expect(page.getByRole('heading', { name: 'Không có trang này.' })).toBeVisible();
+    },
+  },
+  {
+    name: 'hello',
+    as: 'player',
+    open: async (page) => {
+      const game = await openGame(page, 'hello', '#tap');
+      for (let i = 0; i < 3; i++) await game.locator('#tap').click();
+    },
+  },
+];

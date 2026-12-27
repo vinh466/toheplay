@@ -1,0 +1,49 @@
+// node --test scripts/conformance-plan.test.ts
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { type Git, gamesToCheck, selfTestReason } from './conformance-plan.ts';
+
+function repository(games: Readonly<Record<string, boolean>>): string {
+  const root = mkdtempSync(join(tmpdir(), 'toheplay-plan-'));
+  for (const [id, built] of Object.entries(games)) {
+    mkdirSync(join(root, 'games', id, 'dist'), { recursive: true });
+    writeFileSync(join(root, 'games', id, 'package.json'), '{}');
+    if (built) writeFileSync(join(root, 'games', id, 'dist/game.json'), '{}');
+  }
+  return root;
+}
+
+test('every game is checked, or the ones named', (t) => {
+  const root = repository({ one: true, two: true });
+  t.after(() => rmSync(root, { recursive: true }));
+  assert.deepEqual(gamesToCheck(root, []).sort(), ['one', 'two']);
+  assert.deepEqual(gamesToCheck(root, ['two']), ['two']);
+  assert.throws(() => gamesToCheck(root, ['three']), /no game games\/three/);
+});
+
+test('a game with no build stops the run, it is never skipped in silence', (t) => {
+  const root = repository({ one: true, two: false });
+  t.after(() => rmSync(root, { recursive: true }));
+  assert.throws(() => gamesToCheck(root, []), /games\/two has no dist\/game\.json/);
+  assert.deepEqual(gamesToCheck(root, ['one']), ['one']);
+});
+
+test('the self-test runs in CI, when something it depends on changed, and when git cannot tell', () => {
+  const git =
+    (answers: Readonly<Record<string, string[] | undefined>>): Git =>
+    (command = '') =>
+      answers[command];
+  const quiet = { 'merge-base': ['abc'], diff: [], 'ls-files': [] };
+  assert.equal(selfTestReason(false, git(quiet)), undefined);
+  assert.match(selfTestReason(true, git(quiet)) ?? '', /CI/);
+  assert.match(
+    selfTestReason(false, git({ ...quiet, diff: ['packages/rules/src/index.ts'] })) ?? '',
+    /rules.* changed/,
+  );
+  assert.match(selfTestReason(false, git({ ...quiet, 'ls-files': ['games/hello/new.ts'] })) ?? '', /new\.ts changed/);
+  assert.match(selfTestReason(false, git({ ...quiet, 'merge-base': undefined })) ?? '', /no common commit/);
+  assert.match(selfTestReason(false, git({ ...quiet, diff: undefined })) ?? '', /could not list/);
+});

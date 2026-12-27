@@ -40,7 +40,8 @@ database, a player is made by hand in a terminal, no command shows the screens, 
 ## Paths you may change
 
 `apps/play/e2e`, `packages/game-kit` (its Playwright configuration and command line), `scripts/`, root `package.json`
-(scripts only), `.gitignore`, `docs/guides/development.md`, this packet, the plan's log.
+(scripts only), `.gitignore`, `docs/guides/development.md`, `docs/lessons.md` (its correction of 2026-12-27), this packet,
+the plan's log.
 
 ## Done when
 
