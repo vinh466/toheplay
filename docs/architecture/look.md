@@ -75,6 +75,7 @@ lists every pair the screens use, and its test fails below the target. The pairs
 | ink on page, on surface | 4.5 | 15.05, 16.92 | 15.73, 14.34 |
 | ink-soft on page, on surface | 4.5 | 5.75, 6.46 | 9.50, 8.66 |
 | ink-soft on soft | 4.5 | 5.20 | 7.37 |
+| notice-ink on page, on surface, on soft (stars) | 3 | 7.94, 8.92, 7.18 | 12.81, 11.68, 9.94 |
 | accent on soft | 4.5 | 5.84 | 7.88 |
 | on-brand on brand | 4.5 | 4.97 | 4.97 (v1's dark brand gave 3.50: fails) |
 | danger on surface | 4.5 | 6.36 | 8.87 |

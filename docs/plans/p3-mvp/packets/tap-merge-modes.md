@@ -27,7 +27,8 @@ v1's `games/tap-merge/SPEC.md` ("Hành Trình", "Mỗi Ngày", "Sổ Tay Khối"
 
 ## Paths you may change
 
-`games/tap-merge`, `docs/product/games/tap-merge.md`, `apps/play/e2e`, this packet, the plan's log.
+`games/tap-merge`, `docs/product/games/tap-merge.md`, `packages/ui` and the look's table (the pairs of `contrast.ts` its
+screens use), `apps/play/e2e`, this packet, the plan's log.
 
 ## Done when
 

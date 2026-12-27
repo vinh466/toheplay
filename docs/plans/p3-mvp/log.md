@@ -195,3 +195,28 @@ Append-only. Newest last.
     are fixed. A player would have met four: arrow keys that stopped working after a sheet, a blank frame on every
     resize, an end card that Android's Back could close, and an options button without a word.
   - **For the owner to try by hand:** the feel on a real phone, sound and vibration; none of the three can be judged here.
+- **2026-12-28. tap-merge-modes built: the port is whole.** Hành Trình, Mỗi Ngày and Sổ Tay Khối, on the rules and the view
+  of tap-merge; [the game's page](../../product/games/tap-merge.md) says how each one works.
+  - **Kept from v1:** the 24 levels with their boards, targets and stars, the daily board and its stars, the 20 cards, the
+    11 badges. A test plays every level to three stars on the ported rules, so a changed rule cannot break one unseen.
+  - **Changed `[A]`:** no home screen: the game opens on the game left under way, or on Vô Tận, and the ways, the levels,
+    the calendar and the notebook are sheets over the board. After a chapter's last level the end card leads into the next
+    chapter. The badge for gathering many counts the block that was tapped,
+    as the board says it ("Gom 9!"). Some lines were reworded for the look's voice.
+  - **Dropped:** nothing of v1's three modes.
+  - **The save:** 7 211 bytes at the largest, of 64 KiB.
+  - **For the owner to decide:** a day is stamped only once its 120 taps are spent, whatever stars it has by then. That is
+    v1's rule, kept; the game now says so when a star is earned. Stamping at the star itself would be kinder: a careful
+    player has three stars at about tap 98.
+  - **The `reviewer`** (Claude, effort high) found no blocking bug and nothing that loses a star, a best or a game; its
+    fifteen findings are fixed, the rule above aside. The ones a player would have met: three levels shared each name, the
+    goal line promised a star the next tap could not earn, a day finished after midnight was called today's, and the stars
+    of an end card were not said to a screen reader.
+  - **What the port taught about the flow around a game, for M8:**
+    - The daily board and the next level are three taps away from the board (Tuỳ chọn, Kiểu chơi, Chơi). In a game with
+      modes, choosing one is a screen of its own, and nothing says whose it is: the hub's or the game's.
+    - The hub does not know what a game has to offer today. The contract has no message for it, so the shelf cannot say
+      "Màn 10" or "Hôm nay chưa chơi", and every game shows the same **Chơi**.
+    - Stars, a level grid, a calendar, an end card with a next step, and the sheet they sit in are about 700 lines here, and
+      nothing in them is about this game. Twenty games would write them twenty times, each a little different.
+    - The hub's bar, the game's HUD and its goal line take three rows above a board on a phone.

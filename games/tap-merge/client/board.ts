@@ -111,7 +111,8 @@ export interface Board {
   reject(cell: Cell): void;
   /** A hand that points at a block, until it is called with `null` or a move plays. */
   point(cell: Cell | null): void;
-  celebrateRecord(): void;
+  /** Big words over the board, with confetti: a record passed, a level done. `false` when a new game cut it short. */
+  celebrate(words: string): Promise<boolean>;
   /** Keyboard: moves the aim by whole cells. */
   nudge(columns: number, rows: number): void;
   readonly aimed: Cell | null;
@@ -308,7 +309,8 @@ export function createBoard(options: BoardOptions): Board {
 
   /** Words that rise over the board, the big ones from its middle, one after another. Returns the wait before it. */
   function banner(lines: readonly string[], color: string, big = false): number {
-    options.announce(lines.join('. '));
+    // Each line but "+1 lượt xáo" ends with its own mark.
+    options.announce(lines.join(' '));
     const wait = Math.max(0, bannerFree - loop.time);
     bannerFree = loop.time + wait + BANNER_GAP_MS;
     void tweens.wait(wait).then((finished) => {
@@ -659,11 +661,12 @@ export function createBoard(options: BoardOptions): Board {
       };
       void bob();
     },
-    celebrateRecord() {
-      banner([copy.passedBest], BOARD[theme].bigCheer, true);
+    celebrate(words) {
+      const wait = banner([words], BOARD[theme].bigCheer, true);
       sound.play('fanfare');
       haptics.play('celebrate');
       confetti(36);
+      return tweens.wait(wait + TEXT_MS);
     },
     nudge(columns, rows) {
       const from = aim?.cell ?? { col: 2, row: 3 };

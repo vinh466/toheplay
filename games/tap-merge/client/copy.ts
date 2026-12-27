@@ -27,6 +27,66 @@ const vi = {
 
   options: 'Tuỳ chọn',
   resume: 'Chơi tiếp',
+  mode: 'Kiểu chơi',
+  changeMode: 'Đổi kiểu chơi',
+  modes: { classic: 'Vô Tận', journey: 'Hành Trình', daily: 'Mỗi Ngày' },
+  modeHints: {
+    classic: 'Chơi mãi, không hết giờ.',
+    journey: '24 màn ngắn, mỗi màn một khối cần làm ra.',
+    daily: 'Mỗi hôm một bàn, ai cũng như ai. Có khối 1K khi đi hết 120 nước là đóng dấu.',
+  },
+  play: 'Chơi',
+  playing: (score: string) => `Đang chơi, ${score} điểm.`,
+  bestLine: (score: string) => `Kỷ lục ${score} điểm.`,
+
+  level: (chapter: number, index: number) => `Chặng ${chapter}, màn ${index}`,
+  chapter: (number: number, name: string) => `Chặng ${number}: ${name}`,
+  chapterLocked: (levels: number) => `Mở khi xong ${levels} màn của chặng trước.`,
+  playingLevel: (chapter: number, index: number, moves: number) =>
+    `Đang chơi chặng ${chapter}, màn ${index}. Nước ${moves}.`,
+  starsOf: (stars: number, all: number) => `${stars}/${all} sao.`,
+  stars: (count: number) => `${count} sao`,
+  playNextLevel: 'Chơi màn tiếp',
+  chooseLevel: 'Chọn màn',
+  playLevel: 'Chơi màn này',
+  replayLevel: 'Chơi lại màn này',
+  levelGoal: 'Làm ra',
+  levelPar: (three: number, two: number) => `3 sao trong ${three} nước, 2 sao trong ${two} nước.`,
+  levelBusy: (chapter: number, index: number) =>
+    `Chặng ${chapter}, màn ${index} đang chơi dở sẽ mất. Sao đã có vẫn giữ.`,
+  levelCheer: (index: number) => `Xong màn ${index}!`,
+  levelDone: (chapter: number, index: number) => `Xong chặng ${chapter}, màn ${index}!`,
+  levelStuck: 'Hết nước đi rồi, thử lại nhé!',
+  nextLevel: 'Màn tiếp theo',
+
+  moves: (moves: number, of: number | null) => (of === null ? `Nước ${moves}` : `Nước ${moves}/${of}`),
+  journeyLabel: (target: string, moves: string, stars: number) =>
+    `Mục tiêu: làm ra khối ${target}. ${moves}, còn được ${stars} sao.`,
+  dailyLabel: (moves: string, next: string | null) =>
+    next === null ? `${moves}. Đủ 3 sao, đi hết nước là đóng dấu.` : `${moves}. Làm ra khối ${next} để thêm sao.`,
+
+  dailyStar: (stars: number) => `Được ${stars} sao. Đi hết 120 nước là đóng dấu.`,
+  dailyFresh: 'Hôm nay chưa có dấu.',
+  dailyOld: (day: string) => `Bàn ngày ${day} đang chơi dở sẽ mất.`,
+  dailyStamped: (stars: number) => `Hôm nay: ${stars} sao.`,
+  dailyPlay: 'Chơi hôm nay',
+  dailyAgain: 'Chơi lại',
+  dailyDone: 'Đã đóng dấu!',
+  dailyMissed: 'Hết 120 nước rồi!',
+  dailyMissedHint: 'Làm ra khối 1K là có dấu. Thử lại bao nhiêu lần cũng được.',
+  calendar: 'Lịch',
+  calendarNote: 'Bỏ một ngày không mất gì.',
+  day: (day: string, stars: number) => (stars > 0 ? `${day}: ${stars} sao` : `${day}: chưa có dấu`),
+  daysStamped: (count: number) => `Đã đóng dấu ${count} ngày.`,
+
+  notebook: 'Sổ Tay Khối',
+  notebookHint: 'Khối nào có mặt trên bàn thì thẻ của nó mở, chơi kiểu nào cũng tính.',
+  cardLocked: (value: string) => `Mở khi khối ${value} có mặt trên bàn.`,
+  cardFacts: (first: string, made: number) => `Gặp lần đầu ngày ${first}. Đã làm ra ${made} lần.`,
+  badges: 'Huy hiệu',
+  badgeEarned: 'Đã có',
+  newCards: 'Thẻ mới',
+  newBadge: (title: string) => `Huy hiệu mới: ${title}`,
   newGame: 'Ván mới',
   colours: 'Màu khối',
   howTo: 'Cách chơi',
@@ -39,7 +99,7 @@ const vi = {
   ],
 
   restartTitle: 'Bỏ ván này?',
-  restartBody: 'Bàn đang chơi sẽ mất. Kỷ lục vẫn giữ.',
+  restartBody: 'Bàn đang chơi sẽ mất. Kỷ lục, sao và dấu vẫn giữ.',
   restart: 'Chơi ván mới',
   back: 'Quay lại',
 
@@ -63,6 +123,8 @@ const vi = {
 };
 
 export type Copy = typeof vi;
+
+const enStars = (count: number) => (count === 1 ? '1 star' : `${count} stars`);
 
 const en: Copy = {
   score: 'Score',
@@ -89,6 +151,66 @@ const en: Copy = {
 
   options: 'Options',
   resume: 'Keep playing',
+  mode: 'Way of playing',
+  changeMode: 'Play another way',
+  modes: { classic: 'Endless', journey: 'Journey', daily: 'Daily' },
+  modeHints: {
+    classic: 'Play on and on, no clock.',
+    journey: '24 short levels, each with a block to make.',
+    daily: 'One board a day, the same for everyone. A 1K block after 120 taps earns the stamp.',
+  },
+  play: 'Play',
+  playing: (score) => `In play, ${score} points.`,
+  bestLine: (score) => `Best: ${score} points.`,
+
+  level: (chapter, index) => `Chapter ${chapter}, level ${index}`,
+  chapter: (number, name) => `Chapter ${number}: ${name}`,
+  chapterLocked: (levels) => `Opens after ${levels} levels of the chapter before.`,
+  playingLevel: (chapter, index, moves) => `Playing chapter ${chapter}, level ${index}. Tap ${moves}.`,
+  starsOf: (stars, all) => `${stars}/${all} stars.`,
+  stars: (count) => enStars(count),
+  playNextLevel: 'Play the next level',
+  chooseLevel: 'Choose a level',
+  playLevel: 'Play this level',
+  replayLevel: 'Play this level again',
+  levelGoal: 'Make',
+  levelPar: (three, two) => `3 stars within ${three} taps, 2 stars within ${two}.`,
+  levelBusy: (chapter, index) =>
+    `Chapter ${chapter}, level ${index} is still in play and will be lost. Your stars stay.`,
+  levelCheer: (index) => `Level ${index} done!`,
+  levelDone: (chapter, index) => `Chapter ${chapter}, level ${index} done!`,
+  levelStuck: 'No moves left. Try again!',
+  nextLevel: 'Next level',
+
+  moves: (moves, of) => (of === null ? `Tap ${moves}` : `Tap ${moves}/${of}`),
+  journeyLabel: (target, moves, stars) => `Goal: make a ${target}. ${moves}, ${enStars(stars)} still possible.`,
+  dailyLabel: (moves, next) =>
+    next === null
+      ? `${moves}. All 3 stars: use every tap for the stamp.`
+      : `${moves}. Make a ${next} for one more star.`,
+
+  dailyStar: (stars) => `${enStars(stars)}. Use all 120 taps for the stamp.`,
+  dailyFresh: 'No stamp yet today.',
+  dailyOld: (day) => `The board of ${day}, still in play, will be lost.`,
+  dailyStamped: (stars) => `Today: ${enStars(stars)}.`,
+  dailyPlay: "Play today's board",
+  dailyAgain: 'Play again',
+  dailyDone: 'Stamped!',
+  dailyMissed: 'All 120 taps used!',
+  dailyMissedHint: 'A 1K block earns the stamp. Try as often as you like.',
+  calendar: 'Calendar',
+  calendarNote: 'Skipping a day costs nothing.',
+  day: (day, stars) => (stars > 0 ? `${day}: ${enStars(stars)}` : `${day}: no stamp`),
+  daysStamped: (count) => (count === 1 ? '1 day stamped.' : `${count} days stamped.`),
+
+  notebook: 'Block notebook',
+  notebookHint: 'A card opens when its block is on the board, whichever way you play.',
+  cardLocked: (value) => `Opens when a ${value} is on the board.`,
+  cardFacts: (first, made) => `First met on ${first}. Made ${made === 1 ? 'once' : `${made} times`}.`,
+  badges: 'Badges',
+  badgeEarned: 'Earned',
+  newCards: 'New cards',
+  newBadge: (title) => `New badge: ${title}`,
   newGame: 'New game',
   colours: 'Block colours',
   howTo: 'How to play',
@@ -101,7 +223,7 @@ const en: Copy = {
   ],
 
   restartTitle: 'Leave this game?',
-  restartBody: 'This board will be lost. Your best stays.',
+  restartBody: 'This board will be lost. Your best, stars and stamps stay.',
   restart: 'Start a new game',
   back: 'Back',
 

@@ -119,20 +119,26 @@ body {
   color: var(--tohe-notice-ink);
 }
 
+.goal-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.lesson {
+  color: var(--tohe-ink);
+  font-weight: 700;
+}
+
 /* One line on the narrowest phone: the word says what the target's picture does. */
 @media (max-width: 24rem) {
   .goal {
     padding-inline: 0.35rem;
   }
 
-  .goal > .icon {
+  .goal-word > .icon {
     display: none;
   }
-}
-
-.lesson {
-  color: var(--tohe-ink);
-  font-weight: 700;
 }
 
 .mini {
@@ -196,6 +202,22 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* ---- stars ---- */
+
+.stars {
+  display: inline-flex;
+  gap: 0.1rem;
+  color: var(--tohe-notice-ink);
+}
+
+.stars .is-off {
+  opacity: 0.3;
+}
+
+.tohe-stat[hidden] {
+  display: none;
 }
 
 /* ---- the sheets ---- */
@@ -283,6 +305,218 @@ body {
   grid-column: 1 / -1;
   gap: 0.2rem;
   font-size: 0.75rem;
+}
+
+/* ---- the ways of playing ---- */
+
+.sheet h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.soft {
+  color: var(--tohe-ink-soft);
+}
+
+.warn {
+  color: var(--tohe-danger);
+}
+
+.mode {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.75rem;
+  border: var(--tohe-border) solid var(--tohe-line);
+  border-radius: var(--tohe-radius-button);
+}
+
+.mode-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.mode-status {
+  font-weight: 700;
+}
+
+.mode-status:empty {
+  display: none;
+}
+
+.mode-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.mode-actions > button {
+  flex: 1 1 8rem;
+}
+
+.chapter {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.stamps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.stamp {
+  flex-direction: column;
+  gap: 0;
+  min-width: var(--tohe-target);
+  min-height: 3.4rem;
+  padding: 0.3rem;
+  font-size: 1.1rem;
+  line-height: 1.2;
+}
+
+.stamp .icon {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.stamp.is-next {
+  border-width: 3px;
+}
+
+.level-goal {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.1rem;
+}
+
+.level-goal .stars {
+  margin-inline-start: auto;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 2.6rem;
+  border: var(--tohe-border) solid var(--tohe-line);
+  border-radius: 0.5rem;
+  color: var(--tohe-ink-soft);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.day .stars {
+  gap: 0;
+}
+
+.day .icon {
+  width: 0.6rem;
+  height: 0.6rem;
+}
+
+.day.is-stamped {
+  background: var(--tohe-notice);
+  color: var(--tohe-notice-ink);
+}
+
+.day.is-today {
+  border-color: var(--tohe-line-ink);
+}
+
+/* ---- the notebook ---- */
+
+.card-detail {
+  min-height: 4.5em;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+}
+
+.card {
+  flex-direction: column;
+  gap: 0.3rem;
+  min-height: 4.2rem;
+  padding: 0.4rem 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.card .mini {
+  font-size: 0.95rem;
+}
+
+.mini.is-locked {
+  border: var(--tohe-border) dashed var(--tohe-ink-soft);
+  color: var(--tohe-ink-soft);
+}
+
+.badges {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.badge {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  color: var(--tohe-ink-soft);
+}
+
+.badge.is-earned {
+  color: var(--tohe-ink);
+}
+
+.is-earned > .icon {
+  color: var(--tohe-notice-ink);
+}
+
+.badge-mark {
+  margin-inline-start: auto;
+  padding-inline: 0.4rem;
+  border-radius: 0.4rem;
+  background: var(--tohe-notice);
+  color: var(--tohe-notice-ink);
+  white-space: nowrap;
+}
+
+/* ---- the end card ---- */
+
+.result-stars .icon {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+
+.result-cards {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.result-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--tohe-radius-button);
+  background: var(--tohe-notice);
+  color: var(--tohe-notice-ink);
 }
 
 .sheet .result-score {

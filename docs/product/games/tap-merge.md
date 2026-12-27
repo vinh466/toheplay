@@ -5,6 +5,7 @@ status: draft
 date: 2026-12-28
 sources:
   - docs/plans/p3-mvp/packets/tap-merge.md
+  - docs/plans/p3-mvp/packets/tap-merge-modes.md
   - docs/research/2026-12-19-v1-port.md
   - docs/architecture/contracts/game-contract.md
 ---
@@ -16,9 +17,8 @@ sources:
 - **Themes:** both
 
 The port of v1's Chạm Ghép 0.9.1 (`games/tap-merge/SPEC.md` in `vinh466/tohe-play`, archived). The owner approved its
-rules in chat, 2026-10-14 to 2026-11-08; the rules, their constants and the feel are v1's. This page says what the
-game does here. Hành Trình, Mỗi Ngày and Sổ Tay Khối follow with
-[tap-merge-modes](../../plans/p3-mvp/packets/tap-merge-modes.md).
+rules in chat, 2026-10-14 to 2026-11-08; the rules, their constants, the levels and the feel are v1's. This page says
+what the game does here.
 
 ## Pitch
 
@@ -46,7 +46,22 @@ The rules are `games/tap-merge/rules`: pure, seeded, no clock.
 
 ## Modes
 
-One in this version: **Vô Tận**, endless, solo, offline. No ranked play and no boards (NEXT, ADR-0002).
+Three, all solo and offline, on the same rules. Each keeps its own game under way: changing mode, closing the game or
+opening it on another device loses none of them. No ranked play and no boards (NEXT, ADR-0002).
+
+- **Vô Tận:** endless, for the best score. Where a new player starts.
+- **Hành Trình:** 24 short levels in 3 chapters of 8. A level gives a board and a block to make. It ends when the block
+  is made: 1 star, 2 or 3 when it took few enough taps. A chapter opens once 6 levels of the one before are done. The
+  best stars of a level are kept. A test finishes every level with three stars on these rules.
+- **Mỗi Ngày:** one board for each day, the same for everybody, by the player's own date, and 120 taps. The largest block
+  gives the stars: 1K, 2K, 4K. A day with a star is stamped in a calendar of four weeks once its 120 taps are spent. Days are counted, never in a row, and a missed one
+  takes nothing away (REQ-GAMES-010); the same day can be played again, and its best result stays.
+
+## Sổ Tay Khối
+
+A notebook of what the player has made, in every mode: 20 cards, one for each block from 2 to 1M, with a name, a line
+about it, the day it was first on the board and how many times it was made; and 11 badges, each with how to earn it. Recognition only: no
+coins, no timer, nothing expires (vision, principle 3).
 
 ## Screens
 
@@ -56,9 +71,12 @@ One in this version: **Vô Tận**, endless, solo, offline. No ranked play and n
   first move. After two moves the goal takes their place, for good.
 - **The HUD:** the score, **Xáo trộn** with how many are left ("Chạm để xáo!" when no block can merge), and the best. A
   score that would not fit is shortened, `12,34M`, never rounded up.
-- **The goal line:** "Mục tiêu [4K] tạm biệt [2]", lit when one more new largest block reaches it; and **Tuỳ chọn**:
-  Chơi tiếp, Màu khối, Cách chơi, Ván mới, which asks first when a move was made.
-- **The end card:** the score, the best, the largest block, **Chơi ván nữa**.
+- **The goal line**, lit when one more new largest block reaches the goal. Vô Tận: "Mục tiêu [4K] tạm biệt [2]". A level:
+  its block, "Nước 12/20" and the stars still possible. Mỗi Ngày: "Nước 34/120" and the block of the next star.
+- **Tuỳ chọn:** Chơi tiếp, Kiểu chơi, Sổ Tay Khối, Màu khối, Cách chơi, and a new start, which asks first when a move was
+  made. The levels, the calendar and the notebook open from there, as sheets over the board `[A]`.
+- **The end card:** the result, new cards and badges, then the next thing to play: **Chơi ván nữa**, **Màn tiếp theo**
+  or **Chơi lại**; and **Đổi kiểu chơi**.
 - **Without a touch screen:** the arrow keys choose a block and Enter merges it. What the board announces is also said to
   screen readers; the board itself is a canvas they cannot read.
 
@@ -86,23 +104,24 @@ the first, two numbers in a row are clearly different colours (`games/tap-merge/
 
 ## Save
 
-One save: the colours, whether the hints are over, the best, and the game under way with its generator's state, so it
-continues exactly. It has its own version; v1's saves are not read (owner, 2026-12-19: "bỏ luôn, là phát triển từ
+One save: the colours, whether the hints are over, the best, the game under way in each mode with its generator's state,
+so it continues exactly, the stars, the stamped days (the last 400), the cards and the badges. It has its own version; v1's saves are not read (owner, 2026-12-19: "bỏ luôn, là phát triển từ
 đầu"). It is kept at the start and after every move, before the move is shown. A broken part never costs another: a
 damaged game still leaves the best score.
 
 ## Budgets
 
-Measured on the owner's machine, 2026-12-28, for 0.10.0:
+Measured on the owner's machine, 2026-12-28, for 0.11.0 unless it says otherwise:
 
-- **Size:** 80.8 kB of JavaScript (29.4 kB gzipped), 9.2 kB of CSS and 67 kB of fonts. `hello` is 14.2 kB gzipped, most of
-  it the SDK.
-- **Save:** 328 bytes in the middle of a game, 405 at the largest numbers it can hold; the budget is 64 KiB.
-- **Frames**, 412 × 867 at a pixel ratio of 2.625, a tap every 0.7 s: 16.7 ms at the median and the 95th percentile. The
+- **Size:** 108.3 kB of JavaScript (39.1 kB gzipped), 11.8 kB of CSS and 67 kB of fonts. `hello` is 14.2 kB gzipped, most
+  of it the SDK.
+- **Save:** 7 211 bytes at the largest: three games under way, every star, card and badge, 400 days. The budget is
+  64 KiB.
+- **Frames** (0.10.0), 412 × 867 at a pixel ratio of 2.625, a tap every 0.7 s: 16.7 ms at the median and the 95th percentile. The
   game's own code takes 1.2 ms of a frame.
 - **Weak phone:** not measured yet. With the CPU slowed 6 times, moving blocks run at about 20 frames a second here, but
   most of that is this headless browser painting the canvas without a GPU, which a phone has. A real phone decides `[A]`.
 
 ## Requirements
 
-[REQ-GAMES-002, REQ-GAMES-011, REQ-GAMES-012](../requirements/games.md).
+[REQ-GAMES-002, REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012](../requirements/games.md).
