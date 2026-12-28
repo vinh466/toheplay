@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toHex, toWorld } from '../client/view.ts';
+import { toHex, toWorld } from '../client/place.ts';
 import { FIRST_MAP } from '../content/maps.ts';
 import { DIRECTIONS, hexDistance, lengthSquared, UNIT } from '../rules/hex.ts';
 import { parseMap, roadPoint } from '../rules/map.ts';

@@ -1,22 +1,13 @@
-/* Neutral on purpose (owner, 2026-12-28): the map brings the colour, the frame stays out of its way. */
+/* The game's own look: a dark frame around a lit map, the lamps' amber for what goes on. The sky's colour comes from
+   client/hours.ts and turns with the hour, so the frame is the same in both themes. */
 :root {
-  --ink: #10151b;
-  --soft: #55616e;
-  --panel: #ffffff;
-  --quiet: #edf1f4;
-  --sky: #dfe9ee;
-  --go: #10151b;
-  --on-go: #ffffff;
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
-  --ink: #f3f6f9;
-  --soft: #a5b0bc;
-  --panel: #1d242d;
-  --quiet: #2b343f;
-  --sky: #141a21;
-  --go: #f3f6f9;
-  --on-go: #10151b;
+  --ink: #f6f4fb;
+  --soft: #b9bdd6;
+  --panel: #171b34;
+  --quiet: #292f52;
+  --sky: #0c1830;
+  --go: #ffc04a;
+  --on-go: #2a1604;
   color-scheme: dark;
 }
 * {
@@ -62,7 +53,7 @@ body {
   line-height: 1.15;
 }
 .stat span {
-  color: var(--soft);
+  color: #ffffff;
   font-size: 0.8rem;
 }
 .stat b {
@@ -97,7 +88,7 @@ button:active {
 }
 button:focus-visible,
 canvas:focus-visible {
-  outline: 3px solid #2f6fe0;
+  outline: 3px solid #ffffff;
   outline-offset: 2px;
 }
 canvas:focus-visible {
@@ -111,6 +102,7 @@ button:disabled {
   min-height: 44px;
 }
 .stats button {
+  background: rgb(10 14 34 / 45%);
   margin-left: auto;
 }
 button.go {

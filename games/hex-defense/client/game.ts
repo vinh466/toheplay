@@ -21,6 +21,7 @@ import {
 import { fromOffset, type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import { createClock } from './clock.ts';
 import { copyFor } from './copy.ts';
+import { hourOf } from './hours.ts';
 import { readSave, SPEEDS, type Speed, writeSave } from './save.ts';
 import { createView, firstRange, type Preview, type View } from './view.ts';
 
@@ -50,7 +51,9 @@ export function startGame(session: Session, root: HTMLElement): void {
 
   let view: View;
   try {
-    view = createView(map);
+    view = createView(map, (sky) => {
+      document.body.style.background = sky;
+    });
   } catch {
     const line = el('p', 'failed', copy.noGraphics);
     line.setAttribute('role', 'alert');
@@ -58,11 +61,14 @@ export function startGame(session: Session, root: HTMLElement): void {
     return;
   }
 
+  const calm = prefersReducedMotion();
   const sound = createSound({ muted: session.muted });
   const haptics = createHaptics({ enabled: !session.muted });
+  let shade = session.theme;
   const theme = (value: 'light' | 'dark') => {
     applyTheme(value);
-    view.setTheme(value);
+    shade = value;
+    view.setHour(hourOf(shade, state.wave));
     stale = true;
   };
   theme(session.theme);
@@ -139,6 +145,8 @@ export function startGame(session: Session, root: HTMLElement): void {
 
   function render(): void {
     stale = true;
+    // A wave may bring the next hour; without motion it is there at once.
+    view.setHour(hourOf(shade, state.wave), calm ? undefined : performance.now());
     write(lives.value, String(state.lives));
     write(gold.value, String(state.gold[PLAYER] ?? 0));
     write(wave.value, `${state.wave}/${WAVES.length}`);
@@ -315,7 +323,6 @@ export function startGame(session: Session, root: HTMLElement): void {
     if (kills > 0) sound.play('pop');
   }
 
-  const calm = prefersReducedMotion();
   const clock = createClock();
   let last = 0;
   let request = 0;
