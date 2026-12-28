@@ -41,7 +41,7 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 | `pnpm test` | Vitest in every package (`turbo run test`). |
 | `pnpm build` | Build every package to its `dist/` (`turbo run build`). |
 | `pnpm check:docs` | The knowledge-base check of ADR-0001 (`node scripts/check-docs.ts`). |
-| `pnpm lab`, `pnpm lab open`, `pnpm lab shots` | The whole app on a throwaway stack, signed in; the same in a window to play in; and pictures of every screen; see [The agent's loop](#the-agents-loop). |
+| `pnpm lab`, `pnpm lab open`, `pnpm lab shots` | The whole app on a throwaway stack, signed in; the same behind one link, to play in your own browser; and pictures of every screen; see [The agent's loop](#the-agents-loop). |
 | `pnpm e2e` | The Play hub's end-to-end suite; see [End-to-end tests](#end-to-end-tests). Not part of `verify`. |
 | `pnpm conformance` | The browser suite of the Game Contract for every game; see [Conformance](#conformance). Not part of `verify`. |
 | `pnpm check:scripts` | The tests of `scripts/` (`node --test`). |
@@ -79,7 +79,10 @@ with free ports, so it works beside the dev stack and in several worktrees at on
   await (await context.newPage()).goto(lab.play);
   ```
 
-  `pnpm lab open` also opens a window with that player, to try things by hand; closing it stops everything.
+  `pnpm lab open` is for a person: it prints one link, `http://localhost:7600/` (`TOHE_LAB_PORT`), that opens the hub in
+  Chrome or Edge with that player signed in. It works from another machine through a tunnel: VS Code Remote SSH forwards
+  the port by itself, else `ssh -L 7600:127.0.0.1:7600 <host>`; the number must be the same on both sides. Signing out
+  and in again does not work there: run it again for a new player.
 
   Stop it with Ctrl+C or `kill <pid>` (the `pid` in the file). Killed outright, it still leaves no container and no
   process, only the file and a folder in the system temp folder.
