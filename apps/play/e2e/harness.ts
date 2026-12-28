@@ -62,7 +62,7 @@ export function publishStack(stack: Stack): void {
 }
 
 /** The games a deployed stack knows, in the order of the chart's `knownGames` (deploy/cluster/values.yaml). */
-const DEPLOYED_GAMES = ['hello', 'tap-merge'];
+const DEPLOYED_GAMES = ['hello', 'tap-merge', 'hex-defense'];
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const baseUrl = process.env[BASE_URL_ENV];

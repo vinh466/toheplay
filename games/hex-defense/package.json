@@ -1,0 +1,25 @@
+{
+  "name": "@toheplay/game-hex-defense",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && tohe-game-sw dist",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toheplay/game-sdk": "workspace:*",
+    "@toheplay/game-ui": "workspace:*",
+    "@toheplay/ui": "workspace:*",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@toheplay/contract": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/three": "0.188.0",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
