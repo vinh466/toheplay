@@ -270,3 +270,7 @@ Append-only. Newest last.
   - Four more looks for the hub are in [Q-031](../../questions.md#q-031-which-look-does-the-hub-take), and three pictures and the
     cameras of Thủ Thành in [Q-032](../../questions.md#q-032-which-picture-and-camera-does-thủ-thành-take). All were drawn in a
     scratch folder; nothing of them is in the product.
+- **2026-12-28. The hub's look, the game's picture and the co-op's shape.** The owner chose: Stage and Cinema for the hub
+  ([Q-031](../../questions.md#q-031-which-look-does-the-hub-take)); 52° and the lamps for Thủ Thành, by day and in variants too (Q-032). For
+  co-op, zones with two gates each and each player's own economy: tried with bots in a scratch folder,
+  [the note](../../research/2026-12-28-co-op-zones.md), with its open rules in Q-033.

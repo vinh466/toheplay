@@ -472,7 +472,7 @@ lists those still open.
 
 ### Q-031: Which look does the hub take?
 
-- **Status:** open (2026-12-28).
+- **Status:** resolved (2026-12-28). Options 1 and 7 together.
 - **Raised:** 2026-12-28, the owner, in chat: "tôi muốn hub trông hiện đại thu hút hơn (style hiện giờ cũng trong AI slop quá, có
   cách định chuẩn lại k)" (I want the hub to look more modern and attractive; the style now looks too much like AI slop; is
   there a way to set a standard again?).
@@ -505,10 +505,13 @@ lists those still open.
 - **How the standard is kept** `[A]`: [the look](architecture/look.md) is rewritten with what is allowed and what is forbidden; a check fails
   colours, shadows and corners written outside the tokens; each change shows its pictures from `pnpm lab shots`; a game's
   picture comes from one shared light and camera.
+- **Resolution:** the owner, 2026-12-28, in chat: "hub kiểu "Sân Khấu" "Phòng chiêu" nhé tôi rất ưng nó" (the hub in the manner of "Stage"
+  and "Cinema"; I like it very much). Read as one look `[A]`: the last game fills the first screen with its own picture and
+  its own lettering, and the others stand below; the page around it is light or dark with the theme. Packet `shelf-continue`.
 
 ### Q-032: Which picture and camera does Thủ Thành take?
 
-- **Status:** open (2026-12-28).
+- **Status:** resolved (2026-12-28). Picture 2 and its variants; the camera at 52°.
 - **Raised:** 2026-12-28, the owner, in chat: "cơ bản ThuThanh chạy được, nhugnw bạn có kế hoạc gì về đầu tư góc nhìn, đồ họa,... chưa"
   (Thủ Thành basically runs, but is there a plan to invest in the camera angle, the graphics and so on?).
 - **Tried** in a scratch folder, on the real map, with one real fight, in Three.js and without any model from others.
@@ -528,3 +531,19 @@ lists those still open.
   fingers, and let the camera move by itself only for seconds: the opening, a boss, a win; never with reduced motion.
 - **Not known:** the frame rate on a phone. The trial makes about 1,800 draw calls, shadows included, because nothing in it is
   instanced; the game must instance its parts as it does now, and be measured on a phone before more is added.
+- **Resolution:** the owner, 2026-12-28, in chat: "đòng ý camera 52 nhé, tôi thích cái dồ họa của đêm có đèn mà bạn demo, giữ phong cách
+  này mà cho ban ngày hay các biến thể đc thì tốt" (the camera at 52°; I like the night with lamps; keep that style, and it would
+  be good to have it by day and in other variants). So the style is one, lamps, deep colours, long shadows, and the hour changes:
+  day, dusk, night, snow `[A]`. Packets `td-look` and `td-camera`.
+
+### Q-033: By which rules do two or three hold the keep together?
+
+- **Status:** open (2026-12-28).
+- **Raised:** 2026-12-28, by the owner's idea of zones (REQ-GAMES-019).
+- **Settled by the owner:** a zone for each player, two gates in each, all flowing to one main place; each player's own economy and
+  own towers.
+- **Found in a trial with bots** ([the note](research/2026-12-28-co-op-zones.md)): with zones fully apart, a team loses where its weakest
+  player would lose alone.
+- **Options:** 1. fully apart; 2. a common ring around the keep; 3. the ring, and up to 3 guest towers in each friend's zone.
+- **Proposal:** option 3 `[A]`, with 20 shared lives for each player, no gifts of gold at first, and the gates of someone who drops
+  closed until they are back.

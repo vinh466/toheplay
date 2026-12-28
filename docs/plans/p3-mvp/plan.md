@@ -196,17 +196,17 @@ choices; the owner settled the play on 2026-12-28 ([log](log.md)).
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
 | [`td-slice`](packets/td-slice.md) | T3 for Three.js (decided) | — | The engine on hexagons, and one map to play from start to end: does it run, on the owner's phone too. |
-| `td-look` | T2 | `td-slice`, Q-032 | The picture: colours and light, land and water, models of towers and enemies, all instanced; the frame rate measured on the owner's phone before and after. |
-| `td-camera` | T2 | `td-look` | The angle for play, zoom and pan with two fingers, short camera moves that reduced motion turns off. |
+| `td-look` | T2 | `td-slice` | The picture, lamps in every hour (day, dusk, night, snow): colours and light, land and water, models of towers and enemies, all instanced; the frame rate measured on the owner's phone before and after. |
+| `td-camera` | T2 | `td-look` | 52° for play, zoom and pan with two fingers, short camera moves that reduced motion turns off. |
 | `td-feel` | T2 | `td-look` | Movement and effects: walking, recoil, hits, falls, building; sound; a simpler picture for weak phones. |
-| `td-content` | T2 | `td-slice` | More maps and towers, a balance where bows alone do not win, a pause in the middle of a wave. |
+| `td-content` | T2 | `td-slice` | More maps and towers, one with two gates whose roads join, a balance where bows alone do not win, a pause in the middle of a wave. |
 
 **Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in the
 log.
 
 ### M10 — Co-op for 2 and 3 (after M9)
 
-Requirements: REQ-GAMES-019. It starts with an ADR on rooms: who holds the connection, what the contract gains, what happens
+Requirements: REQ-GAMES-019. The owner's idea is zones ([the note](../../research/2026-12-28-co-op-zones.md); Q-033 is open). It starts with an ADR on rooms: who holds the connection, what the contract gains, what happens
 when a player drops. No packet before it.
 
 ### M7 — Error and frame-time telemetry
