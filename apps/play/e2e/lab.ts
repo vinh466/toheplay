@@ -2,6 +2,7 @@
 // open, look at and drive. `pnpm lab` builds first, then runs this.
 //
 //   pnpm lab                  starts the stack with a signed-in player, prints the addresses, stays up until stopped
+//   pnpm lab open             the same, in a window of its own, already signed in; closing the window stops it all
 //   pnpm lab shots [name...]  saves a picture of every screen (screens.ts), or of those named, and stops
 //
 // `pnpm lab` writes `.dev/lab.json`: the addresses, and the player's browser state for Playwright's `storageState`.
@@ -121,7 +122,7 @@ function stopped(): Promise<string> {
   });
 }
 
-async function stayUp(stack: Stack, backend: Backend, browser: Browser): Promise<void> {
+async function stayUp(stack: Stack, backend: Backend, browser: Browser): Promise<State> {
   const storageState = await signIn(browser, backend, PLAYER);
   await browser.close();
   const lab = { pid: process.pid, play: `${stack.play}/play/`, games: stack.games, databaseUrl: stack.databaseUrl };
@@ -133,11 +134,20 @@ async function stayUp(stack: Stack, backend: Backend, browser: Browser): Promise
   for (const [id, origin] of Object.entries(stack.games)) console.log(`lab: ${id.padEnd(13)} ${origin}/`);
   console.log(`lab: the database  ${stack.databaseUrl}`);
   console.log(`lab: signed in as ${PLAYER} in ${LAB_FILE}; stop with Ctrl+C or: kill ${process.pid}`);
+  return storageState;
+}
+
+/** A window for a person, the size of a phone, and the player already signed in. Resolves when it is closed. */
+async function openWindow(browser: Browser, stack: Stack, storageState: State): Promise<string> {
+  const page = await browser.newPage({ storageState, ignoreHTTPSErrors: true, locale: 'vi-VN', viewport: null });
+  await page.goto(`${stack.play}/play/`);
+  await page.waitForEvent('close', { timeout: 0 });
+  return 'the window was closed';
 }
 
 const [command, ...names] = process.argv.slice(2);
-if (command !== undefined && command !== 'shots') {
-  console.error('usage: pnpm lab [shots [screen...]]');
+if (command !== undefined && command !== 'shots' && command !== 'open') {
+  console.error('usage: pnpm lab [open | shots [screen...]]');
   process.exit(2);
 }
 const unknown = names.filter((name) => !screens.some((screen) => screen.name === name));
@@ -163,8 +173,18 @@ try {
       const why = await Promise.race([takeShots(stack, backend, browser, names), stop]);
       if (why !== true) process.exitCode = 1;
     } else {
-      await stayUp(stack, backend, browser);
-      console.log(`lab: stopping (${await stop})`);
+      const state = await stayUp(stack, backend, browser);
+      const ends = [stop];
+      if (command === 'open') {
+        browser = await chromium.launch({
+          args: [...CHROMIUM_ARGS, '--window-size=430,900'],
+          headless: false,
+          handleSIGINT: false,
+          handleSIGTERM: false,
+        });
+        ends.push(openWindow(browser, stack, state));
+      }
+      console.log(`lab: stopping (${await Promise.race(ends)})`);
     }
   }
 } finally {
