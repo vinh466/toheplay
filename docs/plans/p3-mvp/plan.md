@@ -203,11 +203,9 @@ bosses](../../research/2026-12-28-borders-campaign-and-bosses.md).
 | `td-look` | T2 | `td-slice` | The picture, lamps in every hour (day, dusk, night): colours and light, land and water, models of towers and enemies, all instanced, seen at 52°. Built; the frame rate on the owner's phone is still to be measured. |
 
 The owner answered [Q-034 to
-Q-042](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in) on 2026-12-28, and on the
-same day asked for borders, a chosen block that lights up, many levels alone and large ones with bosses together; that
-round is written, and its choices are [Q-043 to
-Q-048](../../questions.md#q-043-how-are-borders-and-the-chosen-block-drawn). **No packet starts before the owner has
-read it.** In this order `[A]`:
+Q-048](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in) on 2026-12-28, and with
+the last six asked for one round more: how one acts on a chosen cell, how a tower says what it does, and a last form to
+choose for each tower. **No packet starts before the owner has read it.** In this order `[A]`:
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
@@ -239,7 +237,7 @@ the log.
 
 Requirements: REQ-GAMES-019, REQ-GAMES-023, REQ-GAMES-024. The rules are settled in Q-033, Q-039 and Q-040, the rooms in
 [ADR-0015](../../decisions/0015-rooms-that-only-order.md), and three players at most in
-[Q-037](../../questions.md#q-037-two-to-three-players-or-up-to-four). Missing friends, gold, bosses and strengths are
+[Q-037](../../questions.md#q-037-two-to-three-players-or-up-to-four); missing friends, gold, bosses and strengths in
 Q-045 to Q-047.
 
 | Packet | Tier | Depends on | Goal |

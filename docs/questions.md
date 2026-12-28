@@ -694,7 +694,7 @@ lists those still open.
 
 ### Q-043: How are borders and the chosen block drawn?
 
-- **Status:** open
+- **Status:** resolved (2026-12-28). Options 1 and 1.
 - **Raised:** 2026-12-28, by the owner: "cần thể hiện ranh giớ giữ các vung người chơi thể hiện vùng của mình" (show the
   borders between the players' lands, and which is mine), and "hình ảnh chọn tile có thể là highlighed cái cục đó luôn
   k, hiện tại vẽ trên bề mặt thấy k hay" (could choosing a tile light up the whole block; drawn on the surface, as now,
@@ -706,10 +706,13 @@ lists those still open.
 - **Options, block:** 1. it rises, lights up and has a bright rim; 2. it only lights up; 3. the ring of today.
 - **Proposal** `[A]`: 1 and 1. The line is part of the ground's colour and costs no draw; the wall is strong but hides
   cells; the tint muddies autumn and snow.
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. A1: a glowing line with two
+  flags where a road crosses; the chosen block rises, lights up and has a bright rim.
 
 ### Q-044: How many levels alone, and how do they grow harder?
 
-- **Status:** open
+- **Status:** resolved (2026-12-28). Option 2.
 - **Raised:** 2026-12-28, by the owner: "đa dạng các map cho người chơi qua chế độ đơn, qua màn, tăng độ khó thử thách"
   (many different maps for playing alone, level after level, harder and more challenging).
 - **Found:** sixteen lands are drawn as sketches and run. A machine finds how strong the enemies must be on each, so
@@ -718,10 +721,13 @@ lists those still open.
 - **Options:** 1. the eight levels planned before; 2. sixteen in four chapters, a boss at the end of each, given in two
   halves: chapters 3 and 4 after the owner has played 1 and 2; 3. sixteen at once.
 - **Proposal** `[A]`: 2.
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. B2: sixteen levels in four
+  chapters, given in two halves.
 
 ### Q-045: What becomes of the land of a friend who is missing?
 
-- **Status:** open
+- **Status:** resolved (2026-12-28). Option 1.
 - **Settled by the owner:** 2026-12-28, in chat: "có thể lam dạng map đó hỗ trợ 3 người thì 3 vùng + 1 vùng chung neus
   cần, còn nêu vào trận thiếu người thì vùng đó thành vung chung nha" (a map for three has three lands, and a common one
   if needed; when a match starts with someone missing, their land becomes common). So no maps of their own for two.
@@ -730,10 +736,14 @@ lists those still open.
 - **Left to choose:** 1. the gates stay open, the enemies at 0.9 for two players and 0.7 for one, and the same from the
   next wave on when someone leaves in the middle, until they are back; 2. the gates close, as Q-033 has it.
 - **Proposal** `[A]`: 1. It takes the place of that detail of Q-033.
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. C1: the land of a missing friend
+  is common, its gates stay open, and the enemies have 0.9 of their health for two players and 0.7 for one. It takes the
+  place of the closed gates of Q-033.
 
 ### Q-046: How do friends share the gold?
 
-- **Status:** open
+- **Status:** resolved (2026-12-28). Option 4.
 - **Raised:** 2026-12-28, by the owner: "đảm bảo lượng tiền farm" (make sure there is enough money to earn). Read as:
   everyone can always build, and the level says how much there is in all `[A]`.
 - **Found with bots:** the way of sharing decides what is fair, not who wins. The poorest of three, with a weak player
@@ -742,10 +752,13 @@ lists those still open.
 - **Options:** 1. who strikes last takes it, as in Q-033; 2. everyone alike; 3. by damage done; 4. half alike, half by
   damage done.
 - **Proposal** `[A]`: 4. A building that earns (a mill) changed nothing in the trial and can wait.
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. D4: half to all alike, half by
+  damage done.
 
 ### Q-047: How long and how hard is a game with friends?
 
-- **Status:** open
+- **Status:** resolved (2026-12-28). Option 1.
 - **Raised:** 2026-12-28, by the owner: "người chơi cần có trình mới cùng nhau qua màn đc, có độ khó, nhìu boss, chọn
   chế đọ vô hạn, hữu hạn" (players need skill to get through together; difficulty, many bosses, endless or finite to
   choose).
@@ -761,13 +774,19 @@ lists those still open.
   a boss every fifth wave and each wave a quarter stronger, 25 to 33 minutes; 2. shorter, eight waves with two bosses;
   3. only one strength.
 - **Proposal** `[A]`: 1. Endless can be stopped and taken up again.
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. E1: twelve waves with a boss at
+  5, 9 and 12, at three strengths, or endless.
 
 ### Q-048: Which achievements, and where do they live?
 
-- **Status:** open
+- **Status:** resolved (2026-12-28). Option 1.
 - **Raised:** 2026-12-28, by the owner: "có thành tựu" (with achievements).
 - **Options:** 1. about twenty, for getting on, skill, challenges, helping and endless; each player's own, on the device
   with the save; no points, no counting of enemies or days; 2. a long list with counting; 3. on the platform, for all
   games, seen by friends: it needs an addition to the contract, best together with boards (REQ-GAMES-014).
 - **Proposal** `[A]`: 1; 3 when boards come. The list is in [the game's
   page](product/games/hex-defense.md#achievements).
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. F1: about twenty achievements,
+  on the device with the save.

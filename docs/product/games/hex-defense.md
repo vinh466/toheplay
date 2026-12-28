@@ -20,7 +20,7 @@ sources:
 
 The whole game, built or not. Each part has a tier (MVP, NEXT, LATER, IDEA); what is built is only in the
 [plan](../../plans/p3-mvp/plan.md#m9--the-tower-defense-alone). `[A]` marks the master's proposal, for the owner to
-change; the larger choices are Q-034 to Q-048 in the [questions](../../questions.md), of which the last six are open.
+change; the larger choices are in the [questions](../../questions.md), Q-034 and on.
 How the game is made is in [its architecture](../../architecture/hex-defense.md); what was tried is in the [deep
 dive](../../research/2026-12-28-hex-defense-deep-dive.md), the [round on large maps and
 co-op](../../research/2026-12-28-large-maps-and-co-op.md) and the [round on borders, levels and
@@ -157,8 +157,9 @@ MVP (REQ-GAMES-022): sixteen in four chapters, each 8 to 12 waves and 5 to 18 mi
 map cho người chơi qua chế độ đơn, qua màn, tăng độ khó thử thách", many maps for playing alone, level after level,
 harder and more challenging; "5-20p đều hợp lý"). From small to large
 ([Q-041](../../questions.md#q-041-which-maps-come-first-and-how-large)). In a chapter one level brings the new thing,
-two turn it about, and a boss closes; the next chapter starts easier. How many come first is
-[Q-044](../../questions.md#q-044-how-many-levels-alone-and-how-do-they-grow-harder). Names and order are `[A]`.
+two turn it about, and a boss closes; the next chapter starts easier. Chapters 1 and 2 come first; 3 and 4 after the
+owner has played them ([Q-044](../../questions.md#q-044-how-many-levels-alone-and-how-do-they-grow-harder)). Names and
+order are `[A]`.
 
 | # | Level | Its question | Hour, season | The one new thing |
 | --- | --- | --- | --- | --- |
@@ -289,12 +290,12 @@ night with lamps, kept by day and in variants.
   the same light. Whose they are is [Q-036](../../questions.md#q-036-whose-models-does-thủ-thành-use).
 - **Movement says what happens** (MVP): enemies walk and fall, a bow and a cannon recoil, a slowed enemy wears ice, a
   tower rises when built. Small, short, and still with reduced motion.
-- **The chosen block** `[A]`: the whole block rises and lights up with a bright rim, and what stands on it rises too
+- **The chosen block:** the whole block rises and lights up with a bright rim, and what stands on it rises too
   (owner, 2026-12-28: "highlighed cái cục đó luôn", light up the whole block;
   [Q-043](../../questions.md#q-043-how-are-borders-and-the-chosen-block-drawn)). Its colour says what can be done, never
   whose it is: amber, build here; blue-grey, not enough gold; red with a short shake, not here; white, my tower; pale
   blue, a friend's. The road within a tower's reach lights up. With reduced motion it neither moves nor shakes.
-- **Whose land** (NEXT, together) `[A]`: a glowing line on the ground, each side in its player's colour and glowing
+- **Whose land** (NEXT, together): a glowing line on the ground, each side in its player's colour and glowing
   inward; two flags where a road crosses it. While one builds, other lands turn dim and one's own free cells a little
   lighter. The line grows with the distance, so it is as clear from afar.
 - **The frame** around the map is dark in every hour, with the lamps' amber for the button that goes on.
@@ -330,13 +331,13 @@ with clear lands). The room is [ADR-0015](../../decisions/0015-rooms-that-only-o
 | Land | One each with two gates, and a common one around the keep |
 | The road | Joins in one's own land; its end lies in the next friend's or in the common one ([Q-039](../../questions.md#q-039-does-the-road-in-co-op-cross-a-friends-land)), so whom I let through is somebody's |
 | The bosses' road | One, through every land: nobody holds it alone `[A]` |
-| A friend is missing | Their land is common (owner, 2026-12-28: "vào trận thiếu người thì vùng đó thành vung chung"). Its gates stay open, what it would have started with is shared out, and the enemies have 0.9 of their health for two players, 0.7 for one ([Q-045](../../questions.md#q-045-what-becomes-of-the-land-of-a-friend-who-is-missing)) `[A]` |
+| A friend is missing | Their land is common (owner, 2026-12-28: "vào trận thiếu người thì vùng đó thành vung chung"). Its gates stay open, what it would have started with is shared out `[A]`, and the enemies have 0.9 of their health for two players, 0.7 for one ([Q-045](../../questions.md#q-045-what-becomes-of-the-land-of-a-friend-who-is-missing)) |
 | Someone drops | The same from the next wave on. Their towers and their gold stay theirs, and so does the land once they are back `[A]` |
-| Money | Of each fallen enemy's gold half to all alike, half by damage done; each wave pays all the same ([Q-046](../../questions.md#q-046-how-do-friends-share-the-gold)) `[A]`. How much there is in all is a number of the level. No gifts at first |
+| Money | Of each fallen enemy's gold half to all alike, half by damage done; each wave pays all the same ([Q-046](../../questions.md#q-046-how-do-friends-share-the-gold)). How much there is in all is a number of the level. No gifts at first |
 | In a friend's land | Up to 3 towers of mine in each; they stay mine. In the common one as many as I pay for |
 | Lives | Shared, 20 for each player |
-| How long | Twelve waves with a boss at 5, 9 and 12; or endless, with a boss every fifth ([Q-047](../../questions.md#q-047-how-long-and-how-hard-is-a-game-with-friends)) `[A]` |
-| How hard | "Vừa", "Khó" or "Rất khó", chosen by who opens the room ([Q-040](../../questions.md#q-040-how-often-may-one-weak-player-cost-the-game), Q-047) `[A]` |
+| How long | Twelve waves with a boss at 5, 9 and 12; or endless, with a boss every fifth ([Q-047](../../questions.md#q-047-how-long-and-how-hard-is-a-game-with-friends)) |
+| How hard | "Vừa", "Khó" or "Rất khó", chosen by who opens the room `[A]` ([Q-040](../../questions.md#q-040-how-often-may-one-weak-player-cost-the-game), Q-047) |
 | Starting a wave, speed | When all say ready; the slowest speed asked for |
 | Pause | Anyone, for all; the panel says who `[A]` |
 | Whose is it | [Borders](#picture); the colour of the roof, base and flag, and a sign besides |
