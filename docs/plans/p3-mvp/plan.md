@@ -181,7 +181,7 @@ Decided on 2026-12-28 ([ADR-0014](../../decisions/0014-a-frame-for-many-games.md
 | `game-frame` | T2 | — | REQ-GAMES-017. One list of games, read from the built games; a build preset and `pnpm new-game`; a test that builds a game outside the workspace and plays it on the shelf. |
 | `game-delivery` | T2 | — | The SDK keeps `pause` and `settings` until the game listens; the games host compresses; a pull request runs conformance only for the games it can change, `main` for all. |
 | `shelf-continue` | T3 for the manifest (decided) | `game-frame` | Flow A: the last game, the recent ones, small pictures, filters from 12 games and a search from 20; a square picture and a kind in the manifest; pictures from the hub. |
-| `game-ui-frame` | T2 | — | The sheet, end card, stars, level grid and calendar of Chạm Ghép move into `game-ui`; the hub and the game share one menu. |
+| `game-ui-frame` | T2 | — | The sheet, end card, stars, level grid and calendar of Chạm Ghép move into `game-ui`, as behaviour a game can dress in its own look (REQ-GAMES-020); the hub's bar around a game stays neutral. |
 | `daily-stamp` | T2 | — | Chạm Ghép stamps a day at its first star (owner, 2026-12-28, "đè xuất ổn nha"). |
 
 **Done when:** the owner has accepted one flow and the ADRs; the build packets are merged; the shelf holds 20 stand-in
@@ -190,20 +190,23 @@ games on the local stack; Chạm Ghép runs on the new flow; a game on a second 
 
 ### M9 — The tower defense, alone
 
-Requirements: REQ-GAMES-018. [The research](../../research/2026-12-28-tower-defense.md) holds the stack and the open
+Requirements: REQ-GAMES-018, REQ-GAMES-020. [The research](../../research/2026-12-28-tower-defense.md) holds the stack and the open
 choices; the owner settled the play on 2026-12-28 ([log](log.md)).
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
 | [`td-slice`](packets/td-slice.md) | T3 for Three.js (decided) | — | The engine on hexagons, and one map to play from start to end: does it run, on the owner's phone too. |
-| `td-content` | T2 | `td-slice` | More maps, towers and looks, by what the slice taught. |
+| `td-look` | T2 | `td-slice` | The picture, lamps in every hour (day, dusk, night, snow): colours and light, land and water, models of towers and enemies, all instanced; the frame rate measured on the owner's phone before and after. |
+| `td-camera` | T2 | `td-look` | 52° for play, zoom and pan with two fingers, short camera moves that reduced motion turns off. |
+| `td-feel` | T2 | `td-look` | Movement and effects: walking, recoil, hits, falls, building; sound; a simpler picture for weak phones. |
+| `td-content` | T2 | `td-slice` | More maps and towers, one with two gates whose roads join, a balance where bows alone do not win, a pause in the middle of a wave. |
 
 **Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in the
 log.
 
 ### M10 — Co-op for 2 and 3 (after M9)
 
-Requirements: REQ-GAMES-019. It starts with an ADR on rooms: who holds the connection, what the contract gains, what happens
+Requirements: REQ-GAMES-019. The owner's idea is zones ([the note](../../research/2026-12-28-co-op-zones.md); Q-033 is open). It starts with an ADR on rooms: who holds the connection, what the contract gains, what happens
 when a player drops. No packet before it.
 
 ### M7 — Error and frame-time telemetry

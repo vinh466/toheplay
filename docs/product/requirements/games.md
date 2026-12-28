@@ -89,6 +89,11 @@ MVP · [ADR-0014](../../decisions/0014-a-frame-for-many-games.md), decision 4 ·
 
 MVP `[A]` · [the research](../../research/2026-12-28-tower-defense.md); game spec written with its first packet · owner, 2026-12-28
 
+### REQ-GAMES-020: A game's look is its own; the hub imposes none
+
+MVP · the hub is one space and each game decides its own: letters, colours, menus and picture. The platform shares behaviour (the
+way back, sound, theme, touch sizes, contrast), not a style `[A]` · owner, 2026-12-28 ([log](../../plans/p3-mvp/log.md))
+
 ### REQ-GAMES-019: The tower defense in co-op, for 2 and 3 players
 
 NEXT · needs an ADR on rooms first · [ADR-0014](../../decisions/0014-a-frame-for-many-games.md), decision 7 · owner, 2026-12-28
