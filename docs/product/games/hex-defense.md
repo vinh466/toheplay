@@ -36,8 +36,8 @@ A look of its own, without Tò He's brand (owner, 2026-12-28: "giữ trung lập
 The owner's choice, 2026-12-28 ([Q-032](../../questions.md#q-032-which-picture-and-camera-does-thủ-thành-take)): the night with lamps, kept by day and in
 variants.
 
-- **One style, many hours:** deep colours, long shadows, and lamps that light the stone and the road. An hour is one row of colours
-  and two lights in `client/hours.ts`; the shapes stay the same. Snow is drawn but not built; it waits for a second map.
+- **One style, many hours:** deep colours, long shadows, and lamps that light the stone and the road. An hour is one value in each
+  paint and two lights in `client/hours.ts`; the shapes stay the same. Snow is drawn but not built; it waits for a second map.
 - **The hour follows the game** `[A]`: day to wave 4, dusk from wave 5, night from wave 8. In the dark theme it is night all along.
   With reduced motion the hour changes at once.
 - **The camera** leans 52°. Zoom by two fingers and short camera moves are packet `td-camera`.

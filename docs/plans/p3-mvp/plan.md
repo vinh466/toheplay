@@ -199,7 +199,7 @@ choices; the owner settled the play on 2026-12-28 ([log](log.md)).
 | [`td-slice`](packets/td-slice.md) | T3 for Three.js (decided) | — | The engine on hexagons, and one map to play from start to end: does it run, on the owner's phone too. |
 | `td-look` | T2 | `td-slice` | The picture, lamps in every hour (day, dusk, night): colours and light, land and water, models of towers and enemies, all instanced, seen at 52°. Built; the frame rate on the owner's phone is still to be measured. |
 | `td-camera` | T2 | `td-look` | Zoom and pan with two fingers, short camera moves that reduced motion turns off. |
-| `td-feel` | T2 | `td-look` | Movement and effects: walking, recoil, hits, falls, building; sound; a simpler picture for weak phones. |
+| `td-feel` | T2 | `td-look` | Movement and effects: walking, recoil, hits, falls, building; sound; a shape, not only a tint, for an enemy slowed by frost; a simpler picture for weak phones. |
 | `td-content` | T2 | `td-slice` | More maps (one in snow) and towers, one with two gates whose roads join, a balance where bows alone do not win, a pause in the middle of a wave. |
 
 **Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in the

@@ -277,6 +277,10 @@ Append-only. Newest last.
 - **2026-12-28. td-look built: lamps in every hour.** [The game's page](../../product/games/hex-defense.md) says how. A game now goes from
   day through dusk to night `[A]`. The trial's 1,800 draw calls became about 30, with glowing parts and soft light on the ground in
   place of real lamps. The far cells of the smallest phone went from 42 × 41 to 44 × 38 px: the price of 52°.
+  - A review of the change found, and this fixes: a burst drawn without a time became a white disc; a disabled button looked like an
+    enabled one; the mark of the chosen cell was under 3:1 on day grass; a theme change during a turn waited. Left as it is
+    `[A]`: the flag of a level 3 bow in the top row loses 2 to 4 px on the smallest boards, since room for it would make the cells
+    narrower than 44 px.
 - **2026-12-28. hub-stage built: the last game is the hub's first screen.** [The look](../../architecture/look.md) is rewritten: no colour of
   the hub's own, the games' pictures and lettering carry it.
   - The manifest gained `poster` and `logo`, both optional, so protocol 1 stays and older games keep working. The decided "square

@@ -1,7 +1,7 @@
 // The game on the screen: it owns the state, turns taps into commands, moves the rules with the clock, and keeps every
 // command before the player can leave. Rules: ../rules; picture: view.ts.
 import type { Session } from '@toheplay/game-sdk';
-import { applyTheme, createHaptics, createSound, prefersReducedMotion } from '@toheplay/game-ui';
+import { createHaptics, createSound, prefersReducedMotion } from '@toheplay/game-ui';
 import { FIRST_MAP, MAPS } from '../content/maps.ts';
 import { TOWERS, type TowerKind, WAVES } from '../content/units.ts';
 import {
@@ -66,7 +66,6 @@ export function startGame(session: Session, root: HTMLElement): void {
   const haptics = createHaptics({ enabled: !session.muted });
   let shade = session.theme;
   const theme = (value: 'light' | 'dark') => {
-    applyTheme(value);
     shade = value;
     view.setHour(hourOf(shade, state.wave));
     stale = true;
