@@ -7,6 +7,7 @@ sources:
   - docs/decisions/0007-product-vision.md
   - docs/decisions/0009-private-app-for-friends.md
   - docs/decisions/0012-sign-in-with-google.md
+  - docs/decisions/0014-a-frame-for-many-games.md
   - archive/v1/tohe-PRD.md
   - docs/questions.md
 ---
@@ -18,8 +19,9 @@ Changed only through an ADR (ADR-0001). Decided by [ADR-0007](../decisions/0007-
 
 ## What Tò He is
 
-> "Casual mini-game portals are full of ads and interruptions. Tò He is a calm alternative: a handful of small
-> games, no ads, no tracking, playable in a phone browser in seconds." (v1 PRD §1)
+Casual mini-game portals are full of ads and interruptions. Tò He is a calm alternative: a frame for twenty and more
+games, each built on its own, with no ads and no tracking, playable in a phone browser (v1 PRD §1, changed by
+[ADR-0014](../decisions/0014-a-frame-for-many-games.md)). A small game plays in seconds; a heavy one shows its own loading.
 
 - **The name.** *Tò he* are Vietnamese figurines made of coloured rice dough: small, bright and shaped quickly. Each
   game is one such figurine (v1 PRD §1).
@@ -74,7 +76,7 @@ v1 (its PRD and code) is an input to compare against, not a default to copy.
 2. **Reaching someone with a link** on Android and iPhone browsers. In-app browsers (Zalo, Messenger, Facebook) are
    best effort: not tested, not promised (ADR-0007; owner, 2026-12-07, in the
    [P2 log](../plans/p2-architecture/log.md)).
-3. **Many small games in one place**, sharing one catalog, profiles, saves and scores. Public boards hold only results
+3. **Many games in one place**, sharing one catalog, profiles, saves and scores. Public boards hold only results
    the platform trusts (v1 PRD §1).
 4. **Fast game creation with AI help.** AI agents are the main builders of games and assets (v1 PRD §1).
 5. **Technology freedom for each game**, behind one stable contract (v1 PRD §1).
@@ -101,14 +103,15 @@ amend.
 
 ## Non-goals
 
-From v1 PRD §2, kept as written (ADR-0007).
+From v1 PRD §2, kept as written (ADR-0007), except real-time play, which
+[ADR-0014](../decisions/0014-a-frame-for-many-games.md) amends.
 
 - No ads, no in-app purchases, no subscriptions, no monetisation of any kind. PB-08 (voluntary support) would need a
   change to this vision first, which takes an ADR (ADR-0001).
 - No third-party analytics or scripts.
 - No free-text chat, social feed, friends list, or content uploaded by players. Online rooms have preset reactions
   only.
-- No real-time action multiplayer. Turn-based tables are the goal.
+- No real-time play against each other. Turn-based tables, and real-time co-op for 2 to 3 friends, are the goal.
 - No native apps: "the installed PWA is the app".
 - No scale beyond what one API instance serves.
 

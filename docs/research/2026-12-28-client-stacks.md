@@ -1,7 +1,7 @@
 ---
 id: RES-2026-12-28-client-stacks
 title: What the platform needs to host games built on different client stacks
-status: draft
+status: closed
 date: 2026-12-28
 sources:
   - docs/plans/p3-mvp/plan.md
@@ -80,3 +80,9 @@ Real Godot and Unity exports; threads, which need cross-origin isolation; a real
 **Option 1**, with high confidence that the contract is the right seam: six stacks went through it unchanged. Before the
 next game: a shared build preset (1 above), an SDK that keeps `pause` and `settings` (2), compressed files (5). With the
 first engine game: `loading`, `playable` and the budget (4, 6). Heavy engines wait until a game asks for one.
+
+## Conclusion
+
+Closed 2026-12-28. The contract stays as it is, and a heavy game handles its own loading: no `loading` or `playable`
+message and no budget that fails a game, against this note's option 1. The build preset, the SDK that keeps `pause`, and
+compressed files are to be built. [ADR-0014](../decisions/0014-a-frame-for-many-games.md), decision 3.
