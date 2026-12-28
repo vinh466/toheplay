@@ -191,11 +191,12 @@ games on the local stack; Chạm Ghép runs on the new flow; a game on a second 
 
 ### M9 — The tower defense, alone
 
-Requirements: REQ-GAMES-018, REQ-GAMES-020 to REQ-GAMES-023. The whole game is in [its
+Requirements: REQ-GAMES-018, REQ-GAMES-020 to REQ-GAMES-023, REQ-GAMES-025 to REQ-GAMES-027. The whole game is in [its
 page](../../product/games/hex-defense.md), how it is built in [its architecture](../../architecture/hex-defense.md), and
 what was tried in the [deep dive](../../research/2026-12-28-hex-defense-deep-dive.md), the [round on large maps and
-co-op](../../research/2026-12-28-large-maps-and-co-op.md) and the [round on borders, levels and
-bosses](../../research/2026-12-28-borders-campaign-and-bosses.md).
+co-op](../../research/2026-12-28-large-maps-and-co-op.md), the [round on borders, levels and
+bosses](../../research/2026-12-28-borders-campaign-and-bosses.md) and the [round on acting and last
+forms](../../research/2026-12-29-acting-on-a-cell-and-last-forms.md).
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
@@ -205,7 +206,9 @@ bosses](../../research/2026-12-28-borders-campaign-and-bosses.md).
 The owner answered [Q-034 to
 Q-048](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in) on 2026-12-28, and with
 the last six asked for one round more: how one acts on a chosen cell, how a tower says what it does, and a last form to
-choose for each tower. **No packet starts before the owner has read it.** In this order `[A]`:
+choose for each tower. It is written, and its choices are [Q-049 to
+Q-054](../../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand). **No packet starts before the owner has
+read it.** `td-act` and `td-forms` stand here as proposed; another answer moves them. In this order `[A]`:
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
@@ -221,12 +224,14 @@ choose for each tower. **No packet starts before the owner has read it.** In thi
 | `td-art` | T2 | `td-world` | Monsters from the packs in our light, and how they walk and fall; loading them with their level. |
 | `game-sound` | T2 | — | `game-ui` plays recorded sounds and loops, with a volume for each group and a limit on voices. |
 | `td-feel` | T2 | `td-art`, `game-sound` | Recoil, hits, falls, building; ice on a slowed enemy; sound; the simpler picture for weak phones, and the pictures a second of the last wave. |
-| `td-screens` | T2 | `td-parts` | Choosing a level, the coming wave, the result, the player's own pause, keys; level 1 teaches by doing. |
+| [`td-act`](packets/td-act.md) | T2 (Q-049 to Q-051) | `td-camera`, `td-parts` | Acting on a chosen cell: its buttons, the card that says what one gets, the one panel for every choice to come; time that slows while one reads; pictures of the towers from their models. |
+| `td-screens` | T2 | `td-act` | Choosing a level; the coming wave, where a touched picture tells the enemy's name and what stops it; the result; the player's own pause; every key; the small map's place beside the buttons; level 1 teaches by doing, with the buttons of `td-act`. |
 | `td-light` | T2 (Q-035) | `td-balance`, `td-world` | The rule of light, the picture of lamplight, the lamp, level 3. |
-| *Stop* | | | *The owner plays the three levels on a real phone. Frame time goes in the log; the numbers of light are settled; the rest is ordered again.* |
+| *Stop* | | | *The owner plays the three levels on a real phone. Frame time goes in the log; the numbers of light are settled; so is whether a thumb hides what it acts on; the rest is ordered again.* |
 | *4. The whole game* | | | |
 | `td-bosses` | T2 | the stop, `td-art` | The five bosses: what they do, their models and signs, the panel's warning, the red arrows. |
-| `td-content` | T2 | `td-bosses`, Q-044 | Chapters 1 and 2, eight levels: lake, horseshoe, hill, river, a road that splits, gorge; poison; three strengths; lamps won. |
+| [`td-forms`](packets/td-forms.md) | T2 (Q-052 to Q-054) | `td-act`, `td-balance`, `td-bosses` | A last form for a tower at level 3, one of three, and whom it aims at: rules, looks, numbers from the lab; then every level's number again. |
+| `td-content` | T2 | `td-bosses`, `td-forms`, Q-044 | Chapters 1 and 2, eight levels: lake, horseshoe, hill, river, a road that splits, gorge; poison; three strengths; lamps won. |
 | *Stop* | | | *The owner plays the first two chapters; what is liked and what is not shapes the next two.* |
 | `td-content-2` | T2 | the stop | Chapters 3 and 4, eight levels: islands, bridges, harbour, wood, valley, hourglass, star; ghosts, snow. |
 

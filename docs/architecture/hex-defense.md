@@ -8,6 +8,7 @@ sources:
   - docs/research/2026-12-28-hex-defense-deep-dive.md
   - docs/research/2026-12-28-large-maps-and-co-op.md
   - docs/research/2026-12-28-borders-campaign-and-bosses.md
+  - docs/research/2026-12-29-acting-on-a-cell-and-last-forms.md
   - docs/research/2026-12-28-engines-and-growth.md
   - docs/decisions/0014-a-frame-for-many-games.md
 ---
@@ -16,9 +17,12 @@ sources:
 
 The design of `games/hex-defense`: what a player gets is in [the game's page](../product/games/hex-defense.md), numbers
 and trials in the [deep dive](../research/2026-12-28-hex-defense-deep-dive.md), the [round on large maps and
-co-op](../research/2026-12-28-large-maps-and-co-op.md) and the [round on borders, levels and
-bosses](../research/2026-12-28-borders-campaign-and-bosses.md). A part that is not in the code yet names the packet that
-brings it, in *italics*; the order of packets is in the [plan](../plans/p3-mvp/plan.md#m9--the-tower-defense-alone).
+co-op](../research/2026-12-28-large-maps-and-co-op.md), the [round on borders, levels and
+bosses](../research/2026-12-28-borders-campaign-and-bosses.md) and the [round on acting and last
+forms](../research/2026-12-29-acting-on-a-cell-and-last-forms.md). A part that is not in the code yet names the packet
+that brings it, in *italics*; the order of packets is in the
+[plan](../plans/p3-mvp/plan.md#m9--the-tower-defense-alone). *td-act* and *td-forms* are proposals until the owner
+answers Q-049 to Q-054.
 
 ## 1. Parts
 
@@ -51,7 +55,10 @@ brings it, in *italics*; the order of packets is in the [plan](../plans/p3-mvp/p
   gives all of it back when it is left *(td-parts: `dispose` for the scene; td-screens: the levels)*.
 - **The clock** turns screen time into whole steps, 20 a second. One picture brings at most 100 ms; a longer gap is
   dropped, not caught up. The picture is drawn between the last step and the next.
-- **Speed** is more steps for the same time. **Pause** is none; commands are still taken *(td-screens)*.
+- **Speed** is more steps for the same time. **Pause** is none; commands are still taken *(td-screens)*. **Reading** is
+  a fifth of the steps, alone and only while something is shown or a panel is open during a wave *(td-act,
+  [Q-050](../questions.md#q-050-how-does-one-act))*. It is the clock's own affair: the rules never know, so a game is
+  the same however long one reads.
 - **Drawn only when something changes**, so a waiting game costs no battery.
 
 ## 3. State, commands, events
@@ -64,6 +71,16 @@ brings it, in *italics*; the order of packets is in the [plan](../plans/p3-mvp/p
   aim and shoot; the wave ends. Commands go in before the step.
 - **No clock, no chance, no fractions in the rules.** What needs chance takes it from a seed in the state
   (`packages/rules`) *(td-content, endless)*.
+- **A last form is a record, not a kind** *(td-forms,
+  [Q-052](../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several))*. A tower keeps its kind and may
+  hold a form: numbers like those of a level, and a few of nine small deeds the step knows: several targets, a shot that
+  runs on in a line, the strongest first, through armour, fire left on the road, a shot in three parts, all in reach at
+  once, standing still, brittle. A new form is a new record; only a new deed is new code. Fire is the one thing that
+  lies on the road, so it has a list of its own in the state.
+- **`form` and `aim` are commands** like any other *(td-forms)*: with a player and a cell, asked of the same function,
+  in the row of orders with friends. The level says whether there are forms and how many of each a player may have
+  ([Q-053](../questions.md#q-053-how-many-towers-may-take-the-same-last-form)); a tower without an aim of its own takes
+  whom it takes today.
 - **A boss is an enemy with a deed** *(td-bosses)*: one function for each kind, called once a step after the walking. It
   reads and changes the state and leaves an event for the picture and the sound; the panel's warning and the red arrows
   read the level's list of waves.
@@ -142,7 +159,8 @@ brings it, in *italics*; the order of packets is in the [plan](../plans/p3-mvp/p
   best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
 - **One look for each tower and enemy** *(td-parts)*: a record with its shapes for each level, near and far, its light,
   its shot and its fall, required by its type. A new tower without a look does not compile; today it is drawn as a
-  cannon.
+  cannon. A last form *(td-forms)* has a look of its own too: a foot, a head that turns where it aims, how high it
+  stands and where its shot leaves.
 - **Enemies walk** *(td-art)* by a texture that holds the moves of their bones: one draw for each kind, however many.
 - **Two qualities** *(td-feel)*: the full one; and a simple one without shadows, with far meshes sooner, fewer particles
   and a pixel ratio of at most 1.5. The game measures its first seconds and chooses; the player can change it.
@@ -172,6 +190,9 @@ picture, so it is tested without one. If it must grow, `camera-controls` (MIT, 1
   meshopt packs it. The result is checked in; a test bakes again and compares.
 - **`assets/credits.json`** names each source: page, author, licence, the day it was read, the fingerprint of the file.
   A file without an entry fails the build (REQ-GAMES-012).
+- **The pictures on buttons and in panels are taken from the models themselves** *(td-act)*, by the step that bakes
+  these: every tower, form and enemy by day, in one image. They cannot differ from what stands on the land, and opening
+  the game does no work for them.
 - **No pictures inside models:** the platform's policy refuses `blob:` addresses, and a corner that names its colour
   needs none.
 - **Loading:** land and towers first, then the monsters of the level, then sound. The board shows at once and says what
@@ -187,6 +208,37 @@ picture, so it is tested without one. If it must grow, `camera-controls` (MIT, 1
   button was replaced under the finger.
 - A button asks `allowed()` and holds its command; keys press the same buttons.
 - Words live in one file for each language; no word is in the code of a panel.
+
+**Acting on a cell** *(td-act; what the player gets is [on the game's
+page](../product/games/hex-defense.md#acting-on-a-cell), open in
+[Q-049](../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand) to
+[Q-051](../questions.md#q-051-how-does-a-tower-say-what-it-does))*. The screen knows no tower by name. It draws lists,
+and each list answers one question about the state; so a new tower, form or setting is a line of data, and buttons, keys
+and spoken labels never disagree.
+
+| Question | Asked of | Answer |
+| --- | --- | --- |
+| What can be done here? | `actionsOf(state, me, cell)` | A list: which side of the block, name, picture, price or gain, allowed, too dear or not and why; the command it gives, or the panel it opens |
+| What is this tower? | `factsOf(tower)` | A list of name and number, in order, only those that apply |
+| What is it worth here? | the trial table | How many of a crowd, of those with armour, of the large ones |
+| What is there to choose? | one list for each panel: `forms`, `aim`, `facts` | Options with picture, name, line, price and why not; notes; what comes next; the one button |
+| Where does all of it stand? | `placeNear(way, sizes, block, free part of the screen)` | A box for each button and for the card, and how far the map must glide |
+
+- **One panel draws every such list.** A fourth use is a new list, not a new panel. A sheet at the bottom upright on a
+  phone, a column at the right otherwise; on a low screen the options stand in a row and only the chosen one is
+  explained.
+- **The placing is a pure function.** It gets sizes and gives boxes, and touches neither the DOM nor the camera. So the
+  page and the test ask the same function: the test asks it about every cell of every level on three screens. The four
+  ways of Q-049 are one word in it.
+- **The buttons follow the block** when the map moves, by moving them, not by making them anew. They are made again only
+  when their list changes, which also keeps WebKit's clicks.
+- **The trial table** plays the real rules on a few cells: this tower, the towers within four cells, one road, and a
+  line of enemies as strong as those of the next wave. Who falls stands up again at once, so a blow larger than what was
+  left is not counted. Run to its end twice, with the tower and without, it gives the three numbers of the card. Run for
+  ever it is the film of a last form, drawn by the same scene in pale figures. So what is shown before paying is what
+  one gets, and nobody keeps a second set of numbers. A last form is asked about the last wave, everything else about the
+  next. It lives in `rules/`, which the lab uses too, and each answer is kept until the wave or a neighbour changes.
+- **A preview is no command.** It stays on one phone, never enters the state, and never goes through the room.
 
 ## 10. Together
 
@@ -225,6 +277,8 @@ fewer pixels; then smaller lands.
 | The same game everywhere | Those games in Node, Chromium and WebKit *(td-levels)* | every pull request |
 | Balance | The lab: each level by three kinds of bot at three strengths, against the targets of the game's page *(td-balance)* | a change of `content` or `rules` |
 | Networks | Two to four phones, simulated Wi-Fi, 4G, poor 4G, one that drops, one that is spoiled *(td-coop)* | a change of `rules` or `net` |
+| Buttons at a cell | Every cell of every level on a phone upright, on its side, and a computer: nothing off the screen, nothing over another, 44 px and more, how much road in reach is hidden *(td-act)* | every commit |
+| What the card promises | The three numbers of each tower, level and form at a few known cells, kept as known values; each last form is worth more than none in at least one row *(td-act, td-forms)* | a change of `content` or `rules` |
 | Picture | Each level and hour, on a phone and a computer; touch by real touch events | every pull request, seen by a person |
 | The platform's rules | Conformance and e2e, Chromium and WebKit | every pull request |
 | A real phone | The owner plays; the pictures a second of the last wave go in the log | each stage of the plan |

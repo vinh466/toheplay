@@ -348,3 +348,26 @@ Append-only. Newest last.
     were drawn again in every picture.
   - Not checked: a real phone, real Safari, people, a network. The good bot knows three plans only, and lamps, poison
     and ghosts are not in the lab yet.
+- **2026-12-29. Six answers, and a round on acting, on what a tower says, and on last forms.** The owner answered Q-043
+  to Q-048 ("A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó") and in the same message asked for more: the screen
+  for acting, with the actions above and below a chosen tile; an action that opens a panel of options, a form that can
+  grow; a way for towers to show what they do so that a player understands; and "ultimate" forms, several, one to
+  choose, once the level is enough. The words are in [the
+  note](../../research/2026-12-29-acting-on-a-cell-and-last-forms.md).
+  - Tried in the same scratch folder; nothing of it is in the product: four ways to place the actions of a cell, one
+    card and one panel for all of them, three rows that say what a tower is good for at its very cell, nine last forms
+    with rules and looks of their own, and a choice of aim. With the forms switched off, the copy of the rules still
+    plays the old games step for step.
+  - Found: at 927 places on three screens nothing is cut off and nothing overlaps; no way of placing the buttons is best
+    at everything, the owner's own lies in the middle. All nine forms are worth their price (8 to 12%), together about a
+    fifth; which one is taken hardly matters yet. "Once" and "as many as one pays for" are equally strong. With forms two
+    good players and a weak one win 93 of 100 games on the lands for friends instead of 67, so every level's number must
+    be found again.
+  - Proposed, not decided: Q-049 to Q-054. Turned round by it: the one panel at the bottom, a choice of two forms put
+    off to later, and the great crossbow as a tower of its own.
+  - Corrected on the way: strength counted as damage a second said that frost is worth nothing; a line of one large
+    enemy read 0; a last form was weighed against the next wave though it stays to the end; on a phone on its side the
+    button that chooses had fallen off the panel, and buttons were cut off at the sides while the map glided; with the
+    first numbers only four of the nine forms made the good bot clearly stronger.
+  - Written: the packets `td-act` and `td-forms`; `td-screens` and `td-content` follow them.
+  - Not checked: a real phone, real Safari, people, a network. No bot uses the choice of aim.

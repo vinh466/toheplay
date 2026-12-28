@@ -114,6 +114,27 @@ MVP for the block, NEXT for the lands, with co-op ·
 NEXT · for skill, getting on and helping, never for hours or days; on the device first `[A]` ·
 [Q-048](../../questions.md#q-048-which-achievements-and-where-do-they-live) · owner, 2026-12-28
 
+### REQ-GAMES-025: Choosing a cell of the tower defense shows what one can do there, and an action can open a panel of options
+
+MVP `[A]` · where the actions stand and how one acts are open in
+[Q-049](../../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand) and
+[Q-050](../../questions.md#q-050-how-does-one-act) · [the game's page](../games/hex-defense.md#acting-on-a-cell), [the
+trial](../../research/2026-12-29-acting-on-a-cell-and-last-forms.md) · owner, 2026-12-28
+
+### REQ-GAMES-026: A tower of the tower defense says what it does, so that a player understands it before paying
+
+MVP `[A]` · how is open in [Q-051](../../questions.md#q-051-how-does-a-tower-say-what-it-does) · [the game's
+page](../games/hex-defense.md#acting-on-a-cell), [the
+trial](../../research/2026-12-29-acting-on-a-cell-and-last-forms.md#3-what-a-tower-says) · owner, 2026-12-28
+
+### REQ-GAMES-027: At its highest level a tower takes a last form, one chosen from several
+
+MVP `[A]` · how many, how final and how many of each are open in
+[Q-052](../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) and
+[Q-053](../../questions.md#q-053-how-many-towers-may-take-the-same-last-form); a choice of aim beside them in
+[Q-054](../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at) · [the game's
+page](../games/hex-defense.md#last-forms) · owner, 2026-12-28
+
 ### REQ-GAMES-019: The tower defense in co-op, for 2 and 3 players
 
 NEXT · large fixed lands made for three, a land with two gates for each and a common one around the keep; whoever is

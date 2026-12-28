@@ -790,3 +790,93 @@ lists those still open.
 - **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
   F1, please; everything looks great to me), on the board that carried these proposals. F1: about twenty achievements,
   on the device with the save.
+
+### Q-049: Where do the actions of a chosen cell stand?
+
+- **Status:** open.
+- **Raised:** 2026-12-28, by the owner: "có thể chọn tile thì show action trên và dưới cái đang chọn đc k" (when one
+  chooses a tile, could the actions show above and below what is chosen).
+- **Tried** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#1-where-the-actions-stand)): four ways,
+  with the same buttons and the same card, placed by one rule and measured at some 900 places on three screens. On a
+  phone upright, for a free cell: 1 hides 28% of the road in reach and leaves the map still at 64 places of 100; 2 hides
+  41% and leaves it still at 76; 3 hides 25%, still at 22; 4 hides nothing, still at 14, and the finger goes four times
+  as far. No way is best at everything.
+- **Options:** 1. above and below the block: what builds or raises above it; sell, aim and details below; the card with
+  what one gets above all; 2. read above, press below: the card above, every button below, so the finger does not cover
+  the block; 3. a ring around it; 4. the panel at the bottom, as in the game now.
+- **Proposal** `[A]`: 1, the owner's own idea. The buttons are where the eye already is, a row moves along the edge of
+  the screen where a ring cannot, and six towers fit on a phone in two rows. If the owner's hand hides too much on a
+  real phone, 2 is one word in the same rule.
+
+### Q-050: How does one act?
+
+- **Status:** open.
+- **Raised:** 2026-12-28, by the owner: "còn cần nghiên cứu thêm về HUD cho tương tác" (the screen for acting needs more
+  research).
+- **Found** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#2-how-one-acts)): Kingdom Rush asks for a
+  second touch on phones; Arknights slows time while one looks, but not when several play. Option 1 was tried in the
+  scratch world, by a machine and not yet by a hand on a phone.
+- **Options:** 1. the first touch shows what it will be, the second does it; a mouse shows by pointing and does it with
+  one click; selling always takes two; alone, time runs at a fifth while something is looked at or a panel is open,
+  never with friends; 2. one touch does it at once.
+- **Proposal** `[A]`: 1. A wrong touch costs nothing, and what one pays for is seen first. 2 is faster by one touch, and
+  with it nobody sees what a tower does before it stands.
+
+### Q-051: How does a tower say what it does?
+
+- **Status:** open.
+- **Raised:** 2026-12-28, by the owner: "các tower cần cách thể hiện nọi dung thông số chẳng hạn để player hiểu" (towers
+  need a way to show what they do, their numbers for example, so that a player understands).
+- **Tried** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#3-what-a-tower-says)): the number is
+  played by the game's own rules, not computed, so a bend of the road, armour and what frost does for its neighbours all
+  count.
+- **Options:** 1. three rows: how many of the next wave it is good for at this very cell, beside the towers around it,
+  of a crowd, of those with armour, of the large ones; old to new when it is raised; the plain numbers one touch away
+  under "Chi tiết"; 2. the plain numbers only: damage, speed, reach; 3. words only.
+- **Proposal** `[A]`: 1. Nobody has to work out what 28 damage means against armour 12. Not known: whether people read
+  the rows without being told how.
+
+### Q-052: Does a tower end in a last form, chosen from several?
+
+- **Status:** open.
+- **Raised:** 2026-12-28, by the owner: "nâng cấp mở rộng thêm dạng ultimate nhìu dạng (chọn 1) khi đủ level" (upgrades
+  that go on into "ultimate" forms, several, choose one, once the level is enough). The owner asks for it; how many, and
+  how final, is open.
+- **Tried** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-forms)): nine forms, three for
+  each of the three towers, in the world and in the bots' lab. The list is in [the game's
+  page](product/games/hex-defense.md#last-forms).
+- **Options:** 1. three for each tower, one chosen at level 3, one price within a tower, kept to the end of the game;
+  selling is the way out; 2. two for each; 3. none for now.
+- **Found with bots:** each of the nine is worth its price (8 to 12% more health of the enemies held), and all together
+  make a good player about a fifth stronger. Which one is chosen hardly matters yet.
+- **Proposal** `[A]`: 1. Each of the three is meant for something else, a crowd, a straight stretch, a bend, a crossing,
+  a boss, and looks and plays differently. With the numbers of now no choice is wrong, which suits a calm game; should
+  the place decide more, *td-forms* makes each weaker away from its home. 2 is a third less to draw and to balance.
+- **What it brings with it:** every level's number is found again with forms, the lands for friends first: there two
+  good players and a weak one win 93 of 100 games instead of 67.
+- **Settled later, whatever is chosen:** which level brings them. Each level has one new thing, and none of the sixteen
+  names the forms yet.
+
+### Q-053: How many towers may take the same last form?
+
+- **Status:** open. Only matters if [Q-052](#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) is 1 or 2.
+- **Raised:** 2026-12-29, by the master, from the trial.
+- **Found with bots** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-forms)): both are
+  equally strong, and a game has about three forms either way, the first at wave 6. Free to repeat, a bot that chooses
+  builds only Mắt Cú of the bow's three; with "once" it builds all three.
+- **Options:** 1. each form once for each player: nine at most, with the three towers of now; 2. as many as one pays
+  for.
+- **Proposal** `[A]`: 1. It costs no strength, more kinds are seen in a game, and no form becomes the answer to
+  everything. It is one word in a level, so it can be tried the other way. With friends each player has their own.
+
+### Q-054: May a player say whom a tower aims at?
+
+- **Status:** open.
+- **Raised:** 2026-12-28, by the owner: "có thể chọn action r show ra panel option/custom gì đó" (an action could open a
+  panel with options or settings). Read as: a setting of the tower itself, and its aim is the first `[A]`. The game's
+  page had it as LATER.
+- **Tried** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#6-whom-a-tower-aims-at)): "Ngắm" with
+  nearest the keep, as now; the strongest; nearest the tower; the last of the line. Not measured, no bot uses it.
+- **Options:** 1. it comes together with the last forms, because the same panel carries it; 2. later.
+- **Proposal** `[A]`: 1. The panel is there by then, and it shows that a new setting is a new list and no new screen.
+  Who never opens it plays as before.
