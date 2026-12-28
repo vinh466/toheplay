@@ -1,5 +1,5 @@
 // Every number of the game that is a matter of taste: towers, enemies and waves. Whole numbers only. Times are in
-// steps (20 a second), distances in 1024ths of a cell. A new tower or enemy is a new line here and a shape in the view.
+// steps (20 a second), distances in 1024ths of a cell. A new tower or enemy is a new line here and a shape in models.ts.
 import { UNIT } from '../rules/hex.ts';
 
 export const STEPS_PER_SECOND = 20;

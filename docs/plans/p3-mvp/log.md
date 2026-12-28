@@ -274,3 +274,10 @@ Append-only. Newest last.
   ([Q-031](../../questions.md#q-031-which-look-does-the-hub-take)); 52° and the lamps for Thủ Thành, by day and in variants too (Q-032). For
   co-op, zones with two gates each and each player's own economy: tried with bots in a scratch folder,
   [the note](../../research/2026-12-28-co-op-zones.md), with its open rules in Q-033.
+- **2026-12-28. td-look built: lamps in every hour.** [The game's page](../../product/games/hex-defense.md) says how. A game now goes from
+  day through dusk to night `[A]`. The trial's 1,800 draw calls became about 30, with glowing parts and soft light on the ground in
+  place of real lamps. The far cells of the smallest phone went from 42 × 41 to 44 × 38 px: the price of 52°.
+  - A review of the change found, and this fixes: a burst drawn without a time became a white disc; a disabled button looked like an
+    enabled one; the mark of the chosen cell was under 3:1 on day grass; a theme change during a turn waited. Left as it is
+    `[A]`: the flag of a level 3 bow in the top row loses 2 to 4 px on the smallest boards, since room for it would make the cells
+    narrower than 44 px.
