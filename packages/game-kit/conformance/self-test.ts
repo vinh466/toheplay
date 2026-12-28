@@ -10,6 +10,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { readGameWorkerConfig, WORKER_FILE, writeGameWorker } from '@toheplay/game-sdk/build';
+import { networkReporter } from './playwright.ts';
 
 const kitRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const helloDist = resolve(kitRoot, '../../games/hello/dist');
@@ -189,7 +190,7 @@ try {
       ...dirs,
       '--',
       'game.spec',
-      '--reporter=json',
+      `--reporter=json,${networkReporter}`,
       ...process.argv.slice(2),
     ],
     { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: report } },

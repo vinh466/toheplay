@@ -15,8 +15,10 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { busyPortMessage, type StackPort, stackPorts } from './stack-ports.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PROJECT = 'toheplay';
@@ -40,8 +42,42 @@ function compose(...args: string[]): number {
   return result.status ?? 1;
 }
 
-const commands: Record<string, (rest: string[]) => number> = {
-  up: () => compose('up', '--detach', '--wait'),
+/** Whether something listens on 127.0.0.1:`port`. */
+function isBusy(port: number): Promise<boolean> {
+  return new Promise((done) => {
+    const probe = createServer();
+    probe.once('error', (error: NodeJS.ErrnoException) => done(error.code === 'EADDRINUSE'));
+    probe.listen(port, '127.0.0.1', () => probe.close(() => done(false)));
+  });
+}
+
+async function freePortAfter(port: number): Promise<number> {
+  let next = port + 1;
+  while (await isBusy(next)) next += 1;
+  return next;
+}
+
+function docker(...args: string[]): string {
+  return spawnSync('docker', args, { cwd: root, encoding: 'utf8' }).stdout ?? '';
+}
+
+/** Says which of the stack's ports somebody else holds, and what to change; true when there is one. */
+async function portsTaken(): Promise<boolean> {
+  const running = docker('compose', '-p', PROJECT, '-f', COMPOSE_FILE, 'ps', '--status', 'running', '--services');
+  const ours = new Set(running.split('\n').filter(Boolean));
+  const others = stackPorts(process.env).filter((port: StackPort) => !ours.has(port.service));
+  let taken = false;
+  for (const port of others) {
+    if (!(await isBusy(port.port))) continue;
+    taken = true;
+    const holder = docker('ps', '--filter', `publish=${port.port}`, '--format', '{{.Names}}').split('\n')[0];
+    console.error(busyPortMessage(port, holder || undefined, await freePortAfter(port.port)));
+  }
+  return taken;
+}
+
+const commands: Record<string, (rest: string[]) => number | Promise<number>> = {
+  up: async () => ((await portsTaken()) ? 1 : compose('up', '--detach', '--wait')),
   down: () => compose('down'),
   reset: () => compose('down', '--volumes'),
   logs: (rest) => compose('logs', '--follow', ...rest),
@@ -61,4 +97,4 @@ if (!command) {
   console.error(`usage: node scripts/stack.ts <${Object.keys(commands).join('|')}> [args]`);
   process.exit(2);
 }
-process.exit(command(rest));
+process.exit(await command(rest));

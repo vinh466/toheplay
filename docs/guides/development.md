@@ -41,11 +41,53 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 | `pnpm test` | Vitest in every package (`turbo run test`). |
 | `pnpm build` | Build every package to its `dist/` (`turbo run build`). |
 | `pnpm check:docs` | The knowledge-base check of ADR-0001 (`node scripts/check-docs.ts`). |
+| `pnpm lab`, `pnpm lab shots` | The whole app on a throwaway stack, signed in, and pictures of every screen; see [The agent's loop](#the-agents-loop). |
+| `pnpm e2e` | The Play hub's end-to-end suite; see [End-to-end tests](#end-to-end-tests). Not part of `verify`. |
 | `pnpm conformance` | The browser suite of the Game Contract for every game; see [Conformance](#conformance). Not part of `verify`. |
+| `pnpm check:scripts` | The tests of `scripts/` (`node --test`). |
 | `pnpm check:boundaries` | The API's module boundary check (`scripts/check-boundaries.ts`), after its fixture tests. |
 | `pnpm db:migrate` | Run every API module's migrations against `DATABASE_URL`; see [API](#api). |
 
 `node scripts/check-docs.ts --fix` regenerates the ADR index, `docs/decisions/README.md`. Never edit that file by hand.
+
+## The agent's loop
+
+One pass over a change, for an agent working alone or a person. Everything runs on this machine, on throwaway stacks
+with free ports, so it works beside the dev stack and in several worktrees at once (packet
+[local-loop](../plans/p3-mvp/packets/local-loop.md)). It needs Docker, `openssl` and Playwright's browsers
+([End-to-end tests](#end-to-end-tests)).
+
+| Step | Command | Costs about |
+| --- | --- | --- |
+| 1. Change it, with its unit tests | `pnpm --filter <package> test` | seconds |
+| 2. Look at it | `pnpm lab shots <screen...>`, then open the pictures | 35 s; every screen, 1 min |
+| 3. Drive what changed | `pnpm --filter @toheplay/play e2e --project chromium <file>` | 30 s and the tests |
+| 4. A game changed: the contract | `pnpm conformance <game>` | 1 min per game |
+| 5. Before the commit | `pnpm verify`, `pnpm e2e` | 1 to 3 min each |
+
+- **`pnpm lab shots`** saves `.dev/shots/<width>x<height>-<light or dark>/<screen>.png` at 412 × 800, 360 × 640 and
+  1280 × 800. Look at them: a test says that a button is there, a picture says that it looks right. The screens are one
+  list, `apps/play/e2e/screens.ts`; a new page, a new game or a new state worth seeing adds its lines there. A screen
+  that does not open fails the command, and its picture shows what was there instead.
+- **`pnpm lab`** starts the same stack and stays up: the app, the entry page, every built game and the database, with a
+  player signed in. It prints the addresses and writes them to `.dev/lab.json` with the player's browser state, so a
+  script opens any page already signed in:
+
+  ```js
+  const lab = JSON.parse(readFileSync('.dev/lab.json', 'utf8'));
+  const context = await browser.newContext({ storageState: lab.storageState, ignoreHTTPSErrors: true });
+  await (await context.newPage()).goto(lab.play);
+  ```
+
+  Stop it with Ctrl+C or `kill <pid>` (the `pid` in the file). Killed outright, it still leaves no container and no
+  process, only the file and a folder in the system temp folder.
+- **Workers.** E2E and conformance use 4 workers on a developer's machine and half the cores in CI.
+  `TOHE_TEST_WORKERS=2` lowers it when the machine is busy. Retries stay 0: a flaky test is a bug to find.
+- **`ERR_NETWORK_CHANGED`.** Chromium drops its connections when an IPv4 address appears on or leaves the machine, as
+  when any project makes or removes a Docker network: `docker compose up` and `down` anywhere, and here `pnpm stack:up`,
+  `stack:down`, `stack:reset` and `pnpm cluster`. The suites and the lab do not, so do not run those beside a suite. No
+  suite can stop another project, so both name the failed tests during which it happened. Run those again; look into every other failure.
+- **What it cannot show:** a real phone (touch, speed, Safari on iOS), sound and vibration.
 
 ## What `verify` runs
 
@@ -54,12 +96,13 @@ In order, stopping at the first failure:
 1. `biome check`: formatting, lint and import order for the whole repository, except `archive/`, `dist/`, `.turbo/`,
    the generated ADR index and the lockfile. Markdown is linted but not reformatted. `biome check --write` applies the
    safe fixes.
-2. `pnpm check:boundaries`: the fixture tests of `scripts/check-boundaries.ts` (`node --test`), then the check itself
+2. `pnpm check:scripts`: the tests of the scripts at the root.
+3. `pnpm check:boundaries`: the fixture tests of `scripts/check-boundaries.ts` (`node --test`), then the check itself
    on `apps/api/src`. The rule is in [apps/api/src/modules/README.md](../../apps/api/src/modules/README.md#the-boundary-rule).
-3. `turbo run typecheck test build`: in every package, in dependency order. A package's `typecheck` and `test` wait
+4. `turbo run typecheck test build`: in every package, in dependency order. A package's `typecheck` and `test` wait
    for the `build` of the packages it depends on. The API's tests include its integration tests, which need Docker
    (see [API](#api)).
-4. `node scripts/check-docs.ts`.
+5. `node scripts/check-docs.ts`.
 
 CI (`.github/workflows/ci.yml`) runs `pnpm install --frozen-lockfile`, then `pnpm verify`, on every pull request and
 on every push to `main`. GitHub's runners have Docker, so the integration tests run there too.
@@ -88,7 +131,7 @@ PostgreSQL, and Caddy as the HTTPS reverse proxy that serves the players' host a
 
 | Command | What it does |
 | --- | --- |
-| `pnpm stack:up` | Start the stack detached and wait until it is healthy. |
+| `pnpm stack:up` | Start the stack detached and wait until it is healthy. When another program holds one of its ports, it names the holder and the two lines of `.env` to change, and starts nothing. |
 | `pnpm stack:down` | Stop and remove the containers. The volumes, and so the data, stay. |
 | `pnpm stack:reset` | Stop and remove the containers and this project's volumes: an empty database and a new CA. |
 | `pnpm stack:logs` | Follow the logs; add a service name (`postgres`, `caddy`) for one. |
@@ -364,10 +407,12 @@ hub does (`sandbox="allow-scripts allow-same-origin"`, `init` with a `MessagePor
 
 ```sh
 pnpm --filter @toheplay/game-kit exec playwright install chromium webkit   # once per Playwright version
-pnpm conformance   # build, the kit's self-test, then every games/*/dist
+pnpm conformance                 # build, the kit's self-test when it is due, then every games/*/dist
+pnpm conformance hello           # build, then only the games named
+pnpm conformance --self-test     # the self-test whatever changed
 ```
 
-`pnpm conformance` runs three things:
+`pnpm conformance` runs three things (`scripts/conformance.ts`):
 
 1. `turbo run build`.
 2. The self-test, `node packages/game-kit/conformance/self-test.ts`: the game checks on copies of
@@ -375,8 +420,10 @@ pnpm conformance   # build, the kit's self-test, then every games/*/dist
    cookie, `localStorage`, IndexedDB and a cache entry that is not a built file, each also written and then cleaned up
    before the run ends; a call to the origin private file system; a build without its service worker; a worker that
    passes every request to the network; and a `hello` that does not match the manifest. It fails unless each copy
-   fails exactly its matching checks (the list is `fixtures` in the script).
-3. The suite, `node packages/game-kit/src/cli.ts --tap <id>=<selector> games/*/dist`: the game checks for every game,
+   fails exactly its matching checks (the list is `fixtures` in the script). It takes about five minutes, so on a
+   developer's machine it runs only when something it depends on differs from `origin/main`: the kit, the contract, the
+   SDK, `hello` and the packages it is built from, or the lockfile. In CI it always runs.
+3. The suite, `packages/game-kit/src/cli.ts`: the game checks for every game,
    and the browser checks once.
 
 The game checks, each a test per game and browser: the handshake within 10 s; the first `hello` matches the
@@ -400,7 +447,8 @@ The browser checks: the pinned Mulberry32 vectors of `packages/rules`, and probe
 CORS, the `#hub=` fragment, self-navigation and a transferred `MessagePort`, the hub's document out of reach, a
 same-origin `fetch` and a worker from the game's folder. A probe prints its findings as `[fact]` lines.
 
-- **`--tap <id>=<selector>`** names the element the kit taps to make a game save; the root script passes one per game.
+- **`--tap <id>=<selector>`** names the element the kit taps to make a game save; a new game adds its own to `TAPS` in
+  `scripts/conformance.ts`.
   A game that declares `save` fails the save check when no save happens.
 - **Arguments after `--`** go to Playwright. One game in one browser:
 
@@ -418,7 +466,8 @@ same-origin `fetch` and a worker from the game's folder. A probe prints its find
   manager (`playwright install-deps` needs root). CI installs them with `--with-deps`. WebKit on Linux is not Safari on
   iPhone: a pass there is evidence, not proof (packet K10, C1).
 - CI's `conformance` job runs `pnpm conformance`, with the browsers cached by Playwright version.
-- The servers bind to `127.0.0.1` on free ports. Test output goes to the system temp folder.
+- The servers bind to `127.0.0.1` on free ports. The traces of failed tests go to `.dev/toheplay-conformance-results`,
+  and in CI to the system temp folder, which the workflow uploads.
 
 ## Play
 
@@ -475,10 +524,11 @@ pnpm e2e                                                                # build,
 pnpm --filter @toheplay/play e2e --project chromium                     # one browser, after a build
 ```
 
-- **Docker is needed.** The harness (`apps/play/e2e/harness.ts`) runs its own stack: a throwaway PostgreSQL through
+- **Docker is needed.** The harness (`apps/play/e2e/harness.ts`) runs its own stack (`e2e/stack.ts`, which `pnpm lab`
+  shares): a throwaway PostgreSQL through
   Testcontainers, with the image `deploy/compose/compose.yaml` pins (as the API's integration tests do), the
   migrations, and the API from source on a free `127.0.0.1` port with the harness's origin, a random
-  `TOHE_IDENTITY_CODE_KEY` and `TOHE_KNOWN_GAMES=hello`. It never uses the dev stack, its ports or its database.
+  `TOHE_IDENTITY_CODE_KEY` and every built game of `games/` in `TOHE_KNOWN_GAMES`. It never uses the dev stack, its ports or its database.
 - The harness needs `openssl`: it makes a self-signed certificate at start and serves the Play build and each game over
   HTTPS on `127.0.0.1`, a free port per game, so each game has its own origin, and proxies `/api/` to its API. It takes
   its ports first, then makes the E2E build (with `VITE_TOHE_GAME_ORIGINS`) in the system temp folder.
@@ -486,7 +536,7 @@ pnpm --filter @toheplay/play e2e --project chromium                     # one br
   (`createOwnerCommands`) on the stack's database. `e2e/sync.spec.ts` is M0's end-to-end proof
   ([Play hub, Sync](../architecture/play.md#sync)): it reads the device's data from IndexedDB directly and queries
   `tohe_saves.saves` with `pg`.
-- The games are `games/hello/dist` and the fixture games of `apps/play/e2e/fixtures/`, which speak the protocol by
+- The games are every `games/*/dist` and the fixture games of `apps/play/e2e/fixtures/`, which speak the protocol by
   hand so they can misbehave on purpose.
 - Only the E2E build exposes `window.__toheTest`, which reads and writes the device's data through the app's own
   Dexie.

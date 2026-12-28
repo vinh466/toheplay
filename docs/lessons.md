@@ -39,3 +39,9 @@ area; they are not copied here.
   Playwright's default of 12 workers made nearly every WebKit test time out; 4 workers passed them all. Before believing
   a local browser failure, look at the load, run one suite at a time, and lower `--workers`. Evidence:
   [P3 log](plans/p3-mvp/log.md), 2026-12-27.
+- **2026-12-28. Measure the cause before building the cure.** The lesson above blamed our own test containers for
+  Chromium's `ERR_NETWORK_CHANGED`, and the packet planned a lock so that one suite runs at a time. Measured: a page
+  loaded 307 times while Testcontainers started and stopped containers, and none failed; while `docker network create`
+  and `rm` ran in a loop, most loads failed. Containers join a network that is already there; only a new or removed
+  network changes the host's IPv4 addresses: another project's Compose stack, or this one's `pnpm stack:up` and
+  `stack:down`, but no test suite. The lock would have cost every run and helped none. Evidence: [P3 log](plans/p3-mvp/log.md), 2026-12-28.

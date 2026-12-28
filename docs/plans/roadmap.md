@@ -23,7 +23,7 @@ From the [P3 plan](p3-mvp/plan.md); each milestone carries its requirement IDs a
 | --- | --- | --- | --- | --- |
 | M1 | Sign-in with Google (ADR-0012) | REQ-IDENTITY-001, REQ-IDENTITY-009, REQ-IDENTITY-011, REQ-IDENTITY-012 | `identity-oidc` | done (2026-12-19) |
 | M3 | Contract additions, Play look and the kit | REQ-GAMES-007, REQ-GAMES-008, REQ-GAMES-009, REQ-PLAY-002, REQ-PLAY-003, REQ-PLAY-007, REQ-PLAY-009, REQ-PLAY-010 | `research-port`, `contract-theme-settings`, `play-look`, `game-ui` | done (2026-12-19) |
-| M5 | The local loop and Chạm Ghép (`tap-merge`) | REQ-GAMES-002, REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012 | `local-loop`, `tap-merge`, `tap-merge-modes` | next |
+| M5 | The local loop and Chạm Ghép (`tap-merge`) | REQ-GAMES-002, REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012 | `local-loop`, `tap-merge`, `tap-merge-modes` | active (`local-loop` built; the games next) |
 | M8 | Platform review: UI/UX for 20 and more games, client stacks, architecture, refactoring | set by its decisions | `research-ux-20-games`, `research-client-stacks`, `review-architecture`, `platform-decisions`, then build packets | not started |
 | M7 | Error and frame-time telemetry | REQ-PLAY-011, REQ-GAMES-013 | `telemetry` | not started |
 | M2 | Go-live: clean prod, v1 removed, the privacy notice, the first invite | REQ-OPS-001 to REQ-OPS-005 in prod, REQ-OPS-006 | `prod-cutover`, `privacy-notice` | blocked (the owner decides when; no date, 2026-12-27) |

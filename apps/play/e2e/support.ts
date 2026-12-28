@@ -17,6 +17,32 @@ export interface Backend {
   query<T>(text: string, values?: unknown[]): Promise<T[]>;
 }
 
+/** The owner's commands and queries on the stack's database, on a pool of 1 each. */
+export function openBackend(): { backend: Backend; close(): Promise<void> } {
+  const { databaseUrl, codeKey } = e2eBackend();
+  const db: Database = createDb(databaseUrl, createLogger('silent'), {
+    max: 1,
+    idleTimeoutMillis: 10_000,
+    statementTimeoutMillis: 10_000,
+  });
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
+  const owner = createOwnerCommands({
+    db,
+    logger: createLogger('silent'),
+    codeKey: Buffer.from(codeKey, 'base64url'),
+  });
+  return {
+    backend: {
+      owner,
+      query: async <T>(text: string, values: unknown[] = []) => (await pool.query(text, values)).rows as T[],
+    },
+    close: async () => {
+      await pool.end();
+      await db.destroy();
+    },
+  };
+}
+
 /** One Content Security Policy violation, as a document reported it. */
 interface Violation {
   readonly document: string;
@@ -86,26 +112,11 @@ export const test = base.extend<{ cspViolations: string[] }, { backend: Backend 
   backend: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the fixtures a fixture uses from its first argument.
     async ({}, use) => {
-      const { databaseUrl, codeKey } = e2eBackend();
-      const db: Database = createDb(databaseUrl, createLogger('silent'), {
-        max: 1,
-        idleTimeoutMillis: 10_000,
-        statementTimeoutMillis: 10_000,
-      });
-      const pool = new pg.Pool({ connectionString: databaseUrl, max: 1 });
-      const owner = createOwnerCommands({
-        db,
-        logger: createLogger('silent'),
-        codeKey: Buffer.from(codeKey, 'base64url'),
-      });
+      const { backend, close } = openBackend();
       try {
-        await use({
-          owner,
-          query: async <T>(text: string, values: unknown[] = []) => (await pool.query(text, values)).rows as T[],
-        });
+        await use(backend);
       } finally {
-        await pool.end();
-        await db.destroy();
+        await close();
       }
     },
     { scope: 'worker' },

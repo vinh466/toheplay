@@ -12,6 +12,10 @@
     "./headers": {
       "types": "./dist/headers.d.ts",
       "default": "./dist/headers.js"
+    },
+    "./playwright": {
+      "types": "./conformance/playwright.ts",
+      "default": "./conformance/playwright.ts"
     }
   },
   "files": [
