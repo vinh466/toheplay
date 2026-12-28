@@ -122,6 +122,8 @@ export interface SyncStore extends DeviceStore {
   transaction<T>(body: (tx: StoreTransaction) => Promise<T>): Promise<T>;
   /** Calls `listener` with every unpushed record now and after every change, from any tab, until stopped. */
   watchUnpushed(listener: (records: SaveRecord[]) => void): () => void;
+  /** Calls `listener` with every record of the profile now and after every change, from any tab, until stopped. */
+  watchRecords(profileId: string, listener: (records: SaveRecord[]) => void): () => void;
   /** Calls `listener` with the device's profile now and after every change, from any tab, until stopped. */
   watchProfile(listener: (profile: Profile | undefined) => void): () => void;
 }

@@ -281,3 +281,16 @@ Append-only. Newest last.
     enabled one; the mark of the chosen cell was under 3:1 on day grass; a theme change during a turn waited. Left as it is
     `[A]`: the flag of a level 3 bow in the top row loses 2 to 4 px on the smallest boards, since room for it would make the cells
     narrower than 44 px.
+- **2026-12-28. hub-stage built: the last game is the hub's first screen.** [The look](../../architecture/look.md) is rewritten: no colour of
+  the hub's own, the games' pictures and lettering carry it.
+  - The manifest gained `poster` and `logo`, both optional, so protocol 1 stays and older games keep working. The decided "square
+    picture" became the middle of the poster: one upright picture serves the stage and the tile `[A]`. The kind of game waits for
+    `shelf-continue`, since nothing filters yet.
+  - Chạm Ghép (0.12.0) took the earlier colours with it, in its own `client/look.css`, so it looks as before; Thủ Thành is 0.2.0.
+  - The words' dark foot belongs to the words, not to the picture: on a phone held sideways a fixed gradient left the title on
+    bare picture.
+  - A review of the change found, and this fixes: the iPhone sheet's "Đã hiểu" was white on white; a save pulled from the server counted
+    as played now, so a new device showed the wrong last game; the page jumped as the stage appeared; a picture that failed for
+    one game stayed off for the next. The checks now open that sheet and measure the words over a white picture.
+  - Left for `shelf-continue`, with the pictures kept by the hub: a picture that failed offline comes back only with a new visit, and
+    each game's own worker keeps its poster, which the game never shows (about 125 kB for Thủ Thành).

@@ -19,9 +19,10 @@ detail lives, source. `[A]`: the master's call, 2026-12-14.
 
 MVP · [ADR-0009 §1](../../decisions/0009-private-app-for-friends.md) · v1 PRD §5.3 (cut)
 
-### REQ-PLAY-002: The shelf shows every game as a card with Play
+### REQ-PLAY-002: The shelf shows every game, the last one played first and largest
 
-MVP `[A]` · [Play hub: routes](../../architecture/play.md#routes) · v1 PRD §5.2
+MVP · [Play hub: routes](../../architecture/play.md#routes), [the look §5](../../architecture/look.md#5-the-screens) · owner, 2026-12-28 (flow A;
+[Q-031](../../questions.md#q-031-which-look-does-the-hub-take)) · v1 PRD §5.2
 
 ### REQ-PLAY-003: A game plays full screen in the frame, with one way back to the shelf
 

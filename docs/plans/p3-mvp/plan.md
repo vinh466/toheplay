@@ -180,7 +180,8 @@ Decided on 2026-12-28 ([ADR-0014](../../decisions/0014-a-frame-for-many-games.md
 | --- | --- | --- | --- |
 | `game-frame` | T2 | — | REQ-GAMES-017. One list of games, read from the built games; a build preset and `pnpm new-game`; a test that builds a game outside the workspace and plays it on the shelf. |
 | `game-delivery` | T2 | — | The SDK keeps `pause` and `settings` until the game listens; the games host compresses; a pull request runs conformance only for the games it can change, `main` for all. |
-| `shelf-continue` | T3 for the manifest (decided) | `game-frame` | Flow A: the last game, the recent ones, small pictures, filters from 12 games and a search from 20; a square picture and a kind in the manifest; pictures from the hub. |
+| `hub-stage` | T3 for the manifest (decided) | — | The hub's new look ([Q-031](../../questions.md#q-031-which-look-does-the-hub-take)) and the first part of flow A: the last game on the stage, the others as tiles; `poster` and `logo` in the manifest; the look's standard as a test. |
+| `shelf-continue` | T3 for the manifest (decided) | `game-frame`, `hub-stage` | The rest of flow A: filters from 12 games and a search from 20; a kind in the manifest; pictures from the hub, so the shelf keeps them offline. |
 | `game-ui-frame` | T2 | — | The sheet, end card, stars, level grid and calendar of Chạm Ghép move into `game-ui`, as behaviour a game can dress in its own look (REQ-GAMES-020); the hub's bar around a game stays neutral. |
 | `daily-stamp` | T2 | — | Chạm Ghép stamps a day at its first star (owner, 2026-12-28, "đè xuất ổn nha"). |
 

@@ -1,7 +1,7 @@
 // tokens.css and src/contrast.ts hold the same values: the CSS for the browser, the TS for the checks.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BAND_INK, BANDS, TOKENS } from '../src/contrast.ts';
+import { STAGE, TOKENS } from '../src/contrast.ts';
 
 const css = readFileSync(new URL('../tokens.css', import.meta.url), 'utf8');
 const [light = '', rest = ''] = css.split('@media (prefers-color-scheme: dark)');
@@ -20,11 +20,16 @@ describe('tokens.css', () => {
     for (const [token, value] of Object.entries(TOKENS[theme])) expect(values[token], token).toBe(value);
   });
 
-  it('declares the bands once, for both themes', () => {
+  // Where the words stand on it is seen only in a browser: apps/play/e2e/look.spec.ts samples a white picture.
+  it('declares the stage once, for both themes, each shade reaching what contrast.ts says', () => {
     const values = declared(light);
-    for (const [band, value] of Object.entries(BANDS)) expect(values[`band-${band}`]).toBe(value);
-    expect(values['band-ink']).toBe(BAND_INK);
-    expect(Object.keys(declared(dark)).some((name) => name.startsWith('band-'))).toBe(false);
+    expect(values.stage).toBe(STAGE.stage);
+    expect(values['on-stage']).toBe(STAGE['on-stage']);
+    for (const name of ['stage-button', 'stage-top', 'stage-foot']) {
+      const shades = [...(values[name] ?? '').matchAll(/rgb\(10 12 15 \/ ([\d.]+)\)/g)].map((m) => Number(m[1]));
+      expect(Math.max(...shades), name).toBeGreaterThanOrEqual(STAGE.leastShade);
+    }
+    expect(Object.keys(declared(dark)).some((name) => name.includes('stage'))).toBe(false);
   });
 
   it('follows the device, with no script: light on :root, dark under prefers-color-scheme', () => {

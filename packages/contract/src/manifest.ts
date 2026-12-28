@@ -17,7 +17,7 @@ export const SEMVER_PATTERN =
 export const ENTRY_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\.html$/;
 
 /**
- * A relative path to an image inside the game's folder, the card's cover (ADR-0013): the same segments as `entry`,
+ * A relative path to an image inside the game's folder: the cover (ADR-0013), the poster or the logo. The same segments as `entry`,
  * ending in `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif` or `.svg`.
  */
 export const COVER_PATTERN =
@@ -65,6 +65,8 @@ export const manifestSchema = z.strictObject({
   capabilities: capabilitiesSchema,
   orientation: z._default(z.enum(ORIENTATIONS), 'any'),
   cover: z.optional(z.string().check(z.regex(COVER_PATTERN))),
+  poster: z.optional(z.string().check(z.regex(COVER_PATTERN))),
+  logo: z.optional(z.string().check(z.regex(COVER_PATTERN))),
   hook: z.optional(z.strictObject({ vi: hookSchema, en: hookSchema })),
   budgets: z._default(
     z.strictObject({

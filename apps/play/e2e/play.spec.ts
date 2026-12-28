@@ -245,9 +245,9 @@ test('the shelf has a card with Chơi for each game, and the back button returns
     await expect(page.getByRole('link', { name: `Chơi ${title}` })).toBeVisible();
   }
   await expect(page.getByRole('link', { name: 'Trò chơi', exact: true })).toHaveCount(0);
-  // hello's cover comes from its own origin (ADR-0013); a fixture without one shows its band's letter.
+  // Pictures come from each game's own origin (ADR-0013). For someone new a game with a poster takes the stage.
   await expect(page.locator(`img[src="${gameOrigin('hello')}/${helloVersion}/cover.svg"]`)).toBeVisible();
-  await expect(page.getByText('Chạm đủ số lần là xong.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thủ Thành', level: 2 })).toBeVisible();
 
   await page.getByRole('link', { name: 'Chơi Xin chào' }).click();
   await expect(page).toHaveURL(url('hello'));
@@ -257,6 +257,27 @@ test('the shelf has a card with Chơi for each game, and the back button returns
   await back.click();
   await expect(page).toHaveURL(url(''));
   await expect(page.locator('iframe.game-frame')).toHaveCount(0);
+});
+
+test('the game just played takes the stage, and Chơi tiếp goes on with it (look §5)', async ({ page }) => {
+  await page.goto(url('hello'));
+  const tap = page.frameLocator('iframe.game-frame').locator('#tap');
+  await tap.click();
+  await expect(tap).toContainText('1');
+  await page.getByRole('link', { name: 'Trò chơi', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Xin chào', level: 2 })).toBeVisible();
+  await expect(page.getByText('Chơi hôm nay')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Chơi Xin chào' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Chơi tiếp Xin chào' }).click();
+  await expect(tap).toContainText('1');
+});
+
+test('on a phone held sideways the stage leaves the way to the profile, and its button, in reach', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 360 });
+  await page.goto(url(''));
+  await expect(page.getByRole('link', { name: 'Chơi Thủ Thành' })).toBeInViewport({ ratio: 1 });
+  await page.locator('.shelf-head a').click();
+  await expect(page).toHaveURL(url('me'));
 });
 
 test('the sound switch reaches the game during play, and holds on this device (ADR-0013)', async ({ page }) => {

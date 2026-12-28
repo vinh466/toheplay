@@ -78,8 +78,10 @@ One JSON object (G2). Unknown fields are refused, at every level.
 | `capabilities` | array | What the game uses, each at most once. Protocol 1 knows only `save` |
 | `budgets` | object | Optional. `saveBytes`: an integer from 1 to 1 048 576 (1 MiB), default 65 536 (64 KiB); see §8 |
 | `orientation` | string | Optional. `any` (the default), `portrait` or `landscape`: how the game wants the screen held (ADR-0013). The hub never locks the screen; held the other way, it covers the game with a line to turn it and pauses it |
-| `cover` | string | Optional. A relative path to an image in the folder, ending in `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif` or `.svg`, with the same path rules as `entry`. The shelf's card shows it at 16:9 (ADR-0013) |
-| `hook` | object | Optional. `vi` and `en`, each a string of 1 to 60 characters: one line under the title on the shelf's card (ADR-0013) |
+| `cover` | string | Optional. A relative path to an image in the folder, ending in `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif` or `.svg`, with the same path rules as `entry`. At 16:9, 1600 × 900 px is enough: the hub's first screen shows it on a wide window (ADR-0013) |
+| `poster` | string | Optional. The same rule as `cover`. An upright picture, about 4:5 and 1000 px wide, its subject in the middle, a little above the centre: the hub's first screen on a phone, and, cut to a square, the game's tile |
+| `logo` | string | Optional. The same rule as `cover`. The game's name in its own lettering, white or light, on nothing, cut close: the hub lays it over the dark foot of the picture. Without it the hub writes the title |
+| `hook` | object | Optional. `vi` and `en`, each a string of 1 to 60 characters: one line under the title, on the hub's first screen, for a game not played yet (ADR-0013) |
 
 A manifest with the defaults left out:
 
@@ -465,6 +467,8 @@ never throws. Adding a code keeps the protocol number (§10).
   their schemas did not change, and no game build had shipped.
 - ADR-0013 added, inside protocol 1, `init.theme` (optional to readers), the message `settings`, and the optional
   manifest fields `orientation`, `cover` and `hook`.
+- Packet `hub-stage` added, inside protocol 1, the optional manifest fields `poster` and `logo` (owner, 2026-12-28:
+  [Q-031](../../questions.md#q-031-which-look-does-the-hub-take)).
 
 ## 11. A game must and must not (protocol 1)
 

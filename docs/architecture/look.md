@@ -2,25 +2,26 @@
 id: ARCH-look
 title: "The look: voice, themes and the Play screens"
 status: accepted
-date: 2026-12-19
+date: 2026-12-28
 sources:
   - docs/plans/p3-mvp/packets/spec-play-look.md
   - docs/architecture/play.md
   - docs/product/requirements/play.md
   - docs/decisions/0013-theme-settings-orientation.md
+  - docs/questions.md
 ---
 
 # The look: voice, themes and the Play screens
 
 The spec for REQ-PLAY-009 (themes and contrast) and REQ-PLAY-010 (Vietnamese copy), and the look side of REQ-PLAY-002
-(the shelf's cards), REQ-PLAY-003 (one way back) and REQ-PLAY-007 (the install how-to). Packet `play-look` builds it;
+(the shelf), REQ-PLAY-003 (one way back) and REQ-PLAY-007 (the install how-to). Packet `play-look` builds it;
 packet `spec-play-look` wrote it. Every point is the master's `[A]` unless a source says otherwise.
 
-Prior art: v1's voice and look guide (its `docs/conventions/voice-and-look.md`), v1-ADR-0049 ("a crafted toy"),
-v1-ADR-0057 ("a game shelf for 16+") and v1-ADR-0013 (themes), read on 2026-12-19 in v1's repository; they are not in
-`archive/v1/` (Q-029). P3 keeps v1's voice and
-palette, which players already saw, and drops what P3 does not ship: the tabs, the family register, rooms, sharing,
-leaderboards, the theme picker.
+The look is the owner's choice of 2026-12-28, "Stage" and "Cinema" read as one
+([Q-031](../questions.md#q-031-which-look-does-the-hub-take)): **the hub is the dark room, the games are the show.** The hub brings no
+colour, no picture and no ornament; the games' own pictures and lettering are all the colour there is. It replaces the look of
+2026-12-19 (paper, ink borders, hard shadows), which came from v1. The voice (§1) stays. A game's look is its own
+(REQ-GAMES-020): nothing below binds a game but the contrast and the touch sizes.
 
 ## 1. Voice
 
@@ -45,46 +46,58 @@ One register only; the family register is not in P3.
 
 ## 2. Tokens: `packages/ui`
 
-A new package `@toheplay/ui` holds the shared look: `tokens.css` (custom properties), `fonts.css` with the font files,
-and `contrast.ts` with its test. The hub and the site import the CSS; games may (packet `game-ui`). Values are v1's,
-whose contrast is computed below, except `brand` in dark.
+`@toheplay/ui` holds the look of the hub and the site: `tokens.css` (custom properties), `base.css` (type, focus, buttons,
+inputs), `fonts.css` with the font files, and `contrast.ts` with its test. A game may take the font; its colours are its own
+(Chạm Ghép keeps the earlier ones in `client/look.css`).
 
 | Token | Role | Light | Dark |
 | --- | --- | --- | --- |
-| `--tohe-page` | page background | `#f6efe3` | `#171310` |
-| `--tohe-surface` | a card, an input, a sheet | `#fffdf8` | `#221c18` |
-| `--tohe-soft` | secondary buttons, quiet boxes | `#f1e3ce` | `#332820` |
-| `--tohe-line` | dividers | `#e4d5c3` | `#3a2e26` |
-| `--tohe-line-ink` | the 1.5 px border of a card or a button | `#201a16` | `#e9d9c6` |
-| `--tohe-ink` | text | `#201a16` | `#f7ebdd` |
-| `--tohe-ink-soft` | secondary text | `#6b5a4e` | `#cdb6a1` |
-| `--tohe-accent` | secondary controls' text and icons | `#7a4a2e` | `#f0b38f` |
-| `--tohe-brand` | the one action to take (gấc red) | `#c8402a` | `#c8402a` (v1: `#e26045`) |
-| `--tohe-brand-strong` | that action, pressed | `#a62f1f` | `#a62f1f` |
-| `--tohe-on-brand` | text on brand | `#ffffff` | `#ffffff` |
+| `--tohe-page` | page background | `#ffffff` | `#0a0c0f` |
+| `--tohe-surface` | an input, a sheet | `#ffffff` | `#15181d` |
+| `--tohe-soft` | quiet buttons, quiet boxes, a tile without a picture | `#eceef1` | `#21262d` |
+| `--tohe-line` | dividers | `#dfe2e7` | `#2a3038` |
+| `--tohe-line-ink` | an input's border | `#747b88` | `#8b93a1` |
+| `--tohe-ink` | text | `#0e1116` | `#f5f7f9` |
+| `--tohe-ink-soft` | secondary text | `#59606c` | `#a7afbb` |
+| `--tohe-accent` | quiet buttons' text and links: ink | `#0e1116` | `#f5f7f9` |
+| `--tohe-brand` | the one action to take: ink | `#0e1116` | `#f5f7f9` |
+| `--tohe-brand-strong` | that action, pressed | `#2b313b` | `#cfd5dd` |
+| `--tohe-on-brand` | text on it | `#ffffff` | `#0a0c0f` |
 | `--tohe-danger` | errors, deleting | `#b91c1c` | `#fca5a5` |
-| `--tohe-notice` / `--tohe-notice-ink` | a status pill | `#fef3c7` / `#78350f` | `#3a2e12` / `#fcd34d` |
-| `--tohe-focus` | the focus ring | `#c8402a` | `#f08a6a` |
-| `--tohe-scrim` | behind a sheet | `rgb(32 26 22 / 0.45)` | `rgb(0 0 0 / 0.6)` |
+| `--tohe-notice` | a status pill | `#0e1116` | `#f5f7f9` |
+| `--tohe-notice-ink` | text on it | `#ffffff` | `#0a0c0f` |
+| `--tohe-focus` | the focus ring | `#0e1116` | `#f5f7f9` |
+| `--tohe-scrim` | behind a sheet | `rgb(10 12 15 / 0.5)` | `rgb(0 0 0 / 0.6)` |
+
+**The stage** has one set for both themes: `--tohe-stage` `#0a0c0f`, `--tohe-on-stage` `#ffffff`, the header's button
+`--tohe-stage-button`, and two gradients that darken a picture: `--tohe-stage-top` behind the header and `--tohe-stage-foot` behind the
+words. Words never stand on less than 60% dark, so white text keeps 4.5:1 even over a white picture; `look.spec.ts`
+puts a white picture there and measures it in the browser.
 
 **Contrast targets** (WCAG 2.2 AA): text 4.5:1, large text (24 px, or 18.66 px bold) and UI parts 3:1. `contrast.ts`
 lists every pair the screens use, and its test fails below the target. The pairs and their ratios today:
 
 | Pair | Target | Light | Dark |
 | --- | --- | --- | --- |
-| ink on page, on surface | 4.5 | 15.05, 16.92 | 15.73, 14.34 |
-| ink-soft on page, on surface | 4.5 | 5.75, 6.46 | 9.50, 8.66 |
-| ink-soft on soft | 4.5 | 5.20 | 7.37 |
-| notice-ink on page, on surface, on soft (stars) | 3 | 7.94, 8.92, 7.18 | 12.81, 11.68, 9.94 |
-| accent on soft | 4.5 | 5.84 | 7.88 |
-| on-brand on brand | 4.5 | 4.97 | 4.97 (v1's dark brand gave 3.50: fails) |
-| danger on surface | 4.5 | 6.36 | 8.87 |
-| notice-ink on notice | 4.5 | 8.15 | 9.22 |
-| brand against page (a button's edge) | 3 | 4.35 | 3.71 |
-| focus against page | 3 | 4.35 | 7.52 |
-| line-ink against surface | 3 | 16.92 | 12.19 |
-
-`ink-faint` and `highlight` from v1 are not carried: they failed text contrast and P3 has no use for them.
+| ink on page | 4.5 | 18.91 | 18.23 |
+| ink on surface | 4.5 | 18.91 | 16.57 |
+| ink-soft on page | 4.5 | 6.34 | 8.85 |
+| ink-soft on surface | 4.5 | 6.34 | 8.04 |
+| ink-soft on soft | 4.5 | 5.45 | 6.88 |
+| ink on soft | 4.5 | 16.27 | 14.17 |
+| accent on soft | 4.5 | 16.27 | 14.17 |
+| accent on page | 4.5 | 18.91 | 18.23 |
+| accent on surface | 4.5 | 18.91 | 16.57 |
+| on-brand on brand | 4.5 | 18.91 | 18.23 |
+| on-brand on brand-strong | 4.5 | 13.08 | 13.26 |
+| danger on surface | 4.5 | 6.47 | 9.37 |
+| danger on soft | 4.5 | 5.57 | 8.02 |
+| danger on page | 4.5 | 6.47 | 10.32 |
+| notice-ink on notice | 4.5 | 18.91 | 18.23 |
+| brand on page | 3 | 18.91 | 18.23 |
+| focus on page | 3 | 18.91 | 18.23 |
+| line-ink on surface | 3 | 4.26 | 5.75 |
+| line-ink on page | 3 | 4.26 | 6.33 |
 
 ## 3. Themes
 
@@ -92,7 +105,7 @@ lists every pair the screens use, and its test fails below the target. The pairs
   `@media (prefers-color-scheme: dark)`, and `color-scheme: light dark`. No script, no cookie, no flash.
 - Two `<meta name="theme-color">` tags with `media="(prefers-color-scheme: …)"`, from `page` light and dark. The web
   app manifest takes the light `page` as `theme_color` and `background_color` (one value only).
-- Dark is warm charcoal, never pure black.
+- Dark is near-black, never pure black.
 - A game receives the hub's theme in `init` and each change in `settings`
   ([ADR-0013](../decisions/0013-theme-settings-orientation.md)). It sets `data-theme` on its root
   (`@toheplay/game-ui` `applyTheme`), which wins over the device in `tokens.css`.
@@ -103,11 +116,13 @@ lists every pair the screens use, and its test fails below the target. The pairs
   Vietnamese subsets, `font-display: swap`; about 67 KB, precached by the service worker. Fallback `system-ui`.
 - Body 17 px, line height 1.5; headings 700, sentence case; one heading per screen.
 - **Focus:** a 3 px `focus` outline with a 2 px offset on every control (`:focus-visible`). The offset leaves a strip of
-  page colour, so the ring shows even around a brand button of the same red.
-- **Depth is a sticker**: cards and primary buttons have a 1.5 px `line-ink` border and a hard 3 px offset shadow
-  in `line-ink`; no gradients, glow or blur. Radius 12 px for cards, 10 px for buttons.
+  page colour, so the ring shows even around a filled button of the same ink; on the stage it is white.
+- **Depth** comes from the pictures. Radius 18 px for tiles, sheets and boxes, 12 px for inputs; buttons are pills.
+- **Forbidden** in the hub and the site: a colour, a gradient or a corner written outside the tokens; any shadow; any blur; a border
+  around a card or a button; an emoji or an icon as decoration; a second accent. `apps/play/test/look.test.ts` fails the first
+  three groups it can read from the code; review keeps the rest.
 - **Touch:** every target at least 44 × 44 px, with a visible text label (icons only beside a label).
-- **Motion is feedback only:** a pressed button moves down 2 px and loses its shadow; nothing animates on entry.
+- **Motion is feedback only:** a pressed button shrinks by 3%, a pressed tile by 2%; nothing animates on entry.
   `prefers-reduced-motion: reduce` turns all of it off.
 - **Safe areas:** the top bar and page padding add `env(safe-area-inset-*)` (the page already sets
   `viewport-fit=cover`).
@@ -119,24 +134,23 @@ already passes §1. "‹ Trò chơi" is the one label for going back to the shel
 
 ### The shelf, `/play/`
 
-- A header: the wordmark "Tò He" as the screen's heading (text, Be Vietnam Pro 700 at 24 px, brand colour: large
-  text, so 3:1 applies, and it has 4.35:1 light and 3.71:1 dark; a drawn wordmark is later), and at the end a link to
-  `/play/me` showing the username. The shelf no longer links to `/`.
-- The install card (§6), when it applies.
-- The games as a grid: `grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr))`, gap 1 rem, max width 75 rem
-  (one column under about 22 rem, two on most phones, more as it widens).
-- **A card** is one game: a colour band 16:9 at the top, the title (`game.title.vi`), and a full-width **Chơi** button
-  in brand. The band's colour is one of four tints, the same in both themes like a printed cover, in this order:
-  clay `#f3c9b8`, turmeric `#f5dba0`, leaf `#cfe0cf`, indigo `#c9d8ea`; the index is the sum of the UTF-16 code units
-  of the game id, modulo 4. The band shows the title's first character, upper case, 4 rem, 700, centred, in `#201a16`
-  (11.35 to 12.72:1 on the four) `[A]`. The card's
-  ink border separates it from the page. A game with a `cover` (ADR-0013) shows it in the band, from its own origin;
-  the band's letter stays when it has none or it does not load. A game's `hook` is one line under the title, in
-  `ink-soft`.
-- The install card's buttons are quiet: on the shelf, brand is for **Chơi** (§7, item 4).
+- **The header** lies over the stage: "Tò He" as the screen's heading, small, and at the end a link to `/play/me` with the username.
+- **The stage** is the last game played on this device (the newest save), at least 78% of the screen's height and at most 46 rem. Its
+  `poster` fills it on a phone, its `cover` on a wide or sideways screen; each stands in for the other. Over the picture's
+  dark foot: the game's `logo`, or its title in the hub's font; "Chơi hôm nay", "Chơi hôm qua" or "Chơi {n} ngày trước"; and one
+  white button, **Chơi tiếp**.
+- **For someone new** the stage holds the first game with a poster, with its `hook` and **Chơi**.
+- **The install card** (§6), when it applies, is under the stage; its buttons are quiet.
+- **"Trò khác":** the other games as square tiles, the last played first, the title under each. A tile is the middle of the poster;
+  without a picture it is the title's first letter on `soft`. Two in a row on a phone, three from seven tiles on, more on a
+  wide window. The whole tile is the link, named "Chơi {title}".
+- A picture comes from the game's own origin. When it does not load (offline), the stage stays dark with the title in letters, and a
+  tile shows its letter.
 - With no game: "Chưa có trò nào."
-- **Loading:** the game list is built in, so it never waits; the whole hub waits for the profile from the device
-  (`routes/layout.tsx`). After 300 ms of that wait, it shows "Đang tải…" centred, instead of a blank page.
+- **Loading:** the game list is built in; the stage's place is kept, dark, until the device has read its saves, so nothing
+  below it jumps. The order then stands still until the player leaves the page and comes back. Only on a device where nothing was
+  played does it follow the saves as they arrive from the server; a pulled save keeps the time it was made. The whole hub waits for the profile from the device (`routes/layout.tsx`): after 300 ms, "Đang tải…".
+- **Not built yet** (packet `shelf-continue`): kinds of game and filters from 12 games, a search from 20, pictures kept by the hub.
 
 ### The game, `/play/<id>`
 
@@ -187,7 +201,7 @@ brand.
 
 ## 6. Installing (REQ-PLAY-007)
 
-The install card sits on the shelf, under the header. Which one shows is decided once, on load, in this order:
+The install card sits on the shelf, under the stage. Which one shows is decided once, on load, in this order:
 
 1. **Installed already** (`matchMedia('(display-mode: standalone)').matches`, or `navigator.standalone === true`), or
    the player closed the card on this device (`localStorage` key `toheplay.install.closed` is `1`): nothing.
@@ -228,16 +242,18 @@ nữa." Then **Đã hiểu**, which closes the sheet and sets the key.
 1. Every pair of text and background is in `contrast.ts`, and its test passes.
 2. Works in light and dark, at 360 px wide, on a tablet, on a computer, and on a phone held sideways.
 3. Targets at least 44 px, each with a visible label; focus visible on every control.
-4. One heading per screen; brand only on the action to take: one per screen, or one per card on the shelf (**Chơi**).
-5. Copy passes §1. Nothing internal reaches a player.
-6. No text cut in the middle of a word; long titles wrap.
-7. Read it out loud in Vietnamese: would a friend say it like that?
+4. One `h1` per screen; one filled button per screen, the action to take. Nothing on the forbidden list (§4).
+5. Pictures of the changed screens (`pnpm lab shots`) were looked at, light and dark.
+6. Copy passes §1. Nothing internal reaches a player.
+7. No text cut in the middle of a word; long titles wrap.
+8. Read it out loud in Vietnamese: would a friend say it like that?
 
 ## 8. Tests
 
-- `packages/ui`: the contrast test over `contrast.ts`, both themes.
+- `packages/ui`: the contrast test over `contrast.ts`, both themes, and the stage over a white picture.
 - `apps/play` unit: the install card's choice of row from the browser it is given; the notice clears.
-- E2E (`pnpm e2e`): each game on the shelf has a card with **Chơi**; the back button returns to `/play/`; the pages
+- `apps/play` unit: the order of the shelf and the line about the last play (`shelf.test.ts`); the standard (`look.test.ts`).
+- E2E (`pnpm e2e`): each game on the shelf has a link **Chơi**; the back button returns to `/play/`; the pages
   render in light and dark (`colorScheme`) and every piece of text meets its target against the colour behind it
   (`apps/play/e2e/look.spec.ts`, with `contrastRatio` from `packages/ui`: axe's `color-contrast` rule would be a new
   dependency, a T3 change under ADR-0006).

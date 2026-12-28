@@ -1,62 +1,65 @@
 /*
- * The shared look's values (docs/architecture/look.md §2, §3): custom properties on :root, light by default and dark
- * under `prefers-color-scheme: dark`. The hub follows the device: no script, no picker. A game follows the hub's theme
- * (ADR-0013) by setting `data-theme` on its root (@toheplay/game-ui `applyTheme`), which wins over the device. The dark
+ * The hub's and the site's values (docs/architecture/look.md §2, §3): no colour of their own, the games bring it: custom properties on :root, light by default and dark
+ * under `prefers-color-scheme: dark`. The hub follows the device: no script, no picker. A page that sets
+ * `data-theme` on its root wins over the device (@toheplay/game-ui `applyTheme`; ADR-0013). The dark
  * values are written twice for that; src/contrast.ts holds the same values and checks every pair the screens use, and
  * test/tokens.test.ts fails when any copy differs.
  */
 :root {
   color-scheme: light dark;
 
-  --tohe-page: #f6efe3;
-  --tohe-surface: #fffdf8;
-  --tohe-soft: #f1e3ce;
-  --tohe-line: #e4d5c3;
-  --tohe-line-ink: #201a16;
-  --tohe-ink: #201a16;
-  --tohe-ink-soft: #6b5a4e;
-  --tohe-accent: #7a4a2e;
-  --tohe-brand: #c8402a;
-  --tohe-brand-strong: #a62f1f;
+  --tohe-page: #ffffff;
+  --tohe-surface: #ffffff;
+  --tohe-soft: #eceef1;
+  --tohe-line: #dfe2e7;
+  --tohe-line-ink: #747b88;
+  --tohe-ink: #0e1116;
+  --tohe-ink-soft: #59606c;
+  --tohe-accent: #0e1116;
+  --tohe-brand: #0e1116;
+  --tohe-brand-strong: #2b313b;
   --tohe-on-brand: #ffffff;
   --tohe-danger: #b91c1c;
-  --tohe-notice: #fef3c7;
-  --tohe-notice-ink: #78350f;
-  --tohe-focus: #c8402a;
-  --tohe-scrim: rgb(32 26 22 / 0.45);
+  --tohe-notice: #0e1116;
+  --tohe-notice-ink: #ffffff;
+  --tohe-focus: #0e1116;
+  --tohe-scrim: rgb(10 12 15 / 0.5);
 
-  /* The cards' bands: the same in both themes, like a printed cover (look §5). */
-  --tohe-band-clay: #f3c9b8;
-  --tohe-band-turmeric: #f5dba0;
-  --tohe-band-leaf: #cfe0cf;
-  --tohe-band-indigo: #c9d8ea;
-  --tohe-band-ink: #201a16;
+  /* The stage, where a game's own picture fills the first screen: the same in both themes (look §5). */
+  --tohe-stage: #0a0c0f;
+  --tohe-on-stage: #ffffff;
+  --tohe-stage-button: rgb(10 12 15 / 0.6);
+  --tohe-stage-top: linear-gradient(
+    to bottom,
+    rgb(10 12 15 / 0.62) calc(3.4rem + env(safe-area-inset-top)),
+    rgb(10 12 15 / 0)
+  );
+  --tohe-stage-foot: linear-gradient(rgb(10 12 15 / 0), rgb(10 12 15 / 0.75) 5rem, #0a0c0f 11rem);
 
   --tohe-font: "Be Vietnam Pro", system-ui, sans-serif;
-  --tohe-radius-card: 12px;
-  --tohe-radius-button: 10px;
-  --tohe-border: 1.5px;
-  --tohe-shadow: 3px;
+  --tohe-radius-card: 18px;
+  --tohe-radius-button: 99px;
+  --tohe-radius-input: 12px;
   --tohe-target: 44px;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --tohe-page: #171310;
-    --tohe-surface: #221c18;
-    --tohe-soft: #332820;
-    --tohe-line: #3a2e26;
-    --tohe-line-ink: #e9d9c6;
-    --tohe-ink: #f7ebdd;
-    --tohe-ink-soft: #cdb6a1;
-    --tohe-accent: #f0b38f;
-    --tohe-brand: #c8402a;
-    --tohe-brand-strong: #a62f1f;
-    --tohe-on-brand: #ffffff;
+    --tohe-page: #0a0c0f;
+    --tohe-surface: #15181d;
+    --tohe-soft: #21262d;
+    --tohe-line: #2a3038;
+    --tohe-line-ink: #8b93a1;
+    --tohe-ink: #f5f7f9;
+    --tohe-ink-soft: #a7afbb;
+    --tohe-accent: #f5f7f9;
+    --tohe-brand: #f5f7f9;
+    --tohe-brand-strong: #cfd5dd;
+    --tohe-on-brand: #0a0c0f;
     --tohe-danger: #fca5a5;
-    --tohe-notice: #3a2e12;
-    --tohe-notice-ink: #fcd34d;
-    --tohe-focus: #f08a6a;
+    --tohe-notice: #f5f7f9;
+    --tohe-notice-ink: #0a0c0f;
+    --tohe-focus: #f5f7f9;
     --tohe-scrim: rgb(0 0 0 / 0.6);
   }
 }
@@ -67,20 +70,20 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --tohe-page: #171310;
-  --tohe-surface: #221c18;
-  --tohe-soft: #332820;
-  --tohe-line: #3a2e26;
-  --tohe-line-ink: #e9d9c6;
-  --tohe-ink: #f7ebdd;
-  --tohe-ink-soft: #cdb6a1;
-  --tohe-accent: #f0b38f;
-  --tohe-brand: #c8402a;
-  --tohe-brand-strong: #a62f1f;
-  --tohe-on-brand: #ffffff;
+  --tohe-page: #0a0c0f;
+  --tohe-surface: #15181d;
+  --tohe-soft: #21262d;
+  --tohe-line: #2a3038;
+  --tohe-line-ink: #8b93a1;
+  --tohe-ink: #f5f7f9;
+  --tohe-ink-soft: #a7afbb;
+  --tohe-accent: #f5f7f9;
+  --tohe-brand: #f5f7f9;
+  --tohe-brand-strong: #cfd5dd;
+  --tohe-on-brand: #0a0c0f;
   --tohe-danger: #fca5a5;
-  --tohe-notice: #3a2e12;
-  --tohe-notice-ink: #fcd34d;
-  --tohe-focus: #f08a6a;
+  --tohe-notice: #f5f7f9;
+  --tohe-notice-ink: #0a0c0f;
+  --tohe-focus: #f5f7f9;
   --tohe-scrim: rgb(0 0 0 / 0.6);
 }

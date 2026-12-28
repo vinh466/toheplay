@@ -54,6 +54,14 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\\.(?:png|jpe?g|webp|avif|svg)$"
     },
+    "poster": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\\.(?:png|jpe?g|webp|avif|svg)$"
+    },
+    "logo": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\\.(?:png|jpe?g|webp|avif|svg)$"
+    },
     "hook": {
       "type": "object",
       "properties": {

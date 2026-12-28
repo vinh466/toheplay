@@ -325,6 +325,23 @@ describe('rule 6: pull before play, waiting at most 2.5 s', () => {
     expect(await record(store)).toMatchObject({ data: { taps: 7 }, base: 7 });
   });
 
+  it.each([
+    ['the time the server gives', '2026-10-01T08:00:00.000Z', Date.parse('2026-10-01T08:00:00.000Z')],
+    ["the device's time when the server is ahead", '2027-01-01T00:00:00.000Z', T0],
+    ["the device's time when the answer has none", 'x', T0],
+  ])('a pulled save keeps %s, which orders the shelf', async (_, updatedAt, kept) => {
+    const { store, server, engine } = setup();
+    server.script.get.push(async () => ({
+      ok: true,
+      status: 200,
+      body: { gameId: G, revision: 7, updatedAt, bytes: 1, data: { taps: 7 } },
+    }));
+    engine.start(P);
+    await flush();
+    await engine.beforeInit(G);
+    expect(await record(store)).toMatchObject({ data: { taps: 7 }, updatedAt: kept });
+  });
+
   it('stops waiting at 2.5 s when a push before play hangs, and the late push still lands', async () => {
     const { store, server, engine } = setup();
     server.script.list.push(async () => lost());

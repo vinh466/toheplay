@@ -1,67 +1,137 @@
-// `/play/`: the shelf (look §5; REQ-PLAY-002): the wordmark and the profile link, the install card, and one card per
-// game the hub knows (H2) with its cover or colour band, its title and hook, and Chơi.
-import { useState } from 'react';
+// `/play/`: the shelf (look §5; REQ-PLAY-002). The last game played fills the first screen with its own picture and its
+// own lettering (the first game, for someone new); the others stand below as tiles.
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { gameOrigin, games } from '../config.ts';
 import type { HubGame } from '../hub-game.ts';
-import { bandFor, bandLetter, coverUrl } from '../shelf.ts';
+import { pictureUrl, playedLine, type Shelved, shelve, tileLetter } from '../shelf.ts';
+import { deviceStore } from '../store/device.ts';
+import type { SaveRecord } from '../store/types.ts';
 import { InstallCard } from './install-card.tsx';
 import { useProfile } from './use-profile.ts';
 
 export function GameList() {
   const state = useProfile();
-  const username = state.loading ? undefined : state.profile?.username;
+  const profile = state.loading ? undefined : state.profile;
+  const shelved = useShelved(profile?.id);
+  const [first, ...others] = shelved ?? [];
   return (
-    <main className="page shelf">
+    <main className="shelf">
       <header className="shelf-head">
         <h1 className="wordmark">Tò He</h1>
         <Link className="tohe-button" to="/me">
-          {username ?? 'Hồ sơ'}
+          {profile?.username ?? 'Hồ sơ'}
         </Link>
       </header>
-      <InstallCard />
-      {games.length === 0 ? (
-        <p>Chưa có trò nào.</p>
-      ) : (
-        <ul className="cards">
-          {games.map((game) => (
-            <li key={game.id}>
-              <GameCard game={game} />
-            </li>
-          ))}
-        </ul>
-      )}
+      {first ? <Stage key={first.game.id} shelved={first} /> : null}
+      {/* Its place is kept while the device is read, so nothing below it jumps. */}
+      {!shelved && games.length > 0 ? <div className="stage-hero" /> : null}
+      <div className="shelf-rest">
+        <InstallCard />
+        {games.length === 0 ? <p>Chưa có trò nào.</p> : null}
+        {others.length > 0 ? (
+          <section aria-labelledby="others">
+            <h2 id="others">Trò khác</h2>
+            <ul className="tiles">
+              {others.map(({ game }) => (
+                <li key={game.id}>
+                  <Tile game={game} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
     </main>
   );
 }
 
-function GameCard({ game }: { game: HubGame }) {
+/**
+ * The games in their order, once the device has said what was played. It stands still while the shelf is looked at, so
+ * nothing moves under a finger, and is made again when the player comes back to the page. Only a shelf that opened with
+ * nothing played follows its saves: on a new device they arrive from the server one by one.
+ */
+function useShelved(profileId: string | undefined): Shelved[] | undefined {
+  const [shelved, setShelved] = useState<Shelved[]>();
+  useEffect(() => {
+    if (!profileId) return;
+    let latest: SaveRecord[] = [];
+    let follows: boolean | undefined;
+    let shown = false;
+    const show = () => setShelved(shelve(games, latest));
+    const stop = deviceStore().watchRecords(profileId, (records) => {
+      latest = records;
+      follows ??= records.length === 0;
+      if (follows || !shown) show();
+      shown = true;
+    });
+    const back = () => {
+      if (shown && !document.hidden) show();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, [profileId]);
+  return shelved;
+}
+
+function Stage({ shelved: { game, playedAt } }: { shelved: Shelved }) {
   const title = game.title.vi;
+  const origin = gameOrigin(game.id);
+  const again = playedAt !== undefined;
+  const line = again ? playedLine(playedAt, Date.now()) : game.hook?.vi;
   return (
-    <article className="card">
-      <Cover game={game} />
-      <div className="card-body">
-        <h2 className="card-title">{title}</h2>
-        {game.hook ? <p className="card-hook">{game.hook.vi}</p> : null}
-        <Link className="tohe-button tohe-primary card-play" to={`/${game.id}`} aria-label={`Chơi ${title}`}>
-          Chơi
+    <section className="stage-hero" aria-labelledby="stage-title">
+      <HeroPicture
+        tall={pictureUrl(game, game.poster ?? game.cover, origin)}
+        wide={pictureUrl(game, game.cover ?? game.poster, origin)}
+      />
+      <div className="stage-words">
+        <h2 id="stage-title">
+          <Logo src={pictureUrl(game, game.logo, origin)} title={title} />
+        </h2>
+        {line ? <p>{line}</p> : null}
+        <Link className="stage-play" to={`/${game.id}`} aria-label={`${again ? 'Chơi tiếp' : 'Chơi'} ${title}`}>
+          {again ? 'Chơi tiếp' : 'Chơi'}
         </Link>
       </div>
-    </article>
+    </section>
   );
 }
 
-/** The cover from the game's origin; the band while there is none, or when it does not load (offline). */
-function Cover({ game }: { game: HubGame }) {
+/** Nothing when the picture is missing or does not load (offline): the dark stage and its words stay. */
+function HeroPicture({ tall, wide }: { tall: string | undefined; wide: string | undefined }) {
   const [failed, setFailed] = useState(false);
-  const src = coverUrl(game, gameOrigin(game.id));
+  if (!tall || !wide || failed) return null;
   return (
-    <div className={`card-band band-${bandFor(game.id)}`}>
-      {src && !failed ? (
-        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
-      ) : (
-        <span aria-hidden="true">{bandLetter(game.title.vi)}</span>
-      )}
-    </div>
+    <picture>
+      <source media="(min-width: 48rem), (orientation: landscape)" srcSet={wide} />
+      <img className="stage-picture" src={tall} alt="" fetchPriority="high" onError={() => setFailed(true)} />
+    </picture>
+  );
+}
+
+function Logo({ src, title }: { src: string | undefined; title: string }) {
+  const [failed, setFailed] = useState(false);
+  return src && !failed ? <img className="stage-logo" src={src} alt={title} onError={() => setFailed(true)} /> : title;
+}
+
+function Tile({ game }: { game: HubGame }) {
+  const [failed, setFailed] = useState(false);
+  const title = game.title.vi;
+  const src = pictureUrl(game, game.poster ?? game.cover, gameOrigin(game.id));
+  return (
+    <Link className="tile" to={`/${game.id}`} aria-label={`Chơi ${title}`}>
+      <span className="tile-picture">
+        {src && !failed ? (
+          <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+        ) : (
+          <span aria-hidden="true">{tileLetter(title)}</span>
+        )}
+      </span>
+      <span className="tile-title">{title}</span>
+    </Link>
   );
 }

@@ -1,8 +1,7 @@
 // Chạm Ghép's entry: connects to the hub, then starts the game. Spec: docs/product/games/tap-merge.md.
 import { connect, GameSdkError } from '@toheplay/game-sdk';
-import '@toheplay/ui/tokens.css';
 import '@toheplay/ui/fonts.css';
-import '@toheplay/ui/base.css';
+import './look.css';
 import '@toheplay/game-ui/hud.css';
 import './style.css';
 import manifest from '../game.json' with { type: 'json' };

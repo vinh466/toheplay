@@ -7,6 +7,9 @@ import { contrastRatio, LARGE, TEXT } from '@toheplay/ui/contrast';
 import { e2eOrigins } from './harness.ts';
 import { expect, join, test } from './support.ts';
 
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1';
+
 const url = (path: string) => `${e2eOrigins().play}/play/${path}`;
 
 interface Painted {
@@ -22,15 +25,28 @@ function paintedText(): Painted[] {
     const parts = value.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0];
     return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
   };
-  const behind = (element: Element | null): [number, number, number] => {
-    for (let node = element; node; node = node.parentElement) {
+  /** The element and what is painted under its middle, top first: the header lies over the stage, its sibling. */
+  const layers = (element: Element): Element[] => {
+    element.scrollIntoView({ block: 'center' });
+    const box = element.getBoundingClientRect();
+    const under = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    const own = under.indexOf(element);
+    if (own >= 0) return under.slice(own);
+    const parents: Element[] = [];
+    for (let node: Element | null = element; node; node = node.parentElement) parents.push(node);
+    return parents;
+  };
+  const behind = (element: Element): [number, number, number] => {
+    for (const node of layers(element)) {
       const [r, g, b, a] = rgba(getComputedStyle(node).backgroundColor);
       if (a > 0) return [r, g, b];
     }
     return rgba(getComputedStyle(document.documentElement).backgroundColor).slice(0, 3) as [number, number, number];
   };
   const out: Painted[] = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  // Behind an open modal the page is out of use, under its scrim: only the modal is read.
+  const root = document.querySelector('dialog:modal') ?? document.body;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.textContent?.trim() ?? '';
     const element = node.parentElement;
@@ -63,10 +79,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('every screen meets its contrast targets', async ({ page, backend }) => {
       await join(page, backend);
       const page_ = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-      expect(page_).toBe(colorScheme === 'dark' ? 'rgb(23, 19, 16)' : 'rgb(246, 239, 227)');
+      expect(page_).toBe(colorScheme === 'dark' ? 'rgb(10, 12, 15)' : 'rgb(255, 255, 255)');
 
       await page.goto(url(''));
-      await expect(page.getByRole('heading', { name: 'Tò He', level: 1 })).toBeVisible();
+      await expect(page.locator('.stage-play')).toBeVisible();
       await expectReadable(page, 'the shelf');
 
       await page.goto(url('hello'));
@@ -80,6 +96,105 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto(url('nope'));
       await expect(page.getByRole('heading', { name: 'Không có trang này.' })).toBeVisible();
       await expectReadable(page, 'not found');
+    });
+  });
+}
+
+/** The lightest thing painted in each box of a screenshot, as a colour. Read on a blank page, which has no CSP. */
+async function lightest(page: Page, boxes: readonly { x: number; y: number; width: number; height: number }[]) {
+  const picture = (await page.screenshot({ scale: 'css' })).toString('base64');
+  const blank = await page.context().newPage();
+  try {
+    return await blank.evaluate(
+      async ({ picture, boxes }) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${picture}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const pen = canvas.getContext('2d') as CanvasRenderingContext2D;
+        pen.drawImage(image, 0, 0);
+        return boxes.map(({ x, y, width, height }) => {
+          const { data } = pen.getImageData(Math.floor(x), Math.floor(y), Math.ceil(width), Math.ceil(height));
+          let top: [number, number, number] = [0, 0, 0];
+          for (let i = 0; i < data.length; i += 4) {
+            const here: [number, number, number] = [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0];
+            if (here[0] + here[1] + here[2] > top[0] + top[1] + top[2]) top = here;
+          }
+          return top;
+        });
+      },
+      { picture, boxes },
+    );
+  } finally {
+    await blank.close();
+  }
+}
+
+test.describe('over a white picture', () => {
+  // WebKit sends a worker's requests past `route`, and the pictures would be the real ones.
+  test.use({ serviceWorkers: 'block' });
+
+  test('the words on the stage are readable, at every size (look §5)', async ({ page, backend }) => {
+    // Before the first visit: a browser keeps the pictures it has seen.
+    const white =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><path fill="#fff" d="M0 0h900v900H0z"/></svg>';
+    await page
+      .context()
+      .route(/\/(?:poster|cover)\.webp$/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: white }));
+    await join(page, backend);
+    for (const [width, height] of [
+      [360, 640],
+      [412, 800],
+      [800, 360],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto(url(''));
+      await expect(page.locator('.stage-play')).toBeVisible();
+      await expect
+        .poll(() =>
+          page.locator('.stage-picture').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth),
+        )
+        .toBe(900);
+      await expect
+        .poll(() =>
+          page.locator('.stage-logo').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
+        )
+        .toBe(true);
+      const words = ['.wordmark', '.stage-words h2', '.stage-words p'] as const;
+      const boxes = await Promise.all(
+        words.map(async (word) => (await page.locator(word).boundingBox()) ?? { x: 0, y: 0, width: 1, height: 1 }),
+      );
+      // What is under the words, without them.
+      await page.evaluate(async (all) => {
+        for (const word of all)
+          for (const each of document.querySelectorAll<HTMLElement>(word)) each.style.opacity = '0';
+        // Two frames: WebKit's picture may still hold the last one.
+        for (let i = 0; i < 2; i++) await new Promise((next) => requestAnimationFrame(next));
+      }, words);
+      const [mark, title, line] = await lightest(page, boxes);
+      const at = `${width} × ${height}`;
+      expect(contrastRatio('#ffffff', mark ?? [255, 255, 255]), `${at}: the wordmark`).toBeGreaterThanOrEqual(LARGE);
+      expect(contrastRatio('#ffffff', title ?? [255, 255, 255]), `${at}: the title`).toBeGreaterThanOrEqual(LARGE);
+      expect(contrastRatio('#ffffff', line ?? [255, 255, 255]), `${at}: the line`).toBeGreaterThanOrEqual(TEXT);
+    }
+  });
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`on an iPhone, ${colorScheme}`, () => {
+    test.use({ colorScheme, userAgent: IPHONE });
+
+    test('the steps to install, and the button that closes them, are readable', async ({ page, backend }) => {
+      await join(page, backend);
+      await page.goto(url(''));
+      await page.getByRole('button', { name: 'Xem cách cài' }).click();
+      await expect(page.getByRole('button', { name: 'Đã hiểu' })).toBeVisible();
+      await expectReadable(page, 'the steps to install');
+      await page.getByRole('button', { name: 'Đã hiểu' }).click();
+      await expect(page.getByRole('heading', { name: 'Cài Tò He' })).toHaveCount(0);
     });
   });
 }
