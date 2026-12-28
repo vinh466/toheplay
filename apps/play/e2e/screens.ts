@@ -95,6 +95,26 @@ export const screens: readonly Screen[] = [
       await expect(game.getByRole('dialog')).toBeVisible();
     },
   },
+  ...(
+    [
+      ['tap-merge-ways', ['Kiểu chơi']],
+      ['tap-merge-levels', ['Kiểu chơi', 'Chọn màn']],
+      ['tap-merge-level', ['Kiểu chơi', 'Chọn màn', /^Chặng 1, màn 3,/]],
+      ['tap-merge-calendar', ['Kiểu chơi', 'Lịch']],
+      ['tap-merge-notebook', ['Sổ Tay Khối']],
+    ] as const
+  ).map(
+    ([name, path]): Screen => ({
+      name,
+      as: 'player',
+      open: async (page) => {
+        const game = await openGame(page, 'tap-merge', '#board');
+        await game.locator('#options').click();
+        for (const step of path) await game.getByRole('button', { name: step }).click();
+        await expect(game.getByRole('dialog')).toBeVisible();
+      },
+    }),
+  ),
   {
     name: 'tap-merge-colours',
     as: 'player',

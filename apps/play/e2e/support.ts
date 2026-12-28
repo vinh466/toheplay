@@ -227,6 +227,18 @@ export async function serverRow(backend: Backend, profileId: string, gameId: str
   return rows[0];
 }
 
+/**
+ * Gives a profile a save on the server, as another device of the player would have left it. Before the game's first
+ * opening here: the hub then starts the game from it.
+ */
+export async function seedSave(backend: Backend, profileId: string, gameId: string, save: unknown): Promise<void> {
+  const data = JSON.stringify(save);
+  await backend.query(
+    'insert into tohe_saves.saves (profile_id, game_id, revision, data, bytes, updated_at) values ($1, $2, 1, $3, $4, now())',
+    [profileId, gameId, data, Buffer.byteLength(data)],
+  );
+}
+
 /** A Google account, as the mock provider has them: any username is its own subject. */
 export function newSubject(): string {
   return `e2e-${randomBytes(6).toString('hex')}`;

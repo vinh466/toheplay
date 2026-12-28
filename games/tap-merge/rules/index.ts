@@ -297,7 +297,8 @@ function settle(state: State, events: GameEvent[]): State {
     events.push({ type: 'stuck', shuffles: state.shuffles });
     return state;
   }
-  const record = state.score > state.best;
+  // Only Vô Tận keeps a best: a level or a day starts from none, and losing it is no record.
+  const record = state.mode === 'classic' && state.score > state.best;
   const best = Math.max(state.best, state.score);
   events.push({ type: 'over', score: state.score, best, record });
   return { ...state, over: true, best };

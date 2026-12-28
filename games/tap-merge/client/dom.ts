@@ -57,6 +57,8 @@ export interface SheetOptions {
   readonly actions: readonly ButtonOptions[];
   /** Esc and a tap beside the sheet close it. Default `true`; an end card waits for its button. */
   readonly dismissable?: boolean;
+  /** After Esc or a tap beside it: where the player goes back to. */
+  onDismiss?(): void;
 }
 
 /** Opens a sheet over the board, one at a time. Every action closes it first. The browser keeps the focus inside. */
@@ -80,17 +82,25 @@ export function openSheet(parent: HTMLElement, options: SheetOptions): void {
   // The padding is the inner box's, so a click on the dialog itself is a click beside the sheet.
   sheet.append(el('div', 'sheet-body', title, ...(options.content ?? []), el('div', 'sheet-actions', ...actions)));
   const dismissable = options.dismissable ?? true;
+  const dismiss = () => {
+    if (dismissable) sheet.close();
+  };
   sheet.addEventListener('cancel', (event) => {
-    if (!dismissable) event.preventDefault();
+    event.preventDefault();
+    dismiss();
   });
   sheet.addEventListener('click', (event) => {
-    if (dismissable && event.target === sheet) sheet.close();
+    if (event.target === sheet) dismiss();
   });
   sheet.addEventListener('close', () => {
-    // A browser may close it whatever `cancel` says (a second Esc, Android's Back): it opens again, since the player
-    // would be left with a finished board and nothing to press.
-    if (!dismissable && !acted) sheet.showModal();
-    else sheet.remove();
+    // A browser may close it whatever `cancel` says (a second Esc, Android's Back): a sheet that must be answered opens
+    // again, since the player would be left with a finished board and nothing to press.
+    if (!dismissable && !acted) {
+      sheet.showModal();
+      return;
+    }
+    sheet.remove();
+    if (!acted) options.onDismiss?.();
   });
   parent.append(sheet);
   sheet.showModal();
