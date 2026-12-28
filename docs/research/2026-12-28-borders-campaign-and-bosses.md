@@ -137,7 +137,7 @@ the levels of a chapter.
 | No frost | 85 / 100 | 59 / 91 | 51 / 100 | 20 / 43 | bites from chapter 2 on |
 | No upgrades | 77 / 91 | 54 / 66 | 36 / 31 | 19 / 0 | bites; not for chapter 4 |
 | A third of the free cells | 83 / 100 | 56 / 100 | 14 / 57 | 17 / 71 | bites from chapter 3 on; lost by all on two levels |
-| One life | 80 / 100 | 30 / 71 | 37 / 67 | 37 / 91 | bites everywhere |
+| One life | 80 / 100 | 30 / 71 | 37 / 67 | 37 / 91 | bites from chapter 2 on |
 | Only cannons | 75 / – | 62 / – | 46 / – | 40 / – | wins every game on five levels: a fault to mend |
 
 - **A challenge is one condition named for its level,** chosen among those that bite there and that the good bot still
@@ -148,9 +148,10 @@ the levels of a chapter.
   fewer than 12 games of 100 have one without the other. Better `[A]`: the keep held; no life lost; held at "Khó".
 - **Cannons alone are too good.** On 1.1 to 1.3, 3.1 and 4.3 they win every game. The page asks that one kind never wins
   from level 2 on; `td-balance` has its first task.
-- **Endless,** with a boss every five waves and enemies 25% stronger each wave after the tenth: the ordinary bot falls
-  at wave 15 or 16, the good one at 15 to 20, the weak one at 6 to 10; 14 to 25 minutes. More than half of all games end
-  at a boss's wave. At 17% a game lasts up to 32 minutes.
+- **Endless,** with a boss every five waves and enemies 25% stronger each wave after the tenth, on three of the lands:
+  the ordinary bot falls at wave 15 or 16, the good one at 15 to 20, after 14 to 25 minutes; the weak one at 6 to 10,
+  after 8 to 10. Alone, 71 of 100 such games end in a boss's wave (270 games); together 29 (72 games). At 17% a game
+  lasts up to 32 minutes.
 - The maker of Core Defense found the endless mode ["turned out to be too
   easy"](https://ehmprah.itch.io/core-defense/devlog/171713/endless-finetuning-181), raised it and had to clear the
   records (read). So a best names the version of the rules it was made with.
@@ -198,8 +199,9 @@ have started with is shared out. "Mixed" is good players with one weak.
 - **Closing the gates of the empty land is worse than leaving them open.** Two good players then win 0 to 15 of 100 on
   two of the three lands, against 100 with the gates open; on the third they win always, either way (40 games each).
   Most likely because the enemies of the empty land are also its gold.
-- **Someone leaves in the middle,** the same rule from the next wave on, × 0.9: at wave 8 the others win as often as
-  three would (38, 50, 50 against 38, 50, 53). At wave 4 it is 10, 30, 28: hard, not lost.
+- **Someone leaves in the middle,** the same rule from the next wave on, × 0.9: at wave 8 three ordinary players win as
+  often as if nobody had left (38, 50, 50 against 38, 50, 53). At wave 4 it is 10, 30, 28: hard, not lost. Here the gold
+  the one who left still had was shared out; that it stays theirs, as the game's page has it, is not tried.
 - **Whoever comes back** waits while the game is played again from its row of orders: 2.2 to 3.6 s for a game of 15 to
   19 minutes (about 145 orders, 8 kB), 5.6 s for an endless one of 28 minutes, with the CPU 6 times slower.
 - **From others:** the makers of Orcs Must Die! Deathtrap [set the balance for the full group and scale it
@@ -256,9 +258,12 @@ sông:
 | – the same, each for themselves | 22, 25, 1 | 0, 3, 0 | 0, 0, 0 |
 
 - **"Need skill to get through together" holds:** at "Khó" three ordinary players win 1 to 18 of 100, and two good ones
-  carry a weak one half of the time, only if they help. At "Rất khó" only three good players win.
+  carry a weak one half of the time, only if they help. At "Rất khó" three good players win 51 to 92 of 100, and every
+  other team loses most of its games.
 - **A game takes 15 to 22 minutes,** the upper end of what the owner asked for.
-- **Endless together,** 25% stronger each wave: ordinary teams fall at wave 15, good ones at 18, after 25 to 33 minutes.
+- **Endless together,** 25% stronger each wave, on Ba vương quốc and Ba đảo, 20 games each: three weak players fall at
+  wave 8, ordinary ones at 15, good ones at 18, and two good ones with a weak one at 16 to 18; 25 to 33 minutes, the
+  weak ones 13 to 15.
 
 ## 8. Achievements
 
