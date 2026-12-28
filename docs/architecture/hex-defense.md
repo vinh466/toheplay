@@ -5,7 +5,9 @@ status: draft
 date: 2026-12-28
 sources:
   - docs/product/games/hex-defense.md
-  - docs/research/2026-12-28-hex-defense-deep-dive.md
+    - docs/research/2026-12-28-hex-defense-deep-dive.md
+  - docs/research/2026-12-28-large-maps-and-co-op.md
+
   - docs/research/2026-12-28-engines-and-growth.md
   - docs/decisions/0014-a-frame-for-many-games.md
 ---
@@ -13,9 +15,9 @@ sources:
 # How Thủ Thành is built
 
 The design of `games/hex-defense`: what a player gets is in [the game's page](../product/games/hex-defense.md), numbers
-and trials in the [deep dive](../research/2026-12-28-hex-defense-deep-dive.md). A part that is not in the code yet names
-the packet that brings it, in *italics*; the order of packets is in the
-[plan](../plans/p3-mvp/plan.md#m9--the-tower-defense-alone).
+and trials in the [deep dive](../research/2026-12-28-hex-defense-deep-dive.md) and the [round on large maps and
+co-op](../research/2026-12-28-large-maps-and-co-op.md). A part that is not in the code yet names the packet that brings
+it, in *italics*; the order of packets is in the [plan](../plans/p3-mvp/plan.md#m9--the-tower-defense-alone).
 
 ## 1. Parts
 
@@ -70,19 +72,24 @@ the packet that brings it, in *italics*; the order of packets is in the
 
 - **Hexagons in axial coordinates** `q, r`; the squared distance is q² + qr + r², so no square root and no rounding
   enters the rules. A cell is 1024 units.
-- **A map is text**, one line for each row, read and reviewed at a glance.
+- **A map is a sketch** *(td-levels, td-world)*: its outline, heights, roads as a few points, rivers, and where woods
+  grow. A tool on the developer's machine turns it into cells: a clean coast, roads and rivers that join, bridges and
+  slopes only where a road runs straight, and woods, rocks and houses only where nothing can be built. The cells are
+  checked in as text, one line for each row, as today's one map is. The tool computes with fractions, which two phones
+  may round differently, so a phone never runs it: rules, saves and friends all read the same cells.
 - **A level** *(td-levels)* is one file: its map, its gates and roads, its hours, its waves, gold and lives, and the
   towers it opens. The rules get the level and know no other.
 - **World and grid:** `client/place.ts` alone turns a cell into a place in the picture and back. Heights are only in the
-  picture; the rules are flat.
+  picture; the rules are flat, until high ground is tried ([the page](../product/games/hex-defense.md#maps)).
 - **A cell is free** when it is grass, holds no tower in the state, and lies where this player may build. Nothing else
   keeps count of it.
 - **A level is checked before it is built into the game:** every gate reaches the keep, every road is one line except
-  where it joins or splits, at least 12 free cells lie beside the road `[A]`, and the map fits a 360 px phone with cells
-  of 40 px.
-- **A map for friends** is one land, turned by multiples of 60°, exact on hexagons; the seat tells how far.
-- **No map editor now:** `pnpm lab` shows a level as it will look. An editor waits for someone who makes maps without
-  code.
+  where it joins or splits, at least 12 free cells lie beside each road `[A]`, the land has at most 700 cells, and the
+  lab finds numbers with which it can be won and lost.
+- **A map for friends** is one land made once and turned about the keep, by 120° for three and 180° for two, exact on
+  hexagons. A road may run on into the next land; each cell names whose land it is.
+- **No map editor now:** `pnpm lab` shows a level as it will look. Tiled comes with someone who draws maps by hand
+  ([Q-042](../questions.md#q-042-how-are-maps-made)); its file would end in the same cells.
 
 ## 5. Paths
 
@@ -97,33 +104,44 @@ the packet that brings it, in *italics*; the order of packets is in the
 
 ## 6. The scene
 
-- **Three.js on WebGL.** Every kind of thing is one merged shape drawn once with many places, so draw calls do not grow
-  with the game.
-- **Layers, from the bottom:** land, things that stand on it, enemies and towers, soft light, marks for the finger, then
-  the panels in DOM.
-- **Left out, with the reason:** culling and levels of detail (the camera shows nearly everything at one distance), glow
-  over the whole screen (18 draws for one ball), real lamps (every pixel would pay for every lamp), `BatchedMesh` (it is
-  for many different shapes; ours are few shapes, repeated).
-- **Made once, filled again:** each kind has room for its largest crowd from the start; nothing is made or thrown away
-  while playing.
-- **One look for each tower and enemy** *(td-parts)*: a record with its shapes for each level, its light, its shot and
-  its fall, required by its type. A new tower without a look does not compile; today it is drawn as a cannon.
-- **Colours by paint, not by picture:** a shape names a paint, an hour gives each paint its colour and sets two lights.
-  No lamp is a real light: some paints glow by themselves, and soft discs lie on the ground.
-- **The light rule in the picture** *(td-light)*: the land is painted dark where `rules` says dark, from the same
-  function, whenever a lamp comes or goes.
+- **Three.js on WebGL.** No other package draws: tried beside Three.js' own ways, the one for instances was three times
+  slower.
+- **Layers, from the bottom:** water, land, things that stand on it, enemies and towers, soft light, marks for the
+  finger, then the panels in DOM.
+- **The land is merged in squares** of about 45 cells *(td-world)*. Each has a near mesh and a simpler far one. A square
+  off the screen is not drawn; zoomed out, where a cell is narrower than 30 px, all show their far mesh. A wall that a
+  neighbour hides is never made. So a picture costs what is on the screen, not how large the land is.
+- **Everything that comes in numbers is instanced:** one shape for each kind, many places. Each has room for its largest
+  crowd from the start; nothing is made or thrown away while playing. What is off the screen gets no place.
+- **One small picture holds every colour** *(td-world)*, 128 × 32: a corner names its column; the hour, the season and
+  the player's colour change the picture, not the corners.
+- **Lamplight is a picture of its own** *(td-light)*, 256 × 256, seen from above, drawn in one call however many lamps
+  burn; land, water and towers read it. No lamp is a real light. The rule of light reads the same list of lamps, and a
+  test holds the two together, cell by cell.
+- **Shadows are kept** *(td-world)*: one square around the view, drawn again only when the view leaves it, a tower is
+  built or sold, or the hour turns. Enemies have a soft disc instead.
+- **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
+  best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
+- **One look for each tower and enemy** *(td-parts)*: a record with its shapes for each level, near and far, its light,
+  its shot and its fall, required by its type. A new tower without a look does not compile; today it is drawn as a
+  cannon.
 - **Enemies walk** *(td-art)* by a texture that holds the moves of their bones: one draw for each kind, however many.
-- **Two qualities** *(td-feel)*: the full one; and a simple one without moving shadows, with fewer particles and a pixel
-  ratio of at most 1.5. The game measures its first seconds and chooses; the player can change it.
+- **Two qualities** *(td-feel)*: the full one; and a simple one without shadows, with far meshes sooner, fewer particles
+  and a pixel ratio of at most 1.5. The game measures its first seconds and chooses; the player can change it.
 - **It can go away:** everything made is given back, counted by a test that opens and leaves a level ten times
   *(td-parts)*.
 
 ## 7. The camera
 
-A small rig of our own *(td-camera)*: how near, and how far aside. It keeps the point of land under the fingers where it
-is, stays over the map, and says whether a touch moved it, so that the tap after it chooses nothing. Its limits and
-moves are in [the game's page](../product/games/hex-defense.md#camera). It holds no picture, so it is tested without
-one.
+A small rig of our own *(td-camera)*: a place on the land and how wide a cell is. It keeps the point of land under the
+fingers where it is, stays over the land, flies to a place, and says whether a touch moved it, so that the tap after it
+chooses nothing. Its limits and moves are in [the game's page](../product/games/hex-defense.md#camera). It holds no
+picture, so it is tested without one. If it must grow, `camera-controls` (MIT, 10.5 kB gz) does the same and more.
+
+- **The small map and the arrows** are DOM and one small canvas over the scene. They read the state and the camera ten
+  times a second, not in every picture.
+- **In co-op the camera is each player's own.** It is no order, so it never goes through the room and never changes the
+  game.
 
 ## 8. Files: models and sound
 
@@ -131,11 +149,13 @@ one.
  a pack (its page, its licence) ─► assets/source ─► bake ─► one .glb ─► load ─► paint by hour ─► instance
 ```
 
-- **Baked on the developer's machine** *(td-art)*: colours from the pack's picture go into the corners, parts become one
-  mesh, triangles go down to the budget, meshopt packs it. The result is checked in; a test bakes again and compares.
+- **Baked on the developer's machine** *(td-world for land and towers, td-art for what walks)*: colours from the pack's
+  picture go into the corners, parts become one mesh, triangles go down to the budget, once for near and once for far,
+  meshopt packs it. The result is checked in; a test bakes again and compares.
 - **`assets/credits.json`** names each source: page, author, licence, the day it was read, the fingerprint of the file.
   A file without an entry fails the build (REQ-GAMES-012).
-- **No pictures inside models:** the platform's policy refuses `blob:` addresses, and vertex colours need none.
+- **No pictures inside models:** the platform's policy refuses `blob:` addresses, and a corner that names its colour
+  needs none.
 - **Loading:** land and towers first, then the monsters of the level, then sound. The board shows at once and says what
   is still coming. All of it is kept for playing offline.
 - **Missing is not broken:** a model that does not load is drawn as a plain shape of its paint; sound that does not load
@@ -165,12 +185,14 @@ each phone plays the row. In the game:
 
 ## 11. Speed
 
-Budgets are in [the game's page](../product/games/hex-defense.md#budgets). One script *(td-art)* opens the heaviest
-scenes with the CPU slowed six times and writes draw calls, triangles and script time beside the budget; it fails when a
-scene is more than a fifth over. On a phone, the settings of the game say how many pictures a second the last wave had
-*(td-feel)*. The hub opens a game in a frame and passes nothing on, so a switch in the address would never reach it.
+Budgets are in [the game's page](../product/games/hex-defense.md#budgets). One script *(td-world)* opens the heaviest
+scenes, the largest land and 150 enemies among them, with the CPU slowed six times and writes draw calls, triangles and
+script time beside the budget; it fails when a scene is more than a fifth over. On a phone, the settings of the game say
+how many pictures a second the last wave had *(td-feel)*. The hub opens a game in a frame and passes nothing on, so a
+switch in the address would never reach it.
 
-What to do when a scene is too heavy, in this order: simpler enemies, discs for shadows, fewer particles, fewer pixels.
+What to do when a scene is too heavy, in this order: far meshes sooner, simpler enemies, fewer particles, no shadows,
+fewer pixels; then smaller lands.
 
 ## 12. Tests
 

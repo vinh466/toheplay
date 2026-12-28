@@ -94,8 +94,12 @@ MVP `[A]` · [the research](../../research/2026-12-28-tower-defense.md); game sp
 MVP · the hub is one space and each game decides its own: letters, colours, menus and picture. The platform shares behaviour (the
 way back, sound, theme, touch sizes, contrast), not a style `[A]` · owner, 2026-12-28 ([log](../../plans/p3-mvp/log.md))
 
+### REQ-GAMES-021: The tower defense has maps of many shapes and sizes, and a camera each player moves
+
+MVP · islands, valleys, rivers, hills, larger than the screen; drag and zoom; in co-op each player looks where they want · [the trial](../../research/2026-12-28-large-maps-and-co-op.md), sizes and order in [Q-041](../../questions.md#q-041-which-maps-come-first-and-how-large) · owner, 2026-12-28
+
 ### REQ-GAMES-019: The tower defense in co-op, for 2 and 3 players
 
 NEXT · a zone with two gates for each player, all roads to one keep; each player's own gold and towers; a common ring around the keep
-and up to 3 guest towers in each friend's zone; 20 shared lives for each player ([Q-033](../../questions.md#q-033-by-which-rules-do-two-or-three-hold-the-keep-together)) ·
+and up to 3 guest towers in each friend's zone; 20 shared lives for each player ([Q-033](../../questions.md#q-033-by-which-rules-do-two-or-three-hold-the-keep-together)); it rests on working together, and one weak player may lose the game for all (owner, 2026-12-28; how far is [Q-039](../../questions.md#q-039-does-the-road-in-co-op-cross-a-friends-land) and [Q-040](../../questions.md#q-040-how-often-may-one-weak-player-cost-the-game)) ·
 needs an ADR on rooms first ([ADR-0015](../../decisions/0015-rooms-that-only-order.md)) · [ADR-0014](../../decisions/0014-a-frame-for-many-games.md), decision 7 · owner, 2026-12-28

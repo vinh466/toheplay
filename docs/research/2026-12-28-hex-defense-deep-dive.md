@@ -28,6 +28,10 @@ sources:
 machine with the CPU slowed; the graphics are drawn in software here, so only script time and counts say something.
 Firefox was not run.
 
+**Later the same day** the owner asked for lands larger than the screen. The [round on large maps and
+co-op](2026-12-28-large-maps-and-co-op.md) turns round what the parts below say about one screen: culling, far models, the
+minimap, and lands kept apart.
+
 ## The twelve parts
 
 ### 1. Loop and architecture

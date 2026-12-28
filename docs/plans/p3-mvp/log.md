@@ -315,3 +315,20 @@ Append-only. Newest last.
     none. A tower that lights one cell around it makes the rule of light worth nothing. The idea of light as a rule is
     not new, and one team dropped it.
   - Not checked: a real phone, real Safari, a mobile network, people.
+- **2026-12-28. Six answers, and a round on a world larger than the screen.** The owner answered Q-034 to Q-038 and
+  accepted [ADR-0015](../../decisions/0015-rooms-that-only-order.md) with three seats at most. The ground is cleared
+  only when "research và branstorming xong đã" (once research and brainstorming are done). In the same message they
+  asked to invest now in the whole world on Three.js, in a camera each of three players moves, in maps of many shapes,
+  and in a co-op that rests on working together, where one weak player may lose the game; and what the master thinks of
+  it.
+  - Tried in a scratch folder, on the game's real rules: six maps from 135 to 672 cells with day, dusk, night and three
+    seasons; a free camera with a small map and arrows; and 14,400 games of three by bots: [the
+    note](../../research/2026-12-28-large-maps-and-co-op.md). Nothing of it is in the product.
+  - Turned round by it: "the whole map fits one screen", "no minimap", "no culling", and lands kept apart. Those were
+    right for one small map, not for this wish. [The game's page](../../product/games/hex-defense.md) and [its
+    architecture](../../architecture/hex-defense.md) follow; what the owner chooses is Q-039 to Q-042.
+  - Corrected on the way: the first far models were useless, since each corner had been doubled for its light; a road
+    drawn alike for three players was 33 cells for one and 18 for another until one third was made and turned; a source
+    found by search did not say what the search claimed.
+  - Not checked: a real phone, real Safari, people. The trial is one file with a button that measures the phone it runs
+    on.

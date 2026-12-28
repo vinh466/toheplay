@@ -628,3 +628,55 @@ lists those still open.
 - **Proposal** `[A]`: 2. The rules keep the room for it: an enemy already asks its road where to go next.
 - **Resolution:** the owner, 2026-12-28, in chat: "có nha" (yes), to the proposal of open ground after the first eight
   levels.
+
+### Q-039: Does the road in co-op cross a friend's land?
+
+- **Status:** open
+- **Raised:** 2026-12-28, by the owner: "về coop sẽ mang tính phối hợp và năng lực của đồng đội hơn" (co-op should rest
+  more on working together and on what each teammate can do).
+- **Found with bots** ([the note](research/2026-12-28-large-maps-and-co-op.md#7-co-op-whose-land-does-the-road-cross)):
+  for two good players with a weak one, helping adds 20 wins of 100 when each keeps to their own land, and 72 when the
+  last third of each road crosses the next friend's land.
+- **Options:** 1. each road stays in its own land, as in Q-033; 2. the last third crosses the next friend's land, all in
+  a ring: A's enemies end in B's land, B's in C's, C's in A's. The common ring around the keep, up to 3 guest towers and
+  shared lives stay in both.
+- **Proposal** `[A]`: 2, for two and three players.
+
+### Q-040: How often may one weak player cost the game?
+
+- **Status:** open
+- **Raised:** 2026-12-28, by the owner: "chấp nhận 1 người gà kéo trậnn thua" (it is fine that one weak player loses the
+  game for all).
+- **Found with bots:** two good players and a weak one, on option 2 of Q-039. The enemies' health is the dial:
+
+  | Health | They help each other | Each alone |
+  | --- | --- | --- |
+  | × 0.75 | win 99 of 100 | 27 |
+  | × 0.85 | 85 | 16 |
+  | × 1 | 53 | 11 |
+
+- **Options:** 1. gentle, × 0.75; 2. "Vừa" at × 0.85, and "Khó" at × 1 to choose; 3. × 1 only. Roles, where each player
+  has two of the three towers, can come on top as a challenge: they make helping a must.
+- **Proposal** `[A]`: 2, roles later. The result screen says where the enemies came through and what would have stopped
+  them, never who is to blame.
+
+### Q-041: Which maps come first, and how large?
+
+- **Status:** open
+- **Raised:** 2026-12-28, by the owner: "hỗ trợ map nhìu dạng hơn to nhỏ nhìu kiểu thử thách" (maps of more shapes,
+  large and small, many kinds of challenge).
+- **Found:** six kinds of map run on one engine at nearly the same cost. A long road makes a long game: 16 minutes in
+  the valley, under 6 on the island.
+- **Options:** 1. eight maps of one screen first, large ones later; 2. from small to large: the first three fit one
+  screen, then hill, river, archipelago and valley; 3. large from the first level.
+- **Proposal** `[A]`: 2. The first minutes teach the towers; moving about is the new thing of level 4.
+
+### Q-042: How are maps made?
+
+- **Status:** open
+- **Raised:** 2026-12-28, by the master, from the same trial.
+- **Options:** 1. a short sketch in code, from which a program makes the land, checked by bots at once; 2.
+  [Tiled](https://www.mapeditor.org/), a free editor with hexagons, for someone who draws by hand; it needs an importer
+  of ours; 3. an editor of our own.
+- **Proposal** `[A]`: 1 now; 2 the day the owner or a friend wants to draw maps. Both end in the same level file, so
+  nothing is thrown away.
