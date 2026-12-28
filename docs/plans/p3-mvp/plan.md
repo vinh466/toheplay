@@ -213,7 +213,7 @@ Q-038](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-pac
 | `td-camera` | T2 | `td-parts` | Two fingers, one finger, wheel and keys; short moves that reduced motion turns off. |
 | `td-art` | T3 for its build packages (Q-036) | `td-parts` | Baking, credits, loading; models from packs in our light; enemies that walk; the script that measures a picture. |
 | `game-sound` | T2 | — | `game-ui` plays recorded sounds and loops, with a volume for each group and a limit on voices. |
-| `td-feel` | T2 | `td-art`, `game-sound` | Recoil, hits, falls, building; ice on a slowed enemy; sound; the simpler picture for weak phones. |
+| `td-feel` | T2 | `td-art`, `game-sound` | Recoil, hits, falls, building; ice on a slowed enemy; sound; the simpler picture for weak phones, and the pictures a second of the last wave. |
 | `td-screens` | T2 | `td-parts` | Choosing a level, the coming wave, the result, the player's own pause, keys; level 1 teaches by doing. |
 | `td-light` | T2 (Q-035) | `td-balance`, `td-art` | The rule of light, the lamp, level 3. |
 | *Stop* | | | *The owner plays the three levels on a real phone. Frame time goes in the log; light stays or goes; the rest is ordered again.* |

@@ -183,8 +183,8 @@ MVP. The owner chose 52° ([Q-032](../../questions.md#q-032-which-picture-and-ca
 
 - **On a computer** the panel stands at the right and the map takes the rest.
 - **No minimap:** zooming out shows more on the same map.
-- **Settings of the game's own:** how loud the music is, and a simpler picture. Sound, vibration, theme and language are
-  the platform's.
+- **Settings of the game's own:** how loud the music is, and a simpler picture, with the pictures a second of the last
+  wave beside it `[A]`. Sound, vibration, theme and language are the platform's.
 - **The first level teaches by doing:** one line at a time, on the map, gone when it is done. No slides.
 
 | | Touch | Mouse | Keys |

@@ -167,7 +167,8 @@ each phone plays the row. In the game:
 
 Budgets are in [the game's page](../product/games/hex-defense.md#budgets). One script *(td-art)* opens the heaviest
 scenes with the CPU slowed six times and writes draw calls, triangles and script time beside the budget; it fails when a
-scene is more than a fifth over. `?stats` shows the same on a phone.
+scene is more than a fifth over. On a phone, the settings of the game say how many pictures a second the last wave had
+*(td-feel)*. The hub opens a game in a frame and passes nothing on, so a switch in the address would never reach it.
 
 What to do when a scene is too heavy, in this order: simpler enemies, discs for shadows, fewer particles, fewer pixels.
 
@@ -182,7 +183,7 @@ What to do when a scene is too heavy, in this order: simpler enemies, discs for 
 | Networks | Two to four phones, simulated Wi-Fi, 4G, poor 4G, one that drops, one that is spoiled *(td-coop)* | a change of `rules` or `net` |
 | Picture | Each level and hour, on a phone and a computer; touch by real touch events | every pull request, seen by a person |
 | The platform's rules | Conformance and e2e, Chromium and WebKit | every pull request |
-| A real phone | The owner plays; `?stats` is written in the log | each stage of the plan |
+| A real phone | The owner plays; the pictures a second of the last wave go in the log | each stage of the plan |
 
 **Delivery** is the platform's: static files under a version that never changes, one image for all games, kept on the
 device for playing offline; the room lives in the API, with the rest. **Watching** *(rooms, telemetry)*: the server logs
