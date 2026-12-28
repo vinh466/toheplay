@@ -121,6 +121,15 @@ function stopped(): Promise<string> {
   });
 }
 
+/** Every address of the stack, for a script or an agent. */
+function printAddresses(stack: Stack): void {
+  console.log(`lab: the app       ${stack.play}/play/ (a self-signed certificate)`);
+  console.log(`lab: the entry     ${stack.play}/`);
+  for (const [id, origin] of Object.entries(stack.games)) console.log(`lab: ${id.padEnd(13)} ${origin}/`);
+  console.log(`lab: the database  ${stack.databaseUrl}`);
+  console.log(`lab: signed in as ${PLAYER} in ${LAB_FILE}; stop with Ctrl+C or: kill ${process.pid}`);
+}
+
 async function stayUp(stack: Stack, backend: Backend, browser: Browser): Promise<State> {
   const storageState = await signIn(browser, backend, PLAYER);
   await browser.close();
@@ -128,11 +137,6 @@ async function stayUp(stack: Stack, backend: Backend, browser: Browser): Promise
   mkdirSync(dirname(LAB_FILE), { recursive: true });
   // The player's session is in it: a throwaway stack's, but nobody else's business.
   writeFileSync(LAB_FILE, `${JSON.stringify({ ...lab, storageState }, null, 2)}\n`, { mode: 0o600 });
-  console.log(`lab: the app       ${lab.play} (a self-signed certificate)`);
-  console.log(`lab: the entry     ${stack.play}/`);
-  for (const [id, origin] of Object.entries(stack.games)) console.log(`lab: ${id.padEnd(13)} ${origin}/`);
-  console.log(`lab: the database  ${stack.databaseUrl}`);
-  console.log(`lab: signed in as ${PLAYER} in ${LAB_FILE}; stop with Ctrl+C or: kill ${process.pid}`);
   return storageState;
 }
 
@@ -180,11 +184,10 @@ try {
       const state = await stayUp(stack, backend, browser);
       if (front) {
         front.open(stack, state);
-        console.log(`
-lab: open this in your browser (Chrome or Edge):
-
-    ${front.link}
-`);
+        console.log(`\nlab: open this in Chrome or Edge, signed in as ${PLAYER}:\n\n    ${front.link}\n`);
+        console.log('lab: stop with Ctrl+C');
+      } else {
+        printAddresses(stack);
       }
       console.log(`lab: stopping (${await stop})`);
     }
