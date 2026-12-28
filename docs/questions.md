@@ -553,7 +553,7 @@ lists those still open.
 
 ### Q-034: What do we refactor before growing, and which packages come in?
 
-- **Status:** open (2026-12-28).
+- **Status:** resolved (2026-12-28). Option 2, once research and brainstorming are done.
 - **Raised:** 2026-12-28, by the owner: "trước khi mở rộng tôi muốn ta review lại toàn cảnh lẫn đi sâu nhé, có thể sẽ refactor để tối ưu nhé"
   (before we grow I want the whole picture and the depths reviewed; perhaps we refactor).
 - **Found** ([the note](research/2026-12-28-engines-and-growth.md)): the platform holds. Thủ Thành's rules know one map, one road and one
@@ -564,10 +564,13 @@ lists those still open.
   package now. Later, each when a packet needs it and with the owner's word: a model loader (`GLTFLoader` and meshopt, part of
   Three.js) with the first model from Blender; three.quarks if our own particles fall short; a physics engine only for a game
   about physics.
+- **Resolution:** the owner, 2026-12-28, in chat: "tất nhiên sẽ dọn nền tốt , mà xong research và branstorming xong
+  đã" (of course we clear the ground well, but first let research and brainstorming be done). So no game code changes
+  before the owner has read the round on large maps and co-op.
 
 ### Q-035: Is light a rule of Thủ Thành?
 
-- **Status:** open (2026-12-28).
+- **Status:** resolved (2026-12-28). Option 1.
 - **Raised:** 2026-12-28, by the [deep dive](research/2026-12-28-hex-defense-deep-dive.md) the owner asked for. The
   owner chose the night with lamps for its looks (Q-032); this asks whether it is also play.
 - **The rule:** at night an enemy outside the light takes 70% of each hit. Lamps are a tower of their own; other towers
@@ -578,10 +581,12 @@ lists those still open.
 - **Options:** 1. a rule, first on one level (3, "Đồng tối"), and kept only if the owner finds it fun there; 2. looks
   only, as now.
 - **Proposal** `[A]`: 1. If it fails, that level becomes an ordinary night, and nothing else rests on it.
+- **Resolution:** the owner, 2026-12-28, in chat: "rất hay, giữ nhé" (very good, keep it). Light is a rule. Level 3
+  now finds its numbers, no longer whether it stays `[A]`.
 
 ### Q-036: Whose models does Thủ Thành use?
 
-- **Status:** open (2026-12-28).
+- **Status:** resolved (2026-12-28). Option 2.
 - **Raised:** 2026-12-28, by the owner: "lựa chọn thu viện, nguôn dồi dào để tạo game thu hút" (choose libraries, and
   rich sources to make an attractive game).
 - **Tried**, all four in the same lamplight: our shapes drawn in code; KayKit's buildings (over 200, made for hexagons);
@@ -593,10 +598,13 @@ lists those still open.
   each hour makes them ours. Skeletons only as the enemy at the end: from above they are hard to tell apart.
 - **It brings** build-time packages, on the developer's machine only: `@gltf-transform/core`, `functions` and
   `extensions`, `meshoptimizer` (all MIT) and an image reader.
+- **Resolution:** the owner, 2026-12-28, in chat: "dùng nguồn miễn phí và phù hợp nhé" (use free sources that fit). A
+  free pack wherever one fits, KayKit and Quaternius first; our own shape only where none does, the keep and the lamp
+  included `[A]`.
 
 ### Q-037: Two to three players, or up to four?
 
-- **Status:** open (2026-12-28).
+- **Status:** resolved (2026-12-28). Option 1: three at most.
 - **Raised:** 2026-12-28. The list the owner brought says "Co-op online 2–4 người". The owner's earlier words, "hỗ trợ
   coop 2 và 3 người nữa", were read as two and three players, in the [vision](product/vision.md) and in
   [ADR-0014](decisions/0014-a-frame-for-many-games.md), decision 7; they can also mean two and three more, which makes
@@ -606,13 +614,17 @@ lists those still open.
 - **Options:** 1. two and three, as decided; 2. up to four, which changes the vision and ADR-0014.
 - **Proposal** `[A]`: build the land and the room for four seats, open two and three first, and decide on the fourth
   after friends have played. Nothing is lost by waiting.
+- **Resolution:** the owner, 2026-12-28, in chat: "tối đã 3 nhé" (three at most). The vision and ADR-0014 stand as
+  they are; ADR-0015 has three seats.
 
 ### Q-038: Does Thủ Thành get open ground, where towers make the road?
 
-- **Status:** open (2026-12-28).
+- **Status:** resolved (2026-12-28). Option 2.
 - **Raised:** 2026-12-28, by the list the owner brought: "cập nhật đường khi đặt tower, xử lý đường bị chặn" (change the
   way when a tower is placed, deal with a blocked way). Before, the owner fixed the road for the MVP: "cố định cho MVP".
 - **Found:** it runs fast and no enemy is trapped. It is another game to learn: towers become walls, and the balance
   starts from nothing.
 - **Options:** 1. fixed roads only; 2. open ground as a kind of level, after the first eight; 3. open ground in the MVP.
 - **Proposal** `[A]`: 2. The rules keep the room for it: an enemy already asks its road where to go next.
+- **Resolution:** the owner, 2026-12-28, in chat: "có nha" (yes), to the proposal of open ground after the first eight
+  levels.

@@ -1,7 +1,7 @@
 ---
 id: ADR-0015
 title: Rooms that only order; each phone plays
-status: proposed
+status: accepted
 date: 2026-12-28
 deciders: owner
 supersedes: none
@@ -15,8 +15,9 @@ sources:
 
 # ADR-0015: Rooms that only order; each phone plays
 
-**Proposed, for the owner to accept or change.** Nothing is built before that
-([ADR-0014](0014-a-frame-for-many-games.md), decision 7).
+**Accepted by the owner, 2026-12-28, in chat:** "đòng ý" (agreed), and for the number of players "tối đã 3 nhé"
+(three at most). It is the ADR that [ADR-0014](0014-a-frame-for-many-games.md), decision 7, asks for before rooms are
+built.
 
 ## Context
 
@@ -42,7 +43,7 @@ sources:
 
 ## Decision
 
-Option 1. All points `[A]` until the owner accepts them.
+Option 1.
 
 1. **The hub holds the connection**, at `/ws`; the game speaks through the contract. It gains one optional capability,
    `room`: who sits where, orders out, turns in, who came and went. Its shape is a contract packet of its own.
@@ -57,7 +58,7 @@ Option 1. All points `[A]` until the owner accepts them.
 7. **Who may come in:** players who are in Tò He, by a link or a short code from the one who opened the room. No
    strangers, no matching, no list of rooms for all.
 8. **Checks at the door:** the `Origin`, the device's session, a seat in this room ([identity
-   §5.3](../architecture/identity.md#53-csrf-and-origin-checks), point 6). Limits: 4 seats, one room for each player,
+   §5.3](../architecture/identity.md#53-csrf-and-origin-checks), point 6). Limits: 3 seats, one room for each player,
    256 bytes for an order, 20 orders a second for a seat.
 9. **A second way for phones whose WebSocket does not come back:** the same numbered turns as server-sent events, and
    orders as `POST`. It is built if a real iPhone shows [the fault reported for

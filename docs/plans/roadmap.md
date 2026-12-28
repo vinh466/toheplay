@@ -26,7 +26,7 @@ From the [P3 plan](p3-mvp/plan.md); each milestone carries its requirement IDs a
 | M5 | The local loop and Chạm Ghép (`tap-merge`) | REQ-GAMES-002, REQ-GAMES-010, REQ-GAMES-011, REQ-GAMES-012 | `local-loop`, `tap-merge`, `tap-merge-modes` | merged (2026-12-28); the owner plays it next |
 | M8 | Platform review: UI/UX for 20 and more games, client stacks, architecture, refactoring | REQ-GAMES-017 | `research-ux-20-games`, `research-client-stacks`, `review-architecture`, `platform-decisions`, then `hub-stage`, `game-frame`, `game-delivery`, `shelf-continue`, `game-ui-frame`, `daily-stamp` | active: decided (ADR-0014); the owner chose the hub's new look (Q-031) |
 | M9 | The tower defense on Three.js, alone | REQ-GAMES-018, REQ-GAMES-020 | `td-slice`, `td-look`, then `td-levels`, `td-parts`; `td-balance`, `td-camera`, `td-art`, `game-sound`, `td-feel`, `td-screens`, `td-light`; `td-content` | active: the engine is merged and runs for the owner; the whole game is specified; paused for the owner's answers to Q-034 to Q-038 |
-| M10 | Its co-op | REQ-GAMES-019 | `rooms`, `td-coop` | not started; its rules are decided (Q-033); waits for the owner on ADR-0015 and Q-037 |
+| M10 | Its co-op | REQ-GAMES-019 | `rooms`, `td-coop` | not started; its rules (Q-033), its rooms (ADR-0015) and three players at most (Q-037) are decided |
 | M7 | Error and frame-time telemetry | REQ-PLAY-011, REQ-GAMES-013 | `telemetry` | not started |
 | M2 | Go-live: clean prod, v1 removed, the privacy notice, the first invite | REQ-OPS-001 to REQ-OPS-005 in prod, REQ-OPS-006 | `prod-cutover`, `privacy-notice` | blocked (the owner decides when; no date, 2026-12-27) |
 

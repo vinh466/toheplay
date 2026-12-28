@@ -200,8 +200,9 @@ dive](../../research/2026-12-28-hex-defense-deep-dive.md).
 | [`td-slice`](packets/td-slice.md) | T3 for Three.js (decided) | — | The engine on hexagons, and one map to play from start to end: does it run, on the owner's phone too. |
 | `td-look` | T2 | `td-slice` | The picture, lamps in every hour (day, dusk, night): colours and light, land and water, models of towers and enemies, all instanced, seen at 52°. Built; the frame rate on the owner's phone is still to be measured. |
 
-**What follows is proposed** `[A]` and waits for the owner's answers to [Q-034 to
-Q-038](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in). In this order:
+The owner answered [Q-034 to Q-038](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in)
+on 2026-12-28. **No packet starts before the owner has read the round on large maps, a free camera and co-op.** In this
+order `[A]`:
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
@@ -225,9 +226,9 @@ the log.
 
 ### M10 — Co-op (after M9)
 
-Requirements: REQ-GAMES-019. The rules are settled in Q-033; for how many players is
-[Q-037](../../questions.md#q-037-two-to-three-players-or-up-to-four). No packet starts before the owner accepts
-[ADR-0015](../../decisions/0015-rooms-that-only-order.md) on rooms.
+Requirements: REQ-GAMES-019. The rules are settled in Q-033, the rooms in
+[ADR-0015](../../decisions/0015-rooms-that-only-order.md), and three players at most in
+[Q-037](../../questions.md#q-037-two-to-three-players-or-up-to-four).
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
