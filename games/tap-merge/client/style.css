@@ -1,0 +1,312 @@
+/* Chạm Ghép's page, on the look's tokens (@toheplay/ui): the HUD, the goal line, the board filling the rest, sheets. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#game {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 40rem;
+  margin: 0 auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tohe-hud {
+  padding-bottom: 0.25rem;
+}
+
+.tohe-stat {
+  padding-inline: 0.6rem;
+}
+
+.tohe-stat-value {
+  white-space: nowrap;
+}
+
+/* The longest score (`9 999 999`) on the narrowest phone. */
+@media (max-width: 24rem) {
+  .tohe-stat {
+    padding-inline: 0.45rem;
+  }
+
+  .tohe-stat-value {
+    font-size: 1.05rem;
+  }
+}
+
+.icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  fill: currentColor;
+}
+
+/* ---- the shuffle ---- */
+
+/* A word over what it does: the shuffle and the options. */
+.shuffle,
+.options {
+  flex-direction: column;
+  gap: 0;
+  padding: 0.25rem 0.6rem;
+  line-height: 1.2;
+}
+
+.shuffle {
+  min-width: 5.5rem;
+}
+
+.button-word {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.shuffle-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.shuffle.is-urgent {
+  background: var(--tohe-brand);
+  color: var(--tohe-on-brand);
+  animation: urgent 900ms ease-out infinite;
+}
+
+/* A ring that spreads, and not a size that changes: the button stays still under the finger. */
+@keyframes urgent {
+  from {
+    box-shadow: 0 0 0 0 var(--tohe-brand);
+  }
+
+  to {
+    box-shadow: 0 0 0 0.6rem transparent;
+  }
+}
+
+/* ---- the goal line ---- */
+
+.goal-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem calc(0.5rem + env(safe-area-inset-right)) 0 calc(0.5rem + env(safe-area-inset-left));
+}
+
+.goal {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--tohe-target);
+  padding-inline: 0.6rem;
+  border-radius: var(--tohe-radius-button);
+  color: var(--tohe-ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.goal.is-near {
+  background: var(--tohe-notice);
+  color: var(--tohe-notice-ink);
+}
+
+/* One line on the narrowest phone: the word says what the target's picture does. */
+@media (max-width: 24rem) {
+  .goal {
+    padding-inline: 0.35rem;
+  }
+
+  .goal > .icon {
+    display: none;
+  }
+}
+
+.lesson {
+  color: var(--tohe-ink);
+  font-weight: 700;
+}
+
+.mini {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.1em;
+  height: 1.9em;
+  padding-inline: 0.3em;
+  border-radius: 0.45em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the board ---- */
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.board {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.board:focus-visible {
+  outline-offset: -3px;
+}
+
+.note {
+  position: absolute;
+  inset: auto 1rem 1rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--tohe-radius-button);
+  background: var(--tohe-notice);
+  color: var(--tohe-notice-ink);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Never `display: none`: a reader only says what appears in a live region that was already there. */
+.note:empty {
+  padding: 0;
+  background: none;
+}
+
+/* What the board's banners say, for screen readers. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- the sheets ---- */
+
+.sheet {
+  box-sizing: border-box;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  overflow-y: auto;
+  border: var(--tohe-border) solid var(--tohe-line-ink);
+  border-radius: var(--tohe-radius-card);
+  background: var(--tohe-surface);
+  color: var(--tohe-ink);
+}
+
+.sheet::backdrop {
+  background: var(--tohe-scrim);
+}
+
+.sheet-body {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.1rem;
+}
+
+.sheet p {
+  margin: 0;
+}
+
+.sheet-title {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.sheet-actions {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.button-value {
+  margin-inline-start: auto;
+  color: var(--tohe-ink-soft);
+  font-weight: 400;
+}
+
+.steps {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-inline-start: 1.2rem;
+}
+
+.choices {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+  min-height: var(--tohe-target);
+  padding: 0.4rem 0.6rem;
+  border: var(--tohe-border) solid var(--tohe-line);
+  border-radius: var(--tohe-radius-button);
+  cursor: pointer;
+}
+
+.choice:has(input:checked) {
+  border-color: var(--tohe-line-ink);
+  background: var(--tohe-soft);
+}
+
+.choice input {
+  width: 1.2rem;
+  min-height: 1.2rem;
+  margin: 0;
+  accent-color: var(--tohe-brand);
+}
+
+.samples {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+}
+
+.sheet .result-score {
+  font-size: 2.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.result-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.failed {
+  margin: auto;
+  padding: 1rem;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shuffle.is-urgent {
+    animation: none;
+  }
+}

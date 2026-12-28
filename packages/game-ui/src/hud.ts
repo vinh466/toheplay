@@ -16,6 +16,33 @@ export function formatScore(value: number): string {
   return `${n < 0 ? '−' : ''}${groups.join('\u00a0')}`;
 }
 
+const UNITS: readonly (readonly [size: number, unit: string])[] = [
+  [1e12, 'T'],
+  [1e9, 'B'],
+  [1e6, 'M'],
+  [1e3, 'K'],
+];
+
+/**
+ * A score of at least 0 in at most `maxChars` characters, for a box that cannot grow: in full while it fits
+ * (`812 345`), then in its own unit with up to two decimals (`12,48M`; a point in English). Digits are cut, never
+ * rounded up, so it never shows more than the score is. The shortest form when nothing fits. From v1's kit.
+ */
+export function formatCompact(value: number, maxChars: number, locale: 'vi' | 'en' = 'vi'): string {
+  const full = formatScore(value);
+  const own = UNITS.find(([size]) => value >= size);
+  if (full.length <= maxChars || !own) return full;
+  const [size, unit] = own;
+  let text = full;
+  for (const scale of [100, 10, 1]) {
+    // size / scale is a whole number, so the cut is exact.
+    const cut = Math.floor(value / (size / scale)) / scale;
+    text = `${String(cut).replace('.', locale === 'vi' ? ',' : '.')}${unit}`;
+    if (text.length <= maxChars) break;
+  }
+  return text;
+}
+
 /** Where a value counting from `from` to `to` is after `progress` (0…1) of the time: fast first, then settling. */
 export function countUp(from: number, to: number, progress: number): number {
   const p = Math.min(1, Math.max(0, progress));
@@ -46,7 +73,8 @@ export interface Hud {
   readonly center: HTMLElement;
   readonly end: HTMLElement;
   stat(label: string, options?: { place?: 'start' | 'end'; format?: (value: number) => string }): Stat;
-  score(labels: { score: string; best: string }): ScoreBoard;
+  /** `format` writes both numbers: `formatCompact` in a game whose scores outgrow the box. */
+  score(labels: { score: string; best: string }, options?: { format?: (value: number) => string }): ScoreBoard;
 }
 
 /** The frame clock the HUD counts with; tests give their own. */
@@ -134,9 +162,9 @@ export function createHud(options: { parent: HTMLElement; frames?: Frames; reduc
     center,
     end,
     stat: (label, statOptions) => stat(label, statOptions),
-    score(labels) {
-      const score = stat(labels.score);
-      const best = stat(labels.best, { place: 'end' }, true);
+    score(labels, options = {}) {
+      const score = stat(labels.score, options);
+      const best = stat(labels.best, { ...options, place: 'end' }, true);
       let before = 0;
       const follow = (shown: number) => {
         best.set(Math.max(before, shown));

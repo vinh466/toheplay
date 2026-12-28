@@ -61,15 +61,21 @@ export function publishStack(stack: Stack): void {
   process.env[CODE_KEY_ENV] = stack.codeKey;
 }
 
+/** The games a deployed stack knows, in the order of the chart's `knownGames` (deploy/cluster/values.yaml). */
+const DEPLOYED_GAMES = ['hello', 'tap-merge'];
+
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const baseUrl = process.env[BASE_URL_ENV];
   if (baseUrl) {
-    // A deployed stack: nothing to start. The players' origin, and hello on game-<id>.<host> (ADR-0010).
+    // A deployed stack: nothing to start. The players' origin, and each game on game-<id>.<host> (ADR-0010).
     const origin = deployedOrigin(baseUrl, process.env);
     refuseNonLocal(origin);
     e2eBackend();
     process.env[PLAY_ENV] = origin;
-    process.env[GAMES_ENV] = JSON.stringify({ hello: `https://${GAME_HOST_PREFIX}hello.${new URL(origin).host}` });
+    const { host } = new URL(origin);
+    process.env[GAMES_ENV] = JSON.stringify(
+      Object.fromEntries(DEPLOYED_GAMES.map((id) => [id, `https://${GAME_HOST_PREFIX}${id}.${host}`])),
+    );
     return async () => {};
   }
   const stack = await startStack('fixtures');

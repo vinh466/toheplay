@@ -21,7 +21,7 @@ import {
 import { manualFrames } from './support.ts';
 
 /** A 2D context that records the calls the kit makes. */
-function recorder() {
+function recorder(transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) {
   const calls: string[] = [];
   const record =
     (name: string) =>
@@ -29,7 +29,7 @@ function recorder() {
       calls.push(`${name}(${args.map((a) => (typeof a === 'number' ? Math.round(a * 100) / 100 : '…')).join(',')})`);
     };
   const ctx = new Proxy(
-    { calls, fillStyle: '', globalAlpha: 1 },
+    { calls, fillStyle: '', globalAlpha: 1, getTransform: () => transform },
     {
       get(target, key) {
         if (key in target) return target[key as keyof typeof target];
@@ -357,6 +357,19 @@ describe('createTextureCache', () => {
     expect(painted).toBe(2);
     expect(made()).toBe(3);
     expect(ctx.calls).toEqual(Array(3).fill('drawImage(…,5,6,10,10)'));
+  });
+
+  it('draw puts a picture that is only moved on whole device pixels, and scales or turns it otherwise', () => {
+    const { textures } = cache();
+    const drawn = (transform: { a: number; b: number; c: number; d: number; e: number; f: number }) => {
+      const ctx = recorder(transform);
+      textures.draw(ctx, 'x', 5.3, 6, 10, 10, () => {});
+      return ctx.calls;
+    };
+    const moved = { a: 2, b: 0, c: 0, d: 2, e: 100.3, f: 7.5 };
+    expect(drawn(moved)).toEqual(['save()', 'setTransform(1,0,0,1,0,0)', 'drawImage(…,111,20)', 'restore()']);
+    expect(drawn({ ...moved, a: 2.4, d: 2.4 })).toEqual(['drawImage(…,5.3,6,10,10)']);
+    expect(drawn({ ...moved, a: 0, b: 2, c: -2, d: 0 })).toEqual(['drawImage(…,5.3,6,10,10)']);
   });
 
   it('gives a dropped picture its memory back at once (iOS caps canvas memory)', () => {

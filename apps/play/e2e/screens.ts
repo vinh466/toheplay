@@ -85,4 +85,24 @@ export const screens: readonly Screen[] = [
       for (let i = 0; i < 3; i++) await game.locator('#tap').click();
     },
   },
+  { name: 'tap-merge', as: 'player', open: async (page) => void (await openGame(page, 'tap-merge', '#board')) },
+  {
+    name: 'tap-merge-options',
+    as: 'player',
+    open: async (page) => {
+      const game = await openGame(page, 'tap-merge', '#board');
+      await game.locator('#options').click();
+      await expect(game.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
+    name: 'tap-merge-colours',
+    as: 'player',
+    open: async (page) => {
+      const game = await openGame(page, 'tap-merge', '#board');
+      await game.locator('#options').click();
+      await game.getByRole('button', { name: 'Màu khối' }).click();
+      await expect(game.getByRole('radio')).toHaveCount(5);
+    },
+  },
 ];

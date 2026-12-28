@@ -179,3 +179,19 @@ Append-only. Newest last.
     package's `src/`, so the games image took it. It is beside the browser suite now. After a change to a package an
     image takes, build that image: `docker build -f deploy/docker/games.Dockerfile .`
   - **What an agent still cannot do here:** play on a real phone, sign in with the real Google, or hear a game's sound.
+- **2026-12-28. tap-merge built: Chạm Ghép's rules and Vô Tận.** The first real game on the shelf, on the canvas kit, with
+  no new dependency. [Its page](../../product/games/tap-merge.md) says what it does and what was measured.
+  - **Kept from v1:** the rules and every constant (the same seed gives v1's own board, a test says so), the feel and its
+    tiers, the geometry and the timings, the five palettes, the goal line, the words.
+  - **Changed `[A]`:** the game opens on its board, with no title screen and no first-run dialog; two lines and a hand teach
+    the first moves. v1's quick panel is one **Tuỳ chọn** sheet. Every move is kept before it is shown, so leaving in the
+    middle of an animation loses nothing. The save is a new format.
+  - **Dropped:** ranked runs, share links, telemetry, v1's Menu button (T8).
+  - **What `game-ui` lacked:** `formatCompact` for long scores, three easings, and a texture cache that copies a picture
+    pixel to pixel when it is only moved (a frame at a pixel ratio of 2.625 went from 18 to 13 ms, without a GPU). Still
+    in the game, and wanted by the next one: words that float up, a queue of banners, a sheet.
+  - **The rules of the other modes** came over with the file, unused and untested until tap-merge-modes.
+  - **The `reviewer`** (Claude, effort high) found no blocking bug and no difference from v1's rules; its thirteen findings
+    are fixed. A player would have met four: arrow keys that stopped working after a sheet, a blank frame on every
+    resize, an end card that Android's Back could close, and an options button without a word.
+  - **For the owner to try by hand:** the feel on a real phone, sound and vibration; none of the three can be judged here.

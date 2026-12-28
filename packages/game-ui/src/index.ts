@@ -7,6 +7,7 @@ export {
   countUp,
   createHud,
   type Frames,
+  formatCompact,
   formatScore,
   type Hud,
   type ScoreBoard,

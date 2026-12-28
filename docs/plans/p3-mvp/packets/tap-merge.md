@@ -36,8 +36,9 @@ canvas kit in place of Phaser. The other two modes and the collection follow in
 ## Paths you may change
 
 `games/tap-merge` (new), `docs/product/games/tap-merge.md` (new), `packages/game-ui` (T7, and what the port proves
-missing), `.env.example`, `apps/play/e2e`, `deploy/` (T9's values only), root `package.json` (the `conformance` script),
-`pnpm-lock.yaml`, this packet, the plan's log.
+missing), `packages/ui` and the look's table (the pairs of `contrast.ts` its
+screens use), `.env.example`, `apps/play/e2e`, `deploy/` (T9's
+values only), `scripts/conformance.ts` (the block the kit taps), `pnpm-lock.yaml`, this packet, the plan's log.
 
 ## Done when
 
