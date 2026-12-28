@@ -6,6 +6,7 @@ import { gameOrigin, games } from '../config.ts';
 import type { HubGame } from '../hub-game.ts';
 import { pictureUrl, playedLine, type Shelved, shelve, tileLetter } from '../shelf.ts';
 import { deviceStore } from '../store/device.ts';
+import type { SaveRecord } from '../store/types.ts';
 import { InstallCard } from './install-card.tsx';
 import { useProfile } from './use-profile.ts';
 
@@ -22,7 +23,9 @@ export function GameList() {
           {profile?.username ?? 'Hồ sơ'}
         </Link>
       </header>
-      {first ? <Stage shelved={first} /> : null}
+      {first ? <Stage key={first.game.id} shelved={first} /> : null}
+      {/* Its place is kept while the device is read, so nothing below it jumps. */}
+      {!shelved && games.length > 0 ? <div className="stage-hero" /> : null}
       <div className="shelf-rest">
         <InstallCard />
         {games.length === 0 ? <p>Chưa có trò nào.</p> : null}
@@ -43,18 +46,32 @@ export function GameList() {
   );
 }
 
-/** The games in their order, once the device has said what was played; read again each time the shelf opens. */
+/**
+ * The games in their order, once the device has said what was played. It stands still while the shelf is looked at, so
+ * nothing moves under a finger, and is made again when the player comes back to the page. Only a shelf that opened with
+ * nothing played follows its saves: on a new device they arrive from the server one by one.
+ */
 function useShelved(profileId: string | undefined): Shelved[] | undefined {
   const [shelved, setShelved] = useState<Shelved[]>();
   useEffect(() => {
-    let live = true;
-    const read = profileId ? deviceStore().transaction((tx) => tx.records(profileId)) : Promise.resolve([]);
-    read.then(
-      (records) => live && setShelved(shelve(games, records)),
-      () => live && setShelved(shelve(games, [])),
-    );
+    if (!profileId) return;
+    let latest: SaveRecord[] = [];
+    let follows: boolean | undefined;
+    let shown = false;
+    const show = () => setShelved(shelve(games, latest));
+    const stop = deviceStore().watchRecords(profileId, (records) => {
+      latest = records;
+      follows ??= records.length === 0;
+      if (follows || !shown) show();
+      shown = true;
+    });
+    const back = () => {
+      if (shown && !document.hidden) show();
+    };
+    document.addEventListener('visibilitychange', back);
     return () => {
-      live = false;
+      stop();
+      document.removeEventListener('visibilitychange', back);
     };
   }, [profileId]);
   return shelved;

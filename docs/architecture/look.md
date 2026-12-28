@@ -71,7 +71,8 @@ inputs), `fonts.css` with the font files, and `contrast.ts` with its test. A gam
 
 **The stage** has one set for both themes: `--tohe-stage` `#0a0c0f`, `--tohe-on-stage` `#ffffff`, the header's button
 `--tohe-stage-button`, and two gradients that darken a picture: `--tohe-stage-top` behind the header and `--tohe-stage-foot` behind the
-words. Words never stand on less than 60% dark, so white text keeps 4.5:1 even over a white picture; a test holds it.
+words. Words never stand on less than 60% dark, so white text keeps 4.5:1 even over a white picture; `look.spec.ts`
+puts a white picture there and measures it in the browser.
 
 **Contrast targets** (WCAG 2.2 AA): text 4.5:1, large text (24 px, or 18.66 px bold) and UI parts 3:1. `contrast.ts`
 lists every pair the screens use, and its test fails below the target. The pairs and their ratios today:
@@ -115,7 +116,7 @@ lists every pair the screens use, and its test fails below the target. The pairs
   Vietnamese subsets, `font-display: swap`; about 67 KB, precached by the service worker. Fallback `system-ui`.
 - Body 17 px, line height 1.5; headings 700, sentence case; one heading per screen.
 - **Focus:** a 3 px `focus` outline with a 2 px offset on every control (`:focus-visible`). The offset leaves a strip of
-  page colour, so the ring shows even around a brand button of the same red.
+  page colour, so the ring shows even around a filled button of the same ink; on the stage it is white.
 - **Depth** comes from the pictures. Radius 18 px for tiles, sheets and boxes, 12 px for inputs; buttons are pills.
 - **Forbidden** in the hub and the site: a colour, a gradient or a corner written outside the tokens; any shadow; any blur; a border
   around a card or a button; an emoji or an icon as decoration; a second accent. `apps/play/test/look.test.ts` fails the first
@@ -146,8 +147,9 @@ already passes §1. "‹ Trò chơi" is the one label for going back to the shel
 - A picture comes from the game's own origin. When it does not load (offline), the stage stays dark with the title in letters, and a
   tile shows its letter.
 - With no game: "Chưa có trò nào."
-- **Loading:** the game list is built in; the stage waits only for the device's saves, so it never shows one game and then
-  another. The whole hub waits for the profile from the device (`routes/layout.tsx`): after 300 ms, "Đang tải…".
+- **Loading:** the game list is built in; the stage's place is kept, dark, until the device has read its saves, so nothing
+  below it jumps. The order then stands still until the player leaves the page and comes back. Only on a device where nothing was
+  played does it follow the saves as they arrive from the server; a pulled save keeps the time it was made. The whole hub waits for the profile from the device (`routes/layout.tsx`): after 300 ms, "Đang tải…".
 - **Not built yet** (packet `shelf-continue`): kinds of game and filters from 12 games, a search from 20, pictures kept by the hub.
 
 ### The game, `/play/<id>`
@@ -199,7 +201,7 @@ brand.
 
 ## 6. Installing (REQ-PLAY-007)
 
-The install card sits on the shelf, under the header. Which one shows is decided once, on load, in this order:
+The install card sits on the shelf, under the stage. Which one shows is decided once, on load, in this order:
 
 1. **Installed already** (`matchMedia('(display-mode: standalone)').matches`, or `navigator.standalone === true`), or
    the player closed the card on this device (`localStorage` key `toheplay.install.closed` is `1`): nothing.

@@ -25,6 +25,12 @@ export interface MetaEntry {
 
 export const DATABASE_NAME = 'tohe-play';
 
+/** Every key of one profile: [profileId, minKey] to [profileId, maxKey]. */
+const ofProfile = (profileId: string) => [
+  [profileId, Dexie.minKey],
+  [profileId, Dexie.maxKey],
+];
+
 export class PlayDatabase extends Dexie {
   records!: Table<SaveRecord, [string, string]>;
   setAside!: Table<SetAsideSave, number>;
@@ -110,21 +116,13 @@ export class DexieStore implements SyncStore {
 
   transaction<T>(body: (tx: StoreTransaction) => Promise<T>): Promise<T> {
     const { db } = this;
-    // Every key of one profile: [profileId, minKey] to [profileId, maxKey].
-    const ofProfile = (profileId: string) => [
-      [profileId, Dexie.minKey],
-      [profileId, Dexie.maxKey],
-    ];
     const tx: StoreTransaction = {
       record: (profileId, gameId) => db.records.get([profileId, gameId]),
       put: async (record) => {
         await db.records.put(record);
       },
       remove: (profileId, gameId) => db.records.delete([profileId, gameId]),
-      records: (profileId) => {
-        const [lower, upper] = ofProfile(profileId);
-        return db.records.where('[profileId+gameId]').between(lower, upper, true, true).toArray();
-      },
+      records: (profileId) => this.recordsOf(profileId),
       setAside: (profileId, gameId, data, reason) => this.keepAside(profileId, gameId, data, reason),
       removeSetAside: async (profileId) => {
         const [lower, upper] = ofProfile(profileId);
@@ -147,6 +145,22 @@ export class DexieStore implements SyncStore {
     const subscription = liveQuery(() => this.db.records.where('unpushed').equals(1).toArray()).subscribe({
       next: listener,
       error: (error: unknown) => console.error('play: watching unpushed saves failed', error),
+    });
+    return () => subscription.unsubscribe();
+  }
+
+  private recordsOf(profileId: string): Promise<SaveRecord[]> {
+    const [lower, upper] = ofProfile(profileId);
+    return this.db.records.where('[profileId+gameId]').between(lower, upper, true, true).toArray();
+  }
+
+  watchRecords(profileId: string, listener: (records: SaveRecord[]) => void): () => void {
+    const subscription = liveQuery(() => this.recordsOf(profileId)).subscribe({
+      next: listener,
+      error: (error: unknown) => {
+        console.error('play: watching the saves failed', error);
+        listener([]);
+      },
     });
     return () => subscription.unsubscribe();
   }

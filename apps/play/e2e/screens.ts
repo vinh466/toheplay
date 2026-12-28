@@ -58,7 +58,7 @@ export const screens: readonly Screen[] = [
     as: 'player',
     open: async (page) => {
       await page.goto(url(''));
-      await expect(page.getByRole('heading', { name: 'Tò He', level: 1 })).toBeVisible();
+      await expect(page.locator('.stage-play')).toBeVisible();
     },
   },
   {

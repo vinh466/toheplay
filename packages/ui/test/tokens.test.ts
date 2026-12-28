@@ -20,7 +20,8 @@ describe('tokens.css', () => {
     for (const [token, value] of Object.entries(TOKENS[theme])) expect(values[token], token).toBe(value);
   });
 
-  it('declares the stage once, for both themes, never lighter under the words than contrast.ts says', () => {
+  // Where the words stand on it is seen only in a browser: apps/play/e2e/look.spec.ts samples a white picture.
+  it('declares the stage once, for both themes, each shade reaching what contrast.ts says', () => {
     const values = declared(light);
     expect(values.stage).toBe(STAGE.stage);
     expect(values['on-stage']).toBe(STAGE['on-stage']);

@@ -94,6 +94,8 @@ describe('manifestSchema', () => {
     ['an absolute cover', { ...manifest, cover: '/cover.png' }],
     ['a cover with a scheme', { ...manifest, cover: 'https://example.com/cover.png' }],
     ['a cover that is not an image', { ...manifest, cover: 'cover.html' }],
+    ['a poster leaving the folder', { ...manifest, poster: '../poster.webp' }],
+    ['a logo that is not an image', { ...manifest, logo: 'logo.html' }],
     ['a hook without English', { ...manifest, hook: { vi: 'Một dòng.' } }],
     ['an empty hook', { ...manifest, hook: { vi: '', en: 'One line.' } }],
     ['a hook over 60 characters', { ...manifest, hook: { vi: 'Một dòng.', en: 'a'.repeat(61) } }],
@@ -122,6 +124,12 @@ describe('manifestSchema', () => {
       hook: { vi: 'á'.repeat(60), en: 'a'.repeat(60) },
     };
     expect(manifestSchema.parse(full)).toMatchObject({ orientation: 'landscape', cover: 'img/cover.webp' });
+  });
+
+  it('takes a poster and a logo, and needs neither', () => {
+    const pictures = { poster: 'poster.webp', logo: 'img/logo.svg' };
+    expect(manifestSchema.parse({ ...manifest, ...pictures })).toMatchObject(pictures);
+    expect(manifestSchema.parse(manifest)).not.toHaveProperty('poster');
   });
 
   it('accepts a nested entry and a game without capabilities', () => {

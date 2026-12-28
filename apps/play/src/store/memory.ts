@@ -151,9 +151,17 @@ export class MemoryStore implements SyncStore {
   }
 
   watchUnpushed(listener: (records: SaveRecord[]) => void): () => void {
+    return this.watchThe((record) => record.unpushed === 1, listener);
+  }
+
+  watchRecords(profileId: string, listener: (records: SaveRecord[]) => void): () => void {
+    return this.watchThe((record) => record.profileId === profileId, listener);
+  }
+
+  private watchThe(which: (record: SaveRecord) => boolean, listener: (records: SaveRecord[]) => void): () => void {
     let last: string | undefined;
     const emit = () => {
-      const records = [...this.records.values()].filter((r) => r.unpushed === 1);
+      const records = [...this.records.values()].filter(which);
       const text = JSON.stringify(records);
       if (text === last) return;
       last = text;

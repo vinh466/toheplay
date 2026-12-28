@@ -39,6 +39,8 @@ describe('the games the build gives the hub (H3)', () => {
         ...manifest('beta'),
         orientation: 'portrait',
         cover: 'cover.png',
+        poster: 'poster.webp',
+        logo: 'logo.webp',
         hook: { vi: 'Một dòng.', en: 'One line.' },
       },
       a: { ...manifest('alpha'), budgets: { saveBytes: 10 } },
@@ -63,6 +65,8 @@ describe('the games the build gives the hub (H3)', () => {
         saveBytes: 65536,
         orientation: 'portrait',
         cover: 'cover.png',
+        poster: 'poster.webp',
+        logo: 'logo.webp',
         hook: { vi: 'Một dòng.', en: 'One line.' },
       },
     ]);

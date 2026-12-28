@@ -357,9 +357,16 @@ export class SyncEngine {
   private async fetchOnce(profileId: string, gameId: string): Promise<void> {
     const got = await this.guarded(profileId, () => this.options.api.getSave(profileId, gameId));
     if (!got.ok || !isSave(got.body.data)) return;
-    const save: ServerSave = { revision: got.body.revision, data: got.body.data };
-    const written = await this.options.store.transaction((tx) => writePulled(tx, profileId, gameId, save, this.now()));
+    const save = this.fromServer(got.body, got.body.data);
+    const written = await this.options.store.transaction((tx) => writePulled(tx, profileId, gameId, save));
     if (!written) this.schedule(gameId);
+  }
+
+  /** The server's time, never later than the device's own: a save is not from the future. */
+  private fromServer(body: { revision: number; updatedAt: string }, data: JsonValue): ServerSave {
+    const now = this.now();
+    const at = Date.parse(body.updatedAt);
+    return { revision: body.revision, data, updatedAt: Number.isNaN(at) ? now : Math.min(at, now) };
   }
 
   private lane(gameId: string): Lane {
@@ -591,8 +598,8 @@ export class SyncEngine {
       return;
     }
     if (!isSave(got.body.data)) return;
-    const save: ServerSave = { revision: got.body.revision, data: got.body.data };
-    this.remember(await store.transaction((tx) => takeServerSave(tx, profileId, gameId, save, this.now())));
+    const save = this.fromServer(got.body, got.body.data);
+    this.remember(await store.transaction((tx) => takeServerSave(tx, profileId, gameId, save)));
   }
 
   /**

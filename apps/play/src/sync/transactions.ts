@@ -59,6 +59,8 @@ export async function applyAnswer(
 export interface ServerSave {
   readonly revision: number;
   readonly data: JsonValue;
+  /** When it was last pushed, in ms since the epoch: the shelf's order, on a device that pulls it, is the player's. */
+  readonly updatedAt: number;
 }
 
 /**
@@ -70,7 +72,6 @@ export async function takeServerSave(
   profileId: string,
   gameId: string,
   save: ServerSave,
-  now: number,
 ): Promise<SaveRecord | undefined> {
   if (!(await holds(tx, profileId))) return undefined;
   const record = await tx.record(profileId, gameId);
@@ -84,7 +85,7 @@ export async function takeServerSave(
     unpushed: 0,
     version: (record?.version ?? 0) + 1,
     bytes: saveSize(save.data),
-    updatedAt: now,
+    updatedAt: save.updatedAt,
   };
   await tx.put(next);
   return next;
@@ -99,7 +100,6 @@ export async function writePulled(
   profileId: string,
   gameId: string,
   save: ServerSave,
-  now: number,
 ): Promise<SaveRecord | undefined> {
   if (!(await holds(tx, profileId))) return undefined;
   const record = await tx.record(profileId, gameId);
@@ -113,7 +113,7 @@ export async function writePulled(
     unpushed: 0,
     version: (record?.version ?? 0) + 1,
     bytes: saveSize(save.data),
-    updatedAt: now,
+    updatedAt: save.updatedAt,
   };
   await tx.put(next);
   return next;

@@ -29,7 +29,11 @@
   --tohe-stage: #0a0c0f;
   --tohe-on-stage: #ffffff;
   --tohe-stage-button: rgb(10 12 15 / 0.6);
-  --tohe-stage-top: linear-gradient(rgb(10 12 15 / 0.62) 45%, rgb(10 12 15 / 0));
+  --tohe-stage-top: linear-gradient(
+    to bottom,
+    rgb(10 12 15 / 0.62) calc(3.4rem + env(safe-area-inset-top)),
+    rgb(10 12 15 / 0)
+  );
   --tohe-stage-foot: linear-gradient(rgb(10 12 15 / 0), rgb(10 12 15 / 0.75) 5rem, #0a0c0f 11rem);
 
   --tohe-font: "Be Vietnam Pro", system-ui, sans-serif;

@@ -289,3 +289,8 @@ Append-only. Newest last.
   - Chạm Ghép (0.12.0) took the earlier colours with it, in its own `client/look.css`, so it looks as before; Thủ Thành is 0.2.0.
   - The words' dark foot belongs to the words, not to the picture: on a phone held sideways a fixed gradient left the title on
     bare picture.
+  - A review of the change found, and this fixes: the iPhone sheet's "Đã hiểu" was white on white; a save pulled from the server counted
+    as played now, so a new device showed the wrong last game; the page jumped as the stage appeared; a picture that failed for
+    one game stayed off for the next. The checks now open that sheet and measure the words over a white picture.
+  - Left for `shelf-continue`, with the pictures kept by the hub: a picture that failed offline comes back only with a new visit, and
+    each game's own worker keeps its poster, which the game never shows (about 125 kB for Thủ Thành).
