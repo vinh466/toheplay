@@ -259,6 +259,27 @@ test('the shelf has a card with Chơi for each game, and the back button returns
   await expect(page.locator('iframe.game-frame')).toHaveCount(0);
 });
 
+test('the game just played takes the stage, and Chơi tiếp goes on with it (look §5)', async ({ page }) => {
+  await page.goto(url('hello'));
+  const tap = page.frameLocator('iframe.game-frame').locator('#tap');
+  await tap.click();
+  await expect(tap).toContainText('1');
+  await page.getByRole('link', { name: 'Trò chơi', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Xin chào', level: 2 })).toBeVisible();
+  await expect(page.getByText('Chơi hôm nay')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Chơi Xin chào' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Chơi tiếp Xin chào' }).click();
+  await expect(tap).toContainText('1');
+});
+
+test('on a phone held sideways the stage leaves the way to the profile, and its button, in reach', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 360 });
+  await page.goto(url(''));
+  await expect(page.getByRole('link', { name: 'Chơi Thủ Thành' })).toBeInViewport({ ratio: 1 });
+  await page.locator('.shelf-head a').click();
+  await expect(page).toHaveURL(url('me'));
+});
+
 test('the sound switch reaches the game during play, and holds on this device (ADR-0013)', async ({ page }) => {
   await page.goto(url('hello'));
   await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();

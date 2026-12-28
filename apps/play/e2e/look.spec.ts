@@ -22,8 +22,19 @@ function paintedText(): Painted[] {
     const parts = value.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0];
     return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
   };
-  const behind = (element: Element | null): [number, number, number] => {
-    for (let node = element; node; node = node.parentElement) {
+  /** The element and what is painted under its middle, top first: the header lies over the stage, its sibling. */
+  const layers = (element: Element): Element[] => {
+    element.scrollIntoView({ block: 'center' });
+    const box = element.getBoundingClientRect();
+    const under = document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    const own = under.indexOf(element);
+    if (own >= 0) return under.slice(own);
+    const parents: Element[] = [];
+    for (let node: Element | null = element; node; node = node.parentElement) parents.push(node);
+    return parents;
+  };
+  const behind = (element: Element): [number, number, number] => {
+    for (const node of layers(element)) {
       const [r, g, b, a] = rgba(getComputedStyle(node).backgroundColor);
       if (a > 0) return [r, g, b];
     }

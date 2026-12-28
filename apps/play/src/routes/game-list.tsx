@@ -91,14 +91,14 @@ function HeroPicture({ tall, wide }: { tall: string | undefined; wide: string | 
   return (
     <picture>
       <source media="(min-width: 48rem), (orientation: landscape)" srcSet={wide} />
-      <img src={tall} alt="" fetchPriority="high" onError={() => setFailed(true)} />
+      <img className="stage-picture" src={tall} alt="" fetchPriority="high" onError={() => setFailed(true)} />
     </picture>
   );
 }
 
 function Logo({ src, title }: { src: string | undefined; title: string }) {
   const [failed, setFailed] = useState(false);
-  return src && !failed ? <img src={src} alt={title} onError={() => setFailed(true)} /> : title;
+  return src && !failed ? <img className="stage-logo" src={src} alt={title} onError={() => setFailed(true)} /> : title;
 }
 
 function Tile({ game }: { game: HubGame }) {
