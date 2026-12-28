@@ -302,3 +302,16 @@ Append-only. Newest last.
   - Four changes were made for real in a scratch copy of Thủ Thành, and about thirty packages measured, those that matter under the
     games' own policy. Nothing of it is in the product.
   - Found on the way: a GLB with a picture inside loses it under our policy, since `connect-src` has no `blob:`. No game does that today.
+- **2026-12-28. The whole of Thủ Thành, specified in twelve parts.** The owner: "tôi muốn hex-defene có thể tiến xa ôn
+  định nên ở đây ta review và spec đầy đủ, lựa chọn thu viện, nguôn dồi dào để tạo game thu hút nhé" (I want hex-defense
+  to go far and stay stable, so review it and write the full spec, choose libraries and rich sources for an attractive
+  game), with a list of twelve parts from the community. Each part was tried in scratch copies of the game: [the deep
+  dive](../../research/2026-12-28-hex-defense-deep-dive.md). The answers are in [the game's
+  page](../../product/games/hex-defense.md) and [its architecture](../../architecture/hex-defense.md); what the owner
+  chooses is in Q-034 to Q-038 and [ADR-0015](../../decisions/0015-rooms-that-only-order.md). Nothing of it is in the
+  product.
+  - Turned round on the way: a room that knows nothing of the game does all that the earlier trial's room did with the
+    rules inside it, so the server stays out of the games. Splitting a shared material, thought to save time, saved
+    none. A tower that lights one cell around it makes the rule of light worth nothing. The idea of light as a rule is
+    not new, and one team dropped it.
+  - Not checked: a real phone, real Safari, a mobile network, people.

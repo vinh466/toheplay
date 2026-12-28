@@ -191,27 +191,48 @@ games on the local stack; Chạm Ghép runs on the new flow; a game on a second 
 
 ### M9 — The tower defense, alone
 
-Requirements: REQ-GAMES-018, REQ-GAMES-020. [The research](../../research/2026-12-28-tower-defense.md) holds the stack and the open
-choices; the owner settled the play on 2026-12-28 ([log](log.md)).
+Requirements: REQ-GAMES-018, REQ-GAMES-020. The whole game is in [its page](../../product/games/hex-defense.md), how it
+is built in [its architecture](../../architecture/hex-defense.md), and what was tried in the [deep
+dive](../../research/2026-12-28-hex-defense-deep-dive.md).
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
 | [`td-slice`](packets/td-slice.md) | T3 for Three.js (decided) | — | The engine on hexagons, and one map to play from start to end: does it run, on the owner's phone too. |
 | `td-look` | T2 | `td-slice` | The picture, lamps in every hour (day, dusk, night): colours and light, land and water, models of towers and enemies, all instanced, seen at 52°. Built; the frame rate on the owner's phone is still to be measured. |
-| `td-camera` | T2 | `td-look` | Zoom and pan with two fingers, short camera moves that reduced motion turns off. |
-| `td-feel` | T2 | `td-look` | Movement and effects: walking, recoil, hits, falls, building; sound; a shape, not only a tint, for an enemy slowed by frost; a simpler picture for weak phones. |
-| `td-content` | T2 | `td-slice`; `td-levels` if Q-034 says so | More maps (one in snow) and towers, one with two gates whose roads join, a balance where bows alone do not win, a pause in the middle of a wave. |
 
-The owner paused new features on 2026-12-28 for a review of the code and of ready-made engines; what comes first is
-[Q-034](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in).
+**What follows is proposed** `[A]` and waits for the owner's answers to [Q-034 to
+Q-038](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in). In this order:
 
-**Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in the
-log.
+| Packet | Tier | Depends on | Goal |
+| --- | --- | --- | --- |
+| *1. The ground* | | | *Nothing new to see; the first level plays as before, step for step.* |
+| `td-levels` | T2 | Q-034 | A level is one file: map, roads that join or split, hours, waves, gold, lives, towers. The save names its rules. The same games in Node, Chromium and WebKit on every pull request. |
+| `td-parts` | T2 | `td-levels` | One look for each tower and enemy, required by its type; a scene that can go away; the flow, the panels and the clock apart; the check of the borders. |
+| *2. Three levels worth playing* | | | *Levels 1 to 3, whole: picture, sound, screens.* |
+| `td-balance` | T2 | `td-levels` | The lab and its targets, new numbers, cannons that break ice. |
+| `td-camera` | T2 | `td-parts` | Two fingers, one finger, wheel and keys; short moves that reduced motion turns off. |
+| `td-art` | T3 for its build packages (Q-036) | `td-parts` | Baking, credits, loading; models from packs in our light; enemies that walk; the script that measures a picture. |
+| `game-sound` | T2 | — | `game-ui` plays recorded sounds and loops, with a volume for each group and a limit on voices. |
+| `td-feel` | T2 | `td-art`, `game-sound` | Recoil, hits, falls, building; ice on a slowed enemy; sound; the simpler picture for weak phones. |
+| `td-screens` | T2 | `td-parts` | Choosing a level, the coming wave, the result, the player's own pause, keys; level 1 teaches by doing. |
+| `td-light` | T2 (Q-035) | `td-balance`, `td-art` | The rule of light, the lamp, level 3. |
+| *Stop* | | | *The owner plays the three levels on a real phone. Frame time goes in the log; light stays or goes; the rest is ordered again.* |
+| *3. The whole game* | | | |
+| `td-content` | T2 | the stop | Levels 4 to 8: two gates, poison, ghosts, snow, a road that splits, the one at the end; lamps won. |
 
-### M10 — Co-op for 2 and 3 (after M9)
+**Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in
+the log.
 
-Requirements: REQ-GAMES-019. The owner's idea is zones ([the note](../../research/2026-12-28-co-op-zones.md); its rules are settled in Q-033). It starts with an ADR on rooms: who holds the connection, what the contract gains, what happens
-when a player drops. No packet before it.
+### M10 — Co-op (after M9)
+
+Requirements: REQ-GAMES-019. The rules are settled in Q-033; for how many players is
+[Q-037](../../questions.md#q-037-two-to-three-players-or-up-to-four). No packet starts before the owner accepts
+[ADR-0015](../../decisions/0015-rooms-that-only-order.md) on rooms.
+
+| Packet | Tier | Depends on | Goal |
+| --- | --- | --- | --- |
+| `rooms` | T3 | ADR-0015 | The contract's `room`, the hub's connection, the API's `rooms` module, coming in by a link or a code; proven with the technical game `hello`, two seats and a simulated bad network. |
+| `td-coop` | T2 | `rooms`, `td-content` | The land for each seat, the rules of Q-033, the screens for playing together, the network lab, numbers for each count of players. |
 
 ### M7 — Error and frame-time telemetry
 

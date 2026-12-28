@@ -564,3 +564,55 @@ lists those still open.
   package now. Later, each when a packet needs it and with the owner's word: a model loader (`GLTFLoader` and meshopt, part of
   Three.js) with the first model from Blender; three.quarks if our own particles fall short; a physics engine only for a game
   about physics.
+
+### Q-035: Is light a rule of Thủ Thành?
+
+- **Status:** open (2026-12-28).
+- **Raised:** 2026-12-28, by the [deep dive](research/2026-12-28-hex-defense-deep-dive.md) the owner asked for. The
+  owner chose the night with lamps for its looks (Q-032); this asks whether it is also play.
+- **The rule:** at night an enemy outside the light takes 70% of each hit. Lamps are a tower of their own; other towers
+  light only the cell they stand on.
+- **Found with bots:** two lamps in place of two towers raise the wins from 57 to 77 of 100, so a lamp is worth
+  choosing. Other makers report both praise and "not that fun".
+- **What it changes:** the hour belongs to the level, so the hub's dark theme no longer turns the map to night.
+- **Options:** 1. a rule, first on one level (3, "Đồng tối"), and kept only if the owner finds it fun there; 2. looks
+  only, as now.
+- **Proposal** `[A]`: 1. If it fails, that level becomes an ordinary night, and nothing else rests on it.
+
+### Q-036: Whose models does Thủ Thành use?
+
+- **Status:** open (2026-12-28).
+- **Raised:** 2026-12-28, by the owner: "lựa chọn thu viện, nguôn dồi dào để tạo game thu hút" (choose libraries, and
+  rich sources to make an attractive game).
+- **Tried**, all four in the same lamplight: our shapes drawn in code; KayKit's buildings (over 200, made for hexagons);
+  KayKit's skeletons; Quaternius' monsters (50, moving). Both makers give them away as CC0: no fee, no credit asked.
+- **Options:** 1. all drawn in code, as now: smallest, and every new thing is slow to make; 2. KayKit's buildings and
+  Quaternius' monsters: 201 kB more to load, walking and falling included, seen in other games too; 3. our own models
+  from Blender: nobody else has them, and someone must make them.
+- **Proposal** `[A]`: 2, with our own keep and lamp, since those two are the game's face. The one rule of colour for
+  each hour makes them ours. Skeletons only as the enemy at the end: from above they are hard to tell apart.
+- **It brings** build-time packages, on the developer's machine only: `@gltf-transform/core`, `functions` and
+  `extensions`, `meshoptimizer` (all MIT) and an image reader.
+
+### Q-037: Two to three players, or up to four?
+
+- **Status:** open (2026-12-28).
+- **Raised:** 2026-12-28. The list the owner brought says "Co-op online 2–4 người". The owner's earlier words, "hỗ trợ
+  coop 2 và 3 người nữa", were read as two and three players, in the [vision](product/vision.md) and in
+  [ADR-0014](decisions/0014-a-frame-for-many-games.md), decision 7; they can also mean two and three more, which makes
+  four.
+- **Found:** the maps, the room and the picture hold four. With four, 85 enemies walk at once, each player's part of the
+  screen stays the same, and the waves need numbers of their own.
+- **Options:** 1. two and three, as decided; 2. up to four, which changes the vision and ADR-0014.
+- **Proposal** `[A]`: build the land and the room for four seats, open two and three first, and decide on the fourth
+  after friends have played. Nothing is lost by waiting.
+
+### Q-038: Does Thủ Thành get open ground, where towers make the road?
+
+- **Status:** open (2026-12-28).
+- **Raised:** 2026-12-28, by the list the owner brought: "cập nhật đường khi đặt tower, xử lý đường bị chặn" (change the
+  way when a tower is placed, deal with a blocked way). Before, the owner fixed the road for the MVP: "cố định cho MVP".
+- **Found:** it runs fast and no enemy is trapped. It is another game to learn: towers become walls, and the balance
+  starts from nothing.
+- **Options:** 1. fixed roads only; 2. open ground as a kind of level, after the first eight; 3. open ground in the MVP.
+- **Proposal** `[A]`: 2. The rules keep the room for it: an enemy already asks its road where to go next.

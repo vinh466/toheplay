@@ -68,7 +68,7 @@ supersede ADR-0002 in part, and ADR-0010 supersedes ADR-0008 in part.
 | `packages/rules` | Pure rules interface and seeded RNG; runs in the browser, in API worker threads and in the kit | plain TS |
 | `packages/api-client` | Typed client, generated from the checked-in OpenAPI document | generated |
 | `packages/ui`, `packages/i18n` | Shared tokens, components and messages | decided by the first packet that needs them |
-| `games/<id>` | `rules/` (pure), `client/` (any engine), manifest | per game |
+| `games/<id>` | `rules/` (pure), `client/` (any engine), manifest; a large game has a page of its own: [Thủ Thành](hex-defense.md) | per game |
 | `deploy/compose` | Local dev dependencies | Docker Compose (ADR-0005) |
 | `deploy/docker` | The images `api`, `web` (Caddy; frames only the origins of `TOHE_GAME_ORIGINS`) and `games`, one per deployable | Docker (ADR-0005) |
 | `deploy/helm/toheplay` | The chart the infra team installs on k3s | Helm (ADR-0005) |
