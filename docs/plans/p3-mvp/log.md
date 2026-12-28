@@ -259,3 +259,7 @@ Append-only. Newest last.
     camera farther away with a narrower angle).
   - **Known, for td-content:** building only bows still wins. A pause of the player's own, in the middle of a wave, is not there.
   - **Not checked:** a real phone, a graphics chip, sound and vibration.
+- **2026-12-28. `pnpm lab open` gives a link instead of a window.** The owner merged #42 and #43 ("ok merge đi") and ran it, and it
+  failed: the owner works on this machine through VS Code Remote SSH, and it has no screen. The window had only been tried
+  with a display that Chromium imitates. The whole stack now stands behind one plain HTTP port on `*.localhost`
+  (`apps/play/e2e/front.ts`), tried in a Chromium without any flag. Safari does not open it.

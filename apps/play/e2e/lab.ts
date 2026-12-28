@@ -2,14 +2,15 @@
 // open, look at and drive. `pnpm lab` builds first, then runs this.
 //
 //   pnpm lab                  starts the stack with a signed-in player, prints the addresses, stays up until stopped
-//   pnpm lab open             the same, in a window of its own, already signed in; closing the window stops it all
+//   pnpm lab open             the same behind one link, already signed in, for a person's own browser (front.ts)
 //   pnpm lab shots [name...]  saves a picture of every screen (screens.ts), or of those named, and stops
 //
 // `pnpm lab` writes `.dev/lab.json`: the addresses, and the player's browser state for Playwright's `storageState`.
 // Pictures go to `.dev/shots/<width>x<height>-<theme>/<screen>.png`. Both are git-ignored.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { type Browser, type BrowserContextOptions, chromium } from '@playwright/test';
+import { type Browser, chromium } from '@playwright/test';
+import { type Front, type State, startFront } from './front.ts';
 import { CHROMIUM_ARGS, publishStack } from './harness.ts';
 import { type Screen, screens, type Tools } from './screens.ts';
 import { repoRoot, type Stack, startStack } from './stack.ts';
@@ -28,8 +29,6 @@ const THEMES = ['light', 'dark'] as const;
 const AT_ONCE = 3;
 /** How long a screen may settle (fonts, an entrance) before its picture `[A]`. */
 const SETTLE_MS = 500;
-
-type State = Exclude<BrowserContextOptions['storageState'], string | undefined>;
 
 /** Lets a new player in through the hub's own entry flow and returns the browser state that is signed in. */
 async function signIn(browser: Browser, backend: Backend, username: string): Promise<State> {
@@ -122,6 +121,15 @@ function stopped(): Promise<string> {
   });
 }
 
+/** Every address of the stack, for a script or an agent. */
+function printAddresses(stack: Stack): void {
+  console.log(`lab: the app       ${stack.play}/play/ (a self-signed certificate)`);
+  console.log(`lab: the entry     ${stack.play}/`);
+  for (const [id, origin] of Object.entries(stack.games)) console.log(`lab: ${id.padEnd(13)} ${origin}/`);
+  console.log(`lab: the database  ${stack.databaseUrl}`);
+  console.log(`lab: signed in as ${PLAYER} in ${LAB_FILE}; stop with Ctrl+C or: kill ${process.pid}`);
+}
+
 async function stayUp(stack: Stack, backend: Backend, browser: Browser): Promise<State> {
   const storageState = await signIn(browser, backend, PLAYER);
   await browser.close();
@@ -129,20 +137,19 @@ async function stayUp(stack: Stack, backend: Backend, browser: Browser): Promise
   mkdirSync(dirname(LAB_FILE), { recursive: true });
   // The player's session is in it: a throwaway stack's, but nobody else's business.
   writeFileSync(LAB_FILE, `${JSON.stringify({ ...lab, storageState }, null, 2)}\n`, { mode: 0o600 });
-  console.log(`lab: the app       ${lab.play} (a self-signed certificate)`);
-  console.log(`lab: the entry     ${stack.play}/`);
-  for (const [id, origin] of Object.entries(stack.games)) console.log(`lab: ${id.padEnd(13)} ${origin}/`);
-  console.log(`lab: the database  ${stack.databaseUrl}`);
-  console.log(`lab: signed in as ${PLAYER} in ${LAB_FILE}; stop with Ctrl+C or: kill ${process.pid}`);
   return storageState;
 }
 
-/** A window for a person, the size of a phone, and the player already signed in. Resolves when it is closed. */
-async function openWindow(browser: Browser, stack: Stack, storageState: State): Promise<string> {
-  const page = await browser.newPage({ storageState, ignoreHTTPSErrors: true, locale: 'vi-VN', viewport: null });
-  await page.goto(`${stack.play}/play/`);
-  await page.waitForEvent('close', { timeout: 0 });
-  return 'the window was closed';
+/** One fixed port, so a forwarded one stays the same from run to run. */
+async function openFront(): Promise<Front> {
+  const port = Number(process.env.TOHE_LAB_PORT ?? 7600);
+  try {
+    return await startFront(port);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+    console.error(`lab: port ${port} is taken, perhaps by another "pnpm lab open"; stop it, or set TOHE_LAB_PORT`);
+    process.exit(1);
+  }
 }
 
 const [command, ...names] = process.argv.slice(2);
@@ -161,7 +168,8 @@ let asked: string | undefined;
 void stop.then((why) => {
   asked = why;
 });
-const stack = await startStack('players');
+const front = command === 'open' ? await openFront() : undefined;
+const stack = await startStack('players', front?.shown);
 publishStack(stack);
 const { backend, close } = openBackend();
 let browser: Browser | undefined;
@@ -174,21 +182,19 @@ try {
       if (why !== true) process.exitCode = 1;
     } else {
       const state = await stayUp(stack, backend, browser);
-      const ends = [stop];
-      if (command === 'open') {
-        browser = await chromium.launch({
-          args: [...CHROMIUM_ARGS, '--window-size=430,900'],
-          headless: false,
-          handleSIGINT: false,
-          handleSIGTERM: false,
-        });
-        ends.push(openWindow(browser, stack, state));
+      if (front) {
+        front.open(stack, state);
+        console.log(`\nlab: open this in Chrome or Edge, signed in as ${PLAYER}:\n\n    ${front.link}\n`);
+        console.log('lab: stop with Ctrl+C');
+      } else {
+        printAddresses(stack);
       }
-      console.log(`lab: stopping (${await Promise.race(ends)})`);
+      console.log(`lab: stopping (${await stop})`);
     }
   }
 } finally {
   await browser?.close();
+  await front?.close();
   await close();
   await stack.close();
   // Only this run's file: another `pnpm lab` in this checkout may have written its own since.
