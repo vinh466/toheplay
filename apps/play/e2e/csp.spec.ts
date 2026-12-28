@@ -1,6 +1,7 @@
 // The players' host's Content Security Policy in a browser (packet K9b, E5): the entry page and the hub load under the
 // policy the `web` image sends, with no violation (support.ts fails a test on any). Only a deployed stack serves that
 // image, so this runs against one (TOHE_E2E_BASE_URL); the harness's own Play server sends no policy.
+import { hexToRgb, TOKENS } from '@toheplay/ui/contrast';
 import { againstDeployedStack, e2eOrigins } from './harness.ts';
 import { expect, test } from './support.ts';
 
@@ -38,7 +39,8 @@ test("the entry page and the hub load under the players' host's policy with no v
   expect(await entry?.headerValue('content-security-policy')).toBe(policy);
   await expect(page.getByRole('link', { name: 'Vào chơi' })).toBeVisible();
   // The site's stylesheet is a file of its own, which style-src 'self' lets in: its button is styled.
-  await expect(page.getByRole('link', { name: 'Vào chơi' })).toHaveCSS('background-color', 'rgb(200, 64, 42)');
+  const styled = `rgb(${hexToRgb(TOKENS.light.brand).join(', ')})`;
+  await expect(page.getByRole('link', { name: 'Vào chơi' })).toHaveCSS('background-color', styled);
 
   const hub = await page.goto(`${origin}/play/`);
   expect(hub?.status()).toBe(200);
