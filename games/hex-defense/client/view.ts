@@ -85,6 +85,8 @@ const TOWER_HEIGHT = TOWER_TOP.arrow(2);
 const PUFF_MS = 320;
 /** How long an hour takes to become the next one. */
 const HOUR_MS = 1600;
+/** The share of a turn between two paintings. */
+const HOUR_STEP = 1 / 30;
 
 interface Puff {
   readonly x: number;
@@ -114,13 +116,13 @@ export interface View {
 }
 
 /** A thin ring in the shape of a cell, for the one that is chosen. */
-function outline(): BufferGeometry {
+function outline(outer: number, inner: number): BufferGeometry {
   const points: number[] = [];
   for (let i = 0; i < 6; i++) {
     const a = (Math.PI / 3) * i + Math.PI / 6;
     const b = a + Math.PI / 3;
     const at = (angle: number, radius: number) => [Math.cos(angle) * radius, 0, Math.sin(angle) * radius];
-    points.push(...at(a, 0.97), ...at(b, 0.8), ...at(b, 0.97), ...at(a, 0.97), ...at(a, 0.8), ...at(b, 0.8));
+    points.push(...at(a, outer), ...at(b, inner), ...at(b, outer), ...at(a, outer), ...at(a, inner), ...at(b, inner));
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
@@ -267,19 +269,20 @@ export function createView(map: GameMap, onSky: (colour: string) => void): View 
   const tint = new Color();
   const dim = (colour: Color, power: number) => tint.copy(colour).multiplyScalar(power * lamps.value);
 
-  const chosen = new Mesh(outline(), new MeshBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true }));
-  const range = new Mesh(
-    new RingGeometry(0.985, 1, 72).rotateX(-Math.PI / 2),
-    new MeshBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true }),
-  );
-  const disc = new Mesh(
-    new CircleGeometry(1, 72).rotateX(-Math.PI / 2),
-    new MeshBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true, opacity: 0.16 }),
-  );
-  for (const mark of [disc, range, chosen]) {
-    mark.renderOrder = 2;
-    mark.visible = false;
-    scene.add(mark);
+  // The marks are for reading, not for looks: pure white, whatever the light, with a dark edge on pale grass.
+  const mark = (geometry: BufferGeometry, color: string, opacity = 1) =>
+    new Mesh(
+      geometry,
+      new MeshBasicMaterial({ color, depthTest: false, opacity, toneMapped: false, transparent: true }),
+    );
+  const edge = mark(outline(1, 0.75), '#0a0e22', 0.7);
+  const chosen = mark(outline(0.95, 0.8), '#ffffff');
+  const range = mark(new RingGeometry(0.985, 1, 72).rotateX(-Math.PI / 2), '#ffffff');
+  const disc = mark(new CircleGeometry(1, 72).rotateX(-Math.PI / 2), '#ffffff', 0.12);
+  for (const [i, each] of [disc, range, edge, chosen].entries()) {
+    each.renderOrder = 2 + i;
+    each.visible = false;
+    scene.add(each);
   }
 
   let alive: Puff[] = [];
@@ -348,7 +351,7 @@ export function createView(map: GameMap, onSky: (colour: string) => void): View 
   }
 
   const current = freshLight();
-  let turning: { from: Hour; to: Hour; since: number } | undefined;
+  let turning: { from: Hour; to: Hour; since: number; painted: number } | undefined;
   let hour: Hour | undefined;
   function light(from: Hour, to: Hour, share: number): void {
     blend(current, LIGHTS[from], LIGHTS[to], share);
@@ -417,8 +420,9 @@ export function createView(map: GameMap, onSky: (colour: string) => void): View 
       frame(width, height);
     },
     setHour(next, now) {
-      if (next === hour) return;
-      turning = hour && now !== undefined ? { from: hour, to: next, since: now } : undefined;
+      // Without a time it is at once, even in the middle of a turn to the same hour.
+      if (next === hour && (now !== undefined || !turning)) return;
+      turning = hour && now !== undefined ? { from: hour, to: next, since: now, painted: 0 } : undefined;
       hour = next;
       if (!turning) light(next, next, 1);
     },
@@ -435,7 +439,11 @@ export function createView(map: GameMap, onSky: (colour: string) => void): View 
     draw(state, between, now, preview) {
       if (turning && now > 0) {
         const share = MathUtils.clamp((now - turning.since) / HOUR_MS, 0, 1);
-        light(turning.from, turning.to, MathUtils.smoothstep(share, 0, 1));
+        // Every paint is written again, so not on every frame.
+        if (share === 1 || share - turning.painted >= HOUR_STEP) {
+          turning.painted = share;
+          light(turning.from, turning.to, MathUtils.smoothstep(share, 0, 1));
+        }
         if (share === 1) turning = undefined;
       }
       for (const each of moving) each.clear();
@@ -444,22 +452,25 @@ export function createView(map: GameMap, onSky: (colour: string) => void): View 
       drawShots(state, between);
       alive = alive.filter((puff) => now - puff.born < PUFF_MS);
       for (const puff of alive) {
+        // Drawn without a time (a new size, a pause): a burst has no age then.
+        if (now === 0) break;
         const age = (now - puff.born) / PUFF_MS;
         const size = puff.size * Math.sin(Math.PI * Math.min(1, age + 0.25));
         puffs.add(puff.x, ROAD_TOP + 0.1, puff.z, puff.colour, size, size * 0.35);
         halos.add(puff.x, ROAD_TOP + 0.5, puff.z, dim(puff.colour, (1 - age) * 0.3), puff.size * 3);
       }
       for (const each of moving) each.commit();
-      chosen.visible = preview !== undefined;
+      chosen.visible = edge.visible = preview !== undefined;
       range.visible = disc.visible = preview !== undefined && preview.range > 0;
       if (preview) {
         const { x, z } = toWorld(preview.hex.q, preview.hex.r);
         const cell = map.byKey.get(hexKey(preview.hex));
         const top = cell ? heightOf(cell) : TOP;
         chosen.position.set(x, top + 0.02, z);
-        for (const mark of [range, disc]) {
-          mark.position.set(x, TOP + 0.02, z);
-          mark.scale.setScalar(Math.max(0.01, (preview.range / UNIT) * SQRT3));
+        edge.position.copy(chosen.position);
+        for (const each of [range, disc]) {
+          each.position.set(x, TOP + 0.02, z);
+          each.scale.setScalar(Math.max(0.01, (preview.range / UNIT) * SQRT3));
         }
       }
       renderer.render(scene, camera);
