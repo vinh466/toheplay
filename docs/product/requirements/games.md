@@ -98,8 +98,29 @@ way back, sound, theme, touch sizes, contrast), not a style `[A]` · owner, 2026
 
 MVP · islands, valleys, rivers, hills, larger than the screen; drag and zoom; in co-op each player looks where they want · [the trial](../../research/2026-12-28-large-maps-and-co-op.md), sizes and order in [Q-041](../../questions.md#q-041-which-maps-come-first-and-how-large) · owner, 2026-12-28
 
+### REQ-GAMES-022: The tower defense alone is a road of many levels, each a land of its own, ever harder
+
+MVP; challenges and endless NEXT · sixteen lands in four chapters, a boss at the end of each, three strengths `[A]` ·
+[the trial](../../research/2026-12-28-borders-campaign-and-bosses.md), how many come first in
+[Q-044](../../questions.md#q-044-how-many-levels-alone-and-how-do-they-grow-harder) · owner, 2026-12-28
+
+### REQ-GAMES-023: The chosen block lights up whole, and each player's land is known at a glance
+
+MVP for the block, NEXT for the lands, with co-op ·
+[Q-043](../../questions.md#q-043-how-are-borders-and-the-chosen-block-drawn) · owner, 2026-12-28
+
+### REQ-GAMES-024: The tower defense has achievements
+
+NEXT · for skill, getting on and helping, never for hours or days; on the device first `[A]` ·
+[Q-048](../../questions.md#q-048-which-achievements-and-where-do-they-live) · owner, 2026-12-28
+
 ### REQ-GAMES-019: The tower defense in co-op, for 2 and 3 players
 
-NEXT · a zone with two gates for each player, all roads to one keep; each player's own gold and towers; a common ring around the keep
-and up to 3 guest towers in each friend's zone; 20 shared lives for each player ([Q-033](../../questions.md#q-033-by-which-rules-do-two-or-three-hold-the-keep-together)); it rests on working together, and one weak player may lose the game for all (owner, 2026-12-28; how far is [Q-039](../../questions.md#q-039-does-the-road-in-co-op-cross-a-friends-land) and [Q-040](../../questions.md#q-040-how-often-may-one-weak-player-cost-the-game)) ·
-needs an ADR on rooms first ([ADR-0015](../../decisions/0015-rooms-that-only-order.md)) · [ADR-0014](../../decisions/0014-a-frame-for-many-games.md), decision 7 · owner, 2026-12-28
+NEXT · large fixed lands made for three, a land with two gates for each and a common one around the keep; whoever is
+missing, their land is common ([Q-045](../../questions.md#q-045-what-becomes-of-the-land-of-a-friend-who-is-missing));
+each player's own towers and gold, up to 3 guest towers in each friend's land, 20 shared lives for each player
+([Q-033](../../questions.md#q-033-by-which-rules-do-two-or-three-hold-the-keep-together)); several bosses, finite or
+endless, and a difficulty that asks for skill and for helping one another
+([Q-047](../../questions.md#q-047-how-long-and-how-hard-is-a-game-with-friends)); one weak player may lose the game for
+all · [ADR-0015](../../decisions/0015-rooms-that-only-order.md) ·
+[ADR-0014](../../decisions/0014-a-frame-for-many-games.md), decision 7 · owner, 2026-12-28

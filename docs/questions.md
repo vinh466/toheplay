@@ -631,7 +631,7 @@ lists those still open.
 
 ### Q-039: Does the road in co-op cross a friend's land?
 
-- **Status:** open
+- **Status:** resolved (2026-12-28). Option 2.
 - **Raised:** 2026-12-28, by the owner: "về coop sẽ mang tính phối hợp và năng lực của đồng đội hơn" (co-op should rest
   more on working together and on what each teammate can do).
 - **Found with bots** ([the note](research/2026-12-28-large-maps-and-co-op.md#7-co-op-whose-land-does-the-road-cross)):
@@ -641,10 +641,13 @@ lists those still open.
   a ring: A's enemies end in B's land, B's in C's, C's in A's. The common ring around the keep, up to 3 guest towers and
   shared lives stay in both.
 - **Proposal** `[A]`: 2, for two and three players.
+- **Resolution:** the owner, 2026-12-28, in chat: "ok mọi thứ trông ổn nha" (ok, everything looks fine), of the boards
+  that carried these proposals. Read as accepting each as proposed `[A]`: the last third of each road crosses the next
+  friend's land.
 
 ### Q-040: How often may one weak player cost the game?
 
-- **Status:** open
+- **Status:** resolved (2026-12-28). Option 2.
 - **Raised:** 2026-12-28, by the owner: "chấp nhận 1 người gà kéo trậnn thua" (it is fine that one weak player loses the
   game for all).
 - **Found with bots:** two good players and a weak one, on option 2 of Q-039. The enemies' health is the dial:
@@ -659,10 +662,13 @@ lists those still open.
   has two of the three towers, can come on top as a challenge: they make helping a must.
 - **Proposal** `[A]`: 2, roles later. The result screen says where the enemies came through and what would have stopped
   them, never who is to blame.
+- **Resolution:** the owner, 2026-12-28, in chat: "ok mọi thứ trông ổn nha" (ok, everything looks fine), of the boards
+  that carried these proposals. Read as accepting each as proposed `[A]`: "Vừa" at × 0.85 and "Khó" at × 1, on that
+  land; a third strength and other lands are in Q-047.
 
 ### Q-041: Which maps come first, and how large?
 
-- **Status:** open
+- **Status:** resolved (2026-12-28). Option 2.
 - **Raised:** 2026-12-28, by the owner: "hỗ trợ map nhìu dạng hơn to nhỏ nhìu kiểu thử thách" (maps of more shapes,
   large and small, many kinds of challenge).
 - **Found:** six kinds of map run on one engine at nearly the same cost. A long road makes a long game: 16 minutes in
@@ -670,13 +676,98 @@ lists those still open.
 - **Options:** 1. eight maps of one screen first, large ones later; 2. from small to large: the first three fit one
   screen, then hill, river, archipelago and valley; 3. large from the first level.
 - **Proposal** `[A]`: 2. The first minutes teach the towers; moving about is the new thing of level 4.
+- **Resolution:** the owner, 2026-12-28, in chat: "ok mọi thứ trông ổn nha" (ok, everything looks fine), of the boards
+  that carried these proposals. Read as accepting each as proposed `[A]`: from small to large; how many is in Q-044.
 
 ### Q-042: How are maps made?
 
-- **Status:** open
+- **Status:** resolved (2026-12-28). Option 1.
 - **Raised:** 2026-12-28, by the master, from the same trial.
 - **Options:** 1. a short sketch in code, from which a program makes the land, checked by bots at once; 2.
   [Tiled](https://www.mapeditor.org/), a free editor with hexagons, for someone who draws by hand; it needs an importer
   of ours; 3. an editor of our own.
 - **Proposal** `[A]`: 1 now; 2 the day the owner or a friend wants to draw maps. Both end in the same level file, so
   nothing is thrown away.
+- **Resolution:** the owner, 2026-12-28, in chat: "ok mọi thứ trông ổn nha" (ok, everything looks fine), of the boards
+  that carried these proposals. Read as accepting each as proposed `[A]`: a sketch in code; Tiled the day someone wants
+  to draw.
+
+### Q-043: How are borders and the chosen block drawn?
+
+- **Status:** open
+- **Raised:** 2026-12-28, by the owner: "cần thể hiện ranh giớ giữ các vung người chơi thể hiện vùng của mình" (show the
+  borders between the players' lands, and which is mine), and "hình ảnh chọn tile có thể là highlighed cái cục đó luôn
+  k, hiện tại vẽ trên bề mặt thấy k hay" (could choosing a tile light up the whole block; drawn on the surface, as now,
+  does not look good).
+- **Tried** ([the note](research/2026-12-28-borders-campaign-and-bosses.md#1-borders)): six borders and four ways to
+  mark a block, in day, dusk and night.
+- **Options, borders:** 1. a glowing line on the ground in both players' colours, with two flags where a road crosses;
+  2. the same with a low wall; 3. the whole land tinted; 4. a fence.
+- **Options, block:** 1. it rises, lights up and has a bright rim; 2. it only lights up; 3. the ring of today.
+- **Proposal** `[A]`: 1 and 1. The line is part of the ground's colour and costs no draw; the wall is strong but hides
+  cells; the tint muddies autumn and snow.
+
+### Q-044: How many levels alone, and how do they grow harder?
+
+- **Status:** open
+- **Raised:** 2026-12-28, by the owner: "đa dạng các map cho người chơi qua chế độ đơn, qua màn, tăng độ khó thử thách"
+  (many different maps for playing alone, level after level, harder and more challenging).
+- **Found:** sixteen lands are drawn as sketches and run. A machine finds how strong the enemies must be on each, so
+  that an ordinary bot wins from 94 of 100 down to 45. Three strengths make the same land fit a new player and a good
+  one.
+- **Options:** 1. the eight levels planned before; 2. sixteen in four chapters, a boss at the end of each, given in two
+  halves: chapters 3 and 4 after the owner has played 1 and 2; 3. sixteen at once.
+- **Proposal** `[A]`: 2.
+
+### Q-045: What becomes of the land of a friend who is missing?
+
+- **Status:** open
+- **Settled by the owner:** 2026-12-28, in chat: "có thể lam dạng map đó hỗ trợ 3 người thì 3 vùng + 1 vùng chung neus
+  cần, còn nêu vào trận thiếu người thì vùng đó thành vung chung nha" (a map for three has three lands, and a common one
+  if needed; when a match starts with someone missing, their land becomes common). So no maps of their own for two.
+- **Found with bots:** with the gates of the empty land closed, two good players win 0 to 15 of 100 on two of three
+  lands; with the gates open, always. With the enemies at 0.9 of their health two win about as often as three.
+- **Left to choose:** 1. the gates stay open, the enemies at 0.9 for two players and 0.7 for one, and the same from the
+  next wave on when someone leaves in the middle, until they are back; 2. the gates close, as Q-033 has it.
+- **Proposal** `[A]`: 1. It takes the place of that detail of Q-033.
+
+### Q-046: How do friends share the gold?
+
+- **Status:** open
+- **Raised:** 2026-12-28, by the owner: "đảm bảo lượng tiền farm" (make sure there is enough money to earn). Read as:
+  everyone can always build, and the level says how much there is in all `[A]`.
+- **Found with bots:** the way of sharing decides what is fair, not who wins. The poorest of three, with a weak player
+  among them, gets 58 to 75 of 100 of an even share when the last to strike takes all, and 87 to 92 with option 4. How
+  much gold there is in all moves the wins more than anything else.
+- **Options:** 1. who strikes last takes it, as in Q-033; 2. everyone alike; 3. by damage done; 4. half alike, half by
+  damage done.
+- **Proposal** `[A]`: 4. A building that earns (a mill) changed nothing in the trial and can wait.
+
+### Q-047: How long and how hard is a game with friends?
+
+- **Status:** open
+- **Raised:** 2026-12-28, by the owner: "người chơi cần có trình mới cùng nhau qua màn đc, có độ khó, nhìu boss, chọn
+  chế đọ vô hạn, hữu hạn" (players need skill to get through together; difficulty, many bosses, endless or finite to
+  choose).
+- **Found with bots**, wins of 100 on the three lands:
+
+  | | Vừa | Khó | Rất khó |
+  | --- | --- | --- | --- |
+  | three good players | 100, 100, 100 | 100, 100, 94 | 92, 51, 76 |
+  | two good and a weak one, who help | 99, 80, 90 | 62, 51, 57 | 2, 14, 24 |
+  | three ordinary ones, who help | 38, 56, 55 | 1, 18, 13 | 0, 1, 0 |
+
+- **Options:** 1. twelve waves with a boss at 5, 9 and 12, 15 to 22 minutes, at these three strengths; and endless, with
+  a boss every fifth wave and each wave a quarter stronger, 25 to 33 minutes; 2. shorter, eight waves with two bosses;
+  3. only one strength.
+- **Proposal** `[A]`: 1. Endless can be stopped and taken up again.
+
+### Q-048: Which achievements, and where do they live?
+
+- **Status:** open
+- **Raised:** 2026-12-28, by the owner: "có thành tựu" (with achievements).
+- **Options:** 1. about twenty, for getting on, skill, challenges, helping and endless; each player's own, on the device
+  with the save; no points, no counting of enemies or days; 2. a long list with counting; 3. on the platform, for all
+  games, seen by friends: it needs an addition to the contract, best together with boards (REQ-GAMES-014).
+- **Proposal** `[A]`: 1; 3 when boards come. The list is in [the game's
+  page](product/games/hex-defense.md#achievements).

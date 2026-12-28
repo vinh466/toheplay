@@ -191,10 +191,11 @@ games on the local stack; Chạm Ghép runs on the new flow; a game on a second 
 
 ### M9 — The tower defense, alone
 
-Requirements: REQ-GAMES-018, REQ-GAMES-020, REQ-GAMES-021. The whole game is in [its
+Requirements: REQ-GAMES-018, REQ-GAMES-020 to REQ-GAMES-023. The whole game is in [its
 page](../../product/games/hex-defense.md), how it is built in [its architecture](../../architecture/hex-defense.md), and
-what was tried in the [deep dive](../../research/2026-12-28-hex-defense-deep-dive.md) and the [round on large maps and
-co-op](../../research/2026-12-28-large-maps-and-co-op.md).
+what was tried in the [deep dive](../../research/2026-12-28-hex-defense-deep-dive.md), the [round on large maps and
+co-op](../../research/2026-12-28-large-maps-and-co-op.md) and the [round on borders, levels and
+bosses](../../research/2026-12-28-borders-campaign-and-bosses.md).
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
@@ -202,10 +203,11 @@ co-op](../../research/2026-12-28-large-maps-and-co-op.md).
 | `td-look` | T2 | `td-slice` | The picture, lamps in every hour (day, dusk, night): colours and light, land and water, models of towers and enemies, all instanced, seen at 52°. Built; the frame rate on the owner's phone is still to be measured. |
 
 The owner answered [Q-034 to
-Q-038](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in) on 2026-12-28. On the
-same day they asked for the whole 3D world first, a camera each player moves, and maps of many shapes; that round is
-written, and its choices are [Q-039 to Q-042](../../questions.md#q-039-does-the-road-in-co-op-cross-a-friends-land).
-**No packet starts before the owner has read it.** In this order `[A]`:
+Q-042](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in) on 2026-12-28, and on the
+same day asked for borders, a chosen block that lights up, many levels alone and large ones with bosses together; that
+round is written, and its choices are [Q-043 to
+Q-048](../../questions.md#q-043-how-are-borders-and-the-chosen-block-drawn). **No packet starts before the owner has
+read it.** In this order `[A]`:
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
@@ -214,10 +216,10 @@ written, and its choices are [Q-039 to Q-042](../../questions.md#q-039-does-the-
 | `td-parts` | T2 | `td-levels` | One look for each tower and enemy, required by its type; a scene that can go away; the flow, the panels and the clock apart; the check of the borders. |
 | *2. The world* | | | *The whole 3D land, at any size, and a camera that goes anywhere in it.* |
 | `td-world` | T3 for its build packages (Q-036) | `td-parts` | Land, water, woods, houses and towers from the packs, baked near and far, with their credits; merged squares, one picture of colours for hour, season and player, kept shadows; the script that measures a picture. |
-| `td-camera` | T2 | `td-world` | One finger, two fingers, wheel and keys; from afar a tap travels; the small map, the arrows, the buttons. |
-| *Stop* | | | *The owner opens the island and the valley on a real phone. Pictures a second go in the log, and settle how large a map may be.* |
+| `td-camera` | T2 | `td-world`, Q-043 | One finger, two fingers, wheel and keys; from afar a tap travels; the small map, the arrows, the buttons; the chosen block rises and lights up. |
+| *Stop* | | | *The owner opens the island, the valley and one land for friends on a real phone. Pictures a second go in the log, and settle how large a map may be.* |
 | *3. Three levels worth playing* | | | *Levels 1 to 3, whole: picture, sound, screens.* |
-| `td-balance` | T2 | `td-levels` | The lab and its targets, new numbers, cannons that break ice. |
+| `td-balance` | T2 | `td-levels` | The lab and its targets; the machine that finds each level's strength; new numbers, so that cannons alone no longer win; cannons that break ice. |
 | `td-art` | T2 | `td-world` | Monsters from the packs in our light, and how they walk and fall; loading them with their level. |
 | `game-sound` | T2 | — | `game-ui` plays recorded sounds and loops, with a volume for each group and a limit on voices. |
 | `td-feel` | T2 | `td-art`, `game-sound` | Recoil, hits, falls, building; ice on a slowed enemy; sound; the simpler picture for weak phones, and the pictures a second of the last wave. |
@@ -225,22 +227,26 @@ written, and its choices are [Q-039 to Q-042](../../questions.md#q-039-does-the-
 | `td-light` | T2 (Q-035) | `td-balance`, `td-world` | The rule of light, the picture of lamplight, the lamp, level 3. |
 | *Stop* | | | *The owner plays the three levels on a real phone. Frame time goes in the log; the numbers of light are settled; the rest is ordered again.* |
 | *4. The whole game* | | | |
-| `td-content` | T2 | the stop, Q-041 | Levels 4 to 8: hill, river, archipelago, valley; several gates, poison, ghosts, snow, a road that splits, the one at the end; lamps won. |
+| `td-bosses` | T2 | the stop, `td-art` | The five bosses: what they do, their models and signs, the panel's warning, the red arrows. |
+| `td-content` | T2 | `td-bosses`, Q-044 | Chapters 1 and 2, eight levels: lake, horseshoe, hill, river, a road that splits, gorge; poison; three strengths; lamps won. |
+| *Stop* | | | *The owner plays the first two chapters; what is liked and what is not shapes the next two.* |
+| `td-content-2` | T2 | the stop | Chapters 3 and 4, eight levels: islands, bridges, harbour, wood, valley, hourglass, star; ghosts, snow. |
 
 **Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in
 the log.
 
 ### M10 — Co-op (after M9)
 
-Requirements: REQ-GAMES-019. The rules are settled in Q-033, the rooms in
+Requirements: REQ-GAMES-019, REQ-GAMES-023, REQ-GAMES-024. The rules are settled in Q-033, Q-039 and Q-040, the rooms in
 [ADR-0015](../../decisions/0015-rooms-that-only-order.md), and three players at most in
-[Q-037](../../questions.md#q-037-two-to-three-players-or-up-to-four). Where the roads run and how much one weak player
-may cost are Q-039 and Q-040.
+[Q-037](../../questions.md#q-037-two-to-three-players-or-up-to-four). Missing friends, gold, bosses and strengths are
+Q-045 to Q-047.
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
 | `rooms` | T3 | ADR-0015 | The contract's `room`, the hub's connection, the API's `rooms` module, coming in by a link or a code; proven with the technical game `hello`, two seats and a simulated bad network. |
-| `td-coop` | T2 | `rooms`, `td-content`, Q-039, Q-040 | The land for each seat with roads that cross a friend's, the rules of Q-033, the screens for playing together, the network lab, numbers for each count of players and both strengths. |
+| `td-coop` | T2 | `rooms`, `td-bosses`, Q-043, Q-045 to Q-047 | One large land for three, with borders, flags and the bosses' road; missing friends; shared gold; the screens for playing together; the network lab; three strengths. Then the other two lands. |
+| `td-long` | T2 | `td-coop`, Q-048 | What brings one back, alone and together: endless, challenges, achievements. |
 
 ### M7 — Error and frame-time telemetry
 

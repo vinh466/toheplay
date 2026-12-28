@@ -332,3 +332,19 @@ Append-only. Newest last.
     found by search did not say what the search claimed.
   - Not checked: a real phone, real Safari, people. The trial is one file with a button that measures the phone it runs
     on.
+- **2026-12-28. "Ok", and a round on borders, many levels, and large lands with bosses.** The owner accepted Q-039 to
+  Q-042 as proposed ("ok mọi thứ trông ổn nha") and asked for four things more, and while it ran for a fifth: borders
+  between the players' lands; a chosen block that lights up whole; many maps for playing alone, ever harder; co-op on
+  truly large lands with enough gold, difficulty, many bosses, endless or finite, and achievements; and that the land of
+  a missing friend becomes common. The words are in [the
+  note](../../research/2026-12-28-borders-campaign-and-bosses.md).
+  - Tried in the same scratch folder, on a copy of the game's rules with five bosses added: six borders, four ways to
+    mark a block, sixteen lands alone, three of about 1,000 cells for friends, and some 60,000 games by bots. With
+    nothing switched on, the copy plays the old games step for step. Nothing of it is in the product.
+  - Turned round by it: "no bows" makes the game easier, so it is no challenge; two of the three lamps said the same;
+    the gates of a missing friend stay open, not closed as Q-033 had it. What the owner chooses is Q-043 to Q-048.
+  - Corrected on the way: bosses first won 30 of 35 games; three of the first drawings were redrawn, a star whose five
+    short roads needed enemies as weak as paper among them; a road in snow could not be seen; on one land the shadows
+    were drawn again in every picture.
+  - Not checked: a real phone, real Safari, people, a network. The good bot knows three plans only, and lamps, poison
+    and ghosts are not in the lab yet.

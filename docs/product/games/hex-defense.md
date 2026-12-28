@@ -6,9 +6,9 @@ date: 2026-12-28
 sources:
   - docs/research/2026-12-28-tower-defense.md
   - docs/research/2026-12-28-co-op-zones.md
-    - docs/research/2026-12-28-hex-defense-deep-dive.md
+  - docs/research/2026-12-28-hex-defense-deep-dive.md
   - docs/research/2026-12-28-large-maps-and-co-op.md
-
+  - docs/research/2026-12-28-borders-campaign-and-bosses.md
   - docs/plans/p3-mvp/packets/td-slice.md
 ---
 
@@ -20,10 +20,11 @@ sources:
 
 The whole game, built or not. Each part has a tier (MVP, NEXT, LATER, IDEA); what is built is only in the
 [plan](../../plans/p3-mvp/plan.md#m9--the-tower-defense-alone). `[A]` marks the master's proposal, for the owner to
-change; the larger choices are Q-034 to Q-042 in the [questions](../../questions.md), of which the last four are open.
+change; the larger choices are Q-034 to Q-048 in the [questions](../../questions.md), of which the last six are open.
 How the game is made is in [its architecture](../../architecture/hex-defense.md); what was tried is in the [deep
-dive](../../research/2026-12-28-hex-defense-deep-dive.md) and the [round on large maps and
-co-op](../../research/2026-12-28-large-maps-and-co-op.md).
+dive](../../research/2026-12-28-hex-defense-deep-dive.md), the [round on large maps and
+co-op](../../research/2026-12-28-large-maps-and-co-op.md) and the [round on borders, levels and
+bosses](../../research/2026-12-28-borders-campaign-and-bosses.md).
 
 ## Pitch
 
@@ -48,7 +49,7 @@ brand đi"; REQ-GAMES-020).
 
 | State | What the player sees | Goes to |
 | --- | --- | --- |
-| Levels | The levels with the lamps won in each; "Một mình" and "Cùng bạn" | Ready |
+| Levels | The levels with the lamps won in each, and how hard to play; "Một mình" and "Cùng bạn" | Ready |
 | Ready | The map, the coming wave and what it is good at, the button that starts it | Wave, Levels |
 | Wave | The fight; building goes on; pause and speed | Ready, Won, Lost |
 | Paused | The map stands still; looking, building and selling still work | where it was |
@@ -71,6 +72,8 @@ MVP, unless a line says otherwise.
   wrong tap costs nothing `[A]`.
 - **Money** comes from each enemy that falls and from each wave cleared. There is no interest and no other currency.
 - **Lives:** 20. A level is won after its last wave, lost at 0.
+- **Three strengths** `[A]`: "Dễ", "Vừa" and "Khó" give the enemies 0.6, 1 and 1.5 times the level's health. Any of them
+  opens the next level.
 - **Aim:** each tower takes the enemy nearest to the keep; frost first takes one that is not slowed yet. A choice of aim
   for each tower is LATER.
 - **A hit** does its damage, times what the pair adds, times the light, less the armour, and never less than 1. In whole
@@ -102,11 +105,26 @@ block the road: they hide the enemies and need orders of their own `[A]`.
 | Brute | Slow, strong; costs 3 lives | frost with cannons, poison | MVP |
 | Shell | Armour takes a part off every hit | cannons, poison | MVP |
 | Ghost | Can be hit only in the light `[A]` | lamps | MVP |
-| The one at the end | One large enemy closes the last level `[A]` | everything | MVP |
 | Healer; one that splits in two | | | NEXT |
 
 An enemy differs by its shape and size first, then by its colour, so it is known at 25 px and without colours. None
 flies: a road that some ignore is harder to read `[A]`.
+
+### Bosses
+
+MVP `[A]`: one closes each chapter; NEXT: three in a game with friends. The panel names it a wave ahead, and red arrows
+show its road.
+
+| Boss | What it does | Asks for | Lives it costs |
+| --- | --- | --- | --- |
+| **Mẹ Nhầy** | Calls five small ones at each quarter of its health lost, and when it falls | cannons where it will fall | 15 |
+| **Đá Tảng** | Thick armour; runs once half its health is gone | frost with cannons | 15 |
+| **Song Sinh** | Two, on two roads; one that falls alone stands up again after 8 seconds | the same moment in two places | 10 each |
+| **Dạ Chúa** | Puts out the lamps near it and stops the towers there for 3.5 seconds | towers farther off, not all in one place | 15 |
+| **Vua Gai** | Calls runners, stops towers, then hurries | everything | 20 |
+
+A boss that gets through costs its lives, not the game by itself: alone, one can still win with one lamp. What each asks
+for is the talk among friends; no line tells them what to do.
 
 ### Light
 
@@ -122,62 +140,88 @@ MVP. All numbers `[A]`, tried with bots; level 3 settles them.
 
 ### Maps
 
-MVP (REQ-GAMES-021). A map is any land of up to about 700 cells `[A]`: the kind decides the question it asks.
-
-| Kind | The question | Tier |
-| --- | --- | --- |
-| Small island, one screen | where do I start | MVP |
-| Terraced hill, the road spirals up | the inside or the outside of the turn; high ground may reach further `[A]`, to be tried | MVP; high ground is an IDEA |
-| River with bridges | which bridge first | MVP |
-| Archipelago | stop them early on many islands, or late on one | MVP |
-| Long valley | where along the road do I stand | MVP |
-| Three houses, one keep | whose enemies are these | NEXT, [together](#together) |
-| Open ground | my towers are the road | LATER, [Q-038](../../questions.md#q-038-does-thủ-thành-get-open-ground-where-towers-make-the-road) |
-| Two keeps | which one do I give up | IDEA |
+MVP (REQ-GAMES-021). A map is any land of up to about 700 cells, for friends about 1,150 `[A]`. How its roads run
+decides the question it asks: those of the [levels](#levels) and of the lands [for friends](#together) are in their
+tables.
 
 - **What can be built on is seen at once:** woods, rocks, hills and houses stand only where nothing can be built.
-- **Every map has numbers of its own**, from the lab: the same waves are won by 80 plans of 100 on the island and by
-  none at the river.
+- **Every map has numbers of its own**, from the lab: the same waves are won by 73 plans of 100 on the first island and
+  by none at the river.
+- **Later:** open ground, where my towers are the road
+  ([Q-038](../../questions.md#q-038-does-thủ-thành-get-open-ground-where-towers-make-the-road)). **Ideas:** two keeps,
+  one of which I give up; high ground that reaches farther.
 
 ### Levels
 
-MVP: eight, each 8 to 12 waves and 5 to 16 minutes (owner, 2026-12-28: "5-20p đều hợp lý"). The lands follow
-[Q-041](../../questions.md#q-041-which-maps-come-first-and-how-large), from small to large. Names and order are `[A]`;
-`td-content` settles them.
+MVP (REQ-GAMES-022): sixteen in four chapters, each 8 to 12 waves and 5 to 18 minutes (owner, 2026-12-28: "đa dạng các
+map cho người chơi qua chế độ đơn, qua màn, tăng độ khó thử thách", many maps for playing alone, level after level,
+harder and more challenging; "5-20p đều hợp lý"). From small to large
+([Q-041](../../questions.md#q-041-which-maps-come-first-and-how-large)). In a chapter one level brings the new thing,
+two turn it about, and a boss closes; the next chapter starts easier. How many come first is
+[Q-044](../../questions.md#q-044-how-many-levels-alone-and-how-do-they-grow-harder). Names and order are `[A]`.
 
-| # | Level | Land | Hour | The one new thing |
+| # | Level | Its question | Hour, season | The one new thing |
 | --- | --- | --- | --- | --- |
-| 1 | Đường làng | island, one screen | day | build, raise, sell; bows and cannons |
-| 2 | Khúc cua | island, one screen | day to dusk | runners, frost, and cannons that break ice |
-| 3 | Đồng tối | island, one screen | night | lamps |
-| 4 | Đồi bậc thang | hill | dusk | a land larger than the screen |
-| 5 | Ba cầu | river | day | several gates; shells and poison |
-| 6 | Nghĩa địa | archipelago | night | ghosts |
-| 7 | Tuyết đêm | long valley | dusk to night, snow | roads that join, and one that splits |
-| 8 | Đêm dài | the largest | day to night | everything, and the one at the end |
+| 1.1 | Đảo nhỏ | where do I start | day | build, raise, sell; bows and cannons |
+| 1.2 | Hồ giữa làng | the shore, or the inside of the turn | day | runners; frost, and cannons that break ice |
+| 1.3 | Ngã ba đêm | before two roads join, or after | night | lamps |
+| 1.4 | Vịnh móng ngựa | one road around a bay | dusk | *Mẹ Nhầy* |
+| 2.1 | Đồi bậc thang | the inside or the outside of the spiral | dusk, autumn | a land larger than the screen |
+| 2.2 | Sông và ba cầu | which bridge first | day, autumn | several gates; shells, and poison |
+| 2.3 | Đường tách đôi | the neck, or both arms | day, autumn | a road that splits |
+| 2.4 | Hẻm núi | which cell sees three bends | dusk, autumn | brutes; *Đá Tảng* |
+| 3.1 | Quần đảo | early on many islands, or late on one | night | ghosts |
+| 3.2 | Bốn cửa | which side do I leave thin | night | enemies from all around |
+| 3.3 | Cầu dài | hardly any room, on one long road | night | islets and bridges |
+| 3.4 | Hải cảng | the shore, or the hill | night, autumn | *Dạ Chúa* |
+| 4.1 | Rừng rậm | 53 free cells: which | dusk, snow | each cell counts |
+| 4.2 | Thung lũng dài | where along the road | dusk to night, snow | night falls in the middle |
+| 4.3 | Đồng hồ cát | above the neck, or below | day, snow | *Song Sinh* |
+| 4.4 | Ngôi sao | five gates, one swirl around the keep | night, snow | everything; *Mẹ Nhầy*, then *Vua Gai* |
 
 A level opens when the one before is won. Towers come with their level and stay; none is bought.
 
 ### What brings one back
 
-- **Lamps**, one to three for each level: the keep held; 15 lives left; none lost `[A]`. MVP.
-- **Challenges** (NEXT): a level again under one condition, for one more lamp `[A]`: no bows; night from the first wave;
-  few free cells; wind that puts lamps out; water that rises and takes cells; towers given, not chosen.
-- **Endless** (NEXT): waves grow from a seed until the keep falls; the best is kept on the device.
-- **Together** (NEXT): below.
+- **Lamps**, one to three for each level `[A]`: the keep held; no life lost; held at "Khó". MVP.
+- **Challenges** (NEXT): a level again under one condition, for a lamp of another colour `[A]`. By the bots these bite:
+  one life; no frost; no upgrades, up to chapter 3; a third of the free cells, from chapter 3 on where it can be won. To
+  be tried: night from the first wave; wind that puts lamps out; water that rises and takes cells; towers given, not
+  chosen. Not "no bows" nor "few towers": one makes it easier, the other changes nothing.
+- **Endless** (NEXT): on any land already won. After the tenth wave each is a quarter stronger, with a boss every fifth,
+  until the keep falls `[A]`. The best wave is kept on the device for each land, with the version of the rules it was
+  made with.
+- **Achievements** and **together** (NEXT): below.
 - A map for each day (IDEA) would count days, never days in a row (Q-002).
+
+### Achievements
+
+NEXT (REQ-GAMES-024; owner, 2026-12-28: "có thành tựu", with achievements),
+[Q-048](../../questions.md#q-048-which-achievements-and-where-do-they-live). Twenty-one `[A]`, each player's own, kept
+on the device with the save. One line after the result, never during play. No points, no counting of enemies or days,
+none by luck, none that a friend pays for.
+
+| Kind | For |
+| --- | --- |
+| The way (5) | the first lamp lit; each of the four chapters closed |
+| Skill (5) | a chapter without a life lost; a chapter held at "Khó"; Đá Tảng down before two thirds of its road; Song Sinh down within three seconds; Dạ Chúa down and no tower ever put to sleep |
+| Challenges (3) | one; all of a chapter; all |
+| Together (5) | a tower of mine in each friend's land when we won; a game won at "Khó" with a friend who had not won one there; each of the three lands held; a land for three held by two; a game in which nobody's road let one through |
+| Endless (3) | wave 10; 15; 20 |
 
 ### Balance
 
-A level goes in when bots with 360 random plans say `[A]`:
+A level goes in when bots of three kinds, weak, ordinary and good, say `[A]`. A machine looks for the enemies' health
+that gives the ordinary one its share of wins.
 
-| | Target |
-| --- | --- |
-| Plans with one kind of tower, from level 2 on | never win |
-| Plans with every kind the level offers | win 60 to 85 times of 100 |
-| Wins without losing a life | at most 30 of 100 |
-| Lives left in the middle win | 13 to 18 of 20 |
-| Every kind of tower | is in at least 40, and none in more than 90, of 100 wins |
+| | Target | Now, with three towers |
+| --- | --- | --- |
+| The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one | 94 to 45 |
+| The weak bot at "Dễ" | 85 and more, but for the last chapter | 85 to 100; 58 and 28 on 4.2 and 4.4 |
+| The good bot at "Vừa" | always | but for 2.4: 65 |
+| One kind of tower, from 1.2 on | never wins | **not met:** cannons alone win every game on four of them |
+| Wins without losing a life, last chapter | at most 40 of 100 | 12 to 48 |
+| Every kind of tower | in at least 40, and none in more than 90, of 100 wins | not measured |
 
 Bots compare; people decide. A level is done when someone has lost it once and wanted to try again.
 
@@ -245,6 +289,14 @@ night with lamps, kept by day and in variants.
   the same light. Whose they are is [Q-036](../../questions.md#q-036-whose-models-does-thủ-thành-use).
 - **Movement says what happens** (MVP): enemies walk and fall, a bow and a cannon recoil, a slowed enemy wears ice, a
   tower rises when built. Small, short, and still with reduced motion.
+- **The chosen block** `[A]`: the whole block rises and lights up with a bright rim, and what stands on it rises too
+  (owner, 2026-12-28: "highlighed cái cục đó luôn", light up the whole block;
+  [Q-043](../../questions.md#q-043-how-are-borders-and-the-chosen-block-drawn)). Its colour says what can be done, never
+  whose it is: amber, build here; blue-grey, not enough gold; red with a short shake, not here; white, my tower; pale
+  blue, a friend's. The road within a tower's reach lights up. With reduced motion it neither moves nor shakes.
+- **Whose land** (NEXT, together) `[A]`: a glowing line on the ground, each side in its player's colour and glowing
+  inward; two flags where a road crosses it. While one builds, other lands turn dim and one's own free cells a little
+  lighter. The line grows with the distance, so it is as clear from afar.
 - **The frame** around the map is dark in every hour, with the lamps' amber for the button that goes on.
 
 ## Sound
@@ -263,23 +315,31 @@ Nothing is said by sound alone.
 
 ## Together
 
-NEXT, REQ-GAMES-019, two or three players ([Q-037](../../questions.md#q-037-two-to-three-players-or-up-to-four)). The
-rules are the owner's and [Q-033](../../questions.md#q-033-by-which-rules-do-two-or-three-hold-the-keep-together)'s; the
-room is [ADR-0015](../../decisions/0015-rooms-that-only-order.md).
+NEXT, REQ-GAMES-019, two or three players ([Q-037](../../questions.md#q-037-two-to-three-players-or-up-to-four)), on
+large fixed lands made for three (owner, 2026-12-28: "các màn thật sự to cố định chia rõ vùng", truly large fixed levels
+with clear lands). The room is [ADR-0015](../../decisions/0015-rooms-that-only-order.md).
+
+| The lands `[A]` | Cells | Own roads | The bosses' road | Common |
+| --- | --- | --- | --- | --- |
+| **Ba vương quốc** | 1,126 | end in the next friend's land | once round through all three | the middle |
+| **Ba dải sông** | 1,086 | the longest crosses both rivers | that one | the ground before the keep |
+| **Ba đảo một ngọn đèn** | 945 | end on the middle island | over the bridges, island to island | the middle island |
 
 | | |
 | --- | --- |
-| Land | One each, the same shape, two gates each, all roads to one keep |
-| The road | Joins in one's own land; its last third crosses the next friend's, all in a ring: whom I let through walks into a friend's land, and I hold the end of another's road ([Q-039](../../questions.md#q-039-does-the-road-in-co-op-cross-a-friends-land)) `[A]` |
-| Money | Each their own, from the kills of their own towers and from each wave. No gifts at first |
-| The ring around the keep | Anyone builds there, with their own money |
-| In a friend's land | Up to 3 towers of mine; they stay mine |
+| Land | One each with two gates, and a common one around the keep |
+| The road | Joins in one's own land; its end lies in the next friend's or in the common one ([Q-039](../../questions.md#q-039-does-the-road-in-co-op-cross-a-friends-land)), so whom I let through is somebody's |
+| The bosses' road | One, through every land: nobody holds it alone `[A]` |
+| A friend is missing | Their land is common (owner, 2026-12-28: "vào trận thiếu người thì vùng đó thành vung chung"). Its gates stay open, what it would have started with is shared out, and the enemies have 0.9 of their health for two players, 0.7 for one ([Q-045](../../questions.md#q-045-what-becomes-of-the-land-of-a-friend-who-is-missing)) `[A]` |
+| Someone drops | The same from the next wave on. Their towers and their gold stay theirs, and so does the land once they are back `[A]` |
+| Money | Of each fallen enemy's gold half to all alike, half by damage done; each wave pays all the same ([Q-046](../../questions.md#q-046-how-do-friends-share-the-gold)) `[A]`. How much there is in all is a number of the level. No gifts at first |
+| In a friend's land | Up to 3 towers of mine in each; they stay mine. In the common one as many as I pay for |
 | Lives | Shared, 20 for each player |
-| How hard | "Vừa" or "Khó", chosen by who opens the room ([Q-040](../../questions.md#q-040-how-often-may-one-weak-player-cost-the-game)) `[A]` |
+| How long | Twelve waves with a boss at 5, 9 and 12; or endless, with a boss every fifth ([Q-047](../../questions.md#q-047-how-long-and-how-hard-is-a-game-with-friends)) `[A]` |
+| How hard | "Vừa", "Khó" or "Rất khó", chosen by who opens the room ([Q-040](../../questions.md#q-040-how-often-may-one-weak-player-cost-the-game), Q-047) `[A]` |
 | Starting a wave, speed | When all say ready; the slowest speed asked for |
 | Pause | Anyone, for all; the panel says who `[A]` |
-| Someone drops | Their gates close after the wave, their towers go on; they come back into the same land |
-| Whose is it | The colour of the roof, base and flag, and a sign besides |
+| Whose is it | [Borders](#picture); the colour of the roof, base and flag, and a sign besides |
 | Talking | Three set words, "Cần giúp", "Nhìn đây", "Tuyệt!", shown where they are meant. No free text (vision) |
 | Roles | Each player has two of the three first towers: a challenge, LATER `[A]` |
 
@@ -291,8 +351,14 @@ room is [ADR-0015](../../decisions/0015-rooms-that-only-order.md).
   soon enough to build a tower.
 - **The result** says where the enemies came through, and how many each stopped for a friend; never who is to blame
   `[A]`.
-- **The level's numbers follow how many play**, by the same lab with a bot for each. Two targets more `[A]`: at "Vừa",
-  two good players with a weak one win 70 to 90 of 100 when they help, and at most 25 when each looks after their own.
+- **The level's numbers follow how many play**, by the same lab with a bot for each. Targets `[A]`, wins of 100:
+
+  | | Vừa | Khó | Rất khó |
+  | --- | --- | --- | --- |
+  | three good players | always | 90 and more | 50 to 90 |
+  | two good and a weak one, who help | 80 and more | 50 to 60 | at most 25 |
+  | the same, each for themselves | at most 70 | at most 25 | – |
+  | three ordinary ones, who help | 40 to 55 | at most 20 | – |
 
 ## Budgets
 
@@ -302,14 +368,14 @@ than the screen.
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
 | Script | 220 kB gz | 174 | 209 |
-| Models | 450 kB gz | in the script | 360 for land and towers, near and far; 75 for five monsters |
+| Models | 500 kB gz | in the script | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | none | – |
 | Fonts | 70 kB | 67 | 67 |
-| Largest map | 700 cells | 77 | 672 |
-| To open a map, files there, CPU 6 times slower | 3 s | – | 2.4 s |
-| Draw calls | 60 | about 30 | 25 to 48 |
-| Triangles, 150 enemies, shadows included | 350,000 | – | 195,000 to 273,000 |
-| Script time of a picture, CPU 6 times slower, 95% | 30 ms | 23 | 24 to 37, not tuned |
+| Largest map | 700 cells; 1,150 for friends | 77 | 658; 1,126 |
+| To open a map, files there, CPU 6 times slower | 3 s | – | 2.7 s; 3.6 to 4.0 for friends, a sixth to a quarter of it work the game will not do |
+| Draw calls | 60; 70 for the whole of a land for friends | about 30 | 25 to 34 near, 38 to 64 for the whole map |
+| Triangles, 150 enemies, shadows included | 350,000 | – | 103,000 to 295,000 |
+| Script time of a picture, CPU 6 times slower, 95% | 30 ms | 23 | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | **not measured** | **not measured** |
 | Save | 16 of 64 KiB | about 5 kB | – |
 | Cell one builds on, at the start, 360 px phone | 44 px | 44 | 54 |
@@ -321,4 +387,5 @@ text, a race to tap fast.
 
 ## Requirements
 
-REQ-GAMES-018, REQ-GAMES-019, REQ-GAMES-020, REQ-GAMES-021, REQ-GAMES-017, REQ-GAMES-012.
+REQ-GAMES-018, REQ-GAMES-019, REQ-GAMES-020, REQ-GAMES-021, REQ-GAMES-022, REQ-GAMES-023, REQ-GAMES-024, REQ-GAMES-017,
+REQ-GAMES-012.

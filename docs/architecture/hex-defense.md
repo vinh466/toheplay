@@ -5,9 +5,9 @@ status: draft
 date: 2026-12-28
 sources:
   - docs/product/games/hex-defense.md
-    - docs/research/2026-12-28-hex-defense-deep-dive.md
+  - docs/research/2026-12-28-hex-defense-deep-dive.md
   - docs/research/2026-12-28-large-maps-and-co-op.md
-
+  - docs/research/2026-12-28-borders-campaign-and-bosses.md
   - docs/research/2026-12-28-engines-and-growth.md
   - docs/decisions/0014-a-frame-for-many-games.md
 ---
@@ -15,9 +15,10 @@ sources:
 # How Thủ Thành is built
 
 The design of `games/hex-defense`: what a player gets is in [the game's page](../product/games/hex-defense.md), numbers
-and trials in the [deep dive](../research/2026-12-28-hex-defense-deep-dive.md) and the [round on large maps and
-co-op](../research/2026-12-28-large-maps-and-co-op.md). A part that is not in the code yet names the packet that brings
-it, in *italics*; the order of packets is in the [plan](../plans/p3-mvp/plan.md#m9--the-tower-defense-alone).
+and trials in the [deep dive](../research/2026-12-28-hex-defense-deep-dive.md), the [round on large maps and
+co-op](../research/2026-12-28-large-maps-and-co-op.md) and the [round on borders, levels and
+bosses](../research/2026-12-28-borders-campaign-and-bosses.md). A part that is not in the code yet names the packet that
+brings it, in *italics*; the order of packets is in the [plan](../plans/p3-mvp/plan.md#m9--the-tower-defense-alone).
 
 ## 1. Parts
 
@@ -63,6 +64,12 @@ it, in *italics*; the order of packets is in the [plan](../plans/p3-mvp/plan.md#
   aim and shoot; the wave ends. Commands go in before the step.
 - **No clock, no chance, no fractions in the rules.** What needs chance takes it from a seed in the state
   (`packages/rules`) *(td-content, endless)*.
+- **A boss is an enemy with a deed** *(td-bosses)*: one function for each kind, called once a step after the walking. It
+  reads and changes the state and leaves an event for the picture and the sound; the panel's warning and the red arrows
+  read the level's list of waves.
+- **Gold is given out in one place** *(td-coop)*: when an enemy falls, from the damage each player did to it, in whole
+  numbers; what does not divide goes to the one who struck last. A level names the way of sharing, so alone and together
+  run the same code.
 - **A fingerprint** of the state tells whether two copies are the same game. Every change of rules or numbers changes it
   on purpose, in the same commit.
 - **Versions.** A save names the version of the rules *(td-levels)*. A game under way from other rules is dropped with
@@ -84,10 +91,16 @@ it, in *italics*; the order of packets is in the [plan](../plans/p3-mvp/plan.md#
 - **A cell is free** when it is grass, holds no tower in the state, and lies where this player may build. Nothing else
   keeps count of it.
 - **A level is checked before it is built into the game:** every gate reaches the keep, every road is one line except
-  where it joins or splits, at least 12 free cells lie beside each road `[A]`, the land has at most 700 cells, and the
-  lab finds numbers with which it can be won and lost.
-- **A map for friends** is one land made once and turned about the keep, by 120° for three and 180° for two, exact on
-  hexagons. A road may run on into the next land; each cell names whose land it is.
+  where it joins or splits, at least 12 free cells lie beside each road `[A]`, the land has at most 700 cells, 1,150 for
+  friends, and the lab finds numbers with which it can be won and lost.
+- **How strong its enemies are is found, not guessed** *(td-balance)*. A level says how often an ordinary player should
+  win; the lab halves the range of the enemies' health until its bot does, and writes the number into the level. A
+  change of a tower's numbers is followed by one run for all levels, about two minutes.
+- **A map for friends** *(td-coop)* is made for three: one third drawn once and turned by 120° twice, exact on hexagons,
+  or a whole land drawn at once. A road may run on into the next land, and a boss's road goes straight over others. Each
+  cell names its land: one of three, or the common one.
+- **Who is missing** is told to the rules when a game starts, or by an order later: their land reads as common, the
+  cells do not change. The enemies' health follows how many play. So one map serves three, two and one.
 - **No map editor now:** `pnpm lab` shows a level as it will look. Tiled comes with someone who draws maps by hand
   ([Q-042](../questions.md#q-042-how-are-maps-made)); its file would end in the same cells.
 
@@ -118,8 +131,13 @@ it, in *italics*; the order of packets is in the [plan](../plans/p3-mvp/plan.md#
 - **Lamplight is a picture of its own** *(td-light)*, 256 × 256, seen from above, drawn in one call however many lamps
   burn; land, water and towers read it. No lamp is a real light. The rule of light reads the same list of lamps, and a
   test holds the two together, cell by cell.
-- **Shadows are kept** *(td-world)*: one square around the view, drawn again only when the view leaves it, a tower is
-  built or sold, or the hour turns. Enemies have a soft disc instead.
+- **Whose land** *(td-coop)* is a picture too: one dot for each cell with its land, its sides that are borders, and
+  whether it is free. The ground reads it and draws the line, the glow, the dimming and the lit road by itself, so
+  borders cost no draw; only the flags are things.
+- **The chosen block** *(td-camera)* is the one cell made again, alone, with whatever stands on it: raised, lit, and
+  with a slightly larger shell around it for the rim. Two draws. No outline over the whole screen.
+- **Shadows are kept** *(td-world)*: one square around the view, never wider than the land, drawn again only when the
+  view leaves it, a tower is built or sold, or the hour turns. Enemies have a soft disc instead.
 - **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
   best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
 - **One look for each tower and enemy** *(td-parts)*: a record with its shapes for each level, near and far, its light,
@@ -178,7 +196,11 @@ each phone plays the row. In the game:
 - **A turn is 100 ms, two steps.** An order takes effect when it comes back in a turn. Until then the cell shows the
   tower as a shadow, so the finger feels an answer at once.
 - **The phone holds turns back a little** and learns how much from the network, so a late one does not stop the picture.
-- **Coming back is playing the row from the start**, unseen, in about half a second.
+- **Coming back is playing the row**, unseen, from the last state the phone kept, else from the start. A large game of
+  15 to 19 minutes takes 2 to 4 s from the start with the CPU 6 times slower, an endless one of 28 minutes 6 s. So the
+  phone keeps its state after each wave `[A]`.
+- **Leaving and coming back are in the row** like any order, so the land of who left turns common at the same step for
+  all.
 - **Every 5 seconds each phone sends its fingerprint.** If two differ, all play the row again; if they still differ, the
   game stops with a line that says so, and reports it.
 - **Alone is the same code** with a row that comes from the game itself.
@@ -201,7 +223,7 @@ fewer pixels; then smaller lands.
 | Rules, hexagons, levels, save, clock, camera | Unit tests | every commit |
 | The same game as before | Whole games by bots with a known fingerprint, one for each level | every commit |
 | The same game everywhere | Those games in Node, Chromium and WebKit *(td-levels)* | every pull request |
-| Balance | The lab: 360 plans for each level against the targets of the game's page *(td-balance)* | a change of `content` or `rules` |
+| Balance | The lab: each level by three kinds of bot at three strengths, against the targets of the game's page *(td-balance)* | a change of `content` or `rules` |
 | Networks | Two to four phones, simulated Wi-Fi, 4G, poor 4G, one that drops, one that is spoiled *(td-coop)* | a change of `rules` or `net` |
 | Picture | Each level and hour, on a phone and a computer; touch by real touch events | every pull request, seen by a person |
 | The platform's rules | Conformance and e2e, Chromium and WebKit | every pull request |
