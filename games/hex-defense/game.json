@@ -1,0 +1,11 @@
+{
+  "id": "hex-defense",
+  "version": "0.1.0",
+  "protocol": 1,
+  "entry": "index.html",
+  "title": { "vi": "Thủ Thành", "en": "Hex Defense" },
+  "hook": { "vi": "Xây tháp giữ thành, mười đợt quái.", "en": "Build towers, hold the keep for ten waves." },
+  "cover": "cover.webp",
+  "orientation": "portrait",
+  "capabilities": ["save"]
+}

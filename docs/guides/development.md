@@ -41,7 +41,7 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 | `pnpm test` | Vitest in every package (`turbo run test`). |
 | `pnpm build` | Build every package to its `dist/` (`turbo run build`). |
 | `pnpm check:docs` | The knowledge-base check of ADR-0001 (`node scripts/check-docs.ts`). |
-| `pnpm lab`, `pnpm lab shots` | The whole app on a throwaway stack, signed in, and pictures of every screen; see [The agent's loop](#the-agents-loop). |
+| `pnpm lab`, `pnpm lab open`, `pnpm lab shots` | The whole app on a throwaway stack, signed in; the same in a window to play in; and pictures of every screen; see [The agent's loop](#the-agents-loop). |
 | `pnpm e2e` | The Play hub's end-to-end suite; see [End-to-end tests](#end-to-end-tests). Not part of `verify`. |
 | `pnpm conformance` | The browser suite of the Game Contract for every game; see [Conformance](#conformance). Not part of `verify`. |
 | `pnpm check:scripts` | The tests of `scripts/` (`node --test`). |
@@ -78,6 +78,8 @@ with free ports, so it works beside the dev stack and in several worktrees at on
   const context = await browser.newContext({ storageState: lab.storageState, ignoreHTTPSErrors: true });
   await (await context.newPage()).goto(lab.play);
   ```
+
+  `pnpm lab open` also opens a window with that player, to try things by hand; closing it stops everything.
 
   Stop it with Ctrl+C or `kill <pid>` (the `pid` in the file). Killed outright, it still leaves no container and no
   process, only the file and a folder in the system temp folder.

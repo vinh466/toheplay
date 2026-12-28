@@ -469,3 +469,24 @@ lists those still open.
   1. **Show the in-app card on `/play/join` too**, above the sign-in button, with the same copy and **Chép link**.
   2. **Leave it on the shelf only**, and check on a phone first whether Google's refusal really happens in Zalo.
 - **Proposal:** option 1: it costs one component already built, and the invite link is the way most players arrive.
+
+### Q-031: Which look does the hub take?
+
+- **Status:** open (2026-12-28).
+- **Raised:** 2026-12-28, the owner, in chat: "tôi muốn hub trông hiện đại thu hút hơn (style hiện giờ cũng trong AI slop quá, có
+  cách định chuẩn lại k)" (I want the hub to look more modern and attractive; the style now looks too much like AI slop; is
+  there a way to set a standard again?).
+- **Why it looks so:** cream paper, brick red, a dark outline and a hard offset shadow are what design models draw by default
+  `[A]`, and every part has the same box, so the games' pictures come last.
+- **What all options share** `[A]`: neutral greys, colour only from the games; no outlines, no offset shadows, no gradients; one
+  corner size for each kind of thing; the "Tò He" name small. Each game brings a 3D object, drawn under the same light on one
+  flat colour, whole inside its frame.
+- **Options**, drawn on flow A for a phone and a computer, light and dark:
+  1. **Stage:** the last game fills the first screen in its own colour; the others are square pictures below.
+  2. **Blocks:** a wall of colour without gaps, heavy type.
+  3. **Objects:** each game is a thing on a quiet table, without a box.
+- **Proposal:** option 1. It holds with one game and with fifty, and works in light and dark. 2 is the loudest and tires with many
+  games; 3 depends most on each object being well made.
+- **How the standard is kept** `[A]`: [the look](architecture/look.md) is rewritten with what is allowed and what is forbidden; a check fails
+  colours, shadows and corners written outside the tokens; each change shows its pictures from `pnpm lab shots`; a game's
+  picture comes from one shared light and camera.

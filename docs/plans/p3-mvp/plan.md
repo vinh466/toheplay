@@ -191,12 +191,11 @@ games on the local stack; Chạm Ghép runs on the new flow; a game on a second 
 ### M9 — The tower defense, alone
 
 Requirements: REQ-GAMES-018. [The research](../../research/2026-12-28-tower-defense.md) holds the stack and the open
-choices; the owner settles the play before `td-slice` is written.
+choices; the owner settled the play on 2026-12-28 ([log](log.md)).
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
-| `td-design` | T2 | the owner's choices | The game's page: theme, map, towers, enemies, waves, controls. |
-| `td-slice` | T3 for Three.js (decided) | `td-design`, `game-frame` | One map to play from start to end, on the owner's phone: is it fun, does it run. |
+| [`td-slice`](packets/td-slice.md) | T3 for Three.js (decided) | — | The engine on hexagons, and one map to play from start to end: does it run, on the owner's phone too. |
 | `td-content` | T2 | `td-slice` | More maps, towers and looks, by what the slice taught. |
 
 **Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in the

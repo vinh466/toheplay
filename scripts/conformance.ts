@@ -20,6 +20,7 @@ const kit = join(root, 'packages/game-kit');
 const TAPS: Readonly<Record<string, string>> = {
   hello: '#tap',
   'tap-merge': '#board',
+  'hex-defense': '#speed',
 };
 
 function fail(message: string): never {

@@ -242,3 +242,20 @@ Append-only. Newest last.
     a repository for each game, and not games by strangers.
   - **Different from what the review proposed:** no `loading` or `playable` message, and no budget that fails a heavy game.
   - **The tower defense** was tried in a scratch folder: [the note](../../research/2026-12-28-tower-defense.md).
+- **2026-12-28. The owner settles the tower defense's play and asks for a new look.** In chat, word for word: "chúng ta chắc chắn
+  sẽ monorepo nhé, ý tôi là game có thể được tự xây dựng theo stack riêng (như therejs stack) trên framework của ta" (ADR-0014,
+  decision 4, read right); "giữ trung lập, kệ tohe brand đi (cùng lắm là thêm 1 sologun nhỏ là đc)"; "cố định cho MVP, và định
+  rõ từ đầu luôn là 1 ô ta sẽ làm hình lục giác"; "reseach và giả định hợp lý đi, 5-20p đều hợp lý"; "chưa cần quan tâm, tập
+  trung engiene chạy đc đã". The hub's look is [Q-031](../../questions.md#q-031-which-look-does-the-hub-take).
+- **2026-12-28. td-slice built: the engine on hexagons.** [Its page](../../product/games/hex-defense.md) says how it works and what
+  was measured. Three.js 0.188.0 is the game's own dependency.
+  - **Same game everywhere:** five bot games end with the same fingerprint in Node, Chromium and WebKit.
+  - **Found on the way:** WebKit drops a click when the button's text is replaced between the press and the release, even by the
+    same text; the game rewrote its speed button 20 times a second, and lost 3 presses of 12 under load. It now writes only what
+    changed: 0 of 12. Any game that refreshes its labels in a loop can meet this.
+  - **The review** (one `reviewer`, effort high) found no blocker and eight things to fix, all fixed: a tap on a tower's roof chose the
+    cell behind it; no button led back from a chosen cell; the keys lost their place after an order; saves the player could not
+    leave; far cells of 37 × 33 px on a 360 px phone (now 43 × 42, by a
+    camera farther away with a narrower angle).
+  - **Known, for td-content:** building only bows still wins. A pause of the player's own, in the middle of a wave, is not there.
+  - **Not checked:** a real phone, a graphics chip, sound and vibration.

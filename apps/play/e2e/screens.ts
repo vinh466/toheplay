@@ -125,4 +125,14 @@ export const screens: readonly Screen[] = [
       await expect(game.getByRole('radio')).toHaveCount(5);
     },
   },
+  { name: 'hex-defense', as: 'player', open: async (page) => void (await openGame(page, 'hex-defense', '#board')) },
+  {
+    name: 'hex-defense-build',
+    as: 'player',
+    open: async (page) => {
+      const game = await openGame(page, 'hex-defense', '#board');
+      await game.locator('#board').press('ArrowRight');
+      await expect(game.getByRole('button', { name: /^Cung/ })).toBeVisible();
+    },
+  },
 ];
