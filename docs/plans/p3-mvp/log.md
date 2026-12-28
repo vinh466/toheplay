@@ -220,3 +220,13 @@ Append-only. Newest last.
     - Stars, a level grid, a calendar, an end card with a next step, and the sheet they sit in are about 700 lines here, and
       nothing in them is about this game. Twenty games would write them twenty times, each a little different.
     - The hub's bar, the game's HUD and its goal line take three rows above a board on a phone.
+- **2026-12-28. The research of M8**, on the owner's words of the same day (above). Three notes, all drafts until the owner
+  has read them: [the flow](../../research/2026-12-28-ux-20-games.md), [client
+  stacks](../../research/2026-12-28-client-stacks.md) and [the
+  architecture](../../research/2026-12-28-architecture-review.md). In short:
+  - **The shelf** is 10.6 screens long at 20 games on a 360 px phone. Three flows are drawn; the note recommends the last
+    game first, then what waits today in each.
+  - **The contract** took six kinds of client stack unchanged. What a heavy engine lacks is a word between `ready` and
+    playable, and a budget.
+  - **The architecture** stays; what each game repeats by hand goes into the platform. Eight changes, in order.
+  - Nothing is decided and nothing is built: `platform-decisions` is the owner's.
