@@ -538,7 +538,7 @@ lists those still open.
 
 ### Q-033: By which rules do two or three hold the keep together?
 
-- **Status:** open (2026-12-28).
+- **Status:** resolved (2026-12-28). Option 3.
 - **Raised:** 2026-12-28, by the owner's idea of zones (REQ-GAMES-019).
 - **Settled by the owner:** a zone for each player, two gates in each, all flowing to one main place; each player's own economy and
   own towers.
@@ -547,3 +547,20 @@ lists those still open.
 - **Options:** 1. fully apart; 2. a common ring around the keep; 3. the ring, and up to 3 guest towers in each friend's zone.
 - **Proposal:** option 3 `[A]`, with 20 shared lives for each player, no gifts of gold at first, and the gates of someone who drops
   closed until they are back.
+- **Resolution:** the owner, 2026-12-28, in chat, of the change that carried this proposal (#45): "kế hoạch #45 tốt, merge tất cả đi"
+  (the plan in #45 is good, merge everything). Read as accepting option 3 with its details, as tried and not yet played by
+  people `[A]`. The room stays an ADR of its own before M10.
+
+### Q-034: What do we refactor before growing, and which packages come in?
+
+- **Status:** open (2026-12-28).
+- **Raised:** 2026-12-28, by the owner: "trước khi mở rộng tôi muốn ta review lại toàn cảnh lẫn đi sâu nhé, có thể sẽ refactor để tối ưu nhé"
+  (before we grow I want the whole picture and the depths reviewed; perhaps we refactor).
+- **Found** ([the note](research/2026-12-28-engines-and-growth.md)): the platform holds. Thủ Thành's rules know one map, one road and one
+  list of waves; its view draws a tower it does not know as a cannon; the shared sound has eight fixed names and plays no recording.
+- **Options:** 1. grow on today's code, and change it as each need comes; 2. five small packets first, features after; 3. move to a
+  larger engine (Babylon, PlayCanvas), 2 to 2.6 times the size of Three.js, with the game written again.
+- **Proposal** `[A]`: option 2, in the order `td-levels`, `td-parts`, `game-sound`, `game-frame`, then `game-delivery` with `game-ui-frame`. No new
+  package now. Later, each when a packet needs it and with the owner's word: a model loader (`GLTFLoader` and meshopt, part of
+  Three.js) with the first model from Blender; three.quarks if our own particles fall short; a physics engine only for a game
+  about physics.

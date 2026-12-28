@@ -96,4 +96,6 @@ way back, sound, theme, touch sizes, contrast), not a style `[A]` · owner, 2026
 
 ### REQ-GAMES-019: The tower defense in co-op, for 2 and 3 players
 
-NEXT · needs an ADR on rooms first · [ADR-0014](../../decisions/0014-a-frame-for-many-games.md), decision 7 · owner, 2026-12-28
+NEXT · a zone with two gates for each player, all roads to one keep; each player's own gold and towers; a common ring around the keep
+and up to 3 guest towers in each friend's zone; 20 shared lives for each player ([Q-033](../../questions.md#q-033-by-which-rules-do-two-or-three-hold-the-keep-together)) ·
+needs an ADR on rooms first · [ADR-0014](../../decisions/0014-a-frame-for-many-games.md), decision 7 · owner, 2026-12-28
