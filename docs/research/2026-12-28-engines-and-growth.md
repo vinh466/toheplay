@@ -12,8 +12,9 @@ sources:
 
 # Can today's code grow, and which ready-made engines would help
 
-- **Depth:** R3: every change below was made in a scratch copy of the game, and every package was run under the games' real
-  Content-Security-Policy, in Chromium and in WebKit. Nothing of it is in the product.
+- **Depth:** R3: every change below was made in a scratch copy of the game, and the packages that could come in were run under the
+  games' real Content-Security-Policy, in Chromium and in WebKit; of the others only the size was measured. Nothing of it is in
+  the product.
 - **Asked for:** the owner, 2026-12-28, in chat: "ta review đánh giá sạch từ đầu về kiến trúc phần mềm hiện tại ok chưa , research giúp tôi
   các engiene như vật lý, âm thanh , đồ họa có thể dùng package chuyên sẳn có để mở rộng tốt hơn k, review về tính mở rộng của impl hiện
   tại" (review the software architecture from scratch; would ready-made packages for physics, sound and graphics let us grow
@@ -91,9 +92,10 @@ Sizes are of a small bundle that uses what we would use, minified and compressed
 | [Jolt](https://www.npmjs.com/package/jolt-physics) 1.1 | 956 kB | 1,104 ms | 7 ms | runs | active |
 | [Rapier](https://www.npmjs.com/package/@dimforge/rapier3d-deterministic-compat) 0.21, deterministic | 1,650 kB | 323 ms | 9 ms | runs | active |
 
-All that ran gave the same result to the last bit in Chromium and WebKit on this machine. Only Rapier
+All that ran gave the same result to the last bit in Chromium and WebKit on this machine; in Node, crashcat's differed and
+Rapier's did not. Only Rapier
 [promises it across platforms](https://rapier.rs/docs/user_guides/javascript/determinism), for the same version and start.
-In 2D: Matter 28 kB (last release 2024), Planck 46 kB (active), Rapier 2D 1,293 kB.
+In 2D, by size only: Matter 28 kB (last release 2024), Planck 46 kB (active), Rapier 2D 1,293 kB.
 
 **Verdict:** a tower defense needs none. Its enemies walk a road and its shots land at a known step; a physics engine in the
 rules would put fractions where whole numbers keep co-op in step. Pieces that fly off a hit are 15 lines. A game *about* physics
@@ -124,7 +126,8 @@ so music is short loops.
 | PlayCanvas 2.25 | 302 kB | an engine around an editor |
 | Babylon 9.40 | 395 kB | the most built in |
 
-What can be added to Three.js:
+PlayCanvas and Babylon were measured by size only. What can be added to Three.js (meshopt, three.quarks and glow were run, the rest
+measured by size only):
 
 | Addition | gz | Verdict |
 | --- | --- | --- |
