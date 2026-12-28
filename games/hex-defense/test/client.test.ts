@@ -38,6 +38,10 @@ describe('the save', () => {
       { towers: [{ q: 0, r: 0, kind: 'laser', level: 0, player: 0, spent: 0, cooldown: 0 }] },
       { foes: [{}] },
       { wave: 99 },
+      { phase: 'ready', wave: 10 },
+      { waveStep: 1_000_000 },
+      { towers: [{ ...MAP.road[4], kind: 'arrow', level: 0, player: 0, spent: 50, cooldown: 0 }] },
+      { towers: [{ ...spots(MAP)[0], kind: 'arrow', level: 3, player: 0, spent: 50, cooldown: 0 }] },
       { step: 0.5 },
     ]) {
       expect(readSave({ ...good, game: { ...good.game, ...spoil } }), JSON.stringify(spoil)).toEqual({

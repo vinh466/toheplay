@@ -2,8 +2,9 @@
 // player's speed. A save that does not read is dropped, never repaired: the player starts a new game.
 import type { JsonValue } from '@toheplay/game-sdk';
 import { MAPS } from '../content/maps.ts';
-import { ENEMIES, TOWERS, WAVES } from '../content/units.ts';
+import { ENEMIES, TOWERS, type TowerKind, WAVES } from '../content/units.ts';
 import type { State } from '../rules/game.ts';
+import { type Hex, hexKey } from '../rules/hex.ts';
 
 export const SPEEDS = [1, 2, 3] as const;
 export type Speed = (typeof SPEEDS)[number];
@@ -21,16 +22,19 @@ const isHex = (value: unknown): boolean =>
 const every = (value: unknown, check: (item: Raw) => boolean): boolean =>
   Array.isArray(value) && value.every((item) => isRecord(item) && check(item));
 const isLevel = (kind: unknown, level: unknown): boolean =>
-  typeof kind === 'string' && Object.hasOwn(TOWERS, kind) && whole(level) && level < 3;
+  typeof kind === 'string' && Object.hasOwn(TOWERS, kind) && whole(level) && level < TOWERS[kind as TowerKind].length;
 
 function isState(value: unknown): value is State {
   if (!isRecord(value)) return false;
+  const map = typeof value.map === 'string' && Object.hasOwn(MAPS, value.map) ? MAPS[value.map] : undefined;
+  // A wave can still be started, or is under way.
+  const waves = value.phase === 'ready' ? WAVES.length - 1 : WAVES.length;
   return (
-    typeof value.map === 'string' &&
-    Object.hasOwn(MAPS, value.map) &&
+    map !== undefined &&
     ['ready', 'wave', 'won', 'lost'].includes(value.phase as string) &&
     [value.step, value.lives, value.wave, value.waveStep, value.nextId].every(whole) &&
-    (value.wave as number) <= WAVES.length &&
+    (value.wave as number) <= waves &&
+    (value.waveStep as number) <= (value.step as number) &&
     Array.isArray(value.gold) &&
     value.gold.length === 1 &&
     value.gold.every(whole) &&
@@ -38,6 +42,7 @@ function isState(value: unknown): value is State {
       value.towers,
       (tower) =>
         isHex(tower) &&
+        map.byKey.get(hexKey(tower as unknown as Hex))?.ground === 'grass' &&
         isLevel(tower.kind, tower.level) &&
         tower.player === 0 &&
         whole(tower.spent) &&

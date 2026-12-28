@@ -27,7 +27,7 @@ import { createView, firstRange, type Preview, type View } from './view.ts';
 const KINDS = Object.keys(TOWERS) as TowerKind[];
 const PLAYER = 0;
 /** During a wave the game is kept this often too, so a phone that dies loses seconds. */
-const KEEP_EVERY_MS = 10_000;
+const KEEP_EVERY_MS = 3000;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
@@ -97,10 +97,16 @@ export function startGame(session: Session, root: HTMLElement): void {
   let kept = 0;
   const keep = () => {
     kept = performance.now();
-    session.save(writeSave({ speed, game: state })).catch(() => {
-      message = copy.saveFailed;
-      render();
-    });
+    session.save(writeSave({ speed, game: state })).then(
+      () => {
+        if (message === copy.saveFailed) message = '';
+        render();
+      },
+      () => {
+        message = copy.saveFailed;
+        render();
+      },
+    );
   };
 
   const over = () => state.phase === 'won' || state.phase === 'lost';
@@ -128,7 +134,7 @@ export function startGame(session: Session, root: HTMLElement): void {
     if (element.textContent !== text) element.textContent = text;
   }
 
-  /** What the panel shows. It is built again only when this changes, for the same reason. */
+  /** What the panel is for. It is built again only when this changes, for the same reason. */
   let shown = '';
 
   function render(): void {
@@ -138,28 +144,45 @@ export function startGame(session: Session, root: HTMLElement): void {
     write(wave.value, `${state.wave}/${WAVES.length}`);
     write(speedButton, copy.speed(speed));
     const tower = selected && towerAt(state, selected);
-    const key = JSON.stringify([state.phase, state.wave, selected, tower?.kind, tower?.level, message]);
+    const key = JSON.stringify(selected ? [selected, tower?.kind, tower?.level] : [state.phase, state.wave]);
+    const focused = panel.contains(document.activeElement)
+      ? (document.activeElement as HTMLElement).dataset.act
+      : undefined;
     if (key !== shown) {
       shown = key;
-      const focused = panel.contains(document.activeElement)
-        ? document.activeElement?.getAttribute('data-act')
-        : undefined;
       orders.clear();
-      panel.replaceChildren(
-        ...(over() ? endPanel() : tower ? towerPanel(tower) : selected ? buildPanel(selected) : wavePanel()),
-      );
-      if (focused) panel.querySelector<HTMLElement>(`[data-act="${focused}"]`)?.focus();
+      const parts = over() ? endPanel() : tower ? towerPanel(tower) : selected ? buildPanel(selected) : wavePanel();
+      panel.replaceChildren(...parts);
     }
+    write(said, message || says());
     // Gold comes in during a wave: the buttons it opens change in place.
     for (const [button, order] of orders) button.disabled = !allowed(map, state, order);
+    // The keys go on from the same button if it is still there and open, and from the map if not.
+    if (focused && document.activeElement !== panel.querySelector(`[data-act="${focused}"]:enabled`)) {
+      (panel.querySelector<HTMLElement>(`[data-act="${focused}"]:enabled`) ?? canvas).focus();
+    }
   }
 
-  const line = (text: string, strong = '') => {
+  /** The panel's line, and what it says when there is no message. */
+  let said = el('span');
+  let says = () => '';
+  function head(text: () => string, strong = '', close = false): HTMLElement {
+    const box = el('div', 'head');
     const p = el('p');
+    said = el('span');
+    says = text;
     if (strong) p.append(el('b', '', strong), ' ');
-    p.append(text);
-    return p;
-  };
+    p.append(said);
+    box.append(p);
+    if (close)
+      box.append(
+        act(
+          button('', () => select(undefined), copy.close),
+          'close',
+        ),
+      );
+    return box;
+  }
   /** The panel's buttons that give an order: each is open while its order is allowed. */
   const orders = new Map<HTMLButtonElement, Command>();
   const act = (element: HTMLButtonElement, name: string, order?: Command) => {
@@ -169,9 +192,9 @@ export function startGame(session: Session, root: HTMLElement): void {
   };
 
   function wavePanel(): Node[] {
-    if (state.phase === 'wave') return [line(message || copy.waveOn(state.wave))];
+    if (state.phase === 'wave') return [head(() => copy.waveOn(state.wave))];
     const go = button('go wide', () => give({ type: 'wave', player: PLAYER }), copy.start(state.wave + 1));
-    return [line(message || copy.pickCell), act(go, 'wave')];
+    return [head(() => copy.pickCell), act(go, 'wave')];
   }
 
   function buildPanel(hex: Hex): Node[] {
@@ -184,45 +207,42 @@ export function startGame(session: Session, root: HTMLElement): void {
       choice.addEventListener('focus', () => hint(kind));
       row.append(act(choice, kind, order));
     }
-    return [line(message || describe(hinted)), row];
+    return [head(() => `${copy.towers[hinted]}: ${copy.about[hinted]}`, '', true), row];
   }
 
   let hinted: TowerKind = 'arrow';
   function hint(kind: TowerKind): void {
     hinted = kind;
-    const p = panel.querySelector('p');
-    if (p) write(p, describe(kind));
+    write(said, message || says());
     stale = true;
   }
-  const describe = (kind: TowerKind) => `${copy.towers[kind]}: ${copy.about[kind]}`;
   const price = (kind: TowerKind) => `${TOWERS[kind][0]?.cost ?? 0} ${copy.gold.toLowerCase()}`;
 
   function towerPanel(tower: Tower): Node[] {
     const row = el('div', 'row');
     const cost = upgradeCost(tower);
-    const upgrade: Command = { type: 'upgrade', player: PLAYER, q: tower.q, r: tower.r };
+    const at = { player: PLAYER, q: tower.q, r: tower.r };
     const unit = copy.gold.toLowerCase();
+    const upgrade: Command = { type: 'upgrade', ...at };
     const up =
       cost === undefined
         ? button('choice', () => {}, copy.highest)
         : button('choice go', () => give(upgrade), el('b', '', copy.upgrade), el('small', '', `${cost} ${unit}`));
     const sell = button(
       'choice',
-      () => give({ type: 'sell', player: PLAYER, q: tower.q, r: tower.r }),
+      () => give({ type: 'sell', ...at }),
       el('b', '', copy.sell),
       el('small', '', `+${sellValue(tower)} ${unit}`),
     );
     row.append(act(up, 'upgrade', upgrade), act(sell, 'sell'));
-    return [line(message, copy.level(copy.towers[tower.kind], tower.level + 1)), row];
+    return [head(() => '', copy.level(copy.towers[tower.kind], tower.level + 1), true), row];
   }
 
   function endPanel(): Node[] {
     const won = state.phase === 'won';
     const again = button('go wide', restart, copy.again);
-    return [
-      line(won ? copy.wonLine(state.lives) : copy.lostLine(state.wave), won ? copy.won : copy.lost),
-      act(again, 'again'),
-    ];
+    const text = won ? copy.wonLine(state.lives) : copy.lostLine(state.wave);
+    return [head(() => text, won ? copy.won : copy.lost), act(again, 'again')];
   }
 
   function restart(): void {
@@ -253,7 +273,7 @@ export function startGame(session: Session, root: HTMLElement): void {
   canvas.addEventListener('webglcontextrestored', () => {
     stale = true;
   });
-  canvas.addEventListener('click', (event) => select(view.pick(event.clientX, event.clientY)));
+  canvas.addEventListener('click', (event) => select(view.pick(event.clientX, event.clientY, state.towers)));
   canvas.addEventListener('keydown', (event) => {
     const turn = ARROWS[event.key];
     if (event.key === 'Escape') return select(undefined);
@@ -326,7 +346,8 @@ export function startGame(session: Session, root: HTMLElement): void {
 
   const size = () => {
     view.resize(board.clientWidth, board.clientHeight);
-    stale = true;
+    // A canvas is emptied by its new size: drawn at once, or it blinks.
+    view.draw(state, 1, 0, preview());
   };
   new ResizeObserver(size).observe(board);
   size();

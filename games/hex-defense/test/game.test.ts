@@ -91,6 +91,43 @@ describe('a wave', () => {
     expect(state.gold).toEqual([START_GOLD + (WAVES[0]?.reward ?? 0)]);
   });
 
+  /** A wave under way with these enemies standing on the road, and nobody else to come. */
+  const field = (foes: { kind: 'walker' | 'brute'; distance: number }[]) => {
+    const state = newGame(MAP);
+    state.gold = [1000];
+    state.phase = 'wave';
+    state.wave = 1;
+    state.waveStep = -100_000;
+    state.foes = foes.map((foe, i) => ({ ...foe, id: i + 1, maxHealth: 1000, health: 1000, moved: 0, slow: 0 }));
+    return state;
+  };
+
+  it('a cannon hits the group and spares who is far; a bow hits one', () => {
+    const group = [5, 5.3, 12].map((at) => ({ kind: 'walker' as const, distance: Math.round(at * UNIT) }));
+    const hurt = (kind: 'arrow' | 'cannon') => {
+      const state = field(group);
+      command(MAP, state, build(kind));
+      until(state, (s) => s.foes.some((foe) => foe.health < 1000));
+      return state.foes.filter((foe) => foe.health < 1000).length;
+    };
+    expect(hurt('cannon')).toBe(2);
+    expect(hurt('arrow')).toBe(1);
+  });
+
+  it('a tower leaves alone who is out of its reach', () => {
+    const state = field([{ kind: 'walker', distance: 0 }]);
+    command(MAP, state, build('arrow', spots(MAP).at(-1)));
+    for (let i = 0; i < 60; i++) step(MAP, state);
+    expect(state.shots).toEqual([]);
+    expect(state.foes[0]?.health).toBe(1000);
+  });
+
+  it('a brute at the keep costs three lives', () => {
+    const state = field([{ kind: 'brute', distance: MAP.length - 1 }]);
+    step(MAP, state);
+    expect(state.lives).toBe(START_LIVES - ENEMIES.brute.harm);
+  });
+
   it('frost slows, and armour takes its part off each hit but never all of it', () => {
     const lone = (kind: 'walker' | 'shell') => {
       const state = newGame(MAP);
@@ -116,14 +153,14 @@ describe('a wave', () => {
 describe('a whole game', () => {
   const mixed = playBot(MAP, ['arrow', 'cannon', 'frost'], 6);
 
-  it('is won by a sensible player, and lost by one who never upgrades', () => {
+  it('is won by a sensible player, and lost by one with only bows, never upgraded', () => {
     expect(mixed.state.phase).toBe('won');
     expect(playBot(MAP, ['arrow'], 99).state.phase).toBe('lost');
   });
 
-  it('lasts between 4 and 20 minutes of play at normal speed, building aside', () => {
+  it('lasts between 5 and 20 minutes of play at normal speed, building aside', () => {
     const minutes = mixed.state.step / STEPS_PER_SECOND / 60;
-    expect(minutes).toBeGreaterThan(4);
+    expect(minutes).toBeGreaterThan(5);
     expect(minutes).toBeLessThan(20);
   });
 
@@ -157,7 +194,7 @@ describe('a whole game', () => {
   // The number is the game: it changes only when a rule or a value changes, and must be the same on every engine
   // (checked by hand in Node, Chromium and WebKit on 2026-12-28; co-op will need it checked on every change).
   it('has the fingerprint it is known by', () => {
-    expect(fingerprint(mixed.state)).toMatchInlineSnapshot(`2456658237`);
+    expect(fingerprint(mixed.state)).toMatchInlineSnapshot(`1221955660`);
   });
 
   it('START_LIVES are whole at the start', () => {

@@ -15,10 +15,10 @@ player back waits (owner, the same day).
 
 | # | Point | Proposal `[A]` |
 | --- | --- | --- |
-| E1 | Cells | Hexagons, pointy side up, 7 × 11: about 46 px wide on a 360 px phone. Axial coordinates in the rules, columns and rows only in the map's text. |
+| E1 | Cells | Hexagons, pointy side up, 7 × 11: from 43 × 42 px (far) to 45 × 45 (near) on a 360 × 640 phone, 1 to 2 px under the look's 44 at the far end; the owner accepts it or the map gets a column less. Axial coordinates in the rules, columns and rows only in the map's text. |
 | E2 | The rules | Whole numbers, 20 steps a second, commands with a player. Not `@toheplay/rules`' `Rules` interface: a pure copy of the state at each step is waste at this rate. |
 | E3 | The view | Three.js alone, `WebGLRenderer`, leaning 60°, everything numerous instanced. |
-| E4 | Length | 4 to 8 minutes, inside the owner's "5-20p". |
+| E4 | Length | 5 to 6 minutes for a bot that wins, longer for a person: the short end of the owner's "5-20p". |
 | E5 | Its dependency | In the game's own `package.json`, not in the catalog: a game's stack is its own. |
 | E6 | Its design page | Written here with the slice; no `td-design` packet of its own. |
 | E7 | Left out | More maps, stars, gifts, models, music, co-op. |

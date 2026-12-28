@@ -1,7 +1,6 @@
 // A simple player for the tests: it builds where the most road is in reach, then upgrades, whenever it can pay.
 import { TOWERS, type TowerKind } from '../content/units.ts';
 import { allowed, type Command, command, newGame, type State, step } from '../rules/game.ts';
-import { UNIT } from '../rules/hex.ts';
 import type { GameMap } from '../rules/map.ts';
 
 export function spots(map: GameMap): { q: number; r: number }[] {
@@ -57,5 +56,3 @@ export function playBot(map: GameMap, plan: readonly TowerKind[], width: number,
   }
   return { state, log, livesAfter };
 }
-
-export { UNIT };

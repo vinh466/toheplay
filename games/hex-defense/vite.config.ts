@@ -38,5 +38,7 @@ export default defineConfig({
   build: {
     outDir: fileURLToPath(new URL('./dist', import.meta.url)),
     emptyOutDir: true,
+    // Three.js asks for its licence in every copy.
+    license: { fileName: 'licenses.md' },
   },
 });

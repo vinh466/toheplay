@@ -53,7 +53,7 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
   await expect.poll(() => towers(page)).toEqual(['arrow 1']);
   expect((await kept(page))?.game?.gold).toEqual([40]);
 
-  await board.press('Escape');
+  await game.getByRole('button', { name: 'Đóng' }).click();
   await context.setOffline(true);
   await game.getByRole('button', { name: 'Bắt đầu đợt 1' }).click();
   await expect(game.getByText('Đợt 1 đang tới.')).toBeVisible();
@@ -83,7 +83,10 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
   expect(await kept(page)).toEqual(offline);
 });
 
-test('a finger chooses a cell, and lets go of it on the road', async ({ page, backend }) => {
+test('a finger chooses a cell, builds and sells, and lets go of the cell with a second tap', async ({
+  page,
+  backend,
+}) => {
   await join(page, backend);
   await page.goto(url(ID));
   const game = frame(page);
@@ -102,6 +105,6 @@ test('a finger chooses a cell, and lets go of it on the road', async ({ page, ba
   await expect.poll(() => towers(page)).toEqual([]);
   await board.click({ position: { x: box.width / 2, y: box.height * 0.62 } });
   await expect(cannon).toBeVisible();
-  await board.click({ position: { x: box.width / 2, y: box.height * 0.5 } });
+  await board.click({ position: { x: box.width / 2, y: box.height * 0.62 } });
   await expect(game.getByRole('button', { name: 'Bắt đầu đợt 1' })).toBeVisible();
 });

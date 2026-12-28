@@ -10,7 +10,7 @@ export type EnemyKind = 'walker' | 'runner' | 'brute' | 'shell';
 export interface TowerLevel {
   readonly cost: number;
   readonly range: number;
-  /** Steps between two shots. */
+  /** Steps a tower rests after a shot: the next one comes at the step after them. */
   readonly wait: number;
   readonly damage: number;
   /** Everything this close to the hit is hit too; 0 for one target. */
@@ -78,16 +78,20 @@ export interface Wave {
 const group = (enemy: EnemyKind, count: number, gap: number, after = 0): Group => ({ enemy, count, gap, after });
 
 export const WAVES: readonly Wave[] = [
-  { groups: [group('walker', 8, 24)], health: 100, reward: 25 },
-  { groups: [group('walker', 10, 20), group('runner', 4, 16, 160)], health: 115, reward: 30 },
-  { groups: [group('runner', 14, 12)], health: 140, reward: 30 },
-  { groups: [group('walker', 14, 16), group('shell', 4, 30, 120)], health: 170, reward: 35 },
-  { groups: [group('brute', 3, 90), group('walker', 12, 18, 60)], health: 195, reward: 45 },
-  { groups: [group('shell', 10, 24), group('runner', 12, 10, 160)], health: 235, reward: 45 },
-  { groups: [group('walker', 26, 9), group('runner', 10, 12, 200)], health: 290, reward: 50 },
-  { groups: [group('brute', 5, 60), group('shell', 10, 22, 80)], health: 340, reward: 55 },
-  { groups: [group('runner', 30, 7), group('shell', 12, 18, 120)], health: 400, reward: 60 },
-  { groups: [group('walker', 24, 10), group('brute', 8, 44, 60), group('runner', 16, 9, 340)], health: 470, reward: 0 },
+  { groups: [group('walker', 10, 28)], health: 100, reward: 25 },
+  { groups: [group('walker', 14, 22), group('runner', 6, 18, 220)], health: 115, reward: 30 },
+  { groups: [group('runner', 20, 14)], health: 145, reward: 30 },
+  { groups: [group('walker', 18, 18), group('shell', 6, 34, 140)], health: 175, reward: 35 },
+  { groups: [group('brute', 4, 90), group('walker', 16, 20, 60)], health: 210, reward: 40 },
+  { groups: [group('shell', 14, 26), group('runner', 16, 12, 200)], health: 260, reward: 45 },
+  { groups: [group('walker', 34, 10), group('runner', 14, 14, 240)], health: 330, reward: 50 },
+  { groups: [group('brute', 7, 64), group('shell', 14, 24, 80)], health: 400, reward: 55 },
+  { groups: [group('runner', 40, 8), group('shell', 16, 20, 140)], health: 490, reward: 60 },
+  {
+    groups: [group('walker', 32, 11), group('brute', 11, 46, 60), group('runner', 22, 10, 420)],
+    health: 590,
+    reward: 0,
+  },
 ];
 
 export const START_GOLD = 150;

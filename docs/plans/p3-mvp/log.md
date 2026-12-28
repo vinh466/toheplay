@@ -253,4 +253,9 @@ Append-only. Newest last.
   - **Found on the way:** WebKit drops a click when the button's text is replaced between the press and the release, even by the
     same text; the game rewrote its speed button 20 times a second, and lost 3 presses of 12 under load. It now writes only what
     changed: 0 of 12. Any game that refreshes its labels in a loop can meet this.
+  - **The review** (one `reviewer`, effort high) found no blocker and eight things to fix, all fixed: a tap on a tower's roof chose the
+    cell behind it; no button led back from a chosen cell; the keys lost their place after an order; saves the player could not
+    leave; far cells of 37 × 33 px on a 360 px phone (now 43 × 42, by a
+    camera farther away with a narrower angle).
+  - **Known, for td-content:** building only bows still wins. A pause of the player's own, in the middle of a wave, is not there.
   - **Not checked:** a real phone, a graphics chip, sound and vibration.

@@ -107,6 +107,9 @@ button:disabled {
   color: var(--soft);
   cursor: default;
 }
+.head button {
+  min-height: 44px;
+}
 .stats button {
   margin-left: auto;
 }
@@ -120,14 +123,21 @@ button.go {
   border-radius: 22px 22px 0 0;
   margin: 0 auto;
   max-width: 40rem;
-  min-height: calc(7.9rem + env(safe-area-inset-bottom));
-  padding: 0.75rem 0.9rem calc(0.8rem + env(safe-area-inset-bottom));
+  min-height: calc(8.1rem + env(safe-area-inset-bottom));
+  padding: 0.5rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom));
   width: 100%;
+}
+.head {
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 0.4rem;
+  min-height: 44px;
 }
 .panel p {
   color: var(--soft);
-  margin: 0 0 0.55rem;
-  min-height: 1.35em;
+  flex: 1;
+  margin: 0;
 }
 .row {
   display: grid;
@@ -136,6 +146,7 @@ button.go {
   grid-auto-flow: column;
 }
 .choice {
+  align-content: center;
   display: grid;
   justify-items: center;
   min-height: 60px;

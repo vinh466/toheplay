@@ -469,6 +469,7 @@ lists those still open.
   1. **Show the in-app card on `/play/join` too**, above the sign-in button, with the same copy and **Chép link**.
   2. **Leave it on the shelf only**, and check on a phone first whether Google's refusal really happens in Zalo.
 - **Proposal:** option 1: it costs one component already built, and the invite link is the way most players arrive.
+
 ### Q-031: Which look does the hub take?
 
 - **Status:** open (2026-12-28).

@@ -36,7 +36,7 @@ A neutral theme, without Tò He's brand (owner, 2026-12-28: "giữ trung lập, 
 | Part | What | Rule |
 | --- | --- | --- |
 | `rules/` | The game as a pure machine of 20 steps a second: a state, commands, events | Whole numbers only; no DOM, no Three.js, no clock |
-| `content/` | Maps as text, and the numbers of towers, enemies and waves | A new map or tower is a line here |
+| `content/` | Maps as text, and the numbers of towers, enemies and waves | A new number is a line here; a new tower also needs its shape in `view.ts` and its words, a second map a way to choose it |
 | `client/view.ts` | The picture, on Three.js | Reads the state, never changes it |
 | `client/game.ts` | Taps into commands, the clock, the save | |
 
@@ -48,17 +48,18 @@ A neutral theme, without Tò He's brand (owner, 2026-12-28: "giữ trung lập, 
 
 ## Modes
 
-One map, alone, offline. The game is kept at every command, at the end of a wave and every 10 seconds of one, and goes on from
-that very step.
+One map, alone, offline. The game is kept at every command, at the end of a wave and every 3 seconds of one. It goes on
+exactly from what was kept, so leaving in the middle of a wave costs at most those 3 seconds of play.
 
 ## Budgets
 
 Measured on 2026-12-28.
 
 - **Size:** 647 kB of JavaScript (170 kB gzipped), most of it Three.js; 67 kB of fonts.
-- **Save:** 2.7 kB in the fullest moment of a bot's game, of 64 KiB.
-- **Length:** 4 to 8 minutes at normal speed, building aside, as bots play it.
-- **Script time of a picture:** 15 ms at the 95th percentile with 20 enemies and the CPU slowed 6 times. The graphics chip was
+- **Save:** about 5 kB in the fullest moment of the bots' games, 7.4 kB with a tower on every cell, of 64 KiB.
+- **Length:** a won game is 5 to 6 minutes at normal speed, building aside, as bots play it (owner: "5-20p đều hợp lý"); a person takes
+  longer to choose. At 3× it is shorter.
+- **Script time of a picture:** 19 ms at the 95th percentile with 20 enemies and the CPU slowed 6 times. The graphics chip was
   **not measured**: this machine draws in software.
 - **Weak phone:** not measured yet.
 

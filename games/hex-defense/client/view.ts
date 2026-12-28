@@ -33,14 +33,15 @@ import {
   WebGLRenderer,
 } from 'three';
 import { type EnemyKind, TOWERS, type TowerKind } from '../content/units.ts';
-import type { GameEvent, State } from '../rules/game.ts';
+import type { GameEvent, State, Tower } from '../rules/game.ts';
 import { type Hex, hexKey, roundHex, UNIT } from '../rules/hex.ts';
 import { type Cell, type GameMap, roadPoint } from '../rules/map.ts';
 
 const SQRT3 = Math.sqrt(3);
 /** How far the view leans from straight down: 90 is straight down. */
 const TILT = 60;
-const FIELD_OF_VIEW = 28;
+/** Narrow, so the far cells are nearly as large to the finger as the near ones. */
+const FIELD_OF_VIEW = 5;
 const TOP = 0.32;
 const ROAD_TOP = 0.14;
 
@@ -80,6 +81,14 @@ const cold = Object.fromEntries(
   Object.entries(ENEMY).map(([kind, { colour }]) => [kind, colour.clone().lerp(ICE, 0.6)]),
 ) as Record<EnemyKind, Color>;
 
+/** How high each tower stands on its cell, by level (as `drawTowers` builds it). */
+const TOWER_TOP: Readonly<Record<TowerKind, (level: number) => number>> = {
+  arrow: (level) => 0.26 + 0.8 * (1 + level * 0.3) + 0.66 * (1 + level * 0.12),
+  cannon: (level) => 0.5 + 0.38 * (1 + level * 0.12),
+  frost: (level) => 0.98 + level * 0.08 + 0.48 * (1 + level * 0.12),
+};
+const TOWER_HEIGHT = TOWER_TOP.arrow(2);
+
 const PUFF_MS = 320;
 
 interface Puff {
@@ -104,9 +113,8 @@ export interface View {
   draw(state: State, between: number, now: number, preview: Preview | undefined): void;
   /** An effect is still on the screen. */
   readonly busy: boolean;
-  pick(clientX: number, clientY: number): Cell | undefined;
-  readonly info: { readonly calls: number; readonly triangles: number };
-  dispose(): void;
+  /** The cell under a point of the screen: a tower's by any part of it, else the ground's. */
+  pick(clientX: number, clientY: number, towers: readonly Tower[]): Cell | undefined;
 }
 
 /** A hexagonal slab, its top at height 0, with a soft edge. */
@@ -150,7 +158,7 @@ export function createView(map: GameMap): View {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   const scene = new Scene();
-  const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 1, 200);
+  const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 50, 1500);
   const fill = new HemisphereLight('#ffffff', COLOURS.light.ground, COLOURS.light.fill);
   const sun = new DirectionalLight('#fff3dd', COLOURS.light.sun);
 
@@ -172,10 +180,8 @@ export function createView(map: GameMap): View {
   scene.add(fill, sun, sun.target);
 
   const slot = new Object3D();
-  const disposables: { dispose(): void }[] = [renderer];
   const material = new MeshLambertMaterial();
   const facets = new MeshLambertMaterial({ flatShading: true });
-  disposables.push(material, facets);
   interface Part {
     readonly mesh: InstancedMesh;
     clear(): void;
@@ -190,7 +196,6 @@ export function createView(map: GameMap): View {
     mesh.frustumCulled = false;
     mesh.count = 0;
     scene.add(mesh);
-    disposables.push(geometry, mesh);
     return {
       mesh,
       clear: () => {
@@ -213,7 +218,6 @@ export function createView(map: GameMap): View {
     };
   }
   const flat = new MeshBasicMaterial();
-  disposables.push(flat);
 
   // The land, set once.
   const ground = part(slab(0.985, 0.6, 0.05), map.cells.length, material, false);
@@ -244,7 +248,6 @@ export function createView(map: GameMap): View {
     mesh.position.set(x, y, z);
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
-    disposables.push(geometry, look);
   };
   const gate = toWorld((map.road[0] as Hex).q, (map.road[0] as Hex).r);
   for (const side of [-0.62, 0.62])
@@ -285,7 +288,6 @@ export function createView(map: GameMap): View {
     mark.renderOrder = 2;
     mark.visible = false;
     scene.add(mark);
-    disposables.push(mark.geometry, mark.material);
   }
 
   let alive: Puff[] = [];
@@ -373,15 +375,19 @@ export function createView(map: GameMap): View {
         camera.lookAt(aim);
         camera.updateMatrixWorld();
         const seen = corners.map((corner) => corner.clone().project(camera).y);
-        aim.z -= ((Math.max(...seen) + Math.min(...seen)) / 2) * distance * 0.28;
+        aim.z -=
+          ((Math.max(...seen) + Math.min(...seen)) / 2) *
+          distance *
+          Math.tan(MathUtils.degToRad(FIELD_OF_VIEW / 2)) *
+          1.15;
       }
       return corners.every((corner) => {
         const seen = corner.clone().project(camera);
         return Math.abs(seen.x) <= 0.985 && Math.abs(seen.y) <= 0.985;
       });
     };
-    let near = 5;
-    let far = 120;
+    let near = 60;
+    let far = 1400;
     for (let i = 0; i < 18; i++) {
       const half = (near + far) / 2;
       if (fits(half)) far = half;
@@ -445,21 +451,27 @@ export function createView(map: GameMap): View {
       }
       renderer.render(scene, camera);
     },
-    pick(clientX, clientY) {
+    pick(clientX, clientY, towers) {
       const box = renderer.domElement.getBoundingClientRect();
       const point = new Vector2(((clientX - box.left) / box.width) * 2 - 1, 1 - ((clientY - box.top) / box.height) * 2);
       ray.setFromCamera(point, camera);
+      // From the highest roof down: a tower hides the cell behind it, so what is seen is what is chosen.
+      for (let height = TOWER_HEIGHT; height > 0; height -= 0.1) {
+        plane.constant = -(TOP + height);
+        if (!ray.ray.intersectPlane(plane, spot)) return undefined;
+        const { x, z } = spot;
+        const tower = towers.find((each) => {
+          const foot = toWorld(each.q, each.r);
+          return height <= TOWER_TOP[each.kind](each.level) && Math.hypot(x - foot.x, z - foot.z) < 0.5;
+        });
+        if (tower) return map.byKey.get(hexKey(tower));
+      }
+      plane.constant = -TOP;
       if (!ray.ray.intersectPlane(plane, spot)) return undefined;
       return map.byKey.get(hexKey(toHex(spot.x, spot.z)));
     },
     get busy() {
       return alive.length > 0;
-    },
-    get info() {
-      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
-    },
-    dispose() {
-      for (const each of disposables) each.dispose();
     },
   };
 }
