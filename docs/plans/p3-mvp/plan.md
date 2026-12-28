@@ -218,7 +218,6 @@ written, and its choices are [Q-039 to Q-042](../../questions.md#q-039-does-the-
 | *Stop* | | | *The owner opens the island and the valley on a real phone. Pictures a second go in the log, and settle how large a map may be.* |
 | *3. Three levels worth playing* | | | *Levels 1 to 3, whole: picture, sound, screens.* |
 | `td-balance` | T2 | `td-levels` | The lab and its targets, new numbers, cannons that break ice. |
-
 | `td-art` | T2 | `td-world` | Monsters from the packs in our light, and how they walk and fall; loading them with their level. |
 | `game-sound` | T2 | — | `game-ui` plays recorded sounds and loops, with a volume for each group and a limit on voices. |
 | `td-feel` | T2 | `td-art`, `game-sound` | Recoil, hits, falls, building; ice on a slowed enemy; sound; the simpler picture for weak phones, and the pictures a second of the last wave. |

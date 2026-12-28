@@ -69,6 +69,7 @@ middle and 95%.
 | Long valley, whole, 147 enemies | 44 | 264k | 18 / 24 |
 | Three houses, near, 149 enemies | 26 | 195k | 24 / 33 |
 | Three houses at night, near, 149 enemies | 26 | 196k | 23 / 33 |
+| Three houses, whole, 149 enemies | 38 | 258k | 22 / 37 |
 | Long valley, near, *nothing left out* | 52 | 373k | 24 / 53 |
 | Long valley, near, *shadows drawn again every picture* | 48 | 403k | 25 / 45 |
 | Long valley, whole, *no far models* | 45 | 390k | 18 / 28 |
@@ -77,7 +78,8 @@ middle and 95%.
 - **Each of three savings takes off a quarter to a third of the triangles:** leaving out what is off the screen; simpler
   models when zoomed out; shadows drawn again only when the view leaves their square, a tower is built or the hour
   turns.
-- It is a little over the target of 30 ms at 95%, untuned.
+- **Not yet within the target** of 30 ms at 95%: near on the two large maps it is 3 ms over, and 7 ms with all three
+  houses on the screen. Nothing was tuned. Each row rests on 18 to 32 pictures, so this column is rough.
 - **The trial measures a phone by itself:** one file with a button, "Đo máy này", that flies a fixed tour and gives a
   text to copy.
 
