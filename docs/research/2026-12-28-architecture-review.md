@@ -1,7 +1,7 @@
 ---
 id: RES-2026-12-28-architecture-review
 title: Does the architecture hold for twenty games and more
-status: draft
+status: closed
 date: 2026-12-28
 sources:
   - docs/plans/p3-mvp/plan.md
@@ -89,3 +89,9 @@ frame of a game are one flow. Then 7 as one ADR and one packet, with a second ga
 3. The contract additions of 7, and when.
 4. Whether heavy games (over 5 s to open) are welcome at all.
 5. Which game comes next. It should be unlike Chạm Ghép, so that 3 and 7 are not made for one game.
+
+## Conclusion
+
+Closed 2026-12-28. The owner accepted the proposals: "đè xuất ổn nha". Changes 1 to 6 and 8 become packets of M8; of change
+7, only what co-op and flow B need, each when its game comes. The next game is a tower defense.
+[ADR-0014](../decisions/0014-a-frame-for-many-games.md).

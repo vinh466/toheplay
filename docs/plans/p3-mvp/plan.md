@@ -173,11 +173,39 @@ does not hold. Everything runs on the local stack. Research first, then the owne
 | `research-client-stacks` | T3 (R3) | M5 | What the platform needs to host games on different client stacks (DOM, canvas, a JavaScript engine, WebGL, WebAssembly) behind one contract: the CSP, size and load budgets, saves, offline, the kit, and what conformance costs per game. One throwaway game per kind of stack. |
 | `review-architecture` | T3 | M5 | The whole system against 20 and more games: the contract, the hub, the games host, the API's modules, the data model, build and test time per game, and the agent's loop. Findings ranked, each keep, change or drop, with its cost. |
 | `platform-decisions` | T3 | the three above | The ADRs the owner accepts. One is the target itself: the vision quotes v1's "a handful of small games", and 20 and more is a new aim (a change to the vision needs an ADR, ADR-0001). |
-| build packets | by content | `platform-decisions` | The new flow and the refactoring, one packet each, written once the decisions stand. |
+
+Decided on 2026-12-28 ([ADR-0014](../../decisions/0014-a-frame-for-many-games.md)). The build packets, in order:
+
+| Packet | Tier | Depends on | Goal |
+| --- | --- | --- | --- |
+| `game-frame` | T2 | — | REQ-GAMES-017. One list of games, read from the built games; a build preset and `pnpm new-game`; a test that builds a game outside the workspace and plays it on the shelf. |
+| `game-delivery` | T2 | — | The SDK keeps `pause` and `settings` until the game listens; the games host compresses; a pull request runs conformance only for the games it can change, `main` for all. |
+| `shelf-continue` | T3 for the manifest (decided) | `game-frame` | Flow A: the last game, the recent ones, small pictures, filters from 12 games and a search from 20; a square picture and a kind in the manifest; pictures from the hub. |
+| `game-ui-frame` | T2 | — | The sheet, end card, stars, level grid and calendar of Chạm Ghép move into `game-ui`; the hub and the game share one menu. |
+| `daily-stamp` | T2 | — | Chạm Ghép stamps a day at its first star (owner, 2026-12-28, "đè xuất ổn nha"). |
 
 **Done when:** the owner has accepted one flow and the ADRs; the build packets are merged; the shelf holds 20 stand-in
 games on the local stack; Chạm Ghép runs on the new flow; a game on a second client stack passes conformance;
 `pnpm verify`, `pnpm conformance` and `pnpm e2e` pass.
+
+### M9 — The tower defense, alone
+
+Requirements: REQ-GAMES-018. [The research](../../research/2026-12-28-tower-defense.md) holds the stack and the open
+choices; the owner settles the play before `td-slice` is written.
+
+| Packet | Tier | Depends on | Goal |
+| --- | --- | --- | --- |
+| `td-design` | T2 | the owner's choices | The game's page: theme, map, towers, enemies, waves, controls. |
+| `td-slice` | T3 for Three.js (decided) | `td-design`, `game-frame` | One map to play from start to end, on the owner's phone: is it fun, does it run. |
+| `td-content` | T2 | `td-slice` | More maps, towers and looks, by what the slice taught. |
+
+**Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in the
+log.
+
+### M10 — Co-op for 2 and 3 (after M9)
+
+Requirements: REQ-GAMES-019. It starts with an ADR on rooms: who holds the connection, what the contract gains, what happens
+when a player drops. No packet before it.
 
 ### M7 — Error and frame-time telemetry
 

@@ -230,3 +230,15 @@ Append-only. Newest last.
     playable, and a budget.
   - **The architecture** stays; what each game repeats by hand goes into the platform. Eight changes, in order.
   - Nothing is decided and nothing is built: `platform-decisions` is the owner's.
+- **2026-12-28. The four pull requests of M5 and M8's research are merged** (#38 to #41), on the owner's word: "merge giúp tôi
+  đi". CI is green on `main`.
+- **2026-12-28. The owner decides M8 and names the next game.** On the report, word for word: "tôi đọc report r, đè xuất ổn
+  nha, chọn luồng A bấy giờ ổn"; a frame for games built on their own, heavy ones loading themselves; then "game tiếp theo sẽ
+  là 1 game thủ thành dùng therejs (chi tiết cần reseach branstorming thêm, cớ bản sẽ tìm stack với therejs, hình ảnh 3D goc
+  nhìn từ trên xuống, hỗ trợ chới đơn (MVP, mở rộng tốt về hình ảnh, lối chơi, ...) sau đó là hỗ trợ coop 2 và 3 người nữa)".
+  - [ADR-0014](../../decisions/0014-a-frame-for-many-games.md) records it and changes the vision: twenty and more games, and
+    real-time co-op, which was a non-goal.
+  - **Read by the master `[A]`:** "độc lập build" is a game that builds from its folder alone, still in this repository; not
+    a repository for each game, and not games by strangers.
+  - **Different from what the review proposed:** no `loading` or `playable` message, and no budget that fails a heavy game.
+  - **The tower defense** was tried in a scratch folder: [the note](../../research/2026-12-28-tower-defense.md).
