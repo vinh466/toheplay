@@ -263,3 +263,10 @@ Append-only. Newest last.
   failed: the owner works on this machine through VS Code Remote SSH, and it has no screen. The window had only been tried
   with a display that Chromium imitates. The whole stack now stands behind one plain HTTP port on `*.localhost`
   (`apps/play/e2e/front.ts`), tried in a Chromium without any flag. Safari does not open it.
+- **2026-12-28. The hub and the games stop sharing a look.** The owner ran both and had #44 merged: "tôi cũng start và test r, cơ bản
+  chạy đủ đó, nhưng UI hub vẫn trông slop lắm"; "hub và game k cần chúng styles đâu, hub sẽ là 1 space, các game sẽ tự quyết 1
+  space". This is now REQ-GAMES-020. It narrows one consequence of ADR-0014, "the kit and the shared menu are what keeps them
+  one family": what they share is behaviour, not a style `[A]`; the ADR's decision stands.
+  - Four more looks for the hub are in [Q-031](../../questions.md#q-031-which-look-does-the-hub-take), and three pictures and the
+    cameras of Thủ Thành in [Q-032](../../questions.md#q-032-which-picture-and-camera-does-thủ-thành-take). All were drawn in a
+    scratch folder; nothing of them is in the product.

@@ -485,8 +485,46 @@ lists those still open.
   1. **Stage:** the last game fills the first screen in its own colour; the others are square pictures below.
   2. **Blocks:** a wall of colour without gaps, heavy type.
   3. **Objects:** each game is a thing on a quiet table, without a box.
-- **Proposal:** option 1. It holds with one game and with fifty, and works in light and dark. 2 is the loudest and tires with many
-  games; 3 depends most on each object being well made.
+- **First proposal:** option 1. It holds with one game and with fifty, and works in light and dark. 2 is the loudest and tires with
+  many games; 3 depends most on each object being well made.
+- **The owner's answer**, 2026-12-28, in chat, after running the hub (still the old look; none of the options is built): "UI hub vẫn
+  trông slop lắm, tham khảo về https://github.com/nextlevelbuilder/ui-ux-pro-max-skill cho tôi gợi ý thểm về styles nhé"
+  (the hub still looks like slop; look at that repository and suggest more styles). And: "hub và game k cần chúng styles đâu,
+  hub sẽ là 1 space, các game sẽ tự quyết 1 space" (the hub and the games need no shared style; the hub is one space, each game
+  decides its own): [REQ-GAMES-020](product/requirements/games.md).
+- **From that repository** (a catalogue of 89 styles) come ideas, not colours: its palette for games, violet and rose on near-black,
+  is another default of design models `[A]`.
+- **More options**, on flow A, for a phone and a computer. In 4 and 5 each game draws its own picture and its own lettering:
+  4. **Cartridges:** the hub is a quiet machine; the last game is plugged in, the others lie below, each with its own label.
+  5. **Posters:** a bare wall, and one poster for each game.
+  6. **One world:** a 3D place where each game is an island.
+  7. **Cinema:** black, the last game's picture across the screen, rows below, as film services do.
+- **Proposal:** option 4 `[A]`. It is one space with one idea of its own, it lets each game be itself, and its grid holds fifty games.
+  5 is the simpler second choice and needs the same pictures from the games. 6 shows few games at once and runs 3D in the
+  hub; 7 is the most common look and stands or falls with large pictures.
 - **How the standard is kept** `[A]`: [the look](architecture/look.md) is rewritten with what is allowed and what is forbidden; a check fails
   colours, shadows and corners written outside the tokens; each change shows its pictures from `pnpm lab shots`; a game's
   picture comes from one shared light and camera.
+
+### Q-032: Which picture and camera does Thủ Thành take?
+
+- **Status:** open (2026-12-28).
+- **Raised:** 2026-12-28, the owner, in chat: "cơ bản ThuThanh chạy được, nhugnw bạn có kế hoạc gì về đầu tư góc nhìn, đồ họa,... chưa"
+  (Thủ Thành basically runs, but is there a plan to invest in the camera angle, the graphics and so on?).
+- **Tried** in a scratch folder, on the real map, with one real fight, in Three.js and without any model from others.
+- **Picture:**
+  1. **Diorama by day:** toy-like models, warm sun, water around the land. The easiest to read.
+  2. **Night with lamps:** the same models with other colours and lights; the towers light the road.
+  3. **Comic:** ink outlines and four colours. The most unusual; enemies are harder to tell apart.
+- **Camera**, with the farthest cell measured on a board of 412 × 640 px that shows the whole map:
+
+  | Angle | Farthest cell | For |
+  | --- | --- | --- |
+  | 60° (now) | 53 × 52 px | The easiest to tap; looks like a map |
+  | 52° | 50 × 43 px | Shows the towers' bodies; the whole map still fits |
+  | 45° | 44 × 32 px | Too small to tap, unless the player zooms in about 1.4 times |
+
+- **Proposal** `[A]`: picture 1 first, and 2 as a later map, since only colours and lights change. Play at 52°, zoom to 45° with two
+  fingers, and let the camera move by itself only for seconds: the opening, a boss, a win; never with reduced motion.
+- **Not known:** the frame rate on a phone. The trial makes about 1,800 draw calls, shadows included, because nothing in it is
+  instanced; the game must instance its parts as it does now, and be measured on a phone before more is added.
