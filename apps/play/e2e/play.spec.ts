@@ -245,9 +245,9 @@ test('the shelf has a card with Chơi for each game, and the back button returns
     await expect(page.getByRole('link', { name: `Chơi ${title}` })).toBeVisible();
   }
   await expect(page.getByRole('link', { name: 'Trò chơi', exact: true })).toHaveCount(0);
-  // hello's cover comes from its own origin (ADR-0013); a fixture without one shows its band's letter.
+  // Pictures come from each game's own origin (ADR-0013). For someone new a game with a poster takes the stage.
   await expect(page.locator(`img[src="${gameOrigin('hello')}/${helloVersion}/cover.svg"]`)).toBeVisible();
-  await expect(page.getByText('Chạm đủ số lần là xong.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thủ Thành', level: 2 })).toBeVisible();
 
   await page.getByRole('link', { name: 'Chơi Xin chào' }).click();
   await expect(page).toHaveURL(url('hello'));

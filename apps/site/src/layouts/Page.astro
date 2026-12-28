@@ -26,16 +26,13 @@ const fullTitle = title === undefined ? SITE_NAME : `${title} · ${SITE_NAME}`;
     <meta name="robots" content="noindex, nofollow" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6efe3" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171310" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0c0f" />
     <style is:global>
       body {
         max-width: 36rem;
         margin: 0 auto;
         padding: calc(1.5rem + env(safe-area-inset-top)) 1rem calc(1.5rem + env(safe-area-inset-bottom));
-      }
-      h1 {
-        color: var(--tohe-brand);
       }
     </style>
   </head>

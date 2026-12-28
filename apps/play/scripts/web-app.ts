@@ -6,12 +6,12 @@ import { encodePng, type Rgb } from './png.ts';
 
 export const MANIFEST_FILE = 'manifest.webmanifest';
 
-/** Placeholder art `[A]` in the look's brand and page colours: the owner's real art comes later. */
-const BACKGROUND: Rgb = [0xc8, 0x40, 0x2a];
-const FOREGROUND: Rgb = [0xf6, 0xef, 0xe3];
+/** Placeholder art `[A]` in the look's ink and page colours: the owner's real art comes later. */
+const BACKGROUND: Rgb = [0x0e, 0x11, 0x16];
+const FOREGROUND: Rgb = [0xff, 0xff, 0xff];
 /** The look's `page`, light and dark (look §3; packages/ui/tokens.css). The manifest takes one: the light page. */
-export const THEME_COLOR = '#f6efe3';
-export const THEME_COLOR_DARK = '#171310';
+export const THEME_COLOR = '#ffffff';
+export const THEME_COLOR_DARK = '#0a0c0f';
 
 /** The icons the build writes, under `/play/icons/`: the manifest's two and Apple's touch icon. */
 export const ICONS = [

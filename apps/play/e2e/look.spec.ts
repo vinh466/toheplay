@@ -63,7 +63,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('every screen meets its contrast targets', async ({ page, backend }) => {
       await join(page, backend);
       const page_ = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-      expect(page_).toBe(colorScheme === 'dark' ? 'rgb(23, 19, 16)' : 'rgb(246, 239, 227)');
+      expect(page_).toBe(colorScheme === 'dark' ? 'rgb(10, 12, 15)' : 'rgb(255, 255, 255)');
 
       await page.goto(url(''));
       await expect(page.getByRole('heading', { name: 'Tò He', level: 1 })).toBeVisible();

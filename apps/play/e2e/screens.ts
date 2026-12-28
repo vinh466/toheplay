@@ -62,6 +62,17 @@ export const screens: readonly Screen[] = [
     },
   },
   {
+    // The stage holds the last game played, whichever the build lists first.
+    name: 'shelf-played',
+    as: 'player',
+    open: async (page) => {
+      const game = await openGame(page, 'tap-merge', '#board');
+      await game.locator('#board').press('Enter');
+      await page.goto(url(''));
+      await expect(page.getByRole('link', { name: 'Chơi tiếp Chạm Ghép' })).toBeVisible();
+    },
+  },
+  {
     name: 'me',
     as: 'player',
     open: async (page) => {

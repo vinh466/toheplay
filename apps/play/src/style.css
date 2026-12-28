@@ -25,111 +25,229 @@ body,
   color: var(--tohe-ink-soft);
 }
 
-/* The shelf. */
+/* The shelf: the last game across the first screen, the others below. The hub brings no colour; the pictures do. */
 .shelf {
-  max-width: 75rem;
+  position: relative;
+  min-height: 100%;
 }
 
 .shelf-head {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1rem;
+  padding: calc(0.5rem + env(safe-area-inset-top)) calc(1.25rem + env(safe-area-inset-right)) 0.5rem
+    calc(1.25rem + env(safe-area-inset-left));
 }
 
 .wordmark {
   margin: 0;
-  font-size: 24px;
-  color: var(--tohe-brand);
+  font-size: 1.1rem;
 }
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  gap: 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* Over the stage the header is white, in both themes. */
+.shelf-head:has(+ .stage-hero) {
+  color: var(--tohe-on-stage);
 }
 
-.card {
+.shelf-head:has(+ .stage-hero) .tohe-button {
+  background: var(--tohe-stage-button);
+  color: var(--tohe-on-stage);
+}
+
+.stage-hero {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  height: 100%;
+  align-items: flex-end;
   box-sizing: border-box;
+  min-height: max(20rem, min(78svh, 46rem));
   overflow: hidden;
-  border: var(--tohe-border) solid var(--tohe-line-ink);
-  border-radius: var(--tohe-radius-card);
-  background: var(--tohe-surface);
-  box-shadow: var(--tohe-shadow) var(--tohe-shadow) 0 var(--tohe-line-ink);
+  background: var(--tohe-stage);
+  color: var(--tohe-on-stage);
 }
 
-.card-band {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 9;
-  border-bottom: var(--tohe-border) solid var(--tohe-line-ink);
-  color: var(--tohe-band-ink);
-  font-size: 4rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.card-band img {
+.stage-hero picture img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.band-clay {
-  background: var(--tohe-band-clay);
+/* The dark behind the header; the words bring their own, so it follows them at every size (look §5). */
+.stage-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 7.5rem;
+  background: var(--tohe-stage-top);
 }
 
-.band-turmeric {
-  background: var(--tohe-band-turmeric);
+.stage-words {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6rem calc(1.25rem + env(safe-area-inset-right)) 1.5rem calc(1.25rem + env(safe-area-inset-left));
+  background: var(--tohe-stage-foot);
 }
 
-.band-leaf {
-  background: var(--tohe-band-leaf);
-}
-
-.band-indigo {
-  background: var(--tohe-band-indigo);
-}
-
-.card-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem;
-}
-
-.card-title {
+.stage-words h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: clamp(2.4rem, 11vw, 4.5rem);
+  line-height: 1.05;
   overflow-wrap: break-word;
 }
 
-.card-hook {
-  margin: 0;
-  color: var(--tohe-ink-soft);
-  font-size: 0.9rem;
+.stage-words h2 img {
+  display: block;
+  max-width: min(100%, 34rem);
+  max-height: 6rem;
 }
 
-.card-play {
+.stage-words p {
+  margin: 0.6rem 0 1rem;
+}
+
+.stage-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 9.5rem;
+  min-height: 54px;
+  padding: 0.5rem 1.75rem;
+  border-radius: var(--tohe-radius-button);
+  background: var(--tohe-on-stage);
+  color: var(--tohe-stage);
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.stage-play:active {
+  transform: scale(0.97);
+}
+
+.stage-play:focus-visible,
+.shelf-head:has(+ .stage-hero) :focus-visible {
+  outline-color: var(--tohe-on-stage);
+}
+
+.shelf-rest {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1.25rem calc(1.25rem + env(safe-area-inset-right)) calc(2rem + env(safe-area-inset-bottom))
+    calc(1.25rem + env(safe-area-inset-left));
+}
+
+/* Without a game there is no stage, and the header stands on the page. */
+.shelf-head + .shelf-rest {
+  padding-top: calc(5rem + env(safe-area-inset-top));
+}
+
+.shelf-rest h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: 1.1rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* From the seventh tile on, a phone shows three in a row. */
+.tiles:has(> :nth-child(7)) {
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+}
+
+.tile {
+  display: block;
+  color: var(--tohe-ink);
+  text-decoration: none;
+}
+
+.tile-picture {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: var(--tohe-radius-card);
+  background: var(--tohe-soft);
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tile-picture > img {
   width: 100%;
-  margin-top: auto;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tile:active .tile-picture {
+  transform: scale(0.98);
+}
+
+.tile-title {
+  display: block;
+  margin-top: 0.45rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 48rem) {
+  .stage-words,
+  .shelf-head {
+    padding-left: calc(2.5rem + env(safe-area-inset-left));
+    padding-right: calc(2.5rem + env(safe-area-inset-right));
+  }
+
+  .stage-words {
+    padding-bottom: 2.25rem;
+  }
+
+  .stage-words h2 img {
+    max-height: 7rem;
+  }
+
+  .shelf-rest {
+    padding-left: calc(2.5rem + env(safe-area-inset-left));
+    padding-right: calc(2.5rem + env(safe-area-inset-right));
+  }
+
+  .tiles,
+  .tiles:has(> :nth-child(7)) {
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-play:active,
+  .tile:active .tile-picture {
+    transform: none;
+  }
 }
 
 /* The install card and the iPhone steps (look §6). */
 .install {
-  margin-bottom: 1rem;
+  margin-bottom: 1.5rem;
   padding: 1rem;
-  border: var(--tohe-border) solid var(--tohe-line-ink);
   border-radius: var(--tohe-radius-card);
-  background: var(--tohe-surface);
+  background: var(--tohe-soft);
+}
+
+.install button {
+  background: var(--tohe-page);
 }
 
 .install h2 {
@@ -153,7 +271,7 @@ body,
   max-width: 32rem;
   margin: auto auto 0;
   padding: 1.25rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
-  border: var(--tohe-border) solid var(--tohe-line-ink);
+  border: 0;
   border-radius: var(--tohe-radius-card) var(--tohe-radius-card) 0 0;
   background: var(--tohe-surface);
   color: var(--tohe-ink);
@@ -223,7 +341,7 @@ body,
   transform: translateX(-50%);
   margin: 0;
   padding: 0.25rem 0.75rem;
-  border-radius: 1rem;
+  border-radius: var(--tohe-radius-card);
   background: var(--tohe-notice);
   color: var(--tohe-notice-ink);
   z-index: 1;
@@ -270,5 +388,4 @@ body,
 
 .danger button {
   color: var(--tohe-danger);
-  background: var(--tohe-surface);
 }

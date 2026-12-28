@@ -14,6 +14,9 @@ export interface HubGame {
   readonly orientation: Orientation;
   /** The cover image, a path relative to the game's folder, when the game has one (ADR-0013). */
   readonly cover?: string;
+  /** An upright picture, and the title in the game's own lettering: paths like `cover` (look §5). */
+  readonly poster?: string;
+  readonly logo?: string;
   /** One line under the title on the shelf, when the game has one (ADR-0013). */
   readonly hook?: { readonly vi: string; readonly en: string };
 }

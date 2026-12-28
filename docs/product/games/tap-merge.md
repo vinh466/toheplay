@@ -111,7 +111,7 @@ damaged game still leaves the best score.
 
 ## Budgets
 
-Measured on the owner's machine, 2026-12-28, for 0.11.0 unless it says otherwise:
+Measured on the owner's machine, 2026-12-28, for 0.11.0 unless it says otherwise (0.12.0 changed only its pictures and where its colours are written):
 
 - **Size:** 108.3 kB of JavaScript (39.1 kB gzipped), 11.8 kB of CSS and 67 kB of fonts. `hello` is 14.2 kB gzipped, most
   of it the SDK.

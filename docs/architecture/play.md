@@ -57,7 +57,7 @@ what is.
 
 | Path | Shows |
 | --- | --- |
-| `/play/` | The shelf: the wordmark, a link to `/play/me` with the username, the install card, and a card per game with **Chơi** |
+| `/play/` | The shelf: the last game played across the first screen with **Chơi tiếp**, a link to `/play/me` with the username, the install card, and a tile per other game |
 | `/play/<id>` | The game: a top bar ("‹ Trò chơi" back to `/play/`, the game's title, the sound switch) and the frame filling the rest |
 | `/play/join` | The entry flow: sign in with Google, and an invite with a username the first time (see [Sync, Entering](#entering)) |
 | `/play/auth` | The provider's way back: finishes the sign-in, then the game list (see [Sync, Entering](#entering)) |
@@ -70,7 +70,7 @@ starts; `/play/auth` alone is let through, so the provider's redirect can finish
 build's folders `assets` and `icons`, are not available as game ids: the build
 fails on a game that takes one (`RESERVED_GAME_IDS`, `scripts/hub-games.ts`).
 
-Copy is Vietnamese only, `lang="vi"`. The look, the shelf's cards, the top bar, the install card and the final copy
+Copy is Vietnamese only, `lang="vi"`. The look, the shelf, the top bar, the install card and the final copy
 are specified in [The look](look.md); the colours, the font and the shared styles come from `packages/ui`. The router's
 basename is `/play/`, so a link to the shelf is `/play/`, inside the hub worker's scope.
 

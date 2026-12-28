@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAND_INK, BANDS, contrastRatio, PAIRS, TEXT, TOKENS } from '../src/contrast.ts';
+import { contrastRatio, hexToRgb, PAIRS, STAGE, TEXT, TOKENS } from '../src/contrast.ts';
 
 describe('contrast (look §2)', () => {
   it('computes WCAG ratios: black on white is 21, a colour on itself 1', () => {
@@ -18,18 +18,8 @@ describe('contrast (look §2)', () => {
     );
   }
 
-  it.each(Object.entries(BANDS))('the letter on the %s band is text-contrast', (_, band) => {
-    expect(contrastRatio(BAND_INK, band)).toBeGreaterThanOrEqual(TEXT);
-  });
-
-  it('matches the ratios the spec lists', () => {
-    const at = (theme: 'light' | 'dark', fg: keyof typeof TOKENS.light, bg: keyof typeof TOKENS.light) =>
-      Number(contrastRatio(TOKENS[theme][fg], TOKENS[theme][bg]).toFixed(2));
-    expect(at('light', 'ink', 'page')).toBe(15.05);
-    expect(at('dark', 'ink', 'surface')).toBe(14.34);
-    expect(at('light', 'on-brand', 'brand')).toBe(4.97);
-    expect(at('light', 'brand', 'page')).toBe(4.35);
-    expect(at('dark', 'brand', 'page')).toBe(3.71);
-    expect(at('dark', 'focus', 'page')).toBe(7.52);
+  it("keeps the stage's words readable over any picture, a white one included", () => {
+    const [r, g, b] = hexToRgb(STAGE.stage).map((c) => c * STAGE.leastShade + 255 * (1 - STAGE.leastShade));
+    expect(contrastRatio(STAGE['on-stage'], [r as number, g as number, b as number])).toBeGreaterThanOrEqual(TEXT);
   });
 });

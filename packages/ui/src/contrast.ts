@@ -6,51 +6,45 @@ export type Theme = 'light' | 'dark';
 
 export const TOKENS = {
   light: {
-    page: '#f6efe3',
-    surface: '#fffdf8',
-    soft: '#f1e3ce',
-    line: '#e4d5c3',
-    'line-ink': '#201a16',
-    ink: '#201a16',
-    'ink-soft': '#6b5a4e',
-    accent: '#7a4a2e',
-    brand: '#c8402a',
-    'brand-strong': '#a62f1f',
+    page: '#ffffff',
+    surface: '#ffffff',
+    soft: '#eceef1',
+    line: '#dfe2e7',
+    'line-ink': '#747b88',
+    ink: '#0e1116',
+    'ink-soft': '#59606c',
+    accent: '#0e1116',
+    brand: '#0e1116',
+    'brand-strong': '#2b313b',
     'on-brand': '#ffffff',
     danger: '#b91c1c',
-    notice: '#fef3c7',
-    'notice-ink': '#78350f',
-    focus: '#c8402a',
+    notice: '#0e1116',
+    'notice-ink': '#ffffff',
+    focus: '#0e1116',
   },
   dark: {
-    page: '#171310',
-    surface: '#221c18',
-    soft: '#332820',
-    line: '#3a2e26',
-    'line-ink': '#e9d9c6',
-    ink: '#f7ebdd',
-    'ink-soft': '#cdb6a1',
-    accent: '#f0b38f',
-    brand: '#c8402a',
-    'brand-strong': '#a62f1f',
-    'on-brand': '#ffffff',
+    page: '#0a0c0f',
+    surface: '#15181d',
+    soft: '#21262d',
+    line: '#2a3038',
+    'line-ink': '#8b93a1',
+    ink: '#f5f7f9',
+    'ink-soft': '#a7afbb',
+    accent: '#f5f7f9',
+    brand: '#f5f7f9',
+    'brand-strong': '#cfd5dd',
+    'on-brand': '#0a0c0f',
     danger: '#fca5a5',
-    notice: '#3a2e12',
-    'notice-ink': '#fcd34d',
-    focus: '#f08a6a',
+    notice: '#f5f7f9',
+    'notice-ink': '#0a0c0f',
+    focus: '#f5f7f9',
   },
 } as const satisfies Record<Theme, Record<string, string>>;
 
 export type Token = keyof (typeof TOKENS)['light'];
 
-/** The cards' bands and the letter on them: one set for both themes (look §5). */
-export const BANDS = {
-  clay: '#f3c9b8',
-  turmeric: '#f5dba0',
-  leaf: '#cfe0cf',
-  indigo: '#c9d8ea',
-} as const;
-export const BAND_INK = '#201a16';
+/** The stage under a game's picture, one set for both themes, and the least dark its words ever stand on (look §5). */
+export const STAGE = { stage: '#0a0c0f', 'on-stage': '#ffffff', leastShade: 0.6 } as const;
 
 /** Text needs 4.5:1; large text (24 px, or 18.66 px bold) and the parts of a control need 3:1. */
 export const TEXT = 4.5;
@@ -70,21 +64,20 @@ export const PAIRS: readonly Pair[] = [
   { fg: 'ink-soft', bg: 'page', target: TEXT, use: 'secondary text on the page' },
   { fg: 'ink-soft', bg: 'surface', target: TEXT, use: 'secondary text on a card or a sheet' },
   { fg: 'ink-soft', bg: 'soft', target: TEXT, use: 'secondary text on a quiet button or box' },
+  { fg: 'ink', bg: 'soft', target: TEXT, use: 'the letter of a game without a picture' },
   { fg: 'accent', bg: 'soft', target: TEXT, use: 'a quiet button' },
   { fg: 'accent', bg: 'page', target: TEXT, use: 'a link on the page' },
   { fg: 'accent', bg: 'surface', target: TEXT, use: 'a link on a card' },
   { fg: 'on-brand', bg: 'brand', target: TEXT, use: 'the action to take' },
   { fg: 'on-brand', bg: 'brand-strong', target: TEXT, use: 'the action to take, pressed' },
   { fg: 'danger', bg: 'surface', target: TEXT, use: 'an error on a card or a sheet' },
+  { fg: 'danger', bg: 'soft', target: TEXT, use: 'a quiet button that deletes' },
   { fg: 'danger', bg: 'page', target: TEXT, use: 'an error on the page' },
   { fg: 'notice-ink', bg: 'notice', target: TEXT, use: 'a status pill' },
-  { fg: 'notice-ink', bg: 'page', target: LARGE, use: 'stars on the page' },
-  { fg: 'notice-ink', bg: 'surface', target: LARGE, use: 'stars on a card or a sheet' },
-  { fg: 'notice-ink', bg: 'soft', target: LARGE, use: 'stars on a quiet button' },
-  { fg: 'brand', bg: 'page', target: LARGE, use: "the wordmark, and a brand button's edge" },
+  { fg: 'brand', bg: 'page', target: LARGE, use: "a brand button's edge" },
   { fg: 'focus', bg: 'page', target: LARGE, use: 'the focus ring' },
-  { fg: 'line-ink', bg: 'surface', target: LARGE, use: "a card's or a button's border" },
-  { fg: 'line-ink', bg: 'page', target: LARGE, use: "a card's border on the page" },
+  { fg: 'line-ink', bg: 'surface', target: LARGE, use: "an input's border" },
+  { fg: 'line-ink', bg: 'page', target: LARGE, use: "an input's border on the page" },
 ];
 
 function channel(value: number): number {

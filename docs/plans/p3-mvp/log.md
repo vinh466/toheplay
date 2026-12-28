@@ -277,3 +277,11 @@ Append-only. Newest last.
 - **2026-12-28. td-look built: lamps in every hour.** [The game's page](../../product/games/hex-defense.md) says how. A game now goes from
   day through dusk to night `[A]`. The trial's 1,800 draw calls became about 30, with glowing parts and soft light on the ground in
   place of real lamps. The far cells of the smallest phone went from 42 × 41 to 44 × 38 px: the price of 52°.
+- **2026-12-28. hub-stage built: the last game is the hub's first screen.** [The look](../../architecture/look.md) is rewritten: no colour of
+  the hub's own, the games' pictures and lettering carry it.
+  - The manifest gained `poster` and `logo`, both optional, so protocol 1 stays and older games keep working. The decided "square
+    picture" became the middle of the poster: one upright picture serves the stage and the tile `[A]`. The kind of game waits for
+    `shelf-continue`, since nothing filters yet.
+  - Chạm Ghép (0.12.0) took the earlier colours with it, in its own `client/look.css`, so it looks as before; Thủ Thành is 0.2.0.
+  - The words' dark foot belongs to the words, not to the picture: on a phone held sideways a fixed gradient left the title on
+    bare picture.

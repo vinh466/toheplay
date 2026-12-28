@@ -1,25 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { bandFor, bandLetter, coverUrl } from '../src/shelf.ts';
+import type { HubGame } from '../src/hub-game.ts';
+import { pictureUrl, playedLine, shelve, tileLetter } from '../src/shelf.ts';
 
-describe('the shelf card (look §5)', () => {
-  it('picks the band from the sum of the id code units, modulo 4', () => {
-    // "hello": 104 + 101 + 108 + 108 + 111 = 532, 532 mod 4 = 0.
-    expect(bandFor('hello')).toBe('clay');
-    expect(bandFor('a')).toBe('turmeric'); // 97 mod 4 = 1
-    expect(bandFor('b')).toBe('leaf'); // 98 mod 4 = 2
-    expect(bandFor('c')).toBe('indigo'); // 99 mod 4 = 3
-  });
+const game = (id: string) => ({ id }) as HubGame;
 
+describe('the shelf (look §5)', () => {
   it('shows the first character of the title, upper case, Vietnamese letters included', () => {
-    expect(bandLetter('xin chào')).toBe('X');
-    expect(bandLetter('đố vui')).toBe('Đ');
-    expect(bandLetter('  ô ăn quan')).toBe('Ô');
+    expect(tileLetter('xin chào')).toBe('X');
+    expect(tileLetter('đố vui')).toBe('Đ');
+    expect(tileLetter('  ô ăn quan')).toBe('Ô');
   });
 
-  it("finds the cover in the game's folder on its own origin", () => {
-    expect(coverUrl({ version: '0.2.0', cover: 'cover.svg' }, 'https://game-hello.toheplay.vn')).toBe(
-      'https://game-hello.toheplay.vn/0.2.0/cover.svg',
-    );
-    expect(coverUrl({ version: '0.2.0' }, 'https://game-hello.toheplay.vn')).toBeUndefined();
+  it("finds a picture in the game's folder on its own origin", () => {
+    const origin = 'https://game-hello.toheplay.vn';
+    expect(pictureUrl({ version: '0.2.0' }, 'cover.svg', origin)).toBe(`${origin}/0.2.0/cover.svg`);
+    expect(pictureUrl({ version: '0.2.0' }, undefined, origin)).toBeUndefined();
+  });
+
+  it('puts the last game played first, and those never played after, in their own order', () => {
+    const records = [
+      { gameId: 'b', updatedAt: 10 },
+      { gameId: 'd', updatedAt: 20 },
+      { gameId: 'gone', updatedAt: 30 },
+    ];
+    expect(shelve(['a', 'b', 'c', 'd'].map(game), records).map((each) => each.game.id)).toEqual(['d', 'b', 'a', 'c']);
+  });
+
+  it('gives the stage to a game with a poster when nothing was played yet', () => {
+    const dressed = { id: 'b', poster: 'poster.webp' } as HubGame;
+    expect(shelve([game('a'), dressed, game('c')], []).map((each) => each.game.id)).toEqual(['b', 'a', 'c']);
+  });
+
+  it('counts days by the calendar, not by hours', () => {
+    const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
+    expect(playedLine(at(28, 1), at(28, 23))).toBe('Chơi hôm nay');
+    expect(playedLine(at(27, 23), at(28, 1))).toBe('Chơi hôm qua');
+    expect(playedLine(at(20, 12), at(28, 9))).toBe('Chơi 8 ngày trước');
+    // A device whose clock went back never shows a day to come.
+    expect(playedLine(at(28, 12), at(27, 12))).toBe('Chơi hôm nay');
   });
 });
