@@ -9,7 +9,9 @@
     "test": "vitest run",
     "draw": "node tools/draw.ts && node tools/seal.ts && biome format --write content test",
     "seal": "node tools/seal.ts",
-    "engines": "node test/engines.ts"
+    "bake": "node tools/bake-all.ts",
+    "engines": "node test/engines.ts && node tools/measure.ts",
+    "measure": "node tools/measure.ts"
   },
   "dependencies": {
     "@toheplay/game-sdk": "workspace:*",
@@ -18,10 +20,13 @@
     "three": "0.188.0"
   },
   "devDependencies": {
-    "@toheplay/contract": "workspace:*",
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
     "@playwright/test": "catalog:",
+    "@toheplay/contract": "workspace:*",
     "@types/node": "catalog:",
     "@types/three": "0.188.0",
+    "meshoptimizer": "1.3.0",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
