@@ -80,11 +80,12 @@ describe('the save', () => {
     expect(readSave({ ...good, rules: RULES - 1 })).toEqual(lost);
     expect(readSave({ ...good, rules: RULES + 1 })).toEqual(lost);
     expect(readSave({ ...good, hash: '0'.repeat(64) })).toEqual(lost);
-    // The save as it was before levels were files.
+    // The save as it was before levels were files, and before there were settings.
     const { level, ...rest } = good.game;
     const old = { version: 1, speed: 3, game: { map: level, ...rest } };
-    expect(readSave(old)).toEqual(lost);
-    expect(readSave({ ...old, game: { ...old.game, phase: 'won' } })).toEqual({ ...lost, dropped: false });
+    expect(readSave(old)).toEqual({ ...lost, settings: NONE });
+    const won = { ...old, game: { ...old.game, phase: 'won' } };
+    expect(readSave(won)).toEqual({ ...lost, settings: NONE, dropped: false });
   });
 
   it('says nothing about a lost game in which nothing was done', () => {
