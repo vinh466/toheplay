@@ -957,3 +957,65 @@ lists those still open.
   balanced. 2 shows playing together sooner, with fewer levels and numbers that will move once more. What comes up from
   now on goes to a list for later.
 - **Resolution:** with [Q-055](#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps), by the same words.
+
+### Q-060: Who holds the screen while a game is played?
+
+- **Status:** open.
+- **Raised:** 2026-12-30, by the owner: "tôi muốn HUD sẽ hoàn toàn do game và phù hợp với game nhé" (I want the HUD
+  to be wholly the game's and to fit the game).
+- **Found** ([the note](research/2026-12-30-a-hud-of-its-own.md#6-what-the-hub-and-the-contract-would-need)): the
+  contract has no way for a game to take the whole screen, to say that the player leaves, or to switch the sound.
+- **Options:** 1. the game, all of it, if its manifest asks for it; the hub shows itself only until the game is ready
+  and when it fails; 2. the game, with one small button of the hub in a corner; 3. as now, the hub's bar on top.
+- **Proposal** `[A]`: 1. It is what the owner describes, and other games keep the bar without a change. It changes the
+  Game Contract (T3, an ADR of its own), and the way out of a game that hangs must be found first. 2 always has that way
+  out, but it stays a foreign thing in the picture.
+
+### Q-061: What is the HUD of Thủ Thành drawn with?
+
+- **Status:** open.
+- **Raised:** 2026-12-30, by the owner: "lựa chọn render toàn bộ vẽ bằng therejs luôn cho game đồng nhất cũng đc"
+  (drawing all of it with Three.js, so that the game is of one piece, is also fine).
+- **Tried** ([the note](research/2026-12-30-a-hud-of-its-own.md#4-how-it-is-drawn)): option 1, the whole cycle, in
+  Chromium and WebKit.
+- **Options:** 1. Three.js draws all of it, over real buttons that one does not see; 2. HTML and CSS, dressed to match;
+  3. Three.js alone.
+- **Proposal** `[A]`: 1. One light and one stuff for land and HUD, and keys, screen readers and tests go on working. 2
+  is cheaper and always sharp, but stays a layer of another world. 3 would make again what a browser gives for nothing.
+
+### Q-062: What is the HUD of Thủ Thành made of?
+
+- **Status:** open.
+- **Raised:** 2026-12-30, by the master, on the trial for the owner.
+- **Options:** 1. blue roof slate with a rim of stone, as the towers; 2. wood; 3. stone. All three are in the trial.
+- **Proposal** `[A]`: 1. It is the colour of the player's own towers, and amber stands out on it best.
+
+### Q-063: What does one see on opening Thủ Thành?
+
+- **Status:** open.
+- **Raised:** 2026-12-30, by the owner: "sau khi vào game từ hub thì toàn bộ flow sẽ do game kiểm soát" (after one
+  enters from the hub the whole flow is controlled by the game).
+- **Settled before:** the first opening goes straight to level 1, without a title
+  ([the game's page](product/games/hex-defense.md#a-game-from-start-to-end)).
+- **Options:** 1. the first time straight into level 1, from then on the title with "Chơi tiếp" (go on); 2. always the
+  title; 3. always straight into the game that was left.
+- **Proposal** `[A]`: 1. It keeps "play first" and still gives the game a face. It costs one touch more than 3 for who
+  comes back.
+
+### Q-064: How does one choose a level?
+
+- **Status:** open.
+- **Raised:** 2026-12-30, by the master, on the trial for the owner.
+- **Options:** 1. islands in one sea, lighter the more lamps they have; the camera dives into the chosen one; 2. a list
+  of cards with a picture each.
+- **Proposal** `[A]`: 1. The lands exist already as models, so choosing and playing are one world. 2 is quicker to scan
+  once there are many more levels than sixteen.
+
+### Q-065: What does the pause look like?
+
+- **Status:** open.
+- **Raised:** 2026-12-30, by the master, on the trial for the owner.
+- **Options:** 1. a honeycomb with "Tiếp tục" (go on) in the middle; a touch outside clears it, and one can look and
+  build while time stands; 2. an ordinary column of buttons.
+- **Proposal** `[A]`: 1. A thumb reaches all of it, and it is the game's own shape. 2 has room for more than seven
+  things; so far there are six.

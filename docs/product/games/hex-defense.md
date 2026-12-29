@@ -11,6 +11,7 @@ sources:
   - docs/research/2026-12-28-borders-campaign-and-bosses.md
   - docs/research/2026-12-29-acting-on-a-cell-and-last-forms.md
   - docs/research/2026-12-29-numbers-settings-and-growth.md
+  - docs/research/2026-12-30-a-hud-of-its-own.md
   - docs/plans/p3-mvp/packets/td-slice.md
 ---
 
@@ -338,6 +339,12 @@ stand, how often one touches and what the card says are [settings](#settings) of
 
 ## Screens
 
+**The HUD is wholly the game's own, and fits it** (REQ-GAMES-031; owner, 2026-12-30: "tôi muốn HUD sẽ hoàn toàn do game
+và phù hợp với game nhé", I want the HUD to be wholly the game's and to fit the game). How it looks and what the hub
+gives up is proposed in [the design](../../research/2026-12-30-a-hud-of-its-own.md) and open in
+[Q-060](../../questions.md#q-060-who-holds-the-screen-while-a-game-is-played) to
+[Q-065](../../questions.md#q-065-what-does-the-pause-look-like). What is on each screen stays as below.
+
 | Screen | On it, most important first |
 | --- | --- |
 | Levels | The next level to play; lamps won; levels still closed, with what opens them |
@@ -539,4 +546,4 @@ text, a race to tap fast.
 ## Requirements
 
 REQ-GAMES-018, REQ-GAMES-019, REQ-GAMES-020, REQ-GAMES-021, REQ-GAMES-022, REQ-GAMES-023, REQ-GAMES-024, REQ-GAMES-025,
-REQ-GAMES-026, REQ-GAMES-027, REQ-GAMES-028, REQ-GAMES-029, REQ-GAMES-030, REQ-GAMES-017, REQ-GAMES-012.
+REQ-GAMES-026, REQ-GAMES-027, REQ-GAMES-028, REQ-GAMES-029, REQ-GAMES-030, REQ-GAMES-031, REQ-GAMES-017, REQ-GAMES-012.

@@ -525,3 +525,11 @@ Append-only. Newest last.
     mends.
   - **Arrow keys began at the enemies' gate,** which on a large land is far from where one looks. They begin in the
     middle of the screen now.
+- **2026-12-30. `td-camera` merged (#55); a HUD of the game's own designed, nothing built.** The owner saw the real
+  pictures and asked for a HUD that is wholly the game's, from the way in to the way out ("tôi thấy hiện tại đang dùng
+  header k ổn", the header used now is not right), and after it `td-balance`.
+  - **A page that can be played** carries the design; [the note](../../research/2026-12-30-a-hud-of-its-own.md) says
+    what was tried and measured. Six choices wait for the owner: Q-060 to Q-065.
+  - **Two packets are proposed,** `whole-screen` (the contract) and `td-hud`. If the owner agrees, they come before
+    `td-act` and `td-screens`, which would otherwise be drawn twice. `td-balance` touches neither and goes on now.
+  - **Script is the tight place:** 214 of 220 kB are used, and the kit needs about 10 more.
