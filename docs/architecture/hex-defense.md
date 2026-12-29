@@ -119,7 +119,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   cell names its land: one of three, or the common one.
 - **Who is missing** is told to the rules when a game starts, or by an order later: their land reads as common, the
   cells do not change. The enemies' health follows how many play. So one map serves three, two and one.
-- **A level is a pack, and the Studio draws it** *(td-studio)*: [its own page](packs-and-studio.md), proposed. Until
+- **A level is a pack, and the Studio draws it** *(td-studio)*: [its own page](packs-and-studio.md). Until
   then `pnpm lab` shows a level as it will look ([Q-042](../questions.md#q-042-how-are-maps-made)).
 
 ## 5. Paths

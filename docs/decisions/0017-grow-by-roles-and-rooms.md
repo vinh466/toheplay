@@ -1,7 +1,7 @@
 ---
 id: ADR-0017
 title: The server grows by roles and rooms, and vouches for results afterwards
-status: proposed
+status: accepted
 date: 2026-12-29
 deciders: owner
 supersedes: none
@@ -33,7 +33,9 @@ sources:
 
 ## Decision
 
-Option 3, proposed by the master `[A]`; not accepted yet.
+Option 3. Accepted by the owner on 2026-12-29, in chat, on the board that carried it: "ổn nha, nói là MVP k phải là
+nhanh mà ẩu, và cần nghiên cứu thiết kế triển khai đủ chắc để mở rộng nữa nhé" (fine; an MVP does not mean fast and
+careless, and the research, design and building must be solid enough to grow).
 
 **Kept from the first day:**
 
@@ -66,5 +68,5 @@ without a board needs none of it.
 - **Harder:** the version of the rules a game was played with must be kept as long as its result can be asked about.
 - **Given up:** stopping a changed phone while it plays; it is found afterwards. Hidden cards still need a server that
   plays (ADR-0015, point 10).
-- **Changes elsewhere, when accepted:** the [overview](../architecture/overview.md); the packets `rooms` and `packs`.
+- **Changes elsewhere:** the [overview](../architecture/overview.md); the packets `rooms` and `packs`.
   S1 to S3 are no packets of the MVP.

@@ -392,8 +392,8 @@ the player's.**
   own.
 - **The map's** are chosen before the game starts, by whoever opens it, and only where the map leaves them open. A
   locked one is shown with its reason: "Màn đầu chưa có dạng cuối" (the first level has no last forms yet).
-- **With other rules than the map's own** the game is "Chơi tự do" (free play); whether it gives lamps is
-  [Q-055](../../questions.md#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps).
+- **With other rules than the map's own** the game is "Chơi tự do" (free play) and gives no lamps
+  ([Q-055](../../questions.md#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps)).
 - **"Về như cũ"** (back as it was) sets all of a player's back to the base.
 
 ## Numbers and the meter
@@ -401,7 +401,7 @@ the player's.**
 REQ-GAMES-029. The owner, 2026-12-29: "nghiên cứu về cơ chế show damge khi gây sát thương cho quái (có thể bật tắt cho
 cấu hình yếu), giải pháp show DPS cho tháp/player ... tăng tính chi tiết và thú vị" (research how to show damage on
 enemies, which a weak machine can switch off, and how to show DPS for towers and players, for more detail and more fun).
-How much of it is open at first is
+How much of it is open at first is settled in
 [Q-056](../../questions.md#q-056-how-much-of-the-numbers-does-one-see-before-touching-a-setting); the rest is a proposal
 `[A]`.
 

@@ -390,3 +390,9 @@ Append-only. Newest last.
   - Written: the packets `td-settings`, `td-numbers` and `td-studio`; `packs` waits for the owner.
   - Not checked: a real phone, real Safari, people, a network; pictures a second, since this machine had no graphics
     card; more than 400 rooms.
+- **2026-12-29. Building may start.** The owner took the five proposals (Q-055 to Q-059) and with them ADR-0016 and
+  ADR-0017, and asked whether anything is left to research: "ổn nha, nói là MVP k phải là nhanh mà ẩu, và cần nghiên cứu
+  thiết kế triển khai đủ chắc để mở rộng nữa nhé, giờ còn gì cần research thêm k, bắt đàu được chưa" (fine; an MVP does
+  not mean fast and careless, and the research, design and building must be solid enough to grow; is anything left to
+  research, can we start). Nothing left stops the ground. What is still unknown stands in the plan's M9, each line with
+  the packet that must find out first.

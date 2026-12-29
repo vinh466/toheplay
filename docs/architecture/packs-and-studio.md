@@ -14,8 +14,8 @@ sources:
 
 How new content gets from the person who makes it to the people who play it. The decisions are in
 [ADR-0016](../decisions/0016-levels-as-packs-and-a-studio.md) and
-[ADR-0017](../decisions/0017-grow-by-roles-and-rooms.md), both proposed; until the owner accepts them, all of this page
-is a proposal `[A]`. Parts not in the code name the packet that brings them, in *italics*.
+[ADR-0017](../decisions/0017-grow-by-roles-and-rooms.md). How it is done here is the master's proposal `[A]`.
+Parts not in the code name the packet that brings them, in *italics*.
 
 ## 1. The whole way
 

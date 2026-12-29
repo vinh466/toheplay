@@ -893,17 +893,21 @@ lists those still open.
 
 ### Q-055: Does a game with other rules than the map's give lamps?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-29). Option 1.
 - **Raised:** 2026-12-29, by the master, from making Q-052 to Q-054 settings.
 - **Why it matters:** a level's strength is found by machines with the map's own rules. Without last forms it is harder,
   with "as many as one pays for" about the same.
 - **Options:** 1. no: it is free play, said before it starts, and everything else counts as always; 2. yes, whatever the
   rules; 3. yes, but only when the rules chosen are harder.
 - **Proposal** `[A]`: 1. A lamp then means the same for everybody, and nobody has to judge which rules are harder.
+- **Resolution:** the owner, 2026-12-29, in chat, to the five proposals D1 to D5: "ổn nha, nói là MVP k phải là nhanh mà
+  ẩu, và cần nghiên cứu thiết kế triển khai đủ chắc để mở rộng nữa nhé" (fine; an MVP does not mean fast and careless,
+  and the research, design and building must be solid enough to grow). Read as yes to all five `[A]`; they named none to
+  change.
 
 ### Q-056: How much of the numbers does one see before touching a setting?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-29). Option 1.
 - **Raised:** 2026-12-29, by the owner: "nghiên cứu về cơ chế show damge khi gây sát thương cho quái (có thể bật tắt cho
   cấu hình yếu), giải pháp show DPS cho tháp/player" (research how to show damage on enemies, which a weak machine can
   switch off, and how to show DPS for towers and players).
@@ -912,10 +916,11 @@ lists those still open.
 - **Options:** 1. numbers added up, by themselves only the falls on a weak device; the meter small, one's own figure
   only, the list of all one touch away; 2. everything open from the start; 3. everything off until asked for.
 - **Proposal** `[A]`: 1. One sees that a hit lands, and the map stays in sight.
+- **Resolution:** with [Q-055](#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps), by the same words.
 
 ### Q-057: Does the MVP bring a Studio, and for whom?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-29). Option 1, and 2 as a later step of the same Studio.
 - **Raised:** 2026-12-29, by the owner: "có thẻ có cả studio" (perhaps with a studio).
 - **Tried** ([the note](research/2026-12-29-numbers-settings-and-growth.md#4-a-studio)): one page that draws a level,
   lets machines play it and writes it to a file.
@@ -925,10 +930,11 @@ lists those still open.
 - **Proposal** `[A]`: 1, and 2 as a later step of the same Studio
   ([ADR-0016](decisions/0016-levels-as-packs-and-a-studio.md)). It pays for itself with the levels still to make, and
   needs no server. 4 asks for looking over what strangers' eyes will see, and is not decided here.
+- **Resolution:** with [Q-055](#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps), by the same words.
 
 ### Q-058: What does "centred on the server" mean for the game?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-29). Option 1.
 - **Raised:** 2026-12-29, by the owner: "tập trung server, mở rộng ngang dọc được" (centred on the server, able to grow
   sideways and in depth).
 - **Options:** 1. the server keeps whatever lasts, levels, saves, rooms and results, and checks a result afterwards; the
@@ -937,10 +943,11 @@ lists those still open.
   nothing to cheat, but a late answer to every tap and no play without a network.
 - **Proposal** `[A]`: 1. It keeps [ADR-0015](decisions/0015-rooms-that-only-order.md), and nothing the owner asked for
   needs 2 so far. Hidden cards will, for their own game.
+- **Resolution:** with [Q-055](#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps), by the same words.
 
 ### Q-059: Where is the line of the MVP, and in which order?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-29). Option 1.
 - **Raised:** 2026-12-29, by the owner: "xong ý trên thì tôi nghĩ đủ cho MVP r" (with that, I think it is enough for the
   MVP).
 - **Options:** 1. everything specified so far and nothing more, in two parts: first alone and whole, sixteen levels with
@@ -949,3 +956,4 @@ lists those still open.
 - **Proposal** `[A]`: 1. Each part can be played by itself, and co-op stands on bosses and forms that are already
   balanced. 2 shows playing together sooner, with fewer levels and numbers that will move once more. What comes up from
   now on goes to a list for later.
+- **Resolution:** with [Q-055](#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps), by the same words.

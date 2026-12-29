@@ -206,9 +206,9 @@ growth](../../research/2026-12-29-numbers-settings-and-growth.md).
 
 The owner answered [Q-034 to
 Q-048](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in) on 2026-12-28, and on
-2026-12-29 made Q-049 to Q-054 settings and said that with numbers and a meter the MVP has enough. Open are [Q-055 to
-Q-059](../../questions.md#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps); only Q-057 and Q-059 move
-packets. **No packet starts before the owner says so.** In this order `[A]`:
+2026-12-29 made Q-049 to Q-054 settings and said that with numbers and a meter the MVP has enough. The same day they
+settled Q-055 to Q-059 and ADR-0016 and ADR-0017 as proposed, and asked that the MVP be solid rather than quick.
+**Building may start.** In this order `[A]`:
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
@@ -229,7 +229,7 @@ packets. **No packet starts before the owner says so.** In this order `[A]`:
 | [`td-numbers`](packets/td-numbers.md) | T2 | `td-settings`, `td-feel`, `td-act` | Damage on enemies, tallies in the state, the meter for towers and players, the charts of the result. |
 | `td-screens` | T2 | `td-act` | Choosing a level; the coming wave, where a touched picture tells the enemy's name and what stops it; the result; the player's own pause; every key; the small map's place beside the buttons; level 1 teaches by doing, with the buttons of `td-act`. |
 | `td-light` | T2 (Q-035) | `td-balance`, `td-world` | The rule of light, the picture of lamplight, the lamp, level 3. |
-| [`td-studio`](packets/td-studio.md) | T2 (Q-057, ADR-0016) | `td-levels`, `td-world`, `td-balance` | The Studio on the developer's machine: draw a level, let machines play it, write the file. Before the thirteen levels that follow. |
+| [`td-studio`](packets/td-studio.md) | T2 (ADR-0016) | `td-levels`, `td-world`, `td-balance` | The Studio on the developer's machine: draw a level, let machines play it, write the file. Before the thirteen levels that follow. |
 | *Stop* | | | *The owner plays the three levels on a real phone. Frame time goes in the log; the numbers of light are settled; so is whether a thumb hides what it acts on; the rest is ordered again.* |
 | *4. The whole game* | | | |
 | `td-bosses` | T2 | the stop, `td-art` | The five bosses: what they do, their models and signs, the panel's warning, the red arrows. |
@@ -237,6 +237,24 @@ packets. **No packet starts before the owner says so.** In this order `[A]`:
 | `td-content` | T2 | `td-bosses`, `td-forms`, Q-044 | Chapters 1 and 2, eight levels: lake, horseshoe, hill, river, a road that splits, gorge; poison; three strengths; lamps won. |
 | *Stop* | | | *The owner plays the first two chapters; what is liked and what is not shapes the next two.* |
 | `td-content-2` | T2 | the stop | Chapters 3 and 4, eight levels: islands, bridges, harbour, wood, valley, hourglass, star; ghosts, snow. |
+
+**What is not known yet, and which packet must find out** `[A]`. None of it stops the ground (stage 1). A packet that
+carries such a line begins with it, and if the answer is bad the plan changes before anything is built on it.
+
+| Not known | Found out in | If it is bad |
+| --- | --- | --- |
+| Pictures a second on the owner's phone, on the largest land; warmth and battery after 20 minutes | `td-world`, at the first stop | far meshes sooner, then smaller lands; no level is drawn before |
+| Whether Node, Chromium and WebKit play the same game, on every change | `td-levels` | nothing else goes on until they do |
+| Whether the form of a pack holds for all twenty lands of the trial, joined and split roads and three players | `td-levels` | the form changes now, while no pack exists |
+| Whether a person understands the card and the numbers without being told | the second stop | words and pictures before more content |
+| Whether the machines' "ordinary player" is like a real one | the second stop | the targets move, not the towers |
+| Whether a WebSocket comes back on a real iPhone after the screen was off | `rooms` | the second way of ADR-0015, point 9 |
+| Rooms with the database writing, and more than 400 | `rooms` | the steps of ADR-0017 come sooner |
+| How long iOS keeps levels fetched for offline play | `packs` | fetched again when the hub opens; built-in levels always play |
+
+**Solid means, for every packet:** its page is written before its code; what is new has a test that fails without it; a
+`reviewer` reads the change; the known games keep their fingerprints or change them on purpose, in the same commit; the
+architecture page says what is true after it.
 
 **What can be built at the same time** `[A]`. After `td-world` and `td-camera` four lanes touch different folders, so
 agents may work on them side by side, each in its own worktree; what changes the lockfile still goes one at a time.
@@ -266,7 +284,7 @@ Q-045 to Q-047.
 | `rooms` | T3 | ADR-0015 | The contract's `room`, the hub's connection, the API's `rooms` module, coming in by a link or a code; proven with the technical game `hello`, two seats and a simulated bad network. |
 | `td-coop` | T2 | `rooms`, `td-bosses`, Q-043, Q-045 to Q-047 | One large land for three, with borders, flags and the bosses' road; missing friends; shared gold; the screens for playing together; the network lab; three strengths. Then the other two lands. |
 | `td-long` | T2 | `td-coop`, Q-048 | What brings one back, alone and together: endless, challenges, achievements. |
-| `packs` | T3 for the contract (ADR-0016, Q-057) | `td-studio`, `rooms` | Levels from the server: the contract's `packs`, the API's module, the role `maker`, the Studio opened from the hub, keeping for offline play, going back to an older pack. |
+| `packs` | T3 for the contract (ADR-0016) | `td-studio`, `rooms` | Levels from the server: the contract's `packs`, the API's module, the role `maker`, the Studio opened from the hub, keeping for offline play, going back to an older pack. |
 
 ### M7 — Error and frame-time telemetry
 
@@ -294,7 +312,7 @@ Not planned here; the tiers stay in the [P1 plan](../p1-product-reframe/plan.md#
 - **MVP:** M5, M8 and M7 are done on the local stack: Chạm Ghép is whole, the review's decisions are built, telemetry
   works, and every MVP requirement passes its tests except those only prod can prove, which wait for M2.
 - **The tower defense in the MVP** `[A]`, open in
-  [Q-059](../../questions.md#q-059-where-is-the-line-of-the-mvp-and-in-which-order): first M9 whole, then M10. What is
+  [Q-059](../../questions.md#q-059-where-is-the-line-of-the-mvp-and-in-which-order)): first M9 whole, then M10. What is
   asked for from 2026-12-29 on goes to a list for later, unless the owner says it replaces something.
 - **Live:** M2 is done, and the date of the first invite is in the log.
 

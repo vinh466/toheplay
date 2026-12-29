@@ -1,8 +1,8 @@
 # Packet td-studio: drawing a level, letting machines play it, writing it to a file
 
 - **Milestone:** M9 of the [P3 plan](../plan.md); REQ-GAMES-030.
-- **Tier:** T2, on the developer's machine only. **It waits for the owner's answer** to
-  [Q-057](../../../questions.md#q-057-does-the-mvp-bring-a-studio-and-for-whom) and for
+- **Tier:** T2, on the developer's machine only. Decided:
+  [Q-057](../../../questions.md#q-057-does-the-mvp-bring-a-studio-and-for-whom),
   [ADR-0016](../../../decisions/0016-levels-as-packs-and-a-studio.md).
 - **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
 - **Depends on:** `td-levels` (the pack), `td-world` (the land), `td-balance` (the machines).

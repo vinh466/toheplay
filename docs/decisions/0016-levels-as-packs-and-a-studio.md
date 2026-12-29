@@ -1,7 +1,7 @@
 ---
 id: ADR-0016
 title: Levels are packs, and a game brings its own Studio
-status: proposed
+status: accepted
 date: 2026-12-29
 deciders: owner
 supersedes: ADR-0002 in part (the Studio as an app and host of its own, `apps/studio`), for the content of games
@@ -34,7 +34,9 @@ sources:
 
 ## Decision
 
-Option 2, proposed by the master `[A]`; not accepted yet.
+Option 2. Accepted by the owner on 2026-12-29, in chat, on the board that carried it: "ổn nha, nói là MVP k phải là
+nhanh mà ẩu, và cần nghiên cứu thiết kế triển khai đủ chắc để mở rộng nữa nhé" (fine; an MVP does not mean fast and
+careless, and the research, design and building must be solid enough to grow).
 
 1. **A pack is data:** a level, or later a table of numbers. It never carries code. It has a format, a version, and the
    version of the rules it was made for.
@@ -59,7 +61,7 @@ Option 2, proposed by the master `[A]`; not accepted yet.
 - **Harder:** the format is a promise. Old packs must be read or refused with a reason, never guessed at.
 - **Given up:** deeds, towers with new behaviour and models as packs. They stay code, and come with a version of the
   game.
-- **Changes elsewhere, when accepted:** the [Game Contract](../architecture/contracts/game-contract.md) (a packet of its
+- **Changes elsewhere:** the [Game Contract](../architecture/contracts/game-contract.md) (a packet of its
   own); the module list of the [overview](../architecture/overview.md);
   [Q-016](../questions.md#q-016-staff-and-studio-identities-totp-enrolment-and-recovery-and-the-setup-token) for the
   role `maker`. An Asset Studio for pictures and sound, as v1 had it, stays later and is not decided here.
