@@ -3,12 +3,13 @@
 // more calls than the squares on the screen.
 import { BoxGeometry, type BufferGeometry, CircleGeometry, CylinderGeometry } from 'three';
 import { DIRECTIONS, type Hex, hexKey } from '../../rules/hex.ts';
+import { roadSides } from '../../rules/land.ts';
 import type { Cell, GameMap } from '../../rules/map.ts';
 import { dress } from './dress.ts';
 import type { Piece, Pieces } from './pieces.ts';
-import { groundOf, PACK_SIZE, RISE, SEA, SIXTH, SQRT3, toWorld } from './place.ts';
+import { PACK_SIZE, RISE, SEA, SIXTH, SQRT3, surfaceAt, toWorld } from './place.ts';
 import { type Builder, ball, boulder, builder, chance, cone, cylinder } from './shapes.ts';
-import { besideOn, roadSides, tileOf } from './tiles.ts';
+import { besideOn, tileOf } from './tiles.ts';
 
 /** A square's side. */
 const SQUARE = 11;
@@ -83,7 +84,7 @@ const isUneven = (cell: Cell): boolean => cell.river > 0 || cell.slope !== undef
 const ROUNDED = 0.1;
 
 /** The walls of a cell that can be seen between `top` and the ground beside it, one bit for each direction. */
-export function openWalls(scenery: Scenery, cell: Cell, top = edgeOf(cell)): number {
+function openWalls(scenery: Scenery, cell: Cell, top = edgeOf(cell)): number {
   let walls = 0;
   // Tiles have a round edge: where a cliff meets the ground below, one sees a little deeper than that ground.
   const above = top < edgeOf(cell) ? top + ROUNDED : top - 0.01;
@@ -96,7 +97,7 @@ export function openWalls(scenery: Scenery, cell: Cell, top = edgeOf(cell)): num
 
 export function buildLand(map: GameMap, scenery: Scenery, pieces: Pieces): LandSquare[] {
   const squares = new Map<string, { near: Builder; far: Builder }>();
-  const roads = roadSides(map);
+  const roads = roadSides(map.roads);
   const known = new Map<string, Uint8Array>();
   const sided = (name: string, turn: number): Uint8Array => {
     const key = `${name} ${turn}`;
@@ -208,7 +209,7 @@ const POST = new CylinderGeometry(0.06, 0.07, 1, 5);
 function gate(to: Builder, map: GameMap, at: Hex, next: Hex): void {
   const { x, z } = toWorld(at.q, at.r);
   const ahead = toWorld(next.q, next.r);
-  const y = heightAt(map, at);
+  const y = surfaceAt(map, at);
   // It stands across its road, turned a little to the player: from the side it would be a pole.
   const across = Math.atan((ahead.x - x) / (ahead.z - z || 0.001));
   const turn = across * 0.5;
@@ -237,14 +238,9 @@ function gate(to: Builder, map: GameMap, at: Hex, next: Hex): void {
   }
 }
 
-const heightAt = ({ byKey }: GameMap, hex: Hex): number => {
-  const cell = byKey.get(hexKey(hex));
-  return cell ? groundOf(cell) : 0;
-};
-
 function keep(to: Builder, map: GameMap, pieces: Pieces, far: boolean): void {
   const { x, z } = toWorld(map.keep.q, map.keep.r);
-  const y = heightAt(map, map.keep);
+  const y = surfaceAt(map, map.keep);
   to.add(cylinder(0.92, 0.98, 0.16, 6), 'stoneDark', { x, y: y + 0.06, z });
   to.put(pieces.get('castle', far), { x, y: y + 0.1, z, size: 0.84 });
   for (const [side, up] of [

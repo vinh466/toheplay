@@ -1,7 +1,7 @@
 // Where the map is seen from. It shows the whole map, whatever the screen; `td-camera` lets it move.
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { GameMap } from '../../rules/map.ts';
-import { groundOf, SQRT3, toWorld } from './place.ts';
+import { SQRT3, surfaceAt, toWorld } from './place.ts';
 
 /** How far the view leans from straight down: 90 is straight down (owner, 2026-12-28: 52). */
 export const TILT = MathUtils.degToRad(52);
@@ -34,7 +34,7 @@ export function boundsOf(map: GameMap): Bounds {
     bottom,
     middle: new Vector3((left + right) / 2, 0, (top + bottom) / 2),
     reach: Math.hypot(right - left, bottom - top) / 2 + 1,
-    highest: Math.max(...map.cells.map(groundOf)),
+    highest: Math.max(...map.cells.map((cell) => surfaceAt(map, cell))),
   };
 }
 

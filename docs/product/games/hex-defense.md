@@ -514,14 +514,14 @@ screen; and the trials of 2026-12-28 with free models on maps larger than the sc
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
 | Script | 220 kB gz | 203 | 209 |
-| Models | 500 kB gz | 154, land and towers, near and far | 360 for land and towers, near and far; 121 for five monsters and three bosses |
+| Models | 500 kB gz | 152, land and towers, near and far; 308 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | none | – |
 | Fonts | 70 kB | 67 | 67 |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
 | To open a map, files there, CPU 6 times slower | 3 s | – | 2.7 s; 3.6 to 4.0 for friends, a sixth to a quarter of it work the game will not do |
-| Draw calls | 60; 70 for the whole of a land for friends | 25 for the first level, 32 to 50 for the sixteen lands | 25 to 34 near, 38 to 64 for the whole map |
-| Triangles, 150 enemies | 350,000 | 215,000 to 278,000; in the one picture after something is built, which draws the shadows again, up to 405,000 | 103,000 to 295,000 |
-| Script time of a picture, CPU 6 times slower, 95% | 30 ms | 11 to 18, the middle of 15 pictures | 24 to 51, not tuned |
+| Draw calls | 60; 70 for the whole of a land for friends | 25 for the first level, 32 to 50 for the sixteen lands; **44 to 101** in the one picture after something is built, which draws the shadows again | 25 to 34 near, 38 to 64 for the whole map |
+| Triangles, 150 enemies, shadows included | 350,000 | 215,000 to 278,000; 275,000 to 348,000 in the picture that draws the shadows again, but **379,000 and 405,000** on the two largest lands | 103,000 to 295,000 |
+| Script time of a picture, CPU 6 times slower, 95% | 30 ms | 10 to 16 in the middle of 15 pictures, 14 to 26 the slowest | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | **not measured** | **not measured** |
 | Save | 16 of 64 KiB | about 5 kB | – |
 | Cell one builds on, at the start, 360 px phone | 44 px | 44 | 54 |

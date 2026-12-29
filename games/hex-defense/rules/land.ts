@@ -1,7 +1,7 @@
 // Reads the land of a level's file (level.ts): its cells, the roads and rivers through them, how high they lie. The
 // rules look at the ground and the roads alone; heights, slopes, rivers and bridges are for the picture. They are
 // written down and not guessed from the heights: two slopes back to back look like level ground.
-import { DIRECTIONS, fromOffset, type Hex, hexKey, UNIT } from './hex.ts';
+import { DIRECTIONS, directionTo, fromOffset, type Hex, hexKey, UNIT } from './hex.ts';
 import type { Cell, GameMap, Gate, Ground, Road, Slope } from './map.ts';
 import type { Raw, Reader } from './read.ts';
 
@@ -63,9 +63,7 @@ export function readMap(read: Reader, faults: LandFault[], play: Raw): GameMap {
   const cells = readCells(read, faults, play.land);
   const byKey = new Map(cells.map((cell) => [hexKey(cell), cell]));
   const { gates, roads, keep } = readRoads(read, faults, play.gates, cells, byKey);
-  // Along a road only: what the sides of its cells are.
-  const sides = new Map<string, number>();
-  for (const { cells } of roads) for (const [at, bits] of sidesOf(cells)) sides.set(at, (sides.get(at) ?? 0) | bits);
+  const sides = roadSides(roads);
   if (play.heights !== undefined) readHeights(read, faults, play.heights, byKey);
   if (play.slopes !== undefined) readSlopes(read, faults, play.slopes, byKey, sides);
   if (play.rivers !== undefined) readRivers(read, faults, play.rivers, byKey);
@@ -77,6 +75,8 @@ export function readMap(read: Reader, faults: LandFault[], play: Raw): GameMap {
     if ((cell.bridge || cell.river) && (cell.height > 0 || cell.slope))
       faults.push({ code: 'height', at: placeOf(cell) });
     if ((cell.bridge || cell.river) && road && !isStraight(road)) faults.push({ code: 'bridge', at: placeOf(cell) });
+    // A river under a road over the sea would be two bridges in one.
+    if (cell.bridge && cell.river) faults.push({ code: 'bridge', at: placeOf(cell) });
     if (road && cell.river && (!isStraight(cell.river) || cell.river === road))
       faults.push({ code: 'bridge', at: placeOf(cell) });
   }
@@ -134,10 +134,17 @@ function follow(start: Hex, steps: string): Hex[] {
 function* sidesOf(cells: readonly Hex[]): Generator<readonly [key: string, sides: number]> {
   for (const [i, to] of cells.slice(1).entries()) {
     const from = cells[i] as Hex;
-    const direction = DIRECTIONS.findIndex(({ q, r }) => from.q + q === to.q && from.r + r === to.r);
+    const direction = directionTo(from, to);
     yield [hexKey(from), 1 << direction];
     yield [hexKey(to), 1 << opposite(direction)];
   }
+}
+
+/** The sides by which roads go out of each cell, one bit for each direction, by the cell's key. */
+export function roadSides(roads: readonly Road[]): ReadonlyMap<string, number> {
+  const sides = new Map<string, number>();
+  for (const { cells } of roads) for (const [at, bits] of sidesOf(cells)) sides.set(at, (sides.get(at) ?? 0) | bits);
+  return sides;
 }
 
 function readRoads(
@@ -246,7 +253,7 @@ export const heightTowards = ({ height, slope }: Cell, direction: number): numbe
 
 function areLevel(byKey: ReadonlyMap<string, Cell>, from: Hex, to: Hex): boolean {
   const [here, there] = [byKey.get(hexKey(from)), byKey.get(hexKey(to))];
-  const direction = DIRECTIONS.findIndex(({ q, r }) => from.q + q === to.q && from.r + r === to.r);
+  const direction = directionTo(from, to);
   return !!here && !!there && heightTowards(here, direction) === heightTowards(there, opposite(direction));
 }
 

@@ -46,21 +46,6 @@ export const besideOn = ({ byKey }: Pick<GameMap, 'byKey'>, { q, r }: Cell, dire
   return byKey.get(hexKey({ q: q + step.q, r: r + step.r }));
 };
 
-/** The sides by which roads go out of each cell, by its key. */
-export function roadSides({ roads }: Pick<GameMap, 'roads'>): ReadonlyMap<string, number> {
-  const sides = new Map<string, number>();
-  const open = (key: string, direction: number) => sides.set(key, (sides.get(key) ?? 0) | (1 << direction));
-  for (const { cells } of roads) {
-    for (const [i, to] of cells.slice(1).entries()) {
-      const from = cells[i] as Cell;
-      const direction = DIRECTIONS.findIndex(({ q, r }) => from.q + q === to.q && from.r + r === to.r);
-      open(hexKey(from), direction);
-      open(hexKey(to), (direction + 3) % 6);
-    }
-  }
-  return sides;
-}
-
 /** `road`: the sides by which roads go out of the cell. `roll`, 0 to 1, chooses where the pack has two of a kind. */
 export function tileOf(map: Pick<GameMap, 'byKey'>, cell: Cell, road: number, roll: number): Tile {
   const { slope, river, height } = cell;

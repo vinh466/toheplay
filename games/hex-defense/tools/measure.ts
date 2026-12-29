@@ -1,8 +1,9 @@
 // What a picture costs a phone: draw calls and triangles for the first level and the sixteen lands, each with 40 towers
 // and 150 enemies, and for three of them script time on a processor six times slower: node tools/measure.ts. It fails
-// when a count is a fifth over its budget (docs/product/games/hex-defense.md). Times are written down and never fail
-// here: they say something only on a quiet machine. `--pictures <folder>` keeps a picture of each land at each hour, for a person to look at, and
-// `--only <name>` does one land.
+// when a count is a fifth over its budget (docs/product/games/hex-defense.md), or when the page complains of anything, a
+// shader for instance. Times are written down and never fail here: they say something only on a quiet machine.
+// `--pictures <folder>` keeps a picture of each land at each hour, for a person to look at; `--only <name>` does one
+// land.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +11,7 @@ import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 import { build, type Rolldown } from 'vite';
 import { HOURS, SEASONS } from '../rules/level.ts';
+import { complaintsOf } from '../test/page.ts';
 import type * as Picturing from '../test/picturing.ts';
 import { sketches } from '../test/sketches.ts';
 import { BAKED } from './bake.ts';
@@ -51,10 +53,12 @@ if (lands.length === 0) throw new Error('no such land');
 
 const browser = await chromium.launch();
 const failures: string[] = [];
+const complaints: string[][] = [];
 type Land = (typeof lands)[number];
 
 async function open() {
   const page = await browser.newPage();
+  complaints.push(complaintsOf(page));
   await page.addScriptTag({ content: code as string });
   const picture = ({ map, season }: Land, order: Omit<Picturing.Order, 'map' | 'models' | 'season'>) =>
     page.evaluate((asked) => (globalThis as unknown as { picturing: typeof Picturing }).picturing.picture(asked), {
@@ -83,9 +87,12 @@ try {
     const cost = counted.get(name) as Picturing.Cost;
     const row = [cost.calls, cost.callsWithShadows, cost.triangles, cost.trianglesWithShadows];
     console.log(name.padEnd(20), ...row.map((value, column) => String(value).padStart([5, 8, 10, 8][column] ?? 8)));
-    for (const what of ['calls', 'triangles'] as const) {
-      if (cost[what] > BUDGET[what] * SLACK) failures.push(`${name}: ${cost[what]} ${what}, budget ${BUDGET[what]}`);
-    }
+    const over = (what: 'calls' | 'triangles', much: number) => {
+      if (much > BUDGET[what] * SLACK) failures.push(`${name}: ${much} ${what}, budget ${BUDGET[what]}`);
+    };
+    over('calls', cost.calls);
+    // The one picture that draws the shadows again must hold too.
+    over('triangles', cost.trianglesWithShadows);
   }
 
   // Times want the machine for themselves: the first level, the largest land and the one with the most to draw.
@@ -96,9 +103,9 @@ try {
   const devtools = await page.context().newCDPSession(page);
   await devtools.send('Emulation.setCPUThrottlingRate', { rate: SLOWER });
   for (const land of new Set([lands[0] as Land, largest, busiest])) {
-    const { script, open } = await picture(land, { ...FULL, times: 15 });
+    const { script, slowest, open } = await picture(land, { ...FULL, times: 15 });
     console.log(
-      `${land.name}: ${script.toFixed(1)} ms of script a picture, made in ${open.toFixed(0)} ms, CPU × ${SLOWER}`,
+      `${land.name}: ${script.toFixed(1)} ms of script a picture, ${slowest.toFixed(1)} the slowest, made in ${open.toFixed(0)} ms, CPU × ${SLOWER}`,
     );
   }
   await devtools.send('Emulation.setCPUThrottlingRate', { rate: 1 });
@@ -120,6 +127,7 @@ try {
 } finally {
   await browser.close();
 }
+failures.push(...complaints.flat());
 console.log(`budget: ${BUDGET.calls} calls, ${BUDGET.triangles} triangles, ${BUDGET.script} ms of script`);
 if (failures.length > 0) {
   console.error(failures.join('\n'));

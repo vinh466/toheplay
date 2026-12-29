@@ -10,13 +10,17 @@ import { copyFor } from './ui/copy.ts';
 const root = document.querySelector<HTMLElement>('#game');
 if (!root) throw new Error('#game is missing from index.html');
 
-/** On a slow line the game does not wait longer than this for its models: it starts with plain shapes. */
+/** How long the game waits for its models before it starts with plain shapes. */
 const PATIENCE_MS = 1500;
+/** The hub gives a page ten seconds to answer. Where the script itself came late, there is no time left to wait. */
+const LATEST_MS = 6000;
 
 const models = loadPieces();
 const first = await Promise.race([
   models,
-  new Promise<undefined>((resolve) => setTimeout(resolve, PATIENCE_MS, undefined)),
+  new Promise<undefined>((resolve) =>
+    setTimeout(resolve, Math.min(PATIENCE_MS, LATEST_MS - performance.now()), undefined),
+  ),
 ]);
 
 // Only now, for from here on a pause must be heard at once (Game Contract §11).

@@ -478,9 +478,15 @@ Append-only. Newest last.
     and snow, and each was looked at by eye. They are not in the game yet: `td-camera` lets one move over them,
     `td-content` makes levels of them.
   - **A picture costs** 25 draw calls for the first level and at most 50 for a whole land, of 60; at most 278,000
-    triangles, of 350,000. The picture after a tower is built draws the shadows again and may have 405,000 `[A]`: one
-    picture, not a wave of them. A script counts this on every pull request.
-  - **A phone loads** 154 kB of models and 24 kB more script (gzip); 203 of 220 kB of script are used now.
+    triangles, of 350,000. **Over the budget:** the one picture after a tower is built, which draws the shadows again,
+    has up to 101 calls, and on the two largest lands 379,000 and 405,000 triangles. Neither land is in the game yet;
+    `td-camera` draws shadows around the view only. A script counts this on every pull request.
+  - **The review** broke 21 things in a copy, and 18 went unseen: the tests knew a piece's name, not how it was turned
+    or how high things stood on it. Now a test holds the drawn ground against the height everything stands at. It found
+    at once what nobody had seen: enemies sank into slopes and bridges by up to a ninth of a cell. Shots on slopes flew
+    at the wrong height too, and a shader that does not compile passed every check. All are mended. 32 things were
+    broken again: 31 were caught, and the last has a test of its own now.
+  - **A phone loads** 152 kB of models and 24 kB more script (gzip); 203 of 220 kB of script are used now.
   - **Three packages, not four,** bake the models, on the developer's machine only: the fourth brought an image reader.
   - **The hour belongs to the level now.** The hub's dark theme no longer turns the map to night. The first level goes
     from day to dusk at wave 5 and to night at wave 8. Its file changed, so a game under way there starts again, once.

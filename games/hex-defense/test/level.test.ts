@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEVELS, levelById } from '../content/levels.ts';
-import { fromOffset, toOffset } from '../rules/hex.ts';
-import { MAX_CELLS } from '../rules/land.ts';
+import { DIRECTIONS, fromOffset, type Hex, hexKey, toOffset } from '../rules/hex.ts';
+import { MAX_CELLS, roadSides } from '../rules/land.ts';
 import { canonical, type Fault, MAX_WAVE, RULES, readLevel } from '../rules/level.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
@@ -179,6 +179,41 @@ describe('a file with one fault', () => {
     expect(faults('play.land', marked(2, 2, '=')), 'a bridge in a bend').toEqual([
       { code: 'bridge', at: fromOffset(2, 2) },
     ]);
+  });
+
+  it('has a river that a bridge cannot cross, or that runs through the sea', () => {
+    const song = sketches().find(({ name }) => name === 'song-cau.json')?.map;
+    if (!song?.rivers) throw new Error('no river');
+    const { map } = levelOn(song);
+    const crossing = map.cells.find((it) => it.river && it.ground === 'road');
+    if (!crossing) throw new Error('no crossing');
+    const place = toOffset(crossing);
+    const at = { q: crossing.q, r: crossing.r };
+    const road = roadSides(map.roads).get(hexKey(crossing)) ?? 0;
+    const along = DIRECTIONS.findIndex((_, direction) => (road >> direction) & 1);
+    const across = DIRECTIONS.findIndex((_, direction) => (crossing.river >> direction) & 1);
+    const opposite = (direction: number) => (direction + 3) % 6;
+    /** The same land with one more river, or with another mark on the crossing. */
+    const faultsOf = (rivers: unknown, mark?: string) => {
+      const rows = song.land.map((line, i) =>
+        mark && i === place[1] ? `${line.slice(0, place[0])}${mark}${line.slice(place[0] + 1)}` : line,
+      );
+      const file = JSON.parse(crossroads) as { play: Raw };
+      Object.assign(file.play, { ...song, land: rows, rivers });
+      return readLevel(file).faults ?? [];
+    };
+    expect(faultsOf(song.rivers)).toEqual([]);
+    /** Through the crossing only: in by one side, out by another. */
+    const through = (into: number, out: number) => {
+      const step = DIRECTIONS[opposite(into)] as Hex;
+      return [{ at: toOffset({ q: at.q + step.q, r: at.r + step.r }), way: `${into}${out}` }];
+    };
+    const bridge = { code: 'bridge', at };
+    expect(faultsOf(through(across, across)), 'square on').not.toContainEqual(bridge);
+    expect(faultsOf(through(along, along)), 'a river along the road').toContainEqual(bridge);
+    expect(faultsOf(through(across, (across + 1) % 6)), 'a river that bends under it').toContainEqual(bridge);
+    expect(faultsOf(song.rivers, '='), 'a bridge over the sea on a river').toContainEqual(bridge);
+    expect(faultsOf(song.rivers, ' '), 'sea in the middle of its way').toContainEqual({ code: 'river', at });
   });
 
   it('has water, or a bridge, above the sea', () => {

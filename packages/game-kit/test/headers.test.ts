@@ -67,6 +67,7 @@ describe('the content types', () => {
     ['game.json', 'application/json'],
     ['manifest.webmanifest', 'application/manifest+json'],
     ['engine.wasm', 'application/wasm'],
+    ['models/world.glb', 'model/gltf-binary'],
     ['img/a.png', 'image/png'],
     ['img/a.svg', 'image/svg+xml'],
     ['fonts/a.woff2', 'font/woff2'],

@@ -21,6 +21,10 @@ export const DIRECTIONS: readonly Hex[] = [
   { q: 1, r: -1 },
 ];
 
+/** The direction from a cell to its neighbour; -1 if it is none. */
+export const directionTo = (from: Hex, to: Hex): number =>
+  DIRECTIONS.findIndex(({ q, r }) => from.q + q === to.q && from.r + r === to.r);
+
 export const hexKey = (hex: Hex): string => `${hex.q},${hex.r}`;
 export const sameHex = (a: Hex, b: Hex): boolean => a.q === b.q && a.r === b.r;
 

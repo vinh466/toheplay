@@ -73,3 +73,63 @@ interface Dot {
   readonly v: number;
   readonly w: number;
 }
+
+/** How high the highest face over a point of the ground is; −∞ where there is none. */
+export function topsOf(shapes: readonly BufferGeometry[]): (x: number, z: number) => number {
+  const squares = new Map<string, number[][]>();
+  const each = (low: number, high: number, take: (n: number) => void) => {
+    for (let n = Math.floor(low); n <= Math.floor(high); n++) take(n);
+  };
+  for (const shape of shapes) {
+    const places = shape.getAttribute('position').array;
+    const corners = shape.getIndex()?.array ?? [];
+    for (let i = 0; i < corners.length; i += 3) {
+      const face = [0, 1, 2].flatMap((k) => {
+        const at = (corners[i + k] as number) * 3;
+        return [places[at] as number, places[at + 1] as number, places[at + 2] as number];
+      });
+      const [ax, , az, bx, , bz, cx, , cz] = face as [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ];
+      each(Math.min(ax, bx, cx), Math.max(ax, bx, cx), (column) =>
+        each(Math.min(az, bz, cz), Math.max(az, bz, cz), (row) => {
+          const key = `${column},${row}`;
+          const known = squares.get(key);
+          if (known) known.push(face);
+          else squares.set(key, [face]);
+        }),
+      );
+    }
+  }
+  return (x, z) => {
+    let top = -Infinity;
+    for (const face of squares.get(`${Math.floor(x)},${Math.floor(z)}`) ?? []) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = face as [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ];
+      const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+      if (Math.abs(area) < 1e-9) continue;
+      const ofB = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / area;
+      const ofC = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / area;
+      if (ofB < -1e-4 || ofC < -1e-4 || ofB + ofC > 1.0001) continue;
+      top = Math.max(top, ay + ofB * (by - ay) + ofC * (cy - ay));
+    }
+    return top;
+  };
+}

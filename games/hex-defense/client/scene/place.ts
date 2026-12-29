@@ -1,7 +1,7 @@
 // Where a cell is in the picture, and back; and how high things lie. The rules are flat and know nothing of heights.
+import type { Vector3Like } from 'three';
 import { DIRECTIONS, type Hex, hexKey, roundHex, UNIT } from '../../rules/hex.ts';
-import { heightTowards } from '../../rules/land.ts';
-import type { Cell, GameMap, Road } from '../../rules/map.ts';
+import type { GameMap, Road } from '../../rules/map.ts';
 
 export const SQRT3 = Math.sqrt(3);
 /** The pack's cells are 2 wide, ours the root of 3. */
@@ -15,37 +15,40 @@ export const SIXTH = Math.PI / 3;
 /** A road lies a little lower than the grass beside it. */
 const ROAD_DEPTH = 0.05 * PACK_SIZE;
 /** The middle of a bridge over a river. */
-const BRIDGE_TOP = 0.14 * PACK_SIZE;
+const BRIDGE_TOP = 0.2 * PACK_SIZE;
 
 /** A cell's centre on the ground, with a cell's corner 1 away from it. */
 export const toWorld = (q: number, r: number) => ({ x: SQRT3 * (q + r / 2), z: 1.5 * r });
 /** The cell under a point of the ground. */
 export const toHex = (x: number, z: number): Hex => roundHex(x / SQRT3 - z / 3, z / 1.5);
 
-/** How high the middle of a cell lies. */
-export function groundOf({ ground, height, slope, river }: Cell): number {
-  const middle = (height + (slope ? slope.rise / 2 : 0)) * RISE;
-  if (ground !== 'road') return middle;
-  return river ? middle + BRIDGE_TOP : middle - ROAD_DEPTH;
+/**
+ * How high the ground is at a point, given in cells: up a slope, over a bridge. Everything that stands, walks, flies or
+ * is pointed at asks here. Out at sea it is the sea.
+ */
+export function surfaceAt({ byKey }: Pick<GameMap, 'byKey'>, { q, r }: Hex): number {
+  const cell = byKey.get(hexKey(roundHex(q, r)));
+  if (!cell) return SEA;
+  const [right, down] = [q - cell.q, r - cell.r];
+  let height = cell.height * RISE;
+  if (cell.slope) {
+    // From its low edge, half a cell before the middle, to the high one. The pack's slopes are steep below and flat above.
+    const way = DIRECTIONS[cell.slope.direction] as Hex;
+    const along = right * way.q + down * way.r + (right * way.r + down * way.q) / 2;
+    const climbed = Math.min(1, Math.max(0, along + 0.5));
+    height += climbed * (2 - climbed) * cell.slope.rise * RISE;
+  }
+  if (cell.ground !== 'road') return height;
+  // The pack's bridges are flat over the river and steep at the banks.
+  const arch = cell.river ? Math.max(0, 1 - (4 * (right * right + right * down + down * down)) ** 2) : 0;
+  return height - ROAD_DEPTH + arch * (ROAD_DEPTH + BRIDGE_TOP);
 }
 
-export interface Along {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-}
-
-/** Where a road is after a distance in the rules' fixed point: up a slope, over a bridge. */
-export function alongRoad({ byKey }: GameMap, { cells }: Road, distance: number): Along {
-  const index = Math.min(Math.floor(distance / UNIT), cells.length - 2);
-  const [from, to] = [cells[index] as Hex, cells[index + 1] as Hex];
+/** Where a road is after a distance in the rules' fixed point. */
+export function alongRoad(map: GameMap, road: Road, distance: number): Vector3Like {
+  const index = Math.min(Math.floor(distance / UNIT), road.cells.length - 2);
+  const [from, to] = [road.cells[index] as Hex, road.cells[index + 1] as Hex];
   const part = Math.min(1, distance / UNIT - index);
-  const { x, z } = toWorld(from.q + (to.q - from.q) * part, from.r + (to.r - from.r) * part);
-  const [here, there] = [byKey.get(hexKey(from)), byKey.get(hexKey(to))];
-  if (!here || !there) return { x, y: 0, z };
-  // The edge between two cells is at one height; the middle of a cell may be higher or lower.
-  const direction = DIRECTIONS.findIndex(({ q, r }) => from.q + q === to.q && from.r + r === to.r);
-  const edge = heightTowards(here, direction) * RISE - ROAD_DEPTH;
-  const middle = groundOf(part < 0.5 ? here : there);
-  return { x, y: middle + (edge - middle) * (1 - Math.abs(part * 2 - 1)), z };
+  const at = { q: from.q + (to.q - from.q) * part, r: from.r + (to.r - from.r) * part };
+  return { ...toWorld(at.q, at.r), y: surfaceAt(map, at) };
 }

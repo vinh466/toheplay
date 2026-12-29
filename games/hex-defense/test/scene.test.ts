@@ -17,13 +17,14 @@ import { SPEEDS } from '../client/save.ts';
 import { createActors, PUFF_MS } from '../client/scene/actors.ts';
 import { createCrowd } from '../client/scene/crowd.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from '../client/scene/looks.ts';
+import { createMarks } from '../client/scene/marks.ts';
 import { readPieces } from '../client/scene/pieces.ts';
-import { groundOf, toWorld } from '../client/scene/place.ts';
+import { RISE, surfaceAt, toWorld } from '../client/scene/place.ts';
 import { createScene } from '../client/scene/scene.ts';
 import { LEVELS } from '../content/levels.ts';
 import { ENEMIES, type EnemyKind, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
 import { newGame, type State } from '../rules/game.ts';
-import { hexKey } from '../rules/hex.ts';
+import { type Hex, hexKey, UNIT } from '../rules/hex.ts';
 import { MAX_CELLS } from '../rules/land.ts';
 import { MAX_WAVE } from '../rules/level.ts';
 import type { Cell, GameMap } from '../rules/map.ts';
@@ -46,7 +47,7 @@ function actorsOn(map: GameMap) {
   const actors = createActors(scene, map, pieces, { stone, smooth, flat, glowing, shade }, { value: 1 });
   const crowds = () => scene.children.filter((each) => each instanceof InstancedMesh);
   const standing = () => crowds().filter((each) => each.material === stone || each.material === smooth);
-  return { scene, actors, crowds, standing };
+  return { scene, actors, crowds, standing, materials: [stone, smooth, flat, glowing, shade] as const };
 }
 
 describe('the looks', () => {
@@ -140,6 +141,107 @@ describe('the room in the picture', () => {
   });
 });
 
+describe('on uneven land', () => {
+  const land = sketches().find(({ name }) => name === 'ngoi-sao.json');
+  if (!land) throw new Error('no such land');
+  const { map } = levelOn(land.map);
+  /** Of every instance: where it is, by its material. */
+  const drawn = (actors: ReturnType<typeof actorsOn>) => {
+    const spots = new Map<unknown, Vector3[]>();
+    for (const { mesh, count } of actors.crowds().map((mesh) => ({ mesh, count: mesh.count }))) {
+      for (let i = 0; i < count; i++) {
+        const { array } = mesh.instanceMatrix;
+        const at = new Vector3(array[i * 16 + 12], array[i * 16 + 13], array[i * 16 + 14]);
+        spots.set(mesh.material, [...(spots.get(mesh.material) ?? []), at]);
+      }
+    }
+    return spots;
+  };
+  const inUnits = ({ q, r }: Hex) => ({ q: q * UNIT, r: r * UNIT });
+  /** A place on the upper half of the steepest slope, and how far along its road that is. */
+  const slope = () => {
+    for (const [road, { cells }] of map.roads.entries()) {
+      for (const [i, cell] of cells.entries()) {
+        const [before, after] = [cells[i - 1], cells[i + 1]];
+        if (!before || !after) continue;
+        const it = map.byKey.get(hexKey(cell))?.slope;
+        if (it?.rise !== 2) continue;
+        const part = surfaceAt(map, after) > surfaceAt(map, before) ? 0.4 : -0.4;
+        const [to, by] = [part > 0 ? after : before, Math.abs(part)];
+        const at = { q: cell.q + (to.q - cell.q) * by, r: cell.r + (to.r - cell.r) * by };
+        return { road, cell, at, distance: (i + part) * UNIT };
+      }
+    }
+    throw new Error('no steep slope');
+  };
+
+  it('stands, walks, flies and bursts on the ground that is there', () => {
+    const { road, cell, at, distance } = slope();
+    const ground = surfaceAt(map, at);
+    expect(ground, 'the two differ, or this shows nothing').toBeGreaterThan(surfaceAt(map, cell) + 0.1);
+    const hill = map.cells.find((each) => each.ground === 'grass' && each.height > 0);
+    if (!hill) throw new Error('no hill');
+    const [top, foot] = [surfaceAt(map, hill), toWorld(hill.q, hill.r)];
+    expect(top).toBeCloseTo(hill.height * RISE, 5);
+
+    const all = actorsOn(map);
+    const [stone, smooth, flat, , shade] = all.materials;
+    const state = newGame(LEVEL);
+    state.towers = [{ q: hill.q, r: hill.r, kind: 'arrow', level: 0, player: 0, spent: 0, cooldown: 0 }];
+    state.foes = [{ id: 0, kind: 'brute', road, maxHealth: 9, health: 9, distance, moved: 0, slow: 0 }];
+    all.actors.draw(state, 1, 0);
+    let spots = drawn(all);
+    for (const { x, y, z } of spots.get(stone) ?? []) {
+      expect(y, 'tower').toBeGreaterThanOrEqual(top - 1e-4);
+      expect([x, z]).toEqual([expect.closeTo(foot.x, 4), expect.closeTo(foot.z, 4)]);
+    }
+    expect(Math.min(...(spots.get(stone) ?? []).map(({ y }) => y)), 'tower').toBeCloseTo(top, 4);
+    expect(spots.get(smooth)?.[0]?.y, 'enemy').toBeCloseTo(ground, 1);
+    expect(spots.get(shade)?.[0]?.y, 'its shadow').toBeCloseTo(ground + 0.03, 4);
+
+    const shot = {
+      kind: 'arrow',
+      level: 0,
+      player: 0,
+      target: 0,
+      at: inUnits(at),
+      from: hill,
+      fired: 0,
+      lands: 8,
+    } as const;
+    state.foes = [];
+    state.towers = [];
+    state.shots = [shot];
+    for (const [step, y] of [
+      [1, top + TOWER_LOOKS.arrow.shot.from],
+      [9, ground + 0.35],
+    ] as const) {
+      state.step = step;
+      all.actors.draw(state, 0, 0);
+      spots = drawn(all);
+      expect(spots.get(flat)?.[0]?.y, `shot at step ${step}`).toBeCloseTo(y, 4);
+    }
+
+    state.shots = [];
+    all.actors.show([{ type: 'kill', kind: 'brute', at: inUnits(at) }], 1000);
+    all.actors.draw(state, 0, 1010);
+    expect(drawn(all).get(flat)?.[0]?.y, 'burst').toBeCloseTo(ground + 0.1, 4);
+  });
+
+  it('marks the chosen cell where it lies', () => {
+    const scene = new Scene();
+    const marks = createMarks(scene);
+    marks.show({ x: 1, z: 2, ground: 0.7 }, 3);
+    for (const each of scene.children) expect(each.position.toArray()).toEqual([1, 0.72, 2]);
+    const hill = map.cells.find((each) => each.ground === 'grass' && each.height > 0);
+    if (!hill) throw new Error('no hill');
+    const { scene: whole, marked } = sceneOn(map);
+    whole.resize(300, 400);
+    whole.draw(newGame(LEVEL), 1, 0, { hex: hill, range: UNIT });
+    expect(marked()).toEqual(Array(4).fill(expect.closeTo(surfaceAt(map, hill) + 0.02, 4)));
+  });
+});
+
 describe('a crowd', () => {
   it('sends what is in the picture to the graphics card, and no more', () => {
     const crowd = createCrowd(new Scene(), new BufferGeometry(), new MeshBasicMaterial(), 9);
@@ -164,6 +266,7 @@ function sceneOn(map: GameMap) {
   vi.stubGlobal('window', { devicePixelRatio: 3 });
   const seen = { dots: 0, shadows: 0, near: 0, far: 0, cast: false };
   let camera = new Camera();
+  let whole = new Scene();
   const box = { left: 0, top: 0, width: 600, height: 800 };
   const renderer = {
     setPixelRatio: (dots: number) => {
@@ -174,6 +277,7 @@ function sceneOn(map: GameMap) {
     domElement: { getBoundingClientRect: () => box },
     render: (scene: Scene, from: Camera) => {
       camera = from;
+      whole = scene;
       const suns = scene.children.filter((each) => each instanceof DirectionalLight);
       seen.shadows = suns.filter((each) => each.castShadow).length;
       seen.cast = suns.some(({ shadow }) => shadow.needsUpdate);
@@ -193,7 +297,12 @@ function sceneOn(map: GameMap) {
     const at = new Vector3(x, y, z).project(camera);
     return [((at.x + 1) / 2) * box.width, ((1 - at.y) / 2) * box.height] as const;
   };
-  return { scene, seen, onScreen, box };
+  /** How high the marks for the finger lie: they alone are drawn over everything. */
+  const marked = () =>
+    whole.children.flatMap((each) =>
+      each instanceof Mesh && each.visible && each.material.depthTest === false ? [each.position.y] : [],
+    );
+  return { scene, seen, onScreen, box, marked };
 }
 
 afterEach(() => void vi.unstubAllGlobals());
@@ -268,9 +377,10 @@ describe('the finger', () => {
     scene.draw(newGame(LEVEL), 1, 0, undefined);
     for (const cell of map.cells) {
       const { x, z } = toWorld(cell.q, cell.r);
-      const seen = scene.pick(...onScreen(x, groundOf(cell), z), []);
+      const seen = scene.pick(...onScreen(x, surfaceAt(map, cell), z), []);
       // The one below on the screen may stand before it, and then it is higher.
-      if (seen && hexKey(seen) !== hexKey(cell)) expect(groundOf(seen), hexKey(cell)).toBeGreaterThan(groundOf(cell));
+      if (seen && hexKey(seen) !== hexKey(cell))
+        expect(surfaceAt(map, seen), hexKey(cell)).toBeGreaterThan(surfaceAt(map, cell));
       else expect(seen && hexKey(seen)).toBe(hexKey(cell));
     }
     expect(scene.pick(1, 1, []), 'the sea').toBeUndefined();
@@ -288,7 +398,7 @@ describe('the finger', () => {
     for (const cell of [free[0], free.at(-1)]) {
       if (!cell) throw new Error('no free cell');
       const { x, z } = toWorld(cell.q, cell.r);
-      const roof = groundOf(cell) + (TOWER_LOOKS.arrow.forms[2]?.top ?? 0) - 0.1;
+      const roof = surfaceAt(map, cell) + (TOWER_LOOKS.arrow.forms[2]?.top ?? 0) - 0.1;
       const found = scene.pick(...onScreen(x, roof, z), [{ ...tower, q: cell.q, r: cell.r }]);
       expect(found && hexKey(found)).toBe(hexKey(cell));
     }

@@ -58,7 +58,6 @@ export interface PackPart extends Where {
 export interface Builder {
   add(shape: BufferGeometry, paint: Paint, part?: Part): void;
   put(piece: Piece, part?: PackPart): void;
-  readonly triangles: number;
   build(): BufferGeometry;
 }
 
@@ -154,9 +153,6 @@ export function builder({ round = false } = {}): Builder {
         const to = corners.room(3);
         for (let k = 0; k < 3; k++) corners.list[to + k] = first + (piece.corners[i + k] as number);
       }
-    },
-    get triangles() {
-      return corners.length / 3;
     },
     build() {
       const geometry = new BufferGeometry();

@@ -6,15 +6,16 @@ import { dress } from '../client/scene/dress.ts';
 import { buildLand, withIslets } from '../client/scene/land.ts';
 import { COLUMNS, createPalette, packColumn, ROWS } from '../client/scene/paints.ts';
 import { loadPieces, readPieces, standIns } from '../client/scene/pieces.ts';
-import { alongRoad, groundOf, RISE, toHex, toWorld } from '../client/scene/place.ts';
-import { roadSides, tileOf } from '../client/scene/tiles.ts';
+import { alongRoad, RISE, SEA, surfaceAt, toHex, toWorld } from '../client/scene/place.ts';
+import { tileOf } from '../client/scene/tiles.ts';
 import { DEEP, shoreOf } from '../client/scene/water.ts';
 import { DIRECTIONS, hexDistance, hexKey, UNIT } from '../rules/hex.ts';
+import { roadSides } from '../rules/land.ts';
 import { HOURS, SEASONS } from '../rules/level.ts';
 import { BAKED } from '../tools/bake.ts';
 import { PIECES } from '../tools/pieces.ts';
 import { levelOn } from './lands.ts';
-import { holes } from './seen.ts';
+import { holes, topsOf } from './seen.ts';
 import { sketches } from './sketches.ts';
 
 const file = readFileSync(BAKED);
@@ -26,14 +27,15 @@ afterEach(() => void vi.unstubAllGlobals());
 
 describe.each(LANDS)('the land of $name', ({ map }) => {
   const scenery = withIslets(map);
+  // Bare, for a tree could stand before a hole; as could the keep and the gates.
+  const cells = scenery.cells.map((cell) =>
+    cell.ground === 'tree' || cell.ground === 'rock' ? { ...cell, ground: 'grass' as const } : cell,
+  );
+  const bare = { cells, byKey: new Map(cells.map((cell) => [hexKey(cell), cell])) };
+  const squares = buildLand(map, bare, real);
+  const ends = [map.keep, ...map.gates];
 
   it('has no hole in its ground, near and far', () => {
-    // Bare, for a tree could stand before a hole; as could the keep and the gates.
-    const cells = scenery.cells.map((cell) =>
-      cell.ground === 'tree' || cell.ground === 'rock' ? { ...cell, ground: 'grass' as const } : cell,
-    );
-    const bare = { cells, byKey: new Map(cells.map((cell) => [hexKey(cell), cell])) };
-    const squares = buildLand(map, bare, real);
     /** A beach leaves some of its cell to the sea, and a river is the sea's water. */
     const inland = (x: number, z: number) => {
       const { q, r } = toHex(x, z);
@@ -42,8 +44,7 @@ describe.each(LANDS)('the land of $name', ({ map }) => {
         return cell !== undefined && !cell.bridge && !cell.river;
       });
     };
-    /** What stands on the road's ends is no ground. */
-    const ends = [map.keep, ...map.gates];
+    // What stands on the road's ends is no ground.
     const seen = (shapes: Parameters<typeof holes>[0]) =>
       holes(shapes, inland)
         .filter(({ x, z }) => ends.every((end) => hexDistance(toHex(x, z), end) > 1))
@@ -57,21 +58,63 @@ describe.each(LANDS)('the land of $name', ({ map }) => {
       let last = alongRoad(map, road, 0);
       for (let at = 16; at <= road.length; at += 16) {
         const next = alongRoad(map, road, at);
-        // The steepest slope climbs two steps in one cell.
-        expect(Math.abs(next.y - last.y), `${at}`).toBeLessThan((2 * RISE * 16) / UNIT + 0.012);
+        // The steepest slope climbs two steps in one cell, twice as steeply at its foot.
+        expect(Math.abs(next.y - last.y), `${at}`).toBeLessThan((4 * RISE * 16) / UNIT + 0.012);
         last = next;
       }
       for (const [i, cell] of road.cells.entries()) {
         const { x, y, z } = alongRoad(map, road, Math.min(i * UNIT, road.length));
         expect(hexKey(toHex(x, z))).toBe(hexKey(cell));
-        const known = map.byKey.get(hexKey(cell));
-        expect(y).toBeCloseTo(known ? groundOf(known) : NaN, 5);
+        expect(y).toBeCloseTo(surfaceAt(map, cell), 5);
       }
     }
   });
 
+  it('is drawn as high as everything on it stands, with roads and rivers open to the right sides', () => {
+    const roads = roadSides(map.roads);
+    for (const shape of ['near', 'far'] as const) {
+      const top = topsOf(squares.map((square) => square[shape]));
+      for (const cell of map.cells) {
+        if (cell.ground !== 'road' && cell.ground !== 'river') continue;
+        if (ends.some((end) => hexDistance(cell, end) < 2)) continue;
+        const { x, z } = toWorld(cell.q, cell.r);
+        const road = roads.get(hexKey(cell)) ?? 0;
+        const what = `${shape} ${hexKey(cell)}`;
+        if (road) expect(Math.abs(top(x, z) - surfaceAt(map, cell)), what).toBeLessThan(0.05);
+        for (const [direction, step] of DIRECTIONS.entries()) {
+          const [isRoad, isRiver] = [road, cell.river].map((sides) => ((sides >> direction) & 1) === 1);
+          for (const away of [0.15, 0.3, 0.4]) {
+            const at = { q: cell.q + step.q * away, r: cell.r + step.r * away };
+            const side = toWorld(at.q, at.r);
+            const [drawn, stands] = [top(side.x, side.z), surfaceAt(map, at)];
+            if (isRoad) expect(Math.abs(drawn - stands), `${what} road ${direction}`).toBeLessThan(0.04);
+            else if (isRiver) expect(drawn, `${what} river ${direction}`).toBeLessThan(SEA);
+            // No road and no river: the bank is as high as the grass beside it. A deck ends at its rails.
+            else if (away === 0.4 && !cell.slope && !cell.bridge)
+              expect(drawn, `${what} bank ${direction}`).toBeCloseTo(cell.height * RISE, 2);
+          }
+        }
+      }
+    }
+  });
+
+  it('has its keep and its gates', () => {
+    for (const shape of ['near', 'far'] as const) {
+      const top = topsOf(squares.map((square) => square[shape]));
+      const highest = (cell: (typeof ends)[number]) => {
+        const { x, z } = toWorld(cell.q, cell.r);
+        const spots = Array.from({ length: 81 }, (_, i) =>
+          top(x + ((i % 9) - 4) * 0.1, z + (Math.floor(i / 9) - 4) * 0.1),
+        );
+        return Math.max(...spots) - surfaceAt(map, cell);
+      };
+      expect(highest(map.keep), `${shape} keep`).toBeGreaterThan(2);
+      for (const gate of map.gates) expect(highest(gate), `${shape} gate`).toBeGreaterThan(1);
+    }
+  });
+
   it('has a piece for every road, river and slope', () => {
-    const roads = roadSides(map);
+    const roads = roadSides(map.roads);
     for (const cell of map.cells) {
       if (cell.bridge) continue;
       const road = roads.get(hexKey(cell)) ?? 0;
@@ -115,6 +158,15 @@ describe('the pieces', () => {
       }
     }
     expect(() => real.get('dragon')).toThrow('dragon');
+  });
+
+  it('are turned so that a river that begins on land runs to its open side', () => {
+    for (const direction of DIRECTIONS.keys()) {
+      const cell = { q: 0, r: 0, ground: 'river', height: 0, river: 1 << direction, bridge: false } as const;
+      const { name, turn } = tileOf({ byKey: new Map() }, cell, 0, 0);
+      expect(name).toBe('river_A');
+      expect(turn % 3, `${direction}`).toBe(direction % 3);
+    }
   });
 
   it('stand in when the file does not come or is broken, and the land is still whole', async () => {

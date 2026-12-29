@@ -33,6 +33,7 @@ export interface Cost {
   readonly trianglesWithShadows: number;
   /** Milliseconds of script for one picture, the middle of many. */
   readonly script: number;
+  readonly slowest: number;
   readonly open: number;
   readonly picture: string | undefined;
 }
@@ -103,6 +104,7 @@ export async function picture(order: Order): Promise<Cost> {
     callsWithShadows: first.calls,
     trianglesWithShadows: first.triangles,
     script: times[Math.floor(times.length / 2)] ?? 0,
+    slowest: times.at(-1) ?? 0,
     open,
     picture,
   };

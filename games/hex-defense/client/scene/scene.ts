@@ -14,7 +14,7 @@ import { createMarks } from './marks.ts';
 import { createMaterials, type Lamps } from './materials.ts';
 import { createPalette } from './paints.ts';
 import type { Pieces } from './pieces.ts';
-import { groundOf, SEA, SQRT3, toHex, toWorld } from './place.ts';
+import { SEA, SQRT3, surfaceAt, toHex, toWorld } from './place.ts';
 import { createSky } from './sky.ts';
 import { createWater } from './water.ts';
 
@@ -98,10 +98,6 @@ export function createScene(renderer: WebGLRenderer, { map, season, pieces, onSk
   });
 
   const ray = new Raycaster();
-  const groundAt = (hex: Hex): number => {
-    const cell = map.byKey.get(hexKey(hex));
-    return cell ? groundOf(cell) : SEA;
-  };
   /** The towers whose shadows are drawn. */
   let shaded = '';
 
@@ -131,7 +127,7 @@ export function createScene(renderer: WebGLRenderer, { map, season, pieces, onSk
       const standing = state.towers.map(({ q, r, kind, level }) => `${q},${r} ${kind} ${level}`).join();
       if (standing !== shaded) sky.castAgain();
       shaded = standing;
-      const place = preview && { ...toWorld(preview.hex.q, preview.hex.r), ground: groundAt(preview.hex) };
+      const place = preview && { ...toWorld(preview.hex.q, preview.hex.r), ground: surfaceAt(map, preview.hex) };
       marks.show(place, ((preview?.range ?? 0) / UNIT) * SQRT3);
       renderer.render(scene, camera);
     },
@@ -149,12 +145,12 @@ export function createScene(renderer: WebGLRenderer, { map, season, pieces, onSk
         const [x, z] = [origin.x + direction.x * far, origin.z + direction.z * far];
         const tower = towers.find((each) => {
           const foot = toWorld(each.q, each.r);
-          const above = height - groundAt(each);
+          const above = height - surfaceAt(map, each);
           return above > 0 && above <= topOf(each) && Math.hypot(x - foot.x, z - foot.z) < 0.5;
         });
         if (tower) return map.byKey.get(hexKey(tower));
         const cell = map.byKey.get(hexKey(toHex(x, z)));
-        if (cell && groundOf(cell) >= height) return cell;
+        if (cell && surfaceAt(map, cell) >= height) return cell;
       }
       return undefined;
     },

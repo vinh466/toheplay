@@ -33,14 +33,15 @@ scene](../../../architecture/hex-defense.md#6-the-scene),
 | W4 | Colours | One picture, 128 × 32, for every paint, ours and the pack's. Hour and season change the picture, never a corner. |
 | W5 | A level's file | Two marks more in `land`, `~` a river and `=` a bridge; and beside it `heights`, rows of digits, `slopes` and `rivers`. All are written out by the tool and only checked by the game, since heights alone do not say everything: two slopes back to back look level. Each may be left out, and then the land is flat. `look`: the season, and from which wave which hour. |
 | W6 | The rules stay flat | They read none of W5; known games keep their fingerprints. The hash of the first level changes with its `look`, so a game under way there starts again, once. |
-| W7 | Land | Merged in squares of about 45 cells, near and far; a wall that a neighbour hides is not made. A river's bed is open to the sea below, so rivers lie at the sea's height, and a file with one higher up is refused. |
+| W7 | Land | Merged in squares of about 45 cells, near and far; a wall that a neighbour hides is not made, or the heaviest picture has 7% more triangles. A river's bed is open to the sea below, so rivers lie at the sea's height, and a file with one higher up is refused. |
 | W8 | Water | One plane, coloured by how far the land is, counted once when a level opens. |
 | W9 | Shadows | One square around the land, drawn again when something is built, changed or sold, or the screen has a new size. The sun stands still, so the hour needs none. Enemies get a soft disc. |
 | W10 | Towers and the keep | From the pack where one fits: arrow and cannon; the frost tower and the lamps stay ours. All keep their levels apart at a glance, as now. |
 | W11 | Houses | Now and then on a wood cell beside another. Only in the picture; in the file such a cell is wood. |
-| W12 | Loading | Land and towers in one file. The game waits for it at most 1.5 seconds, then starts with plain shapes; when the file comes, the scene is made anew in the game under way. If it does not come, they stay. |
-| W13 | The measuring script | Counts calls and triangles of the first level and all sixteen lands, whole, with 40 towers and 150 enemies, at 360 × 640; fails at a fifth over. Times three of them, the first, the largest and the busiest, with the CPU six times slower, and only writes these down. It also takes a picture of each land and hour. |
-| W14 | Left out | Moving the view: `td-camera`; until then the whole land is shown, so a large one is small. Lamplight on the ground: `td-light`. Lands for friends: `td-coop`. New levels in the game: `td-content`. |
+| W12 | Loading | Land and towers in one file. The game waits for it at most 1.5 seconds, and not past the sixth second of the page, since the hub gives up at the tenth; then starts with plain shapes; when the file comes, the scene is made anew in the game under way. If it does not come, they stay. |
+| W13 | The measuring script | Counts calls and triangles of the first level and all sixteen lands, whole, with 40 towers and 150 enemies, at 360 × 640; fails at a fifth over, or when the page complains. Times three of them, the first, the largest and the busiest, with the CPU six times slower, and only writes these down. It also takes a picture of each land and hour. |
+| W14 | Heights | One function for every point of the ground, held against the drawn pieces by a test: the pack's slopes and bridges are curved. |
+| W15 | Left out | Moving the view: `td-camera`; until then the whole land is shown, so a large one is small. Lamplight on the ground: `td-light`. Lands for friends: `td-coop`. New levels in the game: `td-content`. |
 
 ## Paths you may change
 

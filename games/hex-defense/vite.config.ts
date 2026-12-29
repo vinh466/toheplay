@@ -1,10 +1,12 @@
 // Builds Thủ Thành into dist/, as games/hello does: a self-contained static folder with relative URLs (base './') and
 // its game.json, which is validated against the contract first. Spec: docs/architecture/contracts/game-contract.md §2.
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { manifestSchema } from '@toheplay/contract';
 import { defineConfig, type Plugin } from 'vite';
 
+const LICENCES = 'licenses.md';
 const manifestFile = fileURLToPath(new URL('./game.json', import.meta.url));
 
 /** Emits game.json next to the entry, after checking it against the contract and the bundle. */
@@ -31,6 +33,19 @@ function gameManifest(): Plugin {
   };
 }
 
+/** The reader of packed models is a part of Three.js with an author and a licence of its own. */
+function decoderLicence(): Plugin {
+  return {
+    name: 'toheplay-decoder-licence',
+    apply: 'build',
+    enforce: 'post',
+    writeBundle({ dir = '' }) {
+      const licence = readFileSync(fileURLToPath(new URL('./node_modules/meshoptimizer/LICENSE.md', import.meta.url)));
+      appendFileSync(join(dir, LICENCES), `\n## meshoptimizer (inside three)\n\n${licence}`);
+    },
+  };
+}
+
 /** Leaves the sketch out of a level's file: it is for whoever draws the level, and no phone reads it. */
 export function withoutSketches(): Plugin {
   return {
@@ -51,11 +66,11 @@ export default defineConfig({
   root: fileURLToPath(new URL('./client', import.meta.url)),
   base: './',
   publicDir: false,
-  plugins: [withoutSketches(), gameManifest()],
+  plugins: [withoutSketches(), gameManifest(), decoderLicence()],
   build: {
     outDir: fileURLToPath(new URL('./dist', import.meta.url)),
     emptyOutDir: true,
     // Three.js asks for its licence in every copy.
-    license: { fileName: 'licenses.md' },
+    license: { fileName: LICENCES },
   },
 });

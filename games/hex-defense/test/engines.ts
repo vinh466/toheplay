@@ -12,6 +12,7 @@ import { build, type Rolldown } from 'vite';
 import { BAKED } from '../tools/bake.ts';
 import type * as Everywhere from './everywhere.ts';
 import known from './known.json' with { type: 'json' };
+import { complaintsOf } from './page.ts';
 import { sketches } from './sketches.ts';
 
 const result = (await build({
@@ -33,6 +34,7 @@ await Promise.all(
     const browser = await engine.launch();
     try {
       const page = await browser.newPage();
+      const complaints = complaintsOf(page);
       await page.addScriptTag({ content: code });
       const { played, drawn, leaving } = await page.evaluate(
         async ({ drafts, models }) => {
@@ -66,7 +68,8 @@ await Promise.all(
       const count = (held: object) => Object.values(held).reduce((sum: number, n: number) => sum + n, 0);
       const sums = `${count(leaving.open)} things while open, ${count(leaving.left.at(-1) ?? {})} after`;
       console.log(`${name}: ${clean ? 'nothing left' : 'SOMETHING LEFT'} on the graphics card by ten levels, ${sums}`);
-      if (same && others.length === 0 && clean) return;
+      if (complaints.length > 0) console.error(`${name}: the page complains\n${complaints.join('\n')}`);
+      if (same && others.length === 0 && clean && complaints.length === 0) return;
       if (!clean) console.error(JSON.stringify(leaving, null, 2));
       if (!same) console.error(JSON.stringify({ known, played }, null, 2));
       if (others.length > 0) console.error(others.map((file) => file.name).join(', '));

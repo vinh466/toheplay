@@ -11,7 +11,7 @@ import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/exte
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import { PIECES, type Piece } from './pieces.ts';
 
-export const SOURCE = fileURLToPath(new URL('../assets/source/kaykit-hexagon/', import.meta.url));
+const SOURCE = fileURLToPath(new URL('../assets/source/kaykit-hexagon/', import.meta.url));
 export const BAKED = fileURLToPath(new URL('../client/scene/models/world.glb', import.meta.url));
 
 /** The end of a far shape's name. */

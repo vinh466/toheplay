@@ -12,7 +12,7 @@ import {
 } from 'three';
 import type { EnemyKind, TowerKind } from '../../content/units.ts';
 import type { GameEvent, State } from '../../rules/game.ts';
-import { type Hex, hexKey, roundHex, UNIT } from '../../rules/hex.ts';
+import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import { MAX_WAVE } from '../../rules/level.ts';
 import type { GameMap, Road } from '../../rules/map.ts';
 import { TILT } from './camera.ts';
@@ -22,7 +22,7 @@ import type { ShotLook } from './look.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from './looks.ts';
 import type { Lamps, Materials } from './materials.ts';
 import type { Pieces } from './pieces.ts';
-import { alongRoad, groundOf, SQRT3, toWorld } from './place.ts';
+import { alongRoad, SQRT3, surfaceAt, toWorld } from './place.ts';
 
 const WHITE = new Color('#ffffff');
 const HEALTH = new Color('#5be07a');
@@ -107,9 +107,8 @@ export function createActors(scene: Scene, map: GameMap, pieces: Pieces, materia
   const dim = (colour: Color, power: number) => tint.copy(colour).multiplyScalar(power * lamps.value);
   /** Where a point in the rules' fixed point is, on the ground there. */
   const at = (point: Hex) => {
-    const [q, r] = [point.q / UNIT, point.r / UNIT];
-    const cell = map.byKey.get(hexKey(roundHex(q, r)));
-    return { ...toWorld(q, r), y: cell ? groundOf(cell) : 0 };
+    const here = { q: point.q / UNIT, r: point.r / UNIT };
+    return { ...toWorld(here.q, here.r), y: surfaceAt(map, here) };
   };
   let alive: Puff[] = [];
   /** Where each tower last aimed, by cell. */
@@ -127,8 +126,7 @@ export function createActors(scene: Scene, map: GameMap, pieces: Pieces, materia
       const crowd = towers[tower.kind][tower.level];
       if (!form || !crowd) continue;
       const { x, z } = toWorld(tower.q, tower.r);
-      const cell = map.byKey.get(hexKey(tower));
-      const y = cell ? groundOf(cell) : 0;
+      const y = surfaceAt(map, tower);
       crowd.stands.add(x, y, z, WHITE);
       if (form.turns) crowd.turns?.add(x, y + form.turns.at, z, WHITE, 1, 1, aims.get(hexKey(tower)) ?? 0);
       pools.add(x, y + 0.03, z + 0.15, dim(look.lamp, 0.17), 4.4);
@@ -166,8 +164,7 @@ export function createActors(scene: Scene, map: GameMap, pieces: Pieces, materia
       const { shape, size, colour, from: muzzle, arc, halo } = look.shot;
       const from = toWorld(shot.from.q, shot.from.r);
       const to = at(shot.at);
-      const cell = map.byKey.get(hexKey(shot.from));
-      const start = (cell ? groundOf(cell) : 0) + muzzle;
+      const start = surfaceAt(map, shot.from) + muzzle;
       const flown = MathUtils.clamp((state.step - 1 - shot.fired + between) / (shot.lands - shot.fired), 0, 1);
       const y = MathUtils.lerp(start, to.y + 0.35, flown) + Math.sin(Math.PI * flown) * arc;
       const x = MathUtils.lerp(from.x, to.x, flown);

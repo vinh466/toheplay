@@ -30,7 +30,7 @@ const letters = (before: string, all: string, after = '') => [...all].map((lette
 const isGun = (part: string) => part.startsWith('catapult_');
 
 export const PIECES: readonly Piece[] = [
-  ...from('tiles/base', ['hex_grass', 'hex_grass_bottom', 'hex_grass_sloped_low', 'hex_grass_sloped_high']),
+  ...from('tiles/base', ['hex_grass', 'hex_grass_bottom']),
   ...from('tiles/roads', [...letters('hex_road_', 'ABCDEFGHIJKLM'), 'hex_road_A_sloped_low', 'hex_road_A_sloped_high']),
   ...from('tiles/rivers/waterless', [
     ...letters('hex_river_', 'ABCDEFGHIJKL', '_waterless'),
@@ -51,19 +51,17 @@ export const PIECES: readonly Piece[] = [
   ...from('buildings/blue', ['building_castle_blue'], 0.5, 0.14),
   ...from('buildings/blue', ['building_home_A_blue', 'building_home_B_blue'], 0.5, 0.16),
   ...from('buildings/yellow', ['building_windmill_yellow', 'building_well_yellow'], 0.45, 0.14),
-  ...from('buildings/blue', ['building_tower_A_blue', 'building_tower_B_blue'], 0.5, 0.14),
+  ...from('buildings/blue', ['building_tower_A_blue', 'building_tower_B_blue'], 0.5),
   {
     name: 'catapult',
     file: 'buildings/blue/building_tower_catapult_blue',
     near: 0.5,
-    far: 0.14,
     only: (part) => !isGun(part),
   },
   {
     name: 'catapult_gun',
     file: 'buildings/blue/building_tower_catapult_blue',
     near: 0.6,
-    far: 0.2,
     only: isGun,
     down: 1.4,
   },

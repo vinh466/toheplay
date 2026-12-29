@@ -63,7 +63,7 @@ export function shoreOf(scenery: Scenery, pieces: Pieces, { left: from, right, t
   const away = new Float32Array(wide * high).fill(DEEP);
   const lines = new Map<string, Spot[]>();
   for (const cell of scenery.cells) {
-    // Inland no water is seen but a river's, which has its own.
+    // Inland no water is seen but a river's, which is as deep as the sea far out.
     const isInland = [0, 1, 2, 3, 4, 5].every((side) => besideOn(scenery, cell, side)?.bridge === false);
     if (cell.bridge || isInland) continue;
     const { name, turn } = tileOf(scenery, cell, 0, 0);

@@ -153,14 +153,16 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **The land is made of the free pack's pieces,** one for each cell: `tiles.ts` finds it by the sides at which a road, a
   river or the sea goes on, and how it is turned. They are merged in squares of about 45 cells. Each has a near mesh and
   a simpler far one. A square off the screen is not drawn; zoomed out, where a cell is narrower than 30 px, all show
-  their far mesh. A wall that a neighbour hides is never made. So a picture costs what is on the screen, not how large
-  the land is. A test looks at every land from the player's side and counts places where one sees through it.
+  their far mesh. A wall that a neighbour hides is not made; that saves up to 7% of the triangles where shadows are
+  drawn too. So a picture costs what is on the screen, not how large the land is. A test looks at every land from the
+  player's side and counts places where one sees through it.
+- **One function says how high the ground is** at any point, `surfaceAt` in `place.ts`: up a slope, over a bridge.
+  Towers, enemies, shots, bursts, marks and the finger all ask it. A test holds it against the pieces as they are drawn.
 - **Water is one plane,** paler the nearer land is, counted once from where the pieces cut it. Far out it has the colour
   of the sky, so it has no edge. It lies still, since between waves nothing is drawn.
 - **Everything that comes in numbers is instanced:** one shape for each kind, many places. Each has room for its largest
   crowd from the start: a tower on every free cell of this level, and the largest wave a level may have. Only what is in
-  the picture is sent to the graphics card. Nothing is made or thrown away while playing. What is off the screen gets no
-  place.
+  the picture is sent to the graphics card. Nothing is made or thrown away while playing.
 - **One small picture holds every colour,** 128 × 32: a corner names its column and how far down; the hour, the season
   and, in *td-coop*, the player's colour change the picture, not the corners.
 - **Lamplight is a picture of its own** *(td-light)*, 256 × 256, seen from above, drawn in one call however many lamps
@@ -284,10 +286,12 @@ each phone plays the row. In the game:
 
 Budgets are in [the game's page](../product/games/hex-defense.md#budgets). `tools/measure.ts` opens the
 first level and each of the sixteen lands with 40 towers and 150 enemies, with the CPU slowed six times, and writes draw
-calls, triangles and script time beside the budget; it fails when a count is more than a fifth over. Times are for a
-quiet machine and never fail. It also takes a picture of each land at each hour, for a person to look at. On a phone, the settings of the game say
-how many pictures a second the last wave had *(td-feel)*. The hub opens a game in a frame and passes nothing on, so a
-switch in the address would never reach it.
+calls, triangles and script time beside the budget; it fails when the calls of a picture, or the triangles of the one
+that draws the shadows again, are more than a fifth over. Times are for a quiet machine and never fail. It and
+`test/engines.ts` also fail on whatever the page complains of: a shader that does not compile draws nothing and is only
+written to the console. It takes a picture of each land at each hour too, for a person to look at. On a phone, the
+settings of the game say how many pictures a second the last wave had *(td-feel)*. The hub opens a game in a frame and
+passes nothing on, so a switch in the address would never reach it.
 
 What to do when a scene is too heavy, in this order: far meshes sooner, simpler enemies, fewer particles, no shadows,
 fewer pixels; then smaller lands.
@@ -299,7 +303,7 @@ fewer pixels; then smaller lands.
 | Rules, hexagons, levels, save, clock, camera | Unit tests | every commit |
 | The same game as before | Whole games by bots with a known fingerprint, one for each level | every commit |
 | The same game and the same maps everywhere | Those games and every sketch in Node (`test/known.test.ts`, `test/sketch.test.ts`), Chromium and WebKit (`test/engines.ts`, run by `pnpm conformance`) | every pull request |
-| The land | Every land from the player's side without a hole, roads without a step, the right piece on each cell, the cell under the finger however high (`test/world.test.ts`, `test/scene.test.ts`) | every commit |
+| The land | Every land from the player's side without a hole, roads drawn as high as what stands and walks there, open to the right sides, and without a step; the cell under the finger however high (`test/world.test.ts`, `test/scene.test.ts`) | every commit |
 | Models | Each source has its credit and its fingerprint; baking again gives the same file (`test/models.test.ts`) | every commit |
 | The cost of a picture | `tools/measure.ts`, run by `pnpm conformance` | every pull request |
 | The parts of the page | The borders, a look for each level, room for the fullest picture (`test/borders.test.ts`, `test/scene.test.ts`) | every commit |
