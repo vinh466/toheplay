@@ -3,7 +3,7 @@
 // save.
 import type { Page } from '@playwright/test';
 import { PUSH_SPACING_MS } from '../src/sync/numbers.ts';
-import { deviceProfile, deviceRecord, expect, join, serverRow, test, url } from './support.ts';
+import { deviceProfile, deviceRecord, expect, join, seedSave, serverRow, test, url } from './support.ts';
 
 const ID = 'hex-defense';
 
@@ -107,4 +107,23 @@ test('a finger chooses a cell, builds and sells, and lets go of the cell with a 
   await expect(cannon).toBeVisible();
   await board.click({ position: { x: box.width / 2, y: box.height * 0.62 } });
   await expect(game.getByRole('button', { name: 'Bắt đầu đợt 1' })).toBeVisible();
+});
+
+test('a game from before the rules changed is gone, with a line that says so, and the speed stays', async ({
+  page,
+  backend,
+}) => {
+  const profile = await join(page, backend);
+  // The save as it was before levels were files.
+  const tower = { q: 2, r: 0, kind: 'arrow', level: 0, player: 0, spent: 50, cooldown: 0 };
+  const state = { map: 'first', step: 900, phase: 'ready', lives: 18, gold: [90], wave: 1, waveStep: 0, nextId: 11 };
+  const game = { ...state, towers: [tower], foes: [], shots: [] };
+  await seedSave(backend, profile.id, ID, { version: 1, speed: 2, game });
+  await page.goto(url(ID));
+  const hub = frame(page);
+  await expect(hub.getByText('Luật chơi vừa đổi nên ván cũ không chơi tiếp được. Đây là ván mới.')).toBeVisible();
+  await expect(hub.getByRole('button', { name: 'Tốc độ 2×' })).toBeVisible();
+  await hub.getByRole('button', { name: 'Bắt đầu đợt 1' }).click();
+  await expect(hub.getByText('Đợt 1 đang tới.')).toBeVisible();
+  await expect(hub.getByText('Luật chơi vừa đổi')).toHaveCount(0);
 });

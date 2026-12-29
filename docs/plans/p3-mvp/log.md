@@ -396,3 +396,19 @@ Append-only. Newest last.
   not mean fast and careless, and the research, design and building must be solid enough to grow; is anything left to
   research, can we start). Nothing left stops the ground. What is still unknown stands in the plan's M9, each line with
   the packet that must find out first.
+- **2026-12-29. `td-levels` built.** The rules are given a level and know no map or wave by name.
+  - The first level is a file now, and plays as it did: written in the old form, its last state and every hundredth step
+    have the fingerprints they had. Four moments of it, by day, dusk and night, are drawn byte for byte the same.
+  - The form was tried on all twenty lands of the last trial, 125 to 1,126 cells, up to seven gates, a road that splits:
+    the same cells, roads and keep after writing and reading, and a machine plays each to its end. 1.6 to 10.7 kB, 0.5
+    to 1.6 kB packed. For this trial the limit of 700 cells was set to 1,150, and bosses, which the rules do not have
+    yet, were left out of the waves.
+  - Changed against the design: the hash is of the whole file, not only of what the rules read; the tool for sketches is
+    a packet of its own, `td-sketch`.
+  - Eight known games, two levels by four bots, are the same in Node, Chromium and WebKit; `pnpm conformance` checks it.
+    A game changed on an unchanged level under the same version of the rules fails, and says what to do.
+  - The `reviewer` found nothing that breaks today's game, and ten smaller things, all settled here. The largest: the
+    test for "who is nearest" passed with the rule broken, and no known game sold a tower. Each new test was seen to fail
+    with its rule broken. A wave has at most 200 enemies now, which the picture and the save can hold.
+  - For later: the picture draws at most 100 towers of one kind and level, and leaves out the rest without a word. No
+    level is that large yet; `td-parts` settles it with the scene.

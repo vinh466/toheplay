@@ -37,6 +37,12 @@ export function hexDistance(a: Hex, b: Hex): number {
 /** The cell at a column and a row of a map whose odd rows sit half a cell to the right. */
 export const fromOffset = (column: number, row: number): Hex => ({ q: column - (row - (row & 1)) / 2, r: row });
 
+/** The column and the row of a cell on such a map. */
+export const toOffset = (hex: Hex): readonly [column: number, row: number] => [
+  hex.q + (hex.r - (hex.r & 1)) / 2,
+  hex.r,
+];
+
 /** The cell under a point given in cells; for the view, never for the rules. */
 export function roundHex(q: number, r: number): Hex {
   const s = -q - r;

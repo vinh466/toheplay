@@ -7,5 +7,5 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"]
   },
-  "include": ["client", "content", "rules", "test", "game.json", "vite.config.ts", "vitest.config.ts"]
+  "include": ["client", "content", "rules", "test", "tools", "game.json", "vite.config.ts", "vitest.config.ts"]
 }

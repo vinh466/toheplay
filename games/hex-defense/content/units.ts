@@ -1,5 +1,6 @@
-// Every number of the game that is a matter of taste: towers, enemies and waves. Whole numbers only. Times are in
-// steps (20 a second), distances in 1024ths of a cell. A new tower or enemy is a new line here and a shape in models.ts.
+// Every number of the game that is a matter of taste, but for a level's own (levels/): towers and enemies. Whole
+// numbers only. Times are in steps (20 a second), distances in 1024ths of a cell. A new tower or enemy is a new line
+// here and a shape in models.ts. A changed number is a changed game: raise RULES (rules/level.ts).
 import { UNIT } from '../rules/hex.ts';
 
 export const STEPS_PER_SECOND = 20;
@@ -59,42 +60,5 @@ export const ENEMIES: Readonly<Record<EnemyKind, Enemy>> = {
   shell: { health: 80, speed: 36, armour: 8, gold: 12, harm: 1 },
 };
 
-/** A group of a wave: `count` enemies, one each `gap` steps, the first after `after` steps. */
-export interface Group {
-  readonly enemy: EnemyKind;
-  readonly count: number;
-  readonly gap: number;
-  readonly after: number;
-}
-
-export interface Wave {
-  readonly groups: readonly Group[];
-  /** Health of everyone in it, in percent. */
-  readonly health: number;
-  /** Gold for clearing it. */
-  readonly reward: number;
-}
-
-const group = (enemy: EnemyKind, count: number, gap: number, after = 0): Group => ({ enemy, count, gap, after });
-
-export const WAVES: readonly Wave[] = [
-  { groups: [group('walker', 10, 28)], health: 100, reward: 25 },
-  { groups: [group('walker', 14, 22), group('runner', 6, 18, 220)], health: 115, reward: 30 },
-  { groups: [group('runner', 20, 14)], health: 145, reward: 30 },
-  { groups: [group('walker', 18, 18), group('shell', 6, 34, 140)], health: 175, reward: 35 },
-  { groups: [group('brute', 4, 90), group('walker', 16, 20, 60)], health: 210, reward: 40 },
-  { groups: [group('shell', 14, 26), group('runner', 16, 12, 200)], health: 260, reward: 45 },
-  { groups: [group('walker', 34, 10), group('runner', 14, 14, 240)], health: 330, reward: 50 },
-  { groups: [group('brute', 7, 64), group('shell', 14, 24, 80)], health: 400, reward: 55 },
-  { groups: [group('runner', 40, 8), group('shell', 16, 20, 140)], health: 490, reward: 60 },
-  {
-    groups: [group('walker', 32, 11), group('brute', 11, 46, 60), group('runner', 22, 10, 420)],
-    health: 590,
-    reward: 0,
-  },
-];
-
-export const START_GOLD = 150;
-export const START_LIVES = 20;
 /** What selling gives back, in percent of everything spent on the tower. */
 export const SELL_PERCENT = 70;

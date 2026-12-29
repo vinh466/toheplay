@@ -1,0 +1,65 @@
+{
+  "format": "thu-thanh/level",
+  "version": 1,
+  "rules": 2,
+  "id": "crossroads",
+  "hash": "7ebce46bf739024125145c1911b10f727a7de694aa86df5a5787390b8a12fd6a",
+  "play": {
+    "land": [
+      ".#..  ..#..",
+      "t#......#..",
+      "..#.....#.o",
+      ".#.....##..",
+      "..#....#.#.",
+      "t.#####..##",
+      ".....#....#",
+      "....#...##o",
+      ".....#...#.",
+      "t....#..#..",
+      " .....#.#..",
+      " ....###..."
+    ],
+    "gates": [
+      { "at": [1, 0], "ways": ["1121100121112"] },
+      { "at": [8, 0], "ways": ["1222233121112", "121110223122233"] }
+    ],
+    "waves": [
+      {
+        "groups": [
+          { "enemy": "walker", "count": 8, "gap": 26, "after": 0, "gate": 0 },
+          { "enemy": "walker", "count": 8, "gap": 26, "after": 10, "gate": 1 }
+        ],
+        "health": 100,
+        "reward": 30
+      },
+      {
+        "groups": [
+          { "enemy": "runner", "count": 9, "gap": 18, "after": 0, "gate": 1 },
+          { "enemy": "shell", "count": 4, "gap": 40, "after": 60, "gate": 0 }
+        ],
+        "health": 130,
+        "reward": 35
+      },
+      {
+        "groups": [
+          { "enemy": "brute", "count": 5, "gap": 70, "after": 0, "gate": 1 },
+          { "enemy": "runner", "count": 12, "gap": 14, "after": 80, "gate": 0 }
+        ],
+        "health": 170,
+        "reward": 40
+      },
+      {
+        "groups": [
+          { "enemy": "walker", "count": 21, "gap": 12, "after": 0, "gate": 1 },
+          { "enemy": "shell", "count": 9, "gap": 24, "after": 30, "gate": 0 },
+          { "enemy": "brute", "count": 3, "gap": 90, "after": 60, "gate": 1 }
+        ],
+        "health": 230,
+        "reward": 0
+      }
+    ],
+    "gold": 260,
+    "lives": 20,
+    "towers": ["cannon", "arrow", "frost"]
+  }
+}

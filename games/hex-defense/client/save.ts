@@ -1,10 +1,12 @@
 // The game's one save: the whole state of the game under way, so it continues at the very step it was left, and the
-// player's speed. A save that does not read is dropped, never repaired: the player starts a new game.
+// player's speed. It names the version of the rules and the level's content it was played with: a game from others is
+// dropped, and so is one that does not read. Nothing is repaired; the player starts a new game and is told so.
 import type { JsonValue } from '@toheplay/game-sdk';
-import { MAPS } from '../content/maps.ts';
-import { ENEMIES, TOWERS, type TowerKind, WAVES } from '../content/units.ts';
+import { levelById } from '../content/levels.ts';
+import { ENEMIES, TOWERS, type TowerKind } from '../content/units.ts';
 import type { State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
+import { type Level, RULES } from '../rules/level.ts';
 
 export const SPEEDS = [1, 2, 3] as const;
 export type Speed = (typeof SPEEDS)[number];
@@ -12,6 +14,11 @@ export type Speed = (typeof SPEEDS)[number];
 export interface Save {
   readonly speed: Speed;
   readonly game: State | null;
+}
+
+export interface Kept extends Save {
+  /** There was a game under way, and it cannot go on. */
+  readonly dropped: boolean;
 }
 
 type Raw = Record<string, unknown>;
@@ -24,13 +31,13 @@ const every = (value: unknown, check: (item: Raw) => boolean): boolean =>
 const isLevel = (kind: unknown, level: unknown): boolean =>
   typeof kind === 'string' && Object.hasOwn(TOWERS, kind) && whole(level) && level < TOWERS[kind as TowerKind].length;
 
-function isState(value: unknown): value is State {
+/** Whether a value is a game of this level that the rules can go on with. */
+export function isState(value: unknown, level: Level): value is State {
   if (!isRecord(value)) return false;
-  const map = typeof value.map === 'string' && Object.hasOwn(MAPS, value.map) ? MAPS[value.map] : undefined;
   // A wave can still be started, or is under way.
-  const waves = value.phase === 'ready' ? WAVES.length - 1 : WAVES.length;
+  const waves = value.phase === 'ready' ? level.waves.length - 1 : level.waves.length;
   return (
-    map !== undefined &&
+    value.level === level.id &&
     ['ready', 'wave', 'won', 'lost'].includes(value.phase as string) &&
     [value.step, value.lives, value.wave, value.waveStep, value.nextId].every(whole) &&
     (value.wave as number) <= waves &&
@@ -42,8 +49,9 @@ function isState(value: unknown): value is State {
       value.towers,
       (tower) =>
         isHex(tower) &&
-        map.byKey.get(hexKey(tower as unknown as Hex))?.ground === 'grass' &&
+        level.map.byKey.get(hexKey(tower as unknown as Hex))?.ground === 'grass' &&
         isLevel(tower.kind, tower.level) &&
+        level.towers.includes(tower.kind as TowerKind) &&
         tower.player === 0 &&
         whole(tower.spent) &&
         whole(tower.cooldown),
@@ -53,7 +61,8 @@ function isState(value: unknown): value is State {
       (foe) =>
         typeof foe.kind === 'string' &&
         Object.hasOwn(ENEMIES, foe.kind) &&
-        [foe.id, foe.maxHealth, foe.health, foe.distance, foe.moved, foe.slow].every(whole) &&
+        level.map.roads[foe.road as number] !== undefined &&
+        [foe.id, foe.road, foe.maxHealth, foe.health, foe.distance, foe.moved, foe.slow].every(whole) &&
         (foe.health as number) > 0,
     ) &&
     every(
@@ -68,14 +77,23 @@ function isState(value: unknown): value is State {
   );
 }
 
-export function readSave(raw: unknown): Save {
-  if (!isRecord(raw) || raw.version !== 1) return { speed: 1, game: null };
+/** Whether someone would miss this game, of any version: something was done in it, and it was not over. */
+const isUnderWay = ({ phase, wave, towers }: Raw): boolean =>
+  phase !== 'won' && phase !== 'lost' && ((whole(wave) && wave > 0) || (Array.isArray(towers) && towers.length > 0));
+
+export function readSave(raw: unknown): Kept {
+  if (!isRecord(raw)) return { speed: 1, game: null, dropped: false };
+  // The speed means the same in every version so far.
   const speed = SPEEDS.find((times) => times === raw.speed) ?? 1;
-  return { speed, game: isState(raw.game) ? structuredClone(raw.game) : null };
+  const old = isRecord(raw.game) ? raw.game : undefined;
+  if (!old) return { speed, game: null, dropped: false };
+  const level = levelById(old.level);
+  const same = raw.version === 2 && raw.rules === RULES && level !== undefined && raw.hash === level.hash;
+  const game = same && isState(old, level) ? structuredClone(old) : null;
+  return { speed, game, dropped: game === null && isUnderWay(old) };
 }
 
-export const writeSave = ({ speed, game }: Save): JsonValue => ({
-  version: 1,
-  speed,
-  game: game as unknown as JsonValue,
-});
+export function writeSave({ speed, game }: Save): JsonValue {
+  const hash = game && levelById(game.level)?.hash;
+  return { version: 2, rules: RULES, speed, hash: hash ?? null, game: game as unknown as JsonValue };
+}

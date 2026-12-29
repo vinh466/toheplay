@@ -32,20 +32,33 @@ Parts not in the code name the packet that brings them, in *italics*.
 
 | Part | What | Who reads it |
 | --- | --- | --- |
-| `format`, `version` | `thu-thanh/level`, a number | everyone, first |
+| `format`, `version` | `thu-thanh/level`, and the version of this form | everyone, first |
 | `rules` | The version of the rules it was made for | game, server |
-| `hash` | SHA-256 of `play`, written in one fixed way | everyone |
-| `play` | Cells as rows of text, roads, gates, keep, hour, season, waves, gold, lives, the map's rules and which of them are open, the strength found | rules, scene |
-| `text` | Name and hint, Vietnamese and English | panels |
-| `draft` | The sketch: road points, heights, brushes. Only for editing; not sent to phones | Studio |
+| `id` | Its name in a list and in a save | everyone |
+| `hash` | SHA-256 of the whole file but this and `draft`, written in one fixed way | everyone |
+| `play` | What a game is made of, below | rules, scene |
+| `text` *(td-screens)* | Name and hint, Vietnamese and English | panels |
+| `draft` *(td-sketch)* | The sketch: road points, heights, brushes. Only for editing; not sent to phones | Studio |
+
+| In `play` | How it is written |
+| --- | --- |
+| `land` | Rows of text, odd rows half a cell to the right: `.` free, `#` road, `t` tree, `o` rock, a space is sea |
+| `gates` | Each `at` a column and a row, with one or more `ways`: a string of digits, each the direction of one step, 0 to 5 clockwise from the east. So a road has no gap, and all end in one cell, the keep |
+| `waves` | Groups (which enemy, how many, how far apart, when, from which gate), health in percent, reward |
+| `gold`, `lives`, `towers` | What one starts with, and what may be built |
+| Later | Heights, hour and season *(td-world)*; whose land *(td-coop)*; the map's rules and which are open *(td-forms)* |
 
 - **The cells are the truth, not the sketch:** the tool computes with fractions, which two machines may round
   differently. Opening a pack whose sketch gives other cells says so.
-- **Whole numbers only** in `play`, each with a smallest and a largest value.
+- **Whole numbers only** in `play`, each with a smallest and a largest value. A name the form does not know is a fault,
+  so a slip of the pen is found.
+- **Version 1 is a promise from the day a pack leaves the repository** *(packs)*. Until then it may still grow. After
+  that a changed form is version 2, with code that reads both.
+- **`node tools/seal.ts`** names a file again after a change; a test fails if someone forgets.
 - **Other kinds later:** `thu-thanh/numbers` for the table of towers and enemies. Every level is played by machines
   again after such a change.
 
-## 3. The four parts under two pages *(td-levels, td-parts, td-studio)*
+## 3. The four parts under two pages *(td-parts, td-sketch, td-studio)*
 
 | Part | Does | Runs in |
 | --- | --- | --- |

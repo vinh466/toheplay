@@ -5,7 +5,7 @@
   [Q-057](../../../questions.md#q-057-does-the-mvp-bring-a-studio-and-for-whom),
   [ADR-0016](../../../decisions/0016-levels-as-packs-and-a-studio.md).
 - **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
-- **Depends on:** `td-levels` (the pack), `td-world` (the land), `td-balance` (the machines).
+- **Depends on:** `td-levels` (the pack), `td-sketch` (the tool), `td-world` (the land), `td-balance` (the machines).
 - **Asked:** the owner, 2026-12-29: "có thẻ có cả studio" (perhaps with a studio).
 
 ## Goal
