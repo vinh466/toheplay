@@ -525,3 +525,39 @@ Append-only. Newest last.
     mends.
   - **Arrow keys began at the enemies' gate,** which on a large land is far from where one looks. They begin in the
     middle of the screen now.
+- **2026-12-30. `td-camera` merged (#55); `td-balance` built.** `pnpm --filter @toheplay/game-hex-defense balance` lets
+  three kinds of player play the first level and sixteen trial lands, finds how strong the enemies of each must be, and
+  says which targets are missed. What it found is in `games/hex-defense/test/balance.json`; the targets and where they
+  stand are on [the game's page](../../product/games/hex-defense.md#balance).
+  - **No kind of tower is enough alone any more, and each is needed.** Before, cannons alone won every game on four lands,
+    and who had frost and cannons lost nothing without bows. Now an ordinary player wins at most half as often with one
+    kind as with all, and a good one holds a third less without bows or frost and 39% less without cannons.
+  - **Four rules did it, not numbers alone:** a cannon hurts 60% more what frost has slowed; a cannonball falls where it
+    was aimed, so what is quick has left; frost cannot hold a runner; armour is thicker. The panel says so of cannon and
+    frost. Numbers alone were tried first: whatever made bows weaker alone made them useless in company. Only an enemy
+    that frost and cannons cannot deal with changed that.
+  - **The first level** keeps its land, waves and towers. Its enemies have 49% of their health now, since bows and
+    cannons hit less hard; the ordinary bot wins it 98 times of 100, before 96.
+  - **A game under way starts again, once:** the rules are version 3. Settings stay.
+  - **Missed, and left;** the test holds the list and fails when it changes:
+    - The weak bot at "Dễ" wins 85 of 100 on two lands only; 73 to 83 on seven, 52 to 67 on four with several roads.
+      Weaker enemies hardly help who leaves a road empty `[A]`. "Dễ" is not in the game yet: `td-content` must give it
+      something besides, more gold or lives perhaps `[A]`.
+    - The good bot loses a third of its games on 3.2 (`bon-cua`), fewer wins than the ordinary one, and 4 of 100 on 3.4.
+      3.2 has four roads and they are the shortest of all, 12 to 17 cells; whether that is why is not known.
+      `td-content` must look at that land before it becomes a level.
+    - A good player with bows alone wins 20 of 100 on 1.2 at "Khó". Two small lands take 4.1 and 4.9 minutes, not 5.
+  - **The players were wrong twice, and it looked like the towers' fault.** The good one never sold a tower, and lost to
+    the ordinary one where good places are few; now it does. The ordinary one was made worse by liking one kind too
+    much, so with bows alone it won the first level more often; now it forgets a third of its gold, which weighs on
+    all alike.
+  - **What bots cannot say:** whether it is fun, and how hard it is for a person. The ordinary one was only set so that
+    it wins the first level, as the owner had played it, 96 times of 100.
+  - **The review** (one `reviewer`, effort high) found eleven things: the command could leave the known games old
+    without a word, a test played other games than the lab, a level without a wish got the weakest enemies, the judge
+    went below nothing for a lone enemy at a fork. All are mended. The rules added since were each broken in a copy to
+    see a test fail. The reviewer has not read the mends, nor the rule about runners, nor the good bot's selling.
+  - **For later packets:** `td-light` adds ghosts and lamps to the bench, `td-bosses` its bosses (`hold` is there for
+    them), `td-content` turns the trial lands into levels, with their own waves; "no bows" may be a challenge again.
+  - **How long it takes:** three minutes with the machine to itself (179 s), not the two the packet asked for; seven to
+    eleven beside other work. The same table came out both times. `--only` and `--try` answer in less.

@@ -26,7 +26,7 @@ alone](../../../research/2026-12-28-borders-campaign-and-bosses.md#3-sixteen-lan
 | # | Point | Proposal `[A]` |
 | --- | --- | --- |
 | B1 | Where it lives | `games/hex-defense/bots/`, pure like the rules, so Node and a worker of the Studio run the same players. It may import rules and content; nothing a phone loads imports it. |
-| B2 | One player, three skills | One way of judging a choice: how much harm it adds to the coming waves for its price, by the tables of `content/`. Good, ordinary and weak differ in how often they look, how far they misjudge, and how long they let gold lie. The trial's had fixed plans, so its results came in steps of a third, and a new tower would have needed new plans. |
+| B2 | One player, three skills | One way of judging a choice: how much harm it adds to the coming waves for its price, by the tables of `content/`. Good, ordinary and weak differ in how often they look, how far they misjudge, how many places they think of, and how much gold they let lie; only the good one sells a tower for a better one in its place, without which it lost where good places are few. The trial's had fixed plans, so its results came in steps of a third, and a new tower would have needed new plans. |
 | B3 | Chance | From a seed, so a run can be repeated and a change compared on the same games. |
 | B4 | One number for a level | `strength` in `play`: percent on the health of all its enemies, beside the health of each wave. The search turns this one number; a map's "Dễ" and "Khó" will turn it too *(td-content)*. |
 | B5 | What a level wishes | How often the ordinary player should win, in `draft`: it is for its maker, and no game reads it. |
@@ -37,6 +37,10 @@ alone](../../../research/2026-12-28-borders-campaign-and-bosses.md#3-sixteen-lan
 | B10 | What stays | The first level keeps its land, its waves and its three towers until there is a second one to bring frost. |
 | B11 | When it runs | By hand after a change of rules or content: `pnpm --filter @toheplay/game-hex-defense balance`. It writes what it found to a file with the version of the rules; a test on every commit fails when that file is older than the rules, and plays the game's own levels again, few games each. The whole bench is too long for every commit. |
 | B12 | Left out | Bosses, light, poison, last forms, three strengths to choose from, a second level, sound and light for breaking ice (`td-feel`). |
+| B13 | A cannonball falls where it was aimed | Added while tuning: until now it followed its enemy like an arrow, and nothing could escape it. Whoever is quick has left by the time it lands. |
+| B14 | Frost cannot hold a runner | Added while tuning. Frost held everyone alike, so frost with cannons answered every enemy, and whoever built bows as well won less often. Half as long changed nothing; not at all gives every kind of tower its work. A number of the enemy (`hold`, percent), so that a boss may be held for a while. |
+| B15 | What a target asks | Changed while tuning, each for a reason. *One kind alone:* no longer "never wins", for a good player can hold nearly twice what an ordinary one holds. Now: an ordinary player with one kind wins at most half as often as with all, and a good one with one kind never wins at "Khó". *Every kind earns its place:* no longer how many wins it is seen in, which says what a bot likes, but what is lost without it. *"Dễ"* is half the enemies' health, not 0.6: with 0.6 the weak player still lost half its games on lands with several gates. |
+| B16 | A target that is missed | Stays in the list of the test with its level, and in the log with its reason. A new miss fails the test, and so does one that is gone and still in the list. |
 
 ## Paths you may change
 

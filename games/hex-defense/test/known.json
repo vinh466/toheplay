@@ -1,22 +1,22 @@
 {
-  "rules": 2,
+  "rules": 3,
   "levels": {
     "first": {
-      "hash": "92f58b30e815b156f0fcda7ca3b133207c546951225efdcbb329842ad8fc68b4",
+      "hash": "a94b2e2fc9081d0a2edd98b955e7bef1a7e05ff42147e50ae2ad1d68fa88558b",
       "games": {
-        "mixed": 2003650750,
-        "bows": 3414617651,
-        "cannons": 4125143227,
-        "trader": 3755206108
+        "mixed": 2788565340,
+        "bows": 3516472473,
+        "cannons": 1936100440,
+        "trader": 3122398476
       }
     },
     "crossroads": {
-      "hash": "b27c1c0b44511c59f4255e8372c67bd3255c7e38c4d6c0cbd96f76524c6676ae",
+      "hash": "207dba90bde5d7322a9c7495fc3b1937095600d10a926b134ffd1264cd38127a",
       "games": {
-        "mixed": 3574484101,
-        "bows": 186024100,
-        "cannons": 1209114483,
-        "trader": 1069852508
+        "mixed": 2134975337,
+        "bows": 2255921901,
+        "cannons": 1467930660,
+        "trader": 2417461513
       }
     }
   }

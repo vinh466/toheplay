@@ -7,7 +7,7 @@ import type { GameMap, Gate } from './map.ts';
 import { isRecord, type Reader, reader } from './read.ts';
 
 /** Raised whenever a rule or a number changes a game: test/known.json holds the games it stands for. */
-export const RULES = 2;
+export const RULES = 3;
 export const FORMAT = 'thu-thanh/level';
 /** The version of the file's form. */
 export const FORM = 1;
@@ -27,7 +27,7 @@ export interface Group {
 
 export interface Wave {
   readonly groups: readonly Group[];
-  /** Health of everyone in it, in percent. */
+  /** Health of everyone in it, in percent; the level's `strength` comes on top. */
   readonly health: number;
   /** Gold for clearing it. */
   readonly reward: number;
@@ -39,6 +39,8 @@ export interface Level {
   readonly hash: string;
   readonly map: GameMap;
   readonly waves: readonly Wave[];
+  /** Health of every enemy of the level, in percent. A machine finds it (bots/strength.ts); nobody guesses it. */
+  readonly strength: number;
   readonly gold: number;
   readonly lives: number;
   /** What may be built here. */
@@ -85,10 +87,11 @@ export function readLevel(raw: unknown): Read {
   }
   const id = read.text(top.id, 'id', /^[a-z0-9]+(-[a-z0-9]+)*$/);
   const hash = read.text(top.hash, 'hash', /^[0-9a-f]{64}$/);
-  const names = ['land', 'gates', 'waves', 'gold', 'lives', 'towers', 'look'];
+  const names = ['land', 'gates', 'waves', 'strength', 'gold', 'lives', 'towers', 'look'];
   const play = read.record(top.play, 'play', names, ['heights', 'slopes', 'rivers']);
   const map = readMap(read, faults, play);
   const waves = read.list(play.waves, 'play.waves', MOST.waves).map((wave, i) => readWave(read, wave, i, map.gates));
+  const strength = read.whole(play.strength, 'play.strength', 1, 10_000);
   const gold = read.whole(play.gold, 'play.gold', 0, 100_000);
   const lives = read.whole(play.lives, 'play.lives', 1, 1000);
   const kinds = Object.keys(TOWERS) as TowerKind[];
@@ -97,7 +100,7 @@ export function readLevel(raw: unknown): Read {
     .map((kind, i) => read.oneOf(kind, `play.towers.${i}`, kinds));
   if (new Set(towers).size !== towers.length && faults.length === 0) read.wrong('play.towers');
   const look = readLook(read, play.look);
-  return faults.length > 0 ? { faults } : { level: { id, hash, map, waves, gold, lives, towers, look } };
+  return faults.length > 0 ? { faults } : { level: { id, hash, map, waves, strength, gold, lives, towers, look } };
 }
 
 function readWave(read: Reader, value: unknown, index: number, gates: readonly Gate[]): Wave {

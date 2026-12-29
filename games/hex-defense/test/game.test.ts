@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
-import { ENEMIES, SELL_PERCENT, STEPS_PER_SECOND, TOWERS } from '../content/units.ts';
+import { ENEMIES, type EnemyKind, SELL_PERCENT, STEPS_PER_SECOND, TOWERS } from '../content/units.ts';
 import { allowed, type Command, command, fingerprint, newGame, type State, step } from '../rules/game.ts';
-import { UNIT } from '../rules/hex.ts';
+import { type Hex, sameHex, UNIT } from '../rules/hex.ts';
 import type { Road } from '../rules/map.ts';
 import { playBot, spots } from './bot.ts';
 import { CROSSROADS } from './known.ts';
@@ -96,7 +96,7 @@ describe('a wave', () => {
   });
 
   /** A wave under way with these enemies standing on the road, and nobody else to come. */
-  const field = (foes: { kind: 'walker' | 'brute'; distance: number }[]) => {
+  const field = (foes: { kind: EnemyKind; distance: number }[]) => {
     const state = newGame(LEVEL);
     state.gold = [1000];
     state.phase = 'wave';
@@ -160,6 +160,65 @@ describe('a wave', () => {
     until(shell, (s) => (s.foes[0]?.health ?? 0) < 1000);
     expect(shell.foes[0]?.health).toBe(1000 - Math.max(1, (TOWERS.arrow[0]?.damage ?? 0) - ENEMIES.shell.armour));
   });
+
+  it('frost holds nobody who is quick, and first takes one it can hold', () => {
+    const shotAt = (foes: { kind: EnemyKind; distance: number }[]) => {
+      const state = field(foes);
+      command(LEVEL, state, build('frost'));
+      until(state, (s) => s.shots.length > 0);
+      const target = state.shots[0]?.target;
+      until(state, (s) => s.shots.length === 0);
+      return { target, slow: state.foes.map((foe) => foe.slow) };
+    };
+    const { slow } = TOWERS.frost[0] as { slow: number };
+    const runner = { kind: 'runner', distance: 5 * UNIT } as const;
+    expect(shotAt([runner])).toEqual({ target: 1, slow: [0] });
+    // The runner is nearer to the keep; two cells behind it somebody walks whom frost can hold.
+    expect(shotAt([runner, { kind: 'walker', distance: 3.5 * UNIT }])).toEqual({ target: 2, slow: [0, slow] });
+  });
+
+  it('a cannon breaks ice, before armour takes its part; frost and bows do not', () => {
+    const hurt = (kind: 'arrow' | 'cannon' | 'frost', slow: number, enemy: 'shell' | 'walker' = 'shell') => {
+      const state = field([{ kind: enemy, distance: 5 * UNIT }]);
+      (state.foes[0] as State['foes'][number]).slow = slow;
+      command(LEVEL, state, build(kind));
+      until(state, (s) => (s.foes[0]?.health ?? 0) < 1000);
+      return 1000 - (state.foes[0]?.health ?? 0);
+    };
+    const { damage, onIce } = TOWERS.cannon[0] as { damage: number; onIce: number };
+    expect(onIce).toBe(160);
+    expect(hurt('cannon', 0)).toBe(damage - ENEMIES.shell.armour);
+    expect(hurt('cannon', 1000)).toBe(Math.floor((damage * onIce) / 100) - ENEMIES.shell.armour);
+    for (const kind of ['arrow', 'frost'] as const) expect(hurt(kind, 1000, 'walker')).toBe(TOWERS[kind][0]?.damage);
+  });
+
+  it('a cannonball falls where it was aimed, and who is quick has left; an arrow follows', () => {
+    const shotAt = (kind: 'arrow' | 'cannon', enemy: 'runner' | 'walker') => {
+      const state = field([{ kind: enemy, distance: 5 * UNIT }]);
+      command(LEVEL, state, build(kind));
+      until(state, (s) => s.shots.length > 0);
+      const aimed = state.shots[0]?.at;
+      for (;;) {
+        const hit = step(LEVEL, state).find((event) => event.type === 'hit');
+        if (hit) return { hurt: 1000 - (state.foes[0]?.health ?? 0), stayed: sameHex(hit.at, aimed as Hex) };
+      }
+    };
+    expect(shotAt('cannon', 'runner')).toEqual({ hurt: 0, stayed: true });
+    expect(shotAt('cannon', 'walker')).toEqual({ hurt: TOWERS.cannon[0]?.damage, stayed: true });
+    expect(shotAt('arrow', 'runner')).toEqual({ hurt: TOWERS.arrow[0]?.damage, stayed: false });
+  });
+
+  it("a level's strength is on everyone's health, in whole numbers", () => {
+    const first = (strength: number) => {
+      const level = { ...LEVEL, strength };
+      const state = newGame(level);
+      command(level, state, { type: 'wave', player: 0 });
+      return until(state, (s) => s.foes.length > 0, level).foes[0]?.maxHealth;
+    };
+    expect(first(100)).toBe(ENEMIES.walker.health);
+    expect(first(133)).toBe(Math.floor((ENEMIES.walker.health * 133) / 100));
+    expect(first(1), 'never nobody').toBe(1);
+  });
 });
 
 describe('a whole game', () => {
@@ -201,27 +260,6 @@ describe('a whole game', () => {
       return fingerprint(state);
     };
     expect(run(150)).toBe(run(-1));
-  });
-
-  // The first level was code before it was a file. Written as it was then, its games are the same, step for step. This
-  // goes with the first change of the level or the rules that is meant; known.json stays.
-  it('is the game it was before levels were files', () => {
-    const before = ({ level, foes, ...rest }: State) =>
-      ({ map: level, ...rest, foes: foes.map(({ road: _road, ...foe }) => foe) }) as unknown as State;
-    // The names stood in this order.
-    const inOrder = (state: State) => {
-      const { towers, foes, shots, ...rest } = before(state);
-      return { ...rest, towers, foes, shots } as State;
-    };
-    const again = newGame(LEVEL);
-    let next = 0;
-    let trace = 0x811c9dc5;
-    while (again.phase !== 'won' && again.phase !== 'lost') {
-      while (mixed.log[next]?.[0] === again.step) command(LEVEL, again, mixed.log[next++]?.[1] as Command);
-      step(LEVEL, again);
-      if (again.step % 100 === 0) trace = Math.imul(trace ^ fingerprint(inOrder(again)), 0x01000193) >>> 0;
-    }
-    expect([again.step, fingerprint(inOrder(again)), trace]).toEqual([6921, 1221955660, 1358309556]);
   });
 
   it('the lives are whole at the start', () => {

@@ -1,0 +1,622 @@
+{
+  "rules": 3,
+  "with": "2aece7b5f39adf2fbecd0938bdf9c734c11b9b9bc4695c24262de0b7ecf64f0e",
+  "levels": [
+    {
+      "id": "first",
+      "place": "1.1",
+      "wish": 95,
+      "strength": 49,
+      "wins": {
+        "weakAtEasy": 79,
+        "weak": 44,
+        "ordinary": 98,
+        "ordinaryAtHard": 70,
+        "good": 100
+      },
+      "clean": 43,
+      "alone": {
+        "arrow": 66,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 14,
+        "cannon": 78,
+        "frost": 96
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.69,
+        "cannon": 0.53,
+        "frost": 0.69
+      },
+      "lean": {},
+      "minutes": 5
+    },
+    {
+      "id": "dao-nho",
+      "place": "1.1",
+      "wish": 95,
+      "strength": 50,
+      "wins": {
+        "weakAtEasy": 87,
+        "weak": 58,
+        "ordinary": 94,
+        "ordinaryAtHard": 60,
+        "good": 100
+      },
+      "clean": 59,
+      "alone": {
+        "arrow": 38,
+        "cannon": 30,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 48,
+        "cannon": 48,
+        "frost": 94
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.78,
+        "cannon": 0.52,
+        "frost": 0.66
+      },
+      "lean": {},
+      "minutes": 4.1
+    },
+    {
+      "id": "ho-giua-lang",
+      "place": "1.2",
+      "wish": 90,
+      "strength": 45,
+      "wins": {
+        "weakAtEasy": 88,
+        "weak": 52,
+        "ordinary": 92,
+        "ordinaryAtHard": 42,
+        "good": 100
+      },
+      "clean": 37,
+      "alone": {
+        "arrow": 38,
+        "cannon": 10,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 54,
+        "cannon": 46,
+        "frost": 90
+      },
+      "aloneAtHard": {
+        "arrow": 20,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.69,
+        "cannon": 0.56,
+        "frost": 0.53
+      },
+      "lean": {},
+      "minutes": 6.2
+    },
+    {
+      "id": "nga-ba",
+      "place": "1.3",
+      "wish": 85,
+      "strength": 51,
+      "wins": {
+        "weakAtEasy": 79,
+        "weak": 10,
+        "ordinary": 82,
+        "ordinaryAtHard": 18,
+        "good": 100
+      },
+      "clean": 18,
+      "alone": {
+        "arrow": 6,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 24,
+        "cannon": 8,
+        "frost": 30
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.72,
+        "cannon": 0.48,
+        "frost": 0.58
+      },
+      "lean": {},
+      "minutes": 5.2
+    },
+    {
+      "id": "mong-ngua",
+      "place": "1.4",
+      "wish": 75,
+      "strength": 51,
+      "wins": {
+        "weakAtEasy": 80,
+        "weak": 18,
+        "ordinary": 75,
+        "ordinaryAtHard": 24,
+        "good": 100
+      },
+      "clean": 25,
+      "alone": {
+        "arrow": 10,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 4,
+        "cannon": 10,
+        "frost": 40
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.68,
+        "cannon": 0.58,
+        "frost": 0.63
+      },
+      "lean": {},
+      "minutes": 8.7
+    },
+    {
+      "id": "doi-bac-thang",
+      "place": "2.1",
+      "wish": 85,
+      "strength": 43,
+      "wins": {
+        "weakAtEasy": 83,
+        "weak": 54,
+        "ordinary": 92,
+        "ordinaryAtHard": 22,
+        "good": 100
+      },
+      "clean": 7,
+      "alone": {
+        "arrow": 46,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 10,
+        "cannon": 52,
+        "frost": 90
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.64,
+        "cannon": 0.51,
+        "frost": 0.66
+      },
+      "lean": {},
+      "minutes": 12.9
+    },
+    {
+      "id": "song-cau",
+      "place": "2.2",
+      "wish": 78,
+      "strength": 36,
+      "wins": {
+        "weakAtEasy": 63,
+        "weak": 2,
+        "ordinary": 79,
+        "ordinaryAtHard": 16,
+        "good": 100
+      },
+      "clean": 54,
+      "alone": {
+        "arrow": 6,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 0,
+        "cannon": 18,
+        "frost": 52
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.58,
+        "cannon": 0.63,
+        "frost": 0.63
+      },
+      "lean": {},
+      "minutes": 6.7
+    },
+    {
+      "id": "duong-tach",
+      "place": "2.3",
+      "wish": 70,
+      "strength": 43,
+      "wins": {
+        "weakAtEasy": 67,
+        "weak": 6,
+        "ordinary": 73,
+        "ordinaryAtHard": 8,
+        "good": 100
+      },
+      "clean": 10,
+      "alone": {
+        "arrow": 34,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 0,
+        "cannon": 42,
+        "frost": 50
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.53,
+        "cannon": 0.69,
+        "frost": 0.66
+      },
+      "lean": {
+        "cannon": 0.3333333333333333
+      },
+      "minutes": 7.2
+    },
+    {
+      "id": "hem-nui",
+      "place": "2.4",
+      "wish": 60,
+      "strength": 59,
+      "wins": {
+        "weakAtEasy": 74,
+        "weak": 16,
+        "ordinary": 55,
+        "ordinaryAtHard": 10,
+        "good": 100
+      },
+      "clean": 5,
+      "alone": {
+        "arrow": 10,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 4,
+        "cannon": 14,
+        "frost": 18
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.66,
+        "cannon": 0.6,
+        "frost": 0.69
+      },
+      "lean": {},
+      "minutes": 10
+    },
+    {
+      "id": "quan-dao",
+      "place": "3.1",
+      "wish": 76,
+      "strength": 42,
+      "wins": {
+        "weakAtEasy": 77,
+        "weak": 8,
+        "ordinary": 78,
+        "ordinaryAtHard": 18,
+        "good": 100
+      },
+      "clean": 36,
+      "alone": {
+        "arrow": 4,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 6,
+        "cannon": 10,
+        "frost": 64
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.69,
+        "cannon": 0.55,
+        "frost": 0.72
+      },
+      "lean": {},
+      "minutes": 7.1
+    },
+    {
+      "id": "bon-cua",
+      "place": "3.2",
+      "wish": 68,
+      "strength": 26,
+      "wins": {
+        "weakAtEasy": 52,
+        "weak": 4,
+        "ordinary": 70,
+        "ordinaryAtHard": 8,
+        "good": 66
+      },
+      "clean": 30,
+      "alone": {
+        "arrow": 24,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 4,
+        "cannon": 40,
+        "frost": 46
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.94,
+        "cannon": 0.97,
+        "frost": 0.97
+      },
+      "lean": {
+        "frost": 3
+      },
+      "minutes": 4.9
+    },
+    {
+      "id": "cau-dai",
+      "place": "3.3",
+      "wish": 60,
+      "strength": 59,
+      "wins": {
+        "weakAtEasy": 73,
+        "weak": 6,
+        "ordinary": 58,
+        "ordinaryAtHard": 6,
+        "good": 100
+      },
+      "clean": 2,
+      "alone": {
+        "arrow": 6,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 2,
+        "cannon": 16,
+        "frost": 28
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.63,
+        "cannon": 0.72,
+        "frost": 0.75
+      },
+      "lean": {},
+      "minutes": 9.7
+    },
+    {
+      "id": "hai-cang",
+      "place": "3.4",
+      "wish": 50,
+      "strength": 35,
+      "wins": {
+        "weakAtEasy": 58,
+        "weak": 0,
+        "ordinary": 58,
+        "ordinaryAtHard": 2,
+        "good": 96
+      },
+      "clean": 9,
+      "alone": {
+        "arrow": 2,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 0,
+        "cannon": 4,
+        "frost": 14
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.7,
+        "cannon": 0.77,
+        "frost": 0.68
+      },
+      "lean": {},
+      "minutes": 6.8
+    },
+    {
+      "id": "rung-ram",
+      "place": "4.1",
+      "wish": 65,
+      "strength": 57,
+      "wins": {
+        "weakAtEasy": 76,
+        "weak": 8,
+        "ordinary": 67,
+        "ordinaryAtHard": 4,
+        "good": 100
+      },
+      "clean": 7,
+      "alone": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 32
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.67,
+        "cannon": 0.59,
+        "frost": 0.75
+      },
+      "lean": {},
+      "minutes": 9.6
+    },
+    {
+      "id": "thung-lung",
+      "place": "4.2",
+      "wish": 56,
+      "strength": 68,
+      "wins": {
+        "weakAtEasy": 58,
+        "weak": 0,
+        "ordinary": 54,
+        "ordinaryAtHard": 6,
+        "good": 100
+      },
+      "clean": 22,
+      "alone": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 6
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.66,
+        "cannon": 0.56,
+        "frost": 0.69
+      },
+      "lean": {},
+      "minutes": 12.6
+    },
+    {
+      "id": "dong-ho-cat",
+      "place": "4.3",
+      "wish": 48,
+      "strength": 69,
+      "wins": {
+        "weakAtEasy": 57,
+        "weak": 0,
+        "ordinary": 51,
+        "ordinaryAtHard": 2,
+        "good": 100
+      },
+      "clean": 0,
+      "alone": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 8
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.78,
+        "cannon": 0.66,
+        "frost": 0.71
+      },
+      "lean": {},
+      "minutes": 9.3
+    },
+    {
+      "id": "ngoi-sao",
+      "place": "4.4",
+      "wish": 40,
+      "strength": 68,
+      "wins": {
+        "weakAtEasy": 43,
+        "weak": 0,
+        "ordinary": 40,
+        "ordinaryAtHard": 0,
+        "good": 100
+      },
+      "clean": 25,
+      "alone": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.56,
+        "cannon": 0.53,
+        "frost": 0.58
+      },
+      "lean": {},
+      "minutes": 7.9
+    }
+  ]
+}
