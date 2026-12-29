@@ -17,7 +17,7 @@ export interface Save {
 }
 
 export interface Kept extends Save {
-  /** There was a game not yet won or lost, and it cannot go on. */
+  /** There was a game under way, and it cannot go on. */
   readonly dropped: boolean;
 }
 
@@ -31,7 +31,8 @@ const every = (value: unknown, check: (item: Raw) => boolean): boolean =>
 const isLevel = (kind: unknown, level: unknown): boolean =>
   typeof kind === 'string' && Object.hasOwn(TOWERS, kind) && whole(level) && level < TOWERS[kind as TowerKind].length;
 
-function isState(value: unknown, level: Level): value is State {
+/** Whether a value is a game of this level that the rules can go on with. */
+export function isState(value: unknown, level: Level): value is State {
   if (!isRecord(value)) return false;
   // A wave can still be started, or is under way.
   const waves = value.phase === 'ready' ? level.waves.length - 1 : level.waves.length;
@@ -76,6 +77,10 @@ function isState(value: unknown, level: Level): value is State {
   );
 }
 
+/** Whether someone would miss this game, of any version: something was done in it, and it was not over. */
+const isUnderWay = ({ phase, wave, towers }: Raw): boolean =>
+  phase !== 'won' && phase !== 'lost' && ((whole(wave) && wave > 0) || (Array.isArray(towers) && towers.length > 0));
+
 export function readSave(raw: unknown): Kept {
   if (!isRecord(raw)) return { speed: 1, game: null, dropped: false };
   // The speed means the same in every version so far.
@@ -85,7 +90,7 @@ export function readSave(raw: unknown): Kept {
   const level = levelById(old.level);
   const same = raw.version === 2 && raw.rules === RULES && level !== undefined && raw.hash === level.hash;
   const game = same && isState(old, level) ? structuredClone(old) : null;
-  return { speed, game, dropped: game === null && old.phase !== 'won' && old.phase !== 'lost' };
+  return { speed, game, dropped: game === null && isUnderWay(old) };
 }
 
 export function writeSave({ speed, game }: Save): JsonValue {

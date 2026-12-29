@@ -203,7 +203,8 @@ describe('a whole game', () => {
     expect(run(150)).toBe(run(-1));
   });
 
-  // The first level was code before it was a file. Written as it was then, its games are the same, step for step.
+  // The first level was code before it was a file. Written as it was then, its games are the same, step for step. This
+  // goes with the first change of the level or the rules that is meant; known.json stays.
   it('is the game it was before levels were files', () => {
     const before = ({ level, foes, ...rest }: State) =>
       ({ map: level, ...rest, foes: foes.map(({ road: _road, ...foe }) => foe) }) as unknown as State;
@@ -247,8 +248,8 @@ describe('roads that join and split', () => {
 
   it('a tower takes the one with the least left to walk, not the one that has walked the most', () => {
     const [short, long] = [CROSSROADS.map.roads[0], CROSSROADS.map.roads[2]] as [Road, Road];
-    const near = { ...short, name: 0, left: Math.round(1.6 * UNIT) };
-    const far = { ...long, name: 2, left: Math.round(1.9 * UNIT) };
+    const near = { ...short, name: 0, left: Math.round(0.6 * UNIT) };
+    const far = { ...long, name: 2, left: Math.round(0.9 * UNIT) };
     // The one farther from the keep has walked farther, because its road is longer.
     const longer = { ...long, length: long.length + 9 * UNIT, cells: [...detour(long, 9), ...long.cells.slice(1)] };
     const level = {
@@ -270,6 +271,14 @@ describe('roads that join and split', () => {
     command(level, state, build('arrow', beside));
     until(state, (s) => s.shots.length > 0, level);
     expect(state.shots[0]?.target).toBe(2);
+  });
+
+  it('an enemy has at least one health, however weak its wave', () => {
+    const level = { ...LEVEL, waves: WAVES.map((wave) => ({ ...wave, health: 1 })) };
+    const state = newGame(level);
+    command(level, state, { type: 'wave', player: 0 });
+    until(state, (s) => s.foes.length > 0, level);
+    expect(state.foes[0]).toMatchObject({ health: 1, maxHealth: 1 });
   });
 
   it('only what a level opens can be built', () => {

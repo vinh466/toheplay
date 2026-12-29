@@ -1,4 +1,5 @@
-// A simple player for the tests: it builds where the most road is in reach, then upgrades, whenever it can pay.
+// A simple player for the tests: it builds where the most road is in reach, then upgrades, whenever it can
+// pay.
 import { TOWERS, type TowerKind } from '../content/units.ts';
 import { allowed, type Command, command, newGame, type State, step } from '../rules/game.ts';
 import { hexKey } from '../rules/hex.ts';
@@ -27,8 +28,19 @@ export interface Played {
   readonly livesAfter: readonly number[];
 }
 
+export interface Habits {
+  /** Sells its oldest tower after every second wave. */
+  readonly sells?: boolean;
+  readonly limit?: number;
+}
+
 /** Plays a whole game. `plan` is the order of towers to build; after `width` towers it upgrades before it builds more. */
-export function playBot(level: Level, plan: readonly TowerKind[], width: number, limit = 60 * 60 * 20): Played {
+export function playBot(
+  level: Level,
+  plan: readonly TowerKind[],
+  width: number,
+  { sells = false, limit = 60 * 60 * 20 }: Habits = {},
+): Played {
   const state = newGame(level);
   const places = spots(level.map);
   const log: [number, Command][] = [];
@@ -39,11 +51,17 @@ export function playBot(level: Level, plan: readonly TowerKind[], width: number,
     log.push([at, order]);
     return true;
   };
+  let cleared = 0;
   while (state.phase !== 'won' && state.phase !== 'lost' && state.step < limit) {
+    if (sells && state.phase === 'ready' && state.wave > cleared) {
+      cleared = state.wave;
+      const oldest = state.towers[0];
+      if (oldest && cleared % 2 === 0) give({ type: 'sell', player: 0, q: oldest.q, r: oldest.r });
+    }
     for (;;) {
       const built = state.towers.length;
       const kind = plan[built % plan.length] as TowerKind;
-      const place = places[built];
+      const place = places.find(({ q, r }) => !state.towers.some((tower) => tower.q === q && tower.r === r));
       const build: Command | undefined = place && { type: 'build', player: 0, q: place.q, r: place.r, kind };
       const weakest = state.towers
         .filter((tower) => tower.level < TOWERS[tower.kind].length - 1)

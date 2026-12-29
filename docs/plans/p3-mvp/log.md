@@ -405,5 +405,10 @@ Append-only. Newest last.
     yet, were left out of the waves.
   - Changed against the design: the hash is of the whole file, not only of what the rules read; the tool for sketches is
     a packet of its own, `td-sketch`.
-  - Six known games, two levels by three bots, are the same in Node, Chromium and WebKit; `pnpm conformance` checks it.
-    A game changed under the same version of the rules fails, and says what to do.
+  - Eight known games, two levels by four bots, are the same in Node, Chromium and WebKit; `pnpm conformance` checks it.
+    A game changed on an unchanged level under the same version of the rules fails, and says what to do.
+  - The `reviewer` found nothing that breaks today's game, and ten smaller things, all settled here. The largest: the
+    test for "who is nearest" passed with the rule broken, and no known game sold a tower. Each new test was seen to fail
+    with its rule broken. A wave has at most 200 enemies now, which the picture and the save can hold.
+  - For later: the picture draws at most 100 towers of one kind and level, and leaves out the rest without a word. No
+    level is that large yet; `td-parts` settles it with the scene.

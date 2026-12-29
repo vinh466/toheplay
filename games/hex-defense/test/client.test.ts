@@ -1,7 +1,7 @@
 import { inspectSaveData, manifestSchema } from '@toheplay/contract';
 import { describe, expect, it } from 'vitest';
 import { createClock, MAX_FRAME_MS, STEP_MS } from '../client/clock.ts';
-import { readSave, writeSave } from '../client/save.ts';
+import { isState, readSave, writeSave } from '../client/save.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
 import manifest from '../game.json' with { type: 'json' };
 import { command, newGame, type State, step } from '../rules/game.ts';
@@ -71,6 +71,16 @@ describe('the save', () => {
     const old = { version: 1, speed: 3, game: { map: level, ...rest } };
     expect(readSave(old)).toEqual(lost);
     expect(readSave({ ...old, game: { ...old.game, phase: 'won' } })).toEqual({ ...lost, dropped: false });
+  });
+
+  it('says nothing about a lost game in which nothing was done', () => {
+    const untouched = JSON.parse(JSON.stringify(writeSave({ speed: 2, game: newGame(LEVEL) })));
+    expect(readSave({ ...untouched, rules: RULES - 1 })).toEqual({ speed: 2, game: null, dropped: false });
+  });
+
+  it('is not a game of this level if it has a tower the level does not open', () => {
+    expect(isState(fullest(), LEVEL)).toBe(true);
+    expect(isState(fullest(), { ...LEVEL, towers: ['arrow', 'cannon'] })).toBe(false);
   });
 
   it('keeps the speed when there is no game', () => {

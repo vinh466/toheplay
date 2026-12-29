@@ -91,7 +91,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **A fingerprint** of the state tells whether two copies are the same game. Every change of rules or numbers changes it
   on purpose, in the same commit.
 - **Versions.** `RULES` is a whole number, raised with every change of rules or numbers that changes a game. A save
-  names it, and the hash of its level. A game under way from other rules or from a changed level is dropped with one
+  names it, and the hash of its level, so a changed level alone needs no new version. A game under way from other rules or from a changed level is dropped with one
   line on the screen; the speed is kept, and so will be the lamps won.
 
 ## 4. Grid, maps, levels
@@ -112,9 +112,10 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   picture; the rules are flat, until high ground is tried ([the page](../product/games/hex-defense.md#maps)).
 - **A cell is free** when it is grass, holds no tower in the state, and lies where this player may build. Nothing else
   keeps count of it.
-- **A level is checked before it is built into the game:** every gate reaches the keep, every road is one line except
-  where it joins or splits, at least 12 free cells lie beside each road `[A]`, the land has at most 700 cells, 1,150 for
-  friends, and the lab finds numbers with which it can be won and lost.
+- **A level is checked before it is built into the game:** every gate reaches the keep, no road visits a cell twice, at
+  least 12 free cells lie beside each road `[A]`, a wave has at most 200 enemies `[A]`, and the land has at most 700
+  cells. Later: 1,150 cells for friends *(td-coop)*; roads side by side only where they join or split, which is a matter
+  of drawing *(td-sketch)*; numbers with which it can be won and lost *(td-balance)*.
 - **How strong its enemies are is found, not guessed** *(td-balance)*. A level says how often an ordinary player should
   win; the lab halves the range of the enemies' health until its bot does, and writes the number into the level. A
   change of a tower's numbers is followed by one run for all levels, about two minutes.

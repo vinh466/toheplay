@@ -2,11 +2,13 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEVELS, levelById } from '../content/levels.ts';
-import { canonical, type Fault, MAX_CELLS, RULES, readLevel } from '../rules/level.ts';
+import { canonical, type Fault, MAX_CELLS, MAX_WAVE, RULES, readLevel } from '../rules/level.ts';
 
 type Raw = Record<string, unknown>;
 const folder = new URL('../content/levels/', import.meta.url);
-const files = readdirSync(folder).map((name) => [name, readFileSync(new URL(name, folder), 'utf8')] as const);
+const filesIn = (folder: URL) =>
+  readdirSync(folder).map((name) => [name, readFileSync(new URL(name, folder), 'utf8')] as const);
+const files = filesIn(folder);
 const crossroads = readFileSync(new URL('./levels/crossroads.json', import.meta.url), 'utf8');
 
 /** The test level with one value changed, by its path. `undefined` takes it out. */
@@ -33,7 +35,7 @@ describe("the game's levels", () => {
   });
 
   it('read, and carry the name of what is in them', () => {
-    for (const [name, text] of [...files, ['crossroads', crossroads] as const]) {
+    for (const [name, text] of [...files, ...filesIn(new URL('./levels/', import.meta.url))]) {
       const file = JSON.parse(text) as Raw;
       expect(readLevel(file).faults, name).toBeUndefined();
       const hash = createHash('sha256').update(canonical(file)).digest('hex');
@@ -93,6 +95,11 @@ describe('a file with one fault', () => {
     ] as const) {
       expect(faults(path, value), `${path} = ${JSON.stringify(value)}`).toEqual([field(path)]);
     }
+    const group = { enemy: 'walker', count: MAX_WAVE / 2, gap: 1, after: 0, gate: 0 };
+    expect(faults('play.waves.1.groups', [group, group])).toEqual([]);
+    expect(faults('play.waves.1.groups', [group, group, group]), 'too many in all').toEqual([
+      field('play.waves.1.groups'),
+    ]);
     expect(faults('play.towers', ['arrow', 'laser'])).toEqual([field('play.towers.1')]);
     expect(faults('play.gates.0.ways.0', '1127')).toContainEqual(field('play.gates.0.ways.0'));
   });

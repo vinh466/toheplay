@@ -5,23 +5,25 @@ import { LEVELS } from '../content/levels.ts';
 import type { TowerKind } from '../content/units.ts';
 import { command, fingerprint, newGame, step } from '../rules/game.ts';
 import { type Level, RULES, readLevel } from '../rules/level.ts';
-import { playBot } from './bot.ts';
+import { type Habits, playBot } from './bot.ts';
 import crossroads from './levels/crossroads.json' with { type: 'json' };
 
 const read = readLevel(crossroads);
 if (!read.level) throw new Error(`crossroads: ${JSON.stringify(read.faults)}`);
-/** Two gates: one road joins another, and one gate has two ways. No level of the game has both yet. */
+/** Two gates: one road joins another, and one gate has two ways, one longer. No level of the game has these yet. */
 export const CROSSROADS: Level = read.level;
 
-const PLANS: Readonly<Record<string, readonly [plan: readonly TowerKind[], width: number]>> = {
+/** A changed plan gets a new name: under an old name, another game means other rules. */
+const PLANS: Readonly<Record<string, readonly [plan: readonly TowerKind[], width: number, habits?: Habits]>> = {
   mixed: [['arrow', 'cannon', 'frost'], 6],
   bows: [['arrow'], 99],
   cannons: [['cannon', 'frost'], 4],
+  trader: [['arrow', 'frost', 'cannon'], 5, { sells: true }],
 };
 
 /** The whole game in one number. */
-function trace(level: Level, plan: readonly TowerKind[], width: number): number {
-  const { log } = playBot(level, plan, width);
+function trace(level: Level, plan: readonly TowerKind[], width: number, habits?: Habits): number {
+  const { log } = playBot(level, plan, width, habits);
   const state = newGame(level);
   let next = 0;
   let sum = 0x811c9dc5;
@@ -42,14 +44,36 @@ function trace(level: Level, plan: readonly TowerKind[], width: number): number 
 
 export interface Known {
   readonly rules: number;
-  readonly games: Readonly<Record<string, number>>;
+  /** By the level's id. The hash says which content of the level was played. */
+  readonly levels: Readonly<
+    Record<string, { readonly hash: string; readonly games: Readonly<Record<string, number>> } | undefined>
+  >;
 }
 
 export const playKnown = (): Known => ({
   rules: RULES,
-  games: Object.fromEntries(
-    [...LEVELS, CROSSROADS].flatMap((level) =>
-      Object.entries(PLANS).map(([name, [plan, width]]) => [`${level.id}, ${name}`, trace(level, plan, width)]),
-    ),
+  levels: Object.fromEntries(
+    [...LEVELS, CROSSROADS].map((level) => [
+      level.id,
+      {
+        hash: level.hash,
+        games: Object.fromEntries(
+          Object.entries(PLANS).map(([name, [plan, width, habits]]) => [name, trace(level, plan, width, habits)]),
+        ),
+      },
+    ]),
   ),
 });
+
+/**
+ * The games that are played in another way though their level is the same: the rules changed. A changed level needs no
+ * new version of the rules, because a save names its level's content too.
+ */
+export const changedByRules = (old: Known, now: Known): string[] =>
+  Object.entries(now.levels).flatMap(([id, level]) => {
+    const before = old.levels[id];
+    if (!level || before?.hash !== level.hash) return [];
+    return Object.keys(level.games)
+      .filter((name) => name in before.games && before.games[name] !== level.games[name])
+      .map((name) => `${id}, ${name}`);
+  });

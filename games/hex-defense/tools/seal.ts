@@ -26,7 +26,13 @@ for (const name of files) {
   } else if (file.hash === old) console.log(`${name}: unchanged`);
   else {
     // Only the name changes in the text, so the file keeps the shape a person gave it.
-    writeFileSync(name, text.replace(old, file.hash));
-    console.log(`${name}: ${file.hash}`);
+    const sealed = text.replace(/("hash"\s*:\s*")[^"]*"/, `$1${file.hash}"`);
+    if ((JSON.parse(sealed) as { hash?: unknown }).hash === file.hash) {
+      writeFileSync(name, sealed);
+      console.log(`${name}: ${file.hash}`);
+    } else {
+      console.error(`${name}: has no "hash": "" to write its name in`);
+      process.exitCode = 1;
+    }
   }
 }

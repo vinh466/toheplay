@@ -14,6 +14,8 @@ export const FORM = 1;
 /** The most cells a level for one player may have, and the fewest free ones beside each road. */
 export const MAX_CELLS = 700;
 export const MIN_FREE = 12;
+/** The most enemies in one wave: as many of one kind as the picture draws, and a save with all of them fits. */
+export const MAX_WAVE = 200;
 
 /** A group of a wave: `count` enemies, one each `gap` steps, the first after `after` steps. */
 export interface Group {
@@ -246,12 +248,13 @@ function readWave(read: Reader, value: unknown, index: number, gates: readonly G
     const group = read.record(entry, at, ['enemy', 'count', 'gap', 'after', 'gate']);
     return {
       enemy: read.oneOf(group.enemy, `${at}.enemy`, kinds),
-      count: read.whole(group.count, `${at}.count`, 1, 500),
+      count: read.whole(group.count, `${at}.count`, 1, MAX_WAVE),
       gap: read.whole(group.gap, `${at}.gap`, 1, 2000),
       after: read.whole(group.after, `${at}.after`, 0, 20_000),
       gate: read.whole(group.gate, `${at}.gate`, 0, Math.max(0, gates.length - 1)),
     };
   });
+  if (groups.reduce((sum, { count }) => sum + count, 0) > MAX_WAVE) read.wrong(`${path}.groups`);
   return {
     groups,
     health: read.whole(wave.health, `${path}.health`, 1, 1_000_000),

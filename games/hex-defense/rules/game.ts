@@ -178,7 +178,8 @@ function spawn(level: Level, state: State): void {
   for (const { enemy, count, gap, after, gate } of wave?.groups ?? []) {
     const passed = since - after;
     if (passed < 0 || passed % gap !== 0 || passed / gap >= count) continue;
-    const health = Math.floor((ENEMIES[enemy].health * (wave?.health ?? 100)) / 100);
+    // At least 1: an enemy without health would be gone before anyone struck it.
+    const health = Math.max(1, Math.floor((ENEMIES[enemy].health * (wave?.health ?? 100)) / 100));
     // Where a gate has several roads, the enemies of a group take them in turn: no chance, so every phone agrees.
     const roads = level.map.gates[gate]?.roads ?? [];
     const road = roads[(passed / gap) % roads.length] as number;
