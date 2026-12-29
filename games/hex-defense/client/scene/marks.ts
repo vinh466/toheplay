@@ -30,8 +30,7 @@ function outline(outer: number, inner: number): BufferGeometry {
   return geometry;
 }
 
-/** `level` is the height at which the reach lies, over the ground. */
-export function createMarks(scene: Scene, level: number): Marks {
+export function createMarks(scene: Scene): Marks {
   const mark = (geometry: BufferGeometry, color: string, opacity = 1) =>
     new Mesh(
       geometry,
@@ -54,7 +53,7 @@ export function createMarks(scene: Scene, level: number): Marks {
       if (!place) return;
       for (const each of [chosen, edge]) each.position.set(place.x, place.ground + 0.02, place.z);
       for (const each of [range, disc]) {
-        each.position.set(place.x, level + 0.02, place.z);
+        each.position.set(place.x, place.ground + 0.02, place.z);
         each.scale.setScalar(Math.max(0.01, reach));
       }
     },

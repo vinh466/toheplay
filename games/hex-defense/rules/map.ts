@@ -3,10 +3,24 @@
 import { type Hex, UNIT } from './hex.ts';
 
 /** What stands on a cell. Towers go on `grass` only. */
-export type Ground = 'grass' | 'road' | 'tree' | 'rock';
+export type Ground = 'grass' | 'road' | 'tree' | 'rock' | 'river';
 
+/** `ground` is all the rules look at. The rest is for the picture: for the rules the land is flat. */
 export interface Cell extends Hex {
   readonly ground: Ground;
+  /** In steps. A sloped cell's is that of its low end. */
+  readonly height: number;
+  /** The sides a river goes out by, one bit for each direction. A road cell with a river has a bridge over it. */
+  readonly river: number;
+  /** A road over the sea. */
+  readonly bridge: boolean;
+  readonly slope?: Slope;
+}
+
+/** A road cell climbs in a direction, by one or two steps. */
+export interface Slope {
+  readonly direction: number;
+  readonly rise: number;
 }
 
 export interface Road {

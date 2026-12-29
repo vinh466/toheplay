@@ -1,185 +1,252 @@
-// The land and what stands on it and never moves: cells, trees, rocks, kerbs, the gates and the keep.
-import { BoxGeometry, CircleGeometry } from 'three';
-import { type Hex, hexKey } from '../../rules/hex.ts';
+// The land and what stands on it and never moves: ground, cliffs, bridges, woods, the gates and the keep. It is merged
+// into squares of about 45 cells, each near and far, so what the camera does not see costs nothing, and a large land no
+// more calls than the squares on the screen.
+import { BoxGeometry, type BufferGeometry, CircleGeometry, CylinderGeometry } from 'three';
+import { DIRECTIONS, type Hex, hexKey } from '../../rules/hex.ts';
+import { roadSides } from '../../rules/land.ts';
 import type { Cell, GameMap } from '../../rules/map.ts';
-import type { Paint } from './hours.ts';
-import { toWorld } from './place.ts';
-import {
-  type Builder,
-  ball,
-  boulder,
-  builder,
-  chance,
-  cone,
-  cylinder,
-  flag,
-  LANTERN,
-  LIT,
-  lamp,
-  type Model,
-  slab,
-} from './shapes.ts';
+import { dress } from './dress.ts';
+import type { Piece, Pieces } from './pieces.ts';
+import { PACK_SIZE, RISE, SEA, SIXTH, SQRT3, surfaceAt, toWorld } from './place.ts';
+import { type Builder, ball, boulder, builder, chance, cone, cylinder } from './shapes.ts';
+import { besideOn, tileOf } from './tiles.ts';
 
-const PORTAL = lamp('#7a35f0', 1.1);
+/** A square's side. */
+const SQUARE = 11;
 
-export const TOP = 0.32;
-export const ROAD_TOP = 0.14;
-/** A cell's height: the grass is a little uneven. */
-export const heightOf = (cell: Cell): number =>
-  cell.ground === 'road' ? ROAD_TOP : TOP - Math.floor(chance(cell.q, cell.r) * 3) * 0.05;
-
-const GRASS: readonly Paint[] = ['grass0', 'grass1', 'grass2', 'grass3'];
-const LEAVES: readonly Paint[] = ['leaf0', 'leaf1', 'leaf2'];
-const SIDES = [
-  { q: 1, r: 0 },
-  { q: 0, r: 1 },
-  { q: -1, r: 1 },
-  { q: -1, r: 0 },
-  { q: 0, r: -1 },
-  { q: 1, r: -1 },
-] as const;
-
-function tree(to: Builder, x: number, y: number, z: number, size: number, seed: number): void {
-  to.add(cylinder(0.07, 0.11, 0.4, 6), 'wood', { x, y: y + 0.2 * size, z, size });
-  for (const [i, [radius, height, up]] of (
-    [
-      [0.5, 0.62, 0.52],
-      [0.4, 0.56, 0.86],
-      [0.27, 0.48, 1.18],
-    ] as const
-  ).entries()) {
-    const paint = LEAVES[(seed + i) % 3] as Paint;
-    to.add(cone(radius, height, 8), paint, { x, y: y + up * size, z, size, turn: [0, seed + i, 0] });
-  }
+export interface LandSquare {
+  readonly near: BufferGeometry;
+  /** Simpler, for a view from afar. */
+  readonly far: BufferGeometry;
 }
 
-/** The ground: it takes shadows and throws none. */
-export function buildLand(map: GameMap): Model {
-  const to = builder();
-  const top = slab(0.985, 0.3, 0.06);
-  const body = cylinder(0.97, 0.74, 1.3, 6);
-  const foam = cylinder(1.12, 1.12, 0.02, 6);
-  for (const cell of map.cells) {
-    const { x, z } = toWorld(cell.q, cell.r);
-    const y = heightOf(cell);
-    const road = cell.ground === 'road';
-    to.add(top, road ? 'road' : (GRASS[Math.floor(chance(cell.q, cell.r, 2) * 4)] as Paint), { x, y, z });
-    to.add(body, 'earth', { x, y: y - 0.9, z });
-    to.add(foam, 'foam', { x, y: -0.9, z });
-    for (let i = 0; i < 4; i++) {
-      const angle = chance(cell.q, cell.r, i + 5) * Math.PI * 2;
-      const far = 0.2 + chance(cell.q, cell.r, i + 9) * 0.5;
-      const at = { x: x + Math.cos(angle) * far, z: z + Math.sin(angle) * far };
-      if (road) to.add(cylinder(0.1, 0.11, 0.03, 6), 'pebble', { ...at, y: y + 0.005 });
-      else if (chance(cell.q, cell.r, i + 20) < 0.5) {
-        for (const lean of [-1, 0, 1])
-          to.add(cone(0.035, 0.17, 4), 'leaf1', {
-            ...at,
-            x: at.x + lean * 0.05,
-            y: y + 0.07,
-            turn: [0, 0, -lean * 0.35],
-          });
-      } else if (chance(cell.q, cell.r, i + 30) < 0.4) {
-        to.add(ball(0.045, 6), 'petal', { ...at, y: y + 0.04 });
-      }
-    }
-  }
-  return to.build();
-}
+/** Cells of the picture: those of the map, and islets around it that no rule knows of. */
+export type Scenery = Pick<GameMap, 'cells' | 'byKey'>;
 
-/** What stands on the ground and never moves: trees, rocks, kerbs, the gate and the keep. */
-export function buildThings(map: GameMap): Model {
-  const to = builder();
-  for (const cell of map.cells) {
-    const { x, z } = toWorld(cell.q, cell.r);
-    const y = heightOf(cell);
-    if (cell.ground === 'tree') {
-      tree(to, x - 0.28, y, z - 0.15, 1.15, 1);
-      tree(to, x + 0.34, y, z + 0.12, 0.9, 2);
-      tree(to, x - 0.02, y, z + 0.42, 0.7, 0);
-    }
-    if (cell.ground === 'rock') {
-      to.add(boulder(0.42), 'stoneDark', { x: x - 0.12, y: y + 0.2, z, size: [1.1, 0.85, 1], turn: [0.3, 0.5, 0] });
-      to.add(boulder(0.22), 'stone', { x: x + 0.38, y: y + 0.1, z: z + 0.25, turn: [0, 1, 0.4] });
-      to.add(boulder(0.15), 'stoneDark', { x: x + 0.1, y: y + 0.06, z: z + 0.48 });
-    }
-    if (cell.ground !== 'road') continue;
-    // Kerbs, where the road meets the grass.
-    for (const side of SIDES) {
-      const beside = map.byKey.get(hexKey({ q: cell.q + side.q, r: cell.r + side.r }));
-      if (!beside || beside.ground === 'road') continue;
-      const way = toWorld(side.q, side.r);
-      for (const along of [-0.3, 0.02, 0.34]) {
-        const at = { x: x + way.x * 0.46 - way.z * along * 0.55, z: z + way.z * 0.46 + way.x * along * 0.55 };
-        const size = 0.08 + chance(at.x, at.z) * 0.05;
-        to.add(boulder(size), 'stoneDark', { ...at, y: ROAD_TOP + 0.04, turn: [at.x, at.z, 0] });
-      }
-    }
-  }
-  for (const place of map.gates) gate(to, place);
-  keep(to, map.keep);
-  // Small islands, for a screen wider than the map.
-  const all = map.cells.map((cell) => toWorld(cell.q, cell.r));
-  const middle = {
-    x: (Math.min(...all.map((p) => p.x)) + Math.max(...all.map((p) => p.x))) / 2,
-    z: (Math.min(...all.map((p) => p.z)) + Math.max(...all.map((p) => p.z))) / 2,
+/** Small islands around the land, for a screen wider than it. The same map has the same ones. */
+export function withIslets({ cells, byKey }: GameMap): Scenery {
+  const all = new Map(byKey);
+  const rows = cells.map(({ r }) => r);
+  const across = cells.map(({ q, r }) => q + r / 2);
+  const [top, bottom] = [Math.min(...rows), Math.max(...rows)];
+  const [left, right] = [Math.min(...across), Math.max(...across)];
+  /** Far enough from every other land to be an island. */
+  const alone = ({ q, r }: Hex) => {
+    for (let dq = -3; dq <= 3; dq++)
+      for (let dr = Math.max(-3, -dq - 3); dr <= Math.min(3, 3 - dq); dr++)
+        if (all.has(hexKey({ q: q + dq, r: r + dr }))) return false;
+    return true;
   };
-  const half = Math.max(...all.map((p) => p.x)) - middle.x;
-  for (const [i, [side, z, size]] of (
-    [
-      [-3.6, -5, 1.3],
-      [3.4, 2, 1.5],
-      [-3.1, 6.6, 1],
-      [2.9, -7.6, 1],
-      [4.6, 8, 1.2],
-    ] as const
-  ).entries()) {
-    const x = middle.x + side + Math.sign(side) * half;
-    to.add(slab(0.99, 0.3, 0.06), GRASS[i % 4] as Paint, { x, y: -0.4, z: middle.z + z, size });
-    to.add(cylinder(0.97, 0.7, 1, 6), 'earth', { x, y: -0.4 - 0.75 * size, z: middle.z + z, size });
-    tree(to, x - 0.1, -0.4, middle.z + z, size, i);
+  for (let r = top - 8; r <= bottom + 8; r++) {
+    for (let column = Math.floor(left) - 8; column <= right + 8; column++) {
+      const at = { q: column - Math.floor(r / 2), r };
+      if (chance(at.q, at.r, 90) > 0.05 || !alone(at)) continue;
+      const size = 2 + Math.floor(chance(at.q, at.r, 91) * 3);
+      for (const { q, r: down } of [{ q: 0, r: 0 }, ...DIRECTIONS].slice(0, size)) {
+        const cell = { q: at.q + q, r: at.r + down, height: 0, river: 0, bridge: false };
+        all.set(hexKey(cell), { ...cell, ground: chance(cell.q, cell.r, 92) < 0.3 ? 'rock' : 'tree' });
+      }
+    }
   }
-  return to.build();
+  return { cells: [...all.values()], byKey: all };
 }
 
-function gate(to: Builder, at: Hex): void {
+/**
+ * Which side of its cell each triangle of a tile is: 0 to 5 a wall at that side, `BOTTOM` what nobody sees, `ALWAYS`
+ * the rest.
+ */
+const ALWAYS = 7;
+const BOTTOM = 6;
+function sidesOf({ places, corners }: Piece, turn: number): Uint8Array {
+  const sides = new Uint8Array(corners.length / 3).fill(ALWAYS);
+  for (let i = 0; i < sides.length; i++) {
+    const points = [0, 1, 2].map((k) => {
+      const at = (corners[i * 3 + k] as number) * 3;
+      return [places[at] as number, places[at + 1] as number, places[at + 2] as number] as const;
+    });
+    if (points.every(([, y]) => y < -0.9)) sides[i] = BOTTOM;
+    // A beach or a river's bank is no wall: a wall goes down to the foot of the tile.
+    if (Math.min(...points.map(([, y]) => y)) > -0.4 || sides[i] === BOTTOM) continue;
+    for (let direction = 0; direction < 6; direction++) {
+      const angle = (direction - turn) * SIXTH;
+      if (points.every(([x, , z]) => x * Math.cos(angle) + z * Math.sin(angle) > 0.948)) sides[i] = direction;
+    }
+  }
+  return sides;
+}
+
+/** How high the ground of a cell is at its edge. */
+const edgeOf = (cell: Cell | undefined): number => (cell && !cell.bridge ? cell.height * RISE : SEA);
+/** Its edge is not one straight line, so a neighbour's wall may show beneath it. */
+const isUneven = (cell: Cell): boolean => cell.river > 0 || cell.slope !== undefined || cell.bridge;
+
+/** How far down a tile's round edge goes. */
+const ROUNDED = 0.1;
+
+/** The walls of a cell that can be seen between `top` and the ground beside it, one bit for each direction. */
+function openWalls(scenery: Scenery, cell: Cell, top = edgeOf(cell)): number {
+  let walls = 0;
+  // Tiles have a round edge: where a cliff meets the ground below, one sees a little deeper than that ground.
+  const above = top < edgeOf(cell) ? top + ROUNDED : top - 0.01;
+  for (let direction = 0; direction < 6; direction++) {
+    const beside = besideOn(scenery, cell, direction);
+    if (!beside || isUneven(beside) || isUneven(cell) || edgeOf(beside) < above) walls |= 1 << direction;
+  }
+  return walls;
+}
+
+export function buildLand(map: GameMap, scenery: Scenery, pieces: Pieces): LandSquare[] {
+  const squares = new Map<string, { near: Builder; far: Builder }>();
+  const roads = roadSides(map.roads);
+  const known = new Map<string, Uint8Array>();
+  const sided = (name: string, turn: number): Uint8Array => {
+    const key = `${name} ${turn}`;
+    const sides = known.get(key) ?? sidesOf(pieces.get(name), turn);
+    known.set(key, sides);
+    return sides;
+  };
+  const squareOf = (hex: Hex) => {
+    const { x, z } = toWorld(hex.q, hex.r);
+    const key = `${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`;
+    const square = squares.get(key) ?? { near: builder(), far: builder() };
+    squares.set(key, square);
+    return square;
+  };
+
+  for (const cell of scenery.cells) {
+    const { near, far } = squareOf(cell);
+    const both = [near, far];
+    const { x, z } = toWorld(cell.q, cell.r);
+    const road = roads.get(hexKey(cell)) ?? 0;
+    if (cell.bridge) {
+      for (const to of both) deck(to, x, z, road);
+      continue;
+    }
+    const y = cell.height * RISE;
+    const roll = chance(cell.q, cell.r, 2);
+    const { name, turn } = tileOf(scenery, cell, road, roll);
+    /** A tile of the pack with only the walls that can be seen. */
+    const tile = (piece: string, top: number) => {
+      const [sides, walls] = [sided(piece, turn), openWalls(scenery, cell, top)];
+      const keep = (i: number) => sides[i] === ALWAYS || (walls & (1 << (sides[i] as number)) & 0b111111) !== 0;
+      const part = { x, y: top, z, turn: [0, -turn * SIXTH, 0], size: PACK_SIZE, roll, keep } as const;
+      for (const to of both) to.put(pieces.get(piece), part);
+    };
+    tile(name, y);
+    // A tile is two steps deep: a higher cliff has more of them below.
+    const lowest = Math.min(...DIRECTIONS.map((_, direction) => edgeOf(besideOn(scenery, cell, direction))));
+    for (let top = y - PACK_SIZE; top > lowest - ROUNDED; top -= PACK_SIZE) tile('grass_bottom', top);
+
+    if (road && cell.river) {
+      const part = { x, y, z, turn: [0, -turn * SIXTH, 0], size: PACK_SIZE } as const;
+      const bridge = name.endsWith('A') ? 'bridge_A' : 'bridge_B';
+      near.put(pieces.get(bridge), part);
+      far.put(pieces.get(bridge, true), part);
+    }
+    for (const thing of dress(scenery, cell)) {
+      const size = thing.size * PACK_SIZE;
+      const part = { x: x + thing.x, y, z: z + thing.z, turn: [0, thing.turn, 0], size, roll } as const;
+      near.put(pieces.get(thing.name), part);
+      far.put(pieces.get(thing.name, true), part);
+    }
+    if (name === 'grass') blades(near, cell, x, y, z);
+  }
+
+  for (const place of map.gates) {
+    const road = map.roads[place.roads[0] ?? 0];
+    const square = squareOf(place);
+    for (const to of [square.near, square.far]) gate(to, map, place, road?.cells[1] ?? map.keep);
+  }
+  const home = squareOf(map.keep);
+  keep(home.near, map, pieces, false);
+  keep(home.far, map, pieces, true);
+  return [...squares.values()].map(({ near, far }) => ({ near: near.build(), far: far.build() }));
+}
+
+/** Grass and flowers, for who is near. */
+function blades(to: Builder, { q, r }: Cell, x: number, y: number, z: number): void {
+  for (let i = 0; i < 4; i++) {
+    const angle = chance(q, r, i + 5) * Math.PI * 2;
+    const away = 0.2 + chance(q, r, i + 9) * 0.5;
+    const at = { x: x + Math.cos(angle) * away, z: z + Math.sin(angle) * away };
+    if (chance(q, r, i + 20) < 0.5) {
+      for (const lean of [-1, 0, 1])
+        to.add(BLADE, 'blade', { ...at, x: at.x + lean * 0.05, y: y + 0.07, turn: [0, 0, -lean * 0.35] });
+    } else if (chance(q, r, i + 30) < 0.4) to.add(FLOWER, i % 2 ? 'petal' : 'petal2', { ...at, y: y + 0.04 });
+  }
+}
+const BLADE = cone(0.035, 0.17, 3);
+const FLOWER = ball(0.045, 5);
+
+/** A road over the sea: planks from the middle to each side by which the road goes on. */
+function deck(to: Builder, x: number, z: number, road: number): void {
+  for (let direction = 0; direction < 6; direction++) {
+    if (!(road & (1 << direction))) continue;
+    const angle = direction * SIXTH;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const put = (shape: BufferGeometry, paint: 'deck' | 'rail', along: number, side: number, y: number, size: Size) =>
+      to.add(shape, paint, {
+        x: x + cos * along - sin * side,
+        y,
+        z: z + sin * along + cos * side,
+        turn: [0, -angle, 0],
+        size,
+      });
+    const half = SQRT3 / 4;
+    put(PLANK, 'deck', half, 0, -0.09, [half * 2 + 0.04, 0.09, 0.86]);
+    for (let i = 0; i < 4; i++) put(PLANK, i % 2 ? 'deck' : 'rail', 0.12 + i * 0.22, 0, -0.035, [0.17, 0.03, 0.9]);
+    for (const side of [-0.4, 0.4]) {
+      put(PLANK, 'rail', half, side, 0.12, [half * 2 + 0.04, 0.06, 0.06]);
+      put(POST, 'rail', 0.72, side, -0.3, [1, 1, 1]);
+    }
+  }
+}
+type Size = readonly [number, number, number];
+const PLANK = new BoxGeometry(1, 1, 1);
+const POST = new CylinderGeometry(0.06, 0.07, 1, 5);
+
+/** An arch of rocks with a light in it that looks down the road. */
+function gate(to: Builder, map: GameMap, at: Hex, next: Hex): void {
   const { x, z } = toWorld(at.q, at.r);
+  const ahead = toWorld(next.q, next.r);
+  const y = surfaceAt(map, at);
+  // It stands across its road, turned a little to the player: from the side it would be a pole.
+  const across = Math.atan((ahead.x - x) / (ahead.z - z || 0.001));
+  const turn = across * 0.5;
+  const behind = -0.25 * Math.sign(ahead.z - z || 1);
+  const place = (side: number, along: number) => ({
+    x: x + Math.cos(turn) * side + Math.sin(turn) * along,
+    z: z - Math.sin(turn) * side + Math.cos(turn) * along,
+  });
   for (let i = 0; i <= 8; i++) {
     const angle = (Math.PI * i) / 8;
-    to.add(boulder(0.26 - Math.abs(i - 4) * 0.012), 'gate', {
-      x: x + Math.cos(angle) * 0.76,
-      y: ROAD_TOP + 0.08 + Math.sin(angle) * 1.3,
-      z: z - 0.1,
+    to.add(boulder(0.27 - Math.abs(i - 4) * 0.012), 'gate', {
+      ...place(Math.cos(angle) * 0.78, behind),
+      y: y + 0.06 + Math.sin(angle) * 1.35,
       turn: [i, i * 2, 0],
     });
   }
-  to.add(new CircleGeometry(0.62, 24), 'portal', {
-    x,
-    y: ROAD_TOP + 0.64,
-    z: z - 0.14,
-    size: [1, 1.55, 1],
-    glow: PORTAL,
-  });
+  // A disc has one face, and the road may lead away from the player.
+  for (const back of [0, Math.PI]) {
+    to.add(new CircleGeometry(0.64, 20), 'portal', {
+      ...place(0, behind + (back ? -0.05 : 0.05)),
+      y: y + 0.66,
+      turn: [0, turn + back, 0],
+      size: [1, 1.55, 1],
+      glow: 'portal',
+    });
+  }
 }
 
-function keep(to: Builder, at: Hex): void {
-  const { x, z } = toWorld(at.q, at.r);
-  const y = ROAD_TOP;
-  to.add(cylinder(0.92, 0.98, 0.26, 6), 'stoneDark', { x, y: y + 0.13, z });
-  to.add(cylinder(0.66, 0.7, 0.95, 4), 'stone', { x, y: y + 0.7, z, turn: [0, Math.PI / 4, 0] });
-  to.add(cylinder(0.33, 0.37, 1.2, 10), 'stone', { x, y: y + 1.55, z: z - 0.1, glow: LIT });
-  to.add(cone(0.5, 0.76, 10), 'roofBlue', { x, y: y + 2.5, z: z - 0.1 });
-  for (const [a, b] of [
-    [-0.58, 0.42],
-    [0.58, 0.42],
-    [-0.58, -0.42],
-    [0.58, -0.42],
-  ] as const) {
-    to.add(cylinder(0.21, 0.24, 1.25, 8), 'stone', { x: x + a, y: y + 0.8, z: z + b });
-    to.add(cone(0.32, 0.5, 8), 'roofBlue', { x: x + a, y: y + 1.66, z: z + b });
-  }
-  // The door, and one lit window high in the tower.
-  to.add(new BoxGeometry(0.36, 0.56, 0.06), 'wood', { x, y: y + 0.54, z: z + 0.5 });
-  to.add(new BoxGeometry(0.16, 0.3, 0.06), 'gold', { x, y: y + 1.72, z: z + 0.24, glow: LANTERN });
-  flag(to, x, y + 2.8, z - 0.1, 'gold');
+function keep(to: Builder, map: GameMap, pieces: Pieces, far: boolean): void {
+  const { x, z } = toWorld(map.keep.q, map.keep.r);
+  const y = surfaceAt(map, map.keep);
+  to.add(cylinder(0.92, 0.98, 0.16, 6), 'stoneDark', { x, y: y + 0.06, z });
+  to.put(pieces.get('castle', far), { x, y: y + 0.1, z, size: 0.84 });
+  for (const [side, up] of [
+    [-0.42, 1.1],
+    [0.42, 1.1],
+    [0, 2.2],
+  ] as const)
+    to.add(new BoxGeometry(0.13, 0.22, 0.05), 'gold', { x: x + side, y: y + up, z: z + 0.64, glow: 'lantern' });
 }

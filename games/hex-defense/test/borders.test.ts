@@ -20,7 +20,7 @@ const EXACT = ['abs', 'ceil', 'floor', 'imul', 'max', 'min', 'round', 'sign', 't
 const SAME_EVERYWHERE = ['rules', 'content', 'sketch'];
 
 /** Folders that are not the game: they may use all of it, and nothing of it may use them. */
-const AROUND = ['test', 'tools', 'dist', 'node_modules'];
+const AROUND = ['assets', 'test', 'tools', 'dist', 'node_modules'];
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const parts = Object.keys(MAY_IMPORT).sort((a, b) => b.length - a.length);

@@ -3,7 +3,7 @@
   "version": 1,
   "rules": 2,
   "id": "crossroads",
-  "hash": "7ebce46bf739024125145c1911b10f727a7de694aa86df5a5787390b8a12fd6a",
+  "hash": "b27c1c0b44511c59f4255e8372c67bd3255c7e38c4d6c0cbd96f76524c6676ae",
   "play": {
     "land": [
       ".#..  ..#..",
@@ -60,6 +60,10 @@
     ],
     "gold": 260,
     "lives": 20,
-    "towers": ["cannon", "arrow", "frost"]
+    "towers": ["cannon", "arrow", "frost"],
+    "look": {
+      "season": "green",
+      "hours": [{ "from": 0, "hour": "day" }, { "from": 5, "hour": "dusk" }, { "from": 8, "hour": "night" }]
+    }
   }
 }

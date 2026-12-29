@@ -42,11 +42,15 @@ Parts not in the code name the packet that brings them, in *italics*.
 
 | In `play` | How it is written |
 | --- | --- |
-| `land` | Rows of text, odd rows half a cell to the right: `.` free, `#` road, `t` tree, `o` rock, a space is sea |
+| `land` | Rows of text, odd rows half a cell to the right: `.` free, `#` road, `=` a road over the sea, `~` river, `t` tree, `o` rock, a space is sea |
+| `heights` | If given, rows of digits, a step each, in the same places; without it all is at 0. A sloped cell has the height of its low end |
+| `slopes` | If given, for each road cell that climbs: `at`, the direction `to`, and `rise`, one or two steps |
+| `rivers` | If given, each `at` a column and a row, and its `way` in digits, as a road's; the ends may lie in the sea or in another river. Its cells are `~`, or road where a bridge crosses |
+| `look` | `season`: `green`, `autumn` or `snow`; `hours`: from which wave on it is `day`, `dusk` or `night`. The first holds from wave 0 |
 | `gates` | Each `at` a column and a row, with one or more `ways`: a string of digits, each the direction of one step, 0 to 5 clockwise from the east. So a road has no gap, and all end in one cell, the keep |
 | `waves` | Groups (which enemy, how many, how far apart, when, from which gate), health in percent, reward |
 | `gold`, `lives`, `towers` | What one starts with, and what may be built |
-| Later | Heights, hour and season *(td-world)*; whose land *(td-coop)*; the map's rules and which are open *(td-forms)* |
+| Later | Whose land *(td-coop)*; the map's rules and which are open *(td-forms)* |
 
 - **The cells are the truth, not the sketch:** a newer tool may draw the same sketch otherwise. Every sketch in the
   repository is drawn again on each commit and must give the cells beside it; opening a pack where it does not says so
@@ -83,8 +87,8 @@ What a person paints and sets; `sketch/` turns it into cells. It is data, in the
   meet at heights no slope joins. Then a person moves a point.
 - **Its limits:** 1,150 cells of land, 12 ways and 4 for a gate, 6 rivers, 40 points a line, none twice. The largest
   sketch they allow takes less than 2 s, so a page that draws while one paints does it beside the picture, in a worker.
-- **Heights** are counted already, since roads turn aside for them; the level's file gets them, rivers and slopes with
-  the packet that draws them *(td-world)*. Until then a river is written as sea.
+- **Heights, slopes and rivers** are written into the level's file with the cells, so the game follows no rule of the
+  tool. A test reads each file back and compares it with its sketch, cell by cell.
 - **`pnpm --filter @toheplay/game-hex-defense draw`** draws every sketch again, prints what changed, and seals. If
   one has a fault, all faults are listed and no file is touched.
 

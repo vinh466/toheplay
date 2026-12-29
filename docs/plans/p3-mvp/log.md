@@ -472,3 +472,30 @@ Append-only. Newest last.
     line.
   - A phone loads 2.5 kB more (gzip).
   - No setting needed more than a line to explain, so none went.
+- **2026-12-29. `td-settings` merged (#53); `td-world` built.** The land, the keep, the arrow tower and the cannon are
+  the free pack's now, with beaches, a sea that is pale by the shore, and shadows; by day, at dusk and at night.
+  - **All sixteen lands of the trial are drawn whole,** with their heights, slopes, rivers and bridges, in green, autumn
+    and snow, and each was looked at by eye. They are not in the game yet: `td-camera` lets one move over them,
+    `td-content` makes levels of them.
+  - **A picture costs** 25 draw calls for the first level and at most 50 for a whole land, of 60; at most 278,000
+    triangles, of 350,000. **Over the budget:** the one picture after a tower is built, which draws the shadows again,
+    has up to 101 calls, and on the two largest lands 379,000 and 405,000 triangles. Neither land is in the game yet;
+    `td-camera` draws shadows around the view only. A script counts this on every pull request.
+  - **The review** broke 21 things in a copy, and 18 went unseen: the tests knew a piece's name, not how it was turned
+    or how high things stood on it. Now a test holds the drawn ground against the height everything stands at. It found
+    at once what nobody had seen: enemies sank into slopes and bridges by up to a ninth of a cell. Shots on slopes flew
+    at the wrong height too, and a shader that does not compile passed every check. All are mended. 32 things were
+    broken again: 31 were caught, and the last has a test of its own now.
+  - **A phone loads** 152 kB of models and 24 kB more script (gzip); 203 of 220 kB of script are used now.
+  - **Three packages, not four,** bake the models, on the developer's machine only: the fourth brought an image reader.
+  - **The hour belongs to the level now.** The hub's dark theme no longer turns the map to night. The first level goes
+    from day to dusk at wave 5 and to night at wave 8. Its file changed, so a game under way there starts again, once.
+  - **A hole was found by a test, and one was no hole:** at the foot of cliffs one saw the sea through a thin line; and a
+    river turned out to be the sea seen through its bed, so a river may only lie at the sea's height. The reader of
+    levels now refuses others.
+  - Without the models' file a whole wave can be played, with plain shapes; if it is late, the real ones take their
+    place in the game under way. Both were seen in Chromium and WebKit.
+  - For `td-camera`: shadows are for the whole land; zoomed in, the square must follow the view, or they are coarse.
+    Whether a cell is wide enough for near shapes is asked once for each size of the screen; it must follow the zoom.
+  - For the owner's phone: the numbers are from a computer. How many pictures a second a real phone draws is still not
+    measured.

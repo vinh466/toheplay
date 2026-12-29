@@ -1,6 +1,6 @@
-// What the shapes are made with, drawn in code: a model is many small parts merged into one geometry, so it costs one
-// draw call however rich it is. A part names a paint (hours.ts) and may glow by itself, as a lamp does. A model's colours
-// are its own and turn with the hour, so each scene makes its own models.
+// What the shapes are made with: a model is many small parts, drawn in code or taken from the free pack, merged into one
+// geometry, so it costs one draw call however rich it is. A corner names a column of the picture of colours (paints.ts)
+// and never a colour, so one model serves every hour and season.
 import {
   BufferAttribute,
   BufferGeometry,
@@ -9,88 +9,162 @@ import {
   CylinderGeometry,
   DodecahedronGeometry,
   Euler,
-  ExtrudeGeometry,
   Matrix4,
   Quaternion,
-  Shape,
   SphereGeometry,
   TorusGeometry,
   Vector3,
 } from 'three';
-import type { Light, Paint } from './hours.ts';
+import { columnOf, type Paint, packColumn } from './paints.ts';
+import type { Piece } from './pieces.ts';
 
-export interface Model {
-  readonly geometry: BufferGeometry;
-  /** Colours every part for an hour. */
-  paint(light: Light): void;
-}
+const lamp = (colour: string, power: number) => new Color(colour).multiplyScalar(power);
+/** What a part gives off by itself, as strongly as the lamps burn. */
+const GLOWS = {
+  none: new Color(0, 0, 0),
+  lantern: lamp('#ffb04a', 1.5),
+  /** Lamplight on the stone beside a lantern. */
+  lit: lamp('#ffa04a', 0.34),
+  portal: lamp('#7a35f0', 1.1),
+  frost: lamp('#2aa9d8', 0.75),
+  frostLit: lamp('#2aa9d8', 0.25),
+  eye: lamp('#fff2c0', 0.4),
+} as const;
+export type Glow = keyof typeof GLOWS;
+const glowNames = Object.keys(GLOWS) as Glow[];
+/** In the order in which a corner names them. */
+export const GLOW_COLOURS: readonly Color[] = Object.values(GLOWS);
 
-interface Where {
+export interface Where {
   readonly x?: number;
   readonly y?: number;
   readonly z?: number;
   /** Turns about x, y and z. */
   readonly turn?: readonly [number, number, number];
   readonly size?: number | readonly [number, number, number];
-  /** What it gives off by itself. */
-  readonly glow?: Color;
+}
+export interface Part extends Where {
+  readonly glow?: Glow;
+  /** Round, and not a face for each triangle. Only what is drawn with the smooth material shows it. */
   readonly smooth?: boolean;
 }
+export interface PackPart extends Where {
+  /** 0 to 1: which of the greens its grass and leaves have. */
+  readonly roll?: number;
+  /** Whether a triangle is wanted. */
+  readonly keep?: (triangle: number) => boolean;
+}
 
-export const lamp = (colour: string, power: number) => new Color(colour).multiplyScalar(power);
-export const LANTERN = lamp('#ffb04a', 1.5);
-/** Lamplight on the stone beside a lantern. */
-export const LIT = lamp('#ffa04a', 0.34);
+export interface Builder {
+  add(shape: BufferGeometry, paint: Paint, part?: Part): void;
+  put(piece: Piece, part?: PackPart): void;
+  build(): BufferGeometry;
+}
 
-export function builder() {
-  const parts: { geometry: BufferGeometry; paint: Paint; glow: Color | undefined }[] = [];
+/** A list of numbers that grows by itself. */
+class Numbers<A extends Float32Array | Uint8Array | Uint32Array> {
+  length = 0;
+  list: A;
+  readonly #make: (length: number) => A;
+  constructor(make: (length: number) => A) {
+    this.#make = make;
+    this.list = make(1024);
+  }
+  /** Room for `more` numbers; gives the place of the first. */
+  room(more: number): number {
+    const from = this.length;
+    this.length += more;
+    if (this.length > this.list.length) {
+      const larger = this.#make(Math.max(this.length, this.list.length * 2));
+      larger.set(this.list);
+      this.list = larger;
+    }
+    return from;
+  }
+  done(): A {
+    return this.list.slice(0, this.length) as A;
+  }
+}
+
+/** `round`: corners keep the direction they face, for the smooth material; without, every face is flat. */
+export function builder({ round = false } = {}): Builder {
+  const places = new Numbers((length) => new Float32Array(length));
+  const faces = new Numbers((length) => new Float32Array(length));
+  /** Four a corner: its column, how far down, what it gives off, and one to spare. */
+  const tones = new Numbers((length) => new Uint8Array(length));
+  const corners = new Numbers((length) => new Uint32Array(length));
   const matrix = new Matrix4();
+  const [place, turned, angles, scale] = [new Vector3(), new Quaternion(), new Euler(), new Vector3()];
+
+  function placed({ x = 0, y = 0, z = 0, turn = [0, 0, 0], size = 1 }: Where): Matrix4 {
+    if (typeof size === 'number') scale.setScalar(size);
+    else scale.set(...size);
+    return matrix.compose(place.set(x, y, z), turned.setFromEuler(angles.set(...turn)), scale);
+  }
+  function putPlaces(from: ArrayLike<number>, count: number): number {
+    const at = places.room(count * 3);
+    const { list } = places;
+    const m = matrix.elements as unknown as readonly number[] & { readonly [i: number]: number };
+    for (let i = 0; i < count * 3; i += 3) {
+      const [x, y, z] = [from[i] as number, from[i + 1] as number, from[i + 2] as number];
+      for (let axis = 0; axis < 3; axis++)
+        list[at + i + axis] =
+          (m[axis] as number) * x +
+          (m[4 + axis] as number) * y +
+          (m[8 + axis] as number) * z +
+          (m[12 + axis] as number);
+    }
+    return at / 3;
+  }
+
   return {
-    add(shape: BufferGeometry, paint: Paint, where: Where = {}): void {
-      const { x = 0, y = 0, z = 0, turn = [0, 0, 0], size = 1, glow, smooth = false } = where;
-      const scale = typeof size === 'number' ? new Vector3(size, size, size) : new Vector3(...size);
-      matrix.compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(...turn)), scale);
-      const geometry = shape.index ? shape.toNonIndexed() : shape.clone();
-      geometry.applyMatrix4(matrix);
-      if (!smooth) geometry.computeVertexNormals();
-      parts.push({ geometry, paint, glow });
-    },
-    build(): Model {
-      const total = parts.reduce((sum, { geometry }) => sum + (geometry.getAttribute('position')?.count ?? 0), 0);
-      const position = new Float32Array(total * 3);
-      const normal = new Float32Array(total * 3);
-      const glows = new Float32Array(total * 3);
-      const colour = new BufferAttribute(new Float32Array(total * 3), 3);
-      const spans: { paint: Paint; from: number; to: number }[] = [];
-      let from = 0;
-      for (const { geometry, paint, glow } of parts) {
-        const count = geometry.getAttribute('position').count;
-        position.set(geometry.getAttribute('position').array, from * 3);
-        normal.set(geometry.getAttribute('normal').array, from * 3);
-        if (glow) for (let i = from; i < from + count; i++) glow.toArray(glows, i * 3);
-        spans.push({ paint, from, to: from + count });
-        from += count;
-        geometry.dispose();
+    add(shape, paint, { glow = 'none', smooth = false, ...where } = {}) {
+      placed(where);
+      const own = round && !smooth && shape.index ? shape.toNonIndexed() : shape;
+      const from = own.getAttribute('position');
+      const first = putPlaces(from.array, from.count);
+      const tone = [columnOf(paint), 0, glowNames.indexOf(glow), 0];
+      const at = tones.room(from.count * 4);
+      for (let i = 0; i < from.count; i++) tones.list.set(tone, at + i * 4);
+      if (round) {
+        const turnedShape = own.clone().applyMatrix4(matrix);
+        if (!smooth) turnedShape.computeVertexNormals();
+        const to = faces.room(from.count * 3);
+        faces.list.set(turnedShape.getAttribute('normal').array, to);
       }
+      const order = own.getIndex()?.array;
+      const count = order?.length ?? from.count;
+      const to = corners.room(count);
+      for (let i = 0; i < count; i++) corners.list[to + i] = first + (order?.[i] ?? i);
+    },
+    put(piece, { roll = 0, keep, ...where } = {}) {
+      if (round) throw new Error("the pack's pieces have flat faces");
+      placed(where);
+      const count = piece.places.length / 3;
+      const first = putPlaces(piece.places, count);
+      const at = tones.room(count * 4);
+      for (let i = 0; i < count; i++) {
+        tones.list[at + i * 4] = packColumn(piece.tones[i * 2] as number, roll);
+        tones.list[at + i * 4 + 1] = piece.tones[i * 2 + 1] as number;
+        tones.list[at + i * 4 + 2] = tones.list[at + i * 4 + 3] = 0;
+      }
+      for (let i = 0; i < piece.corners.length; i += 3) {
+        if (keep && !keep(i / 3)) continue;
+        const to = corners.room(3);
+        for (let k = 0; k < 3; k++) corners.list[to + k] = first + (piece.corners[i + k] as number);
+      }
+    },
+    build() {
       const geometry = new BufferGeometry();
-      geometry.setAttribute('position', new BufferAttribute(position, 3));
-      geometry.setAttribute('normal', new BufferAttribute(normal, 3));
-      geometry.setAttribute('glow', new BufferAttribute(glows, 3));
-      geometry.setAttribute('color', colour);
-      return {
-        geometry,
-        paint(light) {
-          for (const span of spans) {
-            const { r, g, b } = light.paints[span.paint];
-            for (let i = span.from; i < span.to; i++) colour.setXYZ(i, r, g, b);
-          }
-          colour.needsUpdate = true;
-        },
-      };
+      geometry.setAttribute('position', new BufferAttribute(places.done(), 3));
+      geometry.setAttribute('tone', new BufferAttribute(tones.done(), 4));
+      if (round) geometry.setAttribute('normal', new BufferAttribute(faces.done(), 3));
+      const order = corners.done();
+      geometry.setIndex(new BufferAttribute(places.length / 3 > 65535 ? order : new Uint16Array(order), 1));
+      return geometry;
     },
   };
 }
-export type Builder = ReturnType<typeof builder>;
 
 export const cylinder = (top: number, bottom: number, height: number, sides: number) =>
   new CylinderGeometry(top, bottom, height, sides);
@@ -99,28 +173,6 @@ export const ball = (radius: number, sides = 14) => new SphereGeometry(radius, s
 export const boulder = (radius: number) => new DodecahedronGeometry(radius);
 export const ring = (radius: number, thick: number, sides: number) => new TorusGeometry(radius, thick, 5, sides);
 export const FLAT = Math.PI / 2;
-
-/** A hexagonal slab, its top at height 0, with a soft edge. */
-export function slab(radius: number, depth: number, bevel: number): BufferGeometry {
-  const shape = new Shape();
-  for (let i = 0; i < 6; i++) {
-    const angle = (Math.PI / 3) * i + Math.PI / 6;
-    const x = Math.cos(angle) * (radius - bevel);
-    const y = Math.sin(angle) * (radius - bevel);
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  }
-  shape.closePath();
-  const geometry = new ExtrudeGeometry(shape, {
-    depth: depth - 2 * bevel,
-    bevelSize: bevel,
-    bevelThickness: bevel,
-    bevelSegments: 2,
-  });
-  geometry.rotateX(-Math.PI / 2);
-  geometry.translate(0, bevel - depth, 0);
-  return geometry;
-}
 
 /** A number from 0 to 1 that is always the same for the same place: a map looks the same each time. */
 export const chance = (a: number, b: number, n = 0): number => {

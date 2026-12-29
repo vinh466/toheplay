@@ -1,7 +1,8 @@
 // The light of the hour: sun, sky and lamps, and how one hour becomes the next.
 import { Color, DirectionalLight, HemisphereLight, MathUtils, type Scene } from 'three';
+import type { Hour } from '../../rules/level.ts';
 import type { Bounds } from './camera.ts';
-import { blend, freshLight, type Hour, LIGHTS, type Light } from './hours.ts';
+import { blend, freshLight, LIGHTS, type Light } from './hours.ts';
 import type { Lamps } from './materials.ts';
 
 /** How long an hour takes to become the next one. */
@@ -17,19 +18,35 @@ export interface Sky {
   readonly turning: boolean;
   /** Whether things throw shadows. */
   setShadows(on: boolean): void;
+  /** What stands has changed, or the graphics card has forgotten: the next picture draws the shadows again. */
+  castAgain(): void;
   dispose(): void;
 }
 
-/** `onLight` is told of every change: the shapes take their colours from it, and the page its sky. */
-export function createSky(scene: Scene, { middle, reach }: Bounds, lamps: Lamps, onLight: (light: Light) => void): Sky {
+/** Told of every change, with the share of the way from one hour to the other. */
+export type OnLight = (light: Light, from: Hour, to: Hour, share: number) => void;
+
+export function createSky(scene: Scene, { middle, reach }: Bounds, lamps: Lamps, onLight: OnLight): Sky {
   const fill = new HemisphereLight();
   const sun = new DirectionalLight();
-  sun.position.set(middle.x - 15, 17, middle.z + 1);
+  sun.position
+    .set(-15, 17, 1)
+    .setLength(reach + 20)
+    .add(middle);
   sun.target.position.copy(middle);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.setScalar(reach > 20 ? 2048 : 1024);
   sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 60 });
+  // Kept from picture to picture: what throws one stands still.
+  sun.shadow.autoUpdate = false;
+  Object.assign(sun.shadow.camera, {
+    left: -reach,
+    right: reach,
+    top: reach,
+    bottom: -reach,
+    near: 1,
+    far: 2 * reach + 40,
+  });
   scene.add(fill, sun, sun.target);
   const sky = new Color();
   scene.background = sky;
@@ -46,7 +63,7 @@ export function createSky(scene: Scene, { middle, reach }: Bounds, lamps: Lamps,
     sun.color.copy(current.sun);
     sun.intensity = current.sunPower;
     lamps.value = current.lamps;
-    onLight(current);
+    onLight(current, from, to, share);
   }
 
   return {
@@ -72,6 +89,10 @@ export function createSky(scene: Scene, { middle, reach }: Bounds, lamps: Lamps,
     },
     setShadows(on) {
       sun.castShadow = on;
+      sun.shadow.needsUpdate = true;
+    },
+    castAgain() {
+      sun.shadow.needsUpdate = true;
     },
     dispose() {
       scene.remove(fill, sun, sun.target);

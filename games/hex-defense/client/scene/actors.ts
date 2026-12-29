@@ -14,21 +14,20 @@ import type { EnemyKind, TowerKind } from '../../content/units.ts';
 import type { GameEvent, State } from '../../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import { MAX_WAVE } from '../../rules/level.ts';
-import { type GameMap, type Road, roadPoint } from '../../rules/map.ts';
+import type { GameMap, Road } from '../../rules/map.ts';
 import { TILT } from './camera.ts';
 import { ICE } from './colours.ts';
 import { type Crowd, createCrowd } from './crowd.ts';
-import type { Light } from './hours.ts';
-import { heightOf, ROAD_TOP, TOP } from './land.ts';
 import type { ShotLook } from './look.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from './looks.ts';
 import type { Lamps, Materials } from './materials.ts';
-import { SQRT3, toWorld } from './place.ts';
-import type { Model } from './shapes.ts';
+import type { Pieces } from './pieces.ts';
+import { alongRoad, SQRT3, surfaceAt, toWorld } from './place.ts';
 
 const WHITE = new Color('#ffffff');
 const HEALTH = new Color('#5be07a');
 const HEALTH_LOW = new Color('#ff6a50');
+const SHADE = new Color('#0b1024');
 const HEALTH_BACK = new Color('#141a30');
 /** A slowed enemy: more than white in blue, so it turns cold and keeps something of its own colour. */
 const COLD = new Color(0.75, 1.25, 1.9);
@@ -37,6 +36,7 @@ export const PUFF_MS = 320;
 
 interface Puff {
   readonly x: number;
+  readonly y: number;
   readonly z: number;
   readonly size: number;
   readonly colour: Color;
@@ -55,37 +55,42 @@ export interface Actors {
   /** Takes note of what a step did. */
   show(events: readonly GameEvent[], now: number): void;
   draw(state: State, between: number, now: number): void;
-  paint(light: Light): void;
   /** A burst is still in the picture. */
   readonly busy: boolean;
   dispose(): void;
 }
 
-export function createActors(scene: Scene, map: GameMap, materials: Materials, lamps: Lamps): Actors {
+export function createActors(scene: Scene, map: GameMap, pieces: Pieces, materials: Materials, lamps: Lamps): Actors {
   const room = roomOn(map);
-  const models: Model[] = [];
   const crowds: Crowd[] = [];
   const crowd = (geometry: BufferGeometry, material: Material, most: number): Crowd => {
     const made = createCrowd(scene, geometry, material, most);
     crowds.push(made);
     return made;
   };
-  const standing = (model: Model, most: number): Crowd => {
-    models.push(model);
-    const made = crowd(model.geometry, materials.lit, most);
-    made.mesh.castShadow = made.mesh.receiveShadow = true;
+  const standing = (geometry: BufferGeometry, material: Material, most: number): Crowd => {
+    const made = crowd(geometry, material, most);
+    made.mesh.receiveShadow = true;
     return made;
   };
   const eachLook = <K extends string, L, R>(looks: Readonly<Record<K, L>>, make: (look: L) => R) =>
     Object.fromEntries(Object.entries<L>(looks).map(([kind, look]) => [kind, make(look)])) as Record<K, R>;
 
   const towers: Record<TowerKind, { stands: Crowd; turns: Crowd | undefined }[]> = eachLook(TOWER_LOOKS, ({ forms }) =>
-    forms.map(({ stands, turns }) => ({
-      stands: standing(stands(), room.towers),
-      turns: turns && standing(turns.model(), room.towers),
-    })),
+    forms.map(({ stands, turns }) => {
+      const made = {
+        stands: standing(stands(pieces), materials.stone, room.towers),
+        turns: turns && standing(turns.model(pieces), materials.stone, room.towers),
+      };
+      // Shadows are kept from picture to picture (sky.ts), so only what stands still throws one.
+      made.stands.mesh.castShadow = true;
+      return made;
+    }),
   );
-  const foes: Record<EnemyKind, Crowd> = eachLook(ENEMY_LOOKS, ({ model }) => standing(model(), room.foes));
+  const foes: Record<EnemyKind, Crowd> = eachLook(ENEMY_LOOKS, ({ model }) =>
+    standing(model(), materials.smooth, room.foes),
+  );
+  const shades = crowd(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), materials.shade, room.foes);
   // The bars and halos face the camera; the pools lie on the ground.
   const bars = crowd(new PlaneGeometry(1, 0.13).rotateX(-TILT), materials.flat, 2 * room.foes);
   const shots: Record<ShotLook['shape'], Crowd> = {
@@ -96,11 +101,15 @@ export function createActors(scene: Scene, map: GameMap, materials: Materials, l
   const pools = crowd(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), materials.glowing, room.towers);
   const lights = room.towers + room.foes + room.shots + room.puffs;
   const halos = crowd(new PlaneGeometry(1, 1).rotateX(-TILT), materials.glowing, lights);
-  pools.mesh.renderOrder = halos.mesh.renderOrder = 1;
+  shades.mesh.renderOrder = pools.mesh.renderOrder = halos.mesh.renderOrder = 1;
 
   const tint = new Color();
   const dim = (colour: Color, power: number) => tint.copy(colour).multiplyScalar(power * lamps.value);
-  const at = (point: Hex) => toWorld(point.q / UNIT, point.r / UNIT);
+  /** Where a point in the rules' fixed point is, on the ground there. */
+  const at = (point: Hex) => {
+    const here = { q: point.q / UNIT, r: point.r / UNIT };
+    return { ...toWorld(here.q, here.r), y: surfaceAt(map, here) };
+  };
   let alive: Puff[] = [];
   /** Where each tower last aimed, by cell. */
   const aims = new Map<string, number>();
@@ -117,11 +126,10 @@ export function createActors(scene: Scene, map: GameMap, materials: Materials, l
       const crowd = towers[tower.kind][tower.level];
       if (!form || !crowd) continue;
       const { x, z } = toWorld(tower.q, tower.r);
-      const cell = map.byKey.get(hexKey(tower));
-      const y = cell ? heightOf(cell) : TOP;
+      const y = surfaceAt(map, tower);
       crowd.stands.add(x, y, z, WHITE);
       if (form.turns) crowd.turns?.add(x, y + form.turns.at, z, WHITE, 1, 1, aims.get(hexKey(tower)) ?? 0);
-      pools.add(x, TOP + 0.03, z + 0.15, dim(look.lamp, 0.17), 4.4);
+      pools.add(x, y + 0.03, z + 0.15, dim(look.lamp, 0.17), 4.4);
       halos.add(x, y + form.lampAt, z + 0.5, dim(look.lamp, 0.2), 2.2 + tower.level * 0.3);
     }
   }
@@ -131,12 +139,13 @@ export function createActors(scene: Scene, map: GameMap, materials: Materials, l
       const { size } = ENEMY_LOOKS[foe.kind];
       const road = map.roads[foe.road] as Road;
       const distance = Math.max(0, foe.distance - foe.moved * (1 - between));
-      const { x, z } = at(roadPoint(road, distance));
+      const { x, y: ground, z } = alongRoad(map, road, distance);
       // It looks a little ahead, so it turns before the corner; and never fully away, so its face shows.
-      const next = at(roadPoint(road, Math.min(road.length, distance + UNIT * 0.4)));
+      const next = alongRoad(map, road, Math.min(road.length, distance + UNIT * 0.4));
       const turn = next.x === x && next.z === z ? 0 : Math.atan2(next.x - x, next.z - z) * 0.6;
       const beat = now * 0.008 + foe.id * 1.7;
-      const y = ROAD_TOP + Math.abs(Math.sin(beat)) * 0.1;
+      shades.add(x, ground + 0.03, z, SHADE, size * 2.9);
+      const y = ground + Math.abs(Math.sin(beat)) * 0.1;
       const squash = 1 + Math.sin(beat * 2) * 0.05;
       foes[foe.kind].add(x, y, z, foe.slow > 0 ? COLD : WHITE, size, size * squash, turn);
       if (foe.slow > 0) halos.add(x, y + size, z + size, dim(ICE, 0.03), size * 4);
@@ -155,8 +164,9 @@ export function createActors(scene: Scene, map: GameMap, materials: Materials, l
       const { shape, size, colour, from: muzzle, arc, halo } = look.shot;
       const from = toWorld(shot.from.q, shot.from.r);
       const to = at(shot.at);
+      const start = surfaceAt(map, shot.from) + muzzle;
       const flown = MathUtils.clamp((state.step - 1 - shot.fired + between) / (shot.lands - shot.fired), 0, 1);
-      const y = MathUtils.lerp(TOP + muzzle, ROAD_TOP + 0.35, flown) + Math.sin(Math.PI * flown) * arc;
+      const y = MathUtils.lerp(start, to.y + 0.35, flown) + Math.sin(Math.PI * flown) * arc;
       const x = MathUtils.lerp(from.x, to.x, flown);
       const z = MathUtils.lerp(from.z, to.z, flown);
       const turn = shape === 'bolt' ? Math.atan2(to.x - from.x, to.z - from.z) : 0;
@@ -172,8 +182,8 @@ export function createActors(scene: Scene, map: GameMap, materials: Materials, l
     for (const puff of alive) {
       const age = (now - puff.born) / PUFF_MS;
       const size = puff.size * Math.sin(Math.PI * Math.min(1, age + 0.25));
-      puffs.add(puff.x, ROAD_TOP + 0.1, puff.z, puff.colour, size, size * 0.35);
-      halos.add(puff.x, ROAD_TOP + 0.5, puff.z, dim(puff.colour, (1 - age) * 0.3), puff.size * 3);
+      puffs.add(puff.x, puff.y + 0.1, puff.z, puff.colour, size, size * 0.35);
+      halos.add(puff.x, puff.y + 0.5, puff.z, dim(puff.colour, (1 - age) * 0.3), puff.size * 3);
     }
   }
 
@@ -195,9 +205,6 @@ export function createActors(scene: Scene, map: GameMap, materials: Materials, l
       drawShots(state, between);
       drawPuffs(now);
       for (const each of crowds) each.commit();
-    },
-    paint(light) {
-      for (const model of models) model.paint(light);
     },
     get busy() {
       return alive.length > 0;

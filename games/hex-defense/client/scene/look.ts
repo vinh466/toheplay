@@ -1,13 +1,13 @@
 // What the picture must know of a tower and of an enemy. Each has a file with its look (towers/, enemies/), and looks.ts
 // lists them all: a kind without one does not compile.
-import type { Color } from 'three';
-import type { Model } from './shapes.ts';
+import type { BufferGeometry, Color } from 'three';
+import type { Pieces } from './pieces.ts';
 
 /** A tower at one of its levels. Lengths are from the ground of its cell. */
 export interface TowerForm {
-  readonly stands: () => Model;
+  readonly stands: (pieces: Pieces) => BufferGeometry;
   /** What turns to where the tower aims, and how high its middle is. It points along z. */
-  readonly turns?: { readonly model: () => Model; readonly at: number };
+  readonly turns?: { readonly model: (pieces: Pieces) => BufferGeometry; readonly at: number };
   readonly top: number;
   /** Where its lamp hangs. */
   readonly lampAt: number;
@@ -37,5 +37,5 @@ export interface TowerLook {
 export interface EnemyLook {
   /** Its radius on the road; the model is about 1 in radius, stands on height 0 and looks along z. */
   readonly size: number;
-  readonly model: () => Model;
+  readonly model: () => BufferGeometry;
 }

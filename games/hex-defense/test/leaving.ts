@@ -1,6 +1,7 @@
 // Opens a level, plays and draws it, and leaves it, again and again on one renderer, and counts what stays on the
 // graphics card. For engines.ts: it needs a browser. The count is taken at WebGL itself, of what was made less what was
 // deleted, so it also sees what Three.js forgot.
+import { readPieces } from '../client/scene/pieces.ts';
 import { createRenderer, createScene } from '../client/scene/scene.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
 import { command, newGame, step } from '../rules/game.ts';
@@ -42,13 +43,16 @@ export interface Leaving {
   readonly shaders: readonly string[];
 }
 
-export function openAndLeave(times: number): Leaving {
+/** `models`: the file of the pack's pieces, in base 64. */
+export async function openAndLeave(times: number, models: string): Promise<Leaving> {
   const renderer = createRenderer();
   const held = count(renderer.getContext());
+  const bytes = Uint8Array.from(atob(models), (letter) => letter.charCodeAt(0)).buffer;
   const left: Held[] = [];
   let open = { ...held };
   for (let i = 0; i < times; i++) {
-    const scene = createScene(renderer, LEVEL.map, () => {});
+    const pieces = await readPieces(bytes.slice(0));
+    const scene = createScene(renderer, { map: LEVEL.map, season: 'green', pieces, onSky: () => {} });
     const state = newGame(LEVEL);
     state.gold = [100_000];
     for (const [n, { q, r }] of spots(LEVEL.map).slice(0, 9).entries()) {
@@ -65,6 +69,10 @@ export function openAndLeave(times: number): Leaving {
       // A few pictures are enough: with towers and enemies, shots and bursts, a chosen cell, and the hour turning.
       if (now % 1000 === 0) scene.draw(state, 0.5, now, cell && { hex: cell, range: 2048 });
     }
+    // The far shapes go to the card only when they are seen.
+    scene.setQuality('simple');
+    scene.resize(360, 520);
+    scene.draw(state, 1, 8050, undefined);
     open = { ...held };
     scene.dispose();
     left.push({ ...held });

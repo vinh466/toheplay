@@ -4,16 +4,31 @@ import '@toheplay/ui/fonts.css';
 import './ui/style.css';
 import manifest from '../game.json' with { type: 'json' };
 import { startGame } from './game.ts';
+import { loadPieces, standIns } from './scene/pieces.ts';
 import { copyFor } from './ui/copy.ts';
 
 const root = document.querySelector<HTMLElement>('#game');
 if (!root) throw new Error('#game is missing from index.html');
 
+/** How long the game waits for its models before it starts with plain shapes. */
+const PATIENCE_MS = 1500;
+/** The hub gives a page ten seconds to answer. Where the script itself came late, there is no time left to wait. */
+const LATEST_MS = 6000;
+
+const models = loadPieces();
+const first = await Promise.race([
+  models,
+  new Promise<undefined>((resolve) =>
+    setTimeout(resolve, Math.min(PATIENCE_MS, LATEST_MS - performance.now()), undefined),
+  ),
+]);
+
+// Only now, for from here on a pause must be heard at once (Game Contract §11).
 connect({ manifest }).then(
   (session) => {
     document.documentElement.lang = session.locale;
     document.title = manifest.title[session.locale];
-    startGame(session, root);
+    startGame(session, root, first ?? standIns(), first ? undefined : models);
   },
   (error: unknown) => {
     // No session, so no locale: the players' language.

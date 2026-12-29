@@ -218,8 +218,8 @@ settled Q-055 to Q-059 and ADR-0016 and ADR-0017 as proposed, and asked that the
 | [`td-parts`](packets/td-parts.md) | T2 | `td-levels` | One look for each tower and enemy, required by its type; a scene that can go away; the flow, the panels and the clock apart; the check of the borders. |
 | [`td-settings`](packets/td-settings.md) | T2 | `td-parts` | One list of a player's settings, for all maps or one, and the drawer: the picture, and time that slows while one reads. Each later packet adds its lines; those of the map come with `td-forms`. |
 | *2. The world* | | | *The whole 3D land, at any size, and a camera that goes anywhere in it.* |
-| `td-world` | T3 for its build packages (Q-036) | `td-parts`, `td-sketch` | Land, water, woods, houses and towers from the packs, baked near and far, with their credits; merged squares, one picture of colours for hour, season and player, kept shadows; the script that measures a picture. |
-| `td-camera` | T2 | `td-world`, Q-043 | One finger, two fingers, wheel and keys; from afar a tap travels; the small map, the arrows, the buttons; the chosen block rises and lights up. |
+| [`td-world`](packets/td-world.md) | T3 for its build packages (Q-036) | `td-parts`, `td-sketch` | Land, water, woods, houses and towers from the packs, baked near and far, with their credits; merged squares, one picture of colours for hour, season and player, kept shadows; the script that measures a picture. |
+| `td-camera` | T2 | `td-world`, Q-043 | One finger, two fingers, wheel and keys; from afar a tap travels; the small map, the arrows, the buttons; the chosen block rises and lights up; a tower's reach shown on the ground as it is, since a flat ring misleads by up to a cell on high land. |
 | *Stop* | | | *The owner opens the island, the valley and one land for friends on a real phone. Pictures a second go in the log, and settle how large a map may be.* |
 | *3. Three levels worth playing* | | | *Levels 1 to 3, whole: picture, sound, screens.* |
 | `td-balance` | T2 | `td-levels` | The lab and its targets; the machine that finds each level's strength; new numbers, so that cannons alone no longer win; cannons that break ice. |
@@ -244,7 +244,7 @@ carries such a line begins with it, and if the answer is bad the plan changes be
 
 | Not known | Found out in | If it is bad |
 | --- | --- | --- |
-| Pictures a second on the owner's phone, on the largest land; warmth and battery after 20 minutes | `td-world`, at the first stop | far meshes sooner, then smaller lands; no level is drawn before |
+| Pictures a second on the owner's phone, on the largest land; warmth and battery after 20 minutes | `td-camera`, at the first stop: until the view moves, a large land is too small to play | far meshes sooner, then smaller lands; no level is drawn before |
 | Whether Node, Chromium and WebKit play the same game, on every change | `td-levels` | nothing else goes on until they do |
 | Whether the form of a pack holds for all twenty lands of the trial, joined and split roads and three players | `td-levels` | the form changes now, while no pack exists |
 | Whether a person understands the card and the numbers without being told | the second stop | words and pictures before more content |

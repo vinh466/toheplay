@@ -25,13 +25,16 @@ for (const { name, faults = [] } of drawings) {
 }
 for (const { name, path, file, drawn } of process.exitCode ? [] : drawings) {
   if (!drawn) continue;
-  const { land, gates } = drawn;
-  if (isDeepStrictEqual({ land, gates }, { land: file.play?.land, gates: file.play?.gates })) {
+  const { spots: _spots, roads: _roads, ...map } = drawn;
+  // What the tool makes comes first; a slope or a river that is gone goes from the file too.
+  const { land: _land, gates: _gates, heights: _heights, slopes: _slopes, rivers: _rivers, ...rest } = file.play ?? {};
+  const play = { ...map, ...rest };
+  if (isDeepStrictEqual(play, file.play)) {
     console.log(`${name}: unchanged`);
     continue;
   }
   // On one line: the formatter breaks it as it breaks the others.
-  writeFileSync(path, `${JSON.stringify({ ...file, play: { ...file.play, land, gates } })}\n`);
+  writeFileSync(path, `${JSON.stringify({ ...file, play })}\n`);
   // As it lies: every other row half a cell to the right.
-  console.log(`${name}:\n${land.map((line, row) => (row % 2 ? ' ' : '') + [...line].join(' ')).join('\n')}`);
+  console.log(`${name}:\n${map.land.map((line, row) => (row % 2 ? ' ' : '') + [...line].join(' ')).join('\n')}`);
 }

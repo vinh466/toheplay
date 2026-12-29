@@ -3,7 +3,7 @@
   "version": 1,
   "rules": 2,
   "id": "first",
-  "hash": "5df63265eb62b06ffe12e7a981bd54d9320e5bbb0f00478e31e254c35e2182b6",
+  "hash": "92f58b30e815b156f0fcda7ca3b133207c546951225efdcbb329842ad8fc68b4",
   "play": {
     "land": [
       ".#..t..",
@@ -19,6 +19,19 @@
       "o....#."
     ],
     "gates": [{ "at": [1, 0], "ways": ["1100012233321100012"] }],
+    "heights": [
+      "0000000",
+      "0000000",
+      "0000000",
+      "0000000",
+      "0000000",
+      "0000000",
+      "0000000",
+      "0000000",
+      "0000000",
+      "0000000",
+      "0000000"
+    ],
     "waves": [
       { "groups": [{ "enemy": "walker", "count": 10, "gap": 28, "after": 0, "gate": 0 }], "health": 100, "reward": 25 },
       {
@@ -90,7 +103,11 @@
     ],
     "gold": 150,
     "lives": 20,
-    "towers": ["arrow", "cannon", "frost"]
+    "towers": ["arrow", "cannon", "frost"],
+    "look": {
+      "season": "green",
+      "hours": [{ "from": 0, "hour": "day" }, { "from": 5, "hour": "dusk" }, { "from": 8, "hour": "night" }]
+    }
   },
   "draft": {
     "seed": 1,

@@ -11,7 +11,8 @@ import { createClock, READING_PACE } from './clock.ts';
 import { createFrames } from './frames.ts';
 import { readSave, SPEEDS, type Speed, writeSave } from './save.ts';
 import { hourOf } from './scene/hours.ts';
-import { createRenderer, createScene, type Preview } from './scene/scene.ts';
+import type { Pieces } from './scene/pieces.ts';
+import { createRenderer, createScene, type LevelScene, type Preview } from './scene/scene.ts';
 import { createSettings } from './settings/store.ts';
 import { createBoard } from './ui/board.ts';
 import { copyFor } from './ui/copy.ts';
@@ -24,7 +25,8 @@ const PLAYER = 0;
 /** During a wave the game is kept this often too, so a phone that dies loses seconds. */
 const KEEP_EVERY_MS = 3000;
 
-export function startGame(session: Session, root: HTMLElement): void {
+/** `later`: the models, if they had not come when the game had to start. */
+export function startGame(session: Session, root: HTMLElement, pieces: Pieces, later?: Promise<Pieces>): void {
   const copy = copyFor(session.locale);
   const saved = readSave(session.lastSave);
   let speed: Speed = saved.speed;
@@ -49,22 +51,25 @@ export function startGame(session: Session, root: HTMLElement): void {
     root.replaceChildren(line);
     return;
   }
-  const scene = createScene(renderer, map, (sky) => {
-    document.body.style.background = sky;
-  });
-  scene.setQuality(settings.get('picture'));
+  const open = (from: Pieces): LevelScene => {
+    const opened = createScene(renderer, {
+      map,
+      season: level.look.season,
+      pieces: from,
+      onSky: (sky) => {
+        document.documentElement.style.setProperty('--sky', sky);
+      },
+    });
+    opened.setQuality(settings.get('picture'));
+    opened.setHour(hourOf(level.look, state.wave));
+    return opened;
+  };
+  let scene = open(pieces);
   const canvas = renderer.domElement;
 
   const calm = prefersReducedMotion();
   const sound = createSound({ muted: session.muted });
   const haptics = createHaptics({ enabled: !session.muted });
-  let shade = session.theme;
-  const theme = (value: 'light' | 'dark') => {
-    shade = value;
-    scene.setHour(hourOf(shade, state.wave));
-    stale = true;
-  };
-  theme(session.theme);
 
   const over = () => state.phase === 'won' || state.phase === 'lost';
   const stats = createStats(
@@ -127,7 +132,7 @@ export function startGame(session: Session, root: HTMLElement): void {
   function render(): void {
     stale = true;
     // A wave may bring the next hour; without motion it is there at once.
-    scene.setHour(hourOf(shade, state.wave), calm ? undefined : performance.now());
+    scene.setHour(hourOf(level.look, state.wave), calm ? undefined : performance.now());
     const { lives, gold, wave } = state;
     stats.show({ lives, gold: gold[PLAYER] ?? 0, wave, waves: level.waves.length, speed });
     panel.show(state, chosen, message);
@@ -214,9 +219,7 @@ export function startGame(session: Session, root: HTMLElement): void {
   });
 
   // A phone may take the graphics memory back while the game is away; Three.js fills it again, then we draw.
-  canvas.addEventListener('webglcontextrestored', () => {
-    stale = true;
-  });
+  canvas.addEventListener('webglcontextrestored', () => size());
   function size(): void {
     scene.resize(board.element.clientWidth, board.element.clientHeight);
     // A canvas is emptied by its new size: drawn at once, or it blinks.
@@ -224,6 +227,12 @@ export function startGame(session: Session, root: HTMLElement): void {
   }
   new ResizeObserver(size).observe(board.element);
   size();
+  later?.then((models) => {
+    if (!models.real) return;
+    scene.dispose();
+    scene = open(models);
+    size();
+  });
 
   const run = () => {
     if (!paused && !document.hidden) frames.run();
@@ -238,10 +247,8 @@ export function startGame(session: Session, root: HTMLElement): void {
     run();
   });
   session.onSettings((settings) => {
-    theme(settings.theme);
     sound.setMuted(settings.muted);
     haptics.setEnabled(!settings.muted);
-    if (paused) scene.draw(state, 1, 0, preview());
   });
   document.addEventListener('visibilitychange', () => (document.hidden ? frames.halt() : run()));
 

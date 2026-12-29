@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEVELS, levelById } from '../content/levels.ts';
-import { canonical, type Fault, MAX_CELLS, MAX_WAVE, RULES, readLevel } from '../rules/level.ts';
+import { DIRECTIONS, fromOffset, type Hex, hexKey, toOffset } from '../rules/hex.ts';
+import { MAX_CELLS, roadSides } from '../rules/land.ts';
+import { canonical, type Fault, MAX_WAVE, RULES, readLevel } from '../rules/level.ts';
+import { levelOn } from './lands.ts';
+import { sketches } from './sketches.ts';
 
 type Raw = Record<string, unknown>;
 const folder = new URL('../content/levels/', import.meta.url);
@@ -123,6 +127,122 @@ describe('a file with one fault', () => {
     });
     const gates = (JSON.parse(crossroads) as { play: { gates: Raw[] } }).play.gates;
     expect(faults('play.gates', [gates[0], gates[1], gates[0]])).toEqual([{ code: 'gate-twice', at: { q: 1, r: 0 } }]);
+  });
+
+  it('has heights that do not fit its land or its roads', () => {
+    const level = land.map((line) => line.replaceAll(/[^ ]/g, '0'));
+    const raised = (column: number, row: number, mark: string) =>
+      level.map((line, i) => (i === row ? line.slice(0, column) + mark + line.slice(column + 1) : line));
+    const change = (more: Raw) => {
+      const file = JSON.parse(crossroads) as { play: Raw };
+      Object.assign(file.play, more);
+      return readLevel(file).faults ?? [];
+    };
+    expect(change({ heights: level })).toEqual([]);
+    expect(change({ heights: raised(6, 3, '4') }), 'grass may lie as it likes').toEqual([]);
+    for (const [mark, why] of [
+      ['x', 'no height'],
+      [' ', 'land without one'],
+    ] as const) {
+      expect(change({ heights: raised(6, 3, mark) }), why).toEqual([{ code: 'height', at: { q: 5, r: 3 } }]);
+    }
+    expect(change({ heights: raised(4, 0, '0') }), 'a height at sea').toEqual([{ code: 'height', at: { q: 4, r: 0 } }]);
+    // The road from the first gate: its first cell, and the straight one after its second.
+    expect(change({ heights: raised(1, 0, '1') })).toEqual([{ code: 'step-in-road', at: { q: 1, r: 1 } }]);
+    const gate = { heights: raised(1, 0, '1') };
+    expect(change({ ...gate, slopes: [{ at: [1, 1], to: 4, rise: 1 }] }), 'a slope joins them').toEqual([]);
+    expect(change({ ...gate, slopes: [{ at: [1, 1], to: 1, rise: 1 }] }), 'one that climbs the wrong way').toEqual([
+      { code: 'step-in-road', at: fromOffset(1, 1) },
+    ]);
+    expect(change({ slopes: [{ at: [1, 1], to: 0, rise: 1 }] }), 'one across the road').toEqual([
+      { code: 'slope', at: fromOffset(1, 1) },
+    ]);
+    for (const [slope, why] of [
+      [{ at: [6, 3], to: 0, rise: 1 }, 'beside the road'],
+      [{ at: [4, 0], to: 0, rise: 1 }, 'at sea'],
+    ] as const) {
+      const [column, row] = slope.at;
+      expect(change({ slopes: [slope] }), why).toEqual([{ code: 'slope', at: fromOffset(column, row) }]);
+    }
+    expect(change({ slopes: [{ at: [1, 1], to: 0, rise: 3 }] })).toContainEqual(field('play.slopes.0.rise'));
+  });
+
+  it('has a river that is not whole, or a bridge that bends', () => {
+    const river = (mark: string, rivers?: unknown) => {
+      const file = JSON.parse(crossroads) as { play: Raw };
+      Object.assign(file.play, { land: marked(6, 3, mark), ...(rivers ? { rivers } : {}) });
+      return readLevel(file).faults ?? [];
+    };
+    const at = { q: 5, r: 3 };
+    expect(river('~'), 'water that comes from nowhere').toEqual([{ code: 'river', at }]);
+    expect(river('.', [{ at: [6, 3], way: '0' }]), 'a river over grass').toContainEqual({ code: 'river', at });
+    expect(faults('play.land', marked(2, 2, '=')), 'a bridge in a bend').toEqual([
+      { code: 'bridge', at: fromOffset(2, 2) },
+    ]);
+  });
+
+  it('has a river that a bridge cannot cross, or that runs through the sea', () => {
+    const song = sketches().find(({ name }) => name === 'song-cau.json')?.map;
+    if (!song?.rivers) throw new Error('no river');
+    const { map } = levelOn(song);
+    const crossing = map.cells.find((it) => it.river && it.ground === 'road');
+    if (!crossing) throw new Error('no crossing');
+    const place = toOffset(crossing);
+    const at = { q: crossing.q, r: crossing.r };
+    const road = roadSides(map.roads).get(hexKey(crossing)) ?? 0;
+    const along = DIRECTIONS.findIndex((_, direction) => (road >> direction) & 1);
+    const across = DIRECTIONS.findIndex((_, direction) => (crossing.river >> direction) & 1);
+    const opposite = (direction: number) => (direction + 3) % 6;
+    /** The same land with one more river, or with another mark on the crossing. */
+    const faultsOf = (rivers: unknown, mark?: string) => {
+      const rows = song.land.map((line, i) =>
+        mark && i === place[1] ? `${line.slice(0, place[0])}${mark}${line.slice(place[0] + 1)}` : line,
+      );
+      const file = JSON.parse(crossroads) as { play: Raw };
+      Object.assign(file.play, { ...song, land: rows, rivers });
+      return readLevel(file).faults ?? [];
+    };
+    expect(faultsOf(song.rivers)).toEqual([]);
+    /** Through the crossing only: in by one side, out by another. */
+    const through = (into: number, out: number) => {
+      const step = DIRECTIONS[opposite(into)] as Hex;
+      return [{ at: toOffset({ q: at.q + step.q, r: at.r + step.r }), way: `${into}${out}` }];
+    };
+    const bridge = { code: 'bridge', at };
+    expect(faultsOf(through(across, across)), 'square on').not.toContainEqual(bridge);
+    expect(faultsOf(through(along, along)), 'a river along the road').toContainEqual(bridge);
+    expect(faultsOf(through(across, (across + 1) % 6)), 'a river that bends under it').toContainEqual(bridge);
+    expect(faultsOf(song.rivers, '='), 'a bridge over the sea on a river').toContainEqual(bridge);
+    expect(faultsOf(song.rivers, ' '), 'sea in the middle of its way').toContainEqual({ code: 'river', at });
+  });
+
+  it('has water, or a bridge, above the sea', () => {
+    const song = sketches().find(({ name }) => name === 'song-cau.json')?.map;
+    if (!song?.heights) throw new Error('no river');
+    const { map } = levelOn(song);
+    for (const cell of [
+      map.cells.find(({ ground }) => ground === 'river'),
+      map.cells.find((it) => it.river && it.ground === 'road'),
+    ]) {
+      if (!cell) throw new Error('no such cell');
+      const { q, r } = cell;
+      const [column, row] = toOffset(cell);
+      const heights = song.heights.map((line, i) =>
+        i === row ? `${line.slice(0, column)}1${line.slice(column + 1)}` : line,
+      );
+      const file = JSON.parse(crossroads) as { play: Raw };
+      Object.assign(file.play, { ...song, slopes: undefined, heights });
+      expect(readLevel(file).faults).toContainEqual({ code: 'height', at: { q, r } });
+    }
+  });
+
+  it('has a look the game does not know', () => {
+    expect(faults('play.look', undefined)).toContainEqual(field('play.look'));
+    expect(faults('play.look.season', 'spring')).toEqual([field('play.look.season')]);
+    expect(faults('play.look.hours.0.from', 1), 'the first holds from the start').toEqual([
+      field('play.look.hours.0.from'),
+    ]);
+    expect(faults('play.look.hours.2.from', 5), 'not after the one before').toEqual([field('play.look.hours.2.from')]);
   });
 
   it('has too little room for towers, or too much land', () => {

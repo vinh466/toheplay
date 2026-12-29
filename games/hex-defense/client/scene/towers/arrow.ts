@@ -1,42 +1,31 @@
-// The arrow tower: a slim stone tower with a lantern under its roof.
-import { Color } from 'three';
+// The arrow tower: the pack's slim watchtower on our foot, with a lantern under its roof; the last level is a larger one.
+import { BoxGeometry, type BufferGeometry, Color } from 'three';
 import type { TowerForm, TowerLook } from '../look.ts';
-import { ball, builder, cone, cylinder, FLAT, flag, LANTERN, LIT, type Model, ring } from '../shapes.ts';
-import { AMBER, BLAST, foot, studs } from './parts.ts';
+import type { Pieces } from '../pieces.ts';
+import { ball, builder, flag } from '../shapes.ts';
+import { AMBER, BLAST, FOOT, foot, studs } from './parts.ts';
 
-const shaft = (level: number) => 0.7 + level * 0.24;
+const SIZES = [0.86, 0.98, 1.08] as const;
 
-function tower(level: number): Model {
+function tower(pieces: Pieces, level: number, size: number): BufferGeometry {
   const to = builder();
-  const height = shaft(level);
-  const eaves = 0.35 + height;
   foot(to);
-  to.add(cylinder(0.32, 0.43, height, 8), 'stone', { y: 0.35 + height / 2, glow: LIT });
-  to.add(cylinder(0.5, 0.36, 0.17, 8), 'wood', { y: eaves + 0.05 });
-  for (let i = 0; i < 8; i++) {
-    const angle = (i * Math.PI) / 4;
-    to.add(cylinder(0.035, 0.035, 0.32, 4), 'wood', {
-      x: Math.cos(angle) * 0.42,
-      y: eaves + 0.26,
-      z: Math.sin(angle) * 0.42,
-    });
-  }
-  to.add(ball(0.2, 8), 'gold', { y: eaves + 0.25, glow: LANTERN, smooth: true });
-  to.add(cone(0.66, 0.72, 8), 'roof', { y: eaves + 0.74 });
-  if (level > 0) to.add(ring(0.62, 0.035, 8), 'gold', { y: eaves + 0.41, turn: [FLAT, 0, Math.PI / 8] });
-  flag(to, 0, eaves + 1.02, 0, level > 1 ? 'gold' : 'roofBlue');
+  to.put(pieces.get(level > 1 ? 'tower_B' : 'tower_A'), { y: FOOT, size });
+  to.add(ball(0.2, 7), 'gold', { y: FOOT + 1.62 * size, glow: 'lantern' });
+  to.add(new BoxGeometry(0.12, 0.2, 0.04), 'window', { y: FOOT + 1.02 * size, z: 0.42 * size, glow: 'lit' });
+  if (level > 0) flag(to, 0, FOOT + 2.2 * size, 0, level > 1 ? 'gold' : 'roof');
   studs(to, level);
   return to.build();
 }
 
-const form = (level: number): TowerForm => ({
-  stands: () => tower(level),
-  top: 1.4 + shaft(level),
-  lampAt: 0.55 + shaft(level),
+const form = (size: number, level: number): TowerForm => ({
+  stands: (pieces) => tower(pieces, level, size),
+  top: FOOT + 2.2 * size,
+  lampAt: FOOT + 1.62 * size,
 });
 
 export const arrow: TowerLook = {
-  forms: [form(0), form(1), form(2)],
+  forms: SIZES.map(form),
   lamp: AMBER,
-  shot: { shape: 'bolt', size: 1, colour: new Color('#ffe2a0'), from: 1.3, arc: 0, halo: 0.9, burst: BLAST },
+  shot: { shape: 'bolt', size: 1, colour: new Color('#ffe2a0'), from: 1.7, arc: 0, halo: 0.9, burst: BLAST },
 };
