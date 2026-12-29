@@ -63,7 +63,7 @@ export function readSketch(raw: unknown): { sketch: Sketch } | { faults: readonl
   const faults: SketchFault[] = [];
   const read = reader((path) => faults.push({ code: 'field', path }));
   const names = ['seed', 'land', 'keep', 'ways', 'woods', 'clear', 'bends', 'bridges'];
-  const file = read.record(raw, '', names, ['cover', 'rivers']);
+  const file = read.record(raw, '', names, ['cover', 'rivers', 'wish']);
 
   const lines = readRows(read, file.land, 'land', /^[0-9 ]*$/);
   const columns = Math.max(1, ...lines.map((line) => line.length));
@@ -121,6 +121,8 @@ export function readSketch(raw: unknown): { sketch: Sketch } | { faults: readonl
     });
   }
   if (typeof file.bridges !== 'boolean') read.wrong('bridges');
+  // For who balances the level (test/bench.ts); nothing is drawn from it.
+  if (file.wish !== undefined) read.whole(file.wish, 'wish', 1, 100);
   const sketch: Sketch = {
     seed: read.whole(file.seed, 'seed', 0, 1_000_000),
     land,

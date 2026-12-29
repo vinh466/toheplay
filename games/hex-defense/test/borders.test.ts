@@ -10,6 +10,7 @@ const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
   rules: ['content'],
   content: ['rules'],
   sketch: ['rules'],
+  bots: ['rules', 'content'],
   'client/scene': ['rules', 'content', 'three'],
   'client/settings': [],
   'client/ui': ['rules', 'content', 'client/settings', 'type @toheplay/game-sdk'],
@@ -17,7 +18,7 @@ const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
 };
 /** What every engine computes alike. A sine or a root may differ in its last digit, and then two phones part. */
 const EXACT = ['abs', 'ceil', 'floor', 'imul', 'max', 'min', 'round', 'sign', 'trunc'];
-const SAME_EVERYWHERE = ['rules', 'content', 'sketch'];
+const SAME_EVERYWHERE = ['rules', 'content', 'sketch', 'bots'];
 
 /** Folders that are not the game: they may use all of it, and nothing of it may use them. */
 const AROUND = ['assets', 'test', 'tools', 'dist', 'node_modules'];
@@ -106,6 +107,8 @@ describe('the borders', () => {
     expect(cross('client/ui/panel.ts', "const all = import.meta.glob('../scene/*.ts');")).toBe(1);
     expect(cross('client/ui/panel.ts', "new Worker(new URL('../save.ts', import.meta.url));")).toBe(1);
     expect(cross('client/game.ts', "import { drawSketch } from '../sketch/draw.ts';")).toBe(1);
+    expect(cross('client/game.ts', "import { playerOf } from '../bots/player.ts';")).toBe(1);
+    expect(cross('bots/player.ts', "import { readFileSync } from 'node:fs';")).toBe(1);
     expect(cross('client/scene/towers/arrow.ts', "import { UNIT } from '../../../rules/hex.ts';")).toBe(0);
   });
 

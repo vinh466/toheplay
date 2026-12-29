@@ -222,7 +222,7 @@ settled Q-055 to Q-059 and ADR-0016 and ADR-0017 as proposed, and asked that the
 | [`td-camera`](packets/td-camera.md) | T2 | `td-world`, Q-043 | One finger, two fingers, wheel and keys; from afar a tap travels; the small map, the arrows, the buttons; the chosen block rises and lights up; a tower's reach shown on the ground as it is, since a flat ring misleads by up to a cell on high land. |
 | *Stop* | | | *The owner opens the island, the valley and one land for friends on a real phone. Pictures a second go in the log, and settle how large a map may be.* |
 | *3. Three levels worth playing* | | | *Levels 1 to 3, whole: picture, sound, screens.* |
-| `td-balance` | T2 | `td-levels` | The lab and its targets; the machine that finds each level's strength; new numbers, so that cannons alone no longer win; cannons that break ice. |
+| [`td-balance`](packets/td-balance.md) | T2 | `td-levels` | The lab and its targets; the machine that finds each level's strength; new numbers, so that cannons alone no longer win; cannons that break ice. |
 | `td-art` | T2 | `td-world` | Monsters from the packs in our light, and how they walk and fall; loading them with their level. |
 | `game-sound` | T2 | — | `game-ui` plays recorded sounds and loops, with a volume for each group and a limit on voices. |
 | `td-feel` | T2 | `td-art`, `game-sound` | Recoil, hits, falls, building; ice on a slowed enemy; sound; the simpler picture for weak phones, and the pictures a second of the last wave. |

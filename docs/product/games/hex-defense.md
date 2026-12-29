@@ -79,14 +79,16 @@ MVP, unless a line says otherwise.
   map allows it.
 - **Money** comes from each enemy that falls and from each wave cleared. There is no interest and no other currency.
 - **Lives:** 20. A level is won after its last wave, lost at 0.
-- **Three strengths** `[A]`: "Dễ", "Vừa" and "Khó" give the enemies 0.6, 1 and 1.5 times the level's health. Any of them
+- **Three strengths** `[A]`: "Dễ", "Vừa" and "Khó" give the enemies 0.5, 1 and 1.5 times the level's health. Any of them
   opens the next level.
-- **Aim:** each tower takes the enemy nearest to the keep; frost first takes one that is not slowed yet. A player may
-  choose the aim of a tower where the map allows it
+- **Aim:** each tower takes the enemy nearest to the keep; frost first takes one that is not slowed yet and that it can
+  hold. A player may choose the aim of a tower where the map allows it
   ([Q-054](../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at)) `[A]`: among nearest the
   keep, the strongest, nearest the tower and the last of the line.
 - **A hit** does its damage, times what the pair adds, times the light, less the armour, and never less than 1. In whole
   numbers.
+- **A cannonball falls where it was aimed** `[A]`; whoever is quick has left by then. An arrow follows its enemy.
+- **Frost cannot hold a runner** `[A]`. Held, runners would be easy for cannons, and nobody would need a bow.
 - Every number is in `games/hex-defense/content/`. The lab below decides them, not this page.
 
 ### Towers
@@ -95,7 +97,7 @@ MVP, unless a line says otherwise.
 | --- | --- | --- | --- |
 | **Cung** (bow) | Fast, one enemy | runners | MVP |
 | **Pháo** (cannon) | Slow, a group; 60% more on an enemy slowed by frost `[A]` | crowds; brutes, with frost | MVP |
-| **Băng** (frost) | Slows a group to half its speed | what is fast | MVP |
+| **Băng** (frost) | Slows a group to half its speed | crowds and what is strong, with cannons | MVP |
 | **Đèn** (lamp) | Does not shoot; lights two cells around it, almost three at level 2 `[A]` | the dark, ghosts | MVP |
 | **Độc** (poison) | One enemy loses health for a while; armour does not help it `[A]` | shells, brutes | MVP |
 | **Chuông** (bell) | Does not shoot; the towers beside it shoot faster `[A]` | – | NEXT |
@@ -143,7 +145,7 @@ one, once the level is enough). Names and what each does are `[A]`.
 | Enemy | What it does | Asks for | Tier |
 | --- | --- | --- | --- |
 | Walker | Nothing special | any tower | MVP |
-| Runner | Fast, weak | bows, frost | MVP |
+| Runner | Fast, weak; frost cannot hold it `[A]` | bows | MVP |
 | Brute | Slow, strong; costs 3 lives | frost with cannons, poison | MVP |
 | Shell | Armour takes a part off every hit | cannons, poison | MVP |
 | Ghost | Can be hit only in the light `[A]` | lamps | MVP |
@@ -230,7 +232,8 @@ A level opens when the one before is won. Towers come with their level and stay;
 - **Challenges** (NEXT): a level again under one condition, for a lamp of another colour `[A]`. By the bots these bite:
   one life; no frost; no upgrades, up to chapter 3; a third of the free cells, from chapter 3 on where it can be won. To
   be tried: night from the first wave; wind that puts lamps out; water that rises and takes cells; towers given, not
-  chosen. Not "no bows" nor "few towers": one makes it easier, the other changes nothing.
+  chosen. Not "few towers", which changes nothing. "No bows" made it easier with the numbers of before 30 December
+  2026; since then bows are needed, so it is to be tried again.
 - **Endless** (NEXT): on any land already won. After the tenth wave each is a quarter stronger, with a boss every fifth,
   until the keep falls `[A]`. The best wave is kept on the device for each land, with the version of the rules it was
   made with.
@@ -257,14 +260,15 @@ none by luck, none that a friend pays for.
 A level goes in when bots of three kinds, weak, ordinary and good, say `[A]`. A machine looks for the enemies' health
 that gives the ordinary one its share of wins.
 
-| | Target | Now, with three towers |
+| | Target | Now, with three towers, on the first level and sixteen trial lands |
 | --- | --- | --- |
-| The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one | 94 to 45 |
-| The weak bot at "Dễ" | 85 and more, but for the last chapter | 85 to 100; 58 and 28 on 4.2 and 4.4 |
-| The good bot at "Vừa" | always | but for 2.4: 65 |
-| One kind of tower, from 1.2 on | never wins | **not met:** cannons alone win every game on four of them |
-| Wins without losing a life, last chapter | at most 40 of 100 | 12 to 48 |
-| Every kind of tower | in at least 40, and none in more than 90, of 100 wins | not measured |
+| The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one; give or take 10 | 98 to 40 |
+| The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 85 on two lands, 73 to 83 on seven, 52 to 67 on four where enemies come by two to four roads |
+| The good bot at "Vừa" | always | 100, but for 3.4: 96 and 3.2: **66** |
+| One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half; at "Khó" none, but for bows on 1.2: 20 |
+| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 32% less, without cannons 39%, without frost 32%; the ordinary one keeps 14, 32 and 62 of 100 wins |
+| Wins without losing a life, last chapter | at most 40 of 100 | 0 to 25 |
+| How long a game takes | 5 to 20 minutes at 1× | 5 to 13, but for two small lands: 4.1 and 4.9 |
 | Every last form, if they come | worth its price: a good bot with it alone does better than with none | all nine: 8 to 12% more health of the enemies held. Which one is chosen hardly matters yet |
 
 Bots compare; people decide. A level is done when someone has lost it once and wanted to try again. If last forms come,

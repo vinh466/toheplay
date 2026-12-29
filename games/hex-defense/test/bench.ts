@@ -1,0 +1,115 @@
+// The bench of the balance: the campaign as the game's page draws it, on the sixteen lands of the trial. They are no
+// levels of the game yet (td-content), but numbers that hold on one small island only are worth little. Bosses, lamps
+// and last forms join with their packets.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { SKILLS } from '../bots/player.ts';
+import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
+import { ENEMIES, type EnemyKind, TOWERS } from '../content/units.ts';
+import type { Group, Level, Wave } from '../rules/level.ts';
+import { levelOn } from './lands.ts';
+import { sketches } from './sketches.ts';
+
+export interface Try {
+  readonly id: string;
+  /** Its place in the campaign: chapter and level. */
+  readonly place: string;
+  /** Of 100 games, how many the ordinary player should win at "Vừa". */
+  readonly wish: number;
+  readonly level: Level;
+}
+
+/** Land, waves, wish. Each chapter begins easier than the last one ended. */
+const CAMPAIGN: readonly (readonly [place: string, land: string, waves: number, wish: number])[] = [
+  ['1.1', 'dao-nho', 8, 95],
+  ['1.2', 'ho-giua-lang', 8, 90],
+  ['1.3', 'nga-ba', 8, 85],
+  ['1.4', 'mong-ngua', 10, 75],
+  ['2.1', 'doi-bac-thang', 10, 85],
+  ['2.2', 'song-cau', 10, 78],
+  ['2.3', 'duong-tach', 10, 70],
+  ['2.4', 'hem-nui', 10, 60],
+  ['3.1', 'quan-dao', 10, 76],
+  ['3.2', 'bon-cua', 10, 68],
+  ['3.3', 'cau-dai', 10, 60],
+  ['3.4', 'hai-cang', 10, 50],
+  ['4.1', 'rung-ram', 12, 65],
+  ['4.2', 'thung-lung', 12, 56],
+  ['4.3', 'dong-ho-cat', 12, 48],
+  ['4.4', 'ngoi-sao', 12, 40],
+];
+
+const g = (enemy: EnemyKind, count: number, gap: number, after = 0): Group => ({ enemy, count, gap, after, gate: 0 });
+/** The waves of the trial after the first level's ten. */
+const LATER: readonly (readonly Group[])[] = [
+  [g('walker', 34, 10), g('shell', 14, 22, 120)],
+  [g('runner', 42, 7), g('brute', 8, 54, 60)],
+];
+
+/** From the second chapter on every other walker is a shell, half as many: bows alone must not carry a campaign. */
+const armoured = (group: Group): Group[] =>
+  group.enemy === 'walker' && group.count >= 8
+    ? [
+        { ...group, count: Math.ceil(group.count / 2), gap: group.gap * 2 },
+        {
+          ...group,
+          enemy: 'shell',
+          count: Math.floor(group.count / 4),
+          gap: group.gap * 4,
+          after: group.after + group.gap,
+        },
+      ]
+    : [group];
+
+/**
+ * The first `count` waves, each group through a gate of its own, in turn: shared out among all gates a crowd is none,
+ * and cannons have nothing to do. They grow a little faster than the first level's.
+ */
+function waves(count: number, gates: number, chapter: number): Wave[] {
+  return Array.from({ length: count }, (_, i): Wave => {
+    const first = FIRST_LEVEL.waves[i];
+    const drawn = first?.groups ?? (LATER[(i - 10) % LATER.length] as readonly Group[]);
+    const groups = chapter > 1 && i > 2 ? drawn.flatMap(armoured) : drawn;
+    const health = first ? first.health * (1 + i * 0.035) : 590 * 1.315 * 1.17 ** (i - 9);
+    return {
+      groups: groups.map((group, k) => ({ ...group, gate: (i + k) % gates })),
+      health: Math.round(health),
+      reward: first?.reward || 65,
+    };
+  });
+}
+
+/** Every level the lab plays: the game's own, each with what its maker wishes, and then the bench. */
+export function tries(): Try[] {
+  const own = LEVELS.map((level, i): Try => {
+    const file = JSON.parse(readFileSync(new URL(`../content/levels/${level.id}.json`, import.meta.url), 'utf8'));
+    const wish = file.draft?.wish;
+    if (!Number.isInteger(wish)) throw new Error(`${level.id}: how often should an ordinary player win (draft.wish)?`);
+    return { id: level.id, place: `1.${i + 1}`, wish, level };
+  });
+  return [...own, ...bench()];
+}
+
+/** A name for all that a result of the lab depends on, but for the code itself: numbers, players, lands, waves, wishes. */
+export function playedWith(): string {
+  const levels = tries().map(({ level: { hash: _hash, strength: _strength, ...level }, ...rest }) => ({
+    ...rest,
+    level,
+  }));
+  return createHash('sha256').update(JSON.stringify({ TOWERS, ENEMIES, SKILLS, levels })).digest('hex');
+}
+
+function bench(): Try[] {
+  const lands = new Map(sketches().map(({ name, map }) => [name.replace('.json', ''), map]));
+  return CAMPAIGN.map(([place, id, count, wish]) => {
+    const map = lands.get(id);
+    if (!map) throw new Error(`no land ${id}`);
+    const level = levelOn(map);
+    return {
+      id,
+      place,
+      wish,
+      level: { ...level, id, gold: 220, waves: waves(count, level.map.gates.length, Number(place[0])) },
+    };
+  });
+}

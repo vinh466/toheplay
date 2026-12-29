@@ -40,6 +40,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `rules/` | The game as a pure machine: state, commands, events | `rules`, `content` |
 | `content/` | Towers, enemies, levels: numbers and text | `rules` for types and hexagons |
 | `sketch/` | The tool that makes a level's cells from a sketch. Not part of what phones load | `rules` |
+| `bots/` | Machines that play whole games: how they judge, three skills, what they are held against. Not part of what phones load | `rules`, `content` |
 | `client/scene/` | The picture: camera and what moves it, land, one file for each tower and enemy, what moves, the chosen block, hours | `rules`, `content`, Three.js |
 | `client/settings/` | What a player can set, and which value holds | nothing |
 | `client/ui/` | Panels, the drawer, buttons, words, fingers and keys on the map, the small map: plain DOM | `rules`, `content`, `client/settings`, the SDK for its types |
@@ -51,9 +52,9 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **No bus, no container.** A step returns its events in a list, and each part is given what it needs when it is made.
   Both would hide who calls whom in a game of this size.
 - **The panels hold no state of the game.** They are shown it and say what was asked; the flow decides.
-- **A test keeps the borders** of this table, import by import (`test/borders.test.ts`). `rules/`, `content/` and
-  `sketch/` are also compiled without the browser's names (`tsconfig.pure.json`), and may use of `Math` only what every
-  engine computes alike: no sine, no root, no power.
+- **A test keeps the borders** of this table, import by import (`test/borders.test.ts`). `rules/`, `content/`,
+  `sketch/` and `bots/` are also compiled without the browser's names (`tsconfig.pure.json`), and may use of `Math` only
+  what every engine computes alike: no sine, no root, no power.
 
 ## 2. Flow and clock
 
@@ -122,11 +123,10 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **A level is checked before it is built into the game:** every gate reaches the keep, no road visits a cell twice, at
   least 12 free cells lie beside each road `[A]`, a wave has at most 200 enemies `[A]`, and the land has at most 700
   cells. Its heights must be such as the pieces can show: no step in a road, a bridge straight over water, and all water
-  at the height of the sea, since a river's bed is open to it. Later: 1,150 cells for friends *(td-coop)*; numbers with
-  which it can be won and lost *(td-balance)*.
-- **How strong its enemies are is found, not guessed** *(td-balance)*. A level says how often an ordinary player should
-  win; the lab halves the range of the enemies' health until its bot does, and writes the number into the level. A
-  change of a tower's numbers is followed by one run for all levels, about two minutes.
+  at the height of the sea, since a river's bed is open to it. Later: 1,150 cells for friends *(td-coop)*.
+- **How strong its enemies are is found, not guessed.** A level's maker writes how often an ordinary player should win
+  (`draft.wish`); [the lab](#the-lab) finds the one number that does it, `play.strength`, percent on every enemy's
+  health.
 - **A map for friends** *(td-coop)* is made for three: one third drawn once and turned by 120° twice, exact on hexagons,
   or a whole land drawn at once. A road may run on into the next land, and a boss's road goes straight over others. Each
   cell names its land: one of three, or the common one.
@@ -328,13 +328,42 @@ fewer pixels; then smaller lands.
 | The cost of a picture | `tools/measure.ts`, run by `pnpm conformance` | every pull request |
 | The parts of the page | The borders, a look for each level, room for the fullest picture (`test/borders.test.ts`, `test/scene.test.ts`) | every commit |
 | A level that is left leaves nothing | Ten times in Chromium and WebKit, counted at WebGL (`test/leaving.ts`, run by `test/engines.ts`) | every pull request |
-| Balance | The lab: each level by three kinds of bot at three strengths, against the targets of the game's page *(td-balance)* | a change of `content` or `rules` |
+| Balance | [The lab](#the-lab): each level by three kinds of bot at three strengths, against the targets of the game's page | by hand after a change of `content` or `rules` |
+| What the lab wrote down | It is of these rules and meets the targets; the first level is won as often as it says; what a bot expects of a tower is what the tower does (`test/bots.test.ts`) | every commit |
 | Networks | Two to four phones, simulated Wi-Fi, 4G, poor 4G, one that drops, one that is spoiled *(td-coop)* | a change of `rules` or `net` |
 | Buttons at a cell | Every cell of every level on a phone upright, on its side, and a computer: nothing off the screen, nothing over another, 44 px and more, how much road in reach is hidden *(td-act)* | every commit |
 | What the card promises | The three numbers of each tower, level and form at a few known cells, kept as known values; each last form is worth more than none in at least one row *(td-act, td-forms)* | a change of `content` or `rules` |
 | Picture | Each level and hour, on a phone and a computer; touch by real touch events | every pull request, seen by a person |
 | The platform's rules | Conformance and e2e, Chromium and WebKit | every pull request |
 | A real phone | The owner plays; the pictures a second of the last wave go in the log | each stage of the plan |
+
+### The lab
+
+`pnpm --filter @toheplay/game-hex-defense balance` lets machines play every level of the game and sixteen trial lands
+(`test/bench.ts`), and prints a table and the targets that are missed. `--write` puts each level's strength into its
+file and everything into `test/balance.json`; `--try 'shell.armour=16'` plays with other numbers and writes nothing;
+`--only first,nga-ba` takes a few levels.
+
+- **One way of judging, three skills** (`bots/judge.ts`, `bots/player.ts`). A bot asks of every tower it could build or
+  raise how much of the coming waves it would stop for its price, by the tables of `content/`. Good, ordinary and weak
+  differ in how often they look, how far they misjudge, how many cells come to their mind, how much gold they forget and
+  whether they sell a tower for a better one in its place. So a new tower or enemy needs no new plan, only its numbers;
+  one that does something new needs a line in the judge.
+- **The judge is held against the game:** for towers here and there, what it expects is in the middle within a third of
+  what the game does, and never three times off. Without that the lab would measure the bot's mistakes.
+- **A good player has practised.** It plays a few games leaning towards one kind or away from it, and keeps what went
+  farthest; that is how it finds that frost and cannons are worth more together.
+- **No bot is tied to a person.** The ordinary one was set so that it wins the first level, as it was in December 2026,
+  96 times of 100: the owner had played it then and found it good ("chơi ngon nha", it plays well). Everything else a
+  bot says is a comparison.
+- **What makes a player worse must weigh on every kind of tower alike.** The ordinary one forgets a third of its gold.
+  Made worse by liking one kind too much instead, it won more often with bows alone than with everything, for with one
+  kind there is nothing to like better: a fault of the measure, not of the towers.
+- **What was written down knows what it was played with:** the version of the rules and a fingerprint of the numbers,
+  the skills, the lands, the waves and the wishes. A test fails once any of them has changed. It does not see a change
+  in how a bot judges.
+- **The same seed is the same game,** on any worker and in any order, so two runs with different numbers differ by the
+  numbers alone.
 
 **Delivery** is the platform's: static files under a version that never changes, one image for all games, kept on the
 device for playing offline; the room lives in the API, with the rest. **Watching** *(rooms, telemetry)*: the server logs
