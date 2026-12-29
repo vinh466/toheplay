@@ -184,6 +184,49 @@ describe('a touch', () => {
     expect(rig.view).toEqual(near(view));
   });
 
+  it('holds the land no more once the view goes elsewhere, and is no tap then', () => {
+    for (const go of [
+      (rig: Rig) => rig.goHome(),
+      (rig: Rig) => rig.zoom(1.3),
+      (rig: Rig) => rig.set({ x: 21, z: 42 }),
+      (rig: Rig) => rig.open(false),
+    ]) {
+      const { rig } = rigOn(VALLEY);
+      rig.set({ x: 20, z: 40, cell: 54 });
+      rig.down(1, 180, 300, 0);
+      rig.move(1, 180, 340, 16);
+      go(rig);
+      const { goal } = rig;
+      for (let i = 1; i < 60; i++) {
+        rig.move(1, 180, 340 + i * 3, 16 + i * 16);
+        rig.step(16);
+      }
+      rig.up(1, 1000);
+      rest(rig);
+      expect(rig.view, String(go)).toEqual(goal);
+      expect(rig.tapped, String(go)).toBe(false);
+    }
+  });
+
+  it('finds the land at rest as soon as it looks so', () => {
+    const { rig } = rigOn(VALLEY);
+    rig.set({ x: 20, z: 40, cell: 54 });
+    rig.down(1, 180, 400, 0);
+    for (let i = 1; i <= 8; i++) rig.move(1, 180, 400 - i * 12, i * 16);
+    rig.up(1, 130);
+    let least = Number.POSITIVE_INFINITY;
+    while (rig.moving) {
+      const { z } = rig.view;
+      rig.step(16);
+      // Points of the screen in a picture.
+      least = Math.min(least, ((rig.view.z - z) * rig.view.cell) / Math.sqrt(3));
+    }
+    expect(least, 'it never crawls').toBeGreaterThan(0.25);
+    rig.down(1, 180, 300, 2000);
+    rig.up(1, 2010);
+    expect(rig.tapped).toBe(true);
+  });
+
   it('from afar flies to what it touched, near enough to choose', () => {
     const { rig } = rigOn(VALLEY);
     rig.set({ cell: 1 });
@@ -334,6 +377,15 @@ describe('the view', () => {
     expect(rig.view.z - z, 'no leap').toBeLessThan(1);
     rest(rig);
     expect(rig.view.z).toBeCloseTo(50, 5);
+    // The whole land is another view on another screen.
+    rig.showWhole();
+    rig.step(200);
+    rig.resize(360, 300);
+    rest(rig);
+    expect(rig.isWhole).toBe(true);
+    const { cell } = rig.view;
+    rig.zoom(0.5, 0, 0);
+    expect(rig.view.cell, 'as far as one can go').toBeCloseTo(cell, 9);
   });
 
   it('goes on while keys are held, rolls out, and stands when all is let go', () => {

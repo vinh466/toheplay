@@ -1,119 +1,42 @@
 // Moves over a large land in a real browser as a player does: by touch and by mouse in Chromium, by mouse and tap in
 // WebKit, and by keys in all: node test/looking.ts. Everything is done to the page of tools/try.ts, which is the real
-// game without the hub, for the hub has no large land yet. How the view itself behaves is in camera.test.ts.
+// game without the hub, for the hub has no large land yet. How the view itself behaves is in camera.test.ts; what ties it
+// to the page is in wired.ts, and run from here.
 // `pnpm conformance` runs this, on every pull request.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { type Browser, chromium, expect, type Page, webkit } from '@playwright/test';
+import { chromium, type Page, webkit } from '@playwright/test';
 import { toWorld } from '../client/scene/place.ts';
 import { walk } from '../client/ui/board.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { tryPage } from '../tools/try.ts';
 import type { Trying } from '../tools/trying.ts';
 import { spots } from './bot.ts';
-import { levelOn } from './lands.ts';
-import { complaintsOf } from './page.ts';
-import { sketches } from './sketches.ts';
+import {
+  A_WALK,
+  apart,
+  byMouse,
+  byMouseAndTap,
+  byTouch,
+  CALL,
+  colours,
+  expect,
+  FIRST,
+  type Hand,
+  isInSight,
+  named,
+  open,
+  rests,
+  type Spot,
+  towers,
+  VALLEY,
+  view,
+  where,
+} from './hands.ts';
+import { cutShort, keysAndWheel, lateInAPause, lostWhileDragging, whatOneCanPay } from './wired.ts';
 
-type Spot = { readonly x: number; readonly y: number };
 declare const trying: Trying;
-
-/** How one touches the page. */
-interface Hand {
-  tap(page: Page, at: Spot): Promise<void>;
-  /** Goes from place to place without letting go; `during` is asked after each. */
-  drag(page: Page, ways: readonly Spot[], during: (at: Spot) => Promise<void>): Promise<void>;
-  /** Makes the land about a point larger, by at least a tenth. */
-  enlarge(page: Page, at: Spot): Promise<void>;
-}
-
-const mouse: Omit<Hand, 'tap'> = {
-  async drag(page, [first, ...ways], during) {
-    if (!first) return;
-    await page.mouse.move(first.x, first.y);
-    await page.mouse.down();
-    for (const at of ways) {
-      await page.mouse.move(at.x, at.y);
-      await during(at);
-    }
-    await page.mouse.up();
-  },
-  async enlarge(page, at) {
-    await page.mouse.move(at.x, at.y);
-    await page.mouse.wheel(0, -240);
-  },
-};
-const byMouse: Hand = { ...mouse, tap: (page, at) => page.mouse.click(at.x, at.y) };
-const byMouseAndTap: Hand = { ...mouse, tap: (page, at) => page.touchscreen.tap(at.x, at.y) };
-
-/** Real touches, which only Chromium lets one send. */
-async function byTouch(page: Page): Promise<Hand> {
-  const devtools = await page.context().newCDPSession(page);
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: readonly Spot[]) =>
-    devtools.send('Input.dispatchTouchEvent', { type, touchPoints: touchPoints.map((at, id) => ({ ...at, id })) });
-  return {
-    tap: (_, at) => page.touchscreen.tap(at.x, at.y),
-    async drag(_, [first, ...ways], during) {
-      if (!first) return;
-      await send('touchStart', [first]);
-      for (const at of ways) {
-        await send('touchMove', [at]);
-        await during(at);
-      }
-      await send('touchEnd', []);
-    },
-    async enlarge(_, { x, y }) {
-      const pair = (half: number) => [
-        { x: x - half, y: y - half / 2 },
-        { x: x + half, y: y + half / 2 },
-      ];
-      await send('touchStart', pair(40));
-      for (const half of [44, 48, 52, 56]) await send('touchMove', pair(half));
-      await send('touchEnd', []);
-    },
-  };
-}
-
-const mapOf = (name: string) => {
-  const land = sketches().find((sketch) => sketch.name === `${name}.json`);
-  if (!land) throw new Error(`no land ${name}`);
-  return levelOn(land.map).map;
-};
-const VALLEY = mapOf('thung-lung');
-const FIRST = mapOf('first');
-
-const view = (page: Page) => page.evaluate(() => ({ ...trying.scene.view.view, moving: trying.scene.view.moving }));
-const where = (page: Page, hex: Hex) => page.evaluate((at) => trying.where(at), { q: hex.q, r: hex.r });
-/** The cell is what a finger finds in its middle. */
-const isInSight = (page: Page, hex: Hex) =>
-  page.evaluate(
-    (at) => {
-      const { x, y } = trying.where(at);
-      const found = trying.scene.pick(x, y, []);
-      return found?.q === at.q && found.r === at.r;
-    },
-    { q: hex.q, r: hex.r },
-  );
-const towers = (page: Page) =>
-  page.evaluate(() => {
-    const { game } = (trying.kept ?? { game: { towers: [] } }) as { game: { towers: Hex[] } };
-    return game.towers.map(({ q, r }) => `${q},${r}`);
-  });
-const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
-const rests = (page: Page) => expect.poll(async () => (await view(page)).moving).toBe(false);
-const named = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
-const CALL = 'Chạm một ô cỏ để xây tháp.';
-
-async function open(browser: Browser, file: string, land: string, options: Parameters<Browser['newContext']>[0]) {
-  const context = await browser.newContext(options);
-  const page = await context.newPage();
-  const complaints = complaintsOf(page);
-  await page.goto(`${pathToFileURL(file)}#land=${land}`);
-  await page.waitForFunction(() => 'trying' in window);
-  return { page, complaints, context };
-}
 
 /** All of the valley, from the first look to a tower on its far side. */
 async function acrossTheValley(page: Page, hand: Hand): Promise<void> {
@@ -238,11 +161,30 @@ async function byKeys(page: Page): Promise<void> {
   await page.keyboard.up('KeyD');
   await rests(page);
 
-  let at = VALLEY.gates[0] as Hex;
-  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowLeft']) {
-    const next = walk(VALLEY, at, key);
-    if (!next) continue;
-    at = next;
+  // They begin where one looks, which by the keep is far from where the enemies come from.
+  await page.keyboard.press('h');
+  await rests(page);
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  let at: Hex | undefined;
+  for (const key of [
+    'ArrowRight',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowUp',
+    'ArrowUp',
+    'ArrowUp',
+    'ArrowLeft',
+    'ArrowLeft',
+  ]) {
+    if (!at) {
+      const free = await Promise.all(spots(VALLEY).map(async (hex) => ({ hex, spot: await where(page, hex) })));
+      at = free.toSorted((a, b) => apart(a.spot, middle) - apart(b.spot, middle))[0]?.hex as Hex;
+      expect(apart(await where(page, at), middle), 'it is in the middle').toBeLessThan(80);
+    } else {
+      const next = walk(VALLEY, at, key);
+      if (!next) continue;
+      at = next;
+    }
     await page.keyboard.press(key);
     await rests(page);
     const spot = await where(page, at);
@@ -251,27 +193,7 @@ async function byKeys(page: Page): Promise<void> {
   }
   await named(page, /^Cung/).focus();
   await page.keyboard.press('Enter');
-  await expect.poll(async () => (await towers(page)).includes(hexKey(at))).toBe(true);
-}
-
-/** The colour of the page at some points. */
-async function colours(page: Page, points: readonly Spot[]): Promise<(readonly [number, number, number])[]> {
-  const picture = (await page.screenshot()).toString('base64');
-  return page.evaluate(
-    async ({ picture, points }) => {
-      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
-      const canvas = new OffscreenCanvas(image.width, image.height);
-      const pen = canvas.getContext('2d');
-      if (!pen) throw new Error('no canvas');
-      pen.drawImage(image, 0, 0);
-      const dots = image.width / innerWidth;
-      return points.map(({ x, y }) => {
-        const [red = 0, green = 0, blue = 0] = pen.getImageData(Math.round(x * dots), Math.round(y * dots), 1, 1).data;
-        return [red, green, blue] as const;
-      });
-    },
-    { picture, points },
-  );
+  await expect.poll(() => towers(page)).toEqual([hexKey(at as Hex)]);
 }
 
 /** What the ground shows for a chosen cell, which only a graphics card draws; and the arrow. */
@@ -330,8 +252,16 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
   );
   const arrow = named(page, 'Giặc sát thành');
   await expect(arrow).toBeHidden();
+  await page.evaluate(() => {
+    const spoken = document.querySelector('[aria-live]') as HTMLElement;
+    new MutationObserver(() => {
+      if (spoken.textContent === 'Giặc sát thành') spoken.dataset.told = `${Number(spoken.dataset.told ?? 0) + 1}`;
+    }).observe(spoken, { childList: true });
+  });
   for (const name of [/^Bắt đầu đợt 1/, /^Tốc độ/, /^Tốc độ/]) await named(page, name).click();
-  await expect(arrow).toBeVisible({ timeout: 20_000 });
+  await expect(arrow).toBeVisible(A_WALK);
+  // Slowly again, so that they still come when all is tried.
+  await named(page, /^Tốc độ/).click();
   await expect(page.locator('[aria-live]').getByText('Giặc sát thành'), 'a screen reader hears it').toHaveCount(1);
   // Wherever the keep lies, the arrow covers neither the buttons nor the small map.
   for (const [right, down] of [
@@ -358,12 +288,32 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
       expect(isApart, `it covers nothing, ${right} ${down}`).toBe(true);
     }
   }
-  const button = await arrow.boundingBox();
-  if (!button) throw new Error('no arrow');
-  await hand.tap(page, { x: button.x + button.width / 2, y: button.y + button.height / 2 });
-  await rests(page);
-  await expect(arrow).toBeHidden();
-  expect(await page.evaluate(() => document.activeElement?.id), 'the keys are on the map').toBe('board');
+  expect(await page.locator('[aria-live]').getAttribute('data-told'), 'once in a wave').toBe('1');
+  const away = await view(page);
+  for (const how of ['touched', 'by a key', 'gone by itself'] as const) {
+    await page.evaluate(({ x, z, cell }) => trying.scene.view.set({ x, z, cell }), away);
+    await expect(arrow).toBeVisible();
+    const button = await arrow.boundingBox();
+    if (!button) throw new Error('no arrow');
+    if (how === 'touched') await hand.tap(page, { x: button.x + button.width / 2, y: button.y + button.height / 2 });
+    else await arrow.focus();
+    if (how === 'by a key') await page.keyboard.press('Enter');
+    if (how === 'gone by itself') await page.evaluate(() => trying.scene.view.goHome());
+    await rests(page);
+    await expect(arrow).toBeHidden();
+    expect(await page.evaluate(() => document.activeElement?.id), `${how}: the keys are on the map`).toBe('board');
+  }
+  // In a very low window it is whole all the same.
+  const { width } = page.viewportSize() ?? { width: 0 };
+  await page.setViewportSize({ width, height: 330 });
+  await page.evaluate(({ x, z, cell }) => trying.scene.view.set({ x, z, cell }), away);
+  await expect(arrow).toBeVisible();
+  await page.waitForTimeout(150);
+  const [low, sign] = await Promise.all([page.locator('#board').boundingBox(), arrow.boundingBox()]);
+  if (!low || !sign) throw new Error('no arrow in a low window');
+  expect(low.height, 'it is a low one').toBeLessThan(110);
+  expect(sign.y, 'all of the arrow').toBeGreaterThanOrEqual(low.y);
+  expect(sign.y + sign.height).toBeLessThanOrEqual(low.y + low.height);
 }
 
 const PHONE = { viewport: { width: 360, height: 700 }, hasTouch: true, isMobile: true };
@@ -379,8 +329,8 @@ const RUNS = [
   },
 ] as const;
 
-/** `node test/looking.ts "Chromium by touch"` does that one only. */
-const only = process.argv[2] ?? '';
+/** `node test/looking.ts "Chromium by touch" "by keys"` does that one only. */
+const [only = '', onlyWhat = ''] = process.argv.slice(2);
 const folder = mkdtempSync(join(tmpdir(), 'thu-thanh-'));
 const file = join(folder, 'try.html');
 writeFileSync(file, await tryPage());
@@ -393,13 +343,19 @@ try {
         ['thung-lung', 'by keys', {}, byKeys],
         // Without motion, so that two pictures of the same are the same.
         [
-          'first',
+          'first&foes=60&lives=99',
           'on the first level',
           { reducedMotion: 'reduce' },
           async (page: Page) => onTheFirstLevel(page, await hand(page)),
         ],
+        ['first&late=1', 'a drag cut short', {}, async (page: Page) => cutShort(page, await hand(page))],
+        ['first&late=1', 'models late in a pause', { reducedMotion: 'reduce' }, lateInAPause],
+        ['first&late=1', 'keys and the wheel', {}, keysAndWheel],
+        ['first', 'what one can pay', {}, async (page: Page) => whatOneCanPay(page, await hand(page))],
+        ['first&lives=1', 'lost while dragging', {}, async (page: Page) => lostWhileDragging(page, await hand(page))],
       ] as const;
       for (const [land, what, more, run] of runs) {
+        if (!what.includes(onlyWhat)) continue;
         const { page, complaints, context } = await open(browser, file, land, { ...options, ...more });
         try {
           await run(page);

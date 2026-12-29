@@ -517,3 +517,11 @@ Append-only. Newest last.
     taps; in Chromium by real touches.
   - **Still not known:** how many pictures a second a real phone draws. A page that measures it on large lands is made
     by `pnpm --filter @toheplay/game-hex-defense try <file.html>`.
+  - **The review found what no test saw.** The rig was well tested, how it is tied to the page and to the game was not: of
+    twelve rules broken on purpose nine passed. Two were faults a player would meet: a win or a loss under a finger that
+    drags left the view between two places, and models that came late turned the end of a drag into a choice. Both are
+    mended, with nine smaller ones; one was left, for nobody sees it (the islets have no shadows). `test/wired.ts` now
+    tries these ties in a real browser, and each rule was broken again to see it fail. The reviewer has not read the
+    mends.
+  - **Arrow keys began at the enemies' gate,** which on a large land is far from where one looks. They begin in the
+    middle of the screen now.

@@ -75,8 +75,20 @@ export function edgePoint(
 }
 
 export function createFinder(copy: Copy, level: Level, asks: FinderAsks): Finder {
+  /** What goes away while it has the keys gives them to the map: on nothing at all they would be dead. */
+  const giveKeys = (one: HTMLElement) => {
+    if (one === document.activeElement) asks.focusMap();
+  };
+  const hide = (one: HTMLElement, isHidden: boolean) => {
+    if (isHidden) giveKeys(one);
+    one.hidden = isHidden;
+  };
   /** `aria-disabled` and not `disabled`: the keys stay on it, and a touch on it does not fall through to the land. */
-  const close = (one: HTMLElement, isClosed: boolean) => one.setAttribute('aria-disabled', String(isClosed));
+  const close = (one: HTMLElement, isClosed: boolean) => {
+    // Reached by keys it stays (style.css), pressed with a mouse it fades.
+    if (isClosed && !one.matches(':focus-visible, :last-child')) giveKeys(one);
+    one.setAttribute('aria-disabled', String(isClosed));
+  };
   const press = (name: 'nearer' | 'farther' | 'whole' | 'home', key: string, act: (view: Eye) => void) => {
     const one = button(
       '',
@@ -112,8 +124,6 @@ export function createFinder(copy: Copy, level: Level, asks: FinderAsks): Finder
     () => {
       if (!asks.awake()) return;
       asks.view().fly(asks.place(keep));
-      // The arrow is gone there, and what is gone holds no keys.
-      asks.focusMap();
     },
     sign,
     copy.look.danger,
@@ -127,7 +137,7 @@ export function createFinder(copy: Copy, level: Level, asks: FinderAsks): Finder
     if (state.wave < told) told = 0;
     const at = asks.onScreen(keep);
     const isSeen = at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height;
-    danger.hidden = isSeen || !isPressed(state, level);
+    hide(danger, isSeen || !isPressed(state, level));
     if (danger.hidden) return;
     if (told !== state.wave) asks.say(copy.look.danger);
     told = state.wave;
@@ -137,7 +147,8 @@ export function createFinder(copy: Copy, level: Level, asks: FinderAsks): Finder
       left: side + half.across,
       right: width - side - half.across,
       top: top + half.down,
-      bottom: height - MARGIN.bottom - half.down,
+      // On a very low map it lies over the buttons, but all of it can be read.
+      bottom: Math.max(top + half.down, height - MARGIN.bottom - half.down),
     });
     const x = spot.x - half.across;
     // Never over the small map.
@@ -154,7 +165,7 @@ export function createFinder(copy: Copy, level: Level, asks: FinderAsks): Finder
       close(nearer, view.isNearest);
       close(farther, view.isWhole);
       close(whole, view.isWhole);
-      home.hidden = !view.hasHome;
+      hide(home, !view.hasHome);
       small.show(state, view);
       point(state, view);
     },

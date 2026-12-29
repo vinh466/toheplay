@@ -182,7 +182,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **Shadows are kept:** a part of the land around the view, a third wider than it, drawn again only when a tower is
   built, changed or sold, a block rises or sinks, the screen has a new size, or the view leaves that part or is much
   smaller than it. They are always those of the far shapes. The sun stands still, so a new hour needs none. Enemies, and
-  the part of a tower that turns, throw none; enemies have a soft disc instead.
+  the part of a tower that turns, throw none; enemies have a soft disc instead. The islets around the land lie outside
+  that part: they are scenery, and side by side nobody sees the difference.
 - **Who is off the screen is not drawn,** neither enemies nor a tower's head and lamplight. A tower's foot is, for its
   shadow must be there when the view arrives.
 - **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
@@ -238,8 +239,8 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
 - **No pictures inside models:** the platform's policy refuses `blob:` addresses, and a corner that names its colour
   needs none.
 - **Loading:** land and towers are one file. The game waits for it at most 1.5 seconds `[A]`, behind the hub's own sign
-of loading; then it starts with plain shapes, and the real ones take their place when they come, in the game under way.
-Later the monsters of the level *(td-art)*, then sound. All of it is kept for playing offline.
+  of loading; then it starts with plain shapes, and the real ones take their place when they come, in the game under
+  way. Later the monsters of the level *(td-art)*, then sound. All of it is kept for playing offline.
 - **Missing is not broken:** a model that does not load is drawn as a plain shape of its paint; sound that does not load
   is silence.
 - **Sound** is short M4A files decoded into memory, with groups for effects and music and at most 12 voices
@@ -322,7 +323,7 @@ fewer pixels; then smaller lands.
 | The same game as before | Whole games by bots with a known fingerprint, one for each level | every commit |
 | The same game and the same maps everywhere | Those games and every sketch in Node (`test/known.test.ts`, `test/sketch.test.ts`), Chromium and WebKit (`test/engines.ts`, run by `pnpm conformance`) | every pull request |
 | The land | Every land from the player's side without a hole, roads drawn as high as what stands and walks there, open to the right sides, and without a step; the cell under the finger however high (`test/world.test.ts`, `test/scene.test.ts`) | every commit |
-| The camera | What fingers, wheel, keys and buttons do with the view, on hills too (`test/camera.test.ts`); the same in a real page, by touch, mouse and keys, on the largest land, in Chromium and WebKit (`test/looking.ts`, run by `pnpm conformance`) | every commit; every pull request |
+| The camera | What fingers, wheel, keys and buttons do with the view, on hills too (`test/camera.test.ts`); the same in a real page, by touch, mouse and keys, on the largest land, in Chromium and WebKit (`test/looking.ts`, run by `pnpm conformance`); and what ties the view to the game: a pause, the end, models that come late, who has the keys (`test/wired.ts`, run by the same) | every commit; every pull request |
 | Models | Each source has its credit and its fingerprint; baking again gives the same file (`test/models.test.ts`) | every commit |
 | The cost of a picture | `tools/measure.ts`, run by `pnpm conformance` | every pull request |
 | The parts of the page | The borders, a look for each level, room for the fullest picture (`test/borders.test.ts`, `test/scene.test.ts`) | every commit |
@@ -369,8 +370,8 @@ read it, so a new setting is a line there, its words in both languages, which th
   once. So they are in the save, in the first line of a room, and the same for all. A preference never enters the state
   or a room.
 - **Where they are kept:** a player's in the save, at most 6 kB with every setting to come `[A]`. A game may keep
-nothing elsewhere, and saves travel, so the picture is kept once for touch and once for mouse: a weak phone does not
-make the computer's picture simple.
+  nothing elsewhere, and saves travel, so the picture is kept once for touch and once for mouse: a weak phone does not
+  make the computer's picture simple.
 - **A value nobody knows any more** falls through to the next in the row, and stays in the save: another device may have
   a newer game that knows it.
 

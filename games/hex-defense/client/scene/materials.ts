@@ -78,11 +78,12 @@ if (reach.z > 0.0) {
 if (lift.w > 0.0) {
   vec2 off = vSpot.xz - lift.xz;
   float side = max(abs(off.x), max(abs(off.x * 0.5 + off.y * 0.8660254), abs(off.x * 0.5 - off.y * 0.8660254)));
+  // Not further in: how fast a value changes from dot to dot is only known where all neighbours ask.
+  float dot_ = fwidth(side);
   // Only the block is as high as this, and only what is within its cell.
   if (side < 0.9 && vSpot.y > lift.y - 0.9) {
     float isTop = step(lift.y - 0.06, vSpot.y) * step(vSpot.y, lift.y + 0.06);
     outgoingLight = outgoingLight * 1.3 + ink * mix(0.22 * smoothstep(-0.6, 0.0, vSpot.y - lift.y), 0.12, isTop);
-    float dot_ = fwidth(side);
     outgoingLight = mix(outgoingLight, ink, isTop * smoothstep(0.815 - dot_, 0.815, side));
   }
 }

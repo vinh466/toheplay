@@ -44,6 +44,8 @@ export interface BoardAsks {
   /** A cell can be chosen now. */
   open(): boolean;
   chosen(): Hex | undefined;
+  /** The cell to begin with by keys: the one nearest to the middle of the screen that can hold a tower. */
+  middle(): Hex | undefined;
   choose(hex: Hex | undefined): void;
   /** Nearer or farther by a factor, about what one looks at. */
   zoom(by: number): void;
@@ -71,6 +73,8 @@ export const NEARER = 1.6;
 const WHEEL = 0.0015;
 /** Two fingers on a touchpad come as a wheel with Ctrl, in smaller turns. */
 const PINCH = 0.01;
+/** One turn never does more than this, for a real wheel with Ctrl turns ten times as far as two fingers. */
+const TURN = 0.25;
 /** Points of the screen for a line, where a browser counts the wheel in lines. */
 const LINE = 33;
 
@@ -132,7 +136,8 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
       event.preventDefault();
       if (!asks.awake()) return;
       const turned = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : 1);
-      asks.view().zoom(Math.exp(-turned * (event.ctrlKey ? PINCH : WHEEL)), x, y);
+      const by = turned * (event.ctrlKey ? PINCH : WHEEL);
+      asks.view().zoom(Math.exp(-Math.max(-TURN, Math.min(TURN, by))), x, y);
     },
     { passive: false },
   );
@@ -160,15 +165,18 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
     if (event.ctrlKey || event.metaKey || event.altKey || !asks.awake()) return;
     if (event.key === 'Escape') return asks.choose(undefined);
     if (DRIVES.has(event.code)) {
+      // A key that is still down after a pause goes on.
+      if (held.has(event.code)) return;
       held.add(event.code);
-      if (!event.repeat) drive();
+      drive();
       return;
     }
     const look = views[event.key.toLowerCase()];
     if (look) return look();
     if (!ARROWS.has(event.key) || !asks.open()) return;
     event.preventDefault();
-    const next = walk(asks.map, asks.chosen() ?? (asks.map.gates[0] as Hex), event.key);
+    const from = asks.chosen();
+    const next = from ? walk(asks.map, from, event.key) : asks.middle();
     if (!next) return;
     asks.choose(next);
     asks.reveal(next);

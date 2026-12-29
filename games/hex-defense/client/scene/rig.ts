@@ -17,6 +17,8 @@ const WHOLE_IS_NEAR = 40;
 const SLOP = 8;
 /** How fast keys move the view, in the screen's points a second. */
 const DRIVE = 700;
+/** Slower than this, in the screen's points a second, a glide looks as if it were over: then it is. */
+const STILL = 25;
 /** How long the whole land is shown before the first flight. */
 const FIRST_LOOK_MS = 900;
 
@@ -107,7 +109,7 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
 
   const homeView = (): View =>
     whole.cell >= WHOLE_IS_NEAR ? whole : within({ ...home, cell: Math.max(NEAR, whole.cell) });
-  const isGliding = () => Math.hypot(speed.x, speed.z) * (view.cell / SQRT3) > 4;
+  const isGliding = () => Math.hypot(speed.x, speed.z) * (view.cell / SQRT3) > STILL;
 
   /** The same view, or the nearest to it that is allowed. */
   function within({ x, z, cell: wish }: View): View {
@@ -155,6 +157,13 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     speed = { x: 0, z: 0 };
   }
 
+  /** The view goes elsewhere: a finger that still lies on the land no longer holds it, and is no tap when it leaves. */
+  function dropFingers(): void {
+    fingers.clear();
+    grab = undefined;
+    tapped = false;
+  }
+
   const middle = () => {
     const all = [...fingers.values()];
     return {
@@ -177,6 +186,7 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
 
   function fly(to: Partial<View>, wait = 0): void {
     stop();
+    dropFingers();
     const goal = within({ ...view, ...to });
     const far = Math.hypot(goal.x - view.x, goal.z - view.z);
     // Less than a point of the screen is nothing to fly for, and a touch would only stop it.
@@ -225,13 +235,17 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
       return tapped;
     },
     resize(newWidth, newHeight) {
-      const wasWhole = view.cell <= whole.cell * 1.01;
+      const isAll = ({ cell }: View) => cell <= whole.cell * 1.01;
+      const [wasWhole, toWhole] = [isAll(view), flight !== undefined && isAll(flight.to)];
       [width, height] = [newWidth, newHeight];
       camera.aspect = width / height;
       whole = wholeView(bounds, width, height);
       view = wasWhole ? whole : within(view);
       // From here on, and not as far along as it was from there.
-      if (flight) flight = { ...flight, from: view, to: within(flight.to), gone: Math.min(0, flight.gone) };
+      if (flight) {
+        const to = toWhole ? whole : within(flight.to);
+        flight = { ...flight, from: view, to, gone: Math.min(0, flight.gone) };
+      }
       lookAt(camera, view, height, bounds);
       if (grab) regrab();
     },
@@ -313,11 +327,13 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     },
     set(to) {
       stop();
+      dropFingers();
       place({ ...view, ...to });
     },
     fly,
     open(isNew) {
       stop();
+      dropFingers();
       const goal = homeView();
       if (isNew && !calm && goal !== whole) {
         place(whole);
@@ -344,11 +360,9 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
       if (byX !== 0 || byZ !== 0) fly({ ...to, x: to.x + byX / dots, z: to.z + byZ / dots / Math.sin(TILT) });
     },
     letGo() {
-      fingers.clear();
-      grab = undefined;
+      dropFingers();
       driven = { x: 0, z: 0 };
       speed = { x: 0, z: 0 };
-      tapped = false;
     },
     step(elapsed) {
       if (flight) {

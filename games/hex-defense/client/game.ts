@@ -124,6 +124,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     awake: () => !paused,
     open: () => !paused && !over(),
     chosen: () => chosen,
+    middle,
     choose,
     zoom,
     reveal,
@@ -211,6 +212,16 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function onScreen({ q, r }: Hex) {
     const { x, z } = toWorld(q, r);
     return scene.onScreen(x, z, surfaceAt(map, { q, r }));
+  }
+
+  function middle(): Hex | undefined {
+    const { width, height } = scene.view;
+    const off = (hex: Hex) => {
+      const { x, y } = onScreen(hex);
+      return Math.hypot(x - width / 2, y - height / 2);
+    };
+    const free = map.cells.filter(({ ground }) => ground === 'grass').map((hex) => ({ hex, off: off(hex) }));
+    return free.toSorted((a, b) => a.off - b.off)[0]?.hex;
   }
 
   function reveal({ q, r }: Hex): void {
@@ -311,7 +322,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   // A phone may take the graphics memory back while the game is away; Three.js fills it again, then we draw.
   canvas.addEventListener('webglcontextrestored', () => size());
   let isOpen = false;
-  function size(): void {
+  function fit(): void {
     const { clientWidth, clientHeight } = board.element;
     scene.resize(clientWidth, clientHeight);
     // Only now is it known how much of the land there is room for.
@@ -320,8 +331,12 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       scene.view.open(!saved.game);
     }
     unfound = true;
-    // A canvas is emptied by its new size: drawn at once, or it blinks.
-    scene.draw(state, 1, 0, preview());
+  }
+  /** At once, for a canvas is emptied by its new size and would blink; and while the game is paused no picture follows. */
+  const drawNow = () => scene.draw(state, 1, 0, preview());
+  function size(): void {
+    fit();
+    drawNow();
   }
   new ResizeObserver(size).observe(board.element);
   size();
@@ -330,11 +345,15 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     const { view, goal } = scene.view;
     scene.dispose();
     scene = open(models);
-    size();
-    if (!isOpen) return;
-    // It may have been on its way to the keep.
-    scene.view.set(view);
-    scene.view.fly(goal);
+    // The new view knows of no finger, so one that lies on the land would be taken for a tap.
+    board.letGo();
+    fit();
+    if (isOpen) {
+      scene.view.set(view);
+      // It may have been on its way to the keep.
+      scene.view.fly(goal);
+    }
+    drawNow();
   });
 
   const run = () => {

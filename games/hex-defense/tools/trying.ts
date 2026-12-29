@@ -4,7 +4,7 @@ import type { JsonValue, Session } from '@toheplay/game-sdk';
 import '../client/ui/style.css';
 import './trying.css';
 import { type Playing, startGame } from '../client/game.ts';
-import { readPieces } from '../client/scene/pieces.ts';
+import { type Pieces, readPieces, standIns } from '../client/scene/pieces.ts';
 import { surfaceAt, toWorld } from '../client/scene/place.ts';
 import { button, el } from '../client/ui/dom.ts';
 import type { Hex } from '../rules/hex.ts';
@@ -75,6 +75,10 @@ bar.append(
   button('', () => measure({ lands, models, minutes: 20 }), 'Đo 20 phút'),
 );
 
+/** What the hub would do, for tests. */
+const hub = { pause: () => {}, resume: () => {} };
+/** With `#late` in the address the models come when a test says so. */
+const late = asked.has('late') ? Promise.withResolvers<Pieces>() : undefined;
 /** What was saved last, for tests. */
 let kept: JsonValue = null;
 const session: Session = {
@@ -87,23 +91,44 @@ const session: Session = {
     kept = data;
     return Promise.resolve();
   },
-  onPause: () => () => {},
-  onResume: () => () => {},
+  onPause: (hear) => {
+    hub.pause = hear;
+    return () => {};
+  },
+  onResume: (hear) => {
+    hub.resume = hear;
+    return () => {};
+  },
   onSettings: () => () => {},
 };
 const bytes = Uint8Array.from(atob(models), (letter) => letter.charCodeAt(0)).buffer;
 /** What the page gives to a test. */
 export interface Trying extends Playing {
   readonly kept: JsonValue;
+  pause(): void;
+  resume(): void;
+  /** The models come. */
+  arrive(): void;
   /** Where the middle of a cell is on the page. */
   where(hex: Hex): { readonly x: number; readonly y: number };
 }
 readPieces(bytes).then((pieces) => {
-  const level = levelOn(land.map, { season, hours: [{ from: 0, hour }] });
+  const drawn = levelOn(land.map, { season, hours: [{ from: 0, hour }] });
+  // For tests: how much the keep bears, and how many come in each group.
+  const foes = asked.get('foes');
+  const level = {
+    ...drawn,
+    lives: Number(asked.get('lives') ?? drawn.lives),
+    waves: drawn.waves.map((wave) => ({
+      ...wave,
+      groups: wave.groups.map((group) => ({ ...group, count: foes ? Number(foes) : group.count })),
+    })),
+  };
   const playing = startGame({
     session,
     root,
-    pieces,
+    pieces: late ? standIns() : pieces,
+    later: late?.promise,
     first: level,
   });
   if (!playing) return;
@@ -114,6 +139,9 @@ readPieces(bytes).then((pieces) => {
     get kept() {
       return kept;
     },
+    pause: () => hub.pause(),
+    resume: () => hub.resume(),
+    arrive: () => late?.resolve(pieces),
     where: ({ q, r }) => {
       const { x, z } = toWorld(q, r);
       const at = playing.scene.onScreen(x, z, surfaceAt(level.map, { q, r }));
