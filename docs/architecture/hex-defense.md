@@ -150,7 +150,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   off the screen is not drawn; zoomed out, where a cell is narrower than 30 px, all show their far mesh. A wall that a
   neighbour hides is never made. So a picture costs what is on the screen, not how large the land is.
 - **Everything that comes in numbers is instanced:** one shape for each kind, many places. Each has room for its largest
-  crowd from the start, counted from the level: a tower on every free cell, a whole wave. Only what is in the picture is
+  crowd from the start: a tower on every free cell of this level, and the largest wave a level may have. Only what is in the picture is
   sent to the graphics card. Nothing is made or thrown away while playing. What is off the screen gets no place.
 - **One small picture holds every colour** *(td-world)*, 128 × 32: a corner names its column; the hour, the season and
   the player's colour change the picture, not the corners.

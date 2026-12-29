@@ -1,7 +1,10 @@
 // What of the picture can be looked at without a graphics card. The rest: engines.ts.
-import { InstancedMesh, MeshBasicMaterial, Scene } from 'three';
+import { BufferGeometry, Color, InstancedMesh, MeshBasicMaterial, Scene } from 'three';
 import { describe, expect, it } from 'vitest';
-import { createActors, roomOn } from '../client/scene/actors.ts';
+import { SPEEDS } from '../client/save.ts';
+import { createActors, PUFF_MS } from '../client/scene/actors.ts';
+import { createCrowd } from '../client/scene/crowd.ts';
+import { LIGHTS } from '../client/scene/hours.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from '../client/scene/looks.ts';
 import { LEVELS } from '../content/levels.ts';
 import { ENEMIES, type EnemyKind, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
@@ -77,8 +80,7 @@ describe('the room in the picture', () => {
   });
 
   it('is enough for the largest wave, every enemy hurt and slowed, and every tower shooting', () => {
-    const { actors, crowds, standing } = actorsOn(LEVEL.map);
-    const room = roomOn(LEVEL.map);
+    const { actors, crowds } = actorsOn(LEVEL.map);
     const state: State = newGame(LEVEL);
     const at = { q: 0, r: 0 };
     const towers = spots(LEVEL.map);
@@ -92,23 +94,50 @@ describe('the room in the picture', () => {
     actors.show([...kills, ...hits], 1000);
     actors.draw(state, 0.5, 1010);
     expect(actors.busy).toBe(true);
-    expect(standing().map((each) => each.count)).toContain(MAX_WAVE);
-    const counts = crowds().map((each) => each.count);
-    const bursts = kills.length + hits.length;
-    // Bars, shots, bursts, pools, halos.
-    for (const count of [2 * MAX_WAVE, towers.length, bursts, 2 * towers.length + MAX_WAVE + bursts])
-      expect(counts).toContain(count);
-    expect(room.puffs).toBeGreaterThanOrEqual(bursts);
+    const [n, wave, bursts] = [towers.length, MAX_WAVE, towers.length + MAX_WAVE];
+    // Bastions, guns, their lamplight on the ground and their balls; enemies; two bars each; bursts; every light.
+    const expected = [n, n, n, n, wave, 2 * wave, bursts, n + wave + n + bursts];
+    const drawn = crowds().flatMap((each) => (each.count > 0 ? [each.count] : []));
+    expect(drawn.sort((a, b) => a - b)).toEqual(expected.sort((a, b) => a - b));
   });
 
-  it('counts on a tower that rests longer than its shot flies and than a burst is seen at three times the speed', () => {
+  it('counts on a tower that rests longer than its shot flies and than its burst is seen, at any speed', () => {
+    const seen = (PUFF_MS / 1000) * STEPS_PER_SECOND * Math.max(...SPEEDS);
     for (const kind of KINDS) {
-      for (const { wait, flight } of TOWERS[kind]) {
+      for (const { wait, flight, splash } of TOWERS[kind]) {
         expect(flight, kind).toBeLessThanOrEqual(wait);
-        // Only a hit on more than one bursts; 320 ms.
-        if (TOWERS[kind].every(({ splash }) => splash > 0))
-          expect(wait + 1, kind).toBeGreaterThan(0.32 * STEPS_PER_SECOND * 3);
+        if (splash > 0) expect(wait + 1, kind).toBeGreaterThan(seen);
       }
     }
+  });
+});
+
+describe('a crowd', () => {
+  it('sends what is in the picture to the graphics card, and no more', () => {
+    const crowd = createCrowd(new Scene(), new BufferGeometry(), new MeshBasicMaterial(), 9);
+    const { instanceMatrix, instanceColor } = crowd.mesh;
+    let sent = 0;
+    for (const count of [5, 2, 9]) {
+      crowd.clear();
+      for (let i = 0; i < count; i++) crowd.add(i, 0, 0, new Color('#ffffff'));
+      crowd.commit();
+      sent += 1;
+      for (const values of [instanceMatrix, instanceColor]) {
+        expect(values?.version, `${count}`).toBe(sent);
+        expect(values?.updateRanges).toEqual([{ start: 0, count: count * (values?.itemSize ?? 0) }]);
+      }
+    }
+  });
+});
+
+describe('the hour', () => {
+  it('colours every tower and enemy', () => {
+    const { actors, standing } = actorsOn(LEVEL.map);
+    const colours = () => standing().map((each) => [...each.geometry.getAttribute('color').array.slice(0, 3)]);
+    actors.paint(LIGHTS.day);
+    const day = colours();
+    actors.paint(LIGHTS.night);
+    expect(day.length).toBeGreaterThan(10);
+    for (const [i, night] of colours().entries()) expect(night).not.toEqual(day[i]);
   });
 });

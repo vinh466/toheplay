@@ -5,18 +5,21 @@ import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-/** For each part, the parts and packages its files may import; its own files always. The longest name counts. */
+/** For each part, the parts and packages its files may import; its own files always. `type`: only for its types. */
 const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
   rules: ['content'],
   content: ['rules'],
   sketch: ['rules'],
   'client/scene': ['rules', 'content', 'three'],
-  'client/ui': ['rules', 'content', '@toheplay/game-sdk'],
+  'client/ui': ['rules', 'content', 'type @toheplay/game-sdk'],
   client: ['rules', 'content', 'client/scene', 'client/ui', 'three', '@toheplay', 'game.json'],
 };
 /** What every engine computes alike. A sine or a root may differ in its last digit, and then two phones part. */
 const EXACT = ['abs', 'ceil', 'floor', 'imul', 'max', 'min', 'round', 'sign', 'trunc'];
 const SAME_EVERYWHERE = ['rules', 'content', 'sketch'];
+
+/** Folders that are not the game: they may use all of it, and nothing of it may use them. */
+const AROUND = ['test', 'tools', 'dist', 'node_modules'];
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const parts = Object.keys(MAY_IMPORT).sort((a, b) => b.length - a.length);
@@ -27,9 +30,14 @@ interface Source {
   readonly path: string;
   readonly text: string;
 }
-const sources: Source[] = ['rules', 'content', 'sketch', 'client'].flatMap((folder) =>
+const foldersIn = (path: string): string[] =>
+  readdirSync(root + path, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+    .map((entry) => path + entry.name);
+const folders = foldersIn('').filter((name) => !AROUND.includes(name));
+const sources: Source[] = folders.flatMap((folder) =>
   readdirSync(root + folder, { recursive: true, encoding: 'utf8' })
-    .filter((name) => name.endsWith('.ts'))
+    .filter((name) => /\.[cm]?[jt]sx?$/.test(name))
     .map((name) => `${folder}/${name.replaceAll('\\', '/')}`)
     .map((path) => ({ path, text: readFileSync(root + path, 'utf8') })),
 );
@@ -37,32 +45,47 @@ const sources: Source[] = ['rules', 'content', 'sketch', 'client'].flatMap((fold
 /** Every import that its part may not make. */
 function crossings({ path, text }: Source): string[] {
   const part = partOf(path) as string;
-  // As the formatter writes them; one whose name is not in the text cannot be checked, so it is none that is allowed.
-  const names = [
-    ...text.matchAll(/(?<!['"])\bfrom\s+'([^']+)'(?=;| with )/g),
-    ...text.matchAll(/^import '([^']+)'/gm),
-    ...text.matchAll(/\bimport\(\s*([^)]*)/g),
-  ].map((match) => (match[1] as string).replace(/^'(.*)'$/, '$1'));
-  return names.flatMap((name) => {
+  // As the formatter writes them. What names no file outright cannot be checked, so it is allowed nowhere.
+  const imports = [
+    ...text.matchAll(/(?<!['"])\bfrom\s+'(?<name>[^']+)'(?=;| with )/g),
+    ...text.matchAll(/^import '(?<name>[^']+)'/gm),
+    ...text.matchAll(/\bimport\(\s*'?(?<name>[^')]*)/g),
+    ...text.matchAll(/\b(?<name>import\.meta\.glob\w*)/g),
+    ...text.matchAll(/\bnew URL\(\s*'?(?<name>[^',)]*)/g),
+  ];
+  return imports.flatMap((found) => {
+    const name = found.groups?.name as string;
     const target = name.startsWith('.') ? posix.join(posix.dirname(path), name) : name;
     const other = name.startsWith('.') ? (partOf(target) ?? target) : target;
-    const allowed = other === part || (MAY_IMPORT[part] as readonly string[]).some((one) => within(other, one));
-    return allowed ? [] : [`${path} imports ${name}`];
+    const statement =
+      text
+        .slice(0, found.index)
+        .split(/;\n|\n\n/)
+        .at(-1) ?? '';
+    const onlyTypes = /^\s*(?:\/\/.*\n)*\s*(?:import|export) type\b/.test(statement);
+    const allowed = MAY_IMPORT[part]?.some((one) =>
+      one.startsWith('type ') ? onlyTypes && within(other, one.slice(5)) : within(other, one),
+    );
+    return allowed || other === part ? [] : [`${path} imports ${name}`];
   });
 }
 
 /** Every use of what may differ between two machines or two moments. */
 function differences({ path, text }: Source): string[] {
-  const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  // Whole lines of comment only: what stands after code is checked too, which only makes it stricter.
+  const code = text.replace(/^\s*(?:\/\*[\s\S]*?\*\/|\/\/.*)$/gm, '');
   const used = [...code.matchAll(/\bMath\b(?:\.(\w+))?/g)].filter((match) => !EXACT.includes(match[1] ?? ''));
   const others = [...code.matchAll(/\b(?:Date|Intl|performance|crypto|localeCompare|toLocale\w*)\b|\*\*/g)];
   return [...used, ...others].map((match) => `${path} uses ${match[0]}`);
 }
 
 describe('the borders', () => {
+  it('are drawn for every folder', () => {
+    expect([...folders, ...foldersIn('client/')].sort()).toEqual(Object.keys(MAY_IMPORT).sort());
+  });
+
   it('are kept by every import', () => {
     expect(sources.length).toBeGreaterThan(20);
-    expect(new Set(sources.map(({ path }) => partOf(path)))).toEqual(new Set(parts));
     expect(sources.flatMap(crossings)).toEqual([]);
   });
 
@@ -77,6 +100,10 @@ describe('the borders', () => {
     expect(cross('client/scene/scene.ts', "import { readSave } from '../save.ts';")).toBe(1);
     expect(cross('client/ui/panel.ts', "export { hourOf } from '../scene/hours.ts';")).toBe(1);
     expect(cross('client/ui/panel.ts', "import { Color } from 'three';")).toBe(1);
+    expect(cross('client/ui/panel.ts', "import { connect } from '@toheplay/game-sdk';")).toBe(1);
+    expect(cross('client/ui/panel.ts', "// Words.\nimport type { Locale } from '@toheplay/game-sdk';")).toBe(0);
+    expect(cross('client/ui/panel.ts', "const all = import.meta.glob('../scene/*.ts');")).toBe(1);
+    expect(cross('client/ui/panel.ts', "new Worker(new URL('../save.ts', import.meta.url));")).toBe(1);
     expect(cross('client/game.ts', "import { drawSketch } from '../sketch/draw.ts';")).toBe(1);
     expect(cross('client/scene/towers/arrow.ts', "import { UNIT } from '../../../rules/hex.ts';")).toBe(0);
   });

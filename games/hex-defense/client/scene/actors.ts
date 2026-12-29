@@ -16,6 +16,7 @@ import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import { MAX_WAVE } from '../../rules/level.ts';
 import { type GameMap, type Road, roadPoint } from '../../rules/map.ts';
 import { TILT } from './camera.ts';
+import { ICE } from './colours.ts';
 import { type Crowd, createCrowd } from './crowd.ts';
 import type { Light } from './hours.ts';
 import { heightOf, ROAD_TOP, TOP } from './land.ts';
@@ -24,7 +25,6 @@ import { ENEMY_LOOKS, TOWER_LOOKS } from './looks.ts';
 import type { Lamps, Materials } from './materials.ts';
 import { SQRT3, toWorld } from './place.ts';
 import type { Model } from './shapes.ts';
-import { ICE } from './towers/frost.ts';
 
 const WHITE = new Color('#ffffff');
 const HEALTH = new Color('#5be07a');
@@ -32,7 +32,8 @@ const HEALTH_LOW = new Color('#ff6a50');
 const HEALTH_BACK = new Color('#141a30');
 /** A slowed enemy: more than white in blue, so it turns cold and keeps something of its own colour. */
 const COLD = new Color(0.75, 1.25, 1.9);
-const PUFF_MS = 320;
+/** How long a burst is seen. */
+export const PUFF_MS = 320;
 
 interface Puff {
   readonly x: number;

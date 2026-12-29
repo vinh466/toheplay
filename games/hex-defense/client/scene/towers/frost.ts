@@ -1,11 +1,11 @@
 // The frost tower: crystals on a stone foot, with a cold light of their own.
 import { Color, Euler, Vector3 } from 'three';
+import { ICE } from '../colours.ts';
 import type { TowerForm, TowerLook } from '../look.ts';
 import { builder, cone, cylinder, FLAT, lamp, type Model, ring } from '../shapes.ts';
 import { foot, studs } from './parts.ts';
 
 const FROST = lamp('#2aa9d8', 0.75);
-export const ICE = new Color('#a8e4ff');
 
 function crystals(level: number): Model {
   const to = builder();

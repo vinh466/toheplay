@@ -48,15 +48,16 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
   canvas.setAttribute('aria-label', copy.board);
-  canvas.addEventListener('click', (event) => asks.choose(asks.pick(event.clientX, event.clientY)));
-  canvas.addEventListener('keydown', (event) => {
+  const element = el('div', 'board');
+  // On the board and not on the canvas, which is the page's and outlives a level.
+  element.addEventListener('click', (event) => asks.choose(asks.pick(event.clientX, event.clientY)));
+  element.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') return asks.choose(undefined);
     if (!ARROWS.has(event.key) || !asks.open()) return;
     event.preventDefault();
     const next = walk(asks.map, asks.chosen() ?? (asks.map.gates[0] as Hex), event.key);
     if (next) asks.choose(next);
   });
-  const element = el('div', 'board');
   const spoken = el('p', 'unseen');
   spoken.setAttribute('aria-live', 'polite');
   element.append(canvas, spoken);
