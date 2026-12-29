@@ -1,0 +1,155 @@
+// The lab of the balance: `pnpm --filter @toheplay/game-hex-defense balance`. It finds how strong the enemies of each
+// level must be, lets the three players play it, and says which targets are missed.
+//
+//   --write                      writes what it found: the strength into the game's own levels, all of it into
+//                                test/balance.json; then seal and write down the known games
+//   --try 'shell.armour=16,…'    the same with other numbers, for this run only
+//   --only first,nga-ba          these levels only
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { Lean, Outcome } from '../bots/player.ts';
+import { practise } from '../bots/practice.ts';
+import { findStrength } from '../bots/strength.ts';
+import { EASY, HARD, type Measure, TARGETS } from '../bots/targets.ts';
+import type { TowerKind } from '../content/units.ts';
+import { RULES } from '../rules/level.ts';
+import { playedWith, type Try } from '../test/bench.ts';
+import { type Crew, hire, TRIES } from './crew.ts';
+
+/** What a target is held against is played this often: 100 games tell 85 from 95. */
+const GAMES = 100;
+/** The search, and what only has to be seen roughly. */
+const FEW = 50;
+const option = (name: string): string | undefined => {
+  const at = process.argv.indexOf(name);
+  return at < 0 ? undefined : process.argv[at + 1];
+};
+const rate = (played: readonly Outcome[]): number => played.filter(({ won }) => won).length / played.length;
+const percent = (part: number): number => Math.round(100 * part);
+
+async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise<Measure> {
+  const kinds = level.towers;
+  const strength = await findStrength(async (at) => rate(await play(id, at, 'ordinary', FEW)), wish / 100, 0.02);
+  const easy = Math.round(strength * EASY);
+  const hard = Math.round(strength * HARD);
+
+  /**
+   * How strong the enemies may be for the good player with these kinds. It practises where it wins every other game as it
+   * judges by itself: much below that every way wins, much above it none does, and it would learn nothing.
+   */
+  const good = async (only: readonly TowerKind[]): Promise<number> => {
+    const holds = (lean: Lean, games: number, within: number) =>
+      findStrength(async (at) => rate(await play(id, at, 'good', games, { only, lean })), 0.5, within);
+    const match = await holds({}, 6, 0.15);
+    const lean = await practise(level, only, (one) => play(id, match, 'good', 6, { only, lean: one }));
+    return holds(lean, 10, 0.05);
+  };
+  const byKind = async (ask: (kind: TowerKind) => Promise<number>) =>
+    Object.fromEntries(await Promise.all(kinds.map(async (kind) => [kind, await ask(kind)]))) as Record<
+      TowerKind,
+      number
+    >;
+
+  const but = (kind: TowerKind) => kinds.filter((other) => other !== kind);
+  const [ordinary, weak, weakAtEasy, ordinaryAtHard, alone, lacking, aloneAtHard, all, less] = await Promise.all([
+    play(id, strength, 'ordinary', GAMES),
+    play(id, strength, 'weak', FEW),
+    play(id, easy, 'weak', GAMES),
+    play(id, hard, 'ordinary', FEW),
+    byKind(async (kind) => percent(rate(await play(id, strength, 'ordinary', FEW, { only: [kind] })))),
+    byKind(async (kind) => percent(rate(await play(id, strength, 'ordinary', FEW, { only: but(kind) })))),
+    byKind(async (kind) => percent(rate(await play(id, hard, 'good', 20, { only: [kind] })))),
+    good(kinds),
+    byKind(async (kind) => await good(but(kind))),
+  ]);
+  // Whoever wins every time has played this level at this strength before, too.
+  const known = await practise(level, kinds, (lean) => play(id, strength, 'good', 6, { lean }));
+  const won = ordinary.filter((game) => game.won);
+  return {
+    id,
+    place,
+    wish,
+    strength,
+    wins: {
+      weakAtEasy: percent(rate(weakAtEasy)),
+      weak: percent(rate(weak)),
+      ordinary: percent(rate(ordinary)),
+      ordinaryAtHard: percent(rate(ordinaryAtHard)),
+      good: percent(rate(await play(id, strength, 'good', GAMES, { lean: known }))),
+    },
+    clean: percent(won.filter(({ livesLost }) => livesLost === 0).length / Math.max(1, won.length)),
+    alone,
+    lacking,
+    aloneAtHard,
+    without: await byKind(async (kind) => Math.round((100 * less[kind]) / all) / 100),
+    lean: known,
+    minutes: Math.round((10 * ordinary.reduce((sum, { steps }) => sum + steps, 0)) / ordinary.length / 1200) / 10,
+  };
+}
+
+const row = (cells: readonly (string | number)[]): string => `| ${cells.join(' | ')} |`;
+const three = (record: Readonly<Record<string, number>>): string => Object.values(record).join(' / ');
+function print(all: readonly Measure[]): void {
+  const kinds = Object.keys(all[0]?.alone ?? {}).join(' / ');
+  const names = ['', 'Level', 'Health', 'Weak at "Dễ"', 'Weak / ordinary / good', 'Ordinary at "Khó"'];
+  names.push(
+    'Without a loss',
+    `Ordinary with one: ${kinds}`,
+    `Ordinary without: ${kinds}`,
+    `Good at "Khó" with one`,
+    `Good without: ${kinds}`,
+    'Minutes',
+  );
+  console.log(row(names));
+  console.log(row(names.map(() => '---')));
+  for (const { place, id, strength, wins, clean, alone, lacking, aloneAtHard, without, minutes } of all) {
+    const who = `${wins.weak} / ${wins.ordinary} / ${wins.good}`;
+    const cells = [place, id, strength, wins.weakAtEasy, who, wins.ordinaryAtHard, clean];
+    console.log(row([...cells, three(alone), three(lacking), three(aloneAtHard), three(without), minutes]));
+  }
+}
+
+const started = performance.now();
+const tweak = Object.fromEntries(
+  (option('--try') ?? '')
+    .split(',')
+    .filter(Boolean)
+    .map((one) => one.split('='))
+    .map(([name, value]) => [name as string, Number(value)]),
+);
+const only = option('--only')?.split(',');
+const write = process.argv.includes('--write');
+if (write && (only || Object.keys(tweak).length > 0))
+  throw new Error('--write takes all levels and the numbers as they are');
+const unknown = only?.filter((id) => !TRIES.some((one) => one.id === id)) ?? [];
+if (unknown.length > 0) throw new Error(`no level ${unknown.join(', ')}`);
+
+const crew = hire(tweak);
+const found = await Promise.all(TRIES.filter(({ id }) => !only || only.includes(id)).map((one) => measure(crew, one)));
+await crew.dismiss();
+print(found);
+console.log('');
+for (const { name, missed } of TARGETS) {
+  const wrong = missed(found);
+  console.log(wrong.length === 0 ? `met: ${name}` : `MISSED: ${name}\n${wrong.map((line) => `  ${line}`).join('\n')}`);
+}
+console.log(`\n${Math.round((performance.now() - started) / 1000)} s`);
+
+if (write) {
+  for (const { id, strength } of found) {
+    const file = fileURLToPath(new URL(`../content/levels/${id}.json`, import.meta.url));
+    if (!existsSync(file)) continue;
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/("strength"\s*:\s*)\d+/, `$1${strength}`));
+  }
+  writeFileSync(
+    fileURLToPath(new URL('../test/balance.json', import.meta.url)),
+    `${JSON.stringify({ rules: RULES, with: playedWith(), levels: found }, null, 2)}\n`,
+  );
+  for (const tool of ['seal', 'known']) {
+    const { status } = spawnSync(process.execPath, [fileURLToPath(new URL(`${tool}.ts`, import.meta.url))], {
+      stdio: 'inherit',
+    });
+    if (status !== 0) throw new Error(`tools/${tool}.ts failed: what the lab found is written, the rest is not`);
+  }
+}

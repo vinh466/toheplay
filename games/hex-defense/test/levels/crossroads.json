@@ -3,7 +3,7 @@
   "version": 1,
   "rules": 2,
   "id": "crossroads",
-  "hash": "b27c1c0b44511c59f4255e8372c67bd3255c7e38c4d6c0cbd96f76524c6676ae",
+  "hash": "207dba90bde5d7322a9c7495fc3b1937095600d10a926b134ffd1264cd38127a",
   "play": {
     "land": [
       ".#..  ..#..",
@@ -58,6 +58,7 @@
         "reward": 0
       }
     ],
+    "strength": 100,
     "gold": 260,
     "lives": 20,
     "towers": ["cannon", "arrow", "frost"],

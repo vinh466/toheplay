@@ -23,8 +23,8 @@ const vi = {
   towers: { arrow: 'Cung', cannon: 'Pháo', frost: 'Băng' } satisfies Record<TowerKind, string>,
   about: {
     arrow: 'Bắn nhanh, từng con một.',
-    cannon: 'Bắn chậm, trúng cả nhóm.',
-    frost: 'Làm chậm cả nhóm.',
+    cannon: 'Bắn chậm, trúng cả nhóm, đau hơn khi quái bị băng.',
+    frost: 'Làm chậm cả nhóm, trừ quái chạy nhanh.',
   } satisfies Record<TowerKind, string>,
   level: (name: string, level: number) => `${name}, cấp ${level}`,
   upgrade: 'Nâng cấp',
@@ -82,7 +82,11 @@ const en: Copy = {
   speed: 'Speed',
   pickCell: 'Tap a grass cell to build a tower.',
   towers: { arrow: 'Bow', cannon: 'Cannon', frost: 'Frost' },
-  about: { arrow: 'Fast, one at a time.', cannon: 'Slow, hits a group.', frost: 'Slows a group.' },
+  about: {
+    arrow: 'Fast, one at a time.',
+    cannon: 'Slow, hits a group, harder in frost.',
+    frost: 'Slows a group, but not runners.',
+  },
   level: (name, level) => `${name}, level ${level}`,
   upgrade: 'Upgrade',
   highest: 'Highest level',

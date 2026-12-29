@@ -42,7 +42,10 @@ export type Shot = {
   readonly player: number;
   readonly from: Hex;
   readonly target: number;
-  /** Where the target was last seen, in fixed point: a shot lands there when the target is gone. */
+  /**
+   * Where it lands, in fixed point. One that hits a group falls where its target stood when it was fired, so who is fast
+   * enough has left; any other follows its target, and lands where that was last seen.
+   */
   at: Hex;
   readonly fired: number;
   readonly lands: number;
@@ -179,7 +182,7 @@ function spawn(level: Level, state: State): void {
     const passed = since - after;
     if (passed < 0 || passed % gap !== 0 || passed / gap >= count) continue;
     // At least 1: an enemy without health would be gone before anyone struck it.
-    const health = Math.max(1, Math.floor((ENEMIES[enemy].health * (wave?.health ?? 100)) / 100));
+    const health = Math.max(1, Math.floor((ENEMIES[enemy].health * (wave?.health ?? 100) * level.strength) / 10_000));
     // Where a gate has several roads, the enemies of a group take them in turn: no chance, so every phone agrees.
     const roads = level.map.gates[gate]?.roads ?? [];
     const road = roads[(passed / gap) % roads.length] as number;
@@ -214,9 +217,9 @@ function land(map: GameMap, state: State, events: GameEvent[]): void {
   const byId = new Map(state.foes.map((foe) => [foe.id, foe]));
   for (const shot of state.shots) {
     const target = byId.get(shot.target);
-    if (target && target.health > 0) shot.at = placeOf(map, target);
-    if (shot.lands > state.step) continue;
     const level = TOWERS[shot.kind][shot.level] as TowerLevel;
+    if (level.splash === 0 && target && target.health > 0) shot.at = placeOf(map, target);
+    if (shot.lands > state.step) continue;
     events.push({ type: 'hit', kind: shot.kind, at: shot.at, splash: level.splash });
     const hit =
       level.splash > 0
@@ -226,8 +229,10 @@ function land(map: GameMap, state: State, events: GameEvent[]): void {
           : [];
     for (const foe of hit) {
       if (foe.health <= 0) continue;
-      foe.health -= Math.max(1, level.damage - ENEMIES[foe.kind].armour);
-      foe.slow = Math.max(foe.slow, level.slow);
+      // Ice first, then armour: what breaks ice is worth most against those who wear plate.
+      const damage = foe.slow > 0 ? Math.floor((level.damage * level.onIce) / 100) : level.damage;
+      foe.health -= Math.max(1, damage - ENEMIES[foe.kind].armour);
+      foe.slow = Math.max(foe.slow, Math.floor((level.slow * ENEMIES[foe.kind].hold) / 100));
       if (foe.health > 0) continue;
       state.gold[shot.player] = (state.gold[shot.player] ?? 0) + ENEMIES[foe.kind].gold;
       events.push({ type: 'kill', kind: foe.kind, at: placeOf(map, foe) });
@@ -236,6 +241,9 @@ function land(map: GameMap, state: State, events: GameEvent[]): void {
   state.shots = state.shots.filter((shot) => shot.lands > state.step);
   state.foes = state.foes.filter((foe) => foe.health > 0);
 }
+
+/** Whether frost would change how this one walks. */
+const holds = (foe: Foe): boolean => foe.slow === 0 && ENEMIES[foe.kind].hold > 0;
 
 function shoot(map: GameMap, state: State, events: GameEvent[]): void {
   if (state.foes.length === 0) {
@@ -255,12 +263,12 @@ function shoot(map: GameMap, state: State, events: GameEvent[]): void {
     }
     const level = levelOf(tower);
     const from = { q: tower.q * UNIT, r: tower.r * UNIT };
-    // The one nearest to the keep; frost first takes one that still walks at full speed.
+    // The one nearest to the keep; frost first takes one that still walks at full speed and that it can hold.
     let best: (typeof places)[number] | undefined;
     for (const place of places) {
       if (!near(place.at, from, level.range)) continue;
-      const fresh = tower.kind === 'frost' && place.foe.slow === 0;
-      const bestFresh = tower.kind === 'frost' && best?.foe.slow === 0;
+      const fresh = tower.kind === 'frost' && holds(place.foe);
+      const bestFresh = tower.kind === 'frost' && best !== undefined && holds(best.foe);
       if (!best || (fresh && !bestFresh) || (fresh === bestFresh && place.left < best.left)) best = place;
     }
     if (!best) continue;

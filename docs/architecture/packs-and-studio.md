@@ -49,6 +49,7 @@ Parts not in the code name the packet that brings them, in *italics*.
 | `look` | `season`: `green`, `autumn` or `snow`; `hours`: from which wave on it is `day`, `dusk` or `night`. The first holds from wave 0 |
 | `gates` | Each `at` a column and a row, with one or more `ways`: a string of digits, each the direction of one step, 0 to 5 clockwise from the east. So a road has no gap, and all end in one cell, the keep |
 | `waves` | Groups (which enemy, how many, how far apart, when, from which gate), health in percent, reward |
+| `strength` | Percent on the health of all its enemies, over what each wave says. [The lab](hex-defense.md#the-lab) finds it |
 | `gold`, `lives`, `towers` | What one starts with, and what may be built |
 | Later | Whose land *(td-coop)*; the map's rules and which are open *(td-forms)* |
 
@@ -73,6 +74,7 @@ What a person paints and sets; `sketch/` turns it into cells. It is data, in the
 | `cover` | If given, rows of text: `.` stays free, `t` is wood, `o` is rock; at a space the tool decides. A road or river passes over it only at a point set there |
 | `keep`, `ways` | The keep; for each road its gate and the points it passes, without the keep |
 | `rivers` | If given, points from spring or sea to sea or another river |
+| `wish` | If given, how many of 100 games an ordinary player should win. For the lab; nothing is drawn from it |
 | `woods`, `clear`, `bends` | How much of the open land is wood, in percent; how many cells beside a road stay clear of it; how much roads wind, in percent |
 | `bridges`, `seed` | Whether roads may cross the sea; another number gives other woods and bends |
 

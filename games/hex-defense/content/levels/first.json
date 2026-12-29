@@ -3,7 +3,7 @@
   "version": 1,
   "rules": 2,
   "id": "first",
-  "hash": "92f58b30e815b156f0fcda7ca3b133207c546951225efdcbb329842ad8fc68b4",
+  "hash": "a94b2e2fc9081d0a2edd98b955e7bef1a7e05ff42147e50ae2ad1d68fa88558b",
   "play": {
     "land": [
       ".#..t..",
@@ -101,6 +101,7 @@
         "reward": 0
       }
     ],
+    "strength": 49,
     "gold": 150,
     "lives": 20,
     "towers": ["arrow", "cannon", "frost"],
@@ -110,6 +111,7 @@
     }
   },
   "draft": {
+    "wish": 95,
     "seed": 1,
     "land": [
       "0000000",

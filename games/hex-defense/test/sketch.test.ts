@@ -469,6 +469,7 @@ describe('a sketch with one fault', () => {
         'rivers.0.2',
       ],
       [{ cover: ['x'] }, 'cover.0'],
+      [{ wish: 0 }, 'wish'],
     ] as const) {
       expect(faults(change), path).toEqual(field(path));
     }
