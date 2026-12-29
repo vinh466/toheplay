@@ -118,4 +118,5 @@ bar goes.
 ## 7. What to choose
 
 [Q-060](../questions.md#q-060-who-holds-the-screen-while-a-game-is-played) to
-[Q-065](../questions.md#q-065-what-does-the-pause-look-like). None of them holds up `td-balance`.
+[Q-065](../questions.md#q-065-what-does-the-pause-look-like). None of them holds up `td-balance`. The
+owner took the first option of each on 2026-12-30.

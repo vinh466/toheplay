@@ -7,7 +7,7 @@
   packet builds the base and every other way, `td-settings` brings the list that chooses.
 - **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
 - **Depends on:** `td-parts` (the panels stand apart), `td-camera` (the chosen block, the glide), `td-world` (the step
-  that bakes the models).
+  that bakes the models), `td-hud` (what its buttons and card are drawn with).
 - **Asked:** the owner, 2026-12-28, in chat: "có thể chọn tile thì show action trên và dưới cái đang chọn đc k, có thể
   chọn action r show ra panel option/custom gì đó cũng là dạng mở rộng đc, các tower cần cách thể hiện nọi dung thông số
   chẳng hạn để player hiểu" (when one chooses a tile, could the actions show above and below it; could an action then

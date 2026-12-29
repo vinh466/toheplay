@@ -533,3 +533,6 @@ Append-only. Newest last.
   - **Two packets are proposed,** `whole-screen` (the contract) and `td-hud`. If the owner agrees, they come before
     `td-act` and `td-screens`, which would otherwise be drawn twice. `td-balance` touches neither and goes on now.
   - **Script is the tight place:** 214 of 220 kB are used, and the kit needs about 10 more.
+- **2026-12-30. The owner accepted the HUD's design,** the first option of each of Q-060 to Q-065: "toi review HUD r cac
+  de xuat ok nha" (I have looked through the HUD, the proposals are fine). The two packets are in the plan now, after
+  `td-balance` and before `td-act`; the first, `whole-screen`, begins with an ADR for the contract.

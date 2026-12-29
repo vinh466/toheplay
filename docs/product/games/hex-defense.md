@@ -340,10 +340,19 @@ stand, how often one touches and what the card says are [settings](#settings) of
 ## Screens
 
 **The HUD is wholly the game's own, and fits it** (REQ-GAMES-031; owner, 2026-12-30: "tôi muốn HUD sẽ hoàn toàn do game
-và phù hợp với game nhé", I want the HUD to be wholly the game's and to fit the game). How it looks and what the hub
-gives up is proposed in [the design](../../research/2026-12-30-a-hud-of-its-own.md) and open in
-[Q-060](../../questions.md#q-060-who-holds-the-screen-while-a-game-is-played) to
-[Q-065](../../questions.md#q-065-what-does-the-pause-look-like). What is on each screen stays as below.
+và phù hợp với game nhé", I want the HUD to be wholly the game's and to fit the game). [The
+design](../../research/2026-12-30-a-hud-of-its-own.md) is accepted
+([Q-060](../../questions.md#q-060-who-holds-the-screen-while-a-game-is-played) to
+[Q-065](../../questions.md#q-065-what-does-the-pause-look-like)) and not built yet:
+
+- **The game holds the whole screen** from the moment it is ready until it says that the player leaves.
+- **Three.js draws it over real buttons one does not see,** so keys and screen readers go on working.
+- **Blue roof slate with a rim of stone,** as the towers.
+- **The first opening goes straight into level 1;** from then on one meets the title, with "Chơi tiếp" (go on).
+- **Levels are islands in one sea;** the camera dives into the chosen one.
+- **The pause is a honeycomb;** a touch outside clears it, and one can look and build while time stands.
+
+What is on each screen stays as below.
 
 | Screen | On it, most important first |
 | --- | --- |
