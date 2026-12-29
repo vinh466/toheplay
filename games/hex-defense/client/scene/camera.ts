@@ -1,4 +1,5 @@
-// Where the map is seen from. It shows the whole map, whatever the screen; `td-camera` lets it move.
+// Where the land is seen from: always from the same side and at the same lean, from anywhere and as near as one likes.
+// How the player moves is in rig.ts.
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { GameMap } from '../../rules/map.ts';
 import { SQRT3, surfaceAt, toWorld } from './place.ts';
@@ -40,37 +41,54 @@ export function boundsOf(map: GameMap): Bounds {
 
 export const createCamera = (): PerspectiveCamera => new PerspectiveCamera(FIELD_OF_VIEW);
 
-/** How wide a cell in the middle of the map is on a screen of this height, in the screen's points. */
-export function cellWidth(camera: PerspectiveCamera, { middle }: Bounds, height: number): number {
-  const seen = 2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(middle);
-  return (SQRT3 * height) / seen;
+/** What the player looks at: a place on the ground, in the middle of the screen, and how near. */
+export interface View {
+  readonly x: number;
+  readonly z: number;
+  /** How wide a cell there is, in the screen's points. */
+  readonly cell: number;
 }
 
-/** Puts the camera at the nearest place from which the whole map fits, its middle in the middle of the screen. */
-export function frameMap(camera: PerspectiveCamera, bounds: Bounds, aspect: number): void {
-  camera.aspect = aspect;
-  [camera.near, camera.far] = [1, 5000];
+const HALF = Math.tan(MathUtils.degToRad(FIELD_OF_VIEW / 2));
+/** How far away one stands to see a cell so wide on a screen of this height; and the other way round. */
+const distanceFor = (cell: number, height: number): number => (SQRT3 * height) / (2 * HALF * cell);
+
+/** Half of what a view shows, on the ground: across, and up and down. */
+export const halfSeen = (cell: number, width: number, height: number) => ({
+  across: ((width / cell) * SQRT3) / 2,
+  down: ((height / cell) * SQRT3) / 2 / Math.sin(TILT),
+});
+
+/** Puts the camera where it sees a view. */
+export function lookAt(camera: PerspectiveCamera, { x, z, cell }: View, height: number, { reach }: Bounds): void {
+  const distance = distanceFor(cell, height);
+  camera.position.set(x, Math.sin(TILT) * distance, z + Math.cos(TILT) * distance);
+  camera.lookAt(x, 0, z);
+  // Just before and just behind the land, wherever on it one looks: what is near in depth stays apart from afar.
+  camera.near = Math.max(1, distance - reach * 2);
+  camera.far = distance + reach * 2 + 60;
   camera.updateProjectionMatrix();
-  const eye = new Vector3();
-  const aim = bounds.middle.clone();
+  camera.updateMatrixWorld();
+}
+
+/** The nearest view that shows the whole map, its middle in the middle of the screen. */
+export function wholeView(bounds: Bounds, width: number, height: number): View {
+  const camera = createCamera();
+  camera.aspect = width / height;
+  const { middle } = bounds;
+  let z = middle.z;
   const corners = [bounds.left, bounds.right].flatMap((x) =>
-    [bounds.top, bounds.bottom].flatMap((z) => [
-      new Vector3(x, 0, z),
-      new Vector3(x, z === bounds.top ? bounds.highest + 1.7 : -0.6, z),
+    [bounds.top, bounds.bottom].flatMap((side) => [
+      new Vector3(x, 0, side),
+      new Vector3(x, side === bounds.top ? bounds.highest + 1.7 : -0.6, side),
     ]),
   );
   const fits = (distance: number): boolean => {
+    const cell = distanceFor(distance, height);
     for (let i = 0; i < 4; i++) {
-      eye.set(0, Math.sin(TILT), Math.cos(TILT)).multiplyScalar(distance).add(aim);
-      camera.position.copy(eye);
-      camera.lookAt(aim);
-      camera.updateMatrixWorld();
+      lookAt(camera, { x: middle.x, z, cell }, height, bounds);
       const seen = corners.map((corner) => corner.clone().project(camera).y);
-      aim.z -=
-        ((Math.max(...seen) + Math.min(...seen)) / 2) *
-        distance *
-        Math.tan(MathUtils.degToRad(FIELD_OF_VIEW / 2)) *
-        1.15;
+      z -= ((Math.max(...seen) + Math.min(...seen)) / 2) * distance * HALF * 1.15;
     }
     return corners.every((corner) => {
       const seen = corner.clone().project(camera);
@@ -85,8 +103,5 @@ export function frameMap(camera: PerspectiveCamera, bounds: Bounds, aspect: numb
     else near = half;
   }
   fits(far);
-  // Just before and just behind the land: what is near in depth stays apart from afar.
-  camera.near = Math.max(1, far - bounds.reach * 2);
-  camera.far = far + bounds.reach * 2 + 60;
-  camera.updateProjectionMatrix();
+  return { x: middle.x, z, cell: distanceFor(far, height) };
 }

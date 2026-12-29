@@ -1,26 +1,14 @@
 // What of the picture can be looked at without a graphics card. The rest: engines.ts.
-import { readFileSync } from 'node:fs';
-import {
-  BufferGeometry,
-  Camera,
-  Color,
-  DirectionalLight,
-  InstancedMesh,
-  Mesh,
-  MeshBasicMaterial,
-  Scene,
-  Vector3,
-  type WebGLRenderer,
-} from 'three';
+import { BufferGeometry, Color, InstancedMesh, Mesh, MeshBasicMaterial, Scene, Vector3, Vector4 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SPEEDS } from '../client/save.ts';
 import { createActors, PUFF_MS } from '../client/scene/actors.ts';
+import { createBlock } from '../client/scene/block.ts';
 import { createCrowd } from '../client/scene/crowd.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from '../client/scene/looks.ts';
-import { createMarks } from '../client/scene/marks.ts';
-import { readPieces } from '../client/scene/pieces.ts';
-import { RISE, surfaceAt, toWorld } from '../client/scene/place.ts';
-import { createScene } from '../client/scene/scene.ts';
+import { createMaterials } from '../client/scene/materials.ts';
+import { createPalette } from '../client/scene/paints.ts';
+import { alongRoad, RISE, surfaceAt, toHex, toWorld } from '../client/scene/place.ts';
 import { LEVELS } from '../content/levels.ts';
 import { ENEMIES, type EnemyKind, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
 import { newGame, type State } from '../rules/game.ts';
@@ -28,16 +16,12 @@ import { type Hex, hexKey, UNIT } from '../rules/hex.ts';
 import { MAX_CELLS } from '../rules/land.ts';
 import { MAX_WAVE } from '../rules/level.ts';
 import type { Cell, GameMap } from '../rules/map.ts';
-import { BAKED } from '../tools/bake.ts';
 import { spots } from './bot.ts';
-import { levelOn } from './lands.ts';
-import { sketches } from './sketches.ts';
+import { landOf, pieces, sceneOn } from './drawing.ts';
 
 const LEVEL = LEVELS[0] as (typeof LEVELS)[number];
 const KINDS = Object.keys(TOWERS) as TowerKind[];
 
-const file = readFileSync(BAKED);
-const pieces = await readPieces(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
 type One = MeshBasicMaterial;
 type Five = [One, One, One, One, One];
 
@@ -142,9 +126,7 @@ describe('the room in the picture', () => {
 });
 
 describe('on uneven land', () => {
-  const land = sketches().find(({ name }) => name === 'ngoi-sao.json');
-  if (!land) throw new Error('no such land');
-  const { map } = levelOn(land.map);
+  const map = landOf('ngoi-sao');
   /** Of every instance: where it is, by its material. */
   const drawn = (actors: ReturnType<typeof actorsOn>) => {
     const spots = new Map<unknown, Vector3[]>();
@@ -227,18 +209,160 @@ describe('on uneven land', () => {
     all.actors.draw(state, 0, 1010);
     expect(drawn(all).get(flat)?.[0]?.y, 'burst').toBeCloseTo(ground + 0.1, 4);
   });
+});
 
-  it('marks the chosen cell where it lies', () => {
+describe('the chosen block', () => {
+  const map = landOf('doi-bac-thang');
+  const hill = map.cells.find((each) => each.ground === 'grass' && each.height > 0) as Cell;
+  const other = spots(map).find((each) => hexKey(each) !== hexKey(hill)) as Cell;
+
+  function blockOn() {
     const scene = new Scene();
-    const marks = createMarks(scene);
-    marks.show({ x: 1, z: 2, ground: 0.7 }, 3);
-    for (const each of scene.children) expect(each.position.toArray()).toEqual([1, 0.72, 2]);
-    const hill = map.cells.find((each) => each.ground === 'grass' && each.height > 0);
-    if (!hill) throw new Error('no hill');
-    const { scene: whole, marked } = sceneOn(map);
-    whole.resize(300, 400);
-    whole.draw(newGame(LEVEL), 1, 0, { hex: hill, range: UNIT });
-    expect(marked()).toEqual(Array(4).fill(expect.closeTo(surfaceAt(map, hill) + 0.02, 4)));
+    const material = new MeshBasicMaterial();
+    const ground = { material, reach: new Vector3(), lift: new Vector4(0, 0, 0, 0), ink: new Color() };
+    const built: string[] = [];
+    let changed = 0;
+    const build = (hex: Hex) => {
+      built.push(hexKey(hex));
+      return new BufferGeometry();
+    };
+    const block = createBlock(scene, map, ground, build, () => {
+      changed += 1;
+    });
+    const raised = () => scene.children.find((each) => each instanceof Mesh && each.material === material);
+    const rim = () => scene.children.find((each) => each instanceof Mesh && each.material !== material) as Mesh;
+    return { block, ground, built, raised, rim, changes: () => changed };
+  }
+
+  it('comes out of the land in a moment, with a rim, and goes back', () => {
+    const { block, ground, raised, rim, changes } = blockOn();
+    expect(rim().visible).toBe(false);
+    block.show(hill, 'can', 54, 1000);
+    expect([block.rising, block.liftOf(hill), changes()]).toEqual([true, expect.closeTo(0, 5), 1]);
+    block.show(hill, 'can', 54, 1100);
+    expect(block.liftOf(hill)).toBeGreaterThan(0.2);
+    block.show(hill, 'can', 54, 1300);
+    const lift = block.liftOf(hill);
+    expect(lift).toBeGreaterThan(0.4);
+    expect([block.rising, block.liftOf(other), changes()], 'its shadow is drawn where it stays').toEqual([false, 0, 2]);
+    const { x, z } = toWorld(hill.q, hill.r);
+    const top = surfaceAt(map, hill);
+    expect(raised()?.position.y).toBeCloseTo(lift, 5);
+    expect(ground.lift.toArray()).toEqual([x, top + lift, z, 1].map((value) => expect.closeTo(value, 5)));
+    expect(rim().visible).toBe(true);
+    expect(rim().position.x).toBeCloseTo(x, 5);
+    expect(rim().position.y + rim().scale.y / 2 - top - lift, 'to its upper edge').toBeCloseTo(0.05, 5);
+    // From afar it is as thick on the screen as near by.
+    const near = rim().scale.x;
+    block.show(hill, 'can', 27, 1400);
+    expect((rim().scale.x - 1.03) / (near - 1.03)).toBeCloseTo(2, 3);
+
+    block.show(undefined, 'can', 54, 1500);
+    expect([raised(), rim().visible, ground.lift.w, block.liftOf(hill), changes()]).toEqual([
+      undefined,
+      false,
+      0,
+      0,
+      3,
+    ]);
+  });
+
+  it('is there at once without motion, and is made once for each choice', () => {
+    const { block, built } = blockOn();
+    block.show(hill, 'can', 54, 0);
+    expect(block.liftOf(hill)).toBeGreaterThan(0.4);
+    expect(block.rising).toBe(false);
+    block.show(hill, 'dear', 54, 0);
+    block.show(other, 'can', 54, 0);
+    expect(built).toEqual([hexKey(hill), hexKey(other)]);
+    expect([block.liftOf(hill), block.liftOf(other) > 0.4]).toEqual([0, true]);
+  });
+
+  it('says by its colour what one can do', () => {
+    const { block, ground, rim } = blockOn();
+    const inks = (['can', 'dear', 'mine'] as const).map((as) => {
+      block.show(hill, as, 54, 0);
+      expect((rim().material as MeshBasicMaterial).color.getHexString()).toBe(ground.ink.getHexString());
+      return ground.ink.getHexString();
+    });
+    expect(inks).toEqual(['ffd35c', '8fa3cf', 'ffffff']);
+  });
+
+  it('carries its tower, and the finger finds both where they are', () => {
+    const { scene, last } = sceneOn(map);
+    scene.resize(600, 800);
+    const state = newGame(LEVEL);
+    state.towers = [{ q: hill.q, r: hill.r, kind: 'arrow', level: 0, player: 0, spent: 0, cooldown: 0 }];
+    const lowest = () => {
+      const towers = last.scene.children.filter(
+        (each) => each instanceof InstancedMesh && each.castShadow,
+      ) as InstancedMesh[];
+      return Math.min(...towers.flatMap((each) => (each.count > 0 ? [each.instanceMatrix.array[13] as number] : [])));
+    };
+    scene.draw(state, 1, 0, undefined);
+    const before = lowest();
+    expect(before).toBeCloseTo(surfaceAt(map, hill), 4);
+    scene.draw(state, 1, 0, { hex: hill, range: UNIT, as: 'mine' });
+    expect(lowest() - before).toBeGreaterThan(0.4);
+    const { x, z } = toWorld(hill.q, hill.r);
+    const roof = scene.onScreen(x, z, lowest() + (TOWER_LOOKS.arrow.forms[0]?.top ?? 0) - 0.1);
+    expect(scene.pick(roof.x, roof.y, state.towers), 'the roof of the raised tower').toBe(hill);
+    // The upper edge of the raised block, which is over the next cell of the land.
+    scene.draw({ ...state, towers: [] }, 1, 0, { hex: hill, range: UNIT, as: 'can' });
+    const edge = scene.onScreen(x, z - 0.9, surfaceAt(map, hill) + 0.44);
+    expect(scene.pick(edge.x, edge.y, [])).toBe(hill);
+  });
+
+  it('is nowhere while nothing is chosen', () => {
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+    const { ground, dispose } = createMaterials(createPalette(), { value: 1 });
+    expect([ground.lift.w, ground.reach.z]).toEqual([0, 0]);
+    dispose();
+  });
+});
+
+describe('what is out of sight', () => {
+  it('costs nothing but its shadow, and is there when one looks', () => {
+    const map = landOf('thung-lung');
+    const { scene, last } = sceneOn(map);
+    scene.resize(360, 640);
+    const state = newGame(LEVEL);
+    const [first] = map.roads;
+    if (!first) throw new Error('no road');
+    const foe = { kind: 'brute', road: 0, maxHealth: 9, health: 9, moved: 0, slow: 0 } as const;
+    state.foes = [0, first.length].map((distance, id) => ({ ...foe, id, distance }));
+    // One tower by each end of the road, with one enemy.
+    const by = ({ q, r }: Hex) =>
+      spots(map).toSorted((a, b) => Math.hypot(a.q - q, a.r - r) - Math.hypot(b.q - q, b.r - r))[0] as Cell;
+    const [near, far] = [by(map.keep), by(first.cells[0] as Hex)];
+    const tower = { kind: 'cannon', level: 0, player: 0, spent: 0, cooldown: 0 } as const;
+    state.towers = [near, far].map(({ q, r }) => ({ ...tower, q, r }));
+    const counts = () => {
+      const crowds = last.scene.children.filter((each) => each instanceof InstancedMesh) as InstancedMesh[];
+      const shown = crowds.filter((each) => each.count > 0 && each.receiveShadow);
+      return shown.map(({ castShadow, count }) => (castShadow ? `foot ${count}` : `${count}`)).sort();
+    };
+    scene.draw(state, 1, 0, undefined);
+    expect(counts(), 'the whole land').toEqual(['2', '2', 'foot 2']);
+    for (const hex of [near, far]) {
+      scene.view.set({ ...toWorld(hex.q, hex.r), cell: 54 });
+      scene.draw(state, 1, 0, undefined);
+      expect(counts(), hexKey(hex)).toEqual(['1', '1', 'foot 2']);
+    }
+    // To the last dot at the edges: whatever has a place on the screen is drawn.
+    const { view } = scene;
+    for (const cell of [40, 54, 130]) {
+      for (let distance = 0; distance < first.length; distance += UNIT / 2) {
+        state.foes = [{ ...foe, id: 0, distance }];
+        state.towers = [];
+        const at = alongRoad(map, first, distance);
+        view.set({ ...toWorld(map.keep.q, map.keep.r - 6), cell });
+        scene.draw(state, 1, 0, undefined);
+        const spot = scene.onScreen(at.x, at.z, at.y + 0.5);
+        const isOn = spot.x > -cell / 2 && spot.x < 360 + cell / 2 && spot.y > -cell / 2 && spot.y < 640 + cell / 2;
+        if (isOn) expect(counts(), `${distance} at ${cell}`).toEqual(['1']);
+      }
+    }
   });
 });
 
@@ -259,51 +383,6 @@ describe('a crowd', () => {
     }
   });
 });
-
-/** A scene without a graphics card; `seen` is what the last picture had. */
-function sceneOn(map: GameMap) {
-  vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
-  vi.stubGlobal('window', { devicePixelRatio: 3 });
-  const seen = { dots: 0, shadows: 0, near: 0, far: 0, cast: false };
-  let camera = new Camera();
-  let whole = new Scene();
-  const box = { left: 0, top: 0, width: 600, height: 800 };
-  const renderer = {
-    setPixelRatio: (dots: number) => {
-      seen.dots = dots;
-    },
-    getPixelRatio: () => seen.dots,
-    setSize: () => {},
-    domElement: { getBoundingClientRect: () => box },
-    render: (scene: Scene, from: Camera) => {
-      camera = from;
-      whole = scene;
-      const suns = scene.children.filter((each) => each instanceof DirectionalLight);
-      seen.shadows = suns.filter((each) => each.castShadow).length;
-      seen.cast = suns.some(({ shadow }) => shadow.needsUpdate);
-      // As the real one does when it has drawn them.
-      for (const { shadow } of suns) shadow.needsUpdate = false;
-      const land = scene.children.filter(
-        (each) => each instanceof Mesh && !(each instanceof InstancedMesh) && each.castShadow,
-      );
-      seen.near = land.filter((each, i) => i % 2 === 0 && each.visible).length;
-      seen.far = land.filter((each, i) => i % 2 === 1 && each.visible).length;
-    },
-  } as unknown as WebGLRenderer;
-  const scene = createScene(renderer, { map, season: 'green', pieces, onSky: () => {} });
-  scene.setHour('day');
-  /** Where a place is on the screen. */
-  const onScreen = (x: number, y: number, z: number) => {
-    const at = new Vector3(x, y, z).project(camera);
-    return [((at.x + 1) / 2) * box.width, ((1 - at.y) / 2) * box.height] as const;
-  };
-  /** How high the marks for the finger lie: they alone are drawn over everything. */
-  const marked = () =>
-    whole.children.flatMap((each) =>
-      each instanceof Mesh && each.visible && each.material.depthTest === false ? [each.position.y] : [],
-    );
-  return { scene, seen, onScreen, box, marked };
-}
 
 afterEach(() => void vi.unstubAllGlobals());
 
@@ -333,11 +412,27 @@ describe('the far shapes', () => {
       [360, 640, true],
       [150, 640, false],
       [1600, 900, true],
-      [1600, 250, false],
+      [1600, 220, false],
     ] as const) {
       scene.resize(width, height);
       scene.draw(newGame(LEVEL), 1, 0, undefined);
       expect([seen.near > 0, seen.far > 0], `${width} × ${height}`).toEqual([near, !near]);
+    }
+  });
+
+  it('come and go with how near one is, and not at every little move of two fingers', () => {
+    const { scene, seen } = sceneOn(landOf('thung-lung'));
+    scene.resize(360, 640);
+    for (const [cell, near] of [
+      [54, true],
+      [31, true],
+      [29, false],
+      [32, false],
+      [34, true],
+    ] as const) {
+      scene.view.set({ cell });
+      scene.draw(newGame(LEVEL), 1, 0, undefined);
+      expect([seen.near > 0, seen.far > 0], `${cell} px`).toEqual([near, !near]);
     }
   });
 });
@@ -363,18 +458,63 @@ describe('the shadows', () => {
     scene.resize(400, 300);
     expect([casts(), casts()], 'turned').toEqual([true, false]);
   });
+
+  it('are fine and wherever one looks, and are not drawn again for a little way', () => {
+    const map = landOf('thung-lung');
+    const { scene, seen, last } = sceneOn(map);
+    const [width, height] = [360, 640];
+    scene.resize(width, height);
+    const state = newGame(LEVEL);
+    const { view } = scene;
+    let casts = 0;
+    let pictures = 0;
+    for (const cell of [54, 130, 30, 1, 80]) {
+      for (const { q, r } of map.roads[0]?.cells ?? []) {
+        view.set({ ...toWorld(q, r), cell });
+        scene.draw(state, 1, 50, undefined);
+        pictures += 1;
+        if (seen.cast) casts += 1;
+        const { camera } = last.sun.shadow;
+        // As the renderer does before it draws them.
+        camera.position.copy(last.sun.position);
+        camera.lookAt(last.sun.target.position);
+        camera.updateMatrixWorld();
+        // How far from the middle of the shadows' square, 1 at its edge.
+        for (const [across, down] of [
+          [0, 0],
+          [-1, -1],
+          [1, -1],
+          [-1, 1],
+          [1, 1],
+        ] as const) {
+          const { x, z } = view.view;
+          const at = new Vector3(x + across * view.seen.across, 0, z + down * view.seen.down);
+          if (hexKey(toHex(at.x, at.z)) in Object.fromEntries(map.byKey)) {
+            at.project(camera);
+            expect(Math.max(Math.abs(at.x), Math.abs(at.y)), `${q},${r} at ${cell}`).toBeLessThanOrEqual(1);
+          }
+        }
+        // A cell's width in the dots of the shadows' picture: enough for a tower to have a shape.
+        const dots = (last.sun.shadow.mapSize.x * Math.sqrt(3)) / (camera.right - camera.left);
+        expect(dots, `${cell} px`).toBeGreaterThan(Math.min(view.view.cell, 100) * 0.7);
+      }
+    }
+    expect(casts).toBeGreaterThan(5);
+    expect(casts / pictures, 'how often they are drawn again').toBeLessThan(0.35);
+  });
 });
 
 describe('the finger', () => {
   const HIGH = ['doi-bac-thang', 'hem-nui', 'song-cau', 'cau-dai'];
 
   it.each(HIGH)('finds the cell it sees on %s, however high it lies', (name) => {
-    const land = sketches().find((sketch) => sketch.name === `${name}.json`);
-    if (!land) throw new Error('no such land');
-    const { map } = levelOn(land.map);
-    const { scene, onScreen, box } = sceneOn(map);
+    const map = landOf(name);
+    const { scene, box } = sceneOn(map);
     scene.resize(box.width, box.height);
-    scene.draw(newGame(LEVEL), 1, 0, undefined);
+    const onScreen = (x: number, y: number, z: number) => {
+      const at = scene.onScreen(x, z, y);
+      return [at.x, at.y] as const;
+    };
     for (const cell of map.cells) {
       const { x, z } = toWorld(cell.q, cell.r);
       const seen = scene.pick(...onScreen(x, surfaceAt(map, cell), z), []);
@@ -387,19 +527,16 @@ describe('the finger', () => {
   });
 
   it('finds a tower by its roof, on a hill too', () => {
-    const land = sketches().find((sketch) => sketch.name === 'doi-bac-thang.json');
-    if (!land) throw new Error('no such land');
-    const { map } = levelOn(land.map);
-    const { scene, onScreen, box } = sceneOn(map);
+    const map = landOf('doi-bac-thang');
+    const { scene, box } = sceneOn(map);
     scene.resize(box.width, box.height);
     const tower = { kind: 'arrow', level: 2, player: 0, spent: 0, cooldown: 0 } as const;
-    scene.draw(newGame(LEVEL), 1, 0, undefined);
     const free = [...map.cells].filter((cell) => cell.ground === 'grass').sort((a, b) => b.height - a.height);
     for (const cell of [free[0], free.at(-1)]) {
       if (!cell) throw new Error('no free cell');
       const { x, z } = toWorld(cell.q, cell.r);
-      const roof = surfaceAt(map, cell) + (TOWER_LOOKS.arrow.forms[2]?.top ?? 0) - 0.1;
-      const found = scene.pick(...onScreen(x, roof, z), [{ ...tower, q: cell.q, r: cell.r }]);
+      const roof = scene.onScreen(x, z, surfaceAt(map, cell) + (TOWER_LOOKS.arrow.forms[2]?.top ?? 0) - 0.1);
+      const found = scene.pick(roof.x, roof.y, [{ ...tower, q: cell.q, r: cell.r }]);
       expect(found && hexKey(found)).toBe(hexKey(cell));
     }
   });

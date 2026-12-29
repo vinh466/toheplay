@@ -1,7 +1,15 @@
 // The land and what stands on it and never moves: ground, cliffs, bridges, woods, the gates and the keep. It is merged
 // into squares of about 45 cells, each near and far, so what the camera does not see costs nothing, and a large land no
 // more calls than the squares on the screen.
-import { BoxGeometry, type BufferGeometry, CircleGeometry, CylinderGeometry } from 'three';
+import {
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CircleGeometry,
+  CylinderGeometry,
+  type Material,
+  Mesh,
+} from 'three';
 import { DIRECTIONS, type Hex, hexKey } from '../../rules/hex.ts';
 import { roadSides } from '../../rules/land.ts';
 import type { Cell, GameMap } from '../../rules/map.ts';
@@ -161,6 +169,68 @@ export function buildLand(map: GameMap, scenery: Scenery, pieces: Pieces): LandS
   keep(home.near, map, pieces, false);
   keep(home.far, map, pieces, true);
   return [...squares.values()].map(({ near, far }) => ({ near: near.build(), far: far.build() }));
+}
+
+export interface LandMesh {
+  readonly mesh: Mesh;
+  /** Which shapes the next picture has. */
+  show(isNear: boolean): void;
+}
+
+/**
+ * A square of the land as one mesh with both its shapes, one after the other, of which a picture draws a part. Its
+ * shadows are always those of the far shapes: nobody sees the difference, and they are half the work.
+ */
+export function landMesh({ near, far }: LandSquare, material: Material): LandMesh {
+  const geometry = new BufferGeometry();
+  for (const name of ['position', 'tone']) {
+    const [one, other] = [near.getAttribute(name), far.getAttribute(name)];
+    const Numbers = one.array.constructor as new (length: number) => Float32Array | Uint8Array;
+    const all = new Numbers(one.array.length + other.array.length);
+    all.set(one.array);
+    all.set(other.array, one.array.length);
+    geometry.setAttribute(name, new BufferAttribute(all, one.itemSize));
+  }
+  const first = near.getAttribute('position').count;
+  const [detailed, simple] = [near, far].map((shape) => shape.getIndex()?.array ?? []) as [Corners, Corners];
+  const corners = new Uint32Array(detailed.length + simple.length);
+  corners.set(detailed);
+  for (let i = 0; i < simple.length; i++) corners[detailed.length + i] = first + (simple[i] as number);
+  geometry.setIndex(new BufferAttribute(corners, 1));
+
+  const mesh = new Mesh(geometry, material);
+  mesh.castShadow = mesh.receiveShadow = true;
+  let isNear = true;
+  const draw = (detail: boolean) =>
+    geometry.setDrawRange(detail ? 0 : detailed.length, detail ? detailed.length : simple.length);
+  draw(true);
+  mesh.onBeforeShadow = () => draw(false);
+  mesh.onAfterShadow = () => draw(isNear);
+  return {
+    mesh,
+    show(next) {
+      isNear = next;
+      draw(next);
+    },
+  };
+}
+type Corners = Uint16Array | Uint32Array;
+
+/**
+ * One cell's block alone, with all its walls: for the one that is chosen. Only grass is chosen, and nothing but towers
+ * stands on it. By the shore too it is a whole block, though the land has only a part of one there.
+ */
+export function buildBlock(scenery: Scenery, pieces: Pieces, hex: Hex): BufferGeometry {
+  const to = builder();
+  const cell = scenery.byKey.get(hexKey(hex));
+  if (cell) {
+    const roll = chance(cell.q, cell.r, 2);
+    const { x, z } = toWorld(cell.q, cell.r);
+    const y = cell.height * RISE;
+    to.put(pieces.get('grass'), { x, y, z, size: PACK_SIZE, roll });
+    if (tileOf(scenery, cell, 0, roll).name === 'grass') blades(to, cell, x, y, z);
+  }
+  return to.build();
 }
 
 /** Grass and flowers, for who is near. */

@@ -2,12 +2,15 @@
 import {
   AdditiveBlending,
   CanvasTexture,
+  Color,
   type Material,
   MeshBasicMaterial,
   MeshLambertMaterial,
   SRGBColorSpace,
+  Vector3,
+  Vector4,
 } from 'three';
-import { COLUMNS, type Palette, ROWS } from './paints.ts';
+import { COLUMNS, columnOf, isGround, type Palette, ROAD, ROWS } from './paints.ts';
 import { GLOW_COLOURS } from './shapes.ts';
 
 /** The lamps' strength, 0 to 1, shared by everything that glows. */
@@ -15,8 +18,19 @@ export interface Lamps {
   value: number;
 }
 
+/** What the land wears, and what it can show on itself. It lies on every hill and slope as it should, and costs no draw. */
+export interface Ground {
+  readonly material: Material;
+  /** The end of a tower's reach: where on the ground, and how far; 0 for none. The road inside it is lit. */
+  readonly reach: Vector3;
+  /** The chosen block: the middle of its top, and 1; 0 for none. */
+  readonly lift: Vector4;
+  readonly ink: Color;
+}
+
 export interface Materials {
-  /** The land and what is built: every face is flat. They take sun and shadow, and a part may glow as the lamps do. */
+  readonly ground: Ground;
+  /** What is built: every face is flat. They take sun and shadow, and a part may glow as the lamps do. */
   readonly stone: Material;
   /** The same for round bodies. */
   readonly smooth: Material;
@@ -46,25 +60,74 @@ function glowTexture(): CanvasTexture {
   return texture;
 }
 
-/** Colours a shape from the picture of colours, by the column and the shade each corner names. */
-function paintedBy(palette: Palette, lamps: Lamps, flatShading: boolean): MeshLambertMaterial {
+/** The colour of the lit road and of the line where a reach ends. */
+const LIT = new Color('#ffd98a');
+const LINE = new Color('#ffffff');
+
+const either = (columns: readonly number[]): string => columns.map((column) => `column == ${column}.0`).join(' || ');
+const GROUND = either([...Array(COLUMNS).keys()].filter(isGround));
+/** For the land alone: where a dot is, and what is shown there. What stands on the ground shows nothing. */
+const SHOWN = `#ifdef LAND
+if (reach.z > 0.0) {
+  float away = distance(vSpot.xz, reach.xy);
+  float dot_ = fwidth(away);
+  float column = floor(vTone.x * ${COLUMNS}.0);
+  if (${either([ROAD, columnOf('deck')])}) outgoingLight = mix(outgoingLight, outgoingLight * 0.5 + lit * 0.6, 1.0 - smoothstep(reach.z - dot_, reach.z, away));
+  if (${GROUND}) outgoingLight = mix(outgoingLight, line, 0.7 * (1.0 - smoothstep(dot_ * 0.7, dot_ * 1.7, abs(away - reach.z))));
+}
+if (lift.w > 0.0) {
+  vec2 off = vSpot.xz - lift.xz;
+  float side = max(abs(off.x), max(abs(off.x * 0.5 + off.y * 0.8660254), abs(off.x * 0.5 - off.y * 0.8660254)));
+  // Only the block is as high as this, and only what is within its cell.
+  if (side < 0.9 && vSpot.y > lift.y - 0.9) {
+    float isTop = step(lift.y - 0.06, vSpot.y) * step(vSpot.y, lift.y + 0.06);
+    outgoingLight = outgoingLight * 1.3 + ink * mix(0.22 * smoothstep(-0.6, 0.0, vSpot.y - lift.y), 0.12, isTop);
+    float dot_ = fwidth(side);
+    outgoingLight = mix(outgoingLight, ink, isTop * smoothstep(0.815 - dot_, 0.815, side));
+  }
+}
+#endif
+#include <opaque_fragment>`;
+
+/**
+ * Colours a shape from the picture of colours, by the column and the shade each corner names. `more`: for the land, what
+ * it shows on itself.
+ */
+function paintedBy(palette: Palette, lamps: Lamps, flatShading: boolean, more?: object): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ flatShading });
+  if (more) material.defines = { LAND: '' };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { palette: { value: palette.image }, lamps, glows: { value: GLOW_COLOURS } });
+    Object.assign(shader.uniforms, { palette: { value: palette.image }, lamps, glows: { value: GLOW_COLOURS } }, more);
     const across = `(tone.x + 0.5) / ${COLUMNS}.0`;
     const down = `(tone.y + 0.5) / ${ROWS}.0`;
     shader.vertexShader = `attribute vec4 tone;
 uniform vec3 glows[${GLOW_COLOURS.length}];
 varying vec2 vTone;
 varying vec3 vGlow;
+#ifdef LAND
+varying vec3 vSpot;
+#endif
 ${shader.vertexShader}`.replace(
       '#include <begin_vertex>',
-      `#include <begin_vertex>\nvTone = vec2(${across}, ${down});\nvGlow = glows[int(tone.z + 0.5)];`,
+      `#include <begin_vertex>
+vTone = vec2(${across}, ${down});
+vGlow = glows[int(tone.z + 0.5)];
+#ifdef LAND
+vSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif`,
     );
     shader.fragmentShader = `uniform sampler2D palette;
 uniform float lamps;
 varying vec2 vTone;
 varying vec3 vGlow;
+#ifdef LAND
+varying vec3 vSpot;
+uniform vec3 reach;
+uniform vec4 lift;
+uniform vec3 ink;
+uniform vec3 lit;
+uniform vec3 line;
+#endif
 ${shader.fragmentShader}`
       .replace(
         '#include <color_fragment>',
@@ -73,7 +136,8 @@ ${shader.fragmentShader}`
       .replace(
         '#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * lamps;',
-      );
+      )
+      .replace('#include <opaque_fragment>', SHOWN);
   };
   return material;
 }
@@ -81,6 +145,10 @@ ${shader.fragmentShader}`
 export function createMaterials(palette: Palette, lamps: Lamps): Materials & { dispose(): void } {
   const map = glowTexture();
   const soft = { map, transparent: true, depthWrite: false, toneMapped: false };
+  // Not `new Vector4()`, whose last number is 1: a cell would be lit from the start.
+  const [reach, lift, ink] = [new Vector3(), new Vector4(0, 0, 0, 0), new Color()];
+  const shown = { reach: { value: reach }, lift: { value: lift }, ink: { value: ink } };
+  const land = paintedBy(palette, lamps, true, { ...shown, lit: { value: LIT }, line: { value: LINE } });
   const materials = {
     stone: paintedBy(palette, lamps, true),
     smooth: paintedBy(palette, lamps, false),
@@ -90,8 +158,9 @@ export function createMaterials(palette: Palette, lamps: Lamps): Materials & { d
   };
   return {
     ...materials,
+    ground: { material: land, reach, lift, ink },
     dispose() {
-      for (const each of [...Object.values(materials), map]) each.dispose();
+      for (const each of [...Object.values(materials), land, map]) each.dispose();
     },
   };
 }

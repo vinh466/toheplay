@@ -1,0 +1,56 @@
+/* The bar of the page to try (trying.ts), and what it measured. */
+html {
+  --bar: 44px;
+}
+#trying {
+  background: #0a0e22;
+  display: flex;
+  gap: 4px;
+  height: var(--bar);
+  overflow-x: auto;
+  padding: 4px;
+}
+#trying :is(select, button) {
+  background: #292f52;
+  border: 0;
+  border-radius: 8px;
+  color: #f6f4fb;
+  flex: none;
+  font: inherit;
+  font-size: 0.88rem;
+  min-height: 36px;
+  padding: 0 0.5rem;
+}
+#game {
+  height: calc(100dvh - var(--bar));
+}
+.tour {
+  background: #0a0e22;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  inset: 0;
+  position: fixed;
+  z-index: 9;
+}
+.tour canvas {
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+}
+.tour p {
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+}
+.tour textarea {
+  background: #171b34;
+  border: 0;
+  color: #f6f4fb;
+  font: 0.8rem / 1.5 monospace;
+  height: 40dvh;
+  padding: 0.6rem;
+  user-select: text;
+  width: 100%;
+}
+.tour textarea:not([hidden]) ~ button {
+  margin: 0.5rem;
+}

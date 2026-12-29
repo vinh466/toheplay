@@ -5,19 +5,32 @@ import { createHaptics, createSound, prefersReducedMotion } from '@toheplay/game
 import type { WebGLRenderer } from 'three';
 import { FIRST_LEVEL, levelById } from '../content/levels.ts';
 import { TOWERS } from '../content/units.ts';
-import { type Command, command, type GameEvent, levelOf, newGame, type State, step, towerAt } from '../rules/game.ts';
+import {
+  allowed,
+  type Command,
+  command,
+  type GameEvent,
+  levelOf,
+  newGame,
+  type State,
+  step,
+  towerAt,
+} from '../rules/game.ts';
 import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
-import { createClock, READING_PACE } from './clock.ts';
+import type { Level } from '../rules/level.ts';
+import { createClock, MAX_FRAME_MS, READING_PACE } from './clock.ts';
 import { createFrames } from './frames.ts';
 import { readSave, SPEEDS, type Speed, writeSave } from './save.ts';
 import { hourOf } from './scene/hours.ts';
 import type { Pieces } from './scene/pieces.ts';
+import { surfaceAt, toWorld } from './scene/place.ts';
 import { createRenderer, createScene, type LevelScene, type Preview } from './scene/scene.ts';
 import { createSettings } from './settings/store.ts';
 import { createBoard } from './ui/board.ts';
 import { copyFor } from './ui/copy.ts';
 import { el } from './ui/dom.ts';
 import { createDrawer } from './ui/drawer.ts';
+import { createFinder } from './ui/finder.ts';
 import { createPanel } from './ui/panel.ts';
 import { createStats } from './ui/stats.ts';
 
@@ -25,13 +38,31 @@ const PLAYER = 0;
 /** During a wave the game is kept this often too, so a phone that dies loses seconds. */
 const KEEP_EVERY_MS = 3000;
 
-/** `later`: the models, if they had not come when the game had to start. */
-export function startGame(session: Session, root: HTMLElement, pieces: Pieces, later?: Promise<Pieces>): void {
+/** The small map, the arrow and the buttons of the view follow it this often. */
+const FIND_EVERY_MS = 100;
+
+export interface GameOf {
+  readonly session: Session;
+  readonly root: HTMLElement;
+  readonly pieces: Pieces;
+  /** The models, if they had not come when the game had to start. */
+  readonly later?: Promise<Pieces> | undefined;
+  /** What a new game plays. */
+  readonly first?: Level;
+}
+
+/** For tools and tests. */
+export interface Playing {
+  readonly scene: LevelScene;
+}
+
+/** Without a graphics card there is only a line that says so. */
+export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }: GameOf): Playing | undefined {
   const copy = copyFor(session.locale);
   const saved = readSave(session.lastSave);
   let speed: Speed = saved.speed;
-  let state: State = saved.game ?? newGame(FIRST_LEVEL);
-  const level = levelById(state.level) ?? FIRST_LEVEL;
+  let state: State = saved.game ?? newGame(first);
+  const level = saved.game ? (levelById(saved.game.level) ?? first) : first;
   const { map } = level;
   // A finger or a mouse is what tells a phone from a computer; nothing else about the device is asked.
   const device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
@@ -41,6 +72,8 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
   let message = saved.dropped ? copy.dropped : '';
   /** The picture is out of date. Between waves nothing moves, so nothing is drawn and the phone rests. */
   let stale = true;
+  /** So are the small map and the buttons of the view. */
+  let unfound = true;
 
   let renderer: WebGLRenderer;
   try {
@@ -49,13 +82,15 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
     const line = el('p', 'failed', copy.noGraphics);
     line.setAttribute('role', 'alert');
     root.replaceChildren(line);
-    return;
+    return undefined;
   }
+  const calm = prefersReducedMotion();
   const open = (from: Pieces): LevelScene => {
     const opened = createScene(renderer, {
       map,
       season: level.look.season,
       pieces: from,
+      calm,
       onSky: (sky) => {
         document.documentElement.style.setProperty('--sky', sky);
       },
@@ -67,7 +102,6 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
   let scene = open(pieces);
   const canvas = renderer.domElement;
 
-  const calm = prefersReducedMotion();
   const sound = createSound({ muted: session.muted });
   const haptics = createHaptics({ enabled: !session.muted });
 
@@ -85,11 +119,25 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
   );
   const board = createBoard(canvas, copy, {
     map,
+    view: () => scene.view,
     pick: (x, y) => scene.pick(x, y, state.towers),
+    awake: () => !paused,
     open: () => !paused && !over(),
     chosen: () => chosen,
     choose,
+    zoom,
+    reveal,
   });
+  const finder = createFinder(copy, level, {
+    view: () => scene.view,
+    awake: () => !paused,
+    place: ({ q, r }) => toWorld(q, r),
+    onScreen,
+    zoom,
+    focusMap: () => canvas.focus(),
+    say: board.say,
+  });
+  board.element.append(...finder.parts);
   const panel = createPanel(copy, level, PLAYER, {
     order: give,
     close: () => choose(undefined),
@@ -131,6 +179,7 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
 
   function render(): void {
     stale = true;
+    unfound = true;
     // A wave may bring the next hour; without motion it is there at once.
     scene.setHour(hourOf(level.look, state.wave), calm ? undefined : performance.now());
     const { lives, gold, wave } = state;
@@ -154,8 +203,28 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
     state = newGame(level);
     chosen = undefined;
     message = '';
+    scene.view.open(true);
     keep();
     render();
+  }
+
+  function onScreen({ q, r }: Hex) {
+    const { x, z } = toWorld(q, r);
+    return scene.onScreen(x, z, surfaceAt(map, { q, r }));
+  }
+
+  function reveal({ q, r }: Hex): void {
+    const { x, z } = toWorld(q, r);
+    scene.view.reveal(x, z, surfaceAt(map, { q, r }));
+  }
+
+  /** By a key or a button. Going nearer, one does not lose the chosen cell. */
+  function zoom(by: number): void {
+    const { view } = scene;
+    const at = chosen && onScreen(chosen);
+    const isSeen = at && at.x >= 0 && at.x <= view.width && at.y >= 0 && at.y <= view.height;
+    view.zoom(by);
+    if (chosen && isSeen && by > 1) reveal(chosen);
   }
 
   function choose(hex: Hex | undefined): void {
@@ -188,7 +257,10 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
         sound.play('fanfare');
         haptics.play('success');
       }
-      if (event.type === 'won' || event.type === 'lost') chosen = undefined;
+      if (event.type === 'won' || event.type === 'lost') {
+        chosen = undefined;
+        scene.view.goHome();
+      }
       if (event.type === 'wave-cleared' || event.type === 'won' || event.type === 'lost') keep();
     }
     if (kills > 0) sound.play('pop');
@@ -197,11 +269,28 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
   function preview(): Preview | undefined {
     if (!chosen) return undefined;
     const tower = towerAt(state, chosen);
-    return { hex: chosen, range: (tower ? levelOf(tower) : TOWERS[panel.hinted][0])?.range ?? 0 };
+    const { q, r } = chosen;
+    const canBuild = level.towers.some((kind) => allowed(level, state, { type: 'build', player: PLAYER, q, r, kind }));
+    return {
+      hex: chosen,
+      range: (tower ? levelOf(tower) : TOWERS[panel.hinted][0])?.range ?? 0,
+      as: tower ? 'mine' : canBuild ? 'can' : 'dear',
+    };
   }
 
   const clock = createClock();
+  let found = 0;
+  let foundFrom = scene.view.view;
+  /** Ten times a second is enough for what lies over the picture, and nothing at all while nothing changes. */
+  function find(now: number): void {
+    const { view } = scene.view;
+    if ((!unfound && view === foundFrom) || now - found < FIND_EVERY_MS) return;
+    [unfound, found, foundFrom] = [false, now, view];
+    finder.show(state);
+  }
+
   const frames = createFrames((now, elapsed) => {
+    scene.view.step(Math.min(elapsed, MAX_FRAME_MS));
     const { steps, between } = clock.advance(elapsed, isReading() ? speed * READING_PACE : speed);
     const moving = state.phase === 'wave';
     for (let i = 0; i < steps; i++) {
@@ -213,6 +302,7 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
     }
     if (state.phase === 'wave' && now - kept > KEEP_EVERY_MS) keep();
     if (steps > 0 && moving) render();
+    find(now);
     if (!moving && !stale && !scene.busy) return;
     stale = false;
     scene.draw(state, state.phase === 'wave' ? between : 1, calm ? 0 : now, preview());
@@ -220,8 +310,16 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
 
   // A phone may take the graphics memory back while the game is away; Three.js fills it again, then we draw.
   canvas.addEventListener('webglcontextrestored', () => size());
+  let isOpen = false;
   function size(): void {
-    scene.resize(board.element.clientWidth, board.element.clientHeight);
+    const { clientWidth, clientHeight } = board.element;
+    scene.resize(clientWidth, clientHeight);
+    // Only now is it known how much of the land there is room for.
+    if (!isOpen && clientWidth > 0 && clientHeight > 0) {
+      isOpen = true;
+      scene.view.open(!saved.game);
+    }
+    unfound = true;
     // A canvas is emptied by its new size: drawn at once, or it blinks.
     scene.draw(state, 1, 0, preview());
   }
@@ -229,9 +327,14 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
   size();
   later?.then((models) => {
     if (!models.real) return;
+    const { view, goal } = scene.view;
     scene.dispose();
     scene = open(models);
     size();
+    if (!isOpen) return;
+    // It may have been on its way to the keep.
+    scene.view.set(view);
+    scene.view.fly(goal);
   });
 
   const run = () => {
@@ -240,6 +343,7 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
   // Registered before any await, so no pause is missed (Game Contract §11).
   session.onPause(() => {
     paused = true;
+    board.letGo();
     frames.halt();
   });
   session.onResume(() => {
@@ -254,4 +358,9 @@ export function startGame(session: Session, root: HTMLElement, pieces: Pieces, l
 
   render();
   run();
+  return {
+    get scene() {
+      return scene;
+    },
+  };
 }

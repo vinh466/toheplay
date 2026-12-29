@@ -1,5 +1,5 @@
-// The map as something to act on: a tap or the arrow keys choose a cell. It knows no picture; it is told which cell lies
-// under a point of the screen.
+// The land as something to act on: fingers, a mouse and keys move the view and choose cells. It knows no picture; it is
+// told which cell lies under a point of the screen.
 import { fromOffset, type Hex, hexKey } from '../../rules/hex.ts';
 import type { GameMap } from '../../rules/map.ts';
 import type { Copy } from './copy.ts';
@@ -11,16 +11,44 @@ export interface Board {
   say(text: string): void;
   /** A line over the map, or none. A screen reader hears it too. */
   note(text: string): void;
+  /** Lets go of every finger and key: the game stands still. */
+  letGo(): void;
+}
+
+/** What moves the view. Points are counted from the picture's upper left corner. */
+export interface Mover {
+  /** Cells are too small to choose one. */
+  readonly isFar: boolean;
+  /** The last touch was a tap: it went nowhere, and stopped nothing. */
+  readonly tapped: boolean;
+  down(id: number, x: number, y: number, now: number): void;
+  move(id: number, x: number, y: number, now: number): void;
+  up(id: number, now: number): void;
+  cancel(id: number): void;
+  zoom(by: number, x: number, y: number): void;
+  drive(right: number, down: number): void;
+  approach(x: number, y: number): void;
+  goHome(): void;
+  showWhole(): void;
+  letGo(): void;
 }
 
 export interface BoardAsks {
   readonly map: GameMap;
+  /** Another one when the scene is another. */
+  view(): Mover;
   /** The cell under a point of the screen. */
   pick(clientX: number, clientY: number): Hex | undefined;
+  /** The game listens: the hub has not paused it. */
+  awake(): boolean;
   /** A cell can be chosen now. */
   open(): boolean;
   chosen(): Hex | undefined;
   choose(hex: Hex | undefined): void;
+  /** Nearer or farther by a factor, about what one looks at. */
+  zoom(by: number): void;
+  /** Brings a cell well into sight. */
+  reveal(hex: Hex): void;
 }
 
 /** Columns and rows to move for each arrow key. */
@@ -30,6 +58,21 @@ const ARROWS: ReadonlyMap<string, readonly [columns: number, rows: number]> = ne
   ['ArrowDown', [0, 1]],
   ['ArrowUp', [0, -1]],
 ]);
+/** The keys that move the view, by where they are on the keyboard and not by their letter. */
+const DRIVES: ReadonlyMap<string, readonly [right: number, down: number]> = new Map([
+  ['KeyD', [1, 0]],
+  ['KeyA', [-1, 0]],
+  ['KeyS', [0, 1]],
+  ['KeyW', [0, -1]],
+]);
+/** One press of a key or a button. */
+export const NEARER = 1.6;
+/** How much nearer for each point the wheel turns: about a sixth for a notch. */
+const WHEEL = 0.0015;
+/** Two fingers on a touchpad come as a wheel with Ctrl, in smaller turns. */
+const PINCH = 0.01;
+/** Points of the screen for a line, where a browser counts the wheel in lines. */
+const LINE = 33;
 
 /** The next cell for an arrow key, keeping the column of a map whose odd rows sit half a cell to the right. */
 const stepTo = (hex: Hex, [columns, rows]: readonly [number, number]): Hex =>
@@ -50,16 +93,92 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
   canvas.setAttribute('aria-label', copy.board);
+  // Listened to on the board and not on the canvas, which is the page's and outlives a level. What lies over the canvas
+  // answers for itself.
   const element = el('div', 'board');
-  // On the board and not on the canvas, which is the page's and outlives a level.
-  element.addEventListener('click', (event) => asks.choose(asks.pick(event.clientX, event.clientY)));
-  element.addEventListener('keydown', (event) => {
+  const on = <K extends keyof HTMLElementEventMap>(
+    type: K,
+    hear: (event: HTMLElementEventMap[K], x: number, y: number) => void,
+    options?: AddEventListenerOptions,
+  ) =>
+    element.addEventListener(
+      type,
+      (event) => {
+        if (event.target !== canvas) return;
+        const { left, top } = canvas.getBoundingClientRect();
+        const { clientX = 0, clientY = 0 } = event as Partial<MouseEvent>;
+        hear(event, clientX - left, clientY - top);
+      },
+      options,
+    );
+
+  on('pointerdown', (event, x, y) => {
+    if (event.button !== 0 || !asks.awake()) return;
+    canvas.setPointerCapture(event.pointerId);
+    asks.view().down(event.pointerId, x, y, event.timeStamp);
+  });
+  on('pointermove', (event, x, y) => asks.view().move(event.pointerId, x, y, event.timeStamp));
+  on('pointerup', (event) => asks.view().up(event.pointerId, event.timeStamp));
+  on('pointercancel', (event) => asks.view().cancel(event.pointerId));
+  on('click', (event, x, y) => {
+    const view = asks.view();
+    if (!view.tapped || !asks.awake()) return;
+    if (view.isFar) view.approach(x, y);
+    else asks.choose(asks.pick(event.clientX, event.clientY));
+  });
+  on(
+    'wheel',
+    (event, x, y) => {
+      event.preventDefault();
+      if (!asks.awake()) return;
+      const turned = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : 1);
+      asks.view().zoom(Math.exp(-turned * (event.ctrlKey ? PINCH : WHEEL)), x, y);
+    },
+    { passive: false },
+  );
+
+  const held = new Set<string>();
+  function drive(): void {
+    const ways = [...held].map((code) => DRIVES.get(code) ?? [0, 0]);
+    const sum = (axis: 0 | 1) => Math.sign(ways.reduce((all, way) => all + way[axis], 0));
+    asks.view().drive(sum(0), sum(1));
+  }
+  function release(): void {
+    if (held.size === 0) return;
+    held.clear();
+    drive();
+  }
+  const views: Readonly<Record<string, () => void>> = {
+    '+': () => asks.zoom(NEARER),
+    // The same key without Shift.
+    '=': () => asks.zoom(NEARER),
+    '-': () => asks.zoom(1 / NEARER),
+    '0': () => asks.view().showWhole(),
+    h: () => asks.view().goHome(),
+  };
+  on('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || !asks.awake()) return;
     if (event.key === 'Escape') return asks.choose(undefined);
+    if (DRIVES.has(event.code)) {
+      held.add(event.code);
+      if (!event.repeat) drive();
+      return;
+    }
+    const look = views[event.key.toLowerCase()];
+    if (look) return look();
     if (!ARROWS.has(event.key) || !asks.open()) return;
     event.preventDefault();
     const next = walk(asks.map, asks.chosen() ?? (asks.map.gates[0] as Hex), event.key);
-    if (next) asks.choose(next);
+    if (!next) return;
+    asks.choose(next);
+    asks.reveal(next);
   });
+  on('keyup', (event) => {
+    if (held.delete(event.code)) drive();
+  });
+  // Also when the whole window is left with a key down.
+  on('focusout', release);
+
   const spoken = el('p', 'unseen');
   spoken.setAttribute('aria-live', 'polite');
   const note = el('p', 'note');
@@ -72,5 +191,9 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
       spoken.textContent = text;
     },
     note: (text) => write(note, text),
+    letGo() {
+      held.clear();
+      asks.view().letGo();
+    },
   };
 }

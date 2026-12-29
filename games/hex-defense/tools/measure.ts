@@ -1,6 +1,6 @@
-// What a picture costs a phone: draw calls and triangles for the first level and the sixteen lands, each with 40 towers
-// and 150 enemies, and for three of them script time on a processor six times slower: node tools/measure.ts. It fails
-// when a count is a fifth over its budget (docs/product/games/hex-defense.md), or when the page complains of anything, a
+// What a picture costs a phone: draw calls and triangles for the first level and the sixteen lands, whole and from where
+// one plays, each with 40 towers and 150 enemies, and for three of them script time on a processor six times slower: node
+// tools/measure.ts. It fails when a count is a fifth over its budget (docs/product/games/hex-defense.md), or when the page complains of anything, a
 // shader for instance. Times are written down and never fail here: they say something only on a quiet machine.
 // `--pictures <folder>` keeps a picture of each land at each hour, for a person to look at; `--only <name>` does one
 // land.
@@ -70,35 +70,43 @@ async function open() {
   return { page, picture };
 }
 
+/** The whole land, and cells as wide as at the start of a game on a phone. */
+const VIEWS = [undefined, 54] as const;
 const FULL = { hour: 'day', foes: 150, towers: 40, ...PHONE, picture: false } as const;
 try {
-  console.log('land                 calls  shadows  triangles  shadows');
+  console.log(`${' '.repeat(20)}  the whole land                      near, on its longest road`);
+  console.log(`land                ${'  calls shadows triangles shadows'.repeat(2)}`);
   // One picture tells the counts, so the lands go side by side.
-  const waiting = [...lands];
+  const waiting = lands.flatMap((land) => VIEWS.map((cell) => ({ land, cell })));
   const counted = new Map<string, Picturing.Cost>();
+  const key = (name: string, cell: number | undefined) => `${name} ${cell}`;
   await Promise.all(
     Array.from({ length: 3 }, async () => {
       const { picture } = await open();
-      for (let land = waiting.shift(); land; land = waiting.shift())
-        counted.set(land.name, await picture(land, { ...FULL, times: 1 }));
+      for (let next = waiting.shift(); next; next = waiting.shift()) {
+        const { land, cell } = next;
+        counted.set(key(land.name, cell), await picture(land, { ...FULL, times: 1, ...(cell && { cell }) }));
+      }
     }),
   );
   for (const { name } of lands) {
-    const cost = counted.get(name) as Picturing.Cost;
-    const row = [cost.calls, cost.callsWithShadows, cost.triangles, cost.trianglesWithShadows];
-    console.log(name.padEnd(20), ...row.map((value, column) => String(value).padStart([5, 8, 10, 8][column] ?? 8)));
+    const costs = VIEWS.map((cell) => counted.get(key(name, cell)) as Picturing.Cost);
+    const row = costs.flatMap((cost) => [cost.calls, cost.callsWithShadows, cost.triangles, cost.trianglesWithShadows]);
+    console.log(name.padEnd(20), ...row.map((value, i) => String(value).padStart([6, 7, 9, 7][i % 4] ?? 0)));
     const over = (what: 'calls' | 'triangles', much: number) => {
       if (much > BUDGET[what] * SLACK) failures.push(`${name}: ${much} ${what}, budget ${BUDGET[what]}`);
     };
-    over('calls', cost.calls);
-    // The one picture that draws the shadows again must hold too.
-    over('triangles', cost.trianglesWithShadows);
+    for (const cost of costs) {
+      over('calls', cost.calls);
+      // The one picture that draws the shadows again must hold too.
+      over('triangles', cost.trianglesWithShadows);
+    }
   }
 
   // Times want the machine for themselves: the first level, the largest land and the one with the most to draw.
   const most = (of: (land: Land) => number) => lands.toSorted((a, b) => of(b) - of(a))[0] as Land;
   const largest = most(({ map }) => map.land.join('').replaceAll(' ', '').length);
-  const busiest = most(({ name }) => counted.get(name)?.calls ?? 0);
+  const busiest = most(({ name }) => counted.get(key(name, undefined))?.calls ?? 0);
   const { page, picture } = await open();
   const devtools = await page.context().newCDPSession(page);
   await devtools.send('Emulation.setCPUThrottlingRate', { rate: SLOWER });

@@ -137,6 +137,11 @@ const PLACE: Readonly<Record<Hour, 0 | 1 | 2>> = { day: 0, dusk: 1, night: 2 };
 
 const names = Object.keys(OWN) as Paint[];
 export const columnOf = (paint: Paint): number => OWN_FIRST + names.indexOf(paint);
+/** The columns of the pack's roads, and of all that is ground: grass, sand and roads. */
+export const ROAD = 19;
+export const isGround = (column: number): boolean =>
+  [GRASS.square, ROAD, 20, 21, columnOf('deck')].includes(column) ||
+  (column >= GRASS.first && column < GRASS.first + GRASS.count);
 /** The column of one of the pack's squares on one cell; `roll`, 0 to 1, says which green. */
 export function packColumn(square: number, roll: number): number {
   for (const { square: one, first, count } of [GRASS, LEAVES])

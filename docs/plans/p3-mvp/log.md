@@ -499,3 +499,21 @@ Append-only. Newest last.
     Whether a cell is wide enough for near shapes is asked once for each size of the screen; it must follow the zoom.
   - For the owner's phone: the numbers are from a computer. How many pictures a second a real phone draws is still not
     measured.
+- **2026-12-29. `td-world` merged (#54); `td-camera` built.** One finger moves the land, two or the wheel go nearer, and
+  keys do all of it too. From afar a tap travels and builds nothing. The chosen cell rises as a whole block and lights
+  up, and the ground itself shows a tower's reach.
+  - **The first level looks as before on a phone:** all of it fits, so it opens whole. What is new shows when one goes
+    nearer: the small map, the way home, and an arrow when enemies are close to a keep one does not see.
+  - **Going nearer first cost more, not less:** up to 617,000 triangles in the picture that draws the shadows again. Now
+    shadows are drawn around the view only and from the far shapes, and who is off the screen is not drawn. With cells
+    of 54 px a picture has at most 270,000, and 351,000 with shadows.
+  - **Still over the budget** of 350,000, only in the one picture that draws the shadows again: 370,000 and 396,000 for
+    the whole of the two largest lands, and 455,000 on the largest at the width where near shapes begin. The script
+    counts the whole land and cells of 54 px on every pull request, not that width.
+  - **Far shapes stay for cells under 30 px.** 36 px was tried, and there one sees that trees are thinner.
+  - **A phone loads** 10 kB more script (gzip): 213 of 220 kB are used now. The next packets must load later what is not
+    needed at once, or the budget must be asked about again.
+  - **Not tried by real touch in WebKit:** nobody can send it a finger that moves. There it was tried by mouse and by
+    taps; in Chromium by real touches.
+  - **Still not known:** how many pictures a second a real phone draws. A page that measures it on large lands is made
+    by `pnpm --filter @toheplay/game-hex-defense try <file.html>`.
