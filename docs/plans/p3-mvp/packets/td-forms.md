@@ -6,8 +6,8 @@
   [Q-054](../../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at). rules that a map sets (2026-12-29); the
   base is the first option of each.
 - **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
-- **Depends on:** `td-act` (the panel and the trial table), `td-balance` (the lab and the new numbers of the towers),
-  `td-bosses` (what some forms are for).
+- **Depends on:** `td-settings` (the list and the drawer), `td-act` (the panel and the trial table), `td-balance` (the
+  lab and the new numbers of the towers), `td-bosses` (what some forms are for).
 - **Asked:** the owner, 2026-12-28, in chat: "nâng cấp mở rộng thêm dạng ultimate nhìu dạng (chọn 1) khi đủ level"
   (upgrades that go on into "ultimate" forms, several, choose one, once the level is enough).
 
@@ -27,7 +27,7 @@ note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-for
 | # | Point | Proposal `[A]` |
 | --- | --- | --- |
 | F1 | The rules | Two commands, `form` and `aim`. A form is a record in `content/`, with at most a few of nine small deeds; fire on the road is a list in the state. |
-| F2 | Who may | The level says: none, two or three for each tower; each once for each player, or any number; whether an aim may be chosen; and which of these are open to whoever starts the game. |
+| F2 | Who may | The level says: none, two or three for each tower; each once for each player, or any number; whether an aim may be chosen; and which of these are open to whoever starts the game. These are the first settings of the game's own (`td-settings`, S5): each line of their [table of precedence](../../../architecture/hex-defense.md#14-settings-hits-and-tallies) is a test, and a locked one cannot be changed, by the drawer or by a changed save, and says why. |
 | F3 | The numbers | From the lab, starting from the trial's. Then every level's number is found again. |
 | F4 | The look | A foot, a head that turns, a height and a golden ring for each. Shape first, colour second. |
 | F5 | The film | The trial table run for ever, between waves only, never among real enemies. |

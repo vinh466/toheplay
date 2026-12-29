@@ -34,7 +34,7 @@ note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md), above al
 | A2 | The placing | One pure function that knows the four ways of Q-049. The setting names the one in use. |
 | A3 | What it is worth here | The trial table, a new file in `rules/` that plays the rules as they are. No number of a tower is written twice. |
 | A4 | The pictures | Taken from the models by the step that bakes them. |
-| A5 | Reading | A fifth of the steps in the clock, alone only. The rules do not know. |
+| A5 | Reading | A fifth of the steps in the clock, alone only; built with `td-settings` for a chosen cell and the drawer. The new panel and the pointing mouse join them. The rules do not know. |
 | A6 | Left out | Last forms and the choice of aim (`td-forms`); the levels, the coming wave, the result, the pause and level 1's lesson (`td-screens`). |
 
 ## Paths you may change

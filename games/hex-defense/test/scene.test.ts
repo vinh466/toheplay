@@ -1,11 +1,20 @@
 // What of the picture can be looked at without a graphics card. The rest: engines.ts.
-import { BufferGeometry, Color, InstancedMesh, MeshBasicMaterial, Scene } from 'three';
-import { describe, expect, it } from 'vitest';
+import {
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  InstancedMesh,
+  MeshBasicMaterial,
+  Scene,
+  type WebGLRenderer,
+} from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import { SPEEDS } from '../client/save.ts';
 import { createActors, PUFF_MS } from '../client/scene/actors.ts';
 import { createCrowd } from '../client/scene/crowd.ts';
 import { LIGHTS } from '../client/scene/hours.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from '../client/scene/looks.ts';
+import { createScene } from '../client/scene/scene.ts';
 import { LEVELS } from '../content/levels.ts';
 import { ENEMIES, type EnemyKind, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
 import { newGame, type State } from '../rules/game.ts';
@@ -139,5 +148,34 @@ describe('the hour', () => {
     actors.paint(LIGHTS.night);
     expect(day.length).toBeGreaterThan(10);
     for (const [i, night] of colours().entries()) expect(night).not.toEqual(day[i]);
+  });
+});
+
+describe('the simple picture', () => {
+  it('has no shadows and fewer dots, and the fine one has them again', () => {
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+    vi.stubGlobal('window', { devicePixelRatio: 3 });
+    const seen = { dots: 0, shadows: 0 };
+    const renderer = {
+      setPixelRatio: (dots: number) => {
+        seen.dots = dots;
+      },
+      setSize: () => {},
+      render: (scene: Scene) => {
+        seen.shadows = scene.children.filter((each) => each instanceof DirectionalLight && each.castShadow).length;
+      },
+    } as unknown as WebGLRenderer;
+    const scene = createScene(renderer, LEVEL.map, () => {});
+    for (const [quality, dots, shadows] of [
+      ['fine', 2, 1],
+      ['simple', 1.5, 0],
+      ['fine', 2, 1],
+    ] as const) {
+      scene.setQuality(quality);
+      scene.resize(300, 400);
+      scene.draw(newGame(LEVEL), 1, 0, undefined);
+      expect(seen, quality).toEqual({ dots, shadows });
+    }
+    vi.unstubAllGlobals();
   });
 });

@@ -1,18 +1,20 @@
 // The game's one save: the whole state of the game under way, so it continues at the very step it was left, and the
-// player's speed. It names the version of the rules and the level's content it was played with: a game from others is
-// dropped, and so is one that does not read. Nothing is repaired; the player starts a new game and is told so.
+// player's speed and settings. It names the version of the rules and the level's content it was played with: a game from
+// others is dropped, and so is one that does not read. Nothing is repaired; the player starts a new game and is told so.
 import type { JsonValue } from '@toheplay/game-sdk';
 import { levelById } from '../content/levels.ts';
 import { ENEMIES, TOWERS, type TowerKind } from '../content/units.ts';
 import type { State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { type Level, RULES } from '../rules/level.ts';
+import { type KeptSettings, readSettings } from './settings/store.ts';
 
 export const SPEEDS = [1, 2, 3] as const;
 export type Speed = (typeof SPEEDS)[number];
 
 export interface Save {
   readonly speed: Speed;
+  readonly settings: KeptSettings;
   readonly game: State | null;
 }
 
@@ -82,18 +84,20 @@ const isUnderWay = ({ phase, wave, towers }: Raw): boolean =>
   phase !== 'won' && phase !== 'lost' && ((whole(wave) && wave > 0) || (Array.isArray(towers) && towers.length > 0));
 
 export function readSave(raw: unknown): Kept {
-  if (!isRecord(raw)) return { speed: 1, game: null, dropped: false };
-  // The speed means the same in every version so far.
+  if (!isRecord(raw)) return { speed: 1, settings: readSettings(undefined), game: null, dropped: false };
+  // The speed and the settings mean the same in every version so far.
   const speed = SPEEDS.find((times) => times === raw.speed) ?? 1;
+  const settings = readSettings(raw.settings);
   const old = isRecord(raw.game) ? raw.game : undefined;
-  if (!old) return { speed, game: null, dropped: false };
+  if (!old) return { speed, settings, game: null, dropped: false };
   const level = levelById(old.level);
   const same = raw.version === 2 && raw.rules === RULES && level !== undefined && raw.hash === level.hash;
   const game = same && isState(old, level) ? structuredClone(old) : null;
-  return { speed, game, dropped: game === null && isUnderWay(old) };
+  return { speed, settings, game, dropped: game === null && isUnderWay(old) };
 }
 
-export function writeSave({ speed, game }: Save): JsonValue {
+export function writeSave({ speed, settings, game }: Save): JsonValue {
   const hash = game && levelById(game.level)?.hash;
-  return { version: 2, rules: RULES, speed, hash: hash ?? null, game: game as unknown as JsonValue };
+  const kept = settings as unknown as JsonValue;
+  return { version: 2, rules: RULES, speed, settings: kept, hash: hash ?? null, game: game as unknown as JsonValue };
 }

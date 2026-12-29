@@ -15,6 +15,8 @@ export interface Sky {
   /** Goes on with a turn under way. */
   turn(now: number): void;
   readonly turning: boolean;
+  /** Whether things throw shadows. */
+  setShadows(on: boolean): void;
   dispose(): void;
 }
 
@@ -67,6 +69,9 @@ export function createSky(scene: Scene, { middle, reach }: Bounds, lamps: Lamps,
     },
     get turning() {
       return turning !== undefined;
+    },
+    setShadows(on) {
+      sun.castShadow = on;
     },
     dispose() {
       scene.remove(fill, sun, sun.target);

@@ -1,0 +1,88 @@
+// What the player set, and which value holds: this map's own, else the one for every map, else the base. A value or a
+// setting nobody knows any more is passed over, and kept: another device may have a newer game that knows it.
+import { SETTINGS, type Setting, type SettingId, type ValueOf } from './list.ts';
+
+type Values = Readonly<Record<string, string>>;
+
+/** As it lies in the save. */
+export interface KeptSettings {
+  readonly all: Values;
+  /** By the level's id. */
+  readonly maps: Readonly<Record<string, Values>>;
+}
+
+export type Device = 'touch' | 'mouse';
+export type Scope = 'all' | 'map';
+
+export interface Settings {
+  get<Id extends SettingId>(id: Id): ValueOf<Id>;
+  /** This map has a value of its own. */
+  isOwn(id: SettingId): boolean;
+  /** Something is not as it was at first. */
+  readonly changed: boolean;
+  /** For every map also lets go of this map's own, or the choice would seem to do nothing. */
+  choose(id: SettingId, value: string, scope: Scope): void;
+  /** Everything as it was at first, for every map and every device. */
+  reset(): void;
+  keep(): KeptSettings;
+}
+
+/** More than all levels and settings to come need. A save with more was not written by the game. */
+const MOST_LETTERS = 8000;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const readValues = (raw: unknown): Values =>
+  isRecord(raw)
+    ? Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+    : {};
+
+/** Never throws: what does not read is left out, and all of it if there is far too much. */
+export function readSettings(raw: unknown): KeptSettings {
+  if (!isRecord(raw) || JSON.stringify(raw).length > MOST_LETTERS) return { all: {}, maps: {} };
+  const maps = Object.entries(isRecord(raw.maps) ? raw.maps : {})
+    .map(([id, values]) => [id, readValues(values)] as const)
+    .filter(([, values]) => Object.keys(values).length > 0);
+  return { all: readValues(raw.all), maps: Object.fromEntries(maps) };
+}
+
+export function createSettings(kept: KeptSettings, map: string, device: Device): Settings {
+  const all = new Map(Object.entries(kept.all));
+  const maps = new Map(Object.entries(kept.maps).map(([id, values]) => [id, new Map(Object.entries(values))]));
+  const here = maps.get(map) ?? new Map<string, string>();
+  maps.set(map, here);
+
+  const settingOf = (id: SettingId): Setting => SETTINGS[id];
+  const keyOf = (id: SettingId): string => (settingOf(id).byDevice ? `${id}.${device}` : id);
+  const known = (values: ReadonlyMap<string, string>, id: SettingId): string | undefined => {
+    const value = values.get(keyOf(id));
+    return value !== undefined && settingOf(id).options.includes(value) ? value : undefined;
+  };
+
+  return {
+    get: <Id extends SettingId>(id: Id) => (known(here, id) ?? known(all, id) ?? settingOf(id).base) as ValueOf<Id>,
+    isOwn: (id) => known(here, id) !== undefined,
+    get changed() {
+      return all.size > 0 || [...maps.values()].some((values) => values.size > 0);
+    },
+    choose(id, value, scope) {
+      if (!settingOf(id).options.includes(value)) return;
+      if (scope === 'map') here.set(keyOf(id), value);
+      else {
+        all.set(keyOf(id), value);
+        here.delete(keyOf(id));
+      }
+    },
+    reset() {
+      all.clear();
+      for (const values of maps.values()) values.clear();
+    },
+    keep: () => ({
+      all: Object.fromEntries(all),
+      maps: Object.fromEntries(
+        [...maps].filter(([, values]) => values.size > 0).map(([id, values]) => [id, Object.fromEntries(values)]),
+      ),
+    }),
+  };
+}

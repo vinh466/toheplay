@@ -42,6 +42,8 @@ body {
 .stats {
   align-items: center;
   display: flex;
+  /* Large words take a second row rather than push a button off the screen. */
+  flex-wrap: wrap;
   gap: 1.1rem;
   margin: 0 auto;
   max-width: 40rem;
@@ -105,6 +107,23 @@ button:disabled {
   background: rgb(10 14 34 / 45%);
   margin-left: auto;
 }
+#speed {
+  position: relative;
+  white-space: nowrap;
+}
+#settings {
+  margin-left: 0;
+  padding: 0 0.7rem;
+}
+svg {
+  display: block;
+  fill: none;
+  height: 24px;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 2;
+  width: 24px;
+}
 button.go {
   background: var(--go);
   color: var(--on-go);
@@ -162,15 +181,134 @@ button.go:disabled {
   min-height: 60px;
   width: 100%;
 }
-@media (max-width: 340px) {
+/* No room for the word beside the button of the settings; a screen reader still has it. */
+@media (max-width: 400px) {
   .stats {
     gap: 0.7rem;
+  }
+  .word {
+    clip-path: inset(50%);
+    position: absolute;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   button:active {
     transform: none;
   }
+}
+/* At the map's upper edge, over the sky or the first row of cells. It takes no touch from the map. */
+.note {
+  background: rgb(10 14 34 / 70%);
+  border-radius: 999px;
+  left: 50%;
+  margin: 0;
+  padding: 0.25rem 0.9rem;
+  pointer-events: none;
+  position: absolute;
+  top: 0.4rem;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.note:empty {
+  padding: 0;
+}
+/* From below on a phone upright, from the right on anything wider than high. */
+.drawer {
+  background: var(--panel);
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  color: var(--ink);
+  inset: auto 0 0;
+  margin: 0 auto;
+  max-height: calc(100dvh - 3rem);
+  max-width: 40rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 0.9rem calc(0.9rem + env(safe-area-inset-bottom));
+  width: 100%;
+}
+.drawer::backdrop {
+  background: rgb(10 14 34 / 45%);
+}
+@media (orientation: landscape) {
+  .drawer {
+    border-radius: 22px 0 0 22px;
+    inset: 0 0 0 auto;
+    margin: 0;
+    max-height: none;
+    height: 100dvh;
+    padding-right: calc(0.9rem + env(safe-area-inset-right));
+    width: min(24rem, 100%);
+  }
+}
+/* It stays in sight, so the button that closes is always free. */
+.drawer .head {
+  background: var(--panel);
+  justify-content: space-between;
+  margin: 0;
+  padding: 0.6rem 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.drawer h2 {
+  font-size: 1.25rem;
+  margin: 0;
+}
+.drawer fieldset {
+  border: 0;
+  margin: 0 0 1.1rem;
+  min-width: 0;
+  padding: 0;
+}
+.drawer legend {
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+  padding: 0;
+}
+.drawer small {
+  color: var(--go);
+  font-size: 0.88rem;
+}
+.drawer p {
+  color: var(--soft);
+  margin: 0.4rem 0 0;
+}
+.options {
+  background: var(--quiet);
+  border-radius: 14px;
+  display: grid;
+  gap: 4px;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 4px;
+}
+/* The radio button itself covers its words, unseen, so a touch anywhere on them is a touch on it. */
+.options label {
+  align-items: center;
+  border-radius: 10px;
+  display: grid;
+  min-height: 44px;
+  position: relative;
+  text-align: center;
+}
+.options input {
+  cursor: pointer;
+  height: 100%;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+  width: 100%;
+}
+.options label:has(:checked) {
+  background: var(--go);
+  color: var(--on-go);
+  font-weight: 700;
+}
+.options label:has(:focus-visible) {
+  outline: 3px solid #ffffff;
+  outline-offset: 1px;
 }
 .unseen {
   clip-path: inset(50%);
