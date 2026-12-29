@@ -40,9 +40,9 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `rules/` | The game as a pure machine: state, commands, events | `rules`, `content` |
 | `content/` | Towers, enemies, levels: numbers and text | `rules` for types and hexagons |
 | `sketch/` | The tool that makes a level's cells from a sketch. Not part of what phones load | `rules` |
-| `client/scene/` | The picture: camera, land, one file for each tower and enemy, what moves, marks, hours | `rules`, `content`, Three.js |
+| `client/scene/` | The picture: camera and what moves it, land, one file for each tower and enemy, what moves, the chosen block, hours | `rules`, `content`, Three.js |
 | `client/settings/` | What a player can set, and which value holds | nothing |
-| `client/ui/` | Panels, the drawer, buttons, words, the keys on the map: plain DOM | `rules`, `content`, `client/settings`, the SDK for its types |
+| `client/ui/` | Panels, the drawer, buttons, words, fingers and keys on the map, the small map: plain DOM | `rules`, `content`, `client/settings`, the SDK for its types |
 | `client/net/` *(td-coop)* | A seat in a room | `rules` |
 | `client/` | The flow, the clock, the save; the only place that knows all of the above | everything |
 
@@ -122,7 +122,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **A level is checked before it is built into the game:** every gate reaches the keep, no road visits a cell twice, at
   least 12 free cells lie beside each road `[A]`, a wave has at most 200 enemies `[A]`, and the land has at most 700
   cells. Its heights must be such as the pieces can show: no step in a road, a bridge straight over water, and all water
-  at the height of the sea, since a river's bed is open to it. Later: 1,150 cells for friends *(td-coop)*; numbers with which it can be won and lost *(td-balance)*.
+  at the height of the sea, since a river's bed is open to it. Later: 1,150 cells for friends *(td-coop)*; numbers with
+  which it can be won and lost *(td-balance)*.
 - **How strong its enemies are is found, not guessed** *(td-balance)*. A level says how often an ordinary player should
   win; the lab halves the range of the enemies' health until its bot does, and writes the number into the level. A
   change of a tower's numbers is followed by one run for all levels, about two minutes.
@@ -148,16 +149,18 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 
 - **Three.js on WebGL.** No other package draws: tried beside Three.js' own ways, the one for instances was three times
   slower.
-- **Layers, from the bottom:** water, land, things that stand on it, enemies and towers, soft light, marks for the
-  finger, then the panels in DOM.
+- **Layers, from the bottom:** water, land, things that stand on it, enemies and towers, soft light, then in DOM what
+  helps to find one's way, and the panels.
 - **The land is made of the free pack's pieces,** one for each cell: `tiles.ts` finds it by the sides at which a road, a
-  river or the sea goes on, and how it is turned. They are merged in squares of about 45 cells. Each has a near mesh and
-  a simpler far one. A square off the screen is not drawn; zoomed out, where a cell is narrower than 30 px, all show
-  their far mesh. A wall that a neighbour hides is not made; that saves up to 7% of the triangles where shadows are
-  drawn too. So a picture costs what is on the screen, not how large the land is. A test looks at every land from the
-  player's side and counts places where one sees through it.
+  river or the sea goes on, and how it is turned. They are merged in squares of about 45 cells. Each is one mesh with
+  near shapes and simpler far ones, of which a picture draws one part. A square off the screen is not drawn. Near shapes
+  are shown wherever a finger can choose a cell, from 30 px a cell; at 36 px one still sees the difference. A wall that
+  a neighbour hides is not made; that saves up to 7% of the triangles where shadows are drawn too. So a picture costs
+  what is on the screen, not how large the land is. A test looks at every land from the player's side and counts places
+  where one sees through it.
 - **One function says how high the ground is** at any point, `surfaceAt` in `place.ts`: up a slope, over a bridge.
-  Towers, enemies, shots, bursts, marks and the finger all ask it. A test holds it against the pieces as they are drawn.
+  Towers, enemies, shots, bursts, the chosen block and the finger all ask it. A test holds it against the pieces as they
+  are drawn.
 - **Water is one plane,** paler the nearer land is, counted once from where the pieces cut it. Far out it has the colour
   of the sky, so it has no edge. It lies still, since between waves nothing is drawn.
 - **Everything that comes in numbers is instanced:** one shape for each kind, many places. Each has room for its largest
@@ -171,11 +174,18 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **Whose land** *(td-coop)* is a picture too: one dot for each cell with its land, its sides that are borders, and
   whether it is free. The ground reads it and draws the line, the glow, the dimming and the lit road by itself, so
   borders cost no draw; only the flags are things.
-- **The chosen block** *(td-camera)* is the one cell made again, alone, with whatever stands on it: raised, lit, and
-  with a slightly larger shell around it for the rim. Two draws. No outline over the whole screen.
-- **Shadows are kept:** one square around the land, drawn again only when a tower is built, changed or sold, or the
-  screen has a new size. The sun stands still, so a new hour needs none. Enemies, and the part of a tower that turns,
-  throw none; enemies have a soft disc instead. *(td-camera: a square around the view.)*
+- **The chosen block** (`block.ts`) is the one cell made again, alone, with all its walls and what stands on it: raised,
+  lit, and with a slightly larger wall around it for the rim. Two draws. No outline over the whole screen.
+- **A tower's reach is shown by the ground itself:** the land's shader knows where each dot lies, lights the road within
+  reach and draws a line where it ends. So it lies on hills and slopes as they are, agrees with the rules, which measure
+  flat, and costs no draw.
+- **Shadows are kept:** a part of the land around the view, a third wider than it, drawn again only when a tower is
+  built, changed or sold, a block rises or sinks, the screen has a new size, or the view leaves that part or is much
+  smaller than it. They are always those of the far shapes. The sun stands still, so a new hour needs none. Enemies, and
+  the part of a tower that turns, throw none; enemies have a soft disc instead. The islets around the land lie outside
+  that part: they are scenery, and side by side nobody sees the difference.
+- **Who is off the screen is not drawn,** neither enemies nor a tower's head and lamplight. A tower's foot is, for its
+  shadow must be there when the view arrives.
 - **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
   best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
 - **One look for each tower and enemy,** a file each in `scene/towers/` and `scene/enemies/`: for a tower what stands
@@ -192,13 +202,22 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 
 ## 7. The camera
 
-A small rig of our own *(td-camera)*: a place on the land and how wide a cell is. It keeps the point of land under the
-fingers where it is, stays over the land, flies to a place, and says whether a touch moved it, so that the tap after it
-chooses nothing. Its limits and moves are in [the game's page](../product/games/hex-defense.md#camera). It holds no
-picture, so it is tested without one. If it must grow, `camera-controls` (MIT, 10.5 kB gz) does the same and more.
+A small rig of our own (`scene/rig.ts`): a place on the land and how wide a cell is, in the screen's points. It keeps
+the point of land under the fingers where it is, at its own height, stays over the land, flies to a place, and says
+whether a touch was a tap: one that went nowhere and stopped nothing. Its limits and moves are in [the game's
+page](../product/games/hex-defense.md#camera). It holds no picture, so it is tested without one. If it must grow,
+`camera-controls` (MIT, 10.5 kB gz) does the same and more.
 
-- **The small map and the arrows** are DOM and one small canvas over the scene. They read the state and the camera ten
-  times a second, not in every picture.
+- **Another view is another object.** Whoever draws compares it with the one drawn last, so nothing is drawn while
+  nothing moves.
+- **The board tells it what fingers, wheel and keys do** (`ui/board.ts`), through an interface of its own: `ui/` knows
+  no scene. The buttons, the small map and the arrow (`ui/finder.ts`, `ui/smallmap.ts`) are DOM and one small canvas
+  over the scene. They read the state and the view ten times a second, not in every picture, and only when one has
+  changed.
+- **The view is not kept:** a game that goes on begins at home.
+- **A page to try large lands** is made by `tools/try.ts`: one file with the real game on every sketched land, without
+  the hub, and a button that measures the machine it is open on by a fixed tour. `test/looking.ts` plays on it. No
+  player gets it.
 - **In co-op the camera is each player's own.** It is no order, so it never goes through the room and never changes the
   game.
 
@@ -209,8 +228,8 @@ picture, so it is tested without one. If it must grow, `camera-controls` (MIT, 1
 ```
 
 - **Baked on the developer's machine** by `pnpm bake` *(land and towers; td-art: what walks)*: which of the pack's 32
-  colours, and how dark, goes into the corners, parts become one mesh, triangles go down to the budget, once for near and
-  once for far, meshopt packs it. The result is checked in; a test bakes again and compares. `tools/pieces.ts` lists
+  colours, and how dark, goes into the corners, parts become one mesh, triangles go down to the budget, once for near
+  and once for far, meshopt packs it. The result is checked in; a test bakes again and compares. `tools/pieces.ts` lists
   what is taken.
 - **`assets/credits.json`** names each source: page, author, licence, the day it was read, the fingerprint of the file.
   A file without an entry fails a test (REQ-GAMES-012).
@@ -219,9 +238,9 @@ picture, so it is tested without one. If it must grow, `camera-controls` (MIT, 1
   the game does no work for them.
 - **No pictures inside models:** the platform's policy refuses `blob:` addresses, and a corner that names its colour
   needs none.
-- **Loading:** land and towers are one file. The game waits for it at most 1.5 seconds `[A]`, behind the hub's own sign of
-  loading; then it starts with plain shapes, and the real ones take their place when they come, in the game under way.
-  Later the monsters of the level *(td-art)*, then sound. All of it is kept for playing offline.
+- **Loading:** land and towers are one file. The game waits for it at most 1.5 seconds `[A]`, behind the hub's own sign
+  of loading; then it starts with plain shapes, and the real ones take their place when they come, in the game under
+  way. Later the monsters of the level *(td-art)*, then sound. All of it is kept for playing offline.
 - **Missing is not broken:** a model that does not load is drawn as a plain shape of its paint; sound that does not load
   is silence.
 - **Sound** is short M4A files decoded into memory, with groups for effects and music and at most 12 voices
@@ -261,8 +280,8 @@ and spoken labels never disagree.
   line of enemies as strong as those of the next wave. Who falls stands up again at once, so a blow larger than what was
   left is not counted. Run to its end twice, with the tower and without, it gives the three numbers of the card. Run for
   ever it is the film of a last form, drawn by the same scene in pale figures. So what is shown before paying is what
-  one gets, and nobody keeps a second set of numbers. A last form is asked about the last wave, everything else about the
-  next. It lives in `rules/`, which the lab uses too, and each answer is kept until the wave or a neighbour changes.
+  one gets, and nobody keeps a second set of numbers. A last form is asked about the last wave, everything else about
+  the next. It lives in `rules/`, which the lab uses too, and each answer is kept until the wave or a neighbour changes.
 - **A preview is no command.** It stays on one phone, never enters the state, and never goes through the room.
 
 ## 10. Together
@@ -285,13 +304,13 @@ each phone plays the row. In the game:
 ## 11. Speed
 
 Budgets are in [the game's page](../product/games/hex-defense.md#budgets). `tools/measure.ts` opens the
-first level and each of the sixteen lands with 40 towers and 150 enemies, with the CPU slowed six times, and writes draw
-calls, triangles and script time beside the budget; it fails when the calls of a picture, or the triangles of the one
-that draws the shadows again, are more than a fifth over. Times are for a quiet machine and never fail. It and
-`test/engines.ts` also fail on whatever the page complains of: a shader that does not compile draws nothing and is only
-written to the console. It takes a picture of each land at each hour too, for a person to look at. On a phone, the
-settings of the game say how many pictures a second the last wave had *(td-feel)*. The hub opens a game in a frame and
-passes nothing on, so a switch in the address would never reach it.
+first level and each of the sixteen lands with 40 towers and 150 enemies, whole and from where one plays, with the CPU
+slowed six times, and writes draw calls, triangles and script time beside the budget; it fails when the calls of a
+picture, or the triangles of the one that draws the shadows again, are more than a fifth over. Times are for a quiet
+machine and never fail. It and `test/engines.ts` also fail on whatever the page complains of: a shader that does not
+compile draws nothing and is only written to the console. It takes a picture of each land at each hour too, for a person
+to look at. On a phone, the settings of the game say how many pictures a second the last wave had *(td-feel)*. The hub
+opens a game in a frame and passes nothing on, so a switch in the address would never reach it.
 
 What to do when a scene is too heavy, in this order: far meshes sooner, simpler enemies, fewer particles, no shadows,
 fewer pixels; then smaller lands.
@@ -304,6 +323,7 @@ fewer pixels; then smaller lands.
 | The same game as before | Whole games by bots with a known fingerprint, one for each level | every commit |
 | The same game and the same maps everywhere | Those games and every sketch in Node (`test/known.test.ts`, `test/sketch.test.ts`), Chromium and WebKit (`test/engines.ts`, run by `pnpm conformance`) | every pull request |
 | The land | Every land from the player's side without a hole, roads drawn as high as what stands and walks there, open to the right sides, and without a step; the cell under the finger however high (`test/world.test.ts`, `test/scene.test.ts`) | every commit |
+| The camera | What fingers, wheel, keys and buttons do with the view, on hills too (`test/camera.test.ts`); the same in a real page, by touch, mouse and keys, on the largest land, in Chromium and WebKit (`test/looking.ts`, run by `pnpm conformance`); and what ties the view to the game: a pause, the end, models that come late, who has the keys (`test/wired.ts`, run by the same) | every commit; every pull request |
 | Models | Each source has its credit and its fingerprint; baking again gives the same file (`test/models.test.ts`) | every commit |
 | The cost of a picture | `tools/measure.ts`, run by `pnpm conformance` | every pull request |
 | The parts of the page | The borders, a look for each level, room for the fullest picture (`test/borders.test.ts`, `test/scene.test.ts`) | every commit |
@@ -349,8 +369,9 @@ read it, so a new setting is a line there, its words in both languages, which th
 - **The rules get values, never settings** *(td-forms)*: `start(level, chosen)` puts the game's settings into the state
   once. So they are in the save, in the first line of a room, and the same for all. A preference never enters the state
   or a room.
-- **Where they are kept:** a player's in the save, at most 6 kB with every setting to come `[A]`. A game may keep nothing elsewhere, and saves travel, so
-  the picture is kept once for touch and once for mouse: a weak phone does not make the computer's picture simple.
+- **Where they are kept:** a player's in the save, at most 6 kB with every setting to come `[A]`. A game may keep
+  nothing elsewhere, and saves travel, so the picture is kept once for touch and once for mouse: a weak phone does not
+  make the computer's picture simple.
 - **A value nobody knows any more** falls through to the next in the row, and stays in the save: another device may have
   a newer game that knows it.
 

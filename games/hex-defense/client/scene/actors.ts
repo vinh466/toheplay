@@ -51,16 +51,31 @@ export function roomOn(map: GameMap): Readonly<Record<'towers' | 'foes' | 'shots
   return { towers, foes: MAX_WAVE, shots: 2 * towers, puffs: 2 * towers + MAX_WAVE };
 }
 
+/** What the view adds to a picture. */
+export interface Eye {
+  /** How far a cell is out of the land. */
+  liftOf(hex: Hex): number;
+  /** Whether a place, or its lamplight, may be on the screen. */
+  sees(x: number, z: number): boolean;
+}
+const ALL: Eye = { liftOf: () => 0, sees: () => true };
+
 export interface Actors {
   /** Takes note of what a step did. */
   show(events: readonly GameEvent[], now: number): void;
-  draw(state: State, between: number, now: number): void;
+  draw(state: State, between: number, now: number, eye?: Eye): void;
   /** A burst is still in the picture. */
   readonly busy: boolean;
   dispose(): void;
 }
 
-export function createActors(scene: Scene, map: GameMap, pieces: Pieces, materials: Materials, lamps: Lamps): Actors {
+export function createActors(
+  scene: Scene,
+  map: GameMap,
+  pieces: Pieces,
+  materials: Omit<Materials, 'ground'>,
+  lamps: Lamps,
+): Actors {
   const room = roomOn(map);
   const crowds: Crowd[] = [];
   const crowd = (geometry: BufferGeometry, material: Material, most: number): Crowd => {
@@ -114,7 +129,7 @@ export function createActors(scene: Scene, map: GameMap, pieces: Pieces, materia
   /** Where each tower last aimed, by cell. */
   const aims = new Map<string, number>();
 
-  function drawTowers(state: State): void {
+  function drawTowers(state: State, { liftOf, sees }: Eye): void {
     for (const shot of state.shots) {
       const from = toWorld(shot.from.q, shot.from.r);
       const to = at(shot.at);
@@ -126,20 +141,23 @@ export function createActors(scene: Scene, map: GameMap, pieces: Pieces, materia
       const crowd = towers[tower.kind][tower.level];
       if (!form || !crowd) continue;
       const { x, z } = toWorld(tower.q, tower.r);
-      const y = surfaceAt(map, tower);
+      const y = surfaceAt(map, tower) + liftOf(tower);
+      // Out of sight too: its shadow is kept for when the view gets there.
       crowd.stands.add(x, y, z, WHITE);
+      if (!sees(x, z)) continue;
       if (form.turns) crowd.turns?.add(x, y + form.turns.at, z, WHITE, 1, 1, aims.get(hexKey(tower)) ?? 0);
       pools.add(x, y + 0.03, z + 0.15, dim(look.lamp, 0.17), 4.4);
       halos.add(x, y + form.lampAt, z + 0.5, dim(look.lamp, 0.2), 2.2 + tower.level * 0.3);
     }
   }
 
-  function drawFoes(state: State, between: number, now: number): void {
+  function drawFoes(state: State, between: number, now: number, { sees }: Eye): void {
     for (const foe of state.foes) {
       const { size } = ENEMY_LOOKS[foe.kind];
       const road = map.roads[foe.road] as Road;
       const distance = Math.max(0, foe.distance - foe.moved * (1 - between));
       const { x, y: ground, z } = alongRoad(map, road, distance);
+      if (!sees(x, z)) continue;
       // It looks a little ahead, so it turns before the corner; and never fully away, so its face shows.
       const next = alongRoad(map, road, Math.min(road.length, distance + UNIT * 0.4));
       const turn = next.x === x && next.z === z ? 0 : Math.atan2(next.x - x, next.z - z) * 0.6;
@@ -198,10 +216,10 @@ export function createActors(scene: Scene, map: GameMap, pieces: Pieces, materia
         }
       }
     },
-    draw(state, between, now) {
+    draw(state, between, now, eye = ALL) {
       for (const each of crowds) each.clear();
-      drawTowers(state);
-      drawFoes(state, between, now);
+      drawTowers(state, eye);
+      drawFoes(state, between, now, eye);
       drawShots(state, between);
       drawPuffs(now);
       for (const each of crowds) each.commit();

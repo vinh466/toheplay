@@ -1,6 +1,7 @@
 // A full picture of a land, and what it costs: many towers of every kind and 150 enemies on its roads. For
 // tools/measure.ts: it needs a browser.
 import { readPieces, standIns } from '../client/scene/pieces.ts';
+import { toWorld } from '../client/scene/place.ts';
 import { createRenderer, createScene } from '../client/scene/scene.ts';
 import { ENEMIES, type EnemyKind, TOWERS } from '../content/units.ts';
 import { newGame, type State } from '../rules/game.ts';
@@ -21,6 +22,8 @@ export interface Order {
   /** The models' file, in base 64; without it, plain shapes. */
   readonly models: string | undefined;
   readonly picture: boolean;
+  /** Where one looks: all of it, or the middle of the longest road with cells so wide. */
+  readonly cell?: number;
   /** How many pictures to time; 1 for a look or a count. */
   readonly times: number;
 }
@@ -39,7 +42,7 @@ export interface Cost {
 }
 
 /** A state such as no wave gives, but a large one may. */
-function full(level: Level, towers: number, foes: number): State {
+export function full(level: Level, towers: number, foes: number): State {
   const state = newGame(level);
   state.phase = 'wave';
   const kinds = level.towers;
@@ -83,6 +86,11 @@ export async function picture(order: Order): Promise<Cost> {
   const open = performance.now() - began;
   scene.setHour(hour);
   scene.resize(width, height);
+  if (order.cell) {
+    const [longest] = level.map.roads.toSorted((a, b) => b.length - a.length);
+    const { q = 0, r = 0 } = longest?.cells[Math.floor(longest.cells.length / 2)] ?? {};
+    scene.view.set({ ...toWorld(q, r), cell: order.cell });
+  }
   const state = full(level, order.towers, order.foes);
   const draw = (now: number) => {
     renderer.info.reset();

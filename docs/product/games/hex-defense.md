@@ -279,11 +279,15 @@ a camera that moves, each of three players moving their view to their own place,
 - **One finger drags the land; two fingers, or the wheel, zoom** about the point between them. A quick drag glides on a
   little and stops at a touch. It never leaves the land.
 - **How near:** from the whole map to a cell of 130 px. A game opens on the player's own land, on a phone with cells of
-  54 px `[A]`.
+  54 px `[A]`. A new game first shows the whole land for a second. A map whose cells are 40 px or wider when all of it
+  is on the screen opens so, as the first level does `[A]`.
 - **A gesture never builds.** A finger that moved 8 px chose nothing.
 - **From afar a tap travels.** Where a cell is narrower than 30 px a tap flies there and builds nothing; the next tap
   chooses.
-- **Always on the screen:** nearer, farther, the whole map, my land.
+- **Always on the screen:** nearer, farther, the whole map, my land; with the whole map in sight only what still leads
+  somewhere, so that nothing is covered `[A]`.
+- **By keys,** on the map: the arrows choose cells, from the middle of the screen on, and the view comes along; W A S D
+  move it, + and − zoom, 0 is the whole map, H is home, Esc lets go `[A]`.
 - **A small map** at the lower left, when the land is larger than the screen: roads, enemies, towers in their player's
   colour, the part on screen. A touch on it goes there. On a phone it gives way to the panel. With the buttons at the
   block ([Q-049](../../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand)) it stands at the upper left,
@@ -294,7 +298,7 @@ a camera that moves, each of three players moving their view to their own place,
   corner) is the same place for all.
 - **By itself it moves only for seconds:** at the start of a level, for the one at the end, at a win or a loss, on the
   way to a place one asked for; and a little way when the buttons of a chosen cell would not fit `[A]`. Any touch ends
-  it; with reduced motion there is none.
+  it, and a finger that still lies on the land when it begins holds nothing more; with reduced motion there is none.
 
 ## Acting on a cell
 
@@ -508,20 +512,21 @@ with clear lands). The room is [ADR-0015](../../decisions/0015-rooms-that-only-o
 
 ## Budgets
 
-Target `[A]`; the game as it was measured on 2026-12-29, whole lands with 40 towers and 150 enemies on a 360 px phone's
-screen; and the trials of 2026-12-28 with free models on maps larger than the screen.
+Target `[A]`; the game as it was measured on 2026-12-29, lands with 40 towers and 150 enemies on a 360 px phone's
+screen, whole and near, with cells of 54 px on the longest road; and the trials of 2026-12-28 with free models on maps
+larger than the screen.
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script | 220 kB gz | 203 | 209 |
+| Script | 220 kB gz | 213 | 209 |
 | Models | 500 kB gz | 152, land and towers, near and far; 308 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | none | – |
 | Fonts | 70 kB | 67 | 67 |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
 | To open a map, files there, CPU 6 times slower | 3 s | – | 2.7 s; 3.6 to 4.0 for friends, a sixth to a quarter of it work the game will not do |
-| Draw calls | 60; 70 for the whole of a land for friends | 25 for the first level, 32 to 50 for the sixteen lands; **44 to 101** in the one picture after something is built, which draws the shadows again | 25 to 34 near, 38 to 64 for the whole map |
-| Triangles, 150 enemies, shadows included | 350,000 | 215,000 to 278,000; 275,000 to 348,000 in the picture that draws the shadows again, but **379,000 and 405,000** on the two largest lands | 103,000 to 295,000 |
-| Script time of a picture, CPU 6 times slower, 95% | 30 ms | 10 to 16 in the middle of 15 pictures, 14 to 26 the slowest | 24 to 51, not tuned |
+| Draw calls | 60; 70 for the whole of a land for friends | 25 for the first level, 32 to 50 for the sixteen lands, 27 to 33 near; **37 to 86** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
+| Triangles, 150 enemies, shadows included | 350,000 | 215,000 to 278,000 whole, 133,000 to 270,000 near; in the picture that draws the shadows again at most 351,000 near and 332,000 whole, but **370,000 and 396,000** for the whole of the two largest lands, and **455,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
+| Script time of a picture, CPU 6 times slower, 95% | 30 ms | 11 in the middle of 15 pictures, 15 to 21 the slowest | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | **not measured** | **not measured** |
 | Save | 16 of 64 KiB | about 5 kB | – |
 | Cell one builds on, at the start, 360 px phone | 44 px | 44 | 54 |

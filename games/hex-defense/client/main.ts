@@ -28,7 +28,7 @@ connect({ manifest }).then(
   (session) => {
     document.documentElement.lang = session.locale;
     document.title = manifest.title[session.locale];
-    startGame(session, root, first ?? standIns(), first ? undefined : models);
+    startGame({ session, root, pieces: first ?? standIns(), later: first ? undefined : models });
   },
   (error: unknown) => {
     // No session, so no locale: the players' language.

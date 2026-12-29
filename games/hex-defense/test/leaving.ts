@@ -67,7 +67,7 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
       scene.show(step(LEVEL, state), now);
       if (now === 4000) scene.setHour('night', now);
       // A few pictures are enough: with towers and enemies, shots and bursts, a chosen cell, and the hour turning.
-      if (now % 1000 === 0) scene.draw(state, 0.5, now, cell && { hex: cell, range: 2048 });
+      if (now % 1000 === 0) scene.draw(state, 0.5, now, cell && { hex: cell, range: 2048, as: 'can' });
     }
     // The far shapes go to the card only when they are seen.
     scene.setQuality('simple');

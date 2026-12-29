@@ -109,6 +109,45 @@ test('a finger chooses a cell, builds and sells, and lets go of the cell with a 
   await expect(game.getByRole('button', { name: 'Bắt đầu đợt 1' })).toBeVisible();
 });
 
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 740 } });
+
+  test('one goes nearer and over the land without building, and back to all of it', async ({ page, backend }) => {
+    await join(page, backend);
+    await page.goto(url(ID));
+    const game = frame(page);
+    const board = game.locator('#board');
+    const small = game.locator('.small');
+    const call = game.getByText('Chạm một ô cỏ để xây tháp.');
+    await expect(call).toBeVisible();
+    await expect(small, 'all of the first level is on the screen').toBeHidden();
+    await game.getByRole('button', { name: 'Lại gần' }).tap();
+    await expect(small).toBeVisible();
+
+    const box = await board.boundingBox();
+    if (!box) throw new Error('the map has no box');
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    /** Where the view is, as the small map shows it. */
+    const look = () => small.evaluate((it) => (it as HTMLCanvasElement).toDataURL());
+    const before = await look();
+    // The rest of the gestures, by real touches: games/hex-defense/test/looking.ts.
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 10, y + 40);
+    await page.mouse.move(x + 20, y + 120);
+    await page.mouse.up();
+    await expect.poll(look, 'the land went along').not.toBe(before);
+    await expect(call, 'and nothing was chosen').toBeVisible();
+
+    await game.getByRole('button', { name: 'Cả bản đồ' }).tap();
+    await expect(small).toBeHidden();
+    // Back at once to a game that goes on.
+    await board.tap({ position: { x: box.width / 2, y: box.height * 0.62 } });
+    await game.getByRole('button', { name: /^Pháo/ }).tap();
+    await expect.poll(() => towers(page)).toEqual(['cannon 0']);
+  });
+});
+
 test.describe('the models', () => {
   const MODELS = '**/world-*.glb';
 
@@ -146,9 +185,16 @@ test.describe('the models', () => {
     await board.press('ArrowRight');
     await frame(page).getByRole('button', { name: /^Cung/ }).click();
     await expect.poll(() => towers(page)).toEqual(['arrow 0']);
-    // Between waves the picture stands still, so another picture is other shapes.
-    const plain = await board.screenshot();
-    expect((await board.screenshot()).equals(plain), 'it stands still').toBe(true);
+    // Between waves the picture stands still once the block is up and the buttons that lead nowhere are gone, so another
+    // picture is other shapes.
+    await expect(frame(page).getByLabel('Cả bản đồ', { exact: true })).toBeHidden();
+    let plain = await board.screenshot();
+    const isStill = async () => {
+      const before = plain;
+      plain = await board.screenshot();
+      return plain.equals(before);
+    };
+    await expect.poll(isStill, 'it comes to stand still').toBe(true);
     late.resolve();
     await expect.poll(async () => (await board.screenshot()).equals(plain)).toBe(false);
     expect(await towers(page)).toEqual(['arrow 0']);

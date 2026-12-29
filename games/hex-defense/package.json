@@ -10,8 +10,9 @@
     "draw": "node tools/draw.ts && node tools/seal.ts && biome format --write content test",
     "seal": "node tools/seal.ts",
     "bake": "node tools/bake-all.ts",
-    "engines": "node test/engines.ts && node tools/measure.ts",
-    "measure": "node tools/measure.ts"
+    "engines": "node test/engines.ts && node test/looking.ts && node tools/measure.ts",
+    "measure": "node tools/measure.ts",
+    "try": "node tools/try.ts"
   },
   "dependencies": {
     "@toheplay/game-sdk": "workspace:*",
