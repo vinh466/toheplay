@@ -200,14 +200,17 @@ choices; the owner settled the play on 2026-12-28 ([log](log.md)).
 | `td-look` | T2 | `td-slice` | The picture, lamps in every hour (day, dusk, night): colours and light, land and water, models of towers and enemies, all instanced, seen at 52°. Built; the frame rate on the owner's phone is still to be measured. |
 | `td-camera` | T2 | `td-look` | Zoom and pan with two fingers, short camera moves that reduced motion turns off. |
 | `td-feel` | T2 | `td-look` | Movement and effects: walking, recoil, hits, falls, building; sound; a shape, not only a tint, for an enemy slowed by frost; a simpler picture for weak phones. |
-| `td-content` | T2 | `td-slice` | More maps (one in snow) and towers, one with two gates whose roads join, a balance where bows alone do not win, a pause in the middle of a wave. |
+| `td-content` | T2 | `td-slice`; `td-levels` if Q-034 says so | More maps (one in snow) and towers, one with two gates whose roads join, a balance where bows alone do not win, a pause in the middle of a wave. |
+
+The owner paused new features on 2026-12-28 for a review of the code and of ready-made engines; what comes first is
+[Q-034](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in).
 
 **Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in the
 log.
 
 ### M10 — Co-op for 2 and 3 (after M9)
 
-Requirements: REQ-GAMES-019. The owner's idea is zones ([the note](../../research/2026-12-28-co-op-zones.md); Q-033 is open). It starts with an ADR on rooms: who holds the connection, what the contract gains, what happens
+Requirements: REQ-GAMES-019. The owner's idea is zones ([the note](../../research/2026-12-28-co-op-zones.md); its rules are settled in Q-033). It starts with an ADR on rooms: who holds the connection, what the contract gains, what happens
 when a player drops. No packet before it.
 
 ### M7 — Error and frame-time telemetry

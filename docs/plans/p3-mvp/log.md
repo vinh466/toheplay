@@ -294,3 +294,11 @@ Append-only. Newest last.
     one game stayed off for the next. The checks now open that sheet and measure the words over a white picture.
   - Left for `shelf-continue`, with the pictures kept by the hub: a picture that failed offline comes back only with a new visit, and
     each game's own worker keeps its poster, which the game never shows (about 125 kB for Thủ Thành).
+- **2026-12-28. A pause to review, before growing.** #45, #46 and #47 are merged at the owner's word: "ok chơi ngon nha, kế hoạch #45 tốt, merge
+  tất cả đi, và dừng ở đây 1 chút" (it plays well; the plan in #45 is good; merge everything, and stop here for a moment). Q-033 is settled by it.
+  The owner then asked for the architecture, and ready-made engines, to be reviewed from scratch:
+  [the note](../../research/2026-12-28-engines-and-growth.md) and
+  [Q-034](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in).
+  - Four changes were made for real in a scratch copy of Thủ Thành, and about thirty packages measured, those that matter under the
+    games' own policy. Nothing of it is in the product.
+  - Found on the way: a GLB with a picture inside loses it under our policy, since `connect-src` has no `blob:`. No game does that today.

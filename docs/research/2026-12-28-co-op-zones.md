@@ -1,7 +1,7 @@
 ---
 id: RES-2026-12-28-co-op-zones
 title: Co-op by zones for the tower defense
-status: draft
+status: closed
 date: 2026-12-28
 sources:
   - docs/research/2026-12-28-tower-defense.md
@@ -96,3 +96,9 @@ every phone computes the same game.
 
 Whether it is fun, how long a person waits for a friend, the frame rate with three zones on a phone, and play over a real
 network.
+
+## Conclusion
+
+Closed 2026-12-28. The owner accepted the plan, "kế hoạch #45 tốt" (the plan in #45 is good): zones, the common ring and up to 3 guest
+towers ([Q-033](../questions.md#q-033-by-which-rules-do-two-or-three-hold-the-keep-together)). Next are the roads in the rules, alone first,
+then an ADR on rooms.
