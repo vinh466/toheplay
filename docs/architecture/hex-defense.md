@@ -92,8 +92,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **A fingerprint** of the state tells whether two copies are the same game. Every change of rules or numbers changes it
   on purpose, in the same commit.
 - **Versions.** `RULES` is a whole number, raised with every change of rules or numbers that changes a game. A save
-  names it, and the hash of its level, so a changed level alone needs no new version. A game under way from other rules or from a changed level is dropped with one
-  line on the screen; the speed is kept, and so will be the lamps won.
+  names it, and the hash of its level, so a changed level alone needs no new version. A game under way from other rules
+  or from a changed level is dropped with one line on the screen; the speed is kept, and so will be the lamps won.
 
 ## 4. Grid, maps, levels
 

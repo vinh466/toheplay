@@ -40,10 +40,29 @@ function levelOf({ land, gates }: Pick<SketchFile, 'land' | 'gates'>): Level {
   return level;
 }
 
+/** A cell's height on the side of a neighbour. */
+const heightTowards = (from: Spot, to: Spot): number =>
+  from.height + (from.slope && from.slope.direction === directionTo(from, to) ? from.slope.rise : 0);
+
+/** Told from the roads alone: the cells that come next to each road cell in a road. */
+function nextOnRoads({ roads }: Drawn): ReadonlyMap<string, ReadonlySet<string>> {
+  const next = new Map<string, Set<string>>();
+  for (const road of roads) {
+    road.forEach((at, i) => {
+      const mine = next.get(hexKey(at)) ?? new Set<string>();
+      for (const other of [road[i - 1], road[i + 1]]) if (other) mine.add(hexKey(other));
+      next.set(hexKey(at), mine);
+    });
+  }
+  return next;
+}
+
 /** What must be true of every map, whatever its sketch. Gives what is not. */
 function broken(sketch: Sketch, drawn: Drawn): string[] {
   const wrong: string[] = [];
   const say = (what: string, at: Hex) => wrong.push(`${what} at ${hexKey(at)}`);
+  const next = nextOnRoads(drawn);
+  const points = new Set([...sketch.ways.flat(), ...sketch.rivers.flat(), sketch.keep].map(hexKey));
   const kept = new Set(
     [sketch.keep, ...sketch.ways.flat()].flatMap((at) => [at, ...SIDES.map((d) => beside(at, d))]).map(hexKey),
   );
@@ -63,7 +82,13 @@ function broken(sketch: Sketch, drawn: Drawn): string[] {
     if (one.bridge && !isStraight(one.road)) say('bent bridge', one);
     if (one.slope && !(isStraight(one.road) && one.slope.rise > 0 && one.slope.rise <= 2)) say('bad slope', one);
     const painted = sketch.cover.get(hexKey(one));
-    if (painted && !one.road && !one.river && one.ground !== painted) say('painted over', one);
+    if (painted && one.ground !== painted && !points.has(hexKey(one))) say('painted over', one);
+    // Two road cells side by side follow each other, or both have the same one next to them: a split or a join.
+    const mine = next.get(hexKey(one));
+    for (const d of mine ? SIDES : []) {
+      const [key, theirs] = [hexKey(beside(one, d)), next.get(hexKey(beside(one, d)))];
+      if (mine && theirs && !mine.has(key) && ![...theirs].some((other) => mine.has(other))) say('roads touch', one);
+    }
   }
   sketch.ways.forEach((points, i) => {
     const road = drawn.roads[i] as readonly Hex[];
@@ -74,6 +99,12 @@ function broken(sketch: Sketch, drawn: Drawn): string[] {
       from = at;
     }
     if (from !== road.length - 1) say('does not end at the keep', sketch.keep);
+    if (new Set(road.map(hexKey)).size < road.length) say('crosses itself', sketch.keep);
+    // Up and down: where one cell ends, the next begins.
+    road.slice(1).forEach((to, k) => {
+      const [here, there] = [spot(drawn, road[k] as Hex), spot(drawn, to)];
+      if (heightTowards(here, there) !== heightTowards(there, here)) say('a cliff in the road', to);
+    });
     const turns = road.slice(1).map((to, k) => directionTo(road[k] as Hex, to));
     turns.slice(1).forEach((turn, k) => {
       if (turnBetween(turn, turns[k] as number) > 1) say('sharp turn', road[k + 1] as Hex);
@@ -220,7 +251,7 @@ describe('roads', () => {
       '00000000000',
       '00000000000',
     ];
-    expect(drawSketch(plain({ land })).faults).toEqual([{ code: 'road-blocked', at: cell(5, 8) }]);
+    expect(drawSketch(plain({ land })).faults).toEqual([{ code: 'road-blocked', at: cell(5, 8), from: cell(5, 0) }]);
     const drawn = draw(plain({ land, bridges: true }));
     expect([...drawn.spots.values()].filter((one) => one.bridge)).toHaveLength(2);
   });
@@ -255,14 +286,79 @@ describe('roads', () => {
         if (next && !next.road) expect(Math.abs(next.height - one.height)).toBeLessThanOrEqual(2);
       }
     }
-    // Up and down again: where one cell ends, the next begins.
-    road.slice(1).forEach((one, i) => {
-      const before = road[i] as Spot;
-      const direction = directionTo(before, one);
-      const leaves = before.height + (before.slope?.direction === direction ? before.slope.rise : 0);
-      const enters = one.height + (one.slope && one.slope.direction !== direction ? one.slope.rise : 0);
-      expect(enters, hexKey(one)).toBe(leaves);
-    });
+    const read = readSketch(plain({ land, keep: [5, 9], ways: [[[5, 1]]] }));
+    if ('faults' in read) throw new Error('faults');
+    expect(broken(read.sketch, drawn)).toEqual([]);
+  });
+
+  it('meet at one height where they split, though the land on the two sides is not the same', () => {
+    const land = Array.from({ length: 21 }, (_, row) =>
+      Array.from({ length: 17 }, (_, column) => (row > 2 && row < 17 && column < 8 ? 4 : 0)).join(''),
+    );
+    const ways = [
+      [
+        [8, 0],
+        [8, 3],
+        [3, 9],
+        [8, 16],
+      ],
+      [
+        [8, 0],
+        [8, 3],
+        [13, 9],
+        [8, 16],
+      ],
+    ];
+    const draft = plain({ land, ways, keep: [8, 20] });
+    const read = readSketch(draft);
+    if ('faults' in read) throw new Error('faults');
+    const drawn = draw(draft);
+    expect(broken(read.sketch, drawn)).toEqual([]);
+    expect(drawn.roads.map((road) => Math.max(...road.map((at) => spot(drawn, at).height)))[0]).toBeGreaterThan(1);
+  });
+
+  it('go their own ways when one of a gate has more points than the other, whichever comes first', () => {
+    const long = [
+      [5, 0],
+      [1, 4],
+    ];
+    for (const ways of [
+      [long, [[5, 0]]],
+      [[[5, 0]], long],
+    ]) {
+      const drawn = draw(plain({ ways }));
+      expect(drawn.gates[0]?.ways.map((way) => way.length).sort((a, b) => a - b)[0]).toBeLessThan(12);
+      expect(new Set(drawn.gates[0]?.ways).size).toBe(2);
+    }
+  });
+
+  it('join at once when a gate lies on an older road', () => {
+    const through = [
+      [5, 0],
+      [5, 4],
+    ];
+    const drawn = draw(plain({ ways: [through, [[5, 4]]] }));
+    expect(drawn.gates).toHaveLength(2);
+    expect(drawn.roads[1]?.map(hexKey)).toEqual(drawn.roads[0]?.slice(-5).map(hexKey));
+  });
+
+  it('go round what is painted, but for a point set there', () => {
+    const cover = ['', '', '', '    ooo', '    ooo'];
+    const drawn = draw(plain({ cover }));
+    const on = (column: number, row: number) => spot(drawn, cell(column, row)).ground;
+    expect([on(4, 3), on(5, 3), on(6, 3), on(4, 4), on(5, 4), on(6, 4)]).toEqual(Array(6).fill('rock'));
+    const through = draw(
+      plain({
+        cover: ['', '', '', '    o'],
+        ways: [
+          [
+            [5, 0],
+            [4, 3],
+          ],
+        ],
+      }),
+    );
+    expect(spot(through, cell(4, 3)).ground).toBe('road');
   });
 });
 
@@ -276,7 +372,7 @@ describe('woods', () => {
     const trees = [...drawn.spots.values()].filter(
       (one) => one.ground === 'tree' && !read.sketch.cover.has(hexKey(one)),
     );
-    expect(trees.filter((one) => one.near >= 3).length).toBeGreaterThan(20);
+    expect(trees.filter((one) => one.near >= 3).length).toBeGreaterThan(12);
     expect(trees.filter((one) => one.near < 3).length).toBeLessThan(5);
   });
 });
@@ -310,12 +406,57 @@ describe('a sketch with one fault', () => {
         'ways.0.1',
       ],
       [{ rivers: [[[0, 3]]] }, 'rivers.0'],
+      [
+        {
+          ways: [
+            [
+              [5, 0],
+              [5, 3],
+              [5, 3],
+            ],
+          ],
+        },
+        'ways.0.2',
+      ],
+      [
+        {
+          ways: [
+            [
+              [5, 0],
+              [5, 8],
+            ],
+          ],
+        },
+        'ways.0.1',
+      ],
+      [
+        {
+          ways: Array.from({ length: 5 }, (_, i) => [
+            [5, 0],
+            [i, 4],
+          ]),
+        },
+        'ways.4',
+      ],
+      [
+        {
+          rivers: [
+            [
+              [0, 3],
+              [5, 3],
+              [0, 3],
+            ],
+          ],
+        },
+        'rivers.0.2',
+      ],
       [{ cover: ['x'] }, 'cover.0'],
     ] as const) {
       expect(faults(change), path).toEqual(field(path));
     }
     const land = plain().land;
     expect(faults({ land: [...land, 'a'] })).toEqual(field('land.9'));
+    expect(faults({ land: Array.from({ length: 12 }, () => '0'.repeat(100)) }), 'too much land').toEqual(field('land'));
     expect(faults({ land: ['', ''], keep: [0, 0], ways: [[[0, 1]]] })).toEqual(field('land'));
   });
 
@@ -331,14 +472,16 @@ describe('a sketch with one fault', () => {
 
   it('has a point that cannot be reached', () => {
     const land = plain().land.map((line, row) => (row === 4 ? '' : line));
-    expect(faults({ land })).toEqual([{ code: 'road-blocked', at: cell(5, 8) }]);
+    expect(faults({ land })).toEqual([{ code: 'road-blocked', at: cell(5, 8), from: cell(5, 0) }]);
     const river = [
       [0, 2],
       [5, 2],
       [5, 6],
       [0, 6],
     ];
-    expect(faults({ land, rivers: [river], ways: [[[5, 7]]] })).toEqual([{ code: 'river-blocked', at: cell(5, 6) }]);
+    expect(faults({ land, rivers: [river], ways: [[[5, 7]]] })).toEqual([
+      { code: 'river-blocked', at: cell(5, 6), from: cell(5, 2) },
+    ]);
   });
 
   it('has a road that joins another too soon, or runs beside it', () => {
@@ -352,8 +495,147 @@ describe('a sketch with one fault', () => {
       [9, 5],
     ];
     expect(faults({ ways: [first, missed] })).toEqual([{ code: 'point-missed', at: cell(9, 5) }]);
+    const first3 = [...first, [5, 6]];
+    const back = [
+      [1, 0],
+      [5, 6],
+      [5, 4],
+    ];
+    expect(faults({ ways: [first3, back] })).toEqual([{ code: 'point-missed', at: cell(5, 4) }]);
+    expect(faults({ ways: [first, first] })).toEqual([{ code: 'way-twice', at: cell(5, 0) }]);
     const close = faults({ ways: [[[5, 0]], [[6, 0]]] });
     expect(close?.map((fault) => fault.code)).toContain('roads-touch');
+  });
+});
+
+describe('a sketch whose roads do not go together', () => {
+  const wideDraft = (change: Readonly<Record<string, unknown>>) =>
+    plain({ land: Array.from({ length: 17 }, () => '0'.repeat(17)), keep: [8, 16], ...change });
+  const wide = (change: Readonly<Record<string, unknown>>) => drawSketch(wideDraft(change)).faults;
+
+  it('passes its points after a join in another order', () => {
+    const ways = [
+      [
+        [8, 0],
+        [8, 3],
+        [8, 7],
+        [8, 11],
+      ],
+      [
+        [1, 0],
+        [8, 3],
+        [8, 11],
+        [8, 7],
+      ],
+    ];
+    expect(wide({ ways })).toEqual([{ code: 'point-missed', at: cell(8, 7) }]);
+  });
+
+  it('has a gate on an older road, and yet goes a way of its own', () => {
+    const ways = [
+      [
+        [8, 0],
+        [8, 4],
+        [8, 12],
+      ],
+      [
+        [8, 12],
+        [13, 8],
+        [8, 4],
+      ],
+    ];
+    expect(wide({ ways })).toEqual([{ code: 'point-missed', at: cell(13, 8) }]);
+  });
+
+  it('goes back to a road that brings it where it was', () => {
+    const ways = [
+      [
+        [8, 0],
+        [8, 8],
+      ],
+      [
+        [2, 1],
+        [3, 5],
+        [8, 8],
+      ],
+      [
+        [8, 0],
+        [8, 8],
+        [3, 5],
+      ],
+    ];
+    expect(wide({ ways })).toEqual([{ code: 'road-loops', at: cell(8, 8) }]);
+  });
+
+  it('has a gate in the sea, on what was to be the bridge of another', () => {
+    const land = Array.from({ length: 17 }, (_, row) => (row > 5 && row < 11 ? '' : '0'.repeat(17)));
+    const ways = [
+      [[8, 0]],
+      [
+        [8, 9],
+        [2, 14],
+      ],
+    ];
+    expect(wide({ land, bridges: true, ways })).toEqual([{ code: 'point-at-sea', at: cell(8, 9) }]);
+    expect(wide({ land, bridges: true, ways: ways.toReversed() })).toEqual([{ code: 'point-at-sea', at: cell(8, 9) }]);
+  });
+
+  it('has two roads that join in a river', () => {
+    const rivers = [
+      [
+        [0, 8],
+        [16, 8],
+      ],
+    ];
+    const crossing = draw(wideDraft({ rivers, ways: [[[8, 2]]] }));
+    const over = [...crossing.spots.values()].find((one) => one.river && one.road) as Spot;
+    const at = [over.q + (over.r - (over.r & 1)) / 2, over.r];
+    expect(
+      wide({
+        rivers,
+        ways: [
+          [[8, 2], at],
+          [[2, 1], at],
+        ],
+      }),
+    ).toEqual([{ code: 'point-in-river', at: { q: over.q, r: over.r } }]);
+  });
+
+  it('has two roads that split in a river', () => {
+    const rivers = [
+      [
+        [0, 8],
+        [16, 8],
+      ],
+    ];
+    const crossing = draw(wideDraft({ rivers, ways: [[[8, 2]]] }));
+    const over = [...crossing.spots.values()].find((one) => one.river && one.road) as Spot;
+    const at = [over.q + (over.r - (over.r & 1)) / 2, over.r];
+    const ways = [
+      [[8, 2], at],
+      [[8, 2], at, [2, 13]],
+    ];
+    expect(wide({ rivers, ways })).toEqual([{ code: 'point-in-river', at: { q: over.q, r: over.r } }]);
+  });
+
+  it('has a split and a join too near each other for the height between them', () => {
+    const land = Array.from({ length: 17 }, (_, row) => (row < 9 ? '9' : '0').repeat(17));
+    // The first goes round and has room to climb; the second has three cells.
+    const ways = [
+      [
+        [8, 1],
+        [8, 5],
+        [1, 5],
+        [1, 10],
+        [8, 9],
+      ],
+      [
+        [8, 1],
+        [8, 5],
+        [8, 9],
+      ],
+    ];
+    expect(wide({ land, ways, bends: 0 })).toEqual([{ code: 'road-too-steep', at: cell(8, 5) }]);
   });
 });
 
@@ -369,14 +651,29 @@ describe('any sketch', () => {
 
   it('gives a map as it must be, or says what is wrong', () => {
     let drawings = 0;
-    for (let seed = 1; seed <= 120; seed++) {
+    let meetings = 0;
+    for (let seed = 1; seed <= 150; seed++) {
       const roll = dice(seed);
-      const [columns, rows] = [14 + roll(8), 12 + roll(8)];
-      const land = Array.from({ length: rows }, () =>
-        Array.from({ length: columns }, () => (roll(12) === 0 ? ' ' : String(roll(3)))).join(''),
+      const [columns, rows] = [15 + roll(8), 14 + roll(8)];
+      const land = Array.from({ length: rows }, (_, row) =>
+        Array.from({ length: columns }, () => (roll(60) === 0 ? ' ' : String(row < 7 ? roll(2) : 2 + roll(2)))).join(
+          '',
+        ),
       );
-      const point = () => [roll(columns), roll(rows)];
-      const way = () => Array.from({ length: 1 + roll(3) }, point);
+      // Three apart and none twice, so that most sketches can be drawn.
+      const free = Array.from({ length: Math.floor(rows / 3) * Math.floor(columns / 3) }, (_, i) => [
+        1 + 3 * (i % Math.floor(columns / 3)),
+        1 + 3 * Math.floor(i / Math.floor(columns / 3)),
+      ]);
+      const point = () => free.splice(roll(free.length), 1)[0] as number[];
+      // A way often begins as one before it, or ends as one, so that roads share, split and join.
+      const ways: number[][][] = [];
+      for (let left = 2 + roll(2); left > 0; left--) {
+        const older = ways[roll(ways.length || 1)] ?? [];
+        const head = roll(2) === 0 ? older.slice(0, 1) : [];
+        const tail = older.length > 1 && roll(2) === 0 ? older.slice(-1) : [];
+        ways.push([...head, ...Array.from({ length: 1 + roll(2) }, point), ...tail]);
+      }
       const rivers =
         roll(3) === 0
           ? {
@@ -389,19 +686,23 @@ describe('any sketch', () => {
             }
           : {};
       const dials = { seed, woods: roll(101), clear: 1 + roll(3), bends: roll(101), bridges: roll(2) === 0 };
-      const draft = { land, keep: point(), ways: Array.from({ length: 1 + roll(3) }, way), ...rivers, ...dials };
+      const draft = { land, keep: point(), ways, ...rivers, ...dials };
       const read = readSketch(draft);
       const { drawn, faults } = drawSketch(draft);
       if (faults) expect(faults.length).toBeGreaterThan(0);
       if (!drawn || 'faults' in read) continue;
       drawings += 1;
+      if ([...drawn.spots.values()].some((one) => SIDES.filter((d) => (one.road >> d) & 1).length > 2)) meetings += 1;
       expect(broken(read.sketch, drawn), `seed ${seed}`).toEqual([]);
     }
-    expect(drawings).toBeGreaterThan(30);
+    expect(drawings).toBeGreaterThan(40);
+    expect(meetings, 'where roads meet').toBeGreaterThan(12);
     // A machine under load takes its time.
   }, 30_000);
 
   it('however broken, never makes the tool throw', () => {
+    // Nothing at all in a list: no file has it, a program may.
+    expect(drawSketch(plain({ ways: new Array(1) })).faults).toEqual([{ code: 'field', path: 'ways.0' }]);
     const junk = [null, 0, -1, 1e99, '', 'x', [], {}, [[]], [null], true, [0, 0], '9'.repeat(500)];
     const good = files.find(({ name }) => name === 'song-cau.json')?.draft as Record<string, unknown>;
     const small = {

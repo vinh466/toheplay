@@ -66,22 +66,27 @@ What a person paints and sets; `sketch/` turns it into cells. It is data, in the
 | In `draft` | How it is written |
 | --- | --- |
 | `land` | Rows of text: a digit is land at that height, a space is sea |
-| `cover` | If given, rows of text: `.` stays free, `t` is wood, `o` is rock; at a space the tool decides |
+| `cover` | If given, rows of text: `.` stays free, `t` is wood, `o` is rock; at a space the tool decides. A road or river passes over it only at a point set there |
 | `keep`, `ways` | The keep; for each road its gate and the points it passes, without the keep |
 | `rivers` | If given, points from spring or sea to sea or another river |
 | `woods`, `clear`, `bends` | How much of the open land is wood, in percent; how many cells beside a road stay clear of it; how much roads wind, in percent |
 | `bridges`, `seed` | Whether roads may cross the sea; another number gives other woods and bends |
 
-- **The same on every machine.** Only whole numbers and the four operations, no sine and no root: checked in Node,
-  Chromium and WebKit on every pull request.
+- **The same on every machine.** Only the four operations and whole numbers' bits, no sine and no root: checked in
+  Node, Chromium and WebKit on every pull request.
 - **What the tool sees to:** a coast with one stretch of water beside each cell, of four sides at most; no sharp turn;
   a river crossed square on, the sea on straight bridges; no two roads side by side. A road joins another at the point
-  its maker sets there, and follows it from there on.
+  its maker sets there, and follows it from there on; it leaves one that begins with the same points after the last of
+  these. Neither happens on a bridge. Where they meet, both have the same height.
 - **A sketch that does not work gives faults, each a code and its cell:** a point at sea or in a river, a point that
-  cannot be reached or that a road misses, roads that touch. Then a person moves a point.
+  cannot be reached from the one before it or that a road misses, roads that touch, that come out the same, or that
+  meet at heights no slope joins. Then a person moves a point.
+- **Its limits:** 1,150 cells of land, 12 ways and 4 for a gate, 6 rivers, 40 points a line, none twice. The largest
+  sketch they allow takes less than 2 s, so a page that draws while one paints does it beside the picture, in a worker.
 - **Heights** are counted already, since roads turn aside for them; the level's file gets them, rivers and slopes with
   the packet that draws them *(td-world)*. Until then a river is written as sea.
-- **`pnpm --filter @toheplay/game-hex-defense draw`** draws every sketch again, prints what changed, and seals.
+- **`pnpm --filter @toheplay/game-hex-defense draw`** draws every sketch again, prints what changed, and seals. If
+  one has a fault, all faults are listed and no file is touched.
 
 ## 3. The four parts under two pages *(td-parts, td-studio)*
 

@@ -1,9 +1,9 @@
 // A sketch: what a person paints and sets for a map, as data. draw.ts makes the cells from it. It is the `draft` of a
 // level's file, and no phone loads it. The form is explained in docs/architecture/packs-and-studio.md §2.
-import { fromOffset, type Hex } from '../rules/hex.ts';
+import { fromOffset, type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import { type Reader, reader } from '../rules/read.ts';
 
-/** What a person says of a cell; the tool leaves it so. */
+/** What a person says of a cell; the tool leaves it so, and no road or river crosses it but at a point set there. */
 export type Cover = 'grass' | 'tree' | 'rock';
 
 export interface Sketch {
@@ -31,25 +31,33 @@ export interface Sketch {
 }
 
 /**
- * What is wrong with a sketch. `field`: a value, by its path. The rest is about a cell: a road's point that is no land or
- * lies in a river; a point a river or a road cannot reach; a point that a road misses, because it has joined another;
- * two roads side by side where they neither join nor split.
+ * What is wrong with a sketch. `field`: a value, by its path. The rest is about a cell, most often a point:
+ * - `point-at-sea`, `point-in-river`: no road can have its point there; in a river none may start, end, join or split;
+ * - `river-blocked`, `road-blocked`: there is no way to it from the point before, `from`;
+ * - `point-missed`: the road has joined another before it, and that one does not pass it, or not in this order;
+ * - `road-loops`: with the road it joins, it would pass this cell twice;
+ * - `road-too-steep`: two roads split or meet there at heights that no slope joins;
+ * - `way-twice`: two ways of this gate are the same;
+ * - `roads-touch`: two roads side by side where they neither join nor split.
  */
 export type SketchFault =
   | { readonly code: 'field'; readonly path: string }
+  | { readonly code: 'river-blocked' | 'road-blocked'; readonly at: Hex; readonly from: Hex }
   | {
       readonly code:
         | 'point-at-sea'
         | 'point-in-river'
-        | 'river-blocked'
-        | 'road-blocked'
         | 'point-missed'
+        | 'road-loops'
+        | 'road-too-steep'
+        | 'way-twice'
         | 'roads-touch';
       readonly at: Hex;
     };
 
 const COVER: Readonly<Record<string, Cover | undefined>> = { '.': 'grass', t: 'tree', o: 'rock' };
-const MOST = { rows: 120, columns: 120, ways: 24, rivers: 12, points: 60 } as const;
+/** So a drawing never takes long. The land is that of the largest map there will be, for three players. */
+const MOST = { rows: 120, columns: 120, land: 1150, ways: 12, waysOfGate: 4, rivers: 6, points: 40 } as const;
 
 export function readSketch(raw: unknown): { sketch: Sketch } | { faults: readonly SketchFault[] } {
   const faults: SketchFault[] = [];
@@ -62,7 +70,7 @@ export function readSketch(raw: unknown): { sketch: Sketch } | { faults: readonl
   const land = lines.flatMap((line, row) =>
     [...line].flatMap((mark, column) => (mark === ' ' ? [] : [{ ...fromOffset(column, row), height: Number(mark) }])),
   );
-  if (land.length === 0 && faults.length === 0) read.wrong('land');
+  if (land.length > MOST.land || (land.length === 0 && faults.length === 0)) read.wrong('land');
   const cover = new Map<string, Cover>();
   if (file.cover !== undefined) {
     readRows(read, file.cover, 'cover', /^[.to ]*$/).forEach((line, row) => {
@@ -86,10 +94,32 @@ export function readSketch(raw: unknown): { sketch: Sketch } | { faults: readonl
       .map((points, i) =>
         read.list(points, `${path}.${i}`, MOST.points).map((at, k) => point(at, `${path}.${i}.${k}`)),
       );
+  /** The same point twice, one after the other or not, is a slip: no road and no river comes back. */
+  const once = (points: readonly Hex[], path: string) =>
+    points.forEach((at, i) => {
+      if (points.findIndex((other) => sameHex(other, at)) < i) read.wrong(`${path}.${i}`);
+    });
+  const keep = point(file.keep, 'keep');
+  const ways = lists(file.ways, 'ways', MOST.ways);
   const rivers = file.rivers === undefined ? [] : lists(file.rivers, 'rivers', MOST.rivers);
   rivers.forEach((points, i) => {
     if (points.length === 1) read.wrong(`rivers.${i}`);
   });
+  // Only where the points themselves could be read.
+  if (faults.length === 0) {
+    rivers.forEach((points, i) => {
+      once(points, `rivers.${i}`);
+    });
+    const ofGate = new Map<string, number>();
+    ways.forEach((points, i) => {
+      once(points, `ways.${i}`);
+      const last = points.findIndex((at) => sameHex(at, keep));
+      if (last >= 0) read.wrong(`ways.${i}.${last}`);
+      const gate = hexKey(points[0] as Hex);
+      ofGate.set(gate, (ofGate.get(gate) ?? 0) + 1);
+      if ((ofGate.get(gate) as number) > MOST.waysOfGate) read.wrong(`ways.${i}`);
+    });
+  }
   if (typeof file.bridges !== 'boolean') read.wrong('bridges');
   const sketch: Sketch = {
     seed: read.whole(file.seed, 'seed', 0, 1_000_000),
@@ -97,8 +127,8 @@ export function readSketch(raw: unknown): { sketch: Sketch } | { faults: readonl
     cover,
     columns,
     rows: lines.length,
-    keep: point(file.keep, 'keep'),
-    ways: lists(file.ways, 'ways', MOST.ways),
+    keep,
+    ways,
     rivers,
     woods: read.whole(file.woods, 'woods', 0, 100),
     clear: read.whole(file.clear, 'clear', 1, 9),

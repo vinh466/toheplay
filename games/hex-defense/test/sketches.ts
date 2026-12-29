@@ -12,7 +12,8 @@ export interface SketchFile {
 export function sketches(): SketchFile[] {
   return ['../content/levels/', './sketches/'].flatMap((path) => {
     const folder = new URL(path, import.meta.url);
-    return readdirSync(folder).flatMap((name) => {
+    const names = readdirSync(folder).filter((name) => name.endsWith('.json'));
+    return names.flatMap((name) => {
       const { draft, play } = JSON.parse(readFileSync(new URL(name, folder), 'utf8'));
       return draft ? [{ name, draft, land: play.land, gates: play.gates }] : [];
     });

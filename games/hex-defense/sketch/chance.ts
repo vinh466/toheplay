@@ -1,5 +1,5 @@
-// Chance that is no chance: the same place and seed give the same number on every machine. Only whole numbers and the
-// four operations, which every engine computes alike; a sine or a root may differ in its last digit.
+// Chance that is no chance: the same place and seed give the same number on every machine. Only the four operations
+// and whole numbers' bits, which every engine computes alike; a sine or a root may differ in its last digit.
 import type { Hex } from '../rules/hex.ts';
 
 /** A number from 0 to 1 for two whole numbers. `what` tells apart what is decided about one place. */

@@ -64,7 +64,8 @@ export function drawSketch(raw: unknown): Drawing {
   flatten(spots);
   const roads = drawRoads(sketch, spots, faults);
   if (faults.length > 0) return { faults };
-  slope(spots, roads);
+  slope(spots, roads, faults);
+  if (faults.length > 0) return { faults };
   measure(spots);
   grow(sketch, spots);
   return { drawn: { spots, roads, land: landOf(sketch, spots), gates: gatesOf(roads) } };
@@ -105,7 +106,7 @@ function cleanCoast(spots: Spots, kept: ReadonlySet<string>): void {
 }
 
 function drawRivers(sketch: Sketch, spots: Spots, faults: SketchFault[]): void {
-  const { rivers, seed } = sketch;
+  const { rivers, seed, cover } = sketch;
   for (const points of rivers) {
     let path: Hex[] = [points[0] as Hex];
     for (const [i, to] of points.slice(1).entries()) {
@@ -120,11 +121,12 @@ function drawRivers(sketch: Sketch, spots: Spots, faults: SketchFault[]): void {
         cost(cell, direction, before) {
           // The sea has no end, the drawing has.
           if (own.has(hexKey(cell)) || !(atSea ? inFrame(sketch, cell) : spotAt(spots, cell))) return Infinity;
+          if (cover.has(hexKey(cell)) && !sameHex(cell, to)) return Infinity;
           return 1 + drift(seed, cell, 3, 1) * 1.6 + (direction === before ? 0 : 0.4);
         },
       });
       if (!part) {
-        faults.push({ code: 'river-blocked', at: to });
+        faults.push({ code: 'river-blocked', at: to, from: path.at(-1) as Hex });
         break;
       }
       path = [...path, ...part.slice(1)];
@@ -169,21 +171,24 @@ function flatten(spots: Spots): void {
 }
 
 function drawRoads(sketch: Sketch, spots: Spots, faults: SketchFault[]): readonly (readonly Hex[])[] {
+  const all = sketch.ways.map((way) => [...way, sketch.keep]);
+  // Looked at before the first road is drawn: later, a bridge is there.
+  const ends = new Set([sketch.keep, ...sketch.ways.map((way) => way[0] as Hex)].map(hexKey));
+  for (const [key, at] of new Map(all.flat().map((at) => [hexKey(at), at]))) {
+    const spot = spots.get(key);
+    if (!spot) faults.push({ code: 'point-at-sea', at });
+    // On its way a road may have its point on a bridge over a river.
+    else if (spot.river && ends.has(key)) faults.push({ code: 'point-in-river', at });
+  }
+  if (faults.length > 0) return [];
+
   const roads: Hex[][] = [];
-  for (const way of sketch.ways) {
-    const points = [...way, sketch.keep];
-    const bad = points.find((at, i) => {
-      const spot = spotAt(spots, at);
-      // On its way a road may have its point on a bridge over a river, but nobody starts or ends there.
-      return !spot || ((i === 0 || i === points.length - 1) && spot.river);
-    });
-    if (bad) {
-      faults.push({ code: spotAt(spots, bad) ? 'point-in-river' : 'point-at-sea', at: bad });
-      continue;
-    }
-    const road = drawRoad(sketch, spots, roads, points);
-    if ('code' in road) {
-      faults.push(road);
+  const drawn: Older[] = [];
+  for (const points of all) {
+    const road = drawRoad(sketch, spots, drawn, points);
+    const fault = 'code' in road ? road : flawOf(road, points, drawn);
+    if (fault || 'code' in road) {
+      if (fault) faults.push(fault);
       continue;
     }
     for (const cell of road) {
@@ -192,6 +197,7 @@ function drawRoads(sketch: Sketch, spots: Spots, faults: SketchFault[]): readonl
     }
     link(spots, road, 'road');
     roads.push(road);
+    drawn.push({ road, points });
   }
   // Side by side, two roads look like one: nobody could tell where an enemy goes.
   if (faults.length === 0) {
@@ -214,45 +220,76 @@ function touches(spots: Spots, spot: Spot): boolean {
   });
 }
 
+interface Older {
+  readonly road: readonly Hex[];
+  /** What it was drawn from, with the keep. */
+  readonly points: readonly Hex[];
+}
+
+const placeIn = (cells: readonly Hex[], cell: Hex): number => cells.findIndex((other) => sameHex(other, cell));
+
 /**
- * One road over its points. As long as it goes with an older road from its gate, it is that road; then it goes alone; and
- * from the first of its points that lies on an older road it is that one, to the keep.
+ * One road over its points. As long as its points are those of an older road, one after the other, it is that road; then
+ * it goes alone; and from the first of its points that lies on an older road it is that one, to the keep.
  */
-function drawRoad(
-  sketch: Sketch,
-  spots: Spots,
-  roads: readonly (readonly Hex[])[],
-  points: readonly Hex[],
-): Hex[] | SketchFault {
-  const placeIn = (road: readonly Hex[], cell: Hex) => road.findIndex((other) => sameHex(other, cell));
+function drawRoad(sketch: Sketch, spots: Spots, drawn: readonly Older[], points: readonly Hex[]): Hex[] | SketchFault {
   const keep = points.at(-1) as Hex;
-  let path: Hex[] = [points[0] as Hex];
-  let alone = false;
-  for (const [i, to] of points.slice(1).entries()) {
-    const from = path.at(-1) as Hex;
-    if (!alone) {
-      const shared = roads.find((road) => placeIn(road, from) >= 0 && placeIn(road, to) > placeIn(road, from));
-      if (shared) {
-        path.push(...shared.slice(placeIn(shared, from) + 1, placeIn(shared, to) + 1));
-        continue;
-      }
-      alone = true;
-    }
-    // Where it joins an older road there, that one must pass every point still to come.
-    const later = points.slice(i + 2);
-    const olders = sameHex(to, keep) ? [] : roads.filter((road) => placeIn(road, to) >= 0);
-    const older = olders.find((road) => later.every((at) => placeIn(road, at) > placeIn(road, to)));
-    if (olders.length > 0 && !older) {
-      const [first] = olders as [readonly Hex[]];
-      return { code: 'point-missed', at: later.find((at) => placeIn(first, at) <= placeIn(first, to)) ?? to };
-    }
-    const tail = older?.slice(placeIn(older, to));
-    const part = findRoad(sketch, spots, path, to, later, tail && directionTo(tail[0] as Hex, tail[1] as Hex));
-    if (!part) return { code: 'road-blocked', at: to };
-    path = [...path, ...part.slice(1), ...(tail ?? []).slice(1)];
-    if (tail) return path;
+  const inCommon = ({ points: others }: Older) => {
+    const parted = points.findIndex((at, i) => !others[i] || !sameHex(at, others[i]));
+    return parted < 0 ? points.length : parted;
+  };
+  const nearest = drawn.reduce<Older | undefined>(
+    (best, one) => (inCommon(one) > (best ? inCommon(best) : 0) ? one : best),
+    undefined,
+  );
+  let next = nearest ? inCommon(nearest) : 1;
+  const start = points[next - 1] as Hex;
+  let path: Hex[] = nearest ? nearest.road.slice(0, placeIn(nearest.road, start) + 1) : [start];
+  // A gate of its own that lies on an older road joins it at once.
+  const joined = nearest ? undefined : joinAt(drawn, points, 0);
+  if (joined) return 'code' in joined ? joined : [...joined.tail];
+  if (nearest && spotAt(spots, start)?.river) return { code: 'point-in-river', at: start };
+  for (; next < points.length; next++) {
+    const to = points[next] as Hex;
+    const join = sameHex(to, keep) ? undefined : joinAt(drawn, points, next);
+    if (join && 'code' in join) return join;
+    if (join && spotAt(spots, to)?.river) return { code: 'point-in-river', at: to };
+    const leaving = join && directionTo(join.tail[0] as Hex, join.tail[1] as Hex);
+    const part = findRoad(sketch, spots, path, to, points.slice(next + 1), leaving);
+    if (!part) return { code: 'road-blocked', at: to, from: path.at(-1) as Hex };
+    path = [...path, ...part.slice(1)];
+    if (join) return [...path, ...join.tail.slice(1)];
   }
   return path;
+}
+
+/** The rest of the older road that passes a point and, in their order, all after it. */
+function joinAt(
+  drawn: readonly Older[],
+  points: readonly Hex[],
+  index: number,
+): { readonly tail: readonly Hex[] } | SketchFault | undefined {
+  const at = points[index] as Hex;
+  const tails = drawn.flatMap(({ road }) => (placeIn(road, at) < 0 ? [] : [road.slice(placeIn(road, at))]));
+  const missedIn = (tail: readonly Hex[]) =>
+    points.slice(index).find((point, i, rest) => {
+      const before = rest[i - 1];
+      return placeIn(tail, point) < 0 || (before && placeIn(tail, before) >= placeIn(tail, point));
+    });
+  const tail = tails.find((one) => !missedIn(one));
+  if (tail) return { tail };
+  const [first] = tails;
+  return first && { code: 'point-missed', at: missedIn(first) ?? at };
+}
+
+/** What a road that is put together from its own part and older ones may still have wrong. */
+function flawOf(road: readonly Hex[], points: readonly Hex[], drawn: readonly Older[]): SketchFault | undefined {
+  const again = road.find((cell, i) => placeIn(road, cell) < i);
+  if (again) return { code: 'road-loops', at: again };
+  const same = drawn.some(
+    ({ road: other }) => other.length === road.length && other.every((cell, i) => sameHex(cell, road[i] as Hex)),
+  );
+  return same ? { code: 'way-twice', at: points[0] as Hex } : undefined;
 }
 
 /** The next stretch of a road. It keeps off the shore, off steep ground and off other roads, and winds a little. */
@@ -264,7 +301,7 @@ function findRoad(
   later: readonly Hex[],
   leaving: number | undefined,
 ): Hex[] | undefined {
-  const { bridges, bends, seed } = sketch;
+  const { bridges, bends, seed, cover } = sketch;
   const own = new Set(path.map(hexKey));
   // A point still to come is not walked over before its turn.
   const shut = new Set([...own, ...later.map(hexKey)]);
@@ -278,7 +315,7 @@ function findRoad(
     cost(cell, direction, before) {
       const spot = spotAt(spots, cell);
       const goal = sameHex(cell, to);
-      if (shut.has(hexKey(cell)) || (spot?.road && !goal)) return Infinity;
+      if (shut.has(hexKey(cell)) || ((spot?.road || cover.has(hexKey(cell))) && !goal)) return Infinity;
       const from = beside(cell, opposite(direction));
       const straight = before === undefined || direction === before;
       const behind = spotAt(spots, from);
@@ -300,33 +337,34 @@ function findRoad(
 }
 
 /** From the keep outward a road keeps its height until a straight cell can carry a slope. */
-function slope(spots: Spots, roads: readonly (readonly Hex[])[]): void {
+function slope(spots: Spots, roads: readonly (readonly Hex[])[], faults: SketchFault[]): void {
   /** The height at which a cell's far end leaves off. */
   const settled = new Map<string, number>();
   for (const road of roads) {
     const outward = [...road].reverse().map((cell) => spotAt(spots, cell) as Spot);
-    let height = (outward[0] as Spot).height;
-    for (const [i, spot] of outward.entries()) {
-      const known = settled.get(hexKey(spot));
-      if (known !== undefined) {
-        height = known;
+    for (let from = 0; from < outward.length; ) {
+      if (settled.has(hexKey(outward[from] as Spot))) {
+        from += 1;
         continue;
       }
-      const wanted = spot.height;
-      const [inner, outer] = [outward[i - 1], outward[i + 1]];
-      spot.height = height;
-      if (wanted !== height && inner && outer && isStraight(spot.road) && !spot.river && !spot.bridge) {
-        const rise = Math.min(2, Math.abs(wanted - height));
-        if (wanted > height) {
-          spot.slope = { direction: directionTo(spot, outer), rise };
-          height += rise;
-        } else {
-          spot.slope = { direction: directionTo(spot, inner), rise };
-          height -= rise;
-          spot.height = height;
-        }
+      // A stretch of its own: to the gate, or to where it meets a road that has its height already, at a split.
+      let to = from;
+      while (to < outward.length && !settled.has(hexKey(outward[to] as Spot))) to += 1;
+      const start =
+        from === 0 ? (outward[0] as Spot).height : (settled.get(hexKey(outward[from - 1] as Spot)) as number);
+      const met = outward[to];
+      const end = met && settled.get(hexKey(met));
+      const wanted = outward.slice(from, to).map((spot) => spot.height);
+      let height = climb(outward, from, to, start, (i) => wanted[i - from] as number);
+      // Following the land it arrived too high or too low: then it makes for that height from the start.
+      if (end !== undefined && height !== end) height = climb(outward, from, to, start, () => end);
+      if (met && height !== end) faults.push({ code: 'road-too-steep', at: hexOf(met) });
+      for (const [i, spot] of outward.slice(from, to).entries()) {
+        const outer = outward[from + i + 1];
+        const climbs = spot.slope && outer && spot.slope.direction === directionTo(spot, outer);
+        settled.set(hexKey(spot), spot.height + (climbs ? (spot.slope?.rise ?? 0) : 0));
       }
-      settled.set(hexKey(spot), height);
+      from = to;
     }
   }
   // Beside a road a cliff is two high at most, so nothing hides it.
@@ -338,6 +376,35 @@ function slope(spots: Spots, roads: readonly (readonly Hex[])[]): void {
       other.height = Math.min(Math.max(other.height, spot.height - 2), spot.height + 2);
     }
   }
+}
+
+/** Gives the cells of a stretch their heights, from `height` on; returns the height it ends at. */
+function climb(
+  outward: readonly Spot[],
+  from: number,
+  to: number,
+  height: number,
+  wantedAt: (index: number) => number,
+): number {
+  let now = height;
+  for (let i = from; i < to; i++) {
+    const spot = outward[i] as Spot;
+    const [inner, outer] = [outward[i - 1], outward[i + 1]];
+    const wanted = wantedAt(i);
+    spot.height = now;
+    delete spot.slope;
+    if (wanted === now || !inner || !outer || !isStraight(spot.road) || spot.river || spot.bridge) continue;
+    const rise = Math.min(2, Math.abs(wanted - now));
+    if (wanted > now) {
+      spot.slope = { direction: directionTo(spot, outer), rise };
+      now += rise;
+    } else {
+      spot.slope = { direction: directionTo(spot, inner), rise };
+      now -= rise;
+      spot.height = now;
+    }
+  }
+  return now;
 }
 
 /** Counts how far each cell is from a road. */

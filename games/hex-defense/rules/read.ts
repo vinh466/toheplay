@@ -28,7 +28,8 @@ export function reader(report: (path: string) => void) {
       return least;
     },
     list(value: unknown, path: string, most: number): readonly unknown[] {
-      if (Array.isArray(value) && value.length > 0 && value.length <= most) return value;
+      // A copy, so that a hole in it reads as a value that is missing.
+      if (Array.isArray(value) && value.length > 0 && value.length <= most) return Array.from(value as unknown[]);
       wrong(path);
       return [];
     },
