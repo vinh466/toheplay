@@ -1,0 +1,75 @@
+// Opens a level, plays and draws it, and leaves it, again and again on one renderer, and counts what stays on the
+// graphics card. For engines.ts: it needs a browser. The count is taken at WebGL itself, of what was made less what was
+// deleted, so it also sees what Three.js forgot.
+import { createRenderer, createScene } from '../client/scene/scene.ts';
+import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
+import { command, newGame, step } from '../rules/game.ts';
+import { spots } from './bot.ts';
+
+const COUNTED = ['Buffer', 'Texture', 'Framebuffer', 'Renderbuffer', 'Program', 'Shader', 'VertexArray'] as const;
+type Held = Record<(typeof COUNTED)[number], number>;
+
+/** Counts from now on. */
+function count(gl: object): Held {
+  const held = Object.fromEntries(COUNTED.map((name) => [name, 0])) as Held;
+  const calls = gl as Record<string, (...args: unknown[]) => unknown>;
+  for (const name of COUNTED) {
+    const make = calls[`create${name}`]?.bind(gl);
+    const remove = calls[`delete${name}`]?.bind(gl);
+    if (!make || !remove) throw new Error(`no create${name}`);
+    const living = new Set<unknown>();
+    calls[`create${name}`] = (...args) => {
+      const made = make(...args);
+      living.add(made);
+      held[name] = living.size;
+      return made;
+    };
+    calls[`delete${name}`] = (it) => {
+      living.delete(it);
+      held[name] = living.size;
+      return remove(it);
+    };
+  }
+  return held;
+}
+
+export interface Leaving {
+  /** What the card holds after each time a level was left. */
+  readonly left: readonly Held[];
+  /** What it held while the last one was open. */
+  readonly open: Held;
+  /** What the shaders that stay were made for. */
+  readonly shaders: readonly string[];
+}
+
+export function openAndLeave(times: number): Leaving {
+  const renderer = createRenderer();
+  const held = count(renderer.getContext());
+  const left: Held[] = [];
+  let open = { ...held };
+  for (let i = 0; i < times; i++) {
+    const scene = createScene(renderer, LEVEL.map, () => {});
+    const state = newGame(LEVEL);
+    state.gold = [100_000];
+    for (const [n, { q, r }] of spots(LEVEL.map).slice(0, 9).entries()) {
+      const kind = LEVEL.towers[n % LEVEL.towers.length];
+      if (kind) command(LEVEL, state, { type: 'build', player: 0, q, r, kind });
+    }
+    command(LEVEL, state, { type: 'wave', player: 0 });
+    scene.resize(360, 520);
+    scene.setHour('day');
+    const [cell] = spots(LEVEL.map);
+    for (let now = 50; now <= 8000; now += 50) {
+      scene.show(step(LEVEL, state), now);
+      if (now === 4000) scene.setHour('night', now);
+      // A few pictures are enough: with towers and enemies, shots and bursts, a chosen cell, and the hour turning.
+      if (now % 1000 === 0) scene.draw(state, 0.5, now, cell && { hex: cell, range: 2048 });
+    }
+    open = { ...held };
+    scene.dispose();
+    left.push({ ...held });
+  }
+  const shaders = (renderer.info.programs ?? []).map((program) => (program as unknown as { type: string }).type);
+  renderer.dispose();
+  return { left, open, shaders };
+}

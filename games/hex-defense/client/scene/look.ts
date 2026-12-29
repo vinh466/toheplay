@@ -1,0 +1,41 @@
+// What the picture must know of a tower and of an enemy. Each has a file with its look (towers/, enemies/), and looks.ts
+// lists them all: a kind without one does not compile.
+import type { Color } from 'three';
+import type { Model } from './shapes.ts';
+
+/** A tower at one of its levels. Lengths are from the ground of its cell. */
+export interface TowerForm {
+  readonly stands: () => Model;
+  /** What turns to where the tower aims, and how high its middle is. It points along z. */
+  readonly turns?: { readonly model: () => Model; readonly at: number };
+  readonly top: number;
+  /** Where its lamp hangs. */
+  readonly lampAt: number;
+}
+
+export interface ShotLook {
+  readonly shape: 'bolt' | 'ball';
+  readonly size: number;
+  readonly colour: Color;
+  /** Where it leaves the tower. */
+  readonly from: number;
+  /** How high it rises above the straight line on its way. */
+  readonly arc: number;
+  /** How wide the light around it is. */
+  readonly halo: number;
+  /** The burst where it hits more than one. */
+  readonly burst: Color;
+}
+
+export interface TowerLook {
+  /** One for each level in content/units.ts. */
+  readonly forms: readonly TowerForm[];
+  readonly lamp: Color;
+  readonly shot: ShotLook;
+}
+
+export interface EnemyLook {
+  /** Its radius on the road; the model is about 1 in radius, stands on height 0 and looks along z. */
+  readonly size: number;
+  readonly model: () => Model;
+}

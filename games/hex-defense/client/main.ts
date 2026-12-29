@@ -1,10 +1,10 @@
 // Thủ Thành's entry: connects to the hub, then starts the game. Spec: docs/product/games/hex-defense.md.
 import { connect, GameSdkError } from '@toheplay/game-sdk';
 import '@toheplay/ui/fonts.css';
-import './style.css';
+import './ui/style.css';
 import manifest from '../game.json' with { type: 'json' };
-import { copyFor } from './copy.ts';
 import { startGame } from './game.ts';
+import { copyFor } from './ui/copy.ts';
 
 const root = document.querySelector<HTMLElement>('#game');
 if (!root) throw new Error('#game is missing from index.html');

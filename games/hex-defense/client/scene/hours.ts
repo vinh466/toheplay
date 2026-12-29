@@ -1,5 +1,5 @@
 // The hours of the day. The style is one, whatever the hour: lamps, deep colours, long shadows (owner, 2026-12-28). An
-// hour is a set of colours and two lights; the shapes (models.ts) name a paint, never a colour. A new variant, such as
+// hour is a set of colours and two lights; the shapes (shapes.ts) name a paint, never a colour. A new variant, such as
 // snow, is one more value in each paint, and a line in HOURS and LIGHTS.
 import { Color } from 'three';
 

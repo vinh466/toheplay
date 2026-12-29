@@ -1,6 +1,7 @@
 // Plays the known games and draws the sketches in Chromium and in WebKit: node test/engines.ts. Two phones in one room
 // each play for themselves, so an engine that counts differently would tear them apart; and a map drawn in the Studio is
-// the map of the command line. Node is checked by known.test.ts and sketch.test.ts.
+// the map of the command line. Node is checked by known.test.ts and sketch.test.ts. It also opens a level and leaves it
+// again, ten times, and counts what stays on the graphics card, which only a browser has.
 // `pnpm conformance` runs this, on every pull request.
 
 import { fileURLToPath } from 'node:url';
@@ -30,11 +31,16 @@ await Promise.all(
     try {
       const page = await browser.newPage();
       await page.addScriptTag({ content: code });
-      const { played, drawn } = await page.evaluate(
+      const { played, drawn, leaving } = await page.evaluate(
         (drafts) => {
-          const { playKnown, drawSketch } = (globalThis as unknown as { everywhere: typeof Everywhere }).everywhere;
+          const { playKnown, drawSketch, openAndLeave } = (globalThis as unknown as { everywhere: typeof Everywhere })
+            .everywhere;
           const drawings = drafts.map((draft) => drawSketch(draft).drawn);
-          return { played: playKnown(), drawn: drawings.map((one) => one && { land: one.land, gates: one.gates }) };
+          return {
+            played: playKnown(),
+            drawn: drawings.map((one) => one && { land: one.land, gates: one.gates }),
+            leaving: openAndLeave(10),
+          };
         },
         files.map(({ draft }) => draft),
       );
@@ -43,7 +49,18 @@ await Promise.all(
       const name = `${engine.name()} ${browser.version()}`;
       console.log(`${name}: ${same ? 'the same games' : 'OTHER GAMES'}`);
       console.log(`${name}: ${others.length > 0 ? 'OTHER MAPS' : `the same ${files.length} maps`}`);
-      if (same && others.length === 0) return;
+      // All but the shaders of shadows, which are the renderer's own and outlive a level.
+      const { shaders } = leaving;
+      const own = { Buffer: 0, Texture: 0, Framebuffer: 0, Renderbuffer: 0, Shader: 0, VertexArray: 0 };
+      const clean =
+        shaders.every((made) => made === 'MeshDepthMaterial') &&
+        leaving.left.length === 10 &&
+        leaving.left.every((held) => isDeepStrictEqual(held, { ...own, Program: shaders.length }));
+      const count = (held: object) => Object.values(held).reduce((sum: number, n: number) => sum + n, 0);
+      const sums = `${count(leaving.open)} things while open, ${count(leaving.left.at(-1) ?? {})} after`;
+      console.log(`${name}: ${clean ? 'nothing left' : 'SOMETHING LEFT'} on the graphics card by ten levels, ${sums}`);
+      if (same && others.length === 0 && clean) return;
+      if (!clean) console.error(JSON.stringify(leaving, null, 2));
       if (!same) console.error(JSON.stringify({ known, played }, null, 2));
       if (others.length > 0) console.error(others.map((file) => file.name).join(', '));
       process.exitCode = 1;

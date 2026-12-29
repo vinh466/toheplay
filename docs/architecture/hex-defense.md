@@ -40,8 +40,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `rules/` | The game as a pure machine: state, commands, events | `rules`, `content` |
 | `content/` | Towers, enemies, levels: numbers and text | `rules` for types and hexagons |
 | `sketch/` | The tool that makes a level's cells from a sketch. Not part of what phones load | `rules` |
-| `client/scene/` *(td-parts)* | The picture: renderer, camera, land, one file for each tower and enemy, hours | `rules`, `content`, Three.js |
-| `client/ui/` *(td-parts)* | Panels, buttons, words: plain DOM | `rules`, `content` |
+| `client/scene/` | The picture: camera, land, one file for each tower and enemy, what moves, marks, hours | `rules`, `content`, Three.js |
+| `client/ui/` | Panels, buttons, words, the keys on the map: plain DOM | `rules`, `content`, the SDK for its types |
 | `client/net/` *(td-coop)* | A seat in a room | `rules` |
 | `client/` | The flow, the clock, the save; the only place that knows all of the above | everything |
 
@@ -49,12 +49,15 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   came of it. Nobody but the rules changes the state.
 - **No bus, no container.** A step returns its events in a list, and each part is given what it needs when it is made.
   Both would hide who calls whom in a game of this size.
-- **A check keeps the borders** *(td-parts)*: `rules/` and `content/` never import the picture, the DOM or Three.js.
+- **The panels hold no state of the game.** They are shown it and say what was asked; the flow decides.
+- **A test keeps the borders** of this table, import by import (`test/borders.test.ts`). `rules/`, `content/` and
+  `sketch/` are also compiled without the browser's names (`tsconfig.pure.json`), and may use of `Math` only what every
+  engine computes alike: no sine, no root, no power.
 
 ## 2. Flow and clock
 
 - **The flow** is one value: `levels`, `playing`, `over`. Playing holds a level, its state, a scene and its panels, and
-  gives all of it back when it is left *(td-parts: `dispose` for the scene; td-screens: the levels)*.
+  gives all of it back when it is left *(td-screens; the scene can already go)*.
 - **The clock** turns screen time into whole steps, 20 a second. One picture brings at most 100 ms; a longer gap is
   dropped, not caught up. The picture is drawn between the last step and the next.
 - **Speed** is more steps for the same time. **Pause** is none; commands are still taken *(td-screens)*. **Reading** is
@@ -109,7 +112,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   that read more of it: heights and hours *(td-world)*, whose land *(td-coop)*, last forms *(td-forms)*.
 - **Reading a level never throws.** `readLevel` gives the level, or a list of faults, each a code and its place. The
   words belong to whoever shows them.
-- **World and grid:** `client/place.ts` alone turns a cell into a place in the picture and back. Heights are only in the
+- **World and grid:** `client/scene/place.ts` alone turns a cell into a place in the picture and back. Heights are only in the
   picture; the rules are flat, until high ground is tried ([the page](../product/games/hex-defense.md#maps)).
 - **A cell is free** when it is grass, holds no tower in the state, and lies where this player may build. Nothing else
   keeps count of it.
@@ -147,7 +150,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   off the screen is not drawn; zoomed out, where a cell is narrower than 30 px, all show their far mesh. A wall that a
   neighbour hides is never made. So a picture costs what is on the screen, not how large the land is.
 - **Everything that comes in numbers is instanced:** one shape for each kind, many places. Each has room for its largest
-  crowd from the start; nothing is made or thrown away while playing. What is off the screen gets no place.
+  crowd from the start: a tower on every free cell of this level, and the largest wave a level may have. Only what is in the picture is
+  sent to the graphics card. Nothing is made or thrown away while playing. What is off the screen gets no place.
 - **One small picture holds every colour** *(td-world)*, 128 × 32: a corner names its column; the hour, the season and
   the player's colour change the picture, not the corners.
 - **Lamplight is a picture of its own** *(td-light)*, 256 × 256, seen from above, drawn in one call however many lamps
@@ -162,15 +166,17 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   view leaves it, a tower is built or sold, or the hour turns. Enemies have a soft disc instead.
 - **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
   best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
-- **One look for each tower and enemy** *(td-parts)*: a record with its shapes for each level, near and far, its light,
-  its shot and its fall, required by its type. A new tower without a look does not compile; today it is drawn as a
-  cannon. A last form *(td-forms)* has a look of its own too: a foot, a head that turns where it aims, how high it
-  stands and where its shot leaves.
+- **One look for each tower and enemy,** a file each in `scene/towers/` and `scene/enemies/`: for a tower what stands and
+  what turns at each level, how high it is, its lamp and its shot; for an enemy its shape and size. `scene/looks.ts` lists
+  them, required by the type: a kind without a look does not compile, and nothing in the picture asks for a kind by
+  name. Later: far shapes *(td-world)*, a fall *(td-feel)*. A last form *(td-forms)* has a look of its own too: a foot,
+  a head that turns where it aims, how high it stands and where its shot leaves.
 - **Enemies walk** *(td-art)* by a texture that holds the moves of their bones: one draw for each kind, however many.
 - **Two qualities** *(td-feel)*: the full one; and a simple one without shadows, with far meshes sooner, fewer particles
   and a pixel ratio of at most 1.5. The game measures its first seconds and chooses; the player can change it.
-- **It can go away:** everything made is given back, counted by a test that opens and leaves a level ten times
-  *(td-parts)*.
+- **It can go away.** The page has one renderer, since a phone allows few; a scene is made on it for one level, and
+  `dispose` gives back everything it made. A test opens and leaves a level ten times and counts at WebGL itself: nothing
+  stays but the renderer's own shaders for shadows. Whoever adds something to the scene gives it back there.
 
 ## 7. The camera
 
@@ -280,6 +286,8 @@ fewer pixels; then smaller lands.
 | Rules, hexagons, levels, save, clock, camera | Unit tests | every commit |
 | The same game as before | Whole games by bots with a known fingerprint, one for each level | every commit |
 | The same game and the same maps everywhere | Those games and every sketch in Node (`test/known.test.ts`, `test/sketch.test.ts`), Chromium and WebKit (`test/engines.ts`, run by `pnpm conformance`) | every pull request |
+| The parts of the page | The borders, a look for each level, room for the fullest picture (`test/borders.test.ts`, `test/scene.test.ts`) | every commit |
+| A level that is left leaves nothing | Ten times in Chromium and WebKit, counted at WebGL (`test/leaving.ts`, run by `test/engines.ts`) | every pull request |
 | Balance | The lab: each level by three kinds of bot at three strengths, against the targets of the game's page *(td-balance)* | a change of `content` or `rules` |
 | Networks | Two to four phones, simulated Wi-Fi, 4G, poor 4G, one that drops, one that is spoiled *(td-coop)* | a change of `rules` or `net` |
 | Buttons at a cell | Every cell of every level on a phone upright, on its side, and a computer: nothing off the screen, nothing over another, 44 px and more, how much road in reach is hidden *(td-act)* | every commit |

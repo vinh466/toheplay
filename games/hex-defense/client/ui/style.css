@@ -1,5 +1,5 @@
 /* The game's own look: a dark frame around a lit map, the lamps' amber for what goes on. The sky's colour comes from
-   client/hours.ts and turns with the hour, so the frame is the same in both themes. */
+   client/scene/hours.ts and turns with the hour, so the frame is the same in both themes. */
 :root {
   --ink: #f6f4fb;
   --soft: #b9bdd6;
