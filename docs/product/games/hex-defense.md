@@ -381,8 +381,8 @@ the player's.**
 | Tháp nói gì (what the card says; C) | player | how many it fells here | plain numbers; one sentence |
 | Số sát thương (numbers over enemies) | player | added up; on a weak device only the falls | every hit; only the falls; off |
 | Bảng sức đánh (the meter) | player | small | open; only after each wave; off |
-| Hình (the picture) | player, for each device | what the device can do | fine; simple |
-| Nhạc (how loud the music is) | player, for each device | medium | 0 to 100% |
+| Hình (the picture) | player, for touch and mouse apart | what the device can do | fine; simple |
+| Nhạc (how loud the music is) | player, for touch and mouse apart | medium | 0 to 100% |
 | Dạng cuối (last forms; D) | map | three | two; none |
 | Mỗi dạng mấy tháp (how many towers of each; E) | map | one for each player | as many as one pays for |
 | Chọn tháp ngắm con nào (choosing the aim; F) | map | yes | no |

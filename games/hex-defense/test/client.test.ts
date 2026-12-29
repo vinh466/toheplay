@@ -1,7 +1,8 @@
 import { inspectSaveData, manifestSchema } from '@toheplay/contract';
 import { describe, expect, it } from 'vitest';
-import { createClock, MAX_FRAME_MS, STEP_MS } from '../client/clock.ts';
+import { createClock, MAX_FRAME_MS, READING_PACE, STEP_MS } from '../client/clock.ts';
 import { isState, readSave, writeSave } from '../client/save.ts';
+import type { KeptSettings } from '../client/settings/store.ts';
 import { walk } from '../client/ui/board.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
 import manifest from '../game.json' with { type: 'json' };
@@ -10,6 +11,15 @@ import { fromOffset, hexKey } from '../rules/hex.ts';
 import { RULES } from '../rules/level.ts';
 import type { Cell, GameMap } from '../rules/map.ts';
 import { spots } from './bot.ts';
+
+const NONE: KeptSettings = { all: {}, maps: {} };
+/** Settings for every level to come, each with a value of its own. */
+const FULL: KeptSettings = {
+  all: { reading: 'same', 'picture.touch': 'simple' },
+  maps: Object.fromEntries(
+    Array.from({ length: 16 }, (_, i) => [`level-${i}`, { reading: 'slow', 'picture.mouse': 'fine' }]),
+  ),
+};
 
 /** The fullest game there can be: a tower on every cell, in the thick of the last wave. */
 function fullest(): State {
@@ -27,14 +37,14 @@ describe('the save', () => {
   it('comes back as it was, within the budget at its fullest', () => {
     const game = fullest();
     expect(game.foes.length).toBeGreaterThan(10);
-    const data = writeSave({ speed: 2, game });
+    const data = writeSave({ speed: 2, settings: FULL, game });
     expect(inspectSaveData(data, manifestSchema.parse(manifest).budgets.saveBytes)).toBeUndefined();
-    expect(readSave(JSON.parse(JSON.stringify(data)))).toEqual({ speed: 2, game, dropped: false });
+    expect(readSave(JSON.parse(JSON.stringify(data)))).toEqual({ speed: 2, settings: FULL, game, dropped: false });
   });
 
   it('drops a game that does not read, and keeps the speed', () => {
     const game = fullest();
-    const good = JSON.parse(JSON.stringify(writeSave({ speed: 3, game })));
+    const good = JSON.parse(JSON.stringify(writeSave({ speed: 3, settings: NONE, game })));
     for (const spoil of [
       { level: 'nowhere' },
       { level: 'constructor' },
@@ -53,19 +63,20 @@ describe('the save', () => {
     ]) {
       expect(readSave({ ...good, game: { ...good.game, ...spoil } }), JSON.stringify(spoil)).toEqual({
         speed: 3,
+        settings: NONE,
         game: null,
         dropped: true,
       });
     }
-    const nothing = { speed: 1, game: null, dropped: false };
+    const nothing = { speed: 1, settings: NONE, game: null, dropped: false };
     for (const raw of [null, 7, 'x', [], {}, { version: 2 }, { version: 9, game: 4 }]) {
       expect(readSave(raw)).toEqual(nothing);
     }
   });
 
   it('drops a game of other rules or of a changed level, says so only if it was not over, and keeps the speed', () => {
-    const good = JSON.parse(JSON.stringify(writeSave({ speed: 3, game: fullest() })));
-    const lost = { speed: 3, game: null, dropped: true };
+    const good = JSON.parse(JSON.stringify(writeSave({ speed: 3, settings: NONE, game: fullest() })));
+    const lost = { speed: 3, settings: NONE, game: null, dropped: true };
     expect(readSave({ ...good, rules: RULES - 1 })).toEqual(lost);
     expect(readSave({ ...good, rules: RULES + 1 })).toEqual(lost);
     expect(readSave({ ...good, hash: '0'.repeat(64) })).toEqual(lost);
@@ -77,8 +88,13 @@ describe('the save', () => {
   });
 
   it('says nothing about a lost game in which nothing was done', () => {
-    const untouched = JSON.parse(JSON.stringify(writeSave({ speed: 2, game: newGame(LEVEL) })));
-    expect(readSave({ ...untouched, rules: RULES - 1 })).toEqual({ speed: 2, game: null, dropped: false });
+    const untouched = JSON.parse(JSON.stringify(writeSave({ speed: 2, settings: NONE, game: newGame(LEVEL) })));
+    expect(readSave({ ...untouched, rules: RULES - 1 })).toEqual({
+      speed: 2,
+      settings: NONE,
+      game: null,
+      dropped: false,
+    });
   });
 
   it('is not a game of this level if it has a tower the level does not open', () => {
@@ -86,13 +102,20 @@ describe('the save', () => {
     expect(isState(fullest(), { ...LEVEL, towers: ['arrow', 'cannon'] })).toBe(false);
   });
 
-  it('keeps the speed when there is no game', () => {
-    const data = JSON.parse(JSON.stringify(writeSave({ speed: 2, game: null })));
-    expect(readSave(data)).toEqual({ speed: 2, game: null, dropped: false });
+  it('keeps the speed and the settings when there is no game', () => {
+    const data = JSON.parse(JSON.stringify(writeSave({ speed: 2, settings: FULL, game: null })));
+    expect(readSave(data)).toEqual({ speed: 2, settings: FULL, game: null, dropped: false });
   });
 });
 
 describe('the clock', () => {
+  it('takes every step a game needs, only later, while one reads', () => {
+    const clock = createClock();
+    let steps = 0;
+    for (let i = 0; i < 100; i++) steps += clock.advance(STEP_MS, READING_PACE).steps;
+    expect(steps).toBeCloseTo(100 * READING_PACE, -0.5);
+  });
+
   it('takes the same steps on a slow screen and on a fast one', () => {
     const count = (frame: number) => {
       const clock = createClock();

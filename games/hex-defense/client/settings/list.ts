@@ -1,0 +1,22 @@
+// What a player can set, in one list: the drawer shows it, the store keeps it, and whoever is concerned asks for a
+// value by its name. A new setting is a line here, its words in ui/copy.ts, and one place that asks. Only what does
+// something is in the list. None of it ever reaches the rules: a preference never changes how a game turns out.
+
+export interface Setting {
+  readonly options: readonly [string, string, ...string[]];
+  /** What holds when nothing was chosen; one of the options. */
+  readonly base: string;
+  /** Kept once for touch and once for mouse: saves travel between a weak phone and a strong computer. */
+  readonly byDevice?: true;
+}
+
+export const SETTINGS = {
+  /** Time runs slower while a cell is chosen or the drawer is open during a wave. */
+  reading: { options: ['slow', 'same'], base: 'slow' },
+  picture: { options: ['fine', 'simple'], base: 'fine', byDevice: true },
+} as const satisfies Readonly<Record<string, Setting>>;
+
+export type SettingId = keyof typeof SETTINGS;
+export type ValueOf<Id extends SettingId> = (typeof SETTINGS)[Id]['options'][number];
+
+export const SETTING_IDS = Object.keys(SETTINGS) as SettingId[];

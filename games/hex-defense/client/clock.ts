@@ -5,6 +5,8 @@ import { STEPS_PER_SECOND } from '../content/units.ts';
 export const STEP_MS = 1000 / STEPS_PER_SECOND;
 /** The most screen time one frame may bring. */
 export const MAX_FRAME_MS = 100;
+/** How fast time runs while the player reads. */
+export const READING_PACE = 0.2;
 
 export interface Clock {
   /** Steps to take now, and how far the picture is between the last step and the next, 0 to 1. */

@@ -1,7 +1,7 @@
 // Thủ Thành on the hub (packet td-slice): from the shelf to the map, a tower and a wave by keys and by finger, on
 // without a network, and back with the save on the server. The map is a 3D canvas, so the test reads the game from its
 // save.
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { PUSH_SPACING_MS } from '../src/sync/numbers.ts';
 import { deviceProfile, deviceRecord, expect, join, seedSave, serverRow, test, url } from './support.ts';
 
@@ -126,4 +126,104 @@ test('a game from before the rules changed is gone, with a line that says so, an
   await hub.getByRole('button', { name: 'Bắt đầu đợt 1' }).click();
   await expect(hub.getByText('Đợt 1 đang tới.')).toBeVisible();
   await expect(hub.getByText('Luật chơi vừa đổi')).toHaveCount(0);
+});
+
+test.describe('the settings', () => {
+  test.use({ hasTouch: true });
+
+  interface WithSettings {
+    readonly settings: { readonly all: Record<string, string>; readonly maps: Record<string, Record<string, string>> };
+  }
+  const settings = async (page: Page) => ((await kept(page)) as (Kept & WithSettings) | undefined)?.settings;
+
+  for (const { width, height, by } of [
+    { width: 360, height: 780, by: 'touch' },
+    { width: 780, height: 360, by: 'keys' },
+    { width: 1280, height: 800, by: 'mouse' },
+  ] as const) {
+    test(`are set by ${by} at ${width} × ${height}, for every map or only this one, and stay`, async ({
+      page,
+      backend,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await join(page, backend);
+      await page.goto(url(ID));
+      const game = frame(page);
+      const opener = game.getByRole('button', { name: 'Cài đặt' });
+      const drawer = game.getByRole('dialog', { name: 'Cài đặt' });
+      const option = (group: RegExp, name: string) =>
+        drawer.getByRole('group', { name: group }).getByRole('radio', { name });
+      const press = async (target: Locator) => {
+        if (by === 'touch') await target.tap();
+        else if (by === 'mouse') await target.click();
+        else {
+          await target.focus();
+          // A radio button is chosen by a space, any other by Enter.
+          await target.press((await target.getAttribute('type')) === 'radio' ? 'Space' : 'Enter');
+        }
+      };
+      await press(opener);
+      await expect(drawer).toBeVisible();
+
+      // Nothing is cut off at the sides, and what is below can be reached.
+      const { inside, wide } = await drawer.evaluate((it) => {
+        const { left, right, top, bottom } = it.getBoundingClientRect();
+        const { innerWidth, innerHeight } = window;
+        const within = left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight;
+        return { inside: within, wide: it.scrollWidth - it.clientWidth };
+      });
+      expect(inside, 'the drawer is on the screen').toBe(true);
+      expect(wide, 'nothing sticks out').toBeLessThanOrEqual(0);
+
+      await press(option(/^Đang đọc/, 'Không'));
+      await expect.poll(async () => (await settings(page))?.all).toEqual({ reading: 'same' });
+      await press(option(/^Thay đổi/, 'Chỉ map này'));
+      await press(option(/^Hình/, 'Nhẹ'));
+      await expect.poll(async () => Object.values((await settings(page))?.maps.first ?? {})).toEqual(['simple']);
+      await expect(drawer.getByRole('group', { name: 'Hình Chỉ map này' })).toBeVisible();
+      // The button that closes is free, also when the drawer is scrolled to its end.
+      await drawer.getByRole('button', { name: 'Về như cũ' }).scrollIntoViewIfNeeded();
+      await press(drawer.getByRole('button', { name: 'Đóng' }));
+      await expect(drawer).toBeHidden();
+      await expect(opener).toBeFocused();
+
+      await page.reload();
+      await press(opener);
+      await expect(option(/^Đang đọc/, 'Không')).toBeChecked();
+      await expect(option(/^Hình/, 'Nhẹ')).toBeChecked();
+      await press(drawer.getByRole('button', { name: 'Về như cũ' }));
+      await expect(option(/^Đang đọc/, 'Có')).toBeChecked();
+      await expect(option(/^Hình/, 'Đẹp')).toBeChecked();
+      await expect.poll(() => settings(page)).toEqual({ all: {}, maps: {} });
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
+    });
+  }
+
+  test('time slows while a cell is chosen during a wave, says so, and does not once it is switched off', async ({
+    page,
+    backend,
+  }) => {
+    await join(page, backend);
+    await page.goto(url(ID));
+    const game = frame(page);
+    const board = game.locator('#board');
+    const note = game.getByText('Đang xem nên giặc đi chậm lại');
+    await expect(board).toBeVisible();
+    await board.press('ArrowRight');
+    await expect(note).toBeHidden();
+    await board.press('Escape');
+    await game.getByRole('button', { name: 'Bắt đầu đợt 1' }).click();
+    await board.press('ArrowRight');
+    await expect(note).toBeVisible();
+    // The game is kept every three seconds of a wave: sixty steps, or twelve while one reads.
+    await expect.poll(async () => (await kept(page))?.game?.step ?? 0).toBeGreaterThan(0);
+    expect((await kept(page))?.game?.step).toBeLessThan(45);
+    await game.getByRole('button', { name: 'Cài đặt' }).click();
+    await game
+      .getByRole('group', { name: /^Đang đọc/ })
+      .getByRole('radio', { name: 'Không' })
+      .click();
+    await expect(note).toBeHidden();
+  });
 });

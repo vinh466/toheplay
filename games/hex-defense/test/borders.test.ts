@@ -11,8 +11,9 @@ const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
   content: ['rules'],
   sketch: ['rules'],
   'client/scene': ['rules', 'content', 'three'],
-  'client/ui': ['rules', 'content', 'type @toheplay/game-sdk'],
-  client: ['rules', 'content', 'client/scene', 'client/ui', 'three', '@toheplay', 'game.json'],
+  'client/settings': [],
+  'client/ui': ['rules', 'content', 'client/settings', 'type @toheplay/game-sdk'],
+  client: ['rules', 'content', 'client/scene', 'client/settings', 'client/ui', 'three', '@toheplay', 'game.json'],
 };
 /** What every engine computes alike. A sine or a root may differ in its last digit, and then two phones part. */
 const EXACT = ['abs', 'ceil', 'floor', 'imul', 'max', 'min', 'round', 'sign', 'trunc'];

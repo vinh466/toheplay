@@ -1,6 +1,16 @@
 // The game's words (look §1), in Vietnamese and English.
 import type { Locale } from '@toheplay/game-sdk';
 import type { TowerKind } from '../../content/units.ts';
+import type { SettingId, ValueOf } from '../settings/list.ts';
+
+/** The words of every setting and of every option it has. */
+type SettingWords = {
+  readonly [Id in SettingId]: {
+    readonly name: string;
+    readonly about: string;
+    readonly options: Readonly<Record<ValueOf<Id>, string>>;
+  };
+};
 
 const vi = {
   lives: 'Mạng',
@@ -8,7 +18,7 @@ const vi = {
   wave: 'Đợt',
   start: (wave: number) => `Bắt đầu đợt ${wave}`,
   waveOn: (wave: number) => `Đợt ${wave} đang tới. Vẫn xây thêm được.`,
-  speed: (times: number) => `Tốc độ ${times}×`,
+  speed: 'Tốc độ',
   pickCell: 'Chạm một ô cỏ để xây tháp.',
   towers: { arrow: 'Cung', cannon: 'Pháo', frost: 'Băng' } satisfies Record<TowerKind, string>,
   about: {
@@ -31,6 +41,27 @@ const vi = {
   cell: { grass: 'Ô cỏ', road: 'Đường đi', tree: 'Cây', rock: 'Đá' },
   saveFailed: 'Chưa lưu được ván này.',
   dropped: 'Luật chơi vừa đổi nên ván cũ không chơi tiếp được. Đây là ván mới.',
+  slowed: 'Đang xem nên giặc đi chậm lại',
+  settings: {
+    title: 'Cài đặt',
+    open: 'Cài đặt',
+    scope: 'Thay đổi áp dụng cho',
+    all: 'Mọi map',
+    map: 'Chỉ map này',
+    back: 'Về như cũ',
+    list: {
+      reading: {
+        name: 'Đang đọc thì giặc đi chậm',
+        about: 'Khi đang chọn một ô hoặc mở bảng này giữa đợt.',
+        options: { slow: 'Có', same: 'Không' },
+      },
+      picture: {
+        name: 'Hình',
+        about: 'Nhẹ thì bỏ bóng đổ và bớt nét, cho máy yếu. Điện thoại và máy tính nhớ riêng.',
+        options: { fine: 'Đẹp', simple: 'Nhẹ' },
+      },
+    } satisfies SettingWords as SettingWords,
+  },
   noGraphics: 'Máy này chưa vẽ được hình 3D. Thử một trình duyệt khác.',
   noHub: 'Hãy mở trò chơi này từ Tò He.',
   timeout: 'Không kết nối được với Tò He.',
@@ -45,7 +76,7 @@ const en: Copy = {
   wave: 'Wave',
   start: (wave) => `Start wave ${wave}`,
   waveOn: (wave) => `Wave ${wave} is coming. You can still build.`,
-  speed: (times) => `Speed ${times}×`,
+  speed: 'Speed',
   pickCell: 'Tap a grass cell to build a tower.',
   towers: { arrow: 'Bow', cannon: 'Cannon', frost: 'Frost' },
   about: { arrow: 'Fast, one at a time.', cannon: 'Slow, hits a group.', frost: 'Slows a group.' },
@@ -64,6 +95,27 @@ const en: Copy = {
   cell: { grass: 'Grass', road: 'Road', tree: 'Tree', rock: 'Rock' },
   saveFailed: 'This game is not saved yet.',
   dropped: 'The rules have changed, so your last game cannot go on. This is a new one.',
+  slowed: 'Enemies slow down while you look',
+  settings: {
+    title: 'Settings',
+    open: 'Settings',
+    scope: 'Changes hold for',
+    all: 'Every map',
+    map: 'Only this map',
+    back: 'Back as it was',
+    list: {
+      reading: {
+        name: 'Enemies slow down while you read',
+        about: 'While a cell is chosen or this is open, during a wave.',
+        options: { slow: 'Yes', same: 'No' },
+      },
+      picture: {
+        name: 'Picture',
+        about: 'Simple has no shadows and is less sharp, for weak devices. Phones and computers remember their own.',
+        options: { fine: 'Fine', simple: 'Simple' },
+      },
+    },
+  },
   noGraphics: 'This device cannot draw 3D yet. Try another browser.',
   noHub: 'Open this game from Tò He.',
   timeout: 'Could not connect to Tò He.',

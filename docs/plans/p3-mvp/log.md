@@ -437,8 +437,8 @@ Append-only. Newest last.
     night, with chosen cells, all three kinds of shot, bursts, slowed enemies and the hour turning. So are the cells
     under a hundred points of the screen, and the colours of the sky.
   - A tower or an enemy without a look no longer compiles: tried with one of each.
-  - The limit of 100 towers of a kind and level is gone; there is room for one on every free cell. Room for all would have sent
-    more to the graphics card in every picture, so only what is in the picture is sent.
+  - The limit of 100 towers of a kind and level is gone; there is room for one on every free cell. Room for all would
+    have sent more to the graphics card in every picture, so only what is in the picture is sent.
   - A level left is a level gone. Counted at WebGL while one is open: 226 things; after: 4, the renderer's own shaders
     for shadows. The first form of this test only asked that nothing grows, and let materials through that were never
     given back; now it asks for nothing.
@@ -450,3 +450,17 @@ Append-only. Newest last.
   - A phone loads 0.8 kB more (gzip).
   - For `td-world`: whatever a scene makes it must give back in its `dispose`, or `pnpm conformance` fails. For
     `td-settings`: the panel is told what to show, so a setting reaches it through the flow.
+- **2026-12-29. `td-parts` merged (#52); `td-settings` built.** The first thing to see since the ground began: a button
+  beside the speed opens "Cài đặt", with two settings, each for every map or only for this one.
+  - **Two that do something:** the picture, fine or simple (no shadows, at most 1.5 dots for a point); and whether time
+    slows to a fifth while one reads. The second is on from the start, as Q-050 has it, so a wave now slows while a cell
+    is chosen, and a line on the map says why.
+  - **Changed against the design:** the picture was to be kept on the device only. A game may keep nothing outside its
+    save, and saves travel between devices, so it is kept once for touch and once for mouse.
+  - **Moved:** the game's own settings (last forms, how many of each, the aim) come with `td-forms`, which brings what
+    they set. Until then they would be a form that nothing reads. With them go the table of the game's precedence and
+    locked rules.
+  - The settings of sixteen levels, every one with values of their own for touch and mouse, take less than 2 kB.
+  - The drawer was set by touch, keys and mouse at three sizes in both engines, inside the hub.
+  - A phone loads 2.5 kB more (gzip).
+  - No setting needed more than a line to explain, so none went.

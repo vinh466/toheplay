@@ -41,7 +41,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `content/` | Towers, enemies, levels: numbers and text | `rules` for types and hexagons |
 | `sketch/` | The tool that makes a level's cells from a sketch. Not part of what phones load | `rules` |
 | `client/scene/` | The picture: camera, land, one file for each tower and enemy, what moves, marks, hours | `rules`, `content`, Three.js |
-| `client/ui/` | Panels, buttons, words, the keys on the map: plain DOM | `rules`, `content`, the SDK for its types |
+| `client/settings/` | What a player can set, and which value holds | nothing |
+| `client/ui/` | Panels, the drawer, buttons, words, the keys on the map: plain DOM | `rules`, `content`, `client/settings`, the SDK for its types |
 | `client/net/` *(td-coop)* | A seat in a room | `rules` |
 | `client/` | The flow, the clock, the save; the only place that knows all of the above | everything |
 
@@ -61,9 +62,9 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **The clock** turns screen time into whole steps, 20 a second. One picture brings at most 100 ms; a longer gap is
   dropped, not caught up. The picture is drawn between the last step and the next.
 - **Speed** is more steps for the same time. **Pause** is none; commands are still taken *(td-screens)*. **Reading** is
-  a fifth of the steps, alone and only while something is shown or a panel is open during a wave *(td-act,
-  [Q-050](../questions.md#q-050-how-does-one-act))*. It is the clock's own affair: the rules never know, so a game is
-  the same however long one reads.
+  a fifth of the steps, alone and only while a cell is chosen or the drawer is open during a wave
+  ([Q-050](../questions.md#q-050-how-does-one-act); a setting); a line on the map says so. It is the clock's own affair:
+  the rules never know, so a game is the same however long one reads.
 - **Drawn only when something changes**, so a waiting game costs no battery.
 
 ## 3. State, commands, events
@@ -112,8 +113,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   that read more of it: heights and hours *(td-world)*, whose land *(td-coop)*, last forms *(td-forms)*.
 - **Reading a level never throws.** `readLevel` gives the level, or a list of faults, each a code and its place. The
   words belong to whoever shows them.
-- **World and grid:** `client/scene/place.ts` alone turns a cell into a place in the picture and back. Heights are only in the
-  picture; the rules are flat, until high ground is tried ([the page](../product/games/hex-defense.md#maps)).
+- **World and grid:** `client/scene/place.ts` alone turns a cell into a place in the picture and back. Heights are only
+  in the picture; the rules are flat, until high ground is tried ([the page](../product/games/hex-defense.md#maps)).
 - **A cell is free** when it is grass, holds no tower in the state, and lies where this player may build. Nothing else
   keeps count of it.
 - **A level is checked before it is built into the game:** every gate reaches the keep, no road visits a cell twice, at
@@ -150,8 +151,9 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   off the screen is not drawn; zoomed out, where a cell is narrower than 30 px, all show their far mesh. A wall that a
   neighbour hides is never made. So a picture costs what is on the screen, not how large the land is.
 - **Everything that comes in numbers is instanced:** one shape for each kind, many places. Each has room for its largest
-  crowd from the start: a tower on every free cell of this level, and the largest wave a level may have. Only what is in the picture is
-  sent to the graphics card. Nothing is made or thrown away while playing. What is off the screen gets no place.
+  crowd from the start: a tower on every free cell of this level, and the largest wave a level may have. Only what is in
+  the picture is sent to the graphics card. Nothing is made or thrown away while playing. What is off the screen gets no
+  place.
 - **One small picture holds every colour** *(td-world)*, 128 × 32: a corner names its column; the hour, the season and
   the player's colour change the picture, not the corners.
 - **Lamplight is a picture of its own** *(td-light)*, 256 × 256, seen from above, drawn in one call however many lamps
@@ -166,11 +168,11 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   view leaves it, a tower is built or sold, or the hour turns. Enemies have a soft disc instead.
 - **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
   best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
-- **One look for each tower and enemy,** a file each in `scene/towers/` and `scene/enemies/`: for a tower what stands and
-  what turns at each level, how high it is, its lamp and its shot; for an enemy its shape and size. `scene/looks.ts` lists
-  them, required by the type: a kind without a look does not compile, and nothing in the picture asks for a kind by
-  name. Later: far shapes *(td-world)*, a fall *(td-feel)*. A last form *(td-forms)* has a look of its own too: a foot,
-  a head that turns where it aims, how high it stands and where its shot leaves.
+- **One look for each tower and enemy,** a file each in `scene/towers/` and `scene/enemies/`: for a tower what stands
+  and what turns at each level, how high it is, its lamp and its shot; for an enemy its shape and size. `scene/looks.ts`
+  lists them, required by the type: a kind without a look does not compile, and nothing in the picture asks for a kind
+  by name. Later: far shapes *(td-world)*, a fall *(td-feel)*. A last form *(td-forms)* has a look of its own too: a
+  foot, a head that turns where it aims, how high it stands and where its shot leaves.
 - **Enemies walk** *(td-art)* by a texture that holds the moves of their bones: one draw for each kind, however many.
 - **Two qualities** *(td-feel)*: the full one; and a simple one without shadows, with far meshes sooner, fewer particles
   and a pixel ratio of at most 1.5. The game measures its first seconds and chooses; the player can change it.
@@ -316,21 +318,23 @@ game wait for REQ-GAMES-013.
 
 ## 14. Settings, hits and tallies
 
-**Settings** *(td-settings)*. What can be set is [on the game's page](../product/games/hex-defense.md#settings). One
-list, `SETTINGS`: name, whose, options, base. The drawer, the store and the start of a game read it, so a new setting is
-one line there and one place that asks `get(id)`.
+**Settings.** What can be set is [on the game's page](../product/games/hex-defense.md#settings). One list, `SETTINGS` in
+`client/settings/list.ts`: options, base, and whether it is kept for touch and mouse apart. The drawer and the store
+read it, so a new setting is a line there, its words in both languages, which the type asks for, and one place that asks
+`get(id)`. Only what does something is in it: now the picture and the slower time; each packet adds its own.
 
 | Whose | Which value holds, the first that is there |
 | --- | --- |
-| A player's | this map → every map → what suits this device → the base |
-| The game's | the map, if it locks it → what whoever opens the game chose → the map's own value → the base |
+| A player's | this map → every map → what suits this device *(td-feel)* → the base |
+| The game's *(td-forms)* | the map, if it locks it → what whoever opens the game chose → the map's own value → the base |
 
-- **The rules get values, never settings:** `start(level, chosen)` puts the game's settings into the state once. So they
-  are in the save, in the first line of a room, and the same for all. A preference never enters the state or a room.
-- **Where they are kept:** a player's in the save, at most 2 kB `[A]`; how good the picture is and what the device chose
-  for itself on the device only, since a player may own a weak phone and a strong computer. The contract does not
-  change.
-- **A value nobody knows any more** falls through to the next in the row.
+- **The rules get values, never settings** *(td-forms)*: `start(level, chosen)` puts the game's settings into the state
+  once. So they are in the save, in the first line of a room, and the same for all. A preference never enters the state
+  or a room.
+- **Where they are kept:** a player's in the save, at most 2 kB. A game may keep nothing elsewhere, and saves travel, so
+  the picture is kept once for touch and once for mouse: a weak phone does not make the computer's picture simple.
+- **A value nobody knows any more** falls through to the next in the row, and stays in the save: another device may have
+  a newer game that knows it.
 
 **Hits** *(td-numbers)*. One event for each hit: which enemy, how much it lost, by which tower and player, whether it
 fell, how much brittle ice added, whether armour took more than half. Sound, sparks, numbers and tallies all read this

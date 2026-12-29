@@ -3,12 +3,14 @@
 import { fromOffset, type Hex, hexKey } from '../../rules/hex.ts';
 import type { GameMap } from '../../rules/map.ts';
 import type { Copy } from './copy.ts';
-import { el } from './dom.ts';
+import { el, write } from './dom.ts';
 
 export interface Board {
   readonly element: HTMLElement;
   /** Tells a screen reader. */
   say(text: string): void;
+  /** A line over the map, or none. */
+  note(text: string): void;
 }
 
 export interface BoardAsks {
@@ -60,11 +62,17 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
   });
   const spoken = el('p', 'unseen');
   spoken.setAttribute('aria-live', 'polite');
-  element.append(canvas, spoken);
+  const note = el('p', 'note');
+  note.hidden = true;
+  element.append(canvas, note, spoken);
   return {
     element,
     say(text) {
       spoken.textContent = text;
+    },
+    note(text) {
+      note.hidden = text === '';
+      write(note, text);
     },
   };
 }

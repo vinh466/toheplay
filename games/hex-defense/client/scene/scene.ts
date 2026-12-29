@@ -31,7 +31,12 @@ export interface Preview {
   readonly range: number;
 }
 
+/** `simple` is for weak devices: no shadows, and fewer dots. */
+export type Quality = 'fine' | 'simple';
+
 export interface LevelScene {
+  /** Takes hold with the next `resize`. */
+  setQuality(quality: Quality): void;
   resize(width: number, height: number): void;
   /** Turns the light to an hour, slowly when `now` is given. */
   setHour(hour: Hour, now?: number): void;
@@ -53,6 +58,9 @@ export function createRenderer(): WebGLRenderer {
   renderer.toneMapping = NeutralToneMapping;
   return renderer;
 }
+
+/** Dots for each point of the screen. Past 2 the eye gains little and a phone's chip pays for every one. */
+const MOST_DOTS: Readonly<Record<Quality, number>> = { fine: 2, simple: 1.5 };
 
 const topOf = (tower: Tower): number => TOWER_LOOKS[tower.kind].forms[tower.level]?.top ?? 0;
 const HIGHEST = Math.max(...Object.values(TOWER_LOOKS).flatMap(({ forms }) => forms.map(({ top }) => top)));
@@ -87,11 +95,15 @@ export function createScene(renderer: WebGLRenderer, map: GameMap, onSky: (colou
     return ray.ray.intersectPlane(plane, spot);
   };
 
+  let quality: Quality = 'fine';
   return {
+    setQuality(next) {
+      quality = next;
+      sky.setShadows(next === 'fine');
+    },
     resize(width, height) {
       if (width <= 0 || height <= 0) return;
-      // Past 2 the eye gains little and a phone's chip pays for every pixel.
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, MOST_DOTS[quality]));
       renderer.setSize(width, height, false);
       frameMap(camera, bounds, width / height);
     },

@@ -7,14 +7,16 @@ import { FIRST_LEVEL, levelById } from '../content/levels.ts';
 import { TOWERS } from '../content/units.ts';
 import { type Command, command, type GameEvent, levelOf, newGame, type State, step, towerAt } from '../rules/game.ts';
 import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
-import { createClock } from './clock.ts';
+import { createClock, READING_PACE } from './clock.ts';
 import { createFrames } from './frames.ts';
 import { readSave, SPEEDS, type Speed, writeSave } from './save.ts';
 import { hourOf } from './scene/hours.ts';
 import { createRenderer, createScene, type Preview } from './scene/scene.ts';
+import { createSettings } from './settings/store.ts';
 import { createBoard } from './ui/board.ts';
 import { copyFor } from './ui/copy.ts';
 import { el } from './ui/dom.ts';
+import { createDrawer } from './ui/drawer.ts';
 import { createPanel } from './ui/panel.ts';
 import { createStats } from './ui/stats.ts';
 
@@ -29,6 +31,9 @@ export function startGame(session: Session, root: HTMLElement): void {
   let state: State = saved.game ?? newGame(FIRST_LEVEL);
   const level = levelById(state.level) ?? FIRST_LEVEL;
   const { map } = level;
+  // A finger or a mouse is what tells a phone from a computer; nothing else about the device is asked.
+  const device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
+  const settings = createSettings(saved.settings, level.id, device);
   let chosen: Hex | undefined;
   let paused = false;
   let message = saved.dropped ? copy.dropped : '';
@@ -47,6 +52,7 @@ export function startGame(session: Session, root: HTMLElement): void {
   const scene = createScene(renderer, map, (sky) => {
     document.body.style.background = sky;
   });
+  scene.setQuality(settings.get('picture'));
   const canvas = renderer.domElement;
 
   const calm = prefersReducedMotion();
@@ -61,12 +67,16 @@ export function startGame(session: Session, root: HTMLElement): void {
   theme(session.theme);
 
   const over = () => state.phase === 'won' || state.phase === 'lost';
-  const stats = createStats(copy, () => {
-    if (paused) return;
-    speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
-    keep();
-    render();
-  });
+  const stats = createStats(
+    copy,
+    () => {
+      if (paused) return;
+      speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
+      keep();
+      render();
+    },
+    () => drawer.open(),
+  );
   const board = createBoard(canvas, copy, {
     map,
     pick: (x, y) => scene.pick(x, y, state.towers),
@@ -83,12 +93,25 @@ export function startGame(session: Session, root: HTMLElement): void {
     },
     focusMap: () => canvas.focus(),
   });
-  root.replaceChildren(stats.element, board.element, panel.element);
+  const drawer = createDrawer(copy, settings, {
+    changed: () => {
+      scene.setQuality(settings.get('picture'));
+      size();
+      keep();
+      render();
+    },
+    turned: render,
+  });
+  root.replaceChildren(stats.element, board.element, panel.element, drawer.element);
+
+  /** Time runs slower while the player looks at something during a wave, if they want it so. */
+  const isReading = () =>
+    state.phase === 'wave' && (chosen !== undefined || drawer.isOpen) && settings.get('reading') === 'slow';
 
   let kept = 0;
   function keep(): void {
     kept = performance.now();
-    session.save(writeSave({ speed, game: state })).then(
+    session.save(writeSave({ speed, settings: settings.keep(), game: state })).then(
       () => {
         if (message === copy.saveFailed) message = '';
         render();
@@ -107,6 +130,7 @@ export function startGame(session: Session, root: HTMLElement): void {
     const { lives, gold, wave } = state;
     stats.show({ lives, gold: gold[PLAYER] ?? 0, wave, waves: level.waves.length, speed });
     panel.show(state, chosen, message);
+    board.note(isReading() ? copy.slowed : '');
   }
 
   function give(order: Command): void {
@@ -172,7 +196,7 @@ export function startGame(session: Session, root: HTMLElement): void {
 
   const clock = createClock();
   const frames = createFrames((now, elapsed) => {
-    const { steps, between } = clock.advance(elapsed, speed);
+    const { steps, between } = clock.advance(elapsed, isReading() ? speed * READING_PACE : speed);
     const moving = state.phase === 'wave';
     for (let i = 0; i < steps; i++) {
       // Between waves the rules stand still, so a map left open costs nothing and changes nothing.
@@ -192,11 +216,11 @@ export function startGame(session: Session, root: HTMLElement): void {
   canvas.addEventListener('webglcontextrestored', () => {
     stale = true;
   });
-  const size = () => {
+  function size(): void {
     scene.resize(board.element.clientWidth, board.element.clientHeight);
     // A canvas is emptied by its new size: drawn at once, or it blinks.
     scene.draw(state, 1, 0, preview());
-  };
+  }
   new ResizeObserver(size).observe(board.element);
   size();
 
