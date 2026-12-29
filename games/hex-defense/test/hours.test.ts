@@ -1,6 +1,6 @@
 import { contrastRatio } from '@toheplay/ui/contrast';
 import { describe, expect, it } from 'vitest';
-import { blend, freshLight, HOURS, hourOf, LIGHTS } from '../client/hours.ts';
+import { blend, freshLight, HOURS, hourOf, LIGHTS } from '../client/scene/hours.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
 
 const WAVES = FIRST_LEVEL.waves.length;

@@ -430,3 +430,19 @@ Append-only. Newest last.
     part, which it did not, so it finds them by itself.
   - Painted rock lay under a road in four lands. A road now goes round what is painted; the paint was taken away there,
     so these lands have the same roads as before.
+- **2026-12-29. `td-sketch` merged (#51); `td-parts` built.** The page of Thủ Thành is in parts now. Nothing new to see.
+  - `view.ts` and `models.ts` became `client/scene/`, `game.ts` the flow, `client/ui/` and `frames.ts`. The largest file
+    has some 220 lines, against 505.
+  - The picture is the same, byte for byte, in Chromium and WebKit on this machine: eight moments by day, at dusk and at
+    night, with chosen cells, all three kinds of shot, bursts, slowed enemies and the hour turning. So are the cells
+    under a hundred points of the screen, and the colours of the sky.
+  - A tower or an enemy without a look no longer compiles: tried with one of each.
+  - The limit of 100 towers of a kind and level is gone; the room follows from the level. Room for all would have sent
+    more to the graphics card in every picture, so only what is in the picture is sent.
+  - A level left is a level gone. Counted at WebGL while one is open: 226 things; after: 4, the renderer's own shaders
+    for shadows. The first form of this test only asked that nothing grows, and let materials through that were never
+    given back; now it asks for nothing.
+  - Eighteen rules were broken one by one in copies: sixteen were caught at once, the two about materials after that.
+  - A phone loads 0.8 kB more (gzip).
+  - For `td-world`: whatever a scene makes it must give back in its `dispose`, or `pnpm conformance` fails. For
+    `td-settings`: the panel is told what to show, so a setting reaches it through the flow.

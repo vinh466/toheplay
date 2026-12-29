@@ -88,7 +88,7 @@ What a person paints and sets; `sketch/` turns it into cells. It is data, in the
 - **`pnpm --filter @toheplay/game-hex-defense draw`** draws every sketch again, prints what changed, and seals. If
   one has a fault, all faults are listed and no file is touched.
 
-## 3. The four parts under two pages *(td-parts, td-studio)*
+## 3. The four parts under two pages *(td-studio)*
 
 | Part | Does | Runs in |
 | --- | --- | --- |

@@ -1,5 +1,5 @@
 // Where a cell is in the picture, and back.
-import { type Hex, roundHex } from '../rules/hex.ts';
+import { type Hex, roundHex } from '../../rules/hex.ts';
 
 export const SQRT3 = Math.sqrt(3);
 

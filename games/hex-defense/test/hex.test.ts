@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toHex, toWorld } from '../client/place.ts';
+import { toHex, toWorld } from '../client/scene/place.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
 import { DIRECTIONS, fromOffset, hexDistance, lengthSquared, toOffset, UNIT } from '../rules/hex.ts';
 import { roadPoint } from '../rules/map.ts';

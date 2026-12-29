@@ -8,7 +8,7 @@ export function chance(seed: number, a: number, b: number, what = 0): number {
     Math.imul(a, 0x27d4eb2d) ^ Math.imul(b, 0x165667b1) ^ Math.imul(seed, 0x9e3779b1) ^ Math.imul(what, 0x5bd1e995);
   mixed = Math.imul(mixed ^ (mixed >>> 15), 0x85ebca6b);
   mixed = Math.imul(mixed ^ (mixed >>> 13), 0xc2b2ae35);
-  return ((mixed ^ (mixed >>> 16)) >>> 0) / 2 ** 32;
+  return ((mixed ^ (mixed >>> 16)) >>> 0) / 0x1_0000_0000;
 }
 
 /** A number from 0 to 1 that changes slowly from cell to cell, over about `size` cells: for woods, and winding roads. */

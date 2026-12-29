@@ -2,10 +2,13 @@ import { inspectSaveData, manifestSchema } from '@toheplay/contract';
 import { describe, expect, it } from 'vitest';
 import { createClock, MAX_FRAME_MS, STEP_MS } from '../client/clock.ts';
 import { isState, readSave, writeSave } from '../client/save.ts';
+import { walk } from '../client/ui/board.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
 import manifest from '../game.json' with { type: 'json' };
 import { command, newGame, type State, step } from '../rules/game.ts';
+import { fromOffset, hexKey } from '../rules/hex.ts';
 import { RULES } from '../rules/level.ts';
+import type { Cell, GameMap } from '../rules/map.ts';
 import { spots } from './bot.ts';
 
 /** The fullest game there can be: a tower on every cell, in the thick of the last wave. */
@@ -104,5 +107,31 @@ describe('the clock', () => {
   it('drops a long gap instead of leaping, and goes faster on request', () => {
     expect(createClock().advance(60_000, 1).steps).toBe(MAX_FRAME_MS / STEP_MS);
     expect(createClock().advance(STEP_MS, 3).steps).toBe(3);
+  });
+});
+
+describe('the arrow keys on the map', () => {
+  // Odd rows lie half a cell to the right; `#` is road, `t` a tree.
+  const cells = ['..#.', '.t..', '....'].flatMap((line, row) =>
+    [...line].map((mark, column): Cell => {
+      const ground = mark === '#' ? 'road' : mark === 't' ? 'tree' : 'grass';
+      return { ...fromOffset(column, row), ground };
+    }),
+  );
+  const map: GameMap = { ...LEVEL.map, cells, byKey: new Map(cells.map((cell) => [hexKey(cell), cell])) };
+  const from = (column: number, row: number, key: string) => walk(map, fromOffset(column, row), key);
+
+  it('step over what cannot hold a tower, and keep the column', () => {
+    expect(from(1, 0, 'ArrowRight')).toEqual(fromOffset(3, 0));
+    expect(from(1, 0, 'ArrowDown')).toEqual(fromOffset(1, 2));
+    expect(from(1, 2, 'ArrowUp')).toEqual(fromOffset(1, 0));
+    expect(from(2, 1, 'ArrowLeft')).toEqual(fromOffset(0, 1));
+  });
+
+  it('stop at the edge, and other keys do nothing', () => {
+    expect(from(3, 0, 'ArrowRight')).toBeUndefined();
+    expect(from(0, 2, 'ArrowDown')).toBeUndefined();
+    expect(from(1, 0, 'Enter')).toBeUndefined();
+    expect(from(1, 0, 'toString')).toBeUndefined();
   });
 });

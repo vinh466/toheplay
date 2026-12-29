@@ -1,6 +1,6 @@
 // The game's words (look §1), in Vietnamese and English.
 import type { Locale } from '@toheplay/game-sdk';
-import type { TowerKind } from '../content/units.ts';
+import type { TowerKind } from '../../content/units.ts';
 
 const vi = {
   lives: 'Mạng',
