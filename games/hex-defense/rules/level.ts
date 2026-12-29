@@ -4,6 +4,7 @@
 import { ENEMIES, type EnemyKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { DIRECTIONS, fromOffset, type Hex, hexKey, UNIT } from './hex.ts';
 import type { Cell, GameMap, Gate, Ground, Road } from './map.ts';
+import { isRecord, type Reader, reader } from './read.ts';
 
 /** Raised whenever a rule or a number changes a game: test/known.json holds the games it stands for. */
 export const RULES = 2;
@@ -73,51 +74,6 @@ const GROUND: ReadonlyMap<string, Ground> = new Map([
 /** Nothing larger is even looked at, so a broken file cannot keep a phone busy. */
 const MOST = { rows: 200, columns: 200, gates: 12, ways: 4, waves: 100, groups: 60 } as const;
 
-type Raw = Record<string, unknown>;
-const isRecord = (value: unknown): value is Raw => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** Takes values out of the file one by one and writes down what is wrong with them. */
-function reader(faults: Fault[]) {
-  const wrong = (path: string) => void faults.push({ code: 'field', path });
-  return {
-    wrong,
-    /** The record at a path, with these names and no others. */
-    record(value: unknown, path: string, names: readonly string[], also: readonly string[] = []): Raw {
-      if (!isRecord(value)) {
-        wrong(path);
-        return {};
-      }
-      const dot = path ? `${path}.` : '';
-      for (const name of Object.keys(value)) {
-        if (!names.includes(name) && !also.includes(name)) wrong(`${dot}${name}`);
-      }
-      return value;
-    },
-    whole(value: unknown, path: string, least: number, most: number): number {
-      if (Number.isSafeInteger(value) && (value as number) >= least && (value as number) <= most)
-        return value as number;
-      wrong(path);
-      return least;
-    },
-    list(value: unknown, path: string, most: number): readonly unknown[] {
-      if (Array.isArray(value) && value.length > 0 && value.length <= most) return value;
-      wrong(path);
-      return [];
-    },
-    text(value: unknown, path: string, form: RegExp): string {
-      if (typeof value === 'string' && form.test(value)) return value;
-      wrong(path);
-      return '';
-    },
-    oneOf<T extends string>(value: unknown, path: string, names: readonly T[]): T {
-      const found = names.find((name) => name === value);
-      if (found === undefined) wrong(path);
-      return found ?? (names[0] as T);
-    },
-  };
-}
-type Reader = ReturnType<typeof reader>;
-
 /** Reads a level's file. It never throws, whatever it is given. */
 export function readLevel(raw: unknown): Read {
   if (!isRecord(raw) || raw.format !== FORMAT || !Number.isSafeInteger(raw.version)) {
@@ -126,7 +82,7 @@ export function readLevel(raw: unknown): Read {
   // What a later form means is not guessed at.
   if ((raw.version as number) > FORM) return { faults: [{ code: 'newer-form' }] };
   const faults: Fault[] = [];
-  const read = reader(faults);
+  const read = reader((path) => faults.push({ code: 'field', path }));
   const top = read.record(raw, '', ['format', 'version', 'rules', 'id', 'hash', 'play'], ['draft']);
   read.whole(top.version, 'version', 1, FORM);
   // Nor are rules this game does not have yet.

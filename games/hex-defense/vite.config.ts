@@ -31,11 +31,27 @@ function gameManifest(): Plugin {
   };
 }
 
+/** Leaves the sketch out of a level's file: it is for whoever draws the level, and no phone reads it. */
+export function withoutSketches(): Plugin {
+  return {
+    name: 'toheplay-without-sketches',
+    // Before Vite turns the JSON into a module.
+    enforce: 'pre',
+    transform: {
+      filter: { id: /\/content\/levels\/[^/]+\.json$/ },
+      handler(source) {
+        const { draft: _draft, ...level } = JSON.parse(source) as Record<string, unknown>;
+        return { code: JSON.stringify(level), map: null };
+      },
+    },
+  };
+}
+
 export default defineConfig({
   root: fileURLToPath(new URL('./client', import.meta.url)),
   base: './',
   publicDir: false,
-  plugins: [gameManifest()],
+  plugins: [withoutSketches(), gameManifest()],
   build: {
     outDir: fileURLToPath(new URL('./dist', import.meta.url)),
     emptyOutDir: true,

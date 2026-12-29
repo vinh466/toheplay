@@ -39,6 +39,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | --- | --- | --- |
 | `rules/` | The game as a pure machine: state, commands, events | `rules`, `content` |
 | `content/` | Towers, enemies, levels: numbers and text | `rules` for types and hexagons |
+| `sketch/` | The tool that makes a level's cells from a sketch. Not part of what phones load | `rules` |
 | `client/scene/` *(td-parts)* | The picture: renderer, camera, land, one file for each tower and enemy, hours | `rules`, `content`, Three.js |
 | `client/ui/` *(td-parts)* | Panels, buttons, words: plain DOM | `rules`, `content` |
 | `client/net/` *(td-coop)* | A seat in a room | `rules` |
@@ -91,18 +92,18 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **A fingerprint** of the state tells whether two copies are the same game. Every change of rules or numbers changes it
   on purpose, in the same commit.
 - **Versions.** `RULES` is a whole number, raised with every change of rules or numbers that changes a game. A save
-  names it, and the hash of its level, so a changed level alone needs no new version. A game under way from other rules or from a changed level is dropped with one
-  line on the screen; the speed is kept, and so will be the lamps won.
+  names it, and the hash of its level, so a changed level alone needs no new version. A game under way from other rules
+  or from a changed level is dropped with one line on the screen; the speed is kept, and so will be the lamps won.
 
 ## 4. Grid, maps, levels
 
 - **Hexagons in axial coordinates** `q, r`; the squared distance is q² + qr + r², so no square root and no rounding
   enters the rules. A cell is 1024 units.
-- **A map is a sketch** *(td-sketch, td-world)*: its outline, heights, roads as a few points, rivers, and where woods
-  grow. A tool on the developer's machine turns it into cells: a clean coast, roads and rivers that join, bridges and
-  slopes only where a road runs straight, and woods, rocks and houses only where nothing can be built. The cells are
-  checked in as text, one line for each row, as today's one map is. The tool computes with fractions, which two phones
-  may round differently, so a phone never runs it: rules, saves and friends all read the same cells.
+- **A map is a sketch**: a person paints land, heights and what must stay free, wood or rock, and sets the points of
+  roads and rivers. A tool on the developer's machine, `sketch/`, turns it into cells: a clean coast, rivers and roads
+  that join, bridges and slopes only where a road runs straight, and woods where nothing is built. The cells are checked
+  in as text, a line for each row; a phone never runs the tool. [Its form](packs-and-studio.md#a-sketch). Houses and
+  kinds of trees come with *td-world*, lands for friends with *td-coop*.
 - **A level** is one file, `content/levels/<id>.json`: its land, gates and roads, waves, gold and lives, and the towers
   it opens. The rules get the level and know no other. [Its form](packs-and-studio.md#2-a-pack) grows with the packets
   that read more of it: heights and hours *(td-world)*, whose land *(td-coop)*, last forms *(td-forms)*.
@@ -114,8 +115,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   keeps count of it.
 - **A level is checked before it is built into the game:** every gate reaches the keep, no road visits a cell twice, at
   least 12 free cells lie beside each road `[A]`, a wave has at most 200 enemies `[A]`, and the land has at most 700
-  cells. Later: 1,150 cells for friends *(td-coop)*; roads side by side only where they join or split, which is a matter
-  of drawing *(td-sketch)*; numbers with which it can be won and lost *(td-balance)*.
+  cells. Later: 1,150 cells for friends *(td-coop)*; numbers with which it can be won and lost *(td-balance)*.
 - **How strong its enemies are is found, not guessed** *(td-balance)*. A level says how often an ordinary player should
   win; the lab halves the range of the enemies' health until its bot does, and writes the number into the level. A
   change of a tower's numbers is followed by one run for all levels, about two minutes.
@@ -279,7 +279,7 @@ fewer pixels; then smaller lands.
 | --- | --- | --- |
 | Rules, hexagons, levels, save, clock, camera | Unit tests | every commit |
 | The same game as before | Whole games by bots with a known fingerprint, one for each level | every commit |
-| The same game everywhere | Those games in Node (`test/known.test.ts`), Chromium and WebKit (`test/engines.ts`, run by `pnpm conformance`) | every pull request |
+| The same game and the same maps everywhere | Those games and every sketch in Node (`test/known.test.ts`, `test/sketch.test.ts`), Chromium and WebKit (`test/engines.ts`, run by `pnpm conformance`) | every pull request |
 | Balance | The lab: each level by three kinds of bot at three strengths, against the targets of the game's page *(td-balance)* | a change of `content` or `rules` |
 | Networks | Two to four phones, simulated Wi-Fi, 4G, poor 4G, one that drops, one that is spoiled *(td-coop)* | a change of `rules` or `net` |
 | Buttons at a cell | Every cell of every level on a phone upright, on its side, and a computer: nothing off the screen, nothing over another, 44 px and more, how much road in reach is hidden *(td-act)* | every commit |
