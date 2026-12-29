@@ -9,6 +9,7 @@ sources:
   - docs/research/2026-12-28-large-maps-and-co-op.md
   - docs/research/2026-12-28-borders-campaign-and-bosses.md
   - docs/research/2026-12-29-acting-on-a-cell-and-last-forms.md
+  - docs/research/2026-12-29-numbers-settings-and-growth.md
   - docs/research/2026-12-28-engines-and-growth.md
   - docs/decisions/0014-a-frame-for-many-games.md
 ---
@@ -21,8 +22,8 @@ co-op](../research/2026-12-28-large-maps-and-co-op.md), the [round on borders, l
 bosses](../research/2026-12-28-borders-campaign-and-bosses.md) and the [round on acting and last
 forms](../research/2026-12-29-acting-on-a-cell-and-last-forms.md). A part that is not in the code yet names the packet
 that brings it, in *italics*; the order of packets is in the
-[plan](../plans/p3-mvp/plan.md#m9--the-tower-defense-alone). *td-act* and *td-forms* are proposals until the owner
-answers Q-049 to Q-054.
+[plan](../plans/p3-mvp/plan.md#m9--the-tower-defense-alone). How a new level is made and
+reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md).
 
 ## 1. Parts
 
@@ -118,8 +119,8 @@ answers Q-049 to Q-054.
   cell names its land: one of three, or the common one.
 - **Who is missing** is told to the rules when a game starts, or by an order later: their land reads as common, the
   cells do not change. The enemies' health follows how many play. So one map serves three, two and one.
-- **No map editor now:** `pnpm lab` shows a level as it will look. Tiled comes with someone who draws maps by hand
-  ([Q-042](../questions.md#q-042-how-are-maps-made)); its file would end in the same cells.
+- **A level is a pack, and the Studio draws it** *(td-studio)*: [its own page](packs-and-studio.md), proposed. Until
+  then `pnpm lab` shows a level as it will look ([Q-042](../questions.md#q-042-how-are-maps-made)).
 
 ## 5. Paths
 
@@ -300,3 +301,53 @@ game wait for REQ-GAMES-013.
 | The room does not answer | "Đang vào lại…"; the map waits | comes back by itself; after a minute offers to go on alone `[A]` |
 | Two copies differ | A short stop | section 10 |
 | An error in the code | One line and "Mở lại" | the save stays; reported once the platform has telemetry (REQ-GAMES-013) |
+
+## 14. Settings, hits and tallies
+
+**Settings** *(td-settings)*. What can be set is [on the game's page](../product/games/hex-defense.md#settings). One
+list, `SETTINGS`: name, whose, options, base. The drawer, the store and the start of a game read it, so a new setting is
+one line there and one place that asks `get(id)`.
+
+| Whose | Which value holds, the first that is there |
+| --- | --- |
+| A player's | this map → every map → what suits this device → the base |
+| The game's | the map, if it locks it → what whoever opens the game chose → the map's own value → the base |
+
+- **The rules get values, never settings:** `start(level, chosen)` puts the game's settings into the state once. So they
+  are in the save, in the first line of a room, and the same for all. A preference never enters the state or a room.
+- **Where they are kept:** a player's in the save, at most 2 kB `[A]`; how good the picture is and what the device chose
+  for itself on the device only, since a player may own a weak phone and a strong computer. The contract does not
+  change.
+- **A value nobody knows any more** falls through to the next in the row.
+
+**Hits** *(td-numbers)*. One event for each hit: which enemy, how much it lost, by which tower and player, whether it
+fell, how much brittle ice added, whether armour took more than half. Sound, sparks, numbers and tallies all read this
+one event.
+
+- **Numbers are only picture.** One instanced mesh, digits from one image, room for 96, the oldest gives way. Hits on
+  one enemy within 0.35 s add up, 0.6 s for a boss. Reduced motion keeps them still.
+- **Tallies are part of the state:** for each wave and player what each kind of tower dealt, how many fell, how long
+  enemies were held, what brittle added, what was dealt on a friend's land; for each tower this wave and all. Whole
+  numbers, at most 4 kB. So the save keeps them and all phones agree.
+- **Per second is computed where it is shown,** from the tallies: over the last 5 seconds while a wave runs, over the
+  whole wave after it. It is never in the state.
+- **The rules never read a tally.** No gold, lamp or achievement comes from one.
+
+## 15. Where a new thing goes
+
+**Sideways** is more of what there is; **in depth** is a new way to behave.
+
+| New | One adds | Code changes |
+| --- | --- | --- |
+| Level, land, season of waves | a pack | none |
+| Numbers of a tower or an enemy | the table; every level is played by machines again | none |
+| Setting | a line in `SETTINGS`, one place that asks for it | a line |
+| Tower, enemy or last form with known deeds | a record, a look, its words | no rule; the type asks for the look |
+| Deed: a new way to shoot, a boss's trick | one function in the step, an event, its look and sound | `rules`, `scene`; a new version of the rules |
+| Way to play: endless, a challenge | how it starts and when it ends | `rules/` a file, `ui` a screen |
+| Reading of a game: another chart, a replay | something that reads state, events or the row | `ui` only |
+| Tool for making | a page over the same four parts | its own page |
+| Another game with packs | its own `check` | nothing in the platform |
+
+**What keeps this true:** the rules know no tower by name outside their table; the scene and panels draw lists; nothing
+reads another part's insides (section 1); and a test plays every pack.

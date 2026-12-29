@@ -85,6 +85,7 @@ point or through outbox events, and a dependency check in CI enforces this (ADR-
 | `saves` | Per-game saves and their sync ([save sync](contracts/save-sync.md)) |
 | `runs` | Scores, runs, boards, ranked replay |
 | `rooms` | Tables, seats, turns, bots, replays |
+| `packs` | Levels and other data of games, and which of them a game offers ([packs and the Studio](packs-and-studio.md); proposed, ADR-0016) |
 | `entries` | Table codes and share links |
 | `telemetry` | First-party technical counters |
 | `notify` | Email outbox |
@@ -125,7 +126,8 @@ pg-boss's install 1 `[A]`, with no statement timeout. The numbers live in `apps/
 against a role limited to its share. The API runs one replica (ADR-0002, rule 6), and K9 deploys it with
 `strategy: Recreate`, so the old pod stops before the new one starts: a rolling update would hold 8 + 8 connections
 for a while. The migration Job uses its own 2, so it may run while the API is up or down. A second replica would need
-a new budget.
+a new budget. The steps by which the server would grow, and the rules that keep them open, are proposed in
+[ADR-0017](../decisions/0017-grow-by-roles-and-rooms.md).
 
 ## Events and jobs
 

@@ -793,7 +793,7 @@ lists those still open.
 
 ### Q-049: Where do the actions of a chosen cell stand?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-29). A setting, the player's; the base is option 1 `[A]`.
 - **Raised:** 2026-12-28, by the owner: "có thể chọn tile thì show action trên và dưới cái đang chọn đc k" (when one
   chooses a tile, could the actions show above and below what is chosen).
 - **Tried** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#1-where-the-actions-stand)): four ways,
@@ -807,10 +807,14 @@ lists those still open.
 - **Proposal** `[A]`: 1, the owner's own idea. The buttons are where the eye already is, a row moves along the edge of
   the screen where a ring cannot, and six towers fit on a phone in two rows. If the owner's hand hides too much on a
   real phone, 2 is one word in the same rule.
+- **Resolution:** the owner, 2026-12-29, in chat: "xem demo rất tốt nha, các lựa chọn A B C D E F bạn suy nghĩ cho thành
+  dạng có thể setting config thoe user theo map tùy đc nha" (the demo is very good; make the choices A to F into
+  settings, by player and by map), on the trial that carried these proposals. Which base each has, and who sets which,
+  is the master's reading: [the list](product/games/hex-defense.md#settings).
 
 ### Q-050: How does one act?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-29). A setting, the player's; the base is option 1 `[A]`.
 - **Raised:** 2026-12-28, by the owner: "còn cần nghiên cứu thêm về HUD cho tương tác" (the screen for acting needs more
   research).
 - **Found** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#2-how-one-acts)): Kingdom Rush asks for a
@@ -821,10 +825,11 @@ lists those still open.
   never with friends; 2. one touch does it at once.
 - **Proposal** `[A]`: 1. A wrong touch costs nothing, and what one pays for is seen first. 2 is faster by one touch, and
   with it nobody sees what a tower does before it stands.
+- **Resolution:** with [Q-049](#q-049-where-do-the-actions-of-a-chosen-cell-stand), by the same words: a setting.
 
 ### Q-051: How does a tower say what it does?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-29). A setting, the player's; the base is option 1 `[A]`.
 - **Raised:** 2026-12-28, by the owner: "các tower cần cách thể hiện nọi dung thông số chẳng hạn để player hiểu" (towers
   need a way to show what they do, their numbers for example, so that a player understands).
 - **Tried** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#3-what-a-tower-says)): the number is
@@ -835,10 +840,11 @@ lists those still open.
   under "Chi tiết"; 2. the plain numbers only: damage, speed, reach; 3. words only.
 - **Proposal** `[A]`: 1. Nobody has to work out what 28 damage means against armour 12. Not known: whether people read
   the rows without being told how.
+- **Resolution:** with [Q-049](#q-049-where-do-the-actions-of-a-chosen-cell-stand), by the same words: a setting.
 
 ### Q-052: Does a tower end in a last form, chosen from several?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-29). A setting, the map's; the base is option 1 `[A]`.
 - **Raised:** 2026-12-28, by the owner: "nâng cấp mở rộng thêm dạng ultimate nhìu dạng (chọn 1) khi đủ level" (upgrades
   that go on into "ultimate" forms, several, choose one, once the level is enough). The owner asks for it; how many, and
   how final, is open.
@@ -856,10 +862,12 @@ lists those still open.
   good players and a weak one win 93 of 100 games instead of 67.
 - **Settled later, whatever is chosen:** which level brings them. Each level has one new thing, and none of the sixteen
   names the forms yet.
+- **Resolution:** with [Q-049](#q-049-where-do-the-actions-of-a-chosen-cell-stand), by the same words: a setting.
 
 ### Q-053: How many towers may take the same last form?
 
-- **Status:** open. Only matters if [Q-052](#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) is 1 or 2.
+- **Status:** resolved (2026-12-29). A setting, the map's; the base is option 1 `[A]`. Only matters if
+  [Q-052](#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) is 1 or 2.
 - **Raised:** 2026-12-29, by the master, from the trial.
 - **Found with bots** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-forms)): both are
   equally strong, and a game has about three forms either way, the first at wave 6. Free to repeat, a bot that chooses
@@ -868,10 +876,11 @@ lists those still open.
   for.
 - **Proposal** `[A]`: 1. It costs no strength, more kinds are seen in a game, and no form becomes the answer to
   everything. It is one word in a level, so it can be tried the other way. With friends each player has their own.
+- **Resolution:** with [Q-049](#q-049-where-do-the-actions-of-a-chosen-cell-stand), by the same words: a setting.
 
 ### Q-054: May a player say whom a tower aims at?
 
-- **Status:** open.
+- **Status:** resolved (2026-12-29). A setting, the map's; the base is option 1 `[A]`.
 - **Raised:** 2026-12-28, by the owner: "có thể chọn action r show ra panel option/custom gì đó" (an action could open a
   panel with options or settings). Read as: a setting of the tower itself, and its aim is the first `[A]`. The game's
   page had it as LATER.
@@ -880,3 +889,63 @@ lists those still open.
 - **Options:** 1. it comes together with the last forms, because the same panel carries it; 2. later.
 - **Proposal** `[A]`: 1. The panel is there by then, and it shows that a new setting is a new list and no new screen.
   Who never opens it plays as before.
+- **Resolution:** with [Q-049](#q-049-where-do-the-actions-of-a-chosen-cell-stand), by the same words: a setting.
+
+### Q-055: Does a game with other rules than the map's give lamps?
+
+- **Status:** open.
+- **Raised:** 2026-12-29, by the master, from making Q-052 to Q-054 settings.
+- **Why it matters:** a level's strength is found by machines with the map's own rules. Without last forms it is harder,
+  with "as many as one pays for" about the same.
+- **Options:** 1. no: it is free play, said before it starts, and everything else counts as always; 2. yes, whatever the
+  rules; 3. yes, but only when the rules chosen are harder.
+- **Proposal** `[A]`: 1. A lamp then means the same for everybody, and nobody has to judge which rules are harder.
+
+### Q-056: How much of the numbers does one see before touching a setting?
+
+- **Status:** open.
+- **Raised:** 2026-12-29, by the owner: "nghiên cứu về cơ chế show damge khi gây sát thương cho quái (có thể bật tắt cho
+  cấu hình yếu), giải pháp show DPS cho tháp/player" (research how to show damage on enemies, which a weak machine can
+  switch off, and how to show DPS for towers and players).
+- **Tried** ([the note](research/2026-12-29-numbers-settings-and-growth.md#2-numbers-over-enemies)): every hit, added
+  up, only the blows that fell, none; a list that is open, small, only after a wave, or none.
+- **Options:** 1. numbers added up, by themselves only the falls on a weak device; the meter small, one's own figure
+  only, the list of all one touch away; 2. everything open from the start; 3. everything off until asked for.
+- **Proposal** `[A]`: 1. One sees that a hit lands, and the map stays in sight.
+
+### Q-057: Does the MVP bring a Studio, and for whom?
+
+- **Status:** open.
+- **Raised:** 2026-12-29, by the owner: "có thẻ có cả studio" (perhaps with a studio).
+- **Tried** ([the note](research/2026-12-29-numbers-settings-and-growth.md#4-a-studio)): one page that draws a level,
+  lets machines play it and writes it to a file.
+- **Options:** 1. yes, for the owner and the master, on the developer's machine, before the sixteen levels are drawn; it
+  writes files into the repository; 2. from the start on the server with sign-in for makers; 3. after the MVP, levels
+  are written by hand as sketches; 4. for every player, who then share levels with friends.
+- **Proposal** `[A]`: 1, and 2 as a later step of the same Studio
+  ([ADR-0016](decisions/0016-levels-as-packs-and-a-studio.md)). It pays for itself with the levels still to make, and
+  needs no server. 4 asks for looking over what strangers' eyes will see, and is not decided here.
+
+### Q-058: What does "centred on the server" mean for the game?
+
+- **Status:** open.
+- **Raised:** 2026-12-29, by the owner: "tập trung server, mở rộng ngang dọc được" (centred on the server, able to grow
+  sideways and in depth).
+- **Options:** 1. the server keeps whatever lasts, levels, saves, rooms and results, and checks a result afterwards; the
+  phones play, so the game works without a network; it grows by roles and rooms
+  ([ADR-0017](decisions/0017-grow-by-roles-and-rooms.md)); 2. the server plays every game and phones only show it:
+  nothing to cheat, but a late answer to every tap and no play without a network.
+- **Proposal** `[A]`: 1. It keeps [ADR-0015](decisions/0015-rooms-that-only-order.md), and nothing the owner asked for
+  needs 2 so far. Hidden cards will, for their own game.
+
+### Q-059: Where is the line of the MVP, and in which order?
+
+- **Status:** open.
+- **Raised:** 2026-12-29, by the owner: "xong ý trên thì tôi nghĩ đủ cho MVP r" (with that, I think it is enough for the
+  MVP).
+- **Options:** 1. everything specified so far and nothing more, in two parts: first alone and whole, sixteen levels with
+  the local Studio; then with friends and levels from the server; 2. three levels alone, then friends at once, then the
+  remaining levels; 3. all of it as one.
+- **Proposal** `[A]`: 1. Each part can be played by itself, and co-op stands on bosses and forms that are already
+  balanced. 2 shows playing together sooner, with fewer levels and numbers that will move once more. What comes up from
+  now on goes to a list for later.

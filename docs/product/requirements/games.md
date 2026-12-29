@@ -116,24 +116,46 @@ NEXT · for skill, getting on and helping, never for hours or days; on the devic
 
 ### REQ-GAMES-025: Choosing a cell of the tower defense shows what one can do there, and an action can open a panel of options
 
-MVP `[A]` · where the actions stand and how one acts are open in
-[Q-049](../../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand) and
-[Q-050](../../questions.md#q-050-how-does-one-act) · [the game's page](../games/hex-defense.md#acting-on-a-cell), [the
+MVP `[A]` · where the actions stand and how one acts are settings of the player
+([Q-049](../../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand),
+[Q-050](../../questions.md#q-050-how-does-one-act)) · [the game's page](../games/hex-defense.md#acting-on-a-cell), [the
 trial](../../research/2026-12-29-acting-on-a-cell-and-last-forms.md) · owner, 2026-12-28
 
 ### REQ-GAMES-026: A tower of the tower defense says what it does, so that a player understands it before paying
 
-MVP `[A]` · how is open in [Q-051](../../questions.md#q-051-how-does-a-tower-say-what-it-does) · [the game's
+MVP `[A]` · how is a setting of the player
+([Q-051](../../questions.md#q-051-how-does-a-tower-say-what-it-does)) · [the game's
 page](../games/hex-defense.md#acting-on-a-cell), [the
 trial](../../research/2026-12-29-acting-on-a-cell-and-last-forms.md#3-what-a-tower-says) · owner, 2026-12-28
 
 ### REQ-GAMES-027: At its highest level a tower takes a last form, one chosen from several
 
-MVP `[A]` · how many, how final and how many of each are open in
+MVP `[A]` · how many and how many of each are set by the map:
 [Q-052](../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) and
 [Q-053](../../questions.md#q-053-how-many-towers-may-take-the-same-last-form); a choice of aim beside them in
 [Q-054](../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at) · [the game's
 page](../games/hex-defense.md#last-forms) · owner, 2026-12-28
+
+### REQ-GAMES-028: What the owner left to choose is a setting, by player and by map
+
+MVP `[A]` · a player's for all maps or for one; the game's by the map, which says what may be chosen · open: lamps under
+other rules ([Q-055](../../questions.md#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps)) · [the game's
+page](../games/hex-defense.md#settings), [the trial](../../research/2026-12-29-numbers-settings-and-growth.md) · owner,
+2026-12-29
+
+### REQ-GAMES-029: The tower defense shows damage on enemies, and what towers and players deal a second
+
+MVP `[A]` · can be switched off, and is less by itself on a weak device · open: how much one sees at first
+([Q-056](../../questions.md#q-056-how-much-of-the-numbers-does-one-see-before-touching-a-setting)) · [the game's
+page](../games/hex-defense.md#numbers-and-the-meter), [the
+trial](../../research/2026-12-29-numbers-settings-and-growth.md#2-numbers-over-enemies) · owner, 2026-12-29
+
+### REQ-GAMES-030: A level is made in a Studio, tried by machines, and played without a new version of the game
+
+Tier open: [Q-057](../../questions.md#q-057-does-the-mvp-bring-a-studio-and-for-whom); proposed `[A]`: a Studio on the
+developer's machine in the MVP, levels from the server after it ·
+[ADR-0016](../../decisions/0016-levels-as-packs-and-a-studio.md), proposed · [the
+design](../../architecture/packs-and-studio.md) · owner, 2026-12-29
 
 ### REQ-GAMES-019: The tower defense in co-op, for 2 and 3 players
 

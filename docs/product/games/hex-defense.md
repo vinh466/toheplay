@@ -10,6 +10,7 @@ sources:
   - docs/research/2026-12-28-large-maps-and-co-op.md
   - docs/research/2026-12-28-borders-campaign-and-bosses.md
   - docs/research/2026-12-29-acting-on-a-cell-and-last-forms.md
+  - docs/research/2026-12-29-numbers-settings-and-growth.md
   - docs/plans/p3-mvp/packets/td-slice.md
 ---
 
@@ -26,8 +27,9 @@ How the game is made is in [its architecture](../../architecture/hex-defense.md)
 dive](../../research/2026-12-28-hex-defense-deep-dive.md), the [round on large maps and
 co-op](../../research/2026-12-28-large-maps-and-co-op.md), the [round on borders, levels and
 bosses](../../research/2026-12-28-borders-campaign-and-bosses.md) and the [round on acting and last
-forms](../../research/2026-12-29-acting-on-a-cell-and-last-forms.md). What this last one proposes is open until the
-owner answers Q-049 to Q-054.
+forms](../../research/2026-12-29-acting-on-a-cell-and-last-forms.md). Q-049 to Q-054 became [settings](#settings).
+Settings, numbers over enemies and the meter come from the [round after
+it](../../research/2026-12-29-numbers-settings-and-growth.md).
 
 ## Pitch
 
@@ -72,15 +74,15 @@ MVP, unless a line says otherwise.
   ([Q-038](../../questions.md#q-038-does-thủ-thành-get-open-ground-where-towers-make-the-road)).
 - **A wave starts when the player says so.** Nothing counts down, and starting early pays nothing.
 - **Towers have three levels.** Selling gives back 70% of what was spent; all of it before the next wave starts, so a
-  wrong tap costs nothing `[A]`. Whether a [last form](#last-forms) follows the third is open
-  ([Q-052](../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several)).
+  wrong tap costs nothing `[A]`. A [last form](#last-forms) follows the third where the
+  map allows it.
 - **Money** comes from each enemy that falls and from each wave cleared. There is no interest and no other currency.
 - **Lives:** 20. A level is won after its last wave, lost at 0.
 - **Three strengths** `[A]`: "Dễ", "Vừa" and "Khó" give the enemies 0.6, 1 and 1.5 times the level's health. Any of them
   opens the next level.
-- **Aim:** each tower takes the enemy nearest to the keep; frost first takes one that is not slowed yet. Whether a
-  player may choose the aim of a tower is open
-  ([Q-054](../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at)); proposed `[A]`: yes, among nearest the
+- **Aim:** each tower takes the enemy nearest to the keep; frost first takes one that is not slowed yet. A player may
+  choose the aim of a tower where the map allows it
+  ([Q-054](../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at)) `[A]`: among nearest the
   keep, the strongest, nearest the tower and the last of the line.
 - **A hit** does its damage, times what the pair adds, times the light, less the armour, and never less than 1. In whole
   numbers.
@@ -96,7 +98,7 @@ MVP, unless a line says otherwise.
 | **Đèn** (lamp) | Does not shoot; lights two cells around it, almost three at level 2 `[A]` | the dark, ghosts | MVP |
 | **Độc** (poison) | One enemy loses health for a while; armour does not help it `[A]` | shells, brutes | MVP |
 | **Chuông** (bell) | Does not shoot; the towers beside it shoot faster `[A]` | – | NEXT |
-| A last form after level 3, one of three `[A]` | [below](#last-forms) | | open, [Q-052](../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) |
+| A last form after level 3, one of three `[A]` | [below](#last-forms) | | [Q-052](../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) |
 | Nỏ lớn (ballista) | One shot through a whole line | long roads | IDEA; proposed as Nỏ Thần, a last form of the bow |
 
 Six are as many as one looks at without searching `[A]`; on a phone they fit in one row at the bottom, or in two rows of
@@ -104,8 +106,8 @@ three at the block. No soldiers that block the road: they hide the enemies and n
 
 ### Last forms
 
-REQ-GAMES-027. Proposed for MVP `[A]`, open in
-[Q-052](../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) (owner, 2026-12-28: "nâng cấp mở
+REQ-GAMES-027. The map says whether there are any
+([Q-052](../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several)) (owner, 2026-12-28: "nâng cấp mở
 rộng thêm dạng ultimate nhìu dạng (chọn 1) khi đủ level", upgrades that go on into "ultimate" forms, several, choose
 one, once the level is enough). Names and what each does are `[A]`.
 
@@ -123,7 +125,7 @@ one, once the level is enough). Names and what each does are `[A]`.
 
 - **At level 3 a tower takes one of its three, once.** The three of a tower cost the same, so one weighs the place and
   the enemy, not the price. It stays to the end of the game; selling the tower is the way out.
-- **How many of each** is open: each form once for each player `[A]`, or as many as one pays for
+- **How many of each** the map says: each form once for each player, the base `[A]`, or as many as one pays for
   ([Q-053](../../questions.md#q-053-how-many-towers-may-take-the-same-last-form)).
 - **Seen before it is paid for:** between waves the one being looked at plays on the real road. Choosing it is answered
   by light, a ring and sparks.
@@ -284,8 +286,8 @@ a camera that moves, each of three players moving their view to their own place,
 - **Always on the screen:** nearer, farther, the whole map, my land.
 - **A small map** at the lower left, when the land is larger than the screen: roads, enemies, towers in their player's
   colour, the part on screen. A touch on it goes there. On a phone it gives way to the panel. With the buttons at the
-  block ([Q-049](../../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand)) it would stand at the upper
-  left, under the numbers, as in the last trial `[A]`.
+  block ([Q-049](../../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand)) it stands at the upper left,
+  under the numbers, as in the last trial `[A]`.
 - **Nothing important happens unseen.** An arrow at the edge names it and takes one there: enemies near the keep, a
   friend in trouble, the way home. Nothing else gets an arrow `[A]`.
 - **It does not turn by hand** `[A]`: north is the same for everyone, so a friend's "góc trên bên trái" (the upper left
@@ -299,11 +301,8 @@ a camera that moves, each of three players moving their view to their own place,
 REQ-GAMES-025, REQ-GAMES-026. The owner, 2026-12-28: "có thể chọn tile thì show action trên và dưới cái đang chọn đc k,
 có thể chọn action r show ra panel option/custom gì đó cũng là dạng mở rộng đc" (when one chooses a tile, could the
 actions show above and below what is chosen; could an action then open a panel of options or settings, a form that can
-grow). **All of this section is a proposal** `[A]`, the first option of
-[Q-049](../../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand),
-[Q-050](../../questions.md#q-050-how-does-one-act) and
-[Q-051](../../questions.md#q-051-how-does-a-tower-say-what-it-does). Until they are answered, one panel at the bottom
-stands in its place.
+grow). **This section is the base** `[A]`; where the buttons
+stand, how often one touches and what the card says are [settings](#settings) of the player.
 
 | Chosen | Above the block | Below it |
 | --- | --- | --- |
@@ -340,14 +339,13 @@ stands in its place.
 | Levels | The next level to play; lamps won; levels still closed, with what opens them |
 | Playing | Lives, gold, wave; the map; the coming wave; at a chosen cell its buttons and its card `[A]` |
 | – the coming wave | Each kind of enemy with its picture, how many, and one line on what it is good at; the button that starts |
-| – a chosen cell | [Acting on a cell](#acting-on-a-cell) `[A]`. If the panel at the bottom stays ([Q-049](../../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand), option 4): six towers with picture and price, those too dear dimmed; one line on the chosen one; its reach on the map; "Xây" and "Thôi"; for a tower its level, what the next one adds, its price, what selling gives |
+| – a chosen cell | [Acting on a cell](#acting-on-a-cell) `[A]`. With the setting "Bảng dưới" (panel below): six towers with picture and price, those too dear dimmed; one line on the chosen one; its reach on the map; "Xây" and "Thôi"; for a tower its level, what the next one adds, its price, what selling gives |
 | – the panel | One, for last forms, aim and details `[A]` |
 | Result | Won or lost; lamps; who got through and what stops them; the next step |
 | Together | [Below](#together) |
 
 - **On a computer** the panel stands at the right and the map takes the rest.
-- **Settings of the game's own:** how loud the music is, and a simpler picture, with the pictures a second of the last
-  wave beside it `[A]`. Sound, vibration, theme and language are the platform's.
+- **Settings of the game's own** are [below](#settings). Sound, vibration, theme and language are the platform's.
 - **The first level teaches by doing:** one line at a time, on the map, gone when it is done. No slides.
 
 | | Touch | Mouse | Keys |
@@ -361,12 +359,69 @@ stands in its place.
 | Pause, speed | the buttons | the buttons | P, F |
 | Nearer, farther, move | two fingers, one finger, the buttons | wheel, drag | + and −, Shift with arrows, H for my land |
 
-The numbers 1 to 9 count the buttons in their order. The rows with `[A]` are the first option of
+The numbers 1 to 9 count the buttons in their order. The rows with `[A]` are the base of
 [Q-050](../../questions.md#q-050-how-does-one-act). With the panel at the bottom one takes the tower, then "Xây", by
 keys 1 to 6, then Enter, and "Thôi" lets go too.
 
 **For everyone:** touch targets of 44 px and more; nothing told by colour alone; text at 4.5:1; reduced motion; every
 order from the keyboard; what happens is said in words for a screen reader.
+
+## Settings
+
+REQ-GAMES-028. The owner, 2026-12-29: "các lựa chọn A B C D E F bạn suy nghĩ cho thành dạng có thể setting config thoe
+user theo map tùy đc nha" (make the choices A to F into settings, by player and by map). Who sets which, the bases and
+the added ones are the master's `[A]`. The test: **what changes how a game turns out is the map's; everything else is
+the player's.**
+
+| Setting | Whose | Base | Else |
+| --- | --- | --- | --- |
+| Nút đứng ở đâu (where the buttons stand; A) | player | above and below the block | read above, press below; around it; panel below |
+| Chạm mấy lần (how many touches; B) | player | two: see, then do | one: at once. Selling always takes two |
+| Đang đọc thì giặc đi chậm (time slows while reading; B) | player | yes, alone only | no |
+| Tháp nói gì (what the card says; C) | player | how many it fells here | plain numbers; one sentence |
+| Số sát thương (numbers over enemies) | player | added up; on a weak device only the falls | every hit; only the falls; off |
+| Bảng sức đánh (the meter) | player | small | open; only after each wave; off |
+| Hình (the picture) | player, for each device | what the device can do | fine; simple |
+| Nhạc (how loud the music is) | player, for each device | medium | 0 to 100% |
+| Dạng cuối (last forms; D) | map | three | two; none |
+| Mỗi dạng mấy tháp (how many towers of each; E) | map | one for each player | as many as one pays for |
+| Chọn tháp ngắm con nào (choosing the aim; F) | map | yes | no |
+
+- **A player's setting** holds for every map, or, with "Chỉ map này" (only this map), for the one being played. It
+  can be changed at any time, also in the middle of a wave, and the next touch follows it. With friends each has their
+  own.
+- **The map's** are chosen before the game starts, by whoever opens it, and only where the map leaves them open. A
+  locked one is shown with its reason: "Màn đầu chưa có dạng cuối" (the first level has no last forms yet).
+- **With other rules than the map's own** the game is "Chơi tự do" (free play); whether it gives lamps is
+  [Q-055](../../questions.md#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps).
+- **"Về như cũ"** (back as it was) sets all of a player's back to the base.
+
+## Numbers and the meter
+
+REQ-GAMES-029. The owner, 2026-12-29: "nghiên cứu về cơ chế show damge khi gây sát thương cho quái (có thể bật tắt cho
+cấu hình yếu), giải pháp show DPS cho tháp/player ... tăng tính chi tiết và thú vị" (research how to show damage on
+enemies, which a weak machine can switch off, and how to show DPS for towers and players, for more detail and more fun).
+How much of it is open at first is
+[Q-056](../../questions.md#q-056-how-much-of-the-numbers-does-one-see-before-touching-a-setting); the rest is a proposal
+`[A]`.
+
+**Over an enemy** a number rises and fades, in the colour of the tower. Small and grey: armour took more than half.
+Violet: brittle ice added to it. Larger: the blow that fell it. Hits close together add up into one number. Zoomed far
+out only the falls show. With reduced motion the numbers stay where they are.
+
+| Where | When | What |
+| --- | --- | --- |
+| A tower's card and "Chi tiết" | always | its damage a second now, in this wave and in the whole game; how many it felled; for frost the seconds it held enemies |
+| The small meter | while a wave runs | one's own damage a second, over the last 5 seconds |
+| The list, one touch away | the same | "Người": each player, frost's holding in a row of its own. "Tháp": one's towers, the strongest first; a touch flies to it |
+| One line in the panel of the coming wave | between waves | what one dealt in the last wave, and how many got through |
+| The result | at the end | damage of each wave, by player, and one good thing about each player |
+
+- **Frost gets its due:** what brittle ice adds counts for the frost tower, and holding is shown beside damage, never
+  turned into it.
+- **For joy and for understanding, not for reward:** no gold, lamp or achievement comes from these figures. Nobody is
+  marked last, and the list keeps the order of the seats.
+- **Everybody sees the same figures,** and a saved game keeps them.
 
 ## Picture
 
@@ -424,7 +479,7 @@ with clear lands). The room is [ADR-0015](../../decisions/0015-rooms-that-only-o
 | Someone drops | The same from the next wave on. Their towers and their gold stay theirs, and so does the land once they are back `[A]` |
 | Money | Of each fallen enemy's gold half to all alike, half by damage done; each wave pays all the same ([Q-046](../../questions.md#q-046-how-do-friends-share-the-gold)). How much there is in all is a number of the level. No gifts at first |
 | In a friend's land | Up to 3 towers of mine in each; they stay mine. In the common one as many as I pay for |
-| Last forms | Each player's own, wherever the tower stands; how many of each is [Q-053](../../questions.md#q-053-how-many-towers-may-take-the-same-last-form) |
+| Last forms | Each player's own, wherever the tower stands; how many of each is the map's [setting](#settings) |
 | Lives | Shared, 20 for each player |
 | How long | Twelve waves with a boss at 5, 9 and 12; or endless, with a boss every fifth ([Q-047](../../questions.md#q-047-how-long-and-how-hard-is-a-game-with-friends)) |
 | How hard | "Vừa", "Khó" or "Rất khó", chosen by who opens the room `[A]` ([Q-040](../../questions.md#q-040-how-often-may-one-weak-player-cost-the-game), Q-047) |
@@ -479,4 +534,4 @@ text, a race to tap fast.
 ## Requirements
 
 REQ-GAMES-018, REQ-GAMES-019, REQ-GAMES-020, REQ-GAMES-021, REQ-GAMES-022, REQ-GAMES-023, REQ-GAMES-024, REQ-GAMES-025,
-REQ-GAMES-026, REQ-GAMES-027, REQ-GAMES-017, REQ-GAMES-012.
+REQ-GAMES-026, REQ-GAMES-027, REQ-GAMES-028, REQ-GAMES-029, REQ-GAMES-030, REQ-GAMES-017, REQ-GAMES-012.

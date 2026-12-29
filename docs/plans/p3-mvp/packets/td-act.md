@@ -1,11 +1,10 @@
 # Packet td-act: acting on a chosen cell
 
 - **Milestone:** M9 of the [P3 plan](../plan.md); REQ-GAMES-025, REQ-GAMES-026.
-- **Tier:** T2. **It waits for the owner's answers** to
-  [Q-049](../../../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand),
+- **Tier:** T2. The owner made [Q-049](../../../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand),
   [Q-050](../../../questions.md#q-050-how-does-one-act) and
-  [Q-051](../../../questions.md#q-051-how-does-a-tower-say-what-it-does). It is written as if each were answered with
-  its first option; another answer changes this page first.
+  [Q-051](../../../questions.md#q-051-how-does-a-tower-say-what-it-does). settings of the player (2026-12-29): this
+  packet builds the base and every other way, `td-settings` brings the list that chooses.
 - **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
 - **Depends on:** `td-parts` (the panels stand apart), `td-camera` (the chosen block, the glide), `td-world` (the step
   that bakes the models).
@@ -32,7 +31,7 @@ note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md), above al
 | # | Point | Proposal `[A]` |
 | --- | --- | --- |
 | A1 | The lists | What can be done, what a tower is and what a panel offers are pure functions: state in, lists out, tested without a page. Buttons, keys and spoken labels read the same list. |
-| A2 | The placing | One pure function that knows the four ways of Q-049. The game uses the one chosen; the others stay for a phone to compare. |
+| A2 | The placing | One pure function that knows the four ways of Q-049. The setting names the one in use. |
 | A3 | What it is worth here | The trial table, a new file in `rules/` that plays the rules as they are. No number of a tower is written twice. |
 | A4 | The pictures | Taken from the models by the step that bakes them. |
 | A5 | Reading | A fifth of the steps in the clock, alone only. The rules do not know. |

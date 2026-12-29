@@ -1,11 +1,10 @@
 # Packet td-forms: one last form for a tower, and whom it aims at
 
 - **Milestone:** M9 of the [P3 plan](../plan.md); REQ-GAMES-027.
-- **Tier:** T2. **It waits for the owner's answers** to
-  [Q-052](../../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several),
+- **Tier:** T2. The owner made [Q-052](../../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several),
   [Q-053](../../../questions.md#q-053-how-many-towers-may-take-the-same-last-form) and
-  [Q-054](../../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at). It is written as if each were answered
-  with its first option. With "none for now" this packet goes, and the aim waits.
+  [Q-054](../../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at). rules that a map sets (2026-12-29); the
+  base is the first option of each.
 - **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
 - **Depends on:** `td-act` (the panel and the trial table), `td-balance` (the lab and the new numbers of the towers),
   `td-bosses` (what some forms are for).
@@ -28,7 +27,7 @@ note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-for
 | # | Point | Proposal `[A]` |
 | --- | --- | --- |
 | F1 | The rules | Two commands, `form` and `aim`. A form is a record in `content/`, with at most a few of nine small deeds; fire on the road is a list in the state. |
-| F2 | Who may | The level says: no forms, each once for each player, or any number. |
+| F2 | Who may | The level says: none, two or three for each tower; each once for each player, or any number; whether an aim may be chosen; and which of these are open to whoever starts the game. |
 | F3 | The numbers | From the lab, starting from the trial's. Then every level's number is found again. |
 | F4 | The look | A foot, a head that turns, a height and a golden ring for each. Shape first, colour second. |
 | F5 | The film | The trial table run for ever, between waves only, never among real enemies. |

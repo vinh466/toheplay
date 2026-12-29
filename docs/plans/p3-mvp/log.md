@@ -371,3 +371,22 @@ Append-only. Newest last.
     first numbers only four of the nine forms made the good bot clearly stronger.
   - Written: the packets `td-act` and `td-forms`; `td-screens` and `td-content` follow them.
   - Not checked: a real phone, real Safari, people, a network. No bot uses the choice of aim.
+- **2026-12-29. The six choices become settings; numbers, a meter, a Studio, and how all of it grows.** The owner found
+  the trial very good and asked for the choices A to F as settings by player and by map, for damage on enemies that a
+  weak machine can switch off, for damage a second of towers and players, and then, since that is enough for the MVP,
+  for a plan, a design and an architecture that grows, with a Studio perhaps, centred on the server. The words are in
+  [the note](../../research/2026-12-29-numbers-settings-and-growth.md).
+  - Tried in scratch folders; nothing of it is in the product: ten settings in one list, numbers drawn four ways,
+    tallies in the state, a meter and a result with charts; a Studio in one page over twenty lands; a relay of orders
+    for up to 400 rooms; whole games played again in Node.
+  - Found: numbers in one draw cost 0.2 ms where page elements cost 53 to 62; hits must be added up, or 16 over 16 reads
+    116; a level packs into 1.4 to 6 kB and comes back as the same game; a server can check a game of a quarter of an
+    hour in 0.7 s.
+  - Proposed, not decided: [ADR-0016](../../decisions/0016-levels-as-packs-and-a-studio.md) (levels are packs, a game
+    brings its own Studio), [ADR-0017](../../decisions/0017-grow-by-roles-and-rooms.md) (the server grows by roles and
+    rooms), Q-055 to Q-059. Turned round by it: "no map editor now", and ADR-0002's Studio as an app of its own.
+  - Corrected on the way: on a phone on its side the drawer of settings covered the button that closes it, and the
+    result stood 2 px above the screen.
+  - Written: the packets `td-settings`, `td-numbers` and `td-studio`; `packs` waits for the owner.
+  - Not checked: a real phone, real Safari, people, a network; pictures a second, since this machine had no graphics
+    card; more than 400 rooms.
