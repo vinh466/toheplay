@@ -127,6 +127,12 @@ const GRADES: Readonly<Record<Hour, readonly number[]>> = {
   dusk: [1, 0.06, -0.01, 0.004, 0.06, 0.84, -0.01, 0.006, -0.02, -0.04, 0.9, 0.03],
   night: [0.62, -0.255, -0.074, 0.047, 0.097, 0.257, 0.058, -0.001, 0.096, -0.049, 0.648, 0.004],
 };
+/** White shows the light's own colour, and the lights are coloured: what snow covers gives a part of it back. */
+const SNOW: Readonly<Record<Hour, readonly [number, number, number]>> = {
+  day: [1, 1, 1],
+  dusk: [0.8, 0.98, 0.95],
+  night: [1.2, 1.08, 0.62],
+};
 const PLACE: Readonly<Record<Hour, 0 | 1 | 2>> = { day: 0, dusk: 1, night: 2 };
 
 const names = Object.keys(OWN) as Paint[];
@@ -138,7 +144,7 @@ export function packColumn(square: number, roll: number): number {
   return square;
 }
 
-function graded(out: Color, colour: string, hour: Hour): Color {
+function graded(out: Color, colour: string, hour: Hour, [red, green, blue]: readonly [number, number, number]): Color {
   const { r, g, b } = out.set(colour);
   const grade = GRADES[hour];
   const row = (i: number) =>
@@ -146,7 +152,7 @@ function graded(out: Color, colour: string, hour: Hour): Color {
       1,
       Math.max(0, (grade[i] ?? 0) * r + (grade[i + 1] ?? 0) * g + (grade[i + 2] ?? 0) * b + (grade[i + 3] ?? 0)),
     );
-  return out.setRGB(row(0), row(4), row(8));
+  return out.setRGB(row(0) * red, row(4) * green, row(8) * blue);
 }
 
 export interface Palette {
@@ -172,9 +178,11 @@ export function createPalette(): Palette {
     image,
     paint(from, to, share, season) {
       for (const [column, usual] of Object.entries(PACK)) {
-        const [light, dark] = SEASONS[season][Number(column)] ?? usual;
-        graded(top, light, from).lerp(graded(other, light, to), share);
-        graded(low, dark, from).lerp(graded(other, dark, to), share);
+        const dressed = SEASONS[season][Number(column)];
+        const [light, dark] = dressed ?? usual;
+        const [before, after] = dressed && season === 'snow' ? [SNOW[from], SNOW[to]] : [SNOW.day, SNOW.day];
+        graded(top, light, from, before).lerp(graded(other, light, to, after), share);
+        graded(low, dark, from, before).lerp(graded(other, dark, to, after), share);
         write(Number(column));
       }
       for (const [i, name] of names.entries()) {
