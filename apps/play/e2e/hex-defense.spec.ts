@@ -109,6 +109,53 @@ test('a finger chooses a cell, builds and sells, and lets go of the cell with a 
   await expect(game.getByRole('button', { name: 'Bắt đầu đợt 1' })).toBeVisible();
 });
 
+test.describe('the models', () => {
+  const MODELS = '**/world-*.glb';
+
+  test('do not come, and the first wave is played with plain shapes', async ({ page, backend }) => {
+    // It plays a whole wave.
+    test.slow();
+    let asked = 0;
+    await page.route(MODELS, (route) => {
+      asked += 1;
+      return route.fulfill({ status: 404 });
+    });
+    await join(page, backend);
+    await page.goto(url(ID));
+    const game = frame(page);
+    await game.locator('#board').press('ArrowRight');
+    await game.getByRole('button', { name: /^Cung/ }).click();
+    await expect.poll(() => towers(page)).toEqual(['arrow 0']);
+    await game.getByRole('button', { name: 'Đóng' }).click();
+    await game.getByRole('button', { name: 'Bắt đầu đợt 1' }).click();
+    await game.getByRole('button', { name: 'Tốc độ 1×' }).click();
+    await game.getByRole('button', { name: 'Tốc độ 2×' }).click();
+    await expect(game.getByRole('button', { name: 'Bắt đầu đợt 2' })).toBeVisible({ timeout: 60_000 });
+    expect(asked).toBeGreaterThan(0);
+  });
+
+  test('come late, and take the place of the plain shapes in the game under way', async ({ page, backend }) => {
+    const late = Promise.withResolvers<void>();
+    await page.route(MODELS, async (route) => {
+      await late.promise;
+      await route.continue();
+    });
+    await join(page, backend);
+    await page.goto(url(ID));
+    const board = frame(page).locator('#board');
+    await board.press('ArrowRight');
+    await frame(page).getByRole('button', { name: /^Cung/ }).click();
+    await expect.poll(() => towers(page)).toEqual(['arrow 0']);
+    // Between waves the picture stands still, so another picture is other shapes.
+    const plain = await board.screenshot();
+    expect((await board.screenshot()).equals(plain), 'it stands still').toBe(true);
+    late.resolve();
+    await expect.poll(async () => (await board.screenshot()).equals(plain)).toBe(false);
+    expect(await towers(page)).toEqual(['arrow 0']);
+    await expect(frame(page).getByText('Cung, cấp 1', { exact: true })).toBeVisible();
+  });
+});
+
 test('a game from before the rules changed is gone, with a line that says so, and the speed stays', async ({
   page,
   backend,

@@ -1,0 +1,109 @@
+// A full picture of a land, and what it costs: many towers of every kind and 150 enemies on its roads. For
+// tools/measure.ts: it needs a browser.
+import { readPieces, standIns } from '../client/scene/pieces.ts';
+import { createRenderer, createScene } from '../client/scene/scene.ts';
+import { ENEMIES, type EnemyKind, TOWERS } from '../content/units.ts';
+import { newGame, type State } from '../rules/game.ts';
+import type { Hour, Level, Season } from '../rules/level.ts';
+import { spots } from './bot.ts';
+import { levelOn } from './lands.ts';
+import type { DrawnMap } from './sketches.ts';
+
+export interface Order {
+  readonly map: DrawnMap;
+  readonly season: Season;
+  readonly hour: Hour;
+  readonly width: number;
+  readonly height: number;
+  readonly dots: number;
+  readonly foes: number;
+  readonly towers: number;
+  /** The models' file, in base 64; without it, plain shapes. */
+  readonly models: string | undefined;
+  readonly picture: boolean;
+  /** How many pictures to time; 1 for a look or a count. */
+  readonly times: number;
+}
+
+export interface Cost {
+  readonly calls: number;
+  readonly triangles: number;
+  /** When shadows are drawn again: a tower was built, or the screen turned. */
+  readonly callsWithShadows: number;
+  readonly trianglesWithShadows: number;
+  /** Milliseconds of script for one picture, the middle of many. */
+  readonly script: number;
+  readonly open: number;
+  readonly picture: string | undefined;
+}
+
+/** A state such as no wave gives, but a large one may. */
+function full(level: Level, towers: number, foes: number): State {
+  const state = newGame(level);
+  state.phase = 'wave';
+  const kinds = level.towers;
+  // Not one beside the other: from the best place on, every third.
+  const free = spots(level.map);
+  state.towers = free
+    .filter((_, i) => i % Math.max(1, Math.min(3, Math.floor(free.length / towers))) === 0)
+    .slice(0, towers)
+    .map(({ q, r }, i) => {
+      const kind = kinds[i % kinds.length] ?? 'arrow';
+      const deepest = TOWERS[kind].length;
+      return { q, r, kind, level: Math.floor(i / kinds.length) % deepest, player: 0, spent: 0, cooldown: 0 };
+    });
+  const enemies = Object.keys(ENEMIES) as EnemyKind[];
+  state.foes = Array.from({ length: foes }, (_, id) => {
+    const road = id % level.map.roads.length;
+    const length = level.map.roads[road]?.length ?? 0;
+    return {
+      id,
+      kind: enemies[id % enemies.length] ?? 'walker',
+      road,
+      maxHealth: 9,
+      health: 3 + (id % 7),
+      distance: Math.floor((length * (id + 1)) / (foes + 1)),
+      moved: 0,
+      slow: id % 5 === 0 ? 5 : 0,
+    };
+  });
+  return state;
+}
+
+export async function picture(order: Order): Promise<Cost> {
+  const { season, hour, width, height, models } = order;
+  const level = levelOn(order.map, { season, hours: [{ from: 0, hour }] });
+  const pieces = models ? await readPieces(Uint8Array.from(atob(models), (c) => c.charCodeAt(0)).buffer) : standIns();
+  Object.defineProperty(window, 'devicePixelRatio', { value: order.dots, configurable: true });
+  const renderer = createRenderer();
+  renderer.info.autoReset = false;
+  const began = performance.now();
+  const scene = createScene(renderer, { map: level.map, season, pieces, onSky: () => {} });
+  const open = performance.now() - began;
+  scene.setHour(hour);
+  scene.resize(width, height);
+  const state = full(level, order.towers, order.foes);
+  const draw = (now: number) => {
+    renderer.info.reset();
+    scene.draw(state, 0.5, now, undefined);
+    return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+  };
+  const first = draw(50);
+  const picture = order.picture ? renderer.domElement.toDataURL('image/png') : undefined;
+  const usual = draw(100);
+  const times = Array.from({ length: order.times }, (_, i) => {
+    const from = performance.now();
+    draw(150 + i * 50);
+    return performance.now() - from;
+  }).sort((a, b) => a - b);
+  scene.dispose();
+  renderer.dispose();
+  return {
+    ...usual,
+    callsWithShadows: first.calls,
+    trianglesWithShadows: first.triangles,
+    script: times[Math.floor(times.length / 2)] ?? 0,
+    open,
+    picture,
+  };
+}

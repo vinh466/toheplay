@@ -1,7 +1,7 @@
 // Where the map is seen from. It shows the whole map, whatever the screen; `td-camera` lets it move.
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { GameMap } from '../../rules/map.ts';
-import { SQRT3, toWorld } from './place.ts';
+import { groundOf, SQRT3, toWorld } from './place.ts';
 
 /** How far the view leans from straight down: 90 is straight down (owner, 2026-12-28: 52). */
 export const TILT = MathUtils.degToRad(52);
@@ -17,6 +17,8 @@ export interface Bounds {
   readonly middle: Vector3;
   /** From the middle to beyond the farthest corner. */
   readonly reach: number;
+  /** The highest ground. */
+  readonly highest: number;
 }
 
 export function boundsOf(map: GameMap): Bounds {
@@ -32,21 +34,29 @@ export function boundsOf(map: GameMap): Bounds {
     bottom,
     middle: new Vector3((left + right) / 2, 0, (top + bottom) / 2),
     reach: Math.hypot(right - left, bottom - top) / 2 + 1,
+    highest: Math.max(...map.cells.map(groundOf)),
   };
 }
 
-export const createCamera = (): PerspectiveCamera => new PerspectiveCamera(FIELD_OF_VIEW, 1, 20, 1000);
+export const createCamera = (): PerspectiveCamera => new PerspectiveCamera(FIELD_OF_VIEW);
+
+/** How wide a cell in the middle of the map is on a screen of this height, in the screen's points. */
+export function cellWidth(camera: PerspectiveCamera, { middle }: Bounds, height: number): number {
+  const seen = 2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(middle);
+  return (SQRT3 * height) / seen;
+}
 
 /** Puts the camera at the nearest place from which the whole map fits, its middle in the middle of the screen. */
 export function frameMap(camera: PerspectiveCamera, bounds: Bounds, aspect: number): void {
   camera.aspect = aspect;
+  [camera.near, camera.far] = [1, 5000];
   camera.updateProjectionMatrix();
   const eye = new Vector3();
   const aim = bounds.middle.clone();
   const corners = [bounds.left, bounds.right].flatMap((x) =>
     [bounds.top, bounds.bottom].flatMap((z) => [
       new Vector3(x, 0, z),
-      new Vector3(x, z === bounds.top ? 1.7 : -0.6, z),
+      new Vector3(x, z === bounds.top ? bounds.highest + 1.7 : -0.6, z),
     ]),
   );
   const fits = (distance: number): boolean => {
@@ -68,11 +78,15 @@ export function frameMap(camera: PerspectiveCamera, bounds: Bounds, aspect: numb
     });
   };
   let near = 30;
-  let far = 900;
-  for (let i = 0; i < 18; i++) {
+  let far = 4000;
+  for (let i = 0; i < 20; i++) {
     const half = (near + far) / 2;
     if (fits(half)) far = half;
     else near = half;
   }
   fits(far);
+  // Just before and just behind the land: what is near in depth stays apart from afar.
+  camera.near = Math.max(1, far - bounds.reach * 2);
+  camera.far = far + bounds.reach * 2 + 60;
+  camera.updateProjectionMatrix();
 }

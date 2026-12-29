@@ -1,0 +1,127 @@
+// What a picture costs a phone: draw calls and triangles for the first level and the sixteen lands, each with 40 towers
+// and 150 enemies, and for three of them script time on a processor six times slower: node tools/measure.ts. It fails
+// when a count is a fifth over its budget (docs/product/games/hex-defense.md). Times are written down and never fail
+// here: they say something only on a quiet machine. `--pictures <folder>` keeps a picture of each land at each hour, for a person to look at, and
+// `--only <name>` does one land.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { chromium } from '@playwright/test';
+import { build, type Rolldown } from 'vite';
+import { HOURS, SEASONS } from '../rules/level.ts';
+import type * as Picturing from '../test/picturing.ts';
+import { sketches } from '../test/sketches.ts';
+import { BAKED } from './bake.ts';
+
+const BUDGET = { calls: 60, triangles: 350_000, script: 30 } as const;
+/** A budget is a wish, this is the end. */
+const SLACK = 1.2;
+const PHONE = { width: 360, height: 640, dots: 2 } as const;
+const SLOWER = 6;
+
+const { values } = parseArgs({
+  options: {
+    pictures: { type: 'string' },
+    only: { type: 'string' },
+    plain: { type: 'boolean' },
+    size: { type: 'string', default: '1080' },
+  },
+});
+
+const result = (await build({
+  configFile: false,
+  logLevel: 'error',
+  build: {
+    write: false,
+    lib: {
+      entry: fileURLToPath(new URL('../test/picturing.ts', import.meta.url)),
+      formats: ['iife'],
+      name: 'picturing',
+    },
+  },
+})) as Rolldown.RolldownOutput[];
+const code = result[0]?.output[0].code;
+if (!code) throw new Error('the picture did not build');
+const models = values.plain ? undefined : readFileSync(BAKED).toString('base64');
+const lands = sketches()
+  .map((land, i) => ({ ...land, name: land.name.replace('.json', ''), season: SEASONS[i % SEASONS.length] ?? 'green' }))
+  .filter(({ name }) => !values.only || name.startsWith(values.only));
+if (lands.length === 0) throw new Error('no such land');
+
+const browser = await chromium.launch();
+const failures: string[] = [];
+type Land = (typeof lands)[number];
+
+async function open() {
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: code as string });
+  const picture = ({ map, season }: Land, order: Omit<Picturing.Order, 'map' | 'models' | 'season'>) =>
+    page.evaluate((asked) => (globalThis as unknown as { picturing: typeof Picturing }).picturing.picture(asked), {
+      ...order,
+      map,
+      models,
+      season,
+    });
+  return { page, picture };
+}
+
+const FULL = { hour: 'day', foes: 150, towers: 40, ...PHONE, picture: false } as const;
+try {
+  console.log('land                 calls  shadows  triangles  shadows');
+  // One picture tells the counts, so the lands go side by side.
+  const waiting = [...lands];
+  const counted = new Map<string, Picturing.Cost>();
+  await Promise.all(
+    Array.from({ length: 3 }, async () => {
+      const { picture } = await open();
+      for (let land = waiting.shift(); land; land = waiting.shift())
+        counted.set(land.name, await picture(land, { ...FULL, times: 1 }));
+    }),
+  );
+  for (const { name } of lands) {
+    const cost = counted.get(name) as Picturing.Cost;
+    const row = [cost.calls, cost.callsWithShadows, cost.triangles, cost.trianglesWithShadows];
+    console.log(name.padEnd(20), ...row.map((value, column) => String(value).padStart([5, 8, 10, 8][column] ?? 8)));
+    for (const what of ['calls', 'triangles'] as const) {
+      if (cost[what] > BUDGET[what] * SLACK) failures.push(`${name}: ${cost[what]} ${what}, budget ${BUDGET[what]}`);
+    }
+  }
+
+  // Times want the machine for themselves: the first level, the largest land and the one with the most to draw.
+  const most = (of: (land: Land) => number) => lands.toSorted((a, b) => of(b) - of(a))[0] as Land;
+  const largest = most(({ map }) => map.land.join('').replaceAll(' ', '').length);
+  const busiest = most(({ name }) => counted.get(name)?.calls ?? 0);
+  const { page, picture } = await open();
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Emulation.setCPUThrottlingRate', { rate: SLOWER });
+  for (const land of new Set([lands[0] as Land, largest, busiest])) {
+    const { script, open } = await picture(land, { ...FULL, times: 15 });
+    console.log(
+      `${land.name}: ${script.toFixed(1)} ms of script a picture, made in ${open.toFixed(0)} ms, CPU × ${SLOWER}`,
+    );
+  }
+  await devtools.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+
+  if (values.pictures) {
+    mkdirSync(values.pictures, { recursive: true });
+    const side = Number(values.size);
+    const look = { width: side, height: side, dots: 1, foes: 24, towers: 9, picture: true, times: 1 };
+    for (const land of lands) {
+      for (const hour of HOURS) {
+        const { picture: made } = await picture(land, { ...look, hour });
+        writeFileSync(
+          join(values.pictures, `${land.name}-${hour}.png`),
+          Buffer.from(made?.split(',')[1] ?? '', 'base64'),
+        );
+      }
+    }
+  }
+} finally {
+  await browser.close();
+}
+console.log(`budget: ${BUDGET.calls} calls, ${BUDGET.triangles} triangles, ${BUDGET.script} ms of script`);
+if (failures.length > 0) {
+  console.error(failures.join('\n'));
+  process.exitCode = 1;
+}

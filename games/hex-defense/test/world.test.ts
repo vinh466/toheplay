@@ -1,0 +1,197 @@
+// The land of every map there is: no hole, no step in a road, the right piece on every cell, and water around it.
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { boundsOf } from '../client/scene/camera.ts';
+import { dress } from '../client/scene/dress.ts';
+import { buildLand, withIslets } from '../client/scene/land.ts';
+import { COLUMNS, createPalette, packColumn, ROWS } from '../client/scene/paints.ts';
+import { loadPieces, readPieces, standIns } from '../client/scene/pieces.ts';
+import { alongRoad, groundOf, RISE, toHex, toWorld } from '../client/scene/place.ts';
+import { roadSides, tileOf } from '../client/scene/tiles.ts';
+import { DEEP, shoreOf } from '../client/scene/water.ts';
+import { DIRECTIONS, hexDistance, hexKey, UNIT } from '../rules/hex.ts';
+import { HOURS, SEASONS } from '../rules/level.ts';
+import { BAKED } from '../tools/bake.ts';
+import { PIECES } from '../tools/pieces.ts';
+import { levelOn } from './lands.ts';
+import { holes } from './seen.ts';
+import { sketches } from './sketches.ts';
+
+const file = readFileSync(BAKED);
+const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
+const real = await readPieces(bytes);
+const LANDS = sketches().map(({ name, map }) => ({ name: name.replace('.json', ''), map: levelOn(map).map }));
+
+afterEach(() => void vi.unstubAllGlobals());
+
+describe.each(LANDS)('the land of $name', ({ map }) => {
+  const scenery = withIslets(map);
+
+  it('has no hole in its ground, near and far', () => {
+    // Bare, for a tree could stand before a hole; as could the keep and the gates.
+    const cells = scenery.cells.map((cell) =>
+      cell.ground === 'tree' || cell.ground === 'rock' ? { ...cell, ground: 'grass' as const } : cell,
+    );
+    const bare = { cells, byKey: new Map(cells.map((cell) => [hexKey(cell), cell])) };
+    const squares = buildLand(map, bare, real);
+    /** A beach leaves some of its cell to the sea, and a river is the sea's water. */
+    const inland = (x: number, z: number) => {
+      const { q, r } = toHex(x, z);
+      return [{ q: 0, r: 0 }, ...DIRECTIONS].every((side) => {
+        const cell = bare.byKey.get(hexKey({ q: q + side.q, r: r + side.r }));
+        return cell !== undefined && !cell.bridge && !cell.river;
+      });
+    };
+    /** What stands on the road's ends is no ground. */
+    const ends = [map.keep, ...map.gates];
+    const seen = (shapes: Parameters<typeof holes>[0]) =>
+      holes(shapes, inland)
+        .filter(({ x, z }) => ends.every((end) => hexDistance(toHex(x, z), end) > 1))
+        .slice(0, 5);
+    expect(seen(squares.map(({ near }) => near)), 'near').toEqual([]);
+    expect(seen(squares.map(({ far }) => far)), 'far').toEqual([]);
+  });
+
+  it('has a road without a step, up slopes and over bridges', () => {
+    for (const road of map.roads) {
+      let last = alongRoad(map, road, 0);
+      for (let at = 16; at <= road.length; at += 16) {
+        const next = alongRoad(map, road, at);
+        // The steepest slope climbs two steps in one cell.
+        expect(Math.abs(next.y - last.y), `${at}`).toBeLessThan((2 * RISE * 16) / UNIT + 0.012);
+        last = next;
+      }
+      for (const [i, cell] of road.cells.entries()) {
+        const { x, y, z } = alongRoad(map, road, Math.min(i * UNIT, road.length));
+        expect(hexKey(toHex(x, z))).toBe(hexKey(cell));
+        const known = map.byKey.get(hexKey(cell));
+        expect(y).toBeCloseTo(known ? groundOf(known) : NaN, 5);
+      }
+    }
+  });
+
+  it('has a piece for every road, river and slope', () => {
+    const roads = roadSides(map);
+    for (const cell of map.cells) {
+      if (cell.bridge) continue;
+      const road = roads.get(hexKey(cell)) ?? 0;
+      const { name } = tileOf(scenery, cell, road, 0);
+      if (road && cell.river) expect(name).toMatch(/^river_crossing/);
+      else if (cell.river) expect(name).toMatch(/^river/);
+      else if (cell.slope) expect(name).toMatch(/^road_A_sloped/);
+      else if (road) expect(name).toMatch(road === 63 ? /^road_L$/ : /^road_[A-KM]$/);
+      else expect(name).toMatch(/^(grass|coast_[A-D])$/);
+    }
+  });
+
+  it('has its islets apart from it, and the sea deep between and all around', () => {
+    const own = new Set(map.cells.map(hexKey));
+    const islets = scenery.cells.filter((cell) => !own.has(hexKey(cell)));
+    for (const islet of islets) {
+      expect(Math.min(...map.cells.map((cell) => hexDistance(cell, islet)))).toBeGreaterThanOrEqual(3);
+    }
+    const { dots, wide, high } = shoreOf(scenery, real, boundsOf(map));
+    const edge = [...dots.slice(0, wide), ...dots.slice(wide * (high - 1))];
+    expect(Math.min(...edge)).toBe(255);
+    expect(Math.min(...dots)).toBeLessThan((0.3 / DEEP) * 255);
+  });
+});
+
+describe('the pieces', () => {
+  it('that the land asks for are there, and as stand-ins too', () => {
+    const plain = standIns();
+    expect(real.real).toBe(true);
+    expect(plain.real).toBe(false);
+    const names = new Set(
+      LANDS.flatMap(({ map }) => map.cells.flatMap((cell) => dress(map, cell).map((it) => it.name))),
+    );
+    expect(names.size).toBeGreaterThan(20);
+    for (const name of [...names, ...PIECES.map((piece) => piece.name)]) {
+      for (const pieces of [real, plain]) {
+        const { places, tones, corners } = pieces.get(name);
+        expect(corners.length, name).toBeGreaterThan(0);
+        expect(tones.length / 2, name).toBe(places.length / 3);
+        expect(Math.max(...Array.from(corners)), name).toBeLessThan(places.length / 3);
+      }
+    }
+    expect(() => real.get('dragon')).toThrow('dragon');
+  });
+
+  it('stand in when the file does not come or is broken, and the land is still whole', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const answers = [
+      () => Promise.reject(new Error('offline')),
+      () => Promise.resolve(new Response('', { status: 404 })),
+      () => Promise.resolve(new Response('not a model')),
+    ];
+    for (const answer of answers) {
+      vi.stubGlobal('fetch', answer);
+      expect((await loadPieces()).real).toBe(false);
+    }
+    const [first] = LANDS;
+    if (!first) throw new Error('no land');
+    const squares = buildLand(first.map, withIslets(first.map), standIns());
+    expect(squares.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the picture of colours', () => {
+  const dotsOf = (palette: ReturnType<typeof createPalette>) => [...(palette.image.image.data as Uint8Array)];
+
+  it('has a colour for every square a piece names, at every hour and season', () => {
+    const columns = new Set(
+      PIECES.flatMap(({ name }) =>
+        Array.from(real.get(name).tones)
+          .filter((_, i) => i % 2 === 0)
+          .map((square) => packColumn(square, 0.99)),
+      ),
+    );
+    const palette = createPalette();
+    for (const season of SEASONS) {
+      for (const hour of HOURS) {
+        palette.paint(hour, hour, 1, season);
+        const dots = dotsOf(palette);
+        for (const column of columns) {
+          const spots = [0, ROWS - 1].map((row) =>
+            dots.slice((row * COLUMNS + column) * 4, (row * COLUMNS + column) * 4 + 3),
+          );
+          // An unpainted column is white from top to bottom.
+          expect(spots, `${season} ${hour} ${column}`).not.toEqual([
+            [255, 255, 255],
+            [255, 255, 255],
+          ]);
+        }
+      }
+    }
+  });
+
+  it('is another for each hour and season, and between two hours it is between', () => {
+    const palette = createPalette();
+    const painted = (...how: Parameters<typeof palette.paint>) => {
+      palette.paint(...how);
+      return dotsOf(palette);
+    };
+    const all = SEASONS.flatMap((season) => HOURS.map((hour) => painted(hour, hour, 1, season).join()));
+    expect(new Set(all).size).toBe(9);
+    // The pack's own grass goes with the hour, not only what is ours.
+    const grass = (hour: (typeof HOURS)[number]) =>
+      painted(hour, hour, 1, 'green').slice(...[0, 4].map((n) => packColumn(16, 0) * 4 + n));
+    const [byDay, byNight] = [grass('day'), grass('night')];
+    expect(byNight[1]).toBeLessThan((byDay[1] ?? 0) * 0.7);
+    const [day, half, night] = [0, 0.5, 1].map((share) => painted('day', 'night', share, 'green'));
+    for (const [i, value] of (half ?? []).entries()) {
+      const [a, b] = [day?.[i] ?? 0, night?.[i] ?? 0];
+      expect(value).toBeGreaterThanOrEqual(Math.min(a, b) - 1);
+      expect(value).toBeLessThanOrEqual(Math.max(a, b) + 1);
+    }
+  });
+});
+
+it('a cell in the picture is the same cell under the finger', () => {
+  for (const { map } of LANDS) {
+    for (const cell of map.cells) {
+      const { x, z } = toWorld(cell.q, cell.r);
+      expect(hexKey(toHex(x + 0.4, z - 0.4))).toBe(hexKey(cell));
+    }
+  }
+});

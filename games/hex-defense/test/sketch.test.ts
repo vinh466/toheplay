@@ -8,7 +8,7 @@ import { type Drawn, drawSketch, isCleanCoast, isStraight, type Spot, waterBesid
 import { readSketch, type Sketch } from '../sketch/sketch.ts';
 import { beside, directionTo, turnBetween } from '../sketch/way.ts';
 import { playBot } from './bot.ts';
-import { type SketchFile, sketches } from './sketches.ts';
+import { type DrawnMap, mapOf, sketches } from './sketches.ts';
 
 const files = sketches();
 const SIDES = [0, 1, 2, 3, 4, 5];
@@ -22,12 +22,13 @@ const cell = (column: number, row: number) => fromOffset(column, row);
 const spot = ({ spots }: Drawn, at: Hex) => spots.get(hexKey(at)) as Spot;
 
 /** The cells as a level, with the waves of the first one, dealt to all gates. */
-function levelOf({ land, gates }: Pick<SketchFile, 'land' | 'gates'>): Level {
+function levelOf(map: DrawnMap): Level {
   const waves = first.play.waves.map((wave) => ({
     ...wave,
-    groups: wave.groups.map((group, i) => ({ ...group, gate: i % gates.length })),
+    groups: wave.groups.map((group, i) => ({ ...group, gate: i % map.gates.length })),
   }));
-  const play = { ...first.play, land, gates, waves };
+  const { land: _land, gates: _gates, heights: _heights, ...rest } = first.play;
+  const play = { ...rest, ...map, waves };
   const { level, faults } = readLevel({
     format: FORMAT,
     version: 1,
@@ -131,16 +132,32 @@ describe('every sketch there is', () => {
     expect(files).toHaveLength(17);
   });
 
-  it.each(files)('$name gives the cells in its file, and they are as they must be', ({ draft, land, gates }) => {
+  it.each(files)('$name gives the cells in its file, and they are as they must be', ({ draft, map }) => {
     const read = readSketch(draft);
     if ('faults' in read) throw new Error(JSON.stringify(read.faults));
     const drawn = draw(draft);
-    expect({ land: drawn.land, gates: drawn.gates }, 'draw it again: pnpm run draw').toEqual({ land, gates });
+    expect(mapOf(drawn), 'draw it again: pnpm run draw').toEqual(map);
     expect(broken(read.sketch, drawn)).toEqual([]);
   });
 
-  it.each(files)('$name can be played to its end', ({ land, gates }) => {
-    const { state } = playBot(levelOf({ land, gates }), ['arrow', 'cannon', 'frost'], 6);
+  it.each(files)('$name reads from its file as the tool drew it, cell for cell', ({ draft, map }) => {
+    const { spots } = draw(draft);
+    const { cells } = levelOf(map).map;
+    expect(cells).toHaveLength(spots.size);
+    for (const { q, r, ground, height, river, bridge, slope } of cells) {
+      const one = spots.get(hexKey({ q, r })) as Spot;
+      expect({ ground, height, river, bridge, slope }, hexKey(one)).toEqual({
+        ground: one.ground,
+        height: one.height,
+        river: one.river,
+        bridge: one.bridge,
+        slope: one.slope,
+      });
+    }
+  });
+
+  it.each(files)('$name can be played to its end', ({ map }) => {
+    const { state } = playBot(levelOf(map), ['arrow', 'cannon', 'frost'], 6);
     expect(['won', 'lost']).toContain(state.phase);
   });
 });
@@ -188,12 +205,13 @@ describe('rivers', () => {
     [10, 4],
   ];
 
-  it('are crossed square on, and are no land in the level', () => {
+  it('are crossed square on, and are written down as they flow', () => {
     const drawn = draw(plain({ rivers: [river] }));
     const wet = [...drawn.spots.values()].filter((one) => one.river);
     expect(wet.length).toBeGreaterThanOrEqual(11);
     expect(wet.filter((one) => one.road)).toHaveLength(1);
-    expect(drawn.land[4]?.replaceAll(/[^ ]/g, '')).toHaveLength(10);
+    expect(drawn.land.join('').replaceAll(/[^~]/g, '')).toHaveLength(wet.length - 1);
+    expect(drawn.rivers).toEqual([{ at: river[0], way: expect.stringMatching(/^[0-5]{10,}$/) }]);
   });
 
   it('are not crossed in a bend: the road goes round to a straight stretch', () => {

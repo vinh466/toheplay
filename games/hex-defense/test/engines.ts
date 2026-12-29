@@ -4,10 +4,12 @@
 // again, ten times, and counts what stays on the graphics card, which only a browser has.
 // `pnpm conformance` runs this, on every pull request.
 
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { chromium, webkit } from '@playwright/test';
 import { build, type Rolldown } from 'vite';
+import { BAKED } from '../tools/bake.ts';
 import type * as Everywhere from './everywhere.ts';
 import known from './known.json' with { type: 'json' };
 import { sketches } from './sketches.ts';
@@ -24,6 +26,7 @@ const code = result[0]?.output[0].code;
 if (!code) throw new Error('what runs everywhere did not build');
 const files = sketches();
 if (files.length === 0) throw new Error('no sketches');
+const models = readFileSync(BAKED).toString('base64');
 
 await Promise.all(
   [chromium, webkit].map(async (engine) => {
@@ -32,19 +35,23 @@ await Promise.all(
       const page = await browser.newPage();
       await page.addScriptTag({ content: code });
       const { played, drawn, leaving } = await page.evaluate(
-        (drafts) => {
+        async ({ drafts, models }) => {
           const { playKnown, drawSketch, openAndLeave } = (globalThis as unknown as { everywhere: typeof Everywhere })
             .everywhere;
           const drawings = drafts.map((draft) => drawSketch(draft).drawn);
           return {
             played: playKnown(),
-            drawn: drawings.map((one) => one && { land: one.land, gates: one.gates }),
-            leaving: openAndLeave(10),
+            drawn: drawings.map((one) => {
+              if (!one) return undefined;
+              const { spots: _spots, roads: _roads, ...map } = one;
+              return map;
+            }),
+            leaving: await openAndLeave(10, models),
           };
         },
-        files.map(({ draft }) => draft),
+        { drafts: files.map(({ draft }) => draft), models },
       );
-      const others = files.filter(({ land, gates }, i) => !isDeepStrictEqual(drawn[i], { land, gates }));
+      const others = files.filter(({ map }, i) => !isDeepStrictEqual(drawn[i], map));
       const same = isDeepStrictEqual(played, known);
       const name = `${engine.name()} ${browser.version()}`;
       console.log(`${name}: ${same ? 'the same games' : 'OTHER GAMES'}`);

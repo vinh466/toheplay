@@ -106,20 +106,23 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **A map is a sketch**: a person paints land, heights and what must stay free, wood or rock, and sets the points of
   roads and rivers. A tool on the developer's machine, `sketch/`, turns it into cells: a clean coast, rivers and roads
   that join, bridges and slopes only where a road runs straight, and woods where nothing is built. The cells are checked
-  in as text, a line for each row; a phone never runs the tool. [Its form](packs-and-studio.md#a-sketch). Houses and
-  kinds of trees come with *td-world*, lands for friends with *td-coop*.
+  in as text, a line for each row; a phone never runs the tool. [Its form](packs-and-studio.md#a-sketch). Lands for
+  friends come with *td-coop*. The cells say wood or rock and no more; which trees, hills, mountains or houses stand
+  there, `client/scene/dress.ts` chooses by what lies around, the same each time.
 - **A level** is one file, `content/levels/<id>.json`: its land, gates and roads, waves, gold and lives, and the towers
   it opens. The rules get the level and know no other. [Its form](packs-and-studio.md#2-a-pack) grows with the packets
-  that read more of it: heights and hours *(td-world)*, whose land *(td-coop)*, last forms *(td-forms)*.
+  that read more of it: whose land *(td-coop)*, last forms *(td-forms)*.
 - **Reading a level never throws.** `readLevel` gives the level, or a list of faults, each a code and its place. The
   words belong to whoever shows them.
-- **World and grid:** `client/scene/place.ts` alone turns a cell into a place in the picture and back. Heights are only
-  in the picture; the rules are flat, until high ground is tried ([the page](../product/games/hex-defense.md#maps)).
+- **World and grid:** `client/scene/place.ts` alone turns a cell into a place in the picture and back, and says how high
+  it lies: a slope, a bridge, a road between two cells. Heights are only in the picture; the rules are flat, until high
+  ground is tried ([the page](../product/games/hex-defense.md#maps)).
 - **A cell is free** when it is grass, holds no tower in the state, and lies where this player may build. Nothing else
   keeps count of it.
 - **A level is checked before it is built into the game:** every gate reaches the keep, no road visits a cell twice, at
   least 12 free cells lie beside each road `[A]`, a wave has at most 200 enemies `[A]`, and the land has at most 700
-  cells. Later: 1,150 cells for friends *(td-coop)*; numbers with which it can be won and lost *(td-balance)*.
+  cells. Its heights must be such as the pieces can show: no step in a road, a bridge straight over water, and all water
+  at the height of the sea, since a river's bed is open to it. Later: 1,150 cells for friends *(td-coop)*; numbers with which it can be won and lost *(td-balance)*.
 - **How strong its enemies are is found, not guessed** *(td-balance)*. A level says how often an ordinary player should
   win; the lab halves the range of the enemies' health until its bot does, and writes the number into the level. A
   change of a tower's numbers is followed by one run for all levels, about two minutes.
@@ -147,15 +150,19 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   slower.
 - **Layers, from the bottom:** water, land, things that stand on it, enemies and towers, soft light, marks for the
   finger, then the panels in DOM.
-- **The land is merged in squares** of about 45 cells *(td-world)*. Each has a near mesh and a simpler far one. A square
-  off the screen is not drawn; zoomed out, where a cell is narrower than 30 px, all show their far mesh. A wall that a
-  neighbour hides is never made. So a picture costs what is on the screen, not how large the land is.
+- **The land is made of the free pack's pieces,** one for each cell: `tiles.ts` finds it by the sides at which a road, a
+  river or the sea goes on, and how it is turned. They are merged in squares of about 45 cells. Each has a near mesh and
+  a simpler far one. A square off the screen is not drawn; zoomed out, where a cell is narrower than 30 px, all show
+  their far mesh. A wall that a neighbour hides is never made. So a picture costs what is on the screen, not how large
+  the land is. A test looks at every land from the player's side and counts places where one sees through it.
+- **Water is one plane,** paler the nearer land is, counted once from where the pieces cut it. Far out it has the colour
+  of the sky, so it has no edge. It lies still, since between waves nothing is drawn.
 - **Everything that comes in numbers is instanced:** one shape for each kind, many places. Each has room for its largest
   crowd from the start: a tower on every free cell of this level, and the largest wave a level may have. Only what is in
   the picture is sent to the graphics card. Nothing is made or thrown away while playing. What is off the screen gets no
   place.
-- **One small picture holds every colour** *(td-world)*, 128 × 32: a corner names its column; the hour, the season and
-  the player's colour change the picture, not the corners.
+- **One small picture holds every colour,** 128 × 32: a corner names its column and how far down; the hour, the season
+  and, in *td-coop*, the player's colour change the picture, not the corners.
 - **Lamplight is a picture of its own** *(td-light)*, 256 × 256, seen from above, drawn in one call however many lamps
   burn; land, water and towers read it. No lamp is a real light. The rule of light reads the same list of lamps, and a
   test holds the two together, cell by cell.
@@ -164,18 +171,19 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   borders cost no draw; only the flags are things.
 - **The chosen block** *(td-camera)* is the one cell made again, alone, with whatever stands on it: raised, lit, and
   with a slightly larger shell around it for the rim. Two draws. No outline over the whole screen.
-- **Shadows are kept** *(td-world)*: one square around the view, never wider than the land, drawn again only when the
-  view leaves it, a tower is built or sold, or the hour turns. Enemies have a soft disc instead.
+- **Shadows are kept:** one square around the land, drawn again only when a tower is built, changed or sold, or the
+  screen has a new size. The sun stands still, so a new hour needs none. Enemies, and the part of a tower that turns,
+  throw none; enemies have a soft disc instead. *(td-camera: a square around the view.)*
 - **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
   best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
 - **One look for each tower and enemy,** a file each in `scene/towers/` and `scene/enemies/`: for a tower what stands
   and what turns at each level, how high it is, its lamp and its shot; for an enemy its shape and size. `scene/looks.ts`
   lists them, required by the type: a kind without a look does not compile, and nothing in the picture asks for a kind
-  by name. Later: far shapes *(td-world)*, a fall *(td-feel)*. A last form *(td-forms)* has a look of its own too: a
+  by name. Later: a fall *(td-feel)*. A last form *(td-forms)* has a look of its own too: a
   foot, a head that turns where it aims, how high it stands and where its shot leaves.
 - **Enemies walk** *(td-art)* by a texture that holds the moves of their bones: one draw for each kind, however many.
-- **Two qualities** *(td-feel)*: the full one; and a simple one without shadows, with far meshes sooner, fewer particles
-  and a pixel ratio of at most 1.5. The game measures its first seconds and chooses; the player can change it.
+- **Two qualities:** the full one; and a simple one without shadows, with far meshes always and a pixel ratio of at most
+  1.5, later with fewer particles. The player chooses; *(td-feel)* the game measures its first seconds and proposes.
 - **It can go away.** The page has one renderer, since a phone allows few; a scene is made on it for one level, and
   `dispose` gives back everything it made. A test opens and leaves a level ten times and counts at WebGL itself: nothing
   stays but the renderer's own shaders for shadows. Whoever adds something to the scene gives it back there.
@@ -198,18 +206,20 @@ picture, so it is tested without one. If it must grow, `camera-controls` (MIT, 1
  a pack (its page, its licence) ─► assets/source ─► bake ─► one .glb ─► load ─► paint by hour ─► instance
 ```
 
-- **Baked on the developer's machine** *(td-world for land and towers, td-art for what walks)*: colours from the pack's
-  picture go into the corners, parts become one mesh, triangles go down to the budget, once for near and once for far,
-  meshopt packs it. The result is checked in; a test bakes again and compares.
+- **Baked on the developer's machine** by `pnpm bake` *(land and towers; td-art: what walks)*: which of the pack's 32
+  colours, and how dark, goes into the corners, parts become one mesh, triangles go down to the budget, once for near and
+  once for far, meshopt packs it. The result is checked in; a test bakes again and compares. `tools/pieces.ts` lists
+  what is taken.
 - **`assets/credits.json`** names each source: page, author, licence, the day it was read, the fingerprint of the file.
-  A file without an entry fails the build (REQ-GAMES-012).
+  A file without an entry fails a test (REQ-GAMES-012).
 - **The pictures on buttons and in panels are taken from the models themselves** *(td-act)*, by the step that bakes
   these: every tower, form and enemy by day, in one image. They cannot differ from what stands on the land, and opening
   the game does no work for them.
 - **No pictures inside models:** the platform's policy refuses `blob:` addresses, and a corner that names its colour
   needs none.
-- **Loading:** land and towers first, then the monsters of the level, then sound. The board shows at once and says what
-  is still coming. All of it is kept for playing offline.
+- **Loading:** land and towers are one file. The game waits for it at most 1.5 seconds `[A]`, behind the hub's own sign of
+  loading; then it starts with plain shapes, and the real ones take their place when they come, in the game under way.
+  Later the monsters of the level *(td-art)*, then sound. All of it is kept for playing offline.
 - **Missing is not broken:** a model that does not load is drawn as a plain shape of its paint; sound that does not load
   is silence.
 - **Sound** is short M4A files decoded into memory, with groups for effects and music and at most 12 voices
@@ -272,9 +282,10 @@ each phone plays the row. In the game:
 
 ## 11. Speed
 
-Budgets are in [the game's page](../product/games/hex-defense.md#budgets). One script *(td-world)* opens the heaviest
-scenes, the largest land and 150 enemies among them, with the CPU slowed six times and writes draw calls, triangles and
-script time beside the budget; it fails when a scene is more than a fifth over. On a phone, the settings of the game say
+Budgets are in [the game's page](../product/games/hex-defense.md#budgets). `tools/measure.ts` opens the
+first level and each of the sixteen lands with 40 towers and 150 enemies, with the CPU slowed six times, and writes draw
+calls, triangles and script time beside the budget; it fails when a count is more than a fifth over. Times are for a
+quiet machine and never fail. It also takes a picture of each land at each hour, for a person to look at. On a phone, the settings of the game say
 how many pictures a second the last wave had *(td-feel)*. The hub opens a game in a frame and passes nothing on, so a
 switch in the address would never reach it.
 
@@ -288,6 +299,9 @@ fewer pixels; then smaller lands.
 | Rules, hexagons, levels, save, clock, camera | Unit tests | every commit |
 | The same game as before | Whole games by bots with a known fingerprint, one for each level | every commit |
 | The same game and the same maps everywhere | Those games and every sketch in Node (`test/known.test.ts`, `test/sketch.test.ts`), Chromium and WebKit (`test/engines.ts`, run by `pnpm conformance`) | every pull request |
+| The land | Every land from the player's side without a hole, roads without a step, the right piece on each cell, the cell under the finger however high (`test/world.test.ts`, `test/scene.test.ts`) | every commit |
+| Models | Each source has its credit and its fingerprint; baking again gives the same file (`test/models.test.ts`) | every commit |
+| The cost of a picture | `tools/measure.ts`, run by `pnpm conformance` | every pull request |
 | The parts of the page | The borders, a look for each level, room for the fullest picture (`test/borders.test.ts`, `test/scene.test.ts`) | every commit |
 | A level that is left leaves nothing | Ten times in Chromium and WebKit, counted at WebGL (`test/leaving.ts`, run by `test/engines.ts`) | every pull request |
 | Balance | The lab: each level by three kinds of bot at three strengths, against the targets of the game's page *(td-balance)* | a change of `content` or `rules` |

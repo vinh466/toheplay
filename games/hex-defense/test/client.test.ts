@@ -139,7 +139,7 @@ describe('the arrow keys on the map', () => {
   const cells = ['..#.', '.t..', '....'].flatMap((line, row) =>
     [...line].map((mark, column): Cell => {
       const ground = mark === '#' ? 'road' : mark === 't' ? 'tree' : 'grass';
-      return { ...fromOffset(column, row), ground };
+      return { ...fromOffset(column, row), ground, height: 0, river: 0, bridge: false };
     }),
   );
   const map: GameMap = { ...LEVEL.map, cells, byKey: new Map(cells.map((cell) => [hexKey(cell), cell])) };

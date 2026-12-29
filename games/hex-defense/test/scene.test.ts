@@ -1,36 +1,51 @@
 // What of the picture can be looked at without a graphics card. The rest: engines.ts.
+import { readFileSync } from 'node:fs';
 import {
   BufferGeometry,
+  Camera,
   Color,
   DirectionalLight,
   InstancedMesh,
+  Mesh,
   MeshBasicMaterial,
   Scene,
+  Vector3,
   type WebGLRenderer,
 } from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SPEEDS } from '../client/save.ts';
 import { createActors, PUFF_MS } from '../client/scene/actors.ts';
 import { createCrowd } from '../client/scene/crowd.ts';
-import { LIGHTS } from '../client/scene/hours.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from '../client/scene/looks.ts';
+import { readPieces } from '../client/scene/pieces.ts';
+import { groundOf, toWorld } from '../client/scene/place.ts';
 import { createScene } from '../client/scene/scene.ts';
 import { LEVELS } from '../content/levels.ts';
 import { ENEMIES, type EnemyKind, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
 import { newGame, type State } from '../rules/game.ts';
-import { MAX_CELLS, MAX_WAVE } from '../rules/level.ts';
+import { hexKey } from '../rules/hex.ts';
+import { MAX_CELLS } from '../rules/land.ts';
+import { MAX_WAVE } from '../rules/level.ts';
 import type { Cell, GameMap } from '../rules/map.ts';
+import { BAKED } from '../tools/bake.ts';
 import { spots } from './bot.ts';
+import { levelOn } from './lands.ts';
+import { sketches } from './sketches.ts';
 
 const LEVEL = LEVELS[0] as (typeof LEVELS)[number];
 const KINDS = Object.keys(TOWERS) as TowerKind[];
 
+const file = readFileSync(BAKED);
+const pieces = await readPieces(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+type One = MeshBasicMaterial;
+type Five = [One, One, One, One, One];
+
 function actorsOn(map: GameMap) {
   const scene = new Scene();
-  const [lit, flat, glowing] = [new MeshBasicMaterial(), new MeshBasicMaterial(), new MeshBasicMaterial()];
-  const actors = createActors(scene, map, { lit, flat, glowing }, { value: 1 });
+  const [stone, smooth, flat, glowing, shade] = Array.from({ length: 5 }, () => new MeshBasicMaterial()) as Five;
+  const actors = createActors(scene, map, pieces, { stone, smooth, flat, glowing, shade }, { value: 1 });
   const crowds = () => scene.children.filter((each) => each instanceof InstancedMesh);
-  const standing = () => crowds().filter((each) => each.material === lit);
+  const standing = () => crowds().filter((each) => each.material === stone || each.material === smooth);
   return { scene, actors, crowds, standing };
 }
 
@@ -43,7 +58,7 @@ describe('the looks', () => {
     for (const kind of KINDS) {
       for (const [level, { stands, turns, top }] of TOWER_LOOKS[kind].forms.entries()) {
         const highest = [{ model: stands, at: 0 }, ...(turns ? [turns] : [])].map(({ model, at }) => {
-          const { geometry } = model();
+          const geometry = model(pieces);
           geometry.computeBoundingBox();
           return at + (geometry.boundingBox?.max.y ?? 0);
         });
@@ -53,7 +68,7 @@ describe('the looks', () => {
       }
     }
     for (const kind of Object.keys(ENEMIES) as EnemyKind[]) {
-      const { geometry } = ENEMY_LOOKS[kind].model();
+      const geometry = ENEMY_LOOKS[kind].model();
       geometry.computeBoundingBox();
       expect(geometry.boundingBox?.max.x, kind).toBeCloseTo(1, 0);
       expect(geometry.boundingBox?.min.y, kind).toBeCloseTo(0, 0);
@@ -67,6 +82,9 @@ describe('the room in the picture', () => {
     q: i % 35,
     r: Math.floor(i / 35),
     ground: 'grass',
+    height: 0,
+    river: 0,
+    bridge: false,
   }));
   const large: GameMap = { ...LEVEL.map, cells };
 
@@ -104,8 +122,9 @@ describe('the room in the picture', () => {
     actors.draw(state, 0.5, 1010);
     expect(actors.busy).toBe(true);
     const [n, wave, bursts] = [towers.length, MAX_WAVE, towers.length + MAX_WAVE];
-    // Bastions, guns, their lamplight on the ground and their balls; enemies; two bars each; bursts; every light.
-    const expected = [n, n, n, n, wave, 2 * wave, bursts, n + wave + n + bursts];
+    // Bases, guns, their lamplight on the ground and their balls; enemies and their shadows; two bars each; bursts; every
+    // light.
+    const expected = [n, n, n, n, wave, wave, 2 * wave, bursts, n + wave + n + bursts];
     const drawn = crowds().flatMap((each) => (each.count > 0 ? [each.count] : []));
     expect(drawn.sort((a, b) => a - b)).toEqual(expected.sort((a, b) => a - b));
   });
@@ -139,33 +158,49 @@ describe('a crowd', () => {
   });
 });
 
-describe('the hour', () => {
-  it('colours every tower and enemy', () => {
-    const { actors, standing } = actorsOn(LEVEL.map);
-    const colours = () => standing().map((each) => [...each.geometry.getAttribute('color').array.slice(0, 3)]);
-    actors.paint(LIGHTS.day);
-    const day = colours();
-    actors.paint(LIGHTS.night);
-    expect(day.length).toBeGreaterThan(10);
-    for (const [i, night] of colours().entries()) expect(night).not.toEqual(day[i]);
-  });
-});
+/** A scene without a graphics card; `seen` is what the last picture had. */
+function sceneOn(map: GameMap) {
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+  vi.stubGlobal('window', { devicePixelRatio: 3 });
+  const seen = { dots: 0, shadows: 0, near: 0, far: 0, cast: false };
+  let camera = new Camera();
+  const box = { left: 0, top: 0, width: 600, height: 800 };
+  const renderer = {
+    setPixelRatio: (dots: number) => {
+      seen.dots = dots;
+    },
+    getPixelRatio: () => seen.dots,
+    setSize: () => {},
+    domElement: { getBoundingClientRect: () => box },
+    render: (scene: Scene, from: Camera) => {
+      camera = from;
+      const suns = scene.children.filter((each) => each instanceof DirectionalLight);
+      seen.shadows = suns.filter((each) => each.castShadow).length;
+      seen.cast = suns.some(({ shadow }) => shadow.needsUpdate);
+      // As the real one does when it has drawn them.
+      for (const { shadow } of suns) shadow.needsUpdate = false;
+      const land = scene.children.filter(
+        (each) => each instanceof Mesh && !(each instanceof InstancedMesh) && each.castShadow,
+      );
+      seen.near = land.filter((each, i) => i % 2 === 0 && each.visible).length;
+      seen.far = land.filter((each, i) => i % 2 === 1 && each.visible).length;
+    },
+  } as unknown as WebGLRenderer;
+  const scene = createScene(renderer, { map, season: 'green', pieces, onSky: () => {} });
+  scene.setHour('day');
+  /** Where a place is on the screen. */
+  const onScreen = (x: number, y: number, z: number) => {
+    const at = new Vector3(x, y, z).project(camera);
+    return [((at.x + 1) / 2) * box.width, ((1 - at.y) / 2) * box.height] as const;
+  };
+  return { scene, seen, onScreen, box };
+}
+
+afterEach(() => void vi.unstubAllGlobals());
 
 describe('the simple picture', () => {
-  it('has no shadows and fewer dots, and the fine one has them again', () => {
-    vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
-    vi.stubGlobal('window', { devicePixelRatio: 3 });
-    const seen = { dots: 0, shadows: 0 };
-    const renderer = {
-      setPixelRatio: (dots: number) => {
-        seen.dots = dots;
-      },
-      setSize: () => {},
-      render: (scene: Scene) => {
-        seen.shadows = scene.children.filter((each) => each instanceof DirectionalLight && each.castShadow).length;
-      },
-    } as unknown as WebGLRenderer;
-    const scene = createScene(renderer, LEVEL.map, () => {});
+  it('has no shadows, fewer dots and the far shapes, and the fine one has them again', () => {
+    const { scene, seen } = sceneOn(LEVEL.map);
     for (const [quality, dots, shadows] of [
       ['fine', 2, 1],
       ['simple', 1.5, 0],
@@ -174,8 +209,88 @@ describe('the simple picture', () => {
       scene.setQuality(quality);
       scene.resize(300, 400);
       scene.draw(newGame(LEVEL), 1, 0, undefined);
-      expect(seen, quality).toEqual({ dots, shadows });
+      expect(seen, quality).toMatchObject({ dots, shadows });
+      expect(seen.near > 0, quality).toBe(quality === 'fine');
+      expect(seen.far > 0, quality).toBe(quality === 'simple');
     }
-    vi.unstubAllGlobals();
+  });
+});
+
+describe('the far shapes', () => {
+  it('are for a view in which cells are small, however the map fits the screen', () => {
+    const { scene, seen } = sceneOn(LEVEL.map);
+    // The map is higher than wide: on the low, wide screen it fits by its height.
+    for (const [width, height, near] of [
+      [360, 640, true],
+      [150, 640, false],
+      [1600, 900, true],
+      [1600, 250, false],
+    ] as const) {
+      scene.resize(width, height);
+      scene.draw(newGame(LEVEL), 1, 0, undefined);
+      expect([seen.near > 0, seen.far > 0], `${width} × ${height}`).toEqual([near, !near]);
+    }
+  });
+});
+
+describe('the shadows', () => {
+  it('are drawn again only when what stands has changed', () => {
+    const { scene, seen } = sceneOn(LEVEL.map);
+    scene.resize(300, 400);
+    const state = newGame(LEVEL);
+    const casts = () => {
+      scene.draw(state, 1, 50, undefined);
+      return seen.cast;
+    };
+    expect([casts(), casts()]).toEqual([true, false]);
+    const [spot] = spots(LEVEL.map);
+    if (!spot) throw new Error('no spot');
+    state.towers = [{ q: spot.q, r: spot.r, kind: 'arrow', level: 0, player: 0, spent: 0, cooldown: 0 }];
+    expect([casts(), casts()], 'built').toEqual([true, false]);
+    state.towers = state.towers.map((tower) => ({ ...tower, level: 1 }));
+    expect([casts(), casts()], 'upgraded').toEqual([true, false]);
+    state.towers = [];
+    expect([casts(), casts()], 'sold').toEqual([true, false]);
+    scene.resize(400, 300);
+    expect([casts(), casts()], 'turned').toEqual([true, false]);
+  });
+});
+
+describe('the finger', () => {
+  const HIGH = ['doi-bac-thang', 'hem-nui', 'song-cau', 'cau-dai'];
+
+  it.each(HIGH)('finds the cell it sees on %s, however high it lies', (name) => {
+    const land = sketches().find((sketch) => sketch.name === `${name}.json`);
+    if (!land) throw new Error('no such land');
+    const { map } = levelOn(land.map);
+    const { scene, onScreen, box } = sceneOn(map);
+    scene.resize(box.width, box.height);
+    scene.draw(newGame(LEVEL), 1, 0, undefined);
+    for (const cell of map.cells) {
+      const { x, z } = toWorld(cell.q, cell.r);
+      const seen = scene.pick(...onScreen(x, groundOf(cell), z), []);
+      // The one below on the screen may stand before it, and then it is higher.
+      if (seen && hexKey(seen) !== hexKey(cell)) expect(groundOf(seen), hexKey(cell)).toBeGreaterThan(groundOf(cell));
+      else expect(seen && hexKey(seen)).toBe(hexKey(cell));
+    }
+    expect(scene.pick(1, 1, []), 'the sea').toBeUndefined();
+  });
+
+  it('finds a tower by its roof, on a hill too', () => {
+    const land = sketches().find((sketch) => sketch.name === 'doi-bac-thang.json');
+    if (!land) throw new Error('no such land');
+    const { map } = levelOn(land.map);
+    const { scene, onScreen, box } = sceneOn(map);
+    scene.resize(box.width, box.height);
+    const tower = { kind: 'arrow', level: 2, player: 0, spent: 0, cooldown: 0 } as const;
+    scene.draw(newGame(LEVEL), 1, 0, undefined);
+    const free = [...map.cells].filter((cell) => cell.ground === 'grass').sort((a, b) => b.height - a.height);
+    for (const cell of [free[0], free.at(-1)]) {
+      if (!cell) throw new Error('no free cell');
+      const { x, z } = toWorld(cell.q, cell.r);
+      const roof = groundOf(cell) + (TOWER_LOOKS.arrow.forms[2]?.top ?? 0) - 0.1;
+      const found = scene.pick(...onScreen(x, roof, z), [{ ...tower, q: cell.q, r: cell.r }]);
+      expect(found && hexKey(found)).toBe(hexKey(cell));
+    }
   });
 });
