@@ -412,3 +412,14 @@ Append-only. Newest last.
     with its rule broken. A wave has at most 200 enemies now, which the picture and the save can hold.
   - For later: the picture draws at most 100 towers of one kind and level, and leaves out the rest without a word. No
     level is that large yet; `td-parts` settles it with the scene.
+- **2026-12-29. `td-levels` merged (#50); `td-sketch` built.** A sketch is data now, and a tool makes the cells.
+  - All sixteen lands of the trial for one player are sketches, 125 to 658 cells, each drawn in 4 to 45 ms on this
+    machine. The first level has a sketch that gives it back cell for cell, so its hash and the known games stand.
+  - The trial's tool used sines, which two machines may round apart. This one uses whole numbers and the four operations
+    only, and gives the same seventeen maps in Node, Chromium and WebKit.
+  - The new check for roads that touch found four of the sixteen tangled near a join or the keep (*Bốn cửa*, *Quần
+    đảo*, *Thung lũng dài*, *Ngôi sao*). A few points were moved by hand, as a maker would; the tool said where. *Rừng
+    rậm* had too few free cells beside its road, and got less wood.
+  - A road now looks ahead to its next point: without it, it arrived facing the wrong way and curled.
+  - For `td-world`: a road keeps its height until it runs straight, so it can reach the shore high; once in the sixteen
+    lands, in *Thung lũng dài*. For the Studio: drawing is fast enough to follow a dragged point.

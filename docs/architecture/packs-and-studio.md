@@ -38,7 +38,7 @@ Parts not in the code name the packet that brings them, in *italics*.
 | `hash` | SHA-256 of the whole file but this and `draft`, written in one fixed way | everyone |
 | `play` | What a game is made of, below | rules, scene |
 | `text` *(td-screens)* | Name and hint, Vietnamese and English | panels |
-| `draft` *(td-sketch)* | The sketch: road points, heights, brushes. Only for editing; not sent to phones | Studio |
+| `draft` | [The sketch](#a-sketch), if there is one. Only for editing; a build leaves it out, so no phone loads it | tool, Studio |
 
 | In `play` | How it is written |
 | --- | --- |
@@ -48,8 +48,9 @@ Parts not in the code name the packet that brings them, in *italics*.
 | `gold`, `lives`, `towers` | What one starts with, and what may be built |
 | Later | Heights, hour and season *(td-world)*; whose land *(td-coop)*; the map's rules and which are open *(td-forms)* |
 
-- **The cells are the truth, not the sketch:** the tool computes with fractions, which two machines may round
-  differently. Opening a pack whose sketch gives other cells says so.
+- **The cells are the truth, not the sketch:** a newer tool may draw the same sketch otherwise. Every sketch in the
+  repository is drawn again on each commit and must give the cells beside it; opening a pack where it does not says so
+  *(td-studio)*.
 - **Whole numbers only** in `play`, each with a smallest and a largest value. A name the form does not know is a fault,
   so a slip of the pen is found.
 - **Version 1 is a promise from the day a pack leaves the repository** *(packs)*. Until then it may still grow. After
@@ -58,7 +59,31 @@ Parts not in the code name the packet that brings them, in *italics*.
 - **Other kinds later:** `thu-thanh/numbers` for the table of towers and enemies. Every level is played by machines
   again after such a change.
 
-## 3. The four parts under two pages *(td-parts, td-sketch, td-studio)*
+### A sketch
+
+What a person paints and sets; `sketch/` turns it into cells. It is data, in the same columns and rows as `land`.
+
+| In `draft` | How it is written |
+| --- | --- |
+| `land` | Rows of text: a digit is land at that height, a space is sea |
+| `cover` | If given, rows of text: `.` stays free, `t` is wood, `o` is rock; at a space the tool decides |
+| `keep`, `ways` | The keep; for each road its gate and the points it passes, without the keep |
+| `rivers` | If given, points from spring or sea to sea or another river |
+| `woods`, `clear`, `bends` | How much of the open land is wood, in percent; how many cells beside a road stay clear of it; how much roads wind, in percent |
+| `bridges`, `seed` | Whether roads may cross the sea; another number gives other woods and bends |
+
+- **The same on every machine.** Only whole numbers and the four operations, no sine and no root: checked in Node,
+  Chromium and WebKit on every pull request.
+- **What the tool sees to:** a coast with one stretch of water beside each cell, of four sides at most; no sharp turn;
+  a river crossed square on, the sea on straight bridges; no two roads side by side. A road joins another at the point
+  its maker sets there, and follows it from there on.
+- **A sketch that does not work gives faults, each a code and its cell:** a point at sea or in a river, a point that
+  cannot be reached or that a road misses, roads that touch. Then a person moves a point.
+- **Heights** are counted already, since roads turn aside for them; the level's file gets them, rivers and slopes with
+  the packet that draws them *(td-world)*. Until then a river is written as sea.
+- **`pnpm --filter @toheplay/game-hex-defense draw`** draws every sketch again, prints what changed, and seals.
+
+## 3. The four parts under two pages *(td-parts, td-studio)*
 
 | Part | Does | Runs in |
 | --- | --- | --- |

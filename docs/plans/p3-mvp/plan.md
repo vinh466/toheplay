@@ -214,7 +214,7 @@ settled Q-055 to Q-059 and ADR-0016 and ADR-0017 as proposed, and asked that the
 | --- | --- | --- | --- |
 | *1. The ground* | | | *Nothing new to see; the first level plays as before, step for step.* |
 | [`td-levels`](packets/td-levels.md) | T2 | Q-034, Q-042 | A level is one file, a [pack](../../architecture/packs-and-studio.md#2-a-pack) with its checks and its name by content: land, roads that join or split, waves, gold, lives, towers. The save names its rules. The same games in Node, Chromium and WebKit on every pull request. |
-| `td-sketch` | T2 | `td-levels` | The tool that turns a sketch, as data, into the cells of a level: a clean coast, roads and rivers that join. Taken out of `td-levels` so that each can be read whole. |
+| [`td-sketch`](packets/td-sketch.md) | T2 | `td-levels` | The tool that turns a sketch, as data, into the cells of a level: a clean coast, rivers and roads that join, bridges, heights, woods; or says what is wrong and where. The same on every machine. The sixteen lands of the trial as sketches, for `td-content`. |
 | `td-parts` | T2 | `td-levels` | One look for each tower and enemy, required by its type; a scene that can go away; the flow, the panels and the clock apart; the check of the borders. |
 | [`td-settings`](packets/td-settings.md) | T2 | `td-parts` | One list of settings: a player's for all maps or one, a game's by the map. Each later packet adds its lines. |
 | *2. The world* | | | *The whole 3D land, at any size, and a camera that goes anywhere in it.* |
