@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { toHex, toWorld } from '../client/place.ts';
-import { FIRST_MAP } from '../content/maps.ts';
-import { DIRECTIONS, hexDistance, lengthSquared, UNIT } from '../rules/hex.ts';
-import { parseMap, roadPoint } from '../rules/map.ts';
+import { FIRST_LEVEL } from '../content/levels.ts';
+import { DIRECTIONS, fromOffset, hexDistance, lengthSquared, toOffset, UNIT } from '../rules/hex.ts';
+import { roadPoint } from '../rules/map.ts';
+import { CROSSROADS } from './known.ts';
 
 describe('hexagons', () => {
   it('every neighbour is one cell away, exactly', () => {
@@ -24,7 +25,7 @@ describe('hexagons', () => {
   });
 
   it('a point of the ground belongs to the cell it is in', () => {
-    for (const cell of FIRST_MAP.cells) {
+    for (const cell of FIRST_LEVEL.map.cells) {
       const { x, z } = toWorld(cell.q, cell.r);
       for (const [dx, dz] of [
         [0, 0],
@@ -40,31 +41,34 @@ describe('hexagons', () => {
 });
 
 describe('a map', () => {
-  it('has a road of neighbours from the gate to the keep, and room for towers', () => {
-    const { road, cells, length } = FIRST_MAP;
-    for (let i = 1; i < road.length; i++) {
-      expect(hexDistance(road[i - 1] as (typeof road)[0], road[i] as (typeof road)[0])).toBe(1);
-    }
-    expect(length).toBe((road.length - 1) * UNIT);
-    expect(cells.filter((cell) => cell.ground === 'grass').length).toBeGreaterThan(40);
+  const levels = [FIRST_LEVEL, CROSSROADS];
+
+  it('a cell has one column and one row, and back', () => {
+    for (const cell of CROSSROADS.map.cells) expect(fromOffset(...toOffset(cell))).toEqual({ q: cell.q, r: cell.r });
   });
 
-  it('walks the road in whole numbers, from its first cell to its last', () => {
-    const { road, length } = FIRST_MAP;
-    const [first, last] = [road[0], road.at(-1)] as [(typeof road)[0], (typeof road)[0]];
-    expect(roadPoint(FIRST_MAP, 0)).toEqual({ q: first.q * UNIT, r: first.r * UNIT });
-    expect(roadPoint(FIRST_MAP, length)).toEqual({ q: last.q * UNIT, r: last.r * UNIT });
-    for (let at = 0; at <= length; at += 37) {
-      const { q, r } = roadPoint(FIRST_MAP, at);
-      expect(Number.isInteger(q) && Number.isInteger(r)).toBe(true);
+  it('has roads of neighbours from a gate to the one keep', () => {
+    for (const { map } of levels) {
+      for (const { cells, length } of map.roads) {
+        for (const [i, cell] of cells.slice(1).entries()) expect(hexDistance(cells[i] as typeof cell, cell)).toBe(1);
+        expect(length).toBe((cells.length - 1) * UNIT);
+        expect(cells.at(-1)).toEqual(map.keep);
+      }
+      for (const { q, r, roads } of map.gates) {
+        for (const road of roads) expect(map.roads[road]?.cells[0]).toEqual({ q, r });
+      }
     }
   });
 
-  it('refuses a road that splits, stops or lies apart, and a mark it does not know', () => {
-    expect(() => parseMap('split', 'S # #\n # . .\n. . E')).toThrow(/ways on/);
-    expect(() => parseMap('stops', 'S # .\n . . .\n. . E')).toThrow(/0 ways on/);
-    expect(() => parseMap('apart', 'S E . .\n . . . .\n. . . #')).toThrow(/not on the road/);
-    expect(() => parseMap('mark', 'S E x')).toThrow(/not a ground/);
-    expect(() => parseMap('no end', 'S # #')).toThrow(/one S and one E/);
+  it('walks each road in whole numbers, from its first cell to its last', () => {
+    for (const road of levels.flatMap(({ map }) => map.roads)) {
+      const [first, last] = [road.cells[0], road.cells.at(-1)] as [(typeof road.cells)[0], (typeof road.cells)[0]];
+      expect(roadPoint(road, 0)).toEqual({ q: first.q * UNIT, r: first.r * UNIT });
+      expect(roadPoint(road, road.length)).toEqual({ q: last.q * UNIT, r: last.r * UNIT });
+      for (let at = 0; at <= road.length; at += 37) {
+        const { q, r } = roadPoint(road, at);
+        expect(Number.isInteger(q) && Number.isInteger(r)).toBe(true);
+      }
+    }
   });
 });

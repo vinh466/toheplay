@@ -1,17 +1,19 @@
 import { contrastRatio } from '@toheplay/ui/contrast';
 import { describe, expect, it } from 'vitest';
 import { blend, freshLight, HOURS, hourOf, LIGHTS } from '../client/hours.ts';
-import { WAVES } from '../content/units.ts';
+import { FIRST_LEVEL } from '../content/levels.ts';
+
+const WAVES = FIRST_LEVEL.waves.length;
 
 describe('the hours', () => {
   it('go from day through dusk to night in one game, and never back', () => {
-    const seen = Array.from({ length: WAVES.length + 1 }, (_, wave) => HOURS.indexOf(hourOf('light', wave)));
+    const seen = Array.from({ length: WAVES + 1 }, (_, wave) => HOURS.indexOf(hourOf('light', wave)));
     expect(new Set(seen)).toEqual(new Set([0, 1, 2]));
     expect([...seen].sort()).toEqual(seen);
   });
 
   it('are all night in the dark theme', () => {
-    for (let wave = 0; wave <= WAVES.length; wave++) expect(hourOf('dark', wave)).toBe('night');
+    for (let wave = 0; wave <= WAVES; wave++) expect(hourOf('dark', wave)).toBe('night');
   });
 
   it('keep white words readable on the sky, while the light turns too', () => {

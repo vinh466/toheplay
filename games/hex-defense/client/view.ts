@@ -36,7 +36,7 @@ import {
 import { type EnemyKind, TOWERS, type TowerKind } from '../content/units.ts';
 import type { GameEvent, State, Tower } from '../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../rules/hex.ts';
-import { type Cell, type GameMap, roadPoint } from '../rules/map.ts';
+import { type Cell, type GameMap, type Road, roadPoint } from '../rules/map.ts';
 import { blend, freshLight, type Hour, LIGHTS } from './hours.ts';
 import {
   arrowTower,
@@ -316,10 +316,11 @@ export function createView(map: GameMap, onSky: (colour: string) => void): View 
   function drawFoes(state: State, between: number, now: number): void {
     for (const foe of state.foes) {
       const size = SIZE[foe.kind];
+      const road = map.roads[foe.road] as Road;
       const distance = Math.max(0, foe.distance - foe.moved * (1 - between));
-      const { x, z } = at(roadPoint(map, distance));
+      const { x, z } = at(roadPoint(road, distance));
       // It looks a little ahead, so it turns before the corner; and never fully away, so its face shows.
-      const next = at(roadPoint(map, Math.min(map.length, distance + UNIT * 0.4)));
+      const next = at(roadPoint(road, Math.min(road.length, distance + UNIT * 0.4)));
       const turn = next.x === x && next.z === z ? 0 : Math.atan2(next.x - x, next.z - z) * 0.6;
       const beat = now * 0.008 + foe.id * 1.7;
       const y = ROAD_TOP + Math.abs(Math.sin(beat)) * 0.1;

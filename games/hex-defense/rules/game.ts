@@ -1,19 +1,10 @@
-// The rules of Thủ Thành: a pure, fixed-step machine. The same map and the same commands at the same steps give the
-// same game on every engine; whole numbers only, no time, no randomness, no DOM. A player is an index from the start,
+// The rules of Thủ Thành: a pure, fixed-step machine. It knows no map and no wave by name: it is given a level. The
+// same level and the same commands at the same steps give the same game on every engine; whole numbers only, no time, no randomness, no DOM. A player is an index from the start,
 // so two or three can share a map later with nothing here changed (ADR-0014, decision 7).
-import {
-  ENEMIES,
-  type EnemyKind,
-  SELL_PERCENT,
-  START_GOLD,
-  START_LIVES,
-  TOWERS,
-  type TowerKind,
-  type TowerLevel,
-  WAVES,
-} from '../content/units.ts';
+import { ENEMIES, type EnemyKind, SELL_PERCENT, TOWERS, type TowerKind, type TowerLevel } from '../content/units.ts';
 import { type Hex, hexKey, lengthSquared, sameHex, UNIT } from './hex.ts';
-import { type GameMap, roadPoint } from './map.ts';
+import type { Level } from './level.ts';
+import { type GameMap, type Road, roadPoint } from './map.ts';
 
 export type Phase = 'ready' | 'wave' | 'won' | 'lost';
 
@@ -33,9 +24,11 @@ export type Tower = {
 export type Foe = {
   readonly id: number;
   readonly kind: EnemyKind;
+  /** The road it walks, as a place in the map's `roads`. */
+  readonly road: number;
   readonly maxHealth: number;
   health: number;
-  /** How far it is along the road, in fixed point. */
+  /** How far it is along its road, in fixed point. */
   distance: number;
   /** How far the last step took it: the view draws between two steps. */
   moved: number;
@@ -56,7 +49,8 @@ export type Shot = {
 };
 
 export type State = {
-  readonly map: string;
+  /** The level's id. */
+  readonly level: string;
   step: number;
   phase: Phase;
   lives: number;
@@ -91,13 +85,13 @@ export type GameEvent =
   | { readonly type: 'leak' }
   | { readonly type: 'wave-cleared' | 'won' | 'lost' };
 
-export function newGame(map: GameMap, players = 1): State {
+export function newGame(level: Level, players = 1): State {
   return {
-    map: map.id,
+    level: level.id,
     step: 0,
     phase: 'ready',
-    lives: START_LIVES,
-    gold: Array.from({ length: players }, () => START_GOLD),
+    lives: level.lives,
+    gold: Array.from({ length: players }, () => level.gold),
     wave: 0,
     waveStep: 0,
     nextId: 1,
@@ -113,14 +107,14 @@ export const upgradeCost = (tower: Tower): number | undefined => TOWERS[tower.ki
 export const sellValue = (tower: Tower): number => Math.floor((tower.spent * SELL_PERCENT) / 100);
 
 /** Whether a command would be taken now. The buttons and the rules ask the same question. */
-export function allowed(map: GameMap, state: State, command: Command): boolean {
+export function allowed(level: Level, state: State, command: Command): boolean {
   const gold = state.gold[command.player];
   if (gold === undefined || state.phase === 'won' || state.phase === 'lost') return false;
-  if (command.type === 'wave') return state.phase === 'ready' && state.wave < WAVES.length;
+  if (command.type === 'wave') return state.phase === 'ready' && state.wave < level.waves.length;
   const tower = towerAt(state, command);
   if (command.type === 'build') {
-    const cost = TOWERS[command.kind]?.[0]?.cost;
-    return cost !== undefined && !tower && map.byKey.get(hexKey(command))?.ground === 'grass' && gold >= cost;
+    const cost = level.towers.includes(command.kind) ? TOWERS[command.kind][0]?.cost : undefined;
+    return cost !== undefined && !tower && level.map.byKey.get(hexKey(command))?.ground === 'grass' && gold >= cost;
   }
   if (!tower || tower.player !== command.player) return false;
   if (command.type === 'sell') return true;
@@ -129,8 +123,8 @@ export function allowed(map: GameMap, state: State, command: Command): boolean {
 }
 
 /** Applies a command to the state; says whether it was taken. */
-export function command(map: GameMap, state: State, order: Command): boolean {
-  if (!allowed(map, state, order)) return false;
+export function command(level: Level, state: State, order: Command): boolean {
+  if (!allowed(level, state, order)) return false;
   const pay = (amount: number) => {
     state.gold[order.player] = (state.gold[order.player] as number) - amount;
   };
@@ -161,30 +155,34 @@ export function command(map: GameMap, state: State, order: Command): boolean {
 }
 
 /** Moves the game on by one step, a twentieth of a second. Changes `state`; returns what happened. */
-export function step(map: GameMap, state: State): GameEvent[] {
+export function step(level: Level, state: State): GameEvent[] {
+  const { map } = level;
   const events: GameEvent[] = [];
   if (state.phase === 'won' || state.phase === 'lost') return events;
-  if (state.phase === 'wave') spawn(state);
+  if (state.phase === 'wave') spawn(level, state);
   walk(map, state, events);
   land(map, state, events);
   shoot(map, state, events);
   state.step += 1;
-  settle(state, events);
+  settle(level, state, events);
   return events;
 }
 
 /** The steps from a wave's start to its last enemy. */
-export const waveLength = (wave: number): number =>
-  Math.max(...(WAVES[wave - 1]?.groups ?? []).map((group) => group.after + (group.count - 1) * group.gap));
+export const waveLength = (level: Level, wave: number): number =>
+  Math.max(...(level.waves[wave - 1]?.groups ?? []).map((group) => group.after + (group.count - 1) * group.gap));
 
-function spawn(state: State): void {
-  const wave = WAVES[state.wave - 1];
+function spawn(level: Level, state: State): void {
+  const wave = level.waves[state.wave - 1];
   const since = state.step - state.waveStep;
-  for (const { enemy, count, gap, after } of wave?.groups ?? []) {
+  for (const { enemy, count, gap, after, gate } of wave?.groups ?? []) {
     const passed = since - after;
     if (passed < 0 || passed % gap !== 0 || passed / gap >= count) continue;
     const health = Math.floor((ENEMIES[enemy].health * (wave?.health ?? 100)) / 100);
-    state.foes.push({ id: state.nextId, kind: enemy, maxHealth: health, health, distance: 0, moved: 0, slow: 0 });
+    // Where a gate has several roads, the enemies of a group take them in turn: no chance, so every phone agrees.
+    const roads = level.map.gates[gate]?.roads ?? [];
+    const road = roads[(passed / gap) % roads.length] as number;
+    state.foes.push({ id: state.nextId, kind: enemy, road, maxHealth: health, health, distance: 0, moved: 0, slow: 0 });
     state.nextId += 1;
   }
 }
@@ -197,12 +195,16 @@ function walk(map: GameMap, state: State, events: GameEvent[]): void {
     if (foe.slow > 0) foe.slow -= 1;
   }
   state.foes = state.foes.filter((foe) => {
-    if (foe.distance < map.length) return true;
+    if (foe.distance < roadOf(map, foe).length) return true;
     state.lives = Math.max(0, state.lives - ENEMIES[foe.kind].harm);
     events.push({ type: 'leak' });
     return false;
   });
 }
+
+const roadOf = (map: GameMap, foe: Foe): Road => map.roads[foe.road] as Road;
+/** Where an enemy is, in fixed point. */
+const placeOf = (map: GameMap, foe: Foe): Hex => roadPoint(roadOf(map, foe), foe.distance);
 
 const near = (a: Hex, b: Hex, reach: number): boolean => lengthSquared(a.q - b.q, a.r - b.r) <= reach * reach;
 
@@ -211,13 +213,13 @@ function land(map: GameMap, state: State, events: GameEvent[]): void {
   const byId = new Map(state.foes.map((foe) => [foe.id, foe]));
   for (const shot of state.shots) {
     const target = byId.get(shot.target);
-    if (target && target.health > 0) shot.at = roadPoint(map, target.distance);
+    if (target && target.health > 0) shot.at = placeOf(map, target);
     if (shot.lands > state.step) continue;
     const level = TOWERS[shot.kind][shot.level] as TowerLevel;
     events.push({ type: 'hit', kind: shot.kind, at: shot.at, splash: level.splash });
     const hit =
       level.splash > 0
-        ? state.foes.filter((foe) => near(roadPoint(map, foe.distance), shot.at, level.splash))
+        ? state.foes.filter((foe) => near(placeOf(map, foe), shot.at, level.splash))
         : target
           ? [target]
           : [];
@@ -227,7 +229,7 @@ function land(map: GameMap, state: State, events: GameEvent[]): void {
       foe.slow = Math.max(foe.slow, level.slow);
       if (foe.health > 0) continue;
       state.gold[shot.player] = (state.gold[shot.player] ?? 0) + ENEMIES[foe.kind].gold;
-      events.push({ type: 'kill', kind: foe.kind, at: roadPoint(map, foe.distance) });
+      events.push({ type: 'kill', kind: foe.kind, at: placeOf(map, foe) });
     }
   }
   state.shots = state.shots.filter((shot) => shot.lands > state.step);
@@ -239,7 +241,12 @@ function shoot(map: GameMap, state: State, events: GameEvent[]): void {
     for (const tower of state.towers) if (tower.cooldown > 0) tower.cooldown -= 1;
     return;
   }
-  const places = state.foes.map((foe) => ({ foe, at: roadPoint(map, foe.distance) }));
+  const places = state.foes.map((foe) => ({
+    foe,
+    at: placeOf(map, foe),
+    // Roads differ in length, so who is nearest to the keep is counted from the keep.
+    left: roadOf(map, foe).length - foe.distance,
+  }));
   for (const tower of state.towers) {
     if (tower.cooldown > 0) {
       tower.cooldown -= 1;
@@ -247,14 +254,13 @@ function shoot(map: GameMap, state: State, events: GameEvent[]): void {
     }
     const level = levelOf(tower);
     const from = { q: tower.q * UNIT, r: tower.r * UNIT };
-    // The one furthest along; frost first takes one that still walks at full speed.
+    // The one nearest to the keep; frost first takes one that still walks at full speed.
     let best: (typeof places)[number] | undefined;
     for (const place of places) {
       if (!near(place.at, from, level.range)) continue;
       const fresh = tower.kind === 'frost' && place.foe.slow === 0;
       const bestFresh = tower.kind === 'frost' && best?.foe.slow === 0;
-      if (!best || (fresh && !bestFresh) || (fresh === bestFresh && place.foe.distance > best.foe.distance))
-        best = place;
+      if (!best || (fresh && !bestFresh) || (fresh === bestFresh && place.left < best.left)) best = place;
     }
     if (!best) continue;
     tower.cooldown = level.wait;
@@ -272,22 +278,22 @@ function shoot(map: GameMap, state: State, events: GameEvent[]): void {
   }
 }
 
-function settle(state: State, events: GameEvent[]): void {
+function settle(level: Level, state: State, events: GameEvent[]): void {
   if (state.lives === 0) {
     state.phase = 'lost';
     events.push({ type: 'lost' });
     return;
   }
   if (state.phase !== 'wave' || state.foes.length > 0) return;
-  if (state.step - state.waveStep <= waveLength(state.wave)) return;
+  if (state.step - state.waveStep <= waveLength(level, state.wave)) return;
   state.shots = [];
-  if (state.wave === WAVES.length) {
+  if (state.wave === level.waves.length) {
     state.phase = 'won';
     events.push({ type: 'won' });
     return;
   }
   state.phase = 'ready';
-  const reward = WAVES[state.wave - 1]?.reward ?? 0;
+  const reward = level.waves[state.wave - 1]?.reward ?? 0;
   state.gold = state.gold.map((gold) => gold + reward);
   events.push({ type: 'wave-cleared' });
 }

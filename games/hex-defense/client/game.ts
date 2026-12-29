@@ -2,8 +2,8 @@
 // command before the player can leave. Rules: ../rules; picture: view.ts.
 import type { Session } from '@toheplay/game-sdk';
 import { createHaptics, createSound, prefersReducedMotion } from '@toheplay/game-ui';
-import { FIRST_MAP, MAPS } from '../content/maps.ts';
-import { TOWERS, type TowerKind, WAVES } from '../content/units.ts';
+import { FIRST_LEVEL, levelById } from '../content/levels.ts';
+import { TOWERS, type TowerKind } from '../content/units.ts';
 import {
   allowed,
   type Command,
@@ -25,7 +25,6 @@ import { hourOf } from './hours.ts';
 import { readSave, SPEEDS, type Speed, writeSave } from './save.ts';
 import { createView, firstRange, type Preview, type View } from './view.ts';
 
-const KINDS = Object.keys(TOWERS) as TowerKind[];
 const PLAYER = 0;
 /** During a wave the game is kept this often too, so a phone that dies loses seconds. */
 const KEEP_EVERY_MS = 3000;
@@ -41,11 +40,12 @@ export function startGame(session: Session, root: HTMLElement): void {
   const copy = copyFor(session.locale);
   const saved = readSave(session.lastSave);
   let speed: Speed = saved.speed;
-  let state: State = saved.game ?? newGame(FIRST_MAP);
-  const map = MAPS[state.map] ?? FIRST_MAP;
+  let state: State = saved.game ?? newGame(FIRST_LEVEL);
+  const level = levelById(state.level) ?? FIRST_LEVEL;
+  const { map } = level;
   let selected: Hex | undefined;
   let paused = false;
-  let message = '';
+  let message = saved.dropped ? copy.dropped : '';
   /** The picture is out of date. Between waves nothing moves, so nothing is drawn and the phone rests. */
   let stale = true;
 
@@ -117,7 +117,7 @@ export function startGame(session: Session, root: HTMLElement): void {
   const over = () => state.phase === 'won' || state.phase === 'lost';
 
   function give(order: Command): void {
-    if (paused || !command(map, state, order)) return;
+    if (paused || !command(level, state, order)) return;
     message = '';
     if (order.type === 'sell') selected = undefined;
     sound.play(order.type === 'wave' ? 'pop' : 'merge');
@@ -148,7 +148,7 @@ export function startGame(session: Session, root: HTMLElement): void {
     view.setHour(hourOf(shade, state.wave), calm ? undefined : performance.now());
     write(lives.value, String(state.lives));
     write(gold.value, String(state.gold[PLAYER] ?? 0));
-    write(wave.value, `${state.wave}/${WAVES.length}`);
+    write(wave.value, `${state.wave}/${level.waves.length}`);
     write(speedButton, copy.speed(speed));
     const tower = selected && towerAt(state, selected);
     const key = JSON.stringify(selected ? [selected, tower?.kind, tower?.level] : [state.phase, state.wave]);
@@ -163,7 +163,7 @@ export function startGame(session: Session, root: HTMLElement): void {
     }
     write(said, message || says());
     // Gold comes in during a wave: the buttons it opens change in place.
-    for (const [button, order] of orders) button.disabled = !allowed(map, state, order);
+    for (const [button, order] of orders) button.disabled = !allowed(level, state, order);
     // The keys go on from the same button if it is still there and open, and from the map if not.
     if (focused && document.activeElement !== panel.querySelector(`[data-act="${focused}"]:enabled`)) {
       (panel.querySelector<HTMLElement>(`[data-act="${focused}"]:enabled`) ?? canvas).focus();
@@ -206,7 +206,7 @@ export function startGame(session: Session, root: HTMLElement): void {
 
   function buildPanel(hex: Hex): Node[] {
     const row = el('div', 'row');
-    for (const kind of KINDS) {
+    for (const kind of level.towers) {
       const order: Command = { type: 'build', player: PLAYER, q: hex.q, r: hex.r, kind };
       const choice = button('choice', () => give(order), el('b', '', copy.towers[kind]), el('small', '', price(kind)));
       choice.title = copy.about[kind];
@@ -217,7 +217,8 @@ export function startGame(session: Session, root: HTMLElement): void {
     return [head(() => `${copy.towers[hinted]}: ${copy.about[hinted]}`, '', true), row];
   }
 
-  let hinted: TowerKind = 'arrow';
+  const firstTower = level.towers[0] as TowerKind;
+  let hinted = firstTower;
   function hint(kind: TowerKind): void {
     hinted = kind;
     write(said, message || says());
@@ -254,7 +255,7 @@ export function startGame(session: Session, root: HTMLElement): void {
 
   function restart(): void {
     if (paused) return;
-    state = newGame(map);
+    state = newGame(level);
     selected = undefined;
     message = '';
     keep();
@@ -268,7 +269,7 @@ export function startGame(session: Session, root: HTMLElement): void {
     message = '';
     // A tap on the road, on a tree or on the chosen cell lets go of the choice.
     selected = cell && !same && cell.ground === 'grass' ? { q: cell.q, r: cell.r } : undefined;
-    hinted = 'arrow';
+    hinted = firstTower;
     if (cell) {
       const tower = towerAt(state, cell);
       spoken.textContent = tower ? copy.level(copy.towers[tower.kind], tower.level + 1) : copy.cell[cell.ground];
@@ -286,7 +287,7 @@ export function startGame(session: Session, root: HTMLElement): void {
     if (event.key === 'Escape') return select(undefined);
     if (turn === undefined || paused || over()) return;
     event.preventDefault();
-    const from = selected ?? (map.road[0] as Hex);
+    const from = selected ?? (map.gates[0] as Hex);
     // What cannot hold a tower is stepped over; the map's edge stops the walk.
     for (let next = stepTo(from, turn); map.byKey.has(hexKey(next)); next = stepTo(next, turn)) {
       if (map.byKey.get(hexKey(next))?.ground === 'grass') return select(next);
@@ -333,7 +334,7 @@ export function startGame(session: Session, root: HTMLElement): void {
     for (let i = 0; i < steps; i++) {
       // Between waves the rules stand still, so a map left open costs nothing and changes nothing.
       if (state.phase !== 'wave') break;
-      const events = step(map, state);
+      const events = step(level, state);
       if (!calm) view.show(events, now);
       hear(events);
     }

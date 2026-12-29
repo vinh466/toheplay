@@ -6,9 +6,12 @@
 //   node scripts/conformance.ts --self-test     every built game, and always the self-test
 //   node scripts/conformance.ts ... -- <args>   arguments after `--` go to Playwright
 //
+// A game whose package.json has a script `engines` has it run too, after the suite.
+//
 // The self-test proves the kit finds broken games. It takes about five minutes and can only change its answer when the
 // kit or what it stands on changes (conformance-plan.ts), so it runs then, always in CI, and when git cannot tell.
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gamesToCheck, selfTestReason } from './conformance-plan.ts';
@@ -66,3 +69,16 @@ if (reason) {
 
 const taps = games.flatMap((id) => (TAPS[id] ? ['--tap', `${id}=${TAPS[id]}`] : []));
 run('src/cli.ts', [...taps, ...games.map((id) => join('games', id, 'dist')), ...passThrough]);
+
+// A game may bring a check of its own that needs the browsers: that its rules play the same game in each, for one.
+for (const id of games) {
+  const folder = join(root, 'games', id);
+  const { scripts } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as {
+    scripts?: Readonly<Record<string, string>>;
+  };
+  if (!scripts?.engines) continue;
+  console.log(`conformance: ${id} in each engine`);
+  const { status, error } = spawnSync('pnpm', ['run', 'engines'], { cwd: folder, stdio: 'inherit' });
+  if (error) fail(error.message);
+  if (status !== 0) process.exit(status ?? 1);
+}

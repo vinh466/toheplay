@@ -1,0 +1,11 @@
+{
+  "rules": 2,
+  "games": {
+    "first, mixed": 2003650750,
+    "first, bows": 3414617651,
+    "first, cannons": 4125143227,
+    "crossroads, mixed": 2117748755,
+    "crossroads, bows": 1339653184,
+    "crossroads, cannons": 374612987
+  }
+}

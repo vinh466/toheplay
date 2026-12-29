@@ -213,11 +213,12 @@ settled Q-055 to Q-059 and ADR-0016 and ADR-0017 as proposed, and asked that the
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
 | *1. The ground* | | | *Nothing new to see; the first level plays as before, step for step.* |
-| `td-levels` | T2 | Q-034, Q-042 | A level is one file, a [pack](../../architecture/packs-and-studio.md#2-a-pack) with its checks and its name by content: map, roads that join or split, hours, waves, gold, lives, towers. The tool that turns a sketch into cells. The save names its rules. The same games in Node, Chromium and WebKit on every pull request. |
+| [`td-levels`](packets/td-levels.md) | T2 | Q-034, Q-042 | A level is one file, a [pack](../../architecture/packs-and-studio.md#2-a-pack) with its checks and its name by content: land, roads that join or split, waves, gold, lives, towers. The save names its rules. The same games in Node, Chromium and WebKit on every pull request. |
+| `td-sketch` | T2 | `td-levels` | The tool that turns a sketch, as data, into the cells of a level: a clean coast, roads and rivers that join. Taken out of `td-levels` so that each can be read whole. |
 | `td-parts` | T2 | `td-levels` | One look for each tower and enemy, required by its type; a scene that can go away; the flow, the panels and the clock apart; the check of the borders. |
 | [`td-settings`](packets/td-settings.md) | T2 | `td-parts` | One list of settings: a player's for all maps or one, a game's by the map. Each later packet adds its lines. |
 | *2. The world* | | | *The whole 3D land, at any size, and a camera that goes anywhere in it.* |
-| `td-world` | T3 for its build packages (Q-036) | `td-parts` | Land, water, woods, houses and towers from the packs, baked near and far, with their credits; merged squares, one picture of colours for hour, season and player, kept shadows; the script that measures a picture. |
+| `td-world` | T3 for its build packages (Q-036) | `td-parts`, `td-sketch` | Land, water, woods, houses and towers from the packs, baked near and far, with their credits; merged squares, one picture of colours for hour, season and player, kept shadows; the script that measures a picture. |
 | `td-camera` | T2 | `td-world`, Q-043 | One finger, two fingers, wheel and keys; from afar a tap travels; the small map, the arrows, the buttons; the chosen block rises and lights up. |
 | *Stop* | | | *The owner opens the island, the valley and one land for friends on a real phone. Pictures a second go in the log, and settle how large a map may be.* |
 | *3. Three levels worth playing* | | | *Levels 1 to 3, whole: picture, sound, screens.* |

@@ -19,7 +19,7 @@ import {
   Vector3,
 } from 'three';
 import type { EnemyKind } from '../content/units.ts';
-import { hexKey } from '../rules/hex.ts';
+import { type Hex, hexKey } from '../rules/hex.ts';
 import type { Cell, GameMap } from '../rules/map.ts';
 import type { Light, Paint } from './hours.ts';
 import { toWorld } from './place.ts';
@@ -229,8 +229,8 @@ export function buildThings(map: GameMap): Model {
       }
     }
   }
-  gate(to, map);
-  keep(to, map);
+  for (const place of map.gates) gate(to, place);
+  keep(to, map.keep);
   // Small islands, for a screen wider than the map.
   const all = map.cells.map((cell) => toWorld(cell.q, cell.r));
   const middle = {
@@ -255,9 +255,8 @@ export function buildThings(map: GameMap): Model {
   return to.build();
 }
 
-function gate(to: Builder, map: GameMap): void {
-  const first = map.road[0] as Cell;
-  const { x, z } = toWorld(first.q, first.r);
+function gate(to: Builder, at: Hex): void {
+  const { x, z } = toWorld(at.q, at.r);
   for (let i = 0; i <= 8; i++) {
     const angle = (Math.PI * i) / 8;
     to.add(boulder(0.26 - Math.abs(i - 4) * 0.012), 'gate', {
@@ -276,9 +275,8 @@ function gate(to: Builder, map: GameMap): void {
   });
 }
 
-function keep(to: Builder, map: GameMap): void {
-  const last = map.road.at(-1) as Cell;
-  const { x, z } = toWorld(last.q, last.r);
+function keep(to: Builder, at: Hex): void {
+  const { x, z } = toWorld(at.q, at.r);
   const y = ROAD_TOP;
   to.add(cylinder(0.92, 0.98, 0.26, 6), 'stoneDark', { x, y: y + 0.13, z });
   to.add(cylinder(0.66, 0.7, 0.95, 4), 'stone', { x, y: y + 0.7, z, turn: [0, Math.PI / 4, 0] });
