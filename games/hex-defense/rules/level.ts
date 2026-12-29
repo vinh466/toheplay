@@ -2,8 +2,8 @@
 // this reads it, and says what is wrong and where instead of throwing. The words for a fault are not here: they belong
 // to whoever shows them. The form is explained in docs/architecture/packs-and-studio.md §2.
 import { ENEMIES, type EnemyKind, TOWERS, type TowerKind } from '../content/units.ts';
-import { DIRECTIONS, fromOffset, type Hex, hexKey, UNIT } from './hex.ts';
-import type { Cell, GameMap, Gate, Ground, Road } from './map.ts';
+import { type LandFault, readMap } from './land.ts';
+import type { GameMap, Gate } from './map.ts';
 import { isRecord, type Reader, reader } from './read.ts';
 
 /** Raised whenever a rule or a number changes a game: test/known.json holds the games it stands for. */
@@ -12,9 +12,6 @@ export const FORMAT = 'thu-thanh/level';
 /** The version of the file's form. */
 export const FORM = 1;
 
-/** The most cells a level for one player may have, and the fewest free ones beside each road. */
-export const MAX_CELLS = 700;
-export const MIN_FREE = 12;
 /** The most enemies in one wave: as many of one kind as the picture draws, and a save with all of them fits. */
 export const MAX_WAVE = 200;
 
@@ -46,33 +43,30 @@ export interface Level {
   readonly lives: number;
   /** What may be built here. */
   readonly towers: readonly TowerKind[];
+  readonly look: Look;
 }
 
-/**
- * What is wrong with a file. `field`: a value that is missing, of the wrong kind or out of its range, or a name the form
- * does not know; `path` says which. The rest is about the land: `at` is the cell.
- */
-export type Fault =
-  | { readonly code: 'not-a-level' | 'newer-form' | 'newer-rules' | 'too-large' | 'ways-end-apart' }
-  | { readonly code: 'field'; readonly path: string }
-  | {
-      readonly code: 'mark' | 'gate-twice' | 'way-twice' | 'way-off-road' | 'way-crosses-itself' | 'road-unused';
-      readonly at: Hex;
-    }
-  | { readonly code: 'few-free'; readonly at: Hex; readonly free: number };
+export const HOURS = ['day', 'dusk', 'night'] as const;
+export type Hour = (typeof HOURS)[number];
+export const SEASONS = ['green', 'autumn', 'snow'] as const;
+export type Season = (typeof SEASONS)[number];
+
+/** How the land is lit and dressed. For the picture only, until light counts (td-light). */
+export interface Look {
+  readonly season: Season;
+  /** From which wave on it is which hour; the first from 0. */
+  readonly hours: readonly { readonly from: number; readonly hour: Hour }[];
+}
+
+/** What is wrong with a file. */
+export type Fault = LandFault | { readonly code: 'not-a-level' | 'newer-form' | 'newer-rules' };
 
 export type Read =
   | { readonly level: Level; readonly faults?: undefined }
   | { readonly level?: undefined; readonly faults: readonly Fault[] };
 
-const GROUND: ReadonlyMap<string, Ground> = new Map([
-  ['.', 'grass'],
-  ['#', 'road'],
-  ['t', 'tree'],
-  ['o', 'rock'],
-]);
 /** Nothing larger is even looked at, so a broken file cannot keep a phone busy. */
-const MOST = { rows: 200, columns: 200, gates: 12, ways: 4, waves: 100, groups: 60 } as const;
+const MOST = { waves: 100, groups: 60, hours: 6 } as const;
 
 /** Reads a level's file. It never throws, whatever it is given. */
 export function readLevel(raw: unknown): Read {
@@ -81,7 +75,7 @@ export function readLevel(raw: unknown): Read {
   }
   // What a later form means is not guessed at.
   if ((raw.version as number) > FORM) return { faults: [{ code: 'newer-form' }] };
-  const faults: Fault[] = [];
+  const faults: LandFault[] = [];
   const read = reader((path) => faults.push({ code: 'field', path }));
   const top = read.record(raw, '', ['format', 'version', 'rules', 'id', 'hash', 'play'], ['draft']);
   read.whole(top.version, 'version', 1, FORM);
@@ -91,9 +85,9 @@ export function readLevel(raw: unknown): Read {
   }
   const id = read.text(top.id, 'id', /^[a-z0-9]+(-[a-z0-9]+)*$/);
   const hash = read.text(top.hash, 'hash', /^[0-9a-f]{64}$/);
-  const play = read.record(top.play, 'play', ['land', 'gates', 'waves', 'gold', 'lives', 'towers']);
-  const cells = readLand(read, faults, play.land);
-  const map = readRoads(read, faults, play.gates, cells);
+  const names = ['land', 'gates', 'waves', 'gold', 'lives', 'towers', 'look'];
+  const play = read.record(top.play, 'play', names, ['heights', 'slopes', 'rivers']);
+  const map = readMap(read, faults, play);
   const waves = read.list(play.waves, 'play.waves', MOST.waves).map((wave, i) => readWave(read, wave, i, map.gates));
   const gold = read.whole(play.gold, 'play.gold', 0, 100_000);
   const lives = read.whole(play.lives, 'play.lives', 1, 1000);
@@ -102,97 +96,8 @@ export function readLevel(raw: unknown): Read {
     .list(play.towers, 'play.towers', kinds.length)
     .map((kind, i) => read.oneOf(kind, `play.towers.${i}`, kinds));
   if (new Set(towers).size !== towers.length && faults.length === 0) read.wrong('play.towers');
-  return faults.length > 0 ? { faults } : { level: { id, hash, map, waves, gold, lives, towers } };
-}
-
-function readLand(read: Reader, faults: Fault[], value: unknown): Cell[] {
-  const cells: Cell[] = [];
-  read.list(value, 'play.land', MOST.rows).forEach((line, row) => {
-    if (typeof line !== 'string' || line.length > MOST.columns) {
-      read.wrong(`play.land.${row}`);
-      return;
-    }
-    [...line].forEach((mark, column) => {
-      // A space is sea.
-      if (mark === ' ') return;
-      const hex = fromOffset(column, row);
-      const ground = GROUND.get(mark);
-      if (ground) cells.push({ ...hex, ground });
-      else faults.push({ code: 'mark', at: hex });
-    });
-  });
-  if (cells.length > MAX_CELLS) faults.push({ code: 'too-large' });
-  return cells;
-}
-
-function readRoads(read: Reader, faults: Fault[], value: unknown, cells: readonly Cell[]): GameMap {
-  const byKey = new Map(cells.map((cell) => [hexKey(cell), cell]));
-  const gates: Gate[] = [];
-  const roads: Road[] = [];
-  read.list(value, 'play.gates', MOST.gates).forEach((entry, i) => {
-    const path = `play.gates.${i}`;
-    const gate = read.record(entry, path, ['at', 'ways']);
-    const at = Array.isArray(gate.at) && gate.at.length === 2 ? gate.at : [undefined, undefined];
-    const start = fromOffset(
-      read.whole(at[0], `${path}.at`, 0, MOST.columns),
-      read.whole(at[1], `${path}.at`, 0, MOST.rows),
-    );
-    if (gates.some((other) => hexKey(other) === hexKey(start))) faults.push({ code: 'gate-twice', at: start });
-    const seen = new Set<string>();
-    const mine: number[] = [];
-    read.list(gate.ways, `${path}.ways`, MOST.ways).forEach((way, k) => {
-      const steps = read.text(way, `${path}.ways.${k}`, /^[0-5]{1,500}$/);
-      if (steps === '') return;
-      if (seen.has(steps)) faults.push({ code: 'way-twice', at: start });
-      seen.add(steps);
-      mine.push(roads.length);
-      roads.push(readWay(faults, byKey, start, steps));
-    });
-    gates.push({ ...start, roads: mine });
-  });
-  const keep = roads[0]?.cells.at(-1) ?? { q: 0, r: 0 };
-  if (roads.some((road) => hexKey(road.cells.at(-1) as Hex) !== hexKey(keep))) faults.push({ code: 'ways-end-apart' });
-  const walked = new Set(roads.flatMap((road) => road.cells.map(hexKey)));
-  for (const cell of cells) {
-    const { q, r } = cell;
-    if (cell.ground === 'road' && !walked.has(hexKey(cell))) faults.push({ code: 'road-unused', at: { q, r } });
-  }
-  // Only a land that is otherwise whole is worth counting on.
-  if (faults.length === 0) {
-    for (const road of roads) {
-      const free = freeBeside(byKey, road);
-      if (free < MIN_FREE) faults.push({ code: 'few-free', at: road.cells[road.cells.length >> 1] as Hex, free });
-    }
-  }
-  return { cells, byKey, gates, roads, keep };
-}
-
-/** Follows a way's digits from its gate; each is a direction, so the road has no gap. */
-function readWay(faults: Fault[], byKey: ReadonlyMap<string, Cell>, start: Hex, steps: string): Road {
-  const cells: Hex[] = [start];
-  for (const digit of steps) {
-    const { q, r } = DIRECTIONS[Number(digit)] as Hex;
-    const here = cells.at(-1) as Hex;
-    cells.push({ q: here.q + q, r: here.r + r });
-  }
-  const off = cells.find((cell) => byKey.get(hexKey(cell))?.ground !== 'road');
-  if (off) faults.push({ code: 'way-off-road', at: off });
-  const seen = new Set<string>();
-  const again = cells.find((cell) => seen.size === seen.add(hexKey(cell)).size);
-  if (again) faults.push({ code: 'way-crosses-itself', at: again });
-  return { cells, length: (cells.length - 1) * UNIT };
-}
-
-/** How many free cells touch a road. */
-function freeBeside(byKey: ReadonlyMap<string, Cell>, road: Road): number {
-  const free = new Set<string>();
-  for (const cell of road.cells) {
-    for (const { q, r } of DIRECTIONS) {
-      const key = hexKey({ q: cell.q + q, r: cell.r + r });
-      if (byKey.get(key)?.ground === 'grass') free.add(key);
-    }
-  }
-  return free.size;
+  const look = readLook(read, play.look);
+  return faults.length > 0 ? { faults } : { level: { id, hash, map, waves, gold, lives, towers, look } };
 }
 
 function readWave(read: Reader, value: unknown, index: number, gates: readonly Gate[]): Wave {
@@ -216,6 +121,19 @@ function readWave(read: Reader, value: unknown, index: number, gates: readonly G
     health: read.whole(wave.health, `${path}.health`, 1, 1_000_000),
     reward: read.whole(wave.reward, `${path}.reward`, 0, 10_000),
   };
+}
+
+function readLook(read: Reader, value: unknown): Look {
+  const look = read.record(value, 'play.look', ['season', 'hours']);
+  let last = -1;
+  const hours = read.list(look.hours, 'play.look.hours', MOST.hours).map((entry, i) => {
+    const path = `play.look.hours.${i}`;
+    const { from, hour } = read.record(entry, path, ['from', 'hour']);
+    // The first holds from the start, each later one from a later wave.
+    last = read.whole(from, `${path}.from`, last + 1, i === 0 ? 0 : MOST.waves);
+    return { from: last, hour: read.oneOf(hour, `${path}.hour`, HOURS) };
+  });
+  return { season: read.oneOf(look.season, 'play.look.season', SEASONS), hours };
 }
 
 /** What a level's hash is taken of: the whole file but the hash itself and the draft, names in order, no spaces. */

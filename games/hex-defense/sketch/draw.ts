@@ -27,8 +27,14 @@ export interface Drawn {
   readonly roads: readonly (readonly Hex[])[];
   /** As a level's file has them (packs-and-studio.md §2). */
   readonly land: readonly string[];
-  readonly gates: readonly { readonly at: readonly [column: number, row: number]; readonly ways: readonly string[] }[];
+  readonly gates: readonly { readonly at: Place; readonly ways: readonly string[] }[];
+  readonly heights: readonly string[];
+  /** These two only if there are any. */
+  readonly slopes?: readonly { readonly at: Place; readonly to: number; readonly rise: number }[];
+  readonly rivers?: readonly { readonly at: Place; readonly way: string }[];
 }
+
+type Place = readonly [column: number, row: number];
 
 export type Drawing =
   | { readonly drawn: Drawn; readonly faults?: undefined }
@@ -60,7 +66,7 @@ export function drawSketch(raw: unknown): Drawing {
   const faults: SketchFault[] = [];
   const spots: Spots = new Map(sketch.land.map((cell) => [hexKey(cell), fresh(cell, cell.height)]));
   cleanCoast(spots, new Set([sketch.keep, ...sketch.ways.flat()].flatMap((at) => [at, ...around(at)]).map(hexKey)));
-  drawRivers(sketch, spots, faults);
+  const rivers = drawRivers(sketch, spots, faults);
   flatten(spots);
   const roads = drawRoads(sketch, spots, faults);
   if (faults.length > 0) return { faults };
@@ -68,7 +74,21 @@ export function drawSketch(raw: unknown): Drawing {
   if (faults.length > 0) return { faults };
   measure(spots);
   grow(sketch, spots);
-  return { drawn: { spots, roads, land: landOf(sketch, spots), gates: gatesOf(roads) } };
+  const slopes = [...spots.values()].flatMap((spot) =>
+    spot.slope ? [{ at: toOffset(spot), to: spot.slope.direction, rise: spot.slope.rise }] : [],
+  );
+  const drawn = {
+    spots,
+    roads,
+    land: rowsOf(sketch, spots, (spot) => (spot.bridge ? '=' : MARK[spot.ground])),
+    gates: gatesOf(roads),
+    heights: rowsOf(sketch, spots, ({ height }) => String(height)),
+    ...(slopes.length > 0 ? { slopes } : {}),
+    ...(rivers.length > 0
+      ? { rivers: rivers.map((path) => ({ at: toOffset(path[0] as Hex), way: wayOf(path) })) }
+      : {}),
+  };
+  return { drawn };
 }
 
 /** The sides of a cell of land with water on them. A bridge is over water. */
@@ -105,8 +125,10 @@ function cleanCoast(spots: Spots, kept: ReadonlySet<string>): void {
   }
 }
 
-function drawRivers(sketch: Sketch, spots: Spots, faults: SketchFault[]): void {
+/** Gives each river from its first cell to its last, with one of the sea at either end if it comes or goes there. */
+function drawRivers(sketch: Sketch, spots: Spots, faults: SketchFault[]): Hex[][] {
   const { rivers, seed, cover } = sketch;
+  const drawn: Hex[][] = [];
   for (const points of rivers) {
     let path: Hex[] = [points[0] as Hex];
     for (const [i, to] of points.slice(1).entries()) {
@@ -139,7 +161,11 @@ function drawRivers(sketch: Sketch, spots: Spots, faults: SketchFault[]): void {
       const spot = spotAt(spots, cell);
       if (spot) spot.ground = 'river';
     }
+    const first = path.findIndex((cell) => spotAt(spots, cell));
+    const last = path.findLastIndex((cell) => spotAt(spots, cell));
+    if (first >= 0) drawn.push(path.slice(Math.max(0, first - 1), last + 2));
   }
+  return drawn;
 }
 
 function inFrame({ columns, rows }: Sketch, cell: Hex): boolean {
@@ -440,19 +466,26 @@ const MARK: Readonly<Record<Spot['ground'], string>> = {
   road: '#',
   tree: 't',
   rock: 'o',
-  // Nothing walks or stands there; it gets a mark of its own when it is drawn (td-world).
-  river: ' ',
+  river: '~',
 };
 
-function landOf({ columns, rows }: Sketch, spots: Spots): string[] {
+/** A row of text for each row of cells, a space where there is no land. */
+function rowsOf({ columns, rows }: Sketch, spots: Spots, markOf: (spot: Spot) => string): string[] {
   const land = Array.from({ length: rows }, () => Array.from({ length: columns }, () => ' '));
   for (const spot of spots.values()) {
     const [column, row] = toOffset(spot);
     const line = land[row];
-    if (line) line[column] = MARK[spot.ground];
+    if (line) line[column] = markOf(spot);
   }
   return land.map((line) => line.join(''));
 }
+
+/** The direction of each step, as digits. */
+const wayOf = (path: readonly Hex[]): string =>
+  path
+    .slice(1)
+    .map((cell, i) => directionTo(path[i] as Hex, cell))
+    .join('');
 
 /** Roads that start in one cell are the ways of one gate. */
 function gatesOf(roads: readonly (readonly Hex[])[]): Drawn['gates'] {
@@ -464,12 +497,7 @@ function gatesOf(roads: readonly (readonly Hex[])[]): Drawn['gates'] {
       gate = { at: toOffset(start), start, ways: [] };
       gates.push(gate);
     }
-    gate.ways.push(
-      road
-        .slice(1)
-        .map((cell, i) => directionTo(road[i] as Hex, cell))
-        .join(''),
-    );
+    gate.ways.push(wayOf(road));
   }
   return gates.map(({ at, ways }) => ({ at, ways }));
 }

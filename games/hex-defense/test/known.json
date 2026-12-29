@@ -2,7 +2,7 @@
   "rules": 2,
   "levels": {
     "first": {
-      "hash": "5df63265eb62b06ffe12e7a981bd54d9320e5bbb0f00478e31e254c35e2182b6",
+      "hash": "92f58b30e815b156f0fcda7ca3b133207c546951225efdcbb329842ad8fc68b4",
       "games": {
         "mixed": 2003650750,
         "bows": 3414617651,
@@ -11,7 +11,7 @@
       }
     },
     "crossroads": {
-      "hash": "7ebce46bf739024125145c1911b10f727a7de694aa86df5a5787390b8a12fd6a",
+      "hash": "b27c1c0b44511c59f4255e8372c67bd3255c7e38c4d6c0cbd96f76524c6676ae",
       "games": {
         "mixed": 3574484101,
         "bows": 186024100,
