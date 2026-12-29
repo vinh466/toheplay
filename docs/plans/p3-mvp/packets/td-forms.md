@@ -1,0 +1,65 @@
+# Packet td-forms: one last form for a tower, and whom it aims at
+
+- **Milestone:** M9 of the [P3 plan](../plan.md); REQ-GAMES-027.
+- **Tier:** T2. The owner made [Q-052](../../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several),
+  [Q-053](../../../questions.md#q-053-how-many-towers-may-take-the-same-last-form) and
+  [Q-054](../../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at). rules that a map sets (2026-12-29); the
+  base is the first option of each.
+- **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
+- **Depends on:** `td-act` (the panel and the trial table), `td-balance` (the lab and the new numbers of the towers),
+  `td-bosses` (what some forms are for).
+- **Asked:** the owner, 2026-12-28, in chat: "nâng cấp mở rộng thêm dạng ultimate nhìu dạng (chọn 1) khi đủ level"
+  (upgrades that go on into "ultimate" forms, several, choose one, once the level is enough).
+
+## Goal
+
+At its third level a tower can become one of three, for good. Each is known from afar, each is worth its price
+somewhere, and none is the answer to everything. A player may also say whom a tower aims at.
+
+## Read first
+
+[Last forms](../../../product/games/hex-defense.md#last-forms); [State, commands,
+events](../../../architecture/hex-defense.md#3-state-commands-events); [the
+note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-forms), with the numbers to start from.
+
+## Decisions
+
+| # | Point | Proposal `[A]` |
+| --- | --- | --- |
+| F1 | The rules | Two commands, `form` and `aim`. A form is a record in `content/`, with at most a few of nine small deeds; fire on the road is a list in the state. |
+| F2 | Who may | The level says: none, two or three for each tower; each once for each player, or any number; whether an aim may be chosen; and which of these are open to whoever starts the game. |
+| F3 | The numbers | From the lab, starting from the trial's. Then every level's number is found again. |
+| F4 | The look | A foot, a head that turns, a height and a golden ring for each. Shape first, colour second. |
+| F5 | The film | The trial table run for ever, between waves only, never among real enemies. |
+| F6 | The aim | Nearest the keep, the strongest, nearest the tower, the last of the line. Who never opens it plays as before. |
+| F7 | Which level brings them | **Open.** Proposed with the levels of `td-content`, since a level brings one new thing. |
+| F8 | Left out | Forms for lamp, poison and bell; changing a form; more than one. |
+
+## Paths you may change
+
+- `games/hex-defense/rules/`, `games/hex-defense/content/` for the forms, and the levels' numbers the lab writes.
+- `games/hex-defense/client/ui/` for two more lists and their words; `games/hex-defense/client/scene/` for the nine
+  looks, the shots, the fire and the answer to a choice; the step that bakes the models.
+- The lab of `td-balance`: bots that choose a form by the card, and at random. `games/hex-defense/test/`,
+  `apps/play/e2e`.
+- `docs/product/games/hex-defense.md`, `docs/architecture/hex-defense.md`, this packet, the plan's log.
+
+## Done when
+
+- **Old games are the same:** where a level opens no forms, every known game ends with the fingerprint it had. With
+  forms and aims the same orders give the same game in Node, Chromium and WebKit, and a save comes back as it was left.
+- **Each form is worth its price:** in the lab the good bot holds 8 to 15% more health of the enemies with it alone than
+  with none, the mean of all levels (in the trial 8 to 12%), and none of a tower's three leads alone on more than half
+  of them (in the trial on four of sixteen at most).
+- **The card tells no lies:** what a row promises is what the same tower does at that cell in the game, checked at a few
+  known cells. That a bot choosing by the card beats one choosing blindly is *not* asked: in the trial it did not (1.2%,
+  give or take 1.3). If the owner wants the place to decide more, each form is made weaker away from its home, and then
+  it is asked.
+- **Every level meets its targets** again, with forms.
+- **The nine are told apart** in grey, at cells of 44 px, shown in the pull request.
+- Conformance, `pnpm verify` and `pnpm e2e` pass; the script time of a picture with nine forms at work is in the log.
+
+## Report
+
+The final numbers and what the lab says of each form; the levels' new numbers; what was dropped, and which level should
+bring the forms.

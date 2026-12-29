@@ -68,7 +68,7 @@ supersede ADR-0002 in part, and ADR-0010 supersedes ADR-0008 in part.
 | `packages/rules` | Pure rules interface and seeded RNG; runs in the browser, in API worker threads and in the kit | plain TS |
 | `packages/api-client` | Typed client, generated from the checked-in OpenAPI document | generated |
 | `packages/ui`, `packages/i18n` | Shared tokens, components and messages | decided by the first packet that needs them |
-| `games/<id>` | `rules/` (pure), `client/` (any engine), manifest | per game |
+| `games/<id>` | `rules/` (pure), `client/` (any engine), manifest; a large game has a page of its own: [Thủ Thành](hex-defense.md) | per game |
 | `deploy/compose` | Local dev dependencies | Docker Compose (ADR-0005) |
 | `deploy/docker` | The images `api`, `web` (Caddy; frames only the origins of `TOHE_GAME_ORIGINS`) and `games`, one per deployable | Docker (ADR-0005) |
 | `deploy/helm/toheplay` | The chart the infra team installs on k3s | Helm (ADR-0005) |
@@ -85,6 +85,7 @@ point or through outbox events, and a dependency check in CI enforces this (ADR-
 | `saves` | Per-game saves and their sync ([save sync](contracts/save-sync.md)) |
 | `runs` | Scores, runs, boards, ranked replay |
 | `rooms` | Tables, seats, turns, bots, replays |
+| `packs` | Levels and other data of games, and which of them a game offers ([packs and the Studio](packs-and-studio.md); ADR-0016), not built |
 | `entries` | Table codes and share links |
 | `telemetry` | First-party technical counters |
 | `notify` | Email outbox |
@@ -125,7 +126,8 @@ pg-boss's install 1 `[A]`, with no statement timeout. The numbers live in `apps/
 against a role limited to its share. The API runs one replica (ADR-0002, rule 6), and K9 deploys it with
 `strategy: Recreate`, so the old pod stops before the new one starts: a rolling update would hold 8 + 8 connections
 for a while. The migration Job uses its own 2, so it may run while the API is up or down. A second replica would need
-a new budget.
+a new budget. The steps by which the server would grow, and the rules that keep them open, are in
+[ADR-0017](../decisions/0017-grow-by-roles-and-rooms.md).
 
 ## Events and jobs
 

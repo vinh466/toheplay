@@ -1,0 +1,353 @@
+---
+id: ARCH-hex-defense
+title: How Thủ Thành is built
+status: draft
+date: 2026-12-28
+sources:
+  - docs/product/games/hex-defense.md
+  - docs/research/2026-12-28-hex-defense-deep-dive.md
+  - docs/research/2026-12-28-large-maps-and-co-op.md
+  - docs/research/2026-12-28-borders-campaign-and-bosses.md
+  - docs/research/2026-12-29-acting-on-a-cell-and-last-forms.md
+  - docs/research/2026-12-29-numbers-settings-and-growth.md
+  - docs/research/2026-12-28-engines-and-growth.md
+  - docs/decisions/0014-a-frame-for-many-games.md
+---
+
+# How Thủ Thành is built
+
+The design of `games/hex-defense`: what a player gets is in [the game's page](../product/games/hex-defense.md), numbers
+and trials in the [deep dive](../research/2026-12-28-hex-defense-deep-dive.md), the [round on large maps and
+co-op](../research/2026-12-28-large-maps-and-co-op.md), the [round on borders, levels and
+bosses](../research/2026-12-28-borders-campaign-and-bosses.md) and the [round on acting and last
+forms](../research/2026-12-29-acting-on-a-cell-and-last-forms.md). A part that is not in the code yet names the packet
+that brings it, in *italics*; the order of packets is in the
+[plan](../plans/p3-mvp/plan.md#m9--the-tower-defense-alone). How a new level is made and
+reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md).
+
+## 1. Parts
+
+```
+ taps, keys ─► ui ──command──► rules ──events──► scene, sound
+               ▲                 │ state            ▲
+               └────── read ─────┴──────── read ────┘
+ clock  : screen time ─► steps           save : state ─► save()
+ net    : orders ⇄ hub ⇄ server          (together only)
+```
+
+| Folder | What | May import |
+| --- | --- | --- |
+| `rules/` | The game as a pure machine: state, commands, events | `rules`, `content` |
+| `content/` | Towers, enemies, levels: numbers and text | `rules` for types and hexagons |
+| `client/scene/` *(td-parts)* | The picture: renderer, camera, land, one file for each tower and enemy, hours | `rules`, `content`, Three.js |
+| `client/ui/` *(td-parts)* | Panels, buttons, words: plain DOM | `rules`, `content` |
+| `client/net/` *(td-coop)* | A seat in a room | `rules` |
+| `client/` | The flow, the clock, the save; the only place that knows all of the above | everything |
+
+- **Data goes one way.** A tap becomes a command; the rules take it or refuse it; the scene and the panels read what
+  came of it. Nobody but the rules changes the state.
+- **No bus, no container.** A step returns its events in a list, and each part is given what it needs when it is made.
+  Both would hide who calls whom in a game of this size.
+- **A check keeps the borders** *(td-parts)*: `rules/` and `content/` never import the picture, the DOM or Three.js.
+
+## 2. Flow and clock
+
+- **The flow** is one value: `levels`, `playing`, `over`. Playing holds a level, its state, a scene and its panels, and
+  gives all of it back when it is left *(td-parts: `dispose` for the scene; td-screens: the levels)*.
+- **The clock** turns screen time into whole steps, 20 a second. One picture brings at most 100 ms; a longer gap is
+  dropped, not caught up. The picture is drawn between the last step and the next.
+- **Speed** is more steps for the same time. **Pause** is none; commands are still taken *(td-screens)*. **Reading** is
+  a fifth of the steps, alone and only while something is shown or a panel is open during a wave *(td-act,
+  [Q-050](../questions.md#q-050-how-does-one-act))*. It is the clock's own affair: the rules never know, so a game is
+  the same however long one reads.
+- **Drawn only when something changes**, so a waiting game costs no battery.
+
+## 3. State, commands, events
+
+- **The state is one plain object** of whole numbers, small enough to save whole. No classes and no entity system: 120
+  towers and 400 enemies take 0.6 ms of the 50 ms a step has.
+- **A command** is data: its type, its player, its cell. The same function says whether it is allowed to a button, to
+  the rules and to a friend's phone.
+- **The order of a step** is part of the rules: enemies come, walk, reach the keep; shots land, hit, kill, pay; towers
+  aim and shoot; the wave ends. Commands go in before the step.
+- **No clock, no chance, no fractions in the rules.** What needs chance takes it from a seed in the state
+  (`packages/rules`) *(td-content, endless)*.
+- **A last form is a record, not a kind** *(td-forms,
+  [Q-052](../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several))*. A tower keeps its kind and may
+  hold a form: numbers like those of a level, and a few of nine small deeds the step knows: several targets, a shot that
+  runs on in a line, the strongest first, through armour, fire left on the road, a shot in three parts, all in reach at
+  once, standing still, brittle. A new form is a new record; only a new deed is new code. Fire is the one thing that
+  lies on the road, so it has a list of its own in the state.
+- **`form` and `aim` are commands** like any other *(td-forms)*: with a player and a cell, asked of the same function,
+  in the row of orders with friends. The level says whether there are forms and how many of each a player may have
+  ([Q-053](../questions.md#q-053-how-many-towers-may-take-the-same-last-form)); a tower without an aim of its own takes
+  whom it takes today.
+- **A boss is an enemy with a deed** *(td-bosses)*: one function for each kind, called once a step after the walking. It
+  reads and changes the state and leaves an event for the picture and the sound; the panel's warning and the red arrows
+  read the level's list of waves.
+- **Gold is given out in one place** *(td-coop)*: when an enemy falls, from the damage each player did to it, in whole
+  numbers; what does not divide goes to the one who struck last. A level names the way of sharing, so alone and together
+  run the same code.
+- **A fingerprint** of the state tells whether two copies are the same game. Every change of rules or numbers changes it
+  on purpose, in the same commit.
+- **Versions.** A save names the version of the rules *(td-levels)*. A game under way from other rules is dropped with
+  one line on the screen; the lamps won are kept.
+
+## 4. Grid, maps, levels
+
+- **Hexagons in axial coordinates** `q, r`; the squared distance is q² + qr + r², so no square root and no rounding
+  enters the rules. A cell is 1024 units.
+- **A map is a sketch** *(td-levels, td-world)*: its outline, heights, roads as a few points, rivers, and where woods
+  grow. A tool on the developer's machine turns it into cells: a clean coast, roads and rivers that join, bridges and
+  slopes only where a road runs straight, and woods, rocks and houses only where nothing can be built. The cells are
+  checked in as text, one line for each row, as today's one map is. The tool computes with fractions, which two phones
+  may round differently, so a phone never runs it: rules, saves and friends all read the same cells.
+- **A level** *(td-levels)* is one file: its map, its gates and roads, its hours, its waves, gold and lives, and the
+  towers it opens. The rules get the level and know no other.
+- **World and grid:** `client/place.ts` alone turns a cell into a place in the picture and back. Heights are only in the
+  picture; the rules are flat, until high ground is tried ([the page](../product/games/hex-defense.md#maps)).
+- **A cell is free** when it is grass, holds no tower in the state, and lies where this player may build. Nothing else
+  keeps count of it.
+- **A level is checked before it is built into the game:** every gate reaches the keep, every road is one line except
+  where it joins or splits, at least 12 free cells lie beside each road `[A]`, the land has at most 700 cells, 1,150 for
+  friends, and the lab finds numbers with which it can be won and lost.
+- **How strong its enemies are is found, not guessed** *(td-balance)*. A level says how often an ordinary player should
+  win; the lab halves the range of the enemies' health until its bot does, and writes the number into the level. A
+  change of a tower's numbers is followed by one run for all levels, about two minutes.
+- **A map for friends** *(td-coop)* is made for three: one third drawn once and turned by 120° twice, exact on hexagons,
+  or a whole land drawn at once. A road may run on into the next land, and a boss's road goes straight over others. Each
+  cell names its land: one of three, or the common one.
+- **Who is missing** is told to the rules when a game starts, or by an order later: their land reads as common, the
+  cells do not change. The enemies' health follows how many play. So one map serves three, two and one.
+- **A level is a pack, and the Studio draws it** *(td-studio)*: [its own page](packs-and-studio.md). Until
+  then `pnpm lab` shows a level as it will look ([Q-042](../questions.md#q-042-how-are-maps-made)).
+
+## 5. Paths
+
+- **A fixed road** is a list of cells; an enemy holds its road and how far it is. Where a road splits, the enemy's
+  number picks the way, so every phone picks the same.
+- "Furthest along" is counted from the keep back, so towers choose well where roads have different lengths
+  *(td-levels)*.
+- **Open ground** (LATER, [Q-038](../questions.md#q-038-does-thủ-thành-get-open-ground-where-towers-make-the-road)): one
+  field of distances from the keep, computed again when a tower is built or sold, serves every enemy. A tower is refused
+  when a gate or an enemy would lose its way, or when an enemy stands on the cell or walks to it. No A*: 123 times the
+  work for the same roads.
+
+## 6. The scene
+
+- **Three.js on WebGL.** No other package draws: tried beside Three.js' own ways, the one for instances was three times
+  slower.
+- **Layers, from the bottom:** water, land, things that stand on it, enemies and towers, soft light, marks for the
+  finger, then the panels in DOM.
+- **The land is merged in squares** of about 45 cells *(td-world)*. Each has a near mesh and a simpler far one. A square
+  off the screen is not drawn; zoomed out, where a cell is narrower than 30 px, all show their far mesh. A wall that a
+  neighbour hides is never made. So a picture costs what is on the screen, not how large the land is.
+- **Everything that comes in numbers is instanced:** one shape for each kind, many places. Each has room for its largest
+  crowd from the start; nothing is made or thrown away while playing. What is off the screen gets no place.
+- **One small picture holds every colour** *(td-world)*, 128 × 32: a corner names its column; the hour, the season and
+  the player's colour change the picture, not the corners.
+- **Lamplight is a picture of its own** *(td-light)*, 256 × 256, seen from above, drawn in one call however many lamps
+  burn; land, water and towers read it. No lamp is a real light. The rule of light reads the same list of lamps, and a
+  test holds the two together, cell by cell.
+- **Whose land** *(td-coop)* is a picture too: one dot for each cell with its land, its sides that are borders, and
+  whether it is free. The ground reads it and draws the line, the glow, the dimming and the lit road by itself, so
+  borders cost no draw; only the flags are things.
+- **The chosen block** *(td-camera)* is the one cell made again, alone, with whatever stands on it: raised, lit, and
+  with a slightly larger shell around it for the rim. Two draws. No outline over the whole screen.
+- **Shadows are kept** *(td-world)*: one square around the view, never wider than the land, drawn again only when the
+  view leaves it, a tower is built or sold, or the hour turns. Enemies have a soft disc instead.
+- **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
+  best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
+- **One look for each tower and enemy** *(td-parts)*: a record with its shapes for each level, near and far, its light,
+  its shot and its fall, required by its type. A new tower without a look does not compile; today it is drawn as a
+  cannon. A last form *(td-forms)* has a look of its own too: a foot, a head that turns where it aims, how high it
+  stands and where its shot leaves.
+- **Enemies walk** *(td-art)* by a texture that holds the moves of their bones: one draw for each kind, however many.
+- **Two qualities** *(td-feel)*: the full one; and a simple one without shadows, with far meshes sooner, fewer particles
+  and a pixel ratio of at most 1.5. The game measures its first seconds and chooses; the player can change it.
+- **It can go away:** everything made is given back, counted by a test that opens and leaves a level ten times
+  *(td-parts)*.
+
+## 7. The camera
+
+A small rig of our own *(td-camera)*: a place on the land and how wide a cell is. It keeps the point of land under the
+fingers where it is, stays over the land, flies to a place, and says whether a touch moved it, so that the tap after it
+chooses nothing. Its limits and moves are in [the game's page](../product/games/hex-defense.md#camera). It holds no
+picture, so it is tested without one. If it must grow, `camera-controls` (MIT, 10.5 kB gz) does the same and more.
+
+- **The small map and the arrows** are DOM and one small canvas over the scene. They read the state and the camera ten
+  times a second, not in every picture.
+- **In co-op the camera is each player's own.** It is no order, so it never goes through the room and never changes the
+  game.
+
+## 8. Files: models and sound
+
+```
+ a pack (its page, its licence) ─► assets/source ─► bake ─► one .glb ─► load ─► paint by hour ─► instance
+```
+
+- **Baked on the developer's machine** *(td-world for land and towers, td-art for what walks)*: colours from the pack's
+  picture go into the corners, parts become one mesh, triangles go down to the budget, once for near and once for far,
+  meshopt packs it. The result is checked in; a test bakes again and compares.
+- **`assets/credits.json`** names each source: page, author, licence, the day it was read, the fingerprint of the file.
+  A file without an entry fails the build (REQ-GAMES-012).
+- **The pictures on buttons and in panels are taken from the models themselves** *(td-act)*, by the step that bakes
+  these: every tower, form and enemy by day, in one image. They cannot differ from what stands on the land, and opening
+  the game does no work for them.
+- **No pictures inside models:** the platform's policy refuses `blob:` addresses, and a corner that names its colour
+  needs none.
+- **Loading:** land and towers first, then the monsters of the level, then sound. The board shows at once and says what
+  is still coming. All of it is kept for playing offline.
+- **Missing is not broken:** a model that does not load is drawn as a plain shape of its paint; sound that does not load
+  is silence.
+- **Sound** is short M4A files decoded into memory, with groups for effects and music and at most 12 voices
+  *(game-sound)*.
+
+## 9. Panels and input
+
+- Plain DOM over one canvas. The panel is built again only when what it is for changes: WebKit drops a click whose
+  button was replaced under the finger.
+- A button asks `allowed()` and holds its command; keys press the same buttons.
+- Words live in one file for each language; no word is in the code of a panel.
+
+**Acting on a cell** *(td-act; what the player gets is [on the game's
+page](../product/games/hex-defense.md#acting-on-a-cell), open in
+[Q-049](../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand) to
+[Q-051](../questions.md#q-051-how-does-a-tower-say-what-it-does))*. The screen knows no tower by name. It draws lists,
+and each list answers one question about the state; so a new tower, form or setting is a line of data, and buttons, keys
+and spoken labels never disagree.
+
+| Question | Asked of | Answer |
+| --- | --- | --- |
+| What can be done here? | `actionsOf(state, me, cell)` | A list: which side of the block, name, picture, price or gain, allowed, too dear or not and why; the command it gives, or the panel it opens |
+| What is this tower? | `factsOf(tower)` | A list of name and number, in order, only those that apply |
+| What is it worth here? | the trial table | How many of a crowd, of those with armour, of the large ones |
+| What is there to choose? | one list for each panel: `forms`, `aim`, `facts` | Options with picture, name, line, price and why not; notes; what comes next; the one button |
+| Where does all of it stand? | `placeNear(way, sizes, block, free part of the screen)` | A box for each button and for the card, and how far the map must glide |
+
+- **One panel draws every such list.** A fourth use is a new list, not a new panel. A sheet at the bottom upright on a
+  phone, a column at the right otherwise; on a low screen the options stand in a row and only the chosen one is
+  explained.
+- **The placing is a pure function.** It gets sizes and gives boxes, and touches neither the DOM nor the camera. So the
+  page and the test ask the same function: the test asks it about every cell of every level on three screens. The four
+  ways of Q-049 are one word in it.
+- **The buttons follow the block** when the map moves, by moving them, not by making them anew. They are made again only
+  when their list changes, which also keeps WebKit's clicks.
+- **The trial table** plays the real rules on a few cells: this tower, the towers within four cells, one road, and a
+  line of enemies as strong as those of the next wave. Who falls stands up again at once, so a blow larger than what was
+  left is not counted. Run to its end twice, with the tower and without, it gives the three numbers of the card. Run for
+  ever it is the film of a last form, drawn by the same scene in pale figures. So what is shown before paying is what
+  one gets, and nobody keeps a second set of numbers. A last form is asked about the last wave, everything else about the
+  next. It lives in `rules/`, which the lab uses too, and each answer is kept until the wave or a neighbour changes.
+- **A preview is no command.** It stays on one phone, never enters the state, and never goes through the room.
+
+## 10. Together
+
+*(rooms, td-coop)* The room is [ADR-0015](../decisions/0015-rooms-that-only-order.md): the server puts orders in a row,
+each phone plays the row. In the game:
+
+- **A turn is 100 ms, two steps.** An order takes effect when it comes back in a turn. Until then the cell shows the
+  tower as a shadow, so the finger feels an answer at once.
+- **The phone holds turns back a little** and learns how much from the network, so a late one does not stop the picture.
+- **Coming back is playing the row**, unseen, from the last state the phone kept, else from the start. A large game of
+  15 to 19 minutes takes 2 to 4 s from the start with the CPU 6 times slower, an endless one of 28 minutes 6 s. So the
+  phone keeps its state after each wave `[A]`.
+- **Leaving and coming back are in the row** like any order, so the land of who left turns common at the same step for
+  all.
+- **Every 5 seconds each phone sends its fingerprint.** If two differ, all play the row again; if they still differ, the
+  game stops with a line that says so, and reports it.
+- **Alone is the same code** with a row that comes from the game itself.
+
+## 11. Speed
+
+Budgets are in [the game's page](../product/games/hex-defense.md#budgets). One script *(td-world)* opens the heaviest
+scenes, the largest land and 150 enemies among them, with the CPU slowed six times and writes draw calls, triangles and
+script time beside the budget; it fails when a scene is more than a fifth over. On a phone, the settings of the game say
+how many pictures a second the last wave had *(td-feel)*. The hub opens a game in a frame and passes nothing on, so a
+switch in the address would never reach it.
+
+What to do when a scene is too heavy, in this order: far meshes sooner, simpler enemies, fewer particles, no shadows,
+fewer pixels; then smaller lands.
+
+## 12. Tests
+
+| What | How | When |
+| --- | --- | --- |
+| Rules, hexagons, levels, save, clock, camera | Unit tests | every commit |
+| The same game as before | Whole games by bots with a known fingerprint, one for each level | every commit |
+| The same game everywhere | Those games in Node, Chromium and WebKit *(td-levels)* | every pull request |
+| Balance | The lab: each level by three kinds of bot at three strengths, against the targets of the game's page *(td-balance)* | a change of `content` or `rules` |
+| Networks | Two to four phones, simulated Wi-Fi, 4G, poor 4G, one that drops, one that is spoiled *(td-coop)* | a change of `rules` or `net` |
+| Buttons at a cell | Every cell of every level on a phone upright, on its side, and a computer: nothing off the screen, nothing over another, 44 px and more, how much road in reach is hidden *(td-act)* | every commit |
+| What the card promises | The three numbers of each tower, level and form at a few known cells, kept as known values; each last form is worth more than none in at least one row *(td-act, td-forms)* | a change of `content` or `rules` |
+| Picture | Each level and hour, on a phone and a computer; touch by real touch events | every pull request, seen by a person |
+| The platform's rules | Conformance and e2e, Chromium and WebKit | every pull request |
+| A real phone | The owner plays; the pictures a second of the last wave go in the log | each stage of the plan |
+
+**Delivery** is the platform's: static files under a version that never changes, one image for all games, kept on the
+device for playing offline; the room lives in the API, with the rest. **Watching** *(rooms, telemetry)*: the server logs
+that a room opened, closed, lost a seat or found two copies apart, never who said what; errors and picture times of the
+game wait for REQ-GAMES-013.
+
+## 13. When something goes wrong
+
+| What | The player sees | What the game does |
+| --- | --- | --- |
+| The phone takes the graphics memory back | "Đang lấy lại hình…", the game paused | draws again when it returns; after 5 seconds a button that opens the game again |
+| No WebGL | One line, today's | nothing more |
+| A save fails | One line, and play goes on | tries again at the next command |
+| A save does not read | A new game; the lamps if they read | never repairs, never guesses |
+| A model or sound does not load | A plain shape, or silence | tries again at the next level |
+| The room does not answer | "Đang vào lại…"; the map waits | comes back by itself; after a minute offers to go on alone `[A]` |
+| Two copies differ | A short stop | section 10 |
+| An error in the code | One line and "Mở lại" | the save stays; reported once the platform has telemetry (REQ-GAMES-013) |
+
+## 14. Settings, hits and tallies
+
+**Settings** *(td-settings)*. What can be set is [on the game's page](../product/games/hex-defense.md#settings). One
+list, `SETTINGS`: name, whose, options, base. The drawer, the store and the start of a game read it, so a new setting is
+one line there and one place that asks `get(id)`.
+
+| Whose | Which value holds, the first that is there |
+| --- | --- |
+| A player's | this map → every map → what suits this device → the base |
+| The game's | the map, if it locks it → what whoever opens the game chose → the map's own value → the base |
+
+- **The rules get values, never settings:** `start(level, chosen)` puts the game's settings into the state once. So they
+  are in the save, in the first line of a room, and the same for all. A preference never enters the state or a room.
+- **Where they are kept:** a player's in the save, at most 2 kB `[A]`; how good the picture is and what the device chose
+  for itself on the device only, since a player may own a weak phone and a strong computer. The contract does not
+  change.
+- **A value nobody knows any more** falls through to the next in the row.
+
+**Hits** *(td-numbers)*. One event for each hit: which enemy, how much it lost, by which tower and player, whether it
+fell, how much brittle ice added, whether armour took more than half. Sound, sparks, numbers and tallies all read this
+one event.
+
+- **Numbers are only picture.** One instanced mesh, digits from one image, room for 96, the oldest gives way. Hits on
+  one enemy within 0.35 s add up, 0.6 s for a boss. Reduced motion keeps them still.
+- **Tallies are part of the state:** for each wave and player what each kind of tower dealt, how many fell, how long
+  enemies were held, what brittle added, what was dealt on a friend's land; for each tower this wave and all. Whole
+  numbers, at most 4 kB. So the save keeps them and all phones agree.
+- **Per second is computed where it is shown,** from the tallies: over the last 5 seconds while a wave runs, over the
+  whole wave after it. It is never in the state.
+- **The rules never read a tally.** No gold, lamp or achievement comes from one.
+
+## 15. Where a new thing goes
+
+**Sideways** is more of what there is; **in depth** is a new way to behave.
+
+| New | One adds | Code changes |
+| --- | --- | --- |
+| Level, land, season of waves | a pack | none |
+| Numbers of a tower or an enemy | the table; every level is played by machines again | none |
+| Setting | a line in `SETTINGS`, one place that asks for it | a line |
+| Tower, enemy or last form with known deeds | a record, a look, its words | no rule; the type asks for the look |
+| Deed: a new way to shoot, a boss's trick | one function in the step, an event, its look and sound | `rules`, `scene`; a new version of the rules |
+| Way to play: endless, a challenge | how it starts and when it ends | `rules/` a file, `ui` a screen |
+| Reading of a game: another chart, a replay | something that reads state, events or the row | `ui` only |
+| Tool for making | a page over the same four parts | its own page |
+| Another game with packs | its own `check` | nothing in the platform |
+
+**What keeps this true:** the rules know no tower by name outside their table; the scene and panels draw lists; nothing
+reads another part's insides (section 1); and a test plays every pack.

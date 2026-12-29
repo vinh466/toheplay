@@ -553,7 +553,7 @@ lists those still open.
 
 ### Q-034: What do we refactor before growing, and which packages come in?
 
-- **Status:** open (2026-12-28).
+- **Status:** resolved (2026-12-28). Option 2, once research and brainstorming are done.
 - **Raised:** 2026-12-28, by the owner: "trước khi mở rộng tôi muốn ta review lại toàn cảnh lẫn đi sâu nhé, có thể sẽ refactor để tối ưu nhé"
   (before we grow I want the whole picture and the depths reviewed; perhaps we refactor).
 - **Found** ([the note](research/2026-12-28-engines-and-growth.md)): the platform holds. Thủ Thành's rules know one map, one road and one
@@ -564,3 +564,396 @@ lists those still open.
   package now. Later, each when a packet needs it and with the owner's word: a model loader (`GLTFLoader` and meshopt, part of
   Three.js) with the first model from Blender; three.quarks if our own particles fall short; a physics engine only for a game
   about physics.
+- **Resolution:** the owner, 2026-12-28, in chat: "tất nhiên sẽ dọn nền tốt , mà xong research và branstorming xong
+  đã" (of course we clear the ground well, but first let research and brainstorming be done). So no game code changes
+  before the owner has read the round on large maps and co-op.
+
+### Q-035: Is light a rule of Thủ Thành?
+
+- **Status:** resolved (2026-12-28). Option 1.
+- **Raised:** 2026-12-28, by the [deep dive](research/2026-12-28-hex-defense-deep-dive.md) the owner asked for. The
+  owner chose the night with lamps for its looks (Q-032); this asks whether it is also play.
+- **The rule:** at night an enemy outside the light takes 70% of each hit. Lamps are a tower of their own; other towers
+  light only the cell they stand on.
+- **Found with bots:** two lamps in place of two towers raise the wins from 57 to 77 of 100, so a lamp is worth
+  choosing. Other makers report both praise and "not that fun".
+- **What it changes:** the hour belongs to the level, so the hub's dark theme no longer turns the map to night.
+- **Options:** 1. a rule, first on one level (3, "Đồng tối"), and kept only if the owner finds it fun there; 2. looks
+  only, as now.
+- **Proposal** `[A]`: 1. If it fails, that level becomes an ordinary night, and nothing else rests on it.
+- **Resolution:** the owner, 2026-12-28, in chat: "rất hay, giữ nhé" (very good, keep it). Light is a rule. Level 3
+  now finds its numbers, no longer whether it stays `[A]`.
+
+### Q-036: Whose models does Thủ Thành use?
+
+- **Status:** resolved (2026-12-28). Option 2.
+- **Raised:** 2026-12-28, by the owner: "lựa chọn thu viện, nguôn dồi dào để tạo game thu hút" (choose libraries, and
+  rich sources to make an attractive game).
+- **Tried**, all four in the same lamplight: our shapes drawn in code; KayKit's buildings (over 200, made for hexagons);
+  KayKit's skeletons; Quaternius' monsters (50, moving). Both makers give them away as CC0: no fee, no credit asked.
+- **Options:** 1. all drawn in code, as now: smallest, and every new thing is slow to make; 2. KayKit's buildings and
+  Quaternius' monsters: 201 kB more to load, walking and falling included, seen in other games too; 3. our own models
+  from Blender: nobody else has them, and someone must make them.
+- **Proposal** `[A]`: 2, with our own keep and lamp, since those two are the game's face. The one rule of colour for
+  each hour makes them ours. Skeletons only as the enemy at the end: from above they are hard to tell apart.
+- **It brings** build-time packages, on the developer's machine only: `@gltf-transform/core`, `functions` and
+  `extensions`, `meshoptimizer` (all MIT) and an image reader.
+- **Resolution:** the owner, 2026-12-28, in chat: "dùng nguồn miễn phí và phù hợp nhé" (use free sources that fit). A
+  free pack wherever one fits, KayKit and Quaternius first; our own shape only where none does, the keep and the lamp
+  included `[A]`.
+
+### Q-037: Two to three players, or up to four?
+
+- **Status:** resolved (2026-12-28). Option 1: three at most.
+- **Raised:** 2026-12-28. The list the owner brought says "Co-op online 2–4 người". The owner's earlier words, "hỗ trợ
+  coop 2 và 3 người nữa", were read as two and three players, in the [vision](product/vision.md) and in
+  [ADR-0014](decisions/0014-a-frame-for-many-games.md), decision 7; they can also mean two and three more, which makes
+  four.
+- **Found:** the maps, the room and the picture hold four. With four, 85 enemies walk at once, each player's part of the
+  screen stays the same, and the waves need numbers of their own.
+- **Options:** 1. two and three, as decided; 2. up to four, which changes the vision and ADR-0014.
+- **Proposal** `[A]`: build the land and the room for four seats, open two and three first, and decide on the fourth
+  after friends have played. Nothing is lost by waiting.
+- **Resolution:** the owner, 2026-12-28, in chat: "tối đã 3 nhé" (three at most). The vision and ADR-0014 stand as
+  they are; ADR-0015 has three seats.
+
+### Q-038: Does Thủ Thành get open ground, where towers make the road?
+
+- **Status:** resolved (2026-12-28). Option 2.
+- **Raised:** 2026-12-28, by the list the owner brought: "cập nhật đường khi đặt tower, xử lý đường bị chặn" (change the
+  way when a tower is placed, deal with a blocked way). Before, the owner fixed the road for the MVP: "cố định cho MVP".
+- **Found:** it runs fast and no enemy is trapped. It is another game to learn: towers become walls, and the balance
+  starts from nothing.
+- **Options:** 1. fixed roads only; 2. open ground as a kind of level, after the first eight; 3. open ground in the MVP.
+- **Proposal** `[A]`: 2. The rules keep the room for it: an enemy already asks its road where to go next.
+- **Resolution:** the owner, 2026-12-28, in chat: "có nha" (yes), to the proposal of open ground after the first eight
+  levels.
+
+### Q-039: Does the road in co-op cross a friend's land?
+
+- **Status:** resolved (2026-12-28). Option 2.
+- **Raised:** 2026-12-28, by the owner: "về coop sẽ mang tính phối hợp và năng lực của đồng đội hơn" (co-op should rest
+  more on working together and on what each teammate can do).
+- **Found with bots** ([the note](research/2026-12-28-large-maps-and-co-op.md#7-co-op-whose-land-does-the-road-cross)):
+  for two good players with a weak one, helping adds 20 wins of 100 when each keeps to their own land, and 72 when the
+  last third of each road crosses the next friend's land.
+- **Options:** 1. each road stays in its own land, as in Q-033; 2. the last third crosses the next friend's land, all in
+  a ring: A's enemies end in B's land, B's in C's, C's in A's. The common ring around the keep, up to 3 guest towers and
+  shared lives stay in both.
+- **Proposal** `[A]`: 2, for two and three players.
+- **Resolution:** the owner, 2026-12-28, in chat: "ok mọi thứ trông ổn nha" (ok, everything looks fine), of the boards
+  that carried these proposals. Read as accepting each as proposed `[A]`: the last third of each road crosses the next
+  friend's land.
+
+### Q-040: How often may one weak player cost the game?
+
+- **Status:** resolved (2026-12-28). Option 2.
+- **Raised:** 2026-12-28, by the owner: "chấp nhận 1 người gà kéo trậnn thua" (it is fine that one weak player loses the
+  game for all).
+- **Found with bots:** two good players and a weak one, on option 2 of Q-039. The enemies' health is the dial:
+
+  | Health | They help each other | Each alone |
+  | --- | --- | --- |
+  | × 0.75 | win 99 of 100 | 27 |
+  | × 0.85 | 85 | 16 |
+  | × 1 | 53 | 11 |
+
+- **Options:** 1. gentle, × 0.75; 2. "Vừa" at × 0.85, and "Khó" at × 1 to choose; 3. × 1 only. Roles, where each player
+  has two of the three towers, can come on top as a challenge: they make helping a must.
+- **Proposal** `[A]`: 2, roles later. The result screen says where the enemies came through and what would have stopped
+  them, never who is to blame.
+- **Resolution:** the owner, 2026-12-28, in chat: "ok mọi thứ trông ổn nha" (ok, everything looks fine), of the boards
+  that carried these proposals. Read as accepting each as proposed `[A]`: "Vừa" at × 0.85 and "Khó" at × 1, on that
+  land; a third strength and other lands are in Q-047.
+
+### Q-041: Which maps come first, and how large?
+
+- **Status:** resolved (2026-12-28). Option 2.
+- **Raised:** 2026-12-28, by the owner: "hỗ trợ map nhìu dạng hơn to nhỏ nhìu kiểu thử thách" (maps of more shapes,
+  large and small, many kinds of challenge).
+- **Found:** six kinds of map run on one engine at nearly the same cost. A long road makes a long game: 16 minutes in
+  the valley, under 6 on the island.
+- **Options:** 1. eight maps of one screen first, large ones later; 2. from small to large: the first three fit one
+  screen, then hill, river, archipelago and valley; 3. large from the first level.
+- **Proposal** `[A]`: 2. The first minutes teach the towers; moving about is the new thing of level 4.
+- **Resolution:** the owner, 2026-12-28, in chat: "ok mọi thứ trông ổn nha" (ok, everything looks fine), of the boards
+  that carried these proposals. Read as accepting each as proposed `[A]`: from small to large; how many is in Q-044.
+
+### Q-042: How are maps made?
+
+- **Status:** resolved (2026-12-28). Option 1.
+- **Raised:** 2026-12-28, by the master, from the same trial.
+- **Options:** 1. a short sketch in code, from which a program makes the land, checked by bots at once; 2.
+  [Tiled](https://www.mapeditor.org/), a free editor with hexagons, for someone who draws by hand; it needs an importer
+  of ours; 3. an editor of our own.
+- **Proposal** `[A]`: 1 now; 2 the day the owner or a friend wants to draw maps. Both end in the same level file, so
+  nothing is thrown away.
+- **Resolution:** the owner, 2026-12-28, in chat: "ok mọi thứ trông ổn nha" (ok, everything looks fine), of the boards
+  that carried these proposals. Read as accepting each as proposed `[A]`: a sketch in code; Tiled the day someone wants
+  to draw.
+
+### Q-043: How are borders and the chosen block drawn?
+
+- **Status:** resolved (2026-12-28). Options 1 and 1.
+- **Raised:** 2026-12-28, by the owner: "cần thể hiện ranh giớ giữ các vung người chơi thể hiện vùng của mình" (show the
+  borders between the players' lands, and which is mine), and "hình ảnh chọn tile có thể là highlighed cái cục đó luôn
+  k, hiện tại vẽ trên bề mặt thấy k hay" (could choosing a tile light up the whole block; drawn on the surface, as now,
+  does not look good).
+- **Tried** ([the note](research/2026-12-28-borders-campaign-and-bosses.md#1-borders)): six borders and four ways to
+  mark a block, in day, dusk and night.
+- **Options, borders:** 1. a glowing line on the ground in both players' colours, with two flags where a road crosses;
+  2. the same with a low wall; 3. the whole land tinted; 4. a fence.
+- **Options, block:** 1. it rises, lights up and has a bright rim; 2. it only lights up; 3. the ring of today.
+- **Proposal** `[A]`: 1 and 1. The line is part of the ground's colour and costs no draw; the wall is strong but hides
+  cells; the tint muddies autumn and snow.
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. A1: a glowing line with two
+  flags where a road crosses; the chosen block rises, lights up and has a bright rim.
+
+### Q-044: How many levels alone, and how do they grow harder?
+
+- **Status:** resolved (2026-12-28). Option 2.
+- **Raised:** 2026-12-28, by the owner: "đa dạng các map cho người chơi qua chế độ đơn, qua màn, tăng độ khó thử thách"
+  (many different maps for playing alone, level after level, harder and more challenging).
+- **Found:** sixteen lands are drawn as sketches and run. A machine finds how strong the enemies must be on each, so
+  that an ordinary bot wins from 94 of 100 down to 45. Three strengths make the same land fit a new player and a good
+  one.
+- **Options:** 1. the eight levels planned before; 2. sixteen in four chapters, a boss at the end of each, given in two
+  halves: chapters 3 and 4 after the owner has played 1 and 2; 3. sixteen at once.
+- **Proposal** `[A]`: 2.
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. B2: sixteen levels in four
+  chapters, given in two halves.
+
+### Q-045: What becomes of the land of a friend who is missing?
+
+- **Status:** resolved (2026-12-28). Option 1.
+- **Settled by the owner:** 2026-12-28, in chat: "có thể lam dạng map đó hỗ trợ 3 người thì 3 vùng + 1 vùng chung neus
+  cần, còn nêu vào trận thiếu người thì vùng đó thành vung chung nha" (a map for three has three lands, and a common one
+  if needed; when a match starts with someone missing, their land becomes common). So no maps of their own for two.
+- **Found with bots:** with the gates of the empty land closed, two good players win 0 to 15 of 100 on two of three
+  lands; with the gates open, always. With the enemies at 0.9 of their health two win about as often as three.
+- **Left to choose:** 1. the gates stay open, the enemies at 0.9 for two players and 0.7 for one, and the same from the
+  next wave on when someone leaves in the middle, until they are back; 2. the gates close, as Q-033 has it.
+- **Proposal** `[A]`: 1. It takes the place of that detail of Q-033.
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. C1: the land of a missing friend
+  is common, its gates stay open, and the enemies have 0.9 of their health for two players and 0.7 for one. It takes the
+  place of the closed gates of Q-033.
+
+### Q-046: How do friends share the gold?
+
+- **Status:** resolved (2026-12-28). Option 4.
+- **Raised:** 2026-12-28, by the owner: "đảm bảo lượng tiền farm" (make sure there is enough money to earn). Read as:
+  everyone can always build, and the level says how much there is in all `[A]`.
+- **Found with bots:** the way of sharing decides what is fair, not who wins. The poorest of three, with a weak player
+  among them, gets 58 to 75 of 100 of an even share when the last to strike takes all, and 87 to 92 with option 4. How
+  much gold there is in all moves the wins more than anything else.
+- **Options:** 1. who strikes last takes it, as in Q-033; 2. everyone alike; 3. by damage done; 4. half alike, half by
+  damage done.
+- **Proposal** `[A]`: 4. A building that earns (a mill) changed nothing in the trial and can wait.
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. D4: half to all alike, half by
+  damage done.
+
+### Q-047: How long and how hard is a game with friends?
+
+- **Status:** resolved (2026-12-28). Option 1.
+- **Raised:** 2026-12-28, by the owner: "người chơi cần có trình mới cùng nhau qua màn đc, có độ khó, nhìu boss, chọn
+  chế đọ vô hạn, hữu hạn" (players need skill to get through together; difficulty, many bosses, endless or finite to
+  choose).
+- **Found with bots**, wins of 100 on the three lands:
+
+  | | Vừa | Khó | Rất khó |
+  | --- | --- | --- | --- |
+  | three good players | 100, 100, 100 | 100, 100, 94 | 92, 51, 76 |
+  | two good and a weak one, who help | 99, 80, 90 | 62, 51, 57 | 2, 14, 24 |
+  | three ordinary ones, who help | 38, 56, 55 | 1, 18, 13 | 0, 1, 0 |
+
+- **Options:** 1. twelve waves with a boss at 5, 9 and 12, 15 to 22 minutes, at these three strengths; and endless, with
+  a boss every fifth wave and each wave a quarter stronger, 25 to 33 minutes; 2. shorter, eight waves with two bosses;
+  3. only one strength.
+- **Proposal** `[A]`: 1. Endless can be stopped and taken up again.
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. E1: twelve waves with a boss at
+  5, 9 and 12, at three strengths, or endless.
+
+### Q-048: Which achievements, and where do they live?
+
+- **Status:** resolved (2026-12-28). Option 1.
+- **Raised:** 2026-12-28, by the owner: "có thành tựu" (with achievements).
+- **Options:** 1. about twenty, for getting on, skill, challenges, helping and endless; each player's own, on the device
+  with the save; no points, no counting of enemies or days; 2. a long list with counting; 3. on the platform, for all
+  games, seen by friends: it needs an addition to the contract, best together with boards (REQ-GAMES-014).
+- **Proposal** `[A]`: 1; 3 when boards come. The list is in [the game's
+  page](product/games/hex-defense.md#achievements).
+- **Resolution:** the owner, 2026-12-28, in chat: "A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó" (A1 B2 C1 D4 E1
+  F1, please; everything looks great to me), on the board that carried these proposals. F1: about twenty achievements,
+  on the device with the save.
+
+### Q-049: Where do the actions of a chosen cell stand?
+
+- **Status:** resolved (2026-12-29). A setting, the player's; the base is option 1 `[A]`.
+- **Raised:** 2026-12-28, by the owner: "có thể chọn tile thì show action trên và dưới cái đang chọn đc k" (when one
+  chooses a tile, could the actions show above and below what is chosen).
+- **Tried** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#1-where-the-actions-stand)): four ways,
+  with the same buttons and the same card, placed by one rule and measured at some 900 places on three screens. On a
+  phone upright, for a free cell: 1 hides 28% of the road in reach and leaves the map still at 64 places of 100; 2 hides
+  41% and leaves it still at 76; 3 hides 25%, still at 22; 4 hides nothing, still at 14, and the finger goes four times
+  as far. No way is best at everything.
+- **Options:** 1. above and below the block: what builds or raises above it; sell, aim and details below; the card with
+  what one gets above all; 2. read above, press below: the card above, every button below, so the finger does not cover
+  the block; 3. a ring around it; 4. the panel at the bottom, as in the game now.
+- **Proposal** `[A]`: 1, the owner's own idea. The buttons are where the eye already is, a row moves along the edge of
+  the screen where a ring cannot, and six towers fit on a phone in two rows. If the owner's hand hides too much on a
+  real phone, 2 is one word in the same rule.
+- **Resolution:** the owner, 2026-12-29, in chat: "xem demo rất tốt nha, các lựa chọn A B C D E F bạn suy nghĩ cho thành
+  dạng có thể setting config thoe user theo map tùy đc nha" (the demo is very good; make the choices A to F into
+  settings, by player and by map), on the trial that carried these proposals. Which base each has, and who sets which,
+  is the master's reading: [the list](product/games/hex-defense.md#settings).
+
+### Q-050: How does one act?
+
+- **Status:** resolved (2026-12-29). A setting, the player's; the base is option 1 `[A]`.
+- **Raised:** 2026-12-28, by the owner: "còn cần nghiên cứu thêm về HUD cho tương tác" (the screen for acting needs more
+  research).
+- **Found** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#2-how-one-acts)): Kingdom Rush asks for a
+  second touch on phones; Arknights slows time while one looks, but not when several play. Option 1 was tried in the
+  scratch world, by a machine and not yet by a hand on a phone.
+- **Options:** 1. the first touch shows what it will be, the second does it; a mouse shows by pointing and does it with
+  one click; selling always takes two; alone, time runs at a fifth while something is looked at or a panel is open,
+  never with friends; 2. one touch does it at once.
+- **Proposal** `[A]`: 1. A wrong touch costs nothing, and what one pays for is seen first. 2 is faster by one touch, and
+  with it nobody sees what a tower does before it stands.
+- **Resolution:** with [Q-049](#q-049-where-do-the-actions-of-a-chosen-cell-stand), by the same words: a setting.
+
+### Q-051: How does a tower say what it does?
+
+- **Status:** resolved (2026-12-29). A setting, the player's; the base is option 1 `[A]`.
+- **Raised:** 2026-12-28, by the owner: "các tower cần cách thể hiện nọi dung thông số chẳng hạn để player hiểu" (towers
+  need a way to show what they do, their numbers for example, so that a player understands).
+- **Tried** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#3-what-a-tower-says)): the number is
+  played by the game's own rules, not computed, so a bend of the road, armour and what frost does for its neighbours all
+  count.
+- **Options:** 1. three rows: how many of the next wave it is good for at this very cell, beside the towers around it,
+  of a crowd, of those with armour, of the large ones; old to new when it is raised; the plain numbers one touch away
+  under "Chi tiết"; 2. the plain numbers only: damage, speed, reach; 3. words only.
+- **Proposal** `[A]`: 1. Nobody has to work out what 28 damage means against armour 12. Not known: whether people read
+  the rows without being told how.
+- **Resolution:** with [Q-049](#q-049-where-do-the-actions-of-a-chosen-cell-stand), by the same words: a setting.
+
+### Q-052: Does a tower end in a last form, chosen from several?
+
+- **Status:** resolved (2026-12-29). A setting, the map's; the base is option 1 `[A]`.
+- **Raised:** 2026-12-28, by the owner: "nâng cấp mở rộng thêm dạng ultimate nhìu dạng (chọn 1) khi đủ level" (upgrades
+  that go on into "ultimate" forms, several, choose one, once the level is enough). The owner asks for it; how many, and
+  how final, is open.
+- **Tried** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-forms)): nine forms, three for
+  each of the three towers, in the world and in the bots' lab. The list is in [the game's
+  page](product/games/hex-defense.md#last-forms).
+- **Options:** 1. three for each tower, one chosen at level 3, one price within a tower, kept to the end of the game;
+  selling is the way out; 2. two for each; 3. none for now.
+- **Found with bots:** each of the nine is worth its price (8 to 12% more health of the enemies held), and all together
+  make a good player about a fifth stronger. Which one is chosen hardly matters yet.
+- **Proposal** `[A]`: 1. Each of the three is meant for something else, a crowd, a straight stretch, a bend, a crossing,
+  a boss, and looks and plays differently. With the numbers of now no choice is wrong, which suits a calm game; should
+  the place decide more, *td-forms* makes each weaker away from its home. 2 is a third less to draw and to balance.
+- **What it brings with it:** every level's number is found again with forms, the lands for friends first: there two
+  good players and a weak one win 93 of 100 games instead of 67.
+- **Settled later, whatever is chosen:** which level brings them. Each level has one new thing, and none of the sixteen
+  names the forms yet.
+- **Resolution:** with [Q-049](#q-049-where-do-the-actions-of-a-chosen-cell-stand), by the same words: a setting.
+
+### Q-053: How many towers may take the same last form?
+
+- **Status:** resolved (2026-12-29). A setting, the map's; the base is option 1 `[A]`. Only matters if
+  [Q-052](#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) is 1 or 2.
+- **Raised:** 2026-12-29, by the master, from the trial.
+- **Found with bots** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-forms)): both are
+  equally strong, and a game has about three forms either way, the first at wave 6. Free to repeat, a bot that chooses
+  builds only Mắt Cú of the bow's three; with "once" it builds all three.
+- **Options:** 1. each form once for each player: nine at most, with the three towers of now; 2. as many as one pays
+  for.
+- **Proposal** `[A]`: 1. It costs no strength, more kinds are seen in a game, and no form becomes the answer to
+  everything. It is one word in a level, so it can be tried the other way. With friends each player has their own.
+- **Resolution:** with [Q-049](#q-049-where-do-the-actions-of-a-chosen-cell-stand), by the same words: a setting.
+
+### Q-054: May a player say whom a tower aims at?
+
+- **Status:** resolved (2026-12-29). A setting, the map's; the base is option 1 `[A]`.
+- **Raised:** 2026-12-28, by the owner: "có thể chọn action r show ra panel option/custom gì đó" (an action could open a
+  panel with options or settings). Read as: a setting of the tower itself, and its aim is the first `[A]`. The game's
+  page had it as LATER.
+- **Tried** ([the note](research/2026-12-29-acting-on-a-cell-and-last-forms.md#6-whom-a-tower-aims-at)): "Ngắm" with
+  nearest the keep, as now; the strongest; nearest the tower; the last of the line. Not measured, no bot uses it.
+- **Options:** 1. it comes together with the last forms, because the same panel carries it; 2. later.
+- **Proposal** `[A]`: 1. The panel is there by then, and it shows that a new setting is a new list and no new screen.
+  Who never opens it plays as before.
+- **Resolution:** with [Q-049](#q-049-where-do-the-actions-of-a-chosen-cell-stand), by the same words: a setting.
+
+### Q-055: Does a game with other rules than the map's give lamps?
+
+- **Status:** resolved (2026-12-29). Option 1.
+- **Raised:** 2026-12-29, by the master, from making Q-052 to Q-054 settings.
+- **Why it matters:** a level's strength is found by machines with the map's own rules. Without last forms it is harder,
+  with "as many as one pays for" about the same.
+- **Options:** 1. no: it is free play, said before it starts, and everything else counts as always; 2. yes, whatever the
+  rules; 3. yes, but only when the rules chosen are harder.
+- **Proposal** `[A]`: 1. A lamp then means the same for everybody, and nobody has to judge which rules are harder.
+- **Resolution:** the owner, 2026-12-29, in chat, to the five proposals D1 to D5: "ổn nha, nói là MVP k phải là nhanh mà
+  ẩu, và cần nghiên cứu thiết kế triển khai đủ chắc để mở rộng nữa nhé" (fine; an MVP does not mean fast and careless,
+  and the research, design and building must be solid enough to grow). Read as yes to all five `[A]`; they named none to
+  change.
+
+### Q-056: How much of the numbers does one see before touching a setting?
+
+- **Status:** resolved (2026-12-29). Option 1.
+- **Raised:** 2026-12-29, by the owner: "nghiên cứu về cơ chế show damge khi gây sát thương cho quái (có thể bật tắt cho
+  cấu hình yếu), giải pháp show DPS cho tháp/player" (research how to show damage on enemies, which a weak machine can
+  switch off, and how to show DPS for towers and players).
+- **Tried** ([the note](research/2026-12-29-numbers-settings-and-growth.md#2-numbers-over-enemies)): every hit, added
+  up, only the blows that fell, none; a list that is open, small, only after a wave, or none.
+- **Options:** 1. numbers added up, by themselves only the falls on a weak device; the meter small, one's own figure
+  only, the list of all one touch away; 2. everything open from the start; 3. everything off until asked for.
+- **Proposal** `[A]`: 1. One sees that a hit lands, and the map stays in sight.
+- **Resolution:** with [Q-055](#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps), by the same words.
+
+### Q-057: Does the MVP bring a Studio, and for whom?
+
+- **Status:** resolved (2026-12-29). Option 1, and 2 as a later step of the same Studio.
+- **Raised:** 2026-12-29, by the owner: "có thẻ có cả studio" (perhaps with a studio).
+- **Tried** ([the note](research/2026-12-29-numbers-settings-and-growth.md#4-a-studio)): one page that draws a level,
+  lets machines play it and writes it to a file.
+- **Options:** 1. yes, for the owner and the master, on the developer's machine, before the sixteen levels are drawn; it
+  writes files into the repository; 2. from the start on the server with sign-in for makers; 3. after the MVP, levels
+  are written by hand as sketches; 4. for every player, who then share levels with friends.
+- **Proposal** `[A]`: 1, and 2 as a later step of the same Studio
+  ([ADR-0016](decisions/0016-levels-as-packs-and-a-studio.md)). It pays for itself with the levels still to make, and
+  needs no server. 4 asks for looking over what strangers' eyes will see, and is not decided here.
+- **Resolution:** with [Q-055](#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps), by the same words.
+
+### Q-058: What does "centred on the server" mean for the game?
+
+- **Status:** resolved (2026-12-29). Option 1.
+- **Raised:** 2026-12-29, by the owner: "tập trung server, mở rộng ngang dọc được" (centred on the server, able to grow
+  sideways and in depth).
+- **Options:** 1. the server keeps whatever lasts, levels, saves, rooms and results, and checks a result afterwards; the
+  phones play, so the game works without a network; it grows by roles and rooms
+  ([ADR-0017](decisions/0017-grow-by-roles-and-rooms.md)); 2. the server plays every game and phones only show it:
+  nothing to cheat, but a late answer to every tap and no play without a network.
+- **Proposal** `[A]`: 1. It keeps [ADR-0015](decisions/0015-rooms-that-only-order.md), and nothing the owner asked for
+  needs 2 so far. Hidden cards will, for their own game.
+- **Resolution:** with [Q-055](#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps), by the same words.
+
+### Q-059: Where is the line of the MVP, and in which order?
+
+- **Status:** resolved (2026-12-29). Option 1.
+- **Raised:** 2026-12-29, by the owner: "xong ý trên thì tôi nghĩ đủ cho MVP r" (with that, I think it is enough for the
+  MVP).
+- **Options:** 1. everything specified so far and nothing more, in two parts: first alone and whole, sixteen levels with
+  the local Studio; then with friends and levels from the server; 2. three levels alone, then friends at once, then the
+  remaining levels; 3. all of it as one.
+- **Proposal** `[A]`: 1. Each part can be played by itself, and co-op stands on bosses and forms that are already
+  balanced. 2 shows playing together sooner, with fewer levels and numbers that will move once more. What comes up from
+  now on goes to a list for later.
+- **Resolution:** with [Q-055](#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps), by the same words.

@@ -302,3 +302,97 @@ Append-only. Newest last.
   - Four changes were made for real in a scratch copy of Thủ Thành, and about thirty packages measured, those that matter under the
     games' own policy. Nothing of it is in the product.
   - Found on the way: a GLB with a picture inside loses it under our policy, since `connect-src` has no `blob:`. No game does that today.
+- **2026-12-28. The whole of Thủ Thành, specified in twelve parts.** The owner: "tôi muốn hex-defene có thể tiến xa ôn
+  định nên ở đây ta review và spec đầy đủ, lựa chọn thu viện, nguôn dồi dào để tạo game thu hút nhé" (I want hex-defense
+  to go far and stay stable, so review it and write the full spec, choose libraries and rich sources for an attractive
+  game), with a list of twelve parts from the community. Each part was tried in scratch copies of the game: [the deep
+  dive](../../research/2026-12-28-hex-defense-deep-dive.md). The answers are in [the game's
+  page](../../product/games/hex-defense.md) and [its architecture](../../architecture/hex-defense.md); what the owner
+  chooses is in Q-034 to Q-038 and [ADR-0015](../../decisions/0015-rooms-that-only-order.md). Nothing of it is in the
+  product.
+  - Turned round on the way: a room that knows nothing of the game does all that the earlier trial's room did with the
+    rules inside it, so the server stays out of the games. Splitting a shared material, thought to save time, saved
+    none. A tower that lights one cell around it makes the rule of light worth nothing. The idea of light as a rule is
+    not new, and one team dropped it.
+  - Not checked: a real phone, real Safari, a mobile network, people.
+- **2026-12-28. Six answers, and a round on a world larger than the screen.** The owner answered Q-034 to Q-038 and
+  accepted [ADR-0015](../../decisions/0015-rooms-that-only-order.md) with three seats at most. The ground is cleared
+  only when "research và branstorming xong đã" (once research and brainstorming are done). In the same message they
+  asked to invest now in the whole world on Three.js, in a camera each of three players moves, in maps of many shapes,
+  and in a co-op that rests on working together, where one weak player may lose the game; and what the master thinks of
+  it.
+  - Tried in a scratch folder, on the game's real rules: six maps from 135 to 672 cells with day, dusk, night and three
+    seasons; a free camera with a small map and arrows; and 14,400 games of three by bots: [the
+    note](../../research/2026-12-28-large-maps-and-co-op.md). Nothing of it is in the product.
+  - Turned round by it: "the whole map fits one screen", "no minimap", "no culling", and lands kept apart. Those were
+    right for one small map, not for this wish. [The game's page](../../product/games/hex-defense.md) and [its
+    architecture](../../architecture/hex-defense.md) follow; what the owner chooses is Q-039 to Q-042.
+  - Corrected on the way: the first far models were useless, since each corner had been doubled for its light; a road
+    drawn alike for three players was 33 cells for one and 18 for another until one third was made and turned; a source
+    found by search did not say what the search claimed.
+  - Not checked: a real phone, real Safari, people. The trial is one file with a button that measures the phone it runs
+    on.
+- **2026-12-28. "Ok", and a round on borders, many levels, and large lands with bosses.** The owner accepted Q-039 to
+  Q-042 as proposed ("ok mọi thứ trông ổn nha") and asked for four things more, and while it ran for a fifth: borders
+  between the players' lands; a chosen block that lights up whole; many maps for playing alone, ever harder; co-op on
+  truly large lands with enough gold, difficulty, many bosses, endless or finite, and achievements; and that the land of
+  a missing friend becomes common. The words are in [the
+  note](../../research/2026-12-28-borders-campaign-and-bosses.md).
+  - Tried in the same scratch folder, on a copy of the game's rules with five bosses added: six borders, four ways to
+    mark a block, sixteen lands alone, three of about 1,000 cells for friends, and some 60,000 games by bots. With
+    nothing switched on, the copy plays the old games step for step. Nothing of it is in the product.
+  - Turned round by it: "no bows" makes the game easier, so it is no challenge; two of the three lamps said the same;
+    the gates of a missing friend stay open, not closed as Q-033 had it. What the owner chooses is Q-043 to Q-048.
+  - Corrected on the way: bosses first won 30 of 35 games; three of the first drawings were redrawn, a star whose five
+    short roads needed enemies as weak as paper among them; a road in snow could not be seen; on one land the shadows
+    were drawn again in every picture.
+  - Not checked: a real phone, real Safari, people, a network. The good bot knows three plans only, and lamps, poison
+    and ghosts are not in the lab yet.
+- **2026-12-29. Six answers, and a round on acting, on what a tower says, and on last forms.** The owner answered Q-043
+  to Q-048 ("A1 B2 C1 D4 E1 F1 nha, tôi thấy mọi thứ tuyệt rồi đó") and in the same message asked for more: the screen
+  for acting, with the actions above and below a chosen tile; an action that opens a panel of options, a form that can
+  grow; a way for towers to show what they do so that a player understands; and "ultimate" forms, several, one to
+  choose, once the level is enough. The words are in [the
+  note](../../research/2026-12-29-acting-on-a-cell-and-last-forms.md).
+  - Tried in the same scratch folder; nothing of it is in the product: four ways to place the actions of a cell, one
+    card and one panel for all of them, three rows that say what a tower is good for at its very cell, nine last forms
+    with rules and looks of their own, and a choice of aim. With the forms switched off, the copy of the rules still
+    plays the old games step for step.
+  - Found: at 927 places on three screens nothing is cut off and nothing overlaps; no way of placing the buttons is best
+    at everything, the owner's own lies in the middle. All nine forms are worth their price (8 to 12%), together about a
+    fifth; which one is taken hardly matters yet. "Once" and "as many as one pays for" are equally strong. With forms two
+    good players and a weak one win 93 of 100 games on the lands for friends instead of 67, so every level's number must
+    be found again.
+  - Proposed, not decided: Q-049 to Q-054. Turned round by it: the one panel at the bottom, a choice of two forms put
+    off to later, and the great crossbow as a tower of its own.
+  - Corrected on the way: strength counted as damage a second said that frost is worth nothing; a line of one large
+    enemy read 0; a last form was weighed against the next wave though it stays to the end; on a phone on its side the
+    button that chooses had fallen off the panel, and buttons were cut off at the sides while the map glided; with the
+    first numbers only four of the nine forms made the good bot clearly stronger.
+  - Written: the packets `td-act` and `td-forms`; `td-screens` and `td-content` follow them.
+  - Not checked: a real phone, real Safari, people, a network. No bot uses the choice of aim.
+- **2026-12-29. The six choices become settings; numbers, a meter, a Studio, and how all of it grows.** The owner found
+  the trial very good and asked for the choices A to F as settings by player and by map, for damage on enemies that a
+  weak machine can switch off, for damage a second of towers and players, and then, since that is enough for the MVP,
+  for a plan, a design and an architecture that grows, with a Studio perhaps, centred on the server. The words are in
+  [the note](../../research/2026-12-29-numbers-settings-and-growth.md).
+  - Tried in scratch folders; nothing of it is in the product: ten settings in one list, numbers drawn four ways,
+    tallies in the state, a meter and a result with charts; a Studio in one page over twenty lands; a relay of orders
+    for up to 400 rooms; whole games played again in Node.
+  - Found: numbers in one draw cost 0.2 ms where page elements cost 53 to 62; hits must be added up, or 16 over 16 reads
+    116; a level packs into 1.4 to 6 kB and comes back as the same game; a server can check a game of a quarter of an
+    hour in 0.7 s.
+  - Proposed, not decided: [ADR-0016](../../decisions/0016-levels-as-packs-and-a-studio.md) (levels are packs, a game
+    brings its own Studio), [ADR-0017](../../decisions/0017-grow-by-roles-and-rooms.md) (the server grows by roles and
+    rooms), Q-055 to Q-059. Turned round by it: "no map editor now", and ADR-0002's Studio as an app of its own.
+  - Corrected on the way: on a phone on its side the drawer of settings covered the button that closes it, and the
+    result stood 2 px above the screen.
+  - Written: the packets `td-settings`, `td-numbers` and `td-studio`; `packs` waits for the owner.
+  - Not checked: a real phone, real Safari, people, a network; pictures a second, since this machine had no graphics
+    card; more than 400 rooms.
+- **2026-12-29. Building may start.** The owner took the five proposals (Q-055 to Q-059) and with them ADR-0016 and
+  ADR-0017, and asked whether anything is left to research: "ổn nha, nói là MVP k phải là nhanh mà ẩu, và cần nghiên cứu
+  thiết kế triển khai đủ chắc để mở rộng nữa nhé, giờ còn gì cần research thêm k, bắt đàu được chưa" (fine; an MVP does
+  not mean fast and careless, and the research, design and building must be solid enough to grow; is anything left to
+  research, can we start). Nothing left stops the ground. What is still unknown stands in the plan's M9, each line with
+  the packet that must find out first.

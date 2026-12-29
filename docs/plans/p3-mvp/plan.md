@@ -191,27 +191,100 @@ games on the local stack; Chạm Ghép runs on the new flow; a game on a second 
 
 ### M9 — The tower defense, alone
 
-Requirements: REQ-GAMES-018, REQ-GAMES-020. [The research](../../research/2026-12-28-tower-defense.md) holds the stack and the open
-choices; the owner settled the play on 2026-12-28 ([log](log.md)).
+Requirements: REQ-GAMES-018, REQ-GAMES-020 to REQ-GAMES-023, REQ-GAMES-025 to REQ-GAMES-030. The whole game is in [its
+page](../../product/games/hex-defense.md), how it is built in [its architecture](../../architecture/hex-defense.md), and
+what was tried in the [deep dive](../../research/2026-12-28-hex-defense-deep-dive.md), the [round on large maps and
+co-op](../../research/2026-12-28-large-maps-and-co-op.md), the [round on borders, levels and
+bosses](../../research/2026-12-28-borders-campaign-and-bosses.md), the [round on acting and last
+forms](../../research/2026-12-29-acting-on-a-cell-and-last-forms.md) and the [round on numbers, settings and
+growth](../../research/2026-12-29-numbers-settings-and-growth.md).
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
 | [`td-slice`](packets/td-slice.md) | T3 for Three.js (decided) | — | The engine on hexagons, and one map to play from start to end: does it run, on the owner's phone too. |
 | `td-look` | T2 | `td-slice` | The picture, lamps in every hour (day, dusk, night): colours and light, land and water, models of towers and enemies, all instanced, seen at 52°. Built; the frame rate on the owner's phone is still to be measured. |
-| `td-camera` | T2 | `td-look` | Zoom and pan with two fingers, short camera moves that reduced motion turns off. |
-| `td-feel` | T2 | `td-look` | Movement and effects: walking, recoil, hits, falls, building; sound; a shape, not only a tint, for an enemy slowed by frost; a simpler picture for weak phones. |
-| `td-content` | T2 | `td-slice`; `td-levels` if Q-034 says so | More maps (one in snow) and towers, one with two gates whose roads join, a balance where bows alone do not win, a pause in the middle of a wave. |
 
-The owner paused new features on 2026-12-28 for a review of the code and of ready-made engines; what comes first is
-[Q-034](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in).
+The owner answered [Q-034 to
+Q-048](../../questions.md#q-034-what-do-we-refactor-before-growing-and-which-packages-come-in) on 2026-12-28, and on
+2026-12-29 made Q-049 to Q-054 settings and said that with numbers and a meter the MVP has enough. The same day they
+settled Q-055 to Q-059 and ADR-0016 and ADR-0017 as proposed, and asked that the MVP be solid rather than quick.
+**Building may start.** In this order `[A]`:
 
-**Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in the
-log.
+| Packet | Tier | Depends on | Goal |
+| --- | --- | --- | --- |
+| *1. The ground* | | | *Nothing new to see; the first level plays as before, step for step.* |
+| `td-levels` | T2 | Q-034, Q-042 | A level is one file, a [pack](../../architecture/packs-and-studio.md#2-a-pack) with its checks and its name by content: map, roads that join or split, hours, waves, gold, lives, towers. The tool that turns a sketch into cells. The save names its rules. The same games in Node, Chromium and WebKit on every pull request. |
+| `td-parts` | T2 | `td-levels` | One look for each tower and enemy, required by its type; a scene that can go away; the flow, the panels and the clock apart; the check of the borders. |
+| [`td-settings`](packets/td-settings.md) | T2 | `td-parts` | One list of settings: a player's for all maps or one, a game's by the map. Each later packet adds its lines. |
+| *2. The world* | | | *The whole 3D land, at any size, and a camera that goes anywhere in it.* |
+| `td-world` | T3 for its build packages (Q-036) | `td-parts` | Land, water, woods, houses and towers from the packs, baked near and far, with their credits; merged squares, one picture of colours for hour, season and player, kept shadows; the script that measures a picture. |
+| `td-camera` | T2 | `td-world`, Q-043 | One finger, two fingers, wheel and keys; from afar a tap travels; the small map, the arrows, the buttons; the chosen block rises and lights up. |
+| *Stop* | | | *The owner opens the island, the valley and one land for friends on a real phone. Pictures a second go in the log, and settle how large a map may be.* |
+| *3. Three levels worth playing* | | | *Levels 1 to 3, whole: picture, sound, screens.* |
+| `td-balance` | T2 | `td-levels` | The lab and its targets; the machine that finds each level's strength; new numbers, so that cannons alone no longer win; cannons that break ice. |
+| `td-art` | T2 | `td-world` | Monsters from the packs in our light, and how they walk and fall; loading them with their level. |
+| `game-sound` | T2 | — | `game-ui` plays recorded sounds and loops, with a volume for each group and a limit on voices. |
+| `td-feel` | T2 | `td-art`, `game-sound` | Recoil, hits, falls, building; ice on a slowed enemy; sound; the simpler picture for weak phones, and the pictures a second of the last wave. |
+| [`td-act`](packets/td-act.md) | T2 | `td-camera`, `td-settings` | Acting on a chosen cell: its buttons, the card that says what one gets, the one panel for every choice to come; time that slows while one reads; pictures of the towers from their models. |
+| [`td-numbers`](packets/td-numbers.md) | T2 | `td-settings`, `td-feel`, `td-act` | Damage on enemies, tallies in the state, the meter for towers and players, the charts of the result. |
+| `td-screens` | T2 | `td-act` | Choosing a level; the coming wave, where a touched picture tells the enemy's name and what stops it; the result; the player's own pause; every key; the small map's place beside the buttons; level 1 teaches by doing, with the buttons of `td-act`. |
+| `td-light` | T2 (Q-035) | `td-balance`, `td-world` | The rule of light, the picture of lamplight, the lamp, level 3. |
+| [`td-studio`](packets/td-studio.md) | T2 (ADR-0016) | `td-levels`, `td-world`, `td-balance` | The Studio on the developer's machine: draw a level, let machines play it, write the file. Before the thirteen levels that follow. |
+| *Stop* | | | *The owner plays the three levels on a real phone. Frame time goes in the log; the numbers of light are settled; so is whether a thumb hides what it acts on; the rest is ordered again.* |
+| *4. The whole game* | | | |
+| `td-bosses` | T2 | the stop, `td-art` | The five bosses: what they do, their models and signs, the panel's warning, the red arrows. |
+| [`td-forms`](packets/td-forms.md) | T2 | `td-act`, `td-balance`, `td-bosses` | A last form for a tower at level 3, one of three, and whom it aims at: rules, looks, numbers from the lab; then every level's number again. |
+| `td-content` | T2 | `td-bosses`, `td-forms`, Q-044 | Chapters 1 and 2, eight levels: lake, horseshoe, hill, river, a road that splits, gorge; poison; three strengths; lamps won. |
+| *Stop* | | | *The owner plays the first two chapters; what is liked and what is not shapes the next two.* |
+| `td-content-2` | T2 | the stop | Chapters 3 and 4, eight levels: islands, bridges, harbour, wood, valley, hourglass, star; ghosts, snow. |
 
-### M10 — Co-op for 2 and 3 (after M9)
+**What is not known yet, and which packet must find out** `[A]`. None of it stops the ground (stage 1). A packet that
+carries such a line begins with it, and if the answer is bad the plan changes before anything is built on it.
 
-Requirements: REQ-GAMES-019. The owner's idea is zones ([the note](../../research/2026-12-28-co-op-zones.md); its rules are settled in Q-033). It starts with an ADR on rooms: who holds the connection, what the contract gains, what happens
-when a player drops. No packet before it.
+| Not known | Found out in | If it is bad |
+| --- | --- | --- |
+| Pictures a second on the owner's phone, on the largest land; warmth and battery after 20 minutes | `td-world`, at the first stop | far meshes sooner, then smaller lands; no level is drawn before |
+| Whether Node, Chromium and WebKit play the same game, on every change | `td-levels` | nothing else goes on until they do |
+| Whether the form of a pack holds for all twenty lands of the trial, joined and split roads and three players | `td-levels` | the form changes now, while no pack exists |
+| Whether a person understands the card and the numbers without being told | the second stop | words and pictures before more content |
+| Whether the machines' "ordinary player" is like a real one | the second stop | the targets move, not the towers |
+| Whether a WebSocket comes back on a real iPhone after the screen was off | `rooms` | the second way of ADR-0015, point 9 |
+| Rooms with the database writing, and more than 400 | `rooms` | the steps of ADR-0017 come sooner |
+| How long iOS keeps levels fetched for offline play | `packs` | fetched again when the hub opens; built-in levels always play |
+
+**Solid means, for every packet:** its page is written before its code; what is new has a test that fails without it; a
+`reviewer` reads the change; the known games keep their fingerprints or change them on purpose, in the same commit; the
+architecture page says what is true after it.
+
+**What can be built at the same time** `[A]`. After `td-world` and `td-camera` four lanes touch different folders, so
+agents may work on them side by side, each in its own worktree; what changes the lockfile still goes one at a time.
+
+| Lane | Folder | In order |
+| --- | --- | --- |
+| Picture and sound | `client/scene`, `packages/game-ui` | `game-sound`, `td-art`, `td-feel` |
+| Rules | `rules`, `content`, the lab | `td-balance`, `td-light` |
+| Screens | `client/ui` | `td-act`, `td-screens` |
+| Making | `studio` | `td-studio`, once `td-balance` is in |
+
+`td-numbers` crosses three lanes and goes alone, after `td-feel` and `td-act`. The ground, the world, `td-bosses` and
+`td-forms` go one after the other: each changes what the others stand on.
+
+**Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in
+the log.
+
+### M10 — Co-op (after M9)
+
+Requirements: REQ-GAMES-019, REQ-GAMES-023, REQ-GAMES-024. The rules are settled in Q-033, Q-039 and Q-040, the rooms in
+[ADR-0015](../../decisions/0015-rooms-that-only-order.md), and three players at most in
+[Q-037](../../questions.md#q-037-two-to-three-players-or-up-to-four); missing friends, gold, bosses and strengths in
+Q-045 to Q-047.
+
+| Packet | Tier | Depends on | Goal |
+| --- | --- | --- | --- |
+| `rooms` | T3 | ADR-0015 | The contract's `room`, the hub's connection, the API's `rooms` module, coming in by a link or a code; proven with the technical game `hello`, two seats and a simulated bad network. |
+| `td-coop` | T2 | `rooms`, `td-bosses`, Q-043, Q-045 to Q-047 | One large land for three, with borders, flags and the bosses' road; missing friends; shared gold; the screens for playing together; the network lab; three strengths. Then the other two lands. |
+| `td-long` | T2 | `td-coop`, Q-048 | What brings one back, alone and together: endless, challenges, achievements. |
+| `packs` | T3 for the contract (ADR-0016) | `td-studio`, `rooms` | Levels from the server: the contract's `packs`, the API's module, the role `maker`, the Studio opened from the hub, keeping for offline play, going back to an older pack. |
 
 ### M7 — Error and frame-time telemetry
 
@@ -238,6 +311,9 @@ Not planned here; the tiers stay in the [P1 plan](../p1-product-reframe/plan.md#
   decision before its packet is written.
 - **MVP:** M5, M8 and M7 are done on the local stack: Chạm Ghép is whole, the review's decisions are built, telemetry
   works, and every MVP requirement passes its tests except those only prod can prove, which wait for M2.
+- **The tower defense in the MVP** `[A]`, open in
+  [Q-059](../../questions.md#q-059-where-is-the-line-of-the-mvp-and-in-which-order)): first M9 whole, then M10. What is
+  asked for from 2026-12-29 on goes to a list for later, unless the owner says it replaces something.
 - **Live:** M2 is done, and the date of the first invite is in the log.
 
 ## Log
