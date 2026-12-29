@@ -9,7 +9,7 @@ export interface Board {
   readonly element: HTMLElement;
   /** Tells a screen reader. */
   say(text: string): void;
-  /** A line over the map, or none. */
+  /** A line over the map, or none. A screen reader hears it too. */
   note(text: string): void;
 }
 
@@ -63,16 +63,14 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
   const spoken = el('p', 'unseen');
   spoken.setAttribute('aria-live', 'polite');
   const note = el('p', 'note');
-  note.hidden = true;
+  // Always there, if empty: what appears together with its words is not read out everywhere.
+  note.setAttribute('role', 'status');
   element.append(canvas, note, spoken);
   return {
     element,
     say(text) {
       spoken.textContent = text;
     },
-    note(text) {
-      note.hidden = text === '';
-      write(note, text);
-    },
+    note: (text) => write(note, text),
   };
 }

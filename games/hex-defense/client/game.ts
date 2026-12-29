@@ -75,6 +75,7 @@ export function startGame(session: Session, root: HTMLElement): void {
       keep();
       render();
     },
+    // Also while the hub has paused the game: a setting is no order, and the game stands still all the same.
     () => drawer.open(),
   );
   const board = createBoard(canvas, copy, {

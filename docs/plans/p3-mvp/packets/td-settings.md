@@ -44,11 +44,12 @@ and its log.
 
 - Every line of the player's table of precedence is a test, a value nobody knows any more among them. The line "what
   suits this device" comes with `td-feel`.
-- **A preference never changes a game:** the same orders under every value of every player's setting end with the same
-  fingerprint.
+- **A preference never changes a game:** `rules/` and `content/` cannot import the settings, by the test of the borders;
+  and the one setting that touches the clock ends the same orders with the same fingerprint, at every speed.
 - "Only this map" does not reach another map; closing and opening keeps both; "Về như cũ" clears both.
-- The drawer at 360 × 780, 780 × 360 and 1280 × 800, by touch, mouse and keyboard, in Chromium and WebKit: nothing cut
-  off, and the button that closes it stays free (in the trial the drawer covered it on a phone on its side).
+- The drawer by touch at 360 × 780, by keyboard at 780 × 360 and by mouse at 1280 × 800, in Chromium and WebKit: nothing
+  cut off, and the button that closes it stays free (in the trial the drawer covered it on a phone on its side). Inside
+  the hub a phone on its side never gets there: the hub asks to turn it upright.
 
 ## Report
 

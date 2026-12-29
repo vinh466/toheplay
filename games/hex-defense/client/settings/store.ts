@@ -27,27 +27,24 @@ export interface Settings {
   keep(): KeptSettings;
 }
 
-/** More than all levels and settings to come need; a save that has more was not written by the game. */
-const MOST = { maps: 60, values: 40, length: 24 } as const;
+/** More than all levels and settings to come need. A save with more was not written by the game. */
+const MOST_LETTERS = 8000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-const isShort = (text: unknown): text is string => typeof text === 'string' && text.length <= MOST.length;
 
-function readValues(raw: unknown): Values {
-  if (!isRecord(raw)) return {};
-  const good = Object.entries(raw).filter((entry): entry is [string, string] => entry.every(isShort));
-  return Object.fromEntries(good.slice(0, MOST.values));
-}
+const readValues = (raw: unknown): Values =>
+  isRecord(raw)
+    ? Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+    : {};
 
-/** Never throws: what does not read is left out. */
+/** Never throws: what does not read is left out, and all of it if there is far too much. */
 export function readSettings(raw: unknown): KeptSettings {
-  if (!isRecord(raw)) return { all: {}, maps: {} };
+  if (!isRecord(raw) || JSON.stringify(raw).length > MOST_LETTERS) return { all: {}, maps: {} };
   const maps = Object.entries(isRecord(raw.maps) ? raw.maps : {})
-    .filter(([id]) => isShort(id))
     .map(([id, values]) => [id, readValues(values)] as const)
     .filter(([, values]) => Object.keys(values).length > 0);
-  return { all: readValues(raw.all), maps: Object.fromEntries(maps.slice(0, MOST.maps)) };
+  return { all: readValues(raw.all), maps: Object.fromEntries(maps) };
 }
 
 export function createSettings(kept: KeptSettings, map: string, device: Device): Settings {

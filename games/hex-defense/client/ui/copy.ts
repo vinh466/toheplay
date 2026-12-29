@@ -49,6 +49,7 @@ const vi = {
     all: 'Mọi map',
     map: 'Chỉ map này',
     back: 'Về như cũ',
+    reach: 'Cho mọi map, cả điện thoại và máy tính.',
     list: {
       reading: {
         name: 'Đang đọc thì giặc đi chậm',
@@ -103,6 +104,7 @@ const en: Copy = {
     all: 'Every map',
     map: 'Only this map',
     back: 'Back as it was',
+    reach: 'For every map, on phones and computers.',
     list: {
       reading: {
         name: 'Enemies slow down while you read',

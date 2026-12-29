@@ -331,7 +331,7 @@ read it, so a new setting is a line there, its words in both languages, which th
 - **The rules get values, never settings** *(td-forms)*: `start(level, chosen)` puts the game's settings into the state
   once. So they are in the save, in the first line of a room, and the same for all. A preference never enters the state
   or a room.
-- **Where they are kept:** a player's in the save, at most 2 kB. A game may keep nothing elsewhere, and saves travel, so
+- **Where they are kept:** a player's in the save, at most 6 kB with every setting to come `[A]`. A game may keep nothing elsewhere, and saves travel, so
   the picture is kept once for touch and once for mouse: a weak phone does not make the computer's picture simple.
 - **A value nobody knows any more** falls through to the next in the row, and stays in the save: another device may have
   a newer game that knows it.

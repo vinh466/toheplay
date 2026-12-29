@@ -42,6 +42,8 @@ body {
 .stats {
   align-items: center;
   display: flex;
+  /* Large words take a second row rather than push a button off the screen. */
+  flex-wrap: wrap;
   gap: 1.1rem;
   margin: 0 auto;
   max-width: 40rem;
@@ -194,7 +196,7 @@ button.go:disabled {
     transform: none;
   }
 }
-/* Over the sky at the map's upper edge. It takes no touch from the map. */
+/* At the map's upper edge, over the sky or the first row of cells. It takes no touch from the map. */
 .note {
   background: rgb(10 14 34 / 70%);
   border-radius: 999px;
@@ -206,6 +208,9 @@ button.go:disabled {
   top: 0.4rem;
   transform: translateX(-50%);
   white-space: nowrap;
+}
+.note:empty {
+  padding: 0;
 }
 /* From below on a phone upright, from the right on anything wider than high. */
 .drawer {

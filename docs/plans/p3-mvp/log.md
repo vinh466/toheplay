@@ -460,7 +460,15 @@ Append-only. Newest last.
   - **Moved:** the game's own settings (last forms, how many of each, the aim) come with `td-forms`, which brings what
     they set. Until then they would be a form that nothing reads. With them go the table of the game's precedence and
     locked rules.
-  - The settings of sixteen levels, every one with values of their own for touch and mouse, take less than 2 kB.
-  - The drawer was set by touch, keys and mouse at three sizes in both engines, inside the hub.
+  - The settings of sixteen levels, every one with values of their own for touch and mouse, take 1.3 kB; with
+    every setting to come perhaps 4 kB `[A]`, so the limit is 6.
+  - In both engines, inside the hub, the drawer was set by touch on a phone upright, by keys in a low, wide window, and by
+    mouse on a computer.
+  - The `reviewer` found one fault a player would meet: an option that is lit already could not be taken again, so what
+    held for this map could not be made to hold for every map. It found, too, tests that would have passed with time not
+    slowed or the simple picture not drawn, and one that failed on a busy machine; and that large words pushed the new
+    button off a small screen. All settled.
+  - For `game-sound`: the list knows named options side by side. How loud the music is needs steps, or a second kind of
+    line.
   - A phone loads 2.5 kB more (gzip).
   - No setting needed more than a line to explain, so none went.

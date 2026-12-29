@@ -21,10 +21,9 @@ describe('the list', () => {
         const words = copyFor(locale).settings.list[id];
         expect(Object.keys(words.options).sort(), id).toEqual([...options].sort());
         expect(new Set(Object.values(words.options)).size, id).toBe(options.length);
-        // Short enough to stand in one line, and in a save.
+        // Short enough to stand in one line.
         expect(words.name.length, id).toBeLessThan(40);
       }
-      for (const text of [id, ...options]) expect(text.length + '.touch'.length).toBeLessThanOrEqual(24);
     }
   });
 });
@@ -124,21 +123,15 @@ describe('what lies in a save', () => {
       { all: { reading: 4 }, maps: { here: 1 } },
     ])
       expect(readSettings(raw), JSON.stringify(raw)).toEqual(none);
-    expect(readSettings({ all: { reading: 'same', long: 'x'.repeat(99) } })).toEqual({
-      all: { reading: 'same' },
-      maps: {},
-    });
+    expect(readSettings({ all: { reading: 'same', other: 7 } })).toEqual({ all: { reading: 'same' }, maps: {} });
   });
 
-  it('stays small, whatever was written there', () => {
-    const many = (n: number, make: (i: number) => unknown) =>
-      Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, make(i)]));
-    const kept = readSettings({ all: many(900, () => 'v'), maps: many(900, () => many(2, () => 'v')) });
-    expect(Object.keys(kept.all).length).toBeLessThanOrEqual(40);
-    expect(Object.keys(kept.maps).length).toBeLessThanOrEqual(60);
+  it('is let go of when there is far more than the game writes, so the save stays within its budget', () => {
+    const many = Object.fromEntries(Array.from({ length: 900 }, (_, i) => [`k${i}`, 'value']));
+    expect(readSettings({ all: many, maps: { here: { reading: 'same' } } })).toEqual({ all: {}, maps: {} });
   });
 
-  it('is at most 2 kB with a value of its own for every setting on each of sixteen levels', () => {
+  it('is at most 6 kB with a value of its own for every setting on each of sixteen levels', () => {
     let kept = readSettings(undefined);
     for (let i = 0; i < 16; i++) {
       for (const device of ['touch', 'mouse'] as const) {
@@ -147,7 +140,7 @@ describe('what lies in a save', () => {
         kept = settings.keep();
       }
     }
-    expect(new TextEncoder().encode(JSON.stringify(kept)).length).toBeLessThan(2048);
+    expect(new TextEncoder().encode(JSON.stringify(kept)).length).toBeLessThan(6 * 1024);
   });
 });
 

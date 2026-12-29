@@ -1,6 +1,6 @@
 // The game's one save: the whole state of the game under way, so it continues at the very step it was left, and the
-// player's speed and settings. It names the version of the rules and the level's content it was played with: a game from others is
-// dropped, and so is one that does not read. Nothing is repaired; the player starts a new game and is told so.
+// player's speed and settings. It names the version of the rules and the level's content it was played with: a game from
+// others is dropped, and so is one that does not read. Nothing is repaired; the player starts a new game and is told so.
 import type { JsonValue } from '@toheplay/game-sdk';
 import { levelById } from '../content/levels.ts';
 import { ENEMIES, TOWERS, type TowerKind } from '../content/units.ts';

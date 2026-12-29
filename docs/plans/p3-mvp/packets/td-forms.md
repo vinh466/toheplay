@@ -6,8 +6,8 @@
   [Q-054](../../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at). rules that a map sets (2026-12-29); the
   base is the first option of each.
 - **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
-- **Depends on:** `td-settings` (the list and the drawer), `td-act` (the panel and the trial table), `td-balance` (the lab and the new numbers of the towers),
-  `td-bosses` (what some forms are for).
+- **Depends on:** `td-settings` (the list and the drawer), `td-act` (the panel and the trial table), `td-balance` (the
+  lab and the new numbers of the towers), `td-bosses` (what some forms are for).
 - **Asked:** the owner, 2026-12-28, in chat: "nâng cấp mở rộng thêm dạng ultimate nhìu dạng (chọn 1) khi đủ level"
   (upgrades that go on into "ultimate" forms, several, choose one, once the level is enough).
 

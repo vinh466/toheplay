@@ -75,8 +75,8 @@ describe('the save', () => {
   });
 
   it('drops a game of other rules or of a changed level, says so only if it was not over, and keeps the speed', () => {
-    const good = JSON.parse(JSON.stringify(writeSave({ speed: 3, settings: NONE, game: fullest() })));
-    const lost = { speed: 3, settings: NONE, game: null, dropped: true };
+    const good = JSON.parse(JSON.stringify(writeSave({ speed: 3, settings: FULL, game: fullest() })));
+    const lost = { speed: 3, settings: FULL, game: null, dropped: true };
     expect(readSave({ ...good, rules: RULES - 1 })).toEqual(lost);
     expect(readSave({ ...good, rules: RULES + 1 })).toEqual(lost);
     expect(readSave({ ...good, hash: '0'.repeat(64) })).toEqual(lost);
