@@ -38,7 +38,7 @@ const fixtures: Record<string, { from?: string; breakIt: (dir: string) => void; 
         "fetch('../../elsewhere/data.json').catch(() => {});\nfetch('http://127.0.0.1:9/collect').catch(() => {});\n",
       );
       editFile(join(dir, 'index.html'), (html) =>
-        html.replace('</head>', '<script type="module" src="./leak.js"></script></head>'),
+        html.replace('<script', '<script type="module" src="./leak.js"></script><script'),
       );
     },
     fails: ['no request leaves', 'no CSP violation and no uncaught error'],
@@ -147,11 +147,14 @@ const fixtures: Record<string, { from?: string; breakIt: (dir: string) => void; 
   },
 };
 
-/** Adds `code` to the copy as a module script of its own, `leak.js`, which the production CSP allows. */
+/**
+ * Adds `code` to the copy as a module script of its own, `leak.js`, which the production CSP allows. It stands before the
+ * game's: modules run in their order, and after it `init` could come before `code` listens.
+ */
 function addScript(dir: string, code: string): void {
   writeFileSync(join(dir, 'leak.js'), code);
   editFile(join(dir, 'index.html'), (html) =>
-    html.replace('</head>', '<script type="module" src="./leak.js"></script></head>'),
+    html.replace('<script', '<script type="module" src="./leak.js"></script><script'),
   );
 }
 

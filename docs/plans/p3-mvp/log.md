@@ -615,3 +615,5 @@ Append-only. Newest last.
   - **Before:** conformance and the end-to-end suite each ran in a row on one machine, 11 and 6 minutes. **Now** four
     machines each, a change of documents alone starts no browser, and a newer commit stops the older one's checks: [what
     CI runs](../../guides/development.md#what-ci-runs).
+  - **Found by it:** the self-test's sample game that needs insets passed once in WebKit. What breaks it was loaded after
+    the game, so `init` could come before it listened. It is loaded first now.
