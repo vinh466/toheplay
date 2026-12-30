@@ -3,9 +3,12 @@
 //
 // Lengths are in the HUD's own points. One of them is `measure` points of the page: on a phone set to show much on its
 // glass everything grows, so that a thumb finds the same button (Q-067). The camera takes the same measure for its cells.
+
+import type { Block } from '../scene/place.ts';
 import type { ValueOf } from '../settings/list.ts';
 import type { Copy } from '../ui/copy.ts';
-import type { Place, Thing } from './what.ts';
+import { type Frame, type Near, placeNear, type Side, type Size, type Way } from './near.ts';
+import type { Face, Place, Thing } from './what.ts';
 
 export interface Sides {
   readonly top: number;
@@ -50,7 +53,12 @@ export interface Placed extends Thing {
   readonly title?: readonly string[];
   /** Words broken into lines. */
   readonly lines?: readonly string[];
+  /** What is at the chosen cell lies over it, so it steps back. */
+  readonly isFaint?: boolean;
+  /** How far down in the panel each of its parts begins. What there is no room for is not in it. */
+  readonly parts?: Readonly<Partial<Record<Part, number>>>;
 }
+export type Part = 'line' | 'about' | 'strengths' | 'rows' | 'aheadIs' | 'ahead';
 
 /** A round typeface at 600 and 800; the numbers and what is pressed are bold. */
 export interface Font {
@@ -77,6 +85,10 @@ export const FONTS = {
   row: { size: 16, isBold: true },
   about: { size: 12.5 },
   value: { size: 14, isBold: true },
+  gold: { size: 14.5, isBold: true },
+  card: { size: 17, isBold: true },
+  hint: { size: 13.5, isBold: true },
+  strength: { size: 15, isBold: true },
 } as const satisfies Readonly<Record<string, Font>>;
 
 const EDGE = 8;
@@ -96,8 +108,31 @@ export const BEAD = 18;
 export const FOE = 44;
 /** The count begins a little over the picture. */
 export const COUNT = 16;
-/** A row of the settings: beside its words, around its value, and how high a line of its name and of what it does is. */
-export const ROW_PAD = { x: 14, value: 34, name: 20, line: 15 } as const;
+/** A row of the settings: beside its words, around its value, how high a line of its name and of what it does is, and how low it may be. */
+export const ROW_PAD = { x: 14, value: 34, name: 20, line: 15, least: 44 } as const;
+
+/** A button at a chosen cell, from its middle to a corner: a tile a little larger than the rest, for a thumb. */
+const ACT = 34;
+/** The card: how wide it is, what it keeps free at its edges, and how high its parts are. */
+export const CARD = {
+  w: 236,
+  x: 14,
+  y: 11,
+  head: 24,
+  line: 17,
+  about: 19,
+  strengths: 42,
+  numbers: 58,
+  hint: 20,
+} as const;
+/** The panel of a tower. */
+export const FACTS = { w: 330, x: 16, head: 50, line: 18, strength: 25, row: 23, about: 22, ahead: 76 } as const;
+/** Narrower than this its words do not fit. */
+const LEAST_BOOK = 240;
+/** The plain numbers on it stand side by side, but on a very narrow glass. */
+export const factColumns = (wide: number): number => (wide < 325 ? 1 : 2);
+/** Further from where they fit than this, for the player moved the land away, the buttons wait for it to come back. */
+const MOST_OFF = 40;
 
 type Shape = 'upright' | 'wide' | 'low';
 const shapeOf = (w: number, h: number): Shape => (w <= h * 1.15 ? 'upright' : h < 480 ? 'low' : 'wide');
@@ -135,7 +170,13 @@ export const MORE = 'more-';
  * What of a place is shown where only so many fit: the first ones, and a tile that turns to the next. `page` counts how
  * often it was pressed.
  */
-export function fold(list: readonly Thing[], slots: number, page: number, says: string): Thing[] {
+export function fold(
+  list: readonly Thing[],
+  slots: number,
+  page: number,
+  says: string,
+  face: Face = { as: 'tile', tone: 'tile', icon: 'more' },
+): Thing[] {
   if (list.length <= slots) return [...list];
   const [first] = list;
   if (!first || slots < 1) return [];
@@ -144,7 +185,7 @@ export function fold(list: readonly Thing[], slots: number, page: number, says: 
   const more: Thing = {
     id: `${MORE}${first.place}`,
     place: first.place,
-    face: { as: 'tile', tone: 'tile', icon: 'more' },
+    face,
     says,
     press: 'on',
   };
@@ -188,9 +229,34 @@ export interface StandOf {
   readonly copy: Pick<Copy, 'more'>;
   /** How often the tile that shows more was pressed, by its id. */
   readonly pages: ReadonlyMap<string, number>;
+  /** The chosen block, in the page's points from the picture's upper left corner, and how its buttons stand. */
+  readonly near?: { readonly block: Block; readonly way: Way; readonly side?: Side | undefined } | undefined;
 }
 
-export function stand(things: readonly Thing[], { glass, widthOf, copy, pages }: StandOf): Placed[] {
+export const stand = (things: readonly Thing[], of: StandOf): Placed[] => lay(things, of).placed;
+
+/** How far the land must glide, in the page's points, so that all that belongs to the chosen block is on the glass. */
+export function glideFor(things: readonly Thing[], of: StandOf) {
+  const { shift, side } = lay(things, of);
+  return { x: shift.x * of.glass.measure, y: shift.y * of.glass.measure, side };
+}
+
+/** How many lines the longest of some sentences takes on a card. */
+const longest = (sentences: readonly string[], widthOf: WidthOf): number =>
+  Math.max(...sentences.map((one) => broken(one, CARD.w - 2 * CARD.x, FONTS.line, widthOf).length));
+
+/** How large a card can become, with the longest of its sentences and what the next touch does; then without the first. */
+function sizesOf({ lines, strengths, numbers }: Extract<Face, { as: 'card' }>, widthOf: WidthOf): Size[] {
+  const most = longest(lines, widthOf);
+  const rows = (strengths ? CARD.about + CARD.strengths : 0) + (numbers ? CARD.numbers : 0);
+  const least = { w: CARD.w, h: 2 * CARD.y + CARD.head + rows + CARD.hint };
+  const all = { w: CARD.w, h: least.h + most * CARD.line };
+  return rows > 0 ? [all, least] : [all];
+}
+
+function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near }: StandOf) {
+  let shift: Near['shift'] = { x: 0, y: 0 };
+  let cardSide: Side | undefined;
   const { insets, measure } = glass;
   const [w, h] = [glass.width / measure, glass.height / measure];
   const shape = shapeOf(w, h);
@@ -218,7 +284,7 @@ export function stand(things: readonly Thing[], { glass, widthOf, copy, pages }:
     for (const thing of of('ground')) put(thing, { x: 0, y: 0, w, h });
     if (of('sheet').length > 0) sheet();
     else comb();
-    return placed;
+    return { placed, shift, side: cardSide };
   }
 
   // The upper edge: what the keep has and time, then the waves, the boss and what is told, one below the other.
@@ -364,6 +430,8 @@ export function stand(things: readonly Thing[], { glass, widthOf, copy, pages }:
   }
   stack('people', peopleEnd, peopleFrom, false, false);
 
+  atBlock();
+
   // What points out of the screen, as near to that way as there is room.
   for (const thing of of('edge')) {
     if (thing.face.as !== 'sign' || !thing.at) continue;
@@ -387,7 +455,108 @@ export function stand(things: readonly Thing[], { glass, widthOf, copy, pages }:
     // Whole steps, or it would be another picture for every breath of the camera.
     put(thing, { ...box, x: Math.round(box.x), y: Math.round(box.y) }, { turn: Math.round(turn / 5) * 5 });
   }
-  return placed;
+  return { placed, shift, side: cardSide };
+
+  /** What belongs to the chosen cell: its buttons and its card, or the panel. */
+  function atBlock(): void {
+    if (!near) return;
+    const { block: seen, way, side } = near;
+    const block: Block = {
+      x: seen.x / measure,
+      top: seen.top / measure,
+      low: seen.low / measure,
+      half: seen.half / measure,
+    };
+    const upper = shape === 'wide' ? top + 42 + GAP : Math.max(timeEnd + GAP, shape === 'upright' ? wavesEnd : 0);
+    const frame: Frame = { left, top: upper, right, bottom };
+    const [panel] = of('facts');
+    if (panel) {
+      const box = book(panel);
+      const free = shape === 'upright' ? { ...frame, bottom: box.y - GAP } : { ...frame, right: box.x - GAP };
+      shift = placeNear('updown', { above: [], below: [], cards: [] }, block, free).shift;
+      return;
+    }
+    const [above, below, [card]] = [of('above'), of('below'), of('card')];
+    // On a very low glass two lines of them and the block need every point there is.
+    const r = Math.max(shape === 'low' ? ACT * 0.88 : ACT, finger / 2 / WIDE);
+    const size = () => ({ w: 2 * r * WIDE, h: 2 * r });
+    const cards = card?.face.as === 'card' ? sizesOf(card.face, widthOf) : [];
+    const found = placeNear(way, { above: above.map(size), below: below.map(size), cards, side }, block, frame);
+    shift = found.shift;
+    cardSide = found.side;
+    if (Math.hypot(shift.x, shift.y) > MOST_OFF) return;
+    const others = placed.length;
+    const own = [...above, ...below].map((thing, i) => {
+      const box = [...found.above, ...found.below][i] as Box;
+      // In a ring they come nearer to each other than their boxes do.
+      const lines = thing.face.as === 'act' ? broken(thing.face.name, r * 1.6, FONTS.name, widthOf) : [];
+      return put(thing, box, { isHex: true, lines });
+    });
+    if (card?.face.as === 'card' && found.card) {
+      // Without room for the sentence the numbers stay: they are what one looks for.
+      const isCut = found.card.h < (cards[0]?.h ?? 0);
+      const lines = isCut ? [] : broken(card.face.line, CARD.w - 2 * CARD.x, FONTS.line, widthOf);
+      // With fewer words it is smaller, on the side of the block; what it could become stays free.
+      const { x, y, w: wide, h: most } = found.card;
+      const less =
+        (isCut ? 0 : longest(card.face.lines, widthOf) - lines.length) * CARD.line +
+        (card.face.hint ? 0 : CARD.hint - 4);
+      const tall = most - less;
+      const down = found.side === 'above' || way === 'dock' ? less : found.side === 'below' ? 0 : less / 2;
+      if (!card.isGone) own.push(put(card, { x, y: y + down, w: wide, h: tall }, { lines }));
+    }
+    placed.forEach((thing, i) => {
+      if (i < others && own.some((box) => !apart(box, thing.box))) placed[i] = { ...thing, isFaint: true };
+    });
+  }
+
+  /** The panel of a tower: a sheet at the lower edge, or a column at the right. What has no room is left out. */
+  function book(thing: Thing): Box {
+    const isUpright = shape === 'upright';
+    const between = timeFrom - 2 * GAP - keep;
+    // Beside time's tiles where the glass is too low for one below the other, if there is room between them and the counts.
+    const isBetween = shape === 'low' && between >= LEAST_BOOK;
+    const room = isBetween ? between : right - left;
+    const wide = Math.min(isUpright ? 430 : FACTS.w, room);
+    const from = isBetween ? top : timeEnd + GAP;
+    const x = isUpright ? (w - wide) / 2 : isBetween ? timeFrom - GAP - wide : right - wide;
+    const most = isUpright ? (bottom - top) * 0.62 : bottom - from;
+    const parts: Partial<Record<Part, number>> = {};
+    let tall: number = FACTS.head;
+    let lines: string[] = [];
+    if (thing.face.as === 'facts') {
+      const { line, strengths, rows, ahead } = thing.face;
+      lines = broken(line, wide - 2 * FACTS.x, FONTS.line, widthOf);
+      const high: Readonly<Record<Part, number>> = {
+        line: lines.length * FACTS.line + 4,
+        about: FACTS.about,
+        strengths: strengths.length * FACTS.strength,
+        rows: Math.ceil(rows.length / factColumns(wide)) * FACTS.row + 8,
+        aheadIs: ahead.length > 0 ? FACTS.about : 0,
+        ahead: ahead.length > 0 ? FACTS.ahead : 0,
+      };
+      // By how much it is missed: the plain numbers are what one opened it for.
+      const order: readonly (readonly Part[])[] = [['rows'], ['about', 'strengths'], ['line'], ['aheadIs', 'ahead']];
+      const kept = new Set<Part>();
+      let sum = tall + GAP;
+      for (const group of order) {
+        const more = group.reduce((all, part) => all + high[part], 0);
+        if (more === 0 || sum + more > most) continue;
+        sum += more;
+        for (const part of group) kept.add(part);
+      }
+      for (const part of Object.keys(high) as Part[]) {
+        if (!kept.has(part)) continue;
+        parts[part] = tall;
+        tall += high[part];
+      }
+      tall += GAP;
+    }
+    const y = isUpright ? bottom - tall : from;
+    const box = put(thing, { x, y, w: wide, h: tall }, { lines, parts });
+    for (const close of of('close')) put(close, hex(x + wide - inward - 8, y + 6 + inward / WIDE, TILE * 0.9));
+    return box;
+  }
 
   /** The pause: a honeycomb around what one wants most. */
   function comb(): void {
@@ -424,11 +593,17 @@ export function stand(things: readonly Thing[], { glass, widthOf, copy, pages }:
 
   /** The settings: rows under a title, side by side where the glass is low. */
   function sheet(): void {
-    const rows = of('row');
+    const head = 58;
     const columns = shape === 'upright' ? 1 : 2;
+    const list = of('row');
+    const slots = columns * Math.max(1, Math.floor((bottom - top - head - GAP) / Math.max(ROW_PAD.least, finger)));
+    const sheets = Math.ceil(list.length / Math.max(1, slots - 1));
+    const page = pages.get(`${MORE}row`) ?? 0;
+    // On a low glass the last ones stand behind a row that turns to them.
+    const turns: Face = { as: 'row', name: copy.more, line: '', value: `${(page % sheets) + 1} / ${sheets}` };
+    const rows = fold(list, slots, page, copy.more, turns);
     const each = Math.ceil(rows.length / columns);
     const wide = Math.min(columns * 380, right - left);
-    const head = 58;
     const tall = Math.min(66, (bottom - top - head - GAP) / each);
     const all = head + each * tall + GAP;
     const [x, y] = [(left + right - wide) / 2, Math.max(top, (top + bottom - all) / 2)];

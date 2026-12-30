@@ -104,11 +104,16 @@ describe('the borders', () => {
 
   it('keep the picture and the page out of what is on the screen and where it stands', () => {
     // A test in Node asks both about every screen (hud.test.ts).
-    const pure = sources.filter(({ path }) => ['client/hud/what.ts', 'client/hud/where.ts'].includes(path));
-    expect(pure).toHaveLength(2);
+    const needs: Readonly<Record<string, readonly string[]>> = {
+      'client/hud/what.ts': ['../../rules/hex.ts'],
+      'client/hud/where.ts': ['./near.ts'],
+      'client/hud/near.ts': [],
+    };
+    const pure = sources.filter(({ path }) => path in needs);
+    expect(pure).toHaveLength(Object.keys(needs).length);
     for (const { path, text } of pure) {
       const needed = [...text.matchAll(/^import (?!type )[^;]*from '([^']+)'/gm)].map(([, name]) => name);
-      expect({ path, needed }).toEqual({ path, needed: path.endsWith('what.ts') ? ['../../rules/hex.ts'] : [] });
+      expect({ path, needed }).toEqual({ path, needed: needs[path] });
       expect(text).not.toMatch(/\b(?:document|window)\./);
     }
   });

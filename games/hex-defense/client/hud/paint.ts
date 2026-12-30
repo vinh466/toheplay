@@ -2,13 +2,15 @@
 // drawn when the list or the glass is another one, or while something moves: between two waves and during most of one,
 // the HUD costs nothing.
 import type { WebGLRenderer } from 'three';
-import type { EnemyKind } from '../../content/units.ts';
+import type { Pieces } from '../scene/pieces.ts';
+import type { Copy } from '../ui/copy.ts';
+import { told } from './actions.ts';
 import { type Brush, createBrush, type Fill, mixed, type Shape } from './brush.ts';
 import type { Motion } from './motion.ts';
-import { takePortraits } from './portraits.ts';
-import { BEADS, COIN, HEART, type Skin, type Stuff, type Tone, VEIL } from './skins.ts';
-import type { Face, Place } from './what.ts';
-import { BEAD, type Box, COUNT, FOE, FONTS, type Placed, ROW_PAD } from './where.ts';
+import { createStudio } from './portraits.ts';
+import { BARS, BEADS, COIN, HEART, READY, type Skin, type Stuff, type Tone, VEIL } from './skins.ts';
+import type { Face, Place, Strength } from './what.ts';
+import { BEAD, type Box, CARD, COUNT, FACTS, FOE, FONTS, factColumns, type Placed, ROW_PAD } from './where.ts';
 
 /** What a finger, a mouse or a key does to a thing. */
 export interface Touch {
@@ -23,6 +25,8 @@ export interface Painter {
   /** Something is still on its way. */
   readonly moving: boolean;
   wear(skin: Skin): void;
+  /** The models to take the pictures of the towers from. */
+  dress(pieces: Pieces): void;
   /** What there is from now on; what is no longer there goes softly. */
   show(placed: readonly Placed[]): void;
   /** `width` and `height` in the HUD's points; `dots` of the glass in one of them. */
@@ -48,7 +52,15 @@ const FROM: Readonly<Partial<Record<Place, readonly [number, number]>>> = {
   sheet: [0, 30],
   row: [0, 30],
   corner: [0, 30],
+  above: [0, 16],
+  below: [0, -16],
+  card: [0, 12],
+  facts: [0, 50],
+  close: [0, 50],
 };
+/** What steps back is still seen, but not in the way. */
+const FAINT = 0.25;
+const ASIDE = 0.45;
 
 const middleOf = ({ x, y, w, h }: Box) => ({ x: x + w / 2, y: y + h / 2 });
 /** A tile of the map, its corners worn round. */
@@ -70,10 +82,10 @@ const barIn = (box: Box): Shape => plateIn(box, box.h);
 
 type FaceOf<As extends Face['as']> = Extract<Face, { as: As }>;
 
-export function createPainter(renderer: WebGLRenderer, motion: Motion): Painter {
+export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pick<Copy, 'point'>): Painter {
   const brush = createBrush(renderer);
   let skin: Skin;
-  let portraits: ReadonlyMap<EnemyKind, HTMLCanvasElement> | undefined;
+  const studio = createStudio(renderer);
   /** What is on the screen, and what is just going. */
   let here: readonly Placed[] = [];
   const going = new Map<string, Placed>();
@@ -126,6 +138,31 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion): Painter 
     COIN.forEach(([face, low], i) => {
       brush.shape(tileAt(x, y, i === 0 ? radius : radius * 0.56), { face, low });
     });
+  }
+
+  function portrait(key: string, x: number, y: number, size: number): void {
+    const picture = studio.of(key);
+    if (picture) brush.picture(key, picture, x, y, size);
+  }
+
+  /** So many it is good for, against the most there is here: as it is, and what more it would be. */
+  function strengthBar({ now, next, most }: Strength, x: number, y: number, wide: number): void {
+    const high = 7;
+    const bar = (from: number, to: number, [face, low]: readonly [string, string]) => {
+      if (to - from > 0.004)
+        brush.shape(barIn({ x: x + wide * from, y, w: wide * (to - from), h: high }), { face, low });
+    };
+    const share = (value: number) => (most > 0 ? Math.max(0.035, Math.min(1, value / most)) : 0);
+    brush.shape(barIn({ x, y, w: wide, h: high }), { face: skin.track });
+    if (now !== undefined && next > now) bar(0, share(next), BARS.more);
+    bar(0, share(now ?? next), BARS.now);
+  }
+  const strengthInk = ({ now, next }: Strength) => (now !== undefined && next > now ? skin.good : stuffOf('plate').ink);
+
+  function badge(icon: 'check' | 'lock', x: number, y: number): void {
+    const { face, low, ink } = icon === 'check' ? READY : { ...stuffOf('plate'), ink: skin.bad };
+    slab(tileAt(x, y, 11.5), { face, low, edge: 0.4 }, 2);
+    brush.icon(icon, x, y, 13, ink);
   }
 
   const faces: { readonly [As in Face['as']]: (face: FaceOf<As>, thing: Placed, touch: Touch) => void } = {
@@ -183,9 +220,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion): Painter 
       foes.forEach(({ kind, count }, i) => {
         const x = row.x + (i % row.most) * row.pitch;
         const y = row.y + Math.floor(i / row.most) * FOE;
-        portraits ??= takePortraits(renderer);
-        const picture = portraits.get(kind);
-        if (picture) brush.picture(kind, picture, x, y, FOE);
+        portrait(kind, x, y, FOE);
         brush.text(`×${count}`, x + COUNT, y + 4, FONTS.foes, ink);
       });
     },
@@ -252,6 +287,113 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion): Painter 
       });
     },
 
+    act({ picture, icon, gold, is, isDear, isAside }, thing, touch) {
+      const { x, y } = middleOf(thing.box);
+      const radius = thing.box.h / 2;
+      const tone: Tone = is === 'ready' ? 'next' : is === 'sure' ? 'away' : isDear ? 'off' : 'tile';
+      const { lines = [] } = thing;
+      const alpha = motion.ease(`${thing.id}/aside`, isAside && !touch.isOver ? ASIDE : 1, 110, 1);
+      brush.within({ alpha }, () => {
+        pressed(thing, tileAt(x, y, radius), tone, touch, { high: 7, gives: 0.09 }, (ink) => {
+          if (picture) portrait(picture, x, y - radius * 0.27, radius * 1.3);
+          // What stands over the lowest line: a picture, or a sign with its name.
+          const isLong = lines.length > 1 && gold !== undefined;
+          if (icon && !isLong) brush.icon(icon, x, y - radius * (gold ? 0.5 : 0.3), radius * 0.62, ink);
+          lines.forEach((line, i) => {
+            const at = y + radius * (isLong ? -0.2 : gold ? 0.06 : 0.34) + (i - (lines.length - 1) / 2) * 13;
+            brush.text(line, x, at, FONTS.name, ink, 'center');
+          });
+          if (!gold) return;
+          const wide = brush.widthOf(gold, FONTS.gold);
+          const at = y + radius * 0.54;
+          coin(x - wide / 2 - 1, at, 6);
+          brush.text(gold, x - wide / 2 + 8, at, FONTS.gold, ink);
+        });
+        if (is === 'ready') badge('check', x + radius * 0.68, y - radius * 0.66);
+        if (is === 'locked') badge('lock', x + radius * 0.68, y - radius * 0.66);
+      });
+    },
+
+    card({ name, steps, about, strengths, numbers, hint, isTrouble }, { box, lines = [] }) {
+      const { ink } = stuffOf('plate');
+      slab(plateIn(box, 20), stuffOf('plate'), 6);
+      const [left, right] = [box.x + CARD.x, box.x + box.w - CARD.x];
+      let y = box.y + CARD.y;
+      brush.text(name, left, y + 11, FONTS.card, ink);
+      const from = left + brush.widthOf(name, FONTS.card) + 14;
+      for (let i = 0; i < steps[1]; i++) {
+        const isOn = i < steps[0];
+        const [face, low] = isOn ? BEADS.done : [skin.track, skin.track];
+        // Full or small: not by colour alone.
+        brush.shape(tileAt(from + i * 14, y + 11, isOn ? 6 : 4), { face, low });
+      }
+      y += CARD.head;
+      for (const line of lines) {
+        brush.text(line, left, y + 8, FONTS.line, ink);
+        y += CARD.line;
+      }
+      if (about && strengths) {
+        brush.text(about, left, y + 10, FONTS.about, skin.soft);
+        y += CARD.about;
+        const each = (right - left + 10) / strengths.length;
+        strengths.forEach((strength, i) => {
+          const x = left + i * each;
+          portrait(strength.kind, x + 12, y + 13, 29);
+          brush.text(told(strength.next, copy), x + 28, y + 15, FONTS.strength, strengthInk(strength));
+          strengthBar(strength, x, y + 29, each - 10);
+        });
+        y += CARD.strengths;
+      }
+      numbers?.forEach(([what, value], i) => {
+        brush.text(what, left, y + 10 + i * 18, FONTS.about, skin.soft);
+        brush.text(value, right, y + 10 + i * 18, FONTS.value, ink, 'right');
+      });
+      if (numbers) y += CARD.numbers;
+      brush.text(hint, left, y + 10, FONTS.hint, isTrouble ? skin.bad : skin.gold);
+    },
+
+    facts({ title, about, strengths, rows, aheadIs, ahead }, { box, lines = [], parts = {} }) {
+      const { ink } = stuffOf('plate');
+      slab(plateIn(box, 24), stuffOf('plate'), 8);
+      const [left, right] = [box.x + FACTS.x, box.x + box.w - FACTS.x];
+      const at = (part: keyof typeof parts, draw: (y: number) => void) => {
+        const down = parts[part];
+        if (down !== undefined) draw(box.y + down);
+      };
+      brush.text(title, left, box.y + 27, FONTS.card, ink);
+      at('line', (y) => {
+        lines.forEach((line, i) => {
+          brush.text(line, left, y + 6 + i * FACTS.line, FONTS.line, ink);
+        });
+      });
+      at('about', (y) => brush.text(about, left, y + 10, FONTS.about, skin.soft));
+      at('strengths', (y) => {
+        strengths.forEach((strength, i) => {
+          const middle = y + i * FACTS.strength + 12;
+          portrait(strength.kind, left + 11, middle, 26);
+          strengthBar(strength, left + 32, middle - 3, right - left - 78);
+          brush.text(told(strength.next, copy), right, middle, FONTS.strength, ink, 'right');
+        });
+      });
+      at('rows', (y) => {
+        const columns = factColumns(box.w);
+        const each = (right - left + 18) / columns;
+        rows.forEach(([what, value], i) => {
+          const [x, middle] = [left + (i % columns) * each, y + 14 + Math.floor(i / columns) * FACTS.row];
+          brush.text(what, x, middle, FONTS.about, skin.soft);
+          brush.text(value, x + each - 18, middle, FONTS.value, ink, 'right');
+        });
+      });
+      at('aheadIs', (y) => brush.text(aheadIs, left, y + 10, FONTS.about, skin.soft));
+      at('ahead', (y) => {
+        ahead.forEach(({ picture, name }, i) => {
+          const x = left + 34 + i * 84;
+          portrait(picture, x, y + 28, 58);
+          brush.text(name, x, y + 64, FONTS.small, ink, 'center');
+        });
+      });
+    },
+
     veil(_, { box }) {
       const { x, y } = middleOf(box);
       brush.shape({ x, y, w: box.w, h: box.h, round: 0 }, { face: VEIL.colour, alpha: VEIL.alpha });
@@ -265,7 +407,8 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion): Painter 
   function paint(thing: Placed, share: number, touch: Touch): void {
     const [x, y] = FROM[thing.place] ?? [0, 0];
     const gone = 1 - share;
-    brush.within({ x: x * gone, y: y * gone, alpha: share }, () => {
+    const faint = motion.ease(`${thing.id}/faint`, thing.isFaint ? FAINT : 1, 140, 1);
+    brush.within({ x: x * gone, y: y * gone, alpha: share * faint }, () => {
       // Each face is drawn by the function of its name.
       (faces[thing.face.as] as (face: Face, thing: Placed, touch: Touch) => void)(thing.face, thing, touch);
     });
@@ -280,6 +423,11 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion): Painter 
     },
     wear(next) {
       skin = next;
+    },
+    dress(pieces) {
+      studio.dress(pieces);
+      // Also what was copied from the pictures.
+      brush.forget();
     },
     show(placed) {
       const ids = new Set(placed.map(({ id }) => id));
@@ -303,16 +451,19 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion): Painter 
         if (share > 0) paint(thing, share, untouched);
         else {
           going.delete(id);
-          for (const what of ['here', 'down', 'over', 'lit']) motion.forget(`${id}/${what}`);
+          for (const what of ['here', 'down', 'over', 'lit', 'aside', 'faint']) motion.forget(`${id}/${what}`);
         }
       }
       for (const thing of here) paint(thing, motion.ease(`${thing.id}/here`, 1, COMES_MS, 0), touchOf(thing.id));
       brush.end();
     },
     forget() {
-      portraits = undefined;
+      studio.forget();
       brush.forget();
     },
-    dispose: brush.dispose,
+    dispose() {
+      studio.dispose();
+      brush.dispose();
+    },
   };
 }

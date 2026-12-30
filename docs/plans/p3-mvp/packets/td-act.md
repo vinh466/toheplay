@@ -31,15 +31,16 @@ note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md), above al
 | # | Point | Proposal `[A]` |
 | --- | --- | --- |
 | A1 | The lists | What can be done, what a tower is and what a panel offers are pure functions: state in, lists out, tested without a page. Buttons, keys and spoken labels read the same list. |
-| A2 | The placing | One pure function that knows the four ways of Q-049. The setting names the one in use. |
+| A2 | The placing | One pure function that knows the four ways of Q-049. The setting names the one in use; this packet adds it, and those for the touches and the card, to the player's list. |
 | A3 | What it is worth here | The trial table, a new file in `rules/` that plays the rules as they are. No number of a tower is written twice. |
-| A4 | The pictures | Taken from the models by the step that bakes them. |
+| A4 | The pictures | Taken from the models while the game runs, by what already draws the enemies for the HUD (`td-hud`). Baked ones, as first planned, would be one more file to load and could differ from the land. |
 | A5 | Reading | A fifth of the steps in the clock, alone only; built with `td-settings` for a chosen cell and the drawer. The new panel and the pointing mouse join them. The rules do not know. |
 | A6 | Left out | Last forms and the choice of aim (`td-forms`); the levels, the coming wave, the result, the pause and level 1's lesson (`td-screens`). |
 
 ## Paths you may change
 
-- New: `games/hex-defense/client/ui/` for the actions, the facts, the placing and the one panel;
+- New: `games/hex-defense/client/hud/` for the actions, the facts, the placing and the one panel (`client/ui/` before
+  `td-hud`);
   `games/hex-defense/rules/` for the trial table alone; their tests in `games/hex-defense/test/`.
 - `games/hex-defense/client/`: the clock, the words, the styles, and where the flow takes a tap; the step that bakes the
   models, for the pictures.
@@ -64,5 +65,30 @@ Not the rules' step, the numbers of `content/`, or the scene beyond the pale tow
 
 ## Report
 
-What was built and what was left; the hidden road and the time of a card; what the owner should try with a thumb:
-whether the finger hides the block, and whether the three rows are understood without being told.
+Built 2026-12-30. **Still to come: the owner's thumb.** Does it hide the block it acts on, and are the three numbers
+understood without being told?
+
+| Road in reach that is hidden | Upright, 360 × 780 | On its side, 780 × 360 | A computer |
+| --- | --- | --- | --- |
+| The trial: a free cell, a tower | 28%, 39% | 19%, 29% | – |
+| Above and below, the base | 28%, 30% | 10%, 24% | 25%, 27% |
+| Below | 34%, 39% | 26%, 27% | 35%, 43% |
+| Around | 44%, 31% | 24%, 24% | 43%, 31% |
+| At the lower edge | 1%, 2% | 6%, 5% | 0%, 0% |
+
+- **No button moves at all** between the first touch and the second: the room of the largest card is kept from the start.
+- **The card** answers a touch in 20 to 35 ms with the CPU 6 times slower; at first it was 123 to 190. What each tower is
+  worth is found while the land still glides. On land for three it is not measured: there is none in the game yet.
+- **Script before the first picture:** 216 kB of 220. The next packet must first make room, for instance by loading what
+  stands at a cell after the first picture, as the settings are `[A]`.
+
+| Changed from the trial | Why |
+| --- | --- |
+| "Below" is the same buttons and the same two touches at the lower edge ("Đáy màn"), not a panel of its own with "Xây" and "Thôi" | one way to act, wherever it stands `[A]` |
+| On a phone on its side the card keeps some distance from the block | right beside the tower it hid 44% of its road |
+| The card loses its sentence, and the ring or the two lines become one, where a glass has no room | 320 × 568 and 568 × 320 with large letters |
+| Selling waits half a second for the second touch | two quick taps would sell `[A]` |
+| The settings fold behind "Xem thêm" (more) on a low glass | three more rows |
+
+**Not here:** the aim and the last forms (`td-forms`); how many a tower has felled (`td-numbers`); the end of a game is
+still the old panel (`td-screens`).

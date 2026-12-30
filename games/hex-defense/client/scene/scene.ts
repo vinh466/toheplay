@@ -2,19 +2,21 @@
 // never changes it; the rules do not know that it exists. It is given a renderer, which outlives it, and `dispose` gives
 // back everything it made.
 import { NeutralToneMapping, PCFShadowMap, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
+import type { TowerKind } from '../../content/units.ts';
 import type { GameEvent, State, Tower } from '../../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import type { Hour, Season } from '../../rules/level.ts';
 import type { Cell, GameMap } from '../../rules/map.ts';
 import { createActors } from './actors.ts';
-import { type Chosen, createBlock } from './block.ts';
-import { boundsOf, createCamera, leaveRoom, lookAt, NO_ROOM, type Room, type View } from './camera.ts';
+import { type Chosen, createBlock, LIFT } from './block.ts';
+import { boundsOf, createCamera, leaveRoom, lookAt, NO_ROOM, type Room, seenAt, type View } from './camera.ts';
+import { createGhost, type Ghost } from './ghost.ts';
 import { buildBlock, buildLand, landMesh, withIslets } from './land.ts';
 import { TOWER_LOOKS } from './looks.ts';
 import { createMaterials, type Lamps } from './materials.ts';
 import { createPalette } from './paints.ts';
 import type { Pieces } from './pieces.ts';
-import { SEA, SQRT3, surfaceAt, toHex, toWorld } from './place.ts';
+import { type Block, SEA, SQRT3, surfaceAt, toHex, toWorld } from './place.ts';
 import { createRig, FAR, type Rig } from './rig.ts';
 import { createSky } from './sky.ts';
 import { createWater } from './water.ts';
@@ -23,6 +25,10 @@ export interface Preview {
   readonly hex: Hex;
   /** The reach to show, in the rules' fixed point; 0 for none. */
   readonly range: number;
+  /** The reach with what one looks at, where that is another. */
+  readonly wider?: number | undefined;
+  /** What would stand there. */
+  readonly ghost?: Ghost | undefined;
   /** What one can do there. */
   readonly as: Chosen;
 }
@@ -41,6 +47,13 @@ export interface LevelScene {
   setHour(hour: Hour, now?: number): void;
   show(events: readonly GameEvent[], now: number): void;
   draw(state: State, between: number, now: number, preview: Preview | undefined): void;
+  /** Where a block of the land is on the screen when it is chosen, once the view is where it goes to. */
+  blockAt(hex: Hex, forms: readonly Ghost[]): Block;
+  /**
+   * Makes room for what stands around a block: `ask` is told where it would be, and answers how far it should move. The
+   * view glides there. Without a block it comes back to the land.
+   */
+  arrange(hex?: Hex, forms?: readonly Ghost[], ask?: (block: Block) => { x: number; y: number }): void;
   /** Where a place is on the screen, from the picture's upper left corner. */
   onScreen(x: number, z: number, height: number): { readonly x: number; readonly y: number };
   /** The view is another than in the last picture, an effect is still in it, or the light is turning. */
@@ -63,7 +76,7 @@ export function createRenderer(): WebGLRenderer {
 /** Dots for each point of the screen. Past 2 the eye gains little and a phone's chip pays for every one. */
 const MOST_DOTS: Readonly<Record<Quality, number>> = { fine: 2, simple: 1.5 };
 
-const topOf = (tower: Tower): number => TOWER_LOOKS[tower.kind].forms[tower.level]?.top ?? 0;
+const topOf = ({ kind, level }: { kind: TowerKind; level: number }): number => TOWER_LOOKS[kind].forms[level]?.top ?? 0;
 const HIGHEST = Math.max(...Object.values(TOWER_LOOKS).flatMap(({ forms }) => forms.map(({ top }) => top)));
 
 /**
@@ -114,6 +127,23 @@ export function createScene(
     (hex) => buildBlock(scenery, pieces, hex),
     () => sky.castAgain(),
   );
+
+  const ghost = createGhost(scene, pieces, materials.pale);
+
+  /** Its middle, its ends and half its width, with the highest of the towers that stand there or may. */
+  function blockIn(hex: Hex, forms: readonly Ghost[], where: (place: Vector3) => { x: number; y: number }): Block {
+    const { x, z } = toWorld(hex.q, hex.r);
+    const top = surfaceAt(map, hex) + LIFT;
+    const { x: middle, y: high } = where(new Vector3(x, top + Math.max(0, ...forms.map(topOf)), z));
+    return {
+      x: middle,
+      // The far corner of the block itself is higher than a low tower.
+      top: Math.min(high, where(new Vector3(x, top, z - 1)).y),
+      low: where(new Vector3(x, top - LIFT, z + 1)).y,
+      half: where(new Vector3(x + SQRT3 / 2, top, z)).x - middle,
+    };
+  }
+  const scout = createCamera();
 
   const ray = new Raycaster();
   /** The towers whose shadows are drawn. */
@@ -188,8 +218,12 @@ export function createScene(
       const { x, z, across, down } = view.seen;
       sky.cover(x, z, across, down);
       block.show(preview?.hex, preview?.as ?? 'can', cell, now);
+      const place = preview ? toWorld(preview.hex.q, preview.hex.r) : { x: 0, z: 0 };
+      const foot = preview ? surfaceAt(map, preview.hex) + block.liftOf(preview.hex) : 0;
+      ghost.show(preview?.ghost, place.x, foot, place.z);
       actors.draw(state, between, now, {
         liftOf: block.liftOf,
+        without: preview?.ghost && preview.hex,
         // What stands high is seen from farther down.
         sees: (atX, atZ) =>
           Math.abs(atX - x) < across + AROUND && atZ > z - down - AROUND && atZ < z + down + AROUND + bounds.highest,
@@ -197,12 +231,21 @@ export function createScene(
       const standing = state.towers.map(({ q, r, kind, level }) => `${q},${r} ${kind} ${level}`).join();
       if (standing !== shaded) sky.castAgain();
       shaded = standing;
-      const place = preview ? toWorld(preview.hex.q, preview.hex.r) : { x: 0, z: 0 };
+      materials.ground.wider.value = ((preview?.wider ?? 0) / UNIT) * SQRT3;
       materials.ground.reach.set(place.x, place.z, ((preview?.range ?? 0) / UNIT) * SQRT3);
       renderer.render(scene, camera);
     },
     get busy() {
       return drawn !== view.view || actors.busy || sky.turning || block.rising;
+    },
+    blockAt(hex, forms) {
+      const { goal, width, height, room } = view;
+      scout.aspect = (width - room.left - room.right) / (height - room.top - room.bottom);
+      lookAt(scout, goal, height - room.top - room.bottom, bounds);
+      return blockIn(hex, forms, (place) => seenAt(scout, place, width, height, room));
+    },
+    arrange(hex, forms = [], ask) {
+      view.arrange(hex && ask && ((where) => ask(blockIn(hex, forms, where))));
     },
     onScreen(x, z, height) {
       aim();
@@ -232,6 +275,7 @@ export function createScene(
       water.dispose();
       actors.dispose();
       block.dispose();
+      ghost.dispose();
       sky.dispose();
       materials.dispose();
       palette.dispose();

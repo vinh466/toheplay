@@ -324,22 +324,28 @@ stand, how often one touches and what the card says are [settings](#settings) of
 - **The first touch shows, the second does.** Shown are the tower on the block as a pale figure, the road in its reach,
   how much farther an upgrade reaches, and the card. With a mouse pointing shows and one click does it. Selling always
   takes two: "Bán thật?" (really sell?).
-- **The card says what one would get:** its name and level, one line on what it does, and three rows. Each row says how
-  many of the next wave it is good for at this very cell, beside the towers around it: of a crowd, of those with armour,
-  of the large ones. Raising shows old and new.
+- **The card says what one would get:** its name and level, one line on what it does, and three numbers, each beside the
+  picture of an enemy. Each says how many of the next wave it is good for at this very cell, beside the towers around
+  it: of a crowd, of those with armour, of the large ones. Raising shows the new number and, in the bar below it, what is
+  gained.
 - **A last form is weighed against the last wave,** not the next, because it stays to the end; in endless against the
   fifth wave from now `[A]`.
 - **Too dear can still be looked at;** the card says how much gold is missing.
 - **One panel for whatever needs a choice:** the last forms, the aim, and under "Chi tiết" the plain numbers and what
   comes next. Each later setting of a tower is one more list in it. Upright on a phone it is a sheet at the bottom,
   otherwise a column at the right.
-- **Reading costs nothing.** Alone, while something is shown or the panel is open during a wave, time runs at a fifth.
+- **Reading costs nothing.** Alone, while a cell is chosen during a wave, time runs at a fifth.
   With friends it never slows, since they would wait.
 - **The land stays in sight:** what lies under the buttons turns faint, and if they do not fit the map glides a little.
   The card stands above them, below where the land ends or the map would have to go far, beside them on a phone on its
-  side. Between the first touch and the second no button moves away from under the finger.
+  side. Between the first touch and the second no button moves away from under the finger. Where a glass has no room for
+  all of it, the card does without its sentence `[A]`.
+- **Selling takes a moment:** two touches within half a second are one that slipped, and only ask `[A]`. The second half of a double click
+  builds and raises nothing either `[A]`.
 - **The card says what a tower does here, not which one is best:** for a whole game the rows are no measure.
-- **After building the buttons close, after raising they stay.** The block itself, a touch elsewhere or Esc lets go.
+- **After building the buttons close, after raising they stay.** The block itself, a touch elsewhere or Esc lets go. Moved
+  far away by the player, the buttons wait: a touch on the block brings them back `[A]`.
+- **Not built yet:** "Ngắm", "Dạng cuối" and what goes with them come with `td-forms`.
 
 ## Screens
 
@@ -371,7 +377,7 @@ What is on each screen stays as below.
 | Levels | The next level to play; lamps won; levels still closed, with what opens them |
 | Playing | Lives, gold, wave; the map; the coming wave; at a chosen cell its buttons and its card `[A]` |
 | – the coming wave | Each kind of enemy with its picture, how many, and one line on what it is good at; the button that starts |
-| – a chosen cell | [Acting on a cell](#acting-on-a-cell) `[A]`. With the setting "Bảng dưới" (panel below): six towers with picture and price, those too dear dimmed; one line on the chosen one; its reach on the map; "Xây" and "Thôi"; for a tower its level, what the next one adds, its price, what selling gives |
+| – a chosen cell | [Acting on a cell](#acting-on-a-cell) `[A]`. With the setting "Đáy màn" (lower edge) the same buttons and the same card stand at the lower edge, far from the block |
 | – the panel | One, for last forms, aim and details `[A]` |
 | Result | Won or lost; lamps; who got through and what stops them; the next step |
 | Together | [Below](#together) |
@@ -392,8 +398,7 @@ What is on each screen stays as below.
 | Nearer, farther, move | two fingers, one finger, the buttons | wheel, drag | + and −, Shift with arrows, H for my land |
 
 The numbers 1 to 9 count the buttons in their order. The rows with `[A]` are the base of
-[Q-050](../../questions.md#q-050-how-does-one-act). With the panel at the bottom one takes the tower, then "Xây", by
-keys 1 to 6, then Enter, and "Thôi" lets go too.
+[Q-050](../../questions.md#q-050-how-does-one-act), and the same wherever the buttons stand.
 
 **For everyone:** touch targets of 44 px and more; nothing told by colour alone; text at 4.5:1; reduced motion; every
 order from the keyboard; what happens is said in words for a screen reader.
@@ -407,10 +412,10 @@ the player's.**
 
 | Setting | Whose | Base | Else |
 | --- | --- | --- | --- |
-| Nút đứng ở đâu (where the buttons stand; A) | player | above and below the block | read above, press below; around it; panel below |
-| Chạm mấy lần (how many touches; B) | player | two: see, then do | one: at once. Selling always takes two |
+| Nút ở đâu (where the buttons stand; A) | player | above and below the block | read above, press below; around it; at the lower edge |
+| Xây và nâng (how many touches; B) | player | two: see, then do | one: at once. Selling always takes two |
 | Đang đọc thì giặc đi chậm (time slows while reading; B) | player | yes, alone only | no |
-| Tháp nói gì (what the card says; C) | player | how many it fells here | plain numbers; one sentence |
+| Thẻ tháp (what the card says; C) | player | how many it fells here | plain numbers; one sentence |
 | Số sát thương (numbers over enemies) | player | added up; on a weak device only the falls | every hit; only the falls; off |
 | Bảng sức đánh (the meter) | player | small | open; only after each wave; off |
 | Hình (the picture) | player, for touch and mouse apart | what the device can do | fine; simple |
@@ -548,7 +553,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture | 220 kB gz | 208 | 209 |
+| Script before the first picture | 220 kB gz | 216 | 209 |
 | Script beside and after it | – | 22: what reads the models, and the settings | – |
 | Models | 500 kB gz | 152, land and towers, near and far; 308 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | none | – |

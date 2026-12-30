@@ -97,6 +97,15 @@ export function lookAt(camera: PerspectiveCamera, { x, z, cell }: View, height: 
   camera.updateMatrixWorld();
 }
 
+/** Where a place is on the screen for a camera that shows its view in what the HUD leaves free. */
+export function seenAt(camera: PerspectiveCamera, place: Vector3, width: number, height: number, room: Room) {
+  const { x, y } = place.project(camera);
+  return {
+    x: room.left + ((x + 1) / 2) * (width - room.left - room.right),
+    y: room.top + ((1 - y) / 2) * (height - room.top - room.bottom),
+  };
+}
+
 /** The nearest view that shows the whole map, its middle in the middle of the screen. */
 export function wholeView(bounds: Bounds, width: number, height: number): View {
   const camera = createCamera();

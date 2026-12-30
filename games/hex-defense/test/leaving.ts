@@ -2,6 +2,8 @@
 // graphics card; then the same with what draws the HUD. For engines.ts: it needs a browser. The count is taken at WebGL itself, of what was made less what was
 // deleted, so it also sees what Three.js forgot.
 import { WebGLRenderer } from 'three';
+import { actionsOf } from '../client/hud/actions.ts';
+import { around, facts, type Looking } from '../client/hud/chosen.ts';
 import { createMotion } from '../client/hud/motion.ts';
 import { createPainter } from '../client/hud/paint.ts';
 import { SKINS } from '../client/hud/skins.ts';
@@ -12,6 +14,7 @@ import { createRenderer, createScene } from '../client/scene/scene.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
 import { command, newGame, step } from '../rules/game.ts';
+import { createTrials } from '../rules/trial.ts';
 import { spots } from './bot.ts';
 
 const COUNTED = ['Buffer', 'Texture', 'Framebuffer', 'Renderbuffer', 'Program', 'Shader', 'VertexArray'] as const;
@@ -53,11 +56,13 @@ export interface Leaving {
 const shadersOf = (renderer: WebGLRenderer) =>
   (renderer.info.programs ?? []).map((program) => (program as unknown as { type: string }).type);
 
+const bytesOf = (models: string) => Uint8Array.from(atob(models), (letter) => letter.charCodeAt(0)).buffer;
+
 /** `models`: the file of the pack's pieces, in base 64. */
 export async function openAndLeave(times: number, models: string): Promise<Leaving> {
   const renderer = createRenderer();
   const held = count(renderer.getContext());
-  const bytes = Uint8Array.from(atob(models), (letter) => letter.charCodeAt(0)).buffer;
+  const bytes = bytesOf(models);
   const left: Held[] = [];
   let open = { ...held };
   for (let i = 0; i < times; i++) {
@@ -77,7 +82,13 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
       scene.show(step(LEVEL, state), now);
       if (now === 4000) scene.setHour('night', now);
       // A few pictures are enough: with towers and enemies, shots and bursts, a chosen cell, and the hour turning.
-      if (now % 1000 === 0) scene.draw(state, 0.5, now, cell && { hex: cell, range: 2048, as: 'can' });
+      if (now % 1000 === 0)
+        scene.draw(
+          state,
+          0.5,
+          now,
+          cell && { hex: cell, range: 2048, as: 'can', wider: 2300, ghost: { kind: 'cannon', level: 1 } },
+        );
     }
     // The far shapes go to the card only when they are seen.
     scene.setQuality('simple');
@@ -92,8 +103,9 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
   return { left, open, shaders };
 }
 
-/** The HUD with everyone who comes in its portraits, then the pause over it. */
-export function openAndLeaveHud(times: number): Leaving {
+/** The HUD with everyone who comes in its portraits, then the pause over it, then a chosen tower and all about it. */
+export async function openAndLeaveHud(times: number, models: string): Promise<Leaving> {
+  const pieces = await readPieces(bytesOf(models));
   const renderer = new WebGLRenderer({ alpha: true });
   renderer.setSize(360, 640, false);
   const held = count(renderer.getContext());
@@ -115,15 +127,29 @@ export function openAndLeaveHud(times: number): Leaving {
     mapRatio: 1,
   };
   const lists = [playing(seen, copy), pause({ wave: 3, waves: 30, isMuted: true, isSure: false }, copy)];
+  const [cell] = spots(LEVEL.map);
+  if (!cell) throw new Error('no cell');
+  const state = newGame(LEVEL);
+  const looking = (): Looking => ({
+    ...{ level: LEVEL, state, cell, actions: actionsOf(LEVEL, state, 0, cell, copy), trials: createTrials(LEVEL) },
+    ...{ at: undefined, isReady: false, isPointed: false, says: 'worth' },
+  });
+  const chosen = [around(looking(), copy)];
+  command(LEVEL, state, { type: 'build', player: 0, q: cell.q, r: cell.r, kind: 'arrow' });
+  chosen.push(around(looking(), copy), facts(looking(), copy));
+  const near = { block: { x: 180, top: 300, low: 380, half: 30 }, way: 'updown' } as const;
+  lists.push(...chosen.map((list) => [...playing(seen, copy), ...list]));
   const insets = { top: 0, right: 0, bottom: 0, left: 0 };
   const glass = { width: 360, height: 640, insets, measure: 1 };
   const left: Held[] = [];
   let open = { ...held };
   for (let i = 0; i < times; i++) {
-    const painter = createPainter(renderer, createMotion(false));
+    const painter = createPainter(renderer, createMotion(false), copy);
     painter.wear(SKINS.milk);
+    // Better models come once, and towers are on the buttons.
+    painter.dress(pieces);
     for (const [n, list] of lists.entries()) {
-      painter.show(stand(list, { glass, widthOf: painter.widthOf, copy, pages: new Map() }));
+      painter.show(stand(list, { glass, widthOf: painter.widthOf, copy, pages: new Map(), near }));
       for (let now = 0; now < 200; now += 50)
         painter.draw(n * 1000 + now, 360, 640, 1, () => ({ isDown: false, isOver: false, isHeld: true }));
     }

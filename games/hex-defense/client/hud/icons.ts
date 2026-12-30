@@ -28,6 +28,18 @@ export const ICONS = {
   horn: {
     path: 'M3.5 6.5C4.5 13 8.5 17 15 18V7.5C10.5 9.8 6.5 9.5 3.5 6.5zM18.5 9.5l2-1M19 12.7h2.3M18.5 16l2 1',
   },
+  raise: { path: 'M12 19.5V6M6 11.5L12 5.5l6 6' },
+  sell: {
+    path: 'M9.2 7.5h5.6c3.4 2.4 5.2 5.6 5.2 8.4 0 3-2.4 4.6-8 4.6s-8-1.6-8-4.6c0-2.8 1.8-6 5.2-8.4zM8 3.5h8l-1.6 2.7H9.6z',
+    isWhole: true,
+  },
+  facts: { path: 'M5 19.5v-6M12 19.5v-15M19 19.5v-9.5' },
+  close: { path: 'M6 6l12 12M18 6L6 18' },
+  check: { path: 'M5.5 12.5l4.3 4.5L18.5 7.5' },
+  lock: {
+    path: 'M7 10.5V8a5 5 0 0 1 10 0v2.5h1.2v9.7H5.8v-9.7zm2.6 0h4.8V8a2.4 2.4 0 0 0-4.8 0z',
+    isWhole: true,
+  },
   arrow: { path: 'M4 12h15M13 6l6 6-6 6' },
 } as const satisfies Readonly<Record<string, Drawing>>;
 

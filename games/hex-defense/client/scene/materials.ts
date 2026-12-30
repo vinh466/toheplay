@@ -23,6 +23,8 @@ export interface Ground {
   readonly material: Material;
   /** The end of a tower's reach: where on the ground, and how far; 0 for none. The road inside it is lit. */
   readonly reach: Vector3;
+  /** How far it would be with what one looks at; 0 for nothing. A line of dashes, for it is not so yet. */
+  readonly wider: { value: number };
   /** The chosen block: the middle of its top, and 1; 0 for none. */
   readonly lift: Vector4;
   readonly ink: Color;
@@ -32,6 +34,8 @@ export interface Materials {
   readonly ground: Ground;
   /** What is built: every face is flat. They take sun and shadow, and a part may glow as the lamps do. */
   readonly stone: Material;
+  /** The same, for what is not there yet. */
+  readonly pale: Material;
   /** The same for round bodies. */
   readonly smooth: Material;
   /** One colour, whatever the light: health, shots. */
@@ -74,6 +78,11 @@ if (reach.z > 0.0) {
   float column = floor(vTone.x * ${COLUMNS}.0);
   if (${either([ROAD, columnOf('deck')])}) outgoingLight = mix(outgoingLight, outgoingLight * 0.5 + lit * 0.6, 1.0 - smoothstep(reach.z - dot_, reach.z, away));
   if (${GROUND}) outgoingLight = mix(outgoingLight, line, 0.7 * (1.0 - smoothstep(dot_ * 0.7, dot_ * 1.7, abs(away - reach.z))));
+  if (wider > 0.0 && ${GROUND}) {
+    float along = fract(atan(vSpot.z - reach.y, vSpot.x - reach.x) * 6.3662);
+    float isDash = smoothstep(0.0, 0.06, along) * (1.0 - smoothstep(0.56, 0.62, along));
+    outgoingLight = mix(outgoingLight, lit * 1.15, isDash * (1.0 - smoothstep(dot_ * 1.1, dot_ * 2.1, abs(away - wider))));
+  }
 }
 if (lift.w > 0.0) {
   vec2 off = vSpot.xz - lift.xz;
@@ -124,6 +133,7 @@ varying vec3 vGlow;
 #ifdef LAND
 varying vec3 vSpot;
 uniform vec3 reach;
+uniform float wider;
 uniform vec4 lift;
 uniform vec3 ink;
 uniform vec3 lit;
@@ -148,10 +158,12 @@ export function createMaterials(palette: Palette, lamps: Lamps): Materials & { d
   const soft = { map, transparent: true, depthWrite: false, toneMapped: false };
   // Not `new Vector4()`, whose last number is 1: a cell would be lit from the start.
   const [reach, lift, ink] = [new Vector3(), new Vector4(0, 0, 0, 0), new Color()];
-  const shown = { reach: { value: reach }, lift: { value: lift }, ink: { value: ink } };
+  const wider = { value: 0 };
+  const shown = { reach: { value: reach }, wider, lift: { value: lift }, ink: { value: ink } };
   const land = paintedBy(palette, lamps, true, { ...shown, lit: { value: LIT }, line: { value: LINE } });
   const materials = {
     stone: paintedBy(palette, lamps, true),
+    pale: Object.assign(paintedBy(palette, lamps, true), { transparent: true, opacity: 0.62 }),
     smooth: paintedBy(palette, lamps, false),
     flat: new MeshBasicMaterial({ toneMapped: false }),
     glowing: new MeshBasicMaterial({ ...soft, blending: AdditiveBlending }),
@@ -159,7 +171,7 @@ export function createMaterials(palette: Palette, lamps: Lamps): Materials & { d
   };
   return {
     ...materials,
-    ground: { material: land, reach, lift, ink },
+    ground: { material: land, reach, wider, lift, ink },
     dispose() {
       for (const each of [...Object.values(materials), land, map]) each.dispose();
     },

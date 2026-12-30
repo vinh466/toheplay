@@ -15,6 +15,8 @@ export interface Hands {
 }
 export interface HandsAsk {
   press(id: string): void;
+  /** A mouse came to a button, or left it. */
+  point(id: string, isOn: boolean): void;
   /** Another picture is needed: a finger came or went. */
   touched(): void;
   /** The button that had the keys has gone. */
@@ -32,7 +34,7 @@ interface Hand {
   touch: Touch;
 }
 
-export function createHands({ press, touched, lost }: HandsAsk): Hands {
+export function createHands({ press, point, touched, lost }: HandsAsk): Hands {
   const element = el('div', 'hands');
   const hands = new Map<string, Hand>();
   // A long touch asks for the browser's menu. Here it is only a long touch.
@@ -64,9 +66,14 @@ export function createHands({ press, touched, lost }: HandsAsk): Hands {
     for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) one.addEventListener(type, release);
     // A finger leaves nothing lit behind it.
     one.addEventListener('pointerenter', ({ pointerType }) => {
-      if (pointerType === 'mouse') turn({ isOver: true });
+      if (pointerType !== 'mouse') return;
+      turn({ isOver: true });
+      point(id, true);
     });
-    one.addEventListener('pointerleave', () => turn({ isOver: false }));
+    one.addEventListener('pointerleave', ({ pointerType }) => {
+      turn({ isOver: false });
+      if (pointerType === 'mouse') point(id, false);
+    });
     one.addEventListener('focus', () => turn({ isHeld: one.matches(':focus-visible') }));
     one.addEventListener('blur', () => turn({ isHeld: false }));
     one.addEventListener('click', () => {

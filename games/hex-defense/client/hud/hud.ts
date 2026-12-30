@@ -2,16 +2,19 @@
 // list (where.ts), draws it on a layer of its own over the land (paint.ts), and puts real buttons under what is drawn
 // (press.ts). When its layer cannot be had, or the phone takes it away, the buttons show themselves and the game goes on.
 import { WebGLRenderer } from 'three';
+import type { Pieces } from '../scene/pieces.ts';
+import type { Block } from '../scene/place.ts';
 import type { ValueOf } from '../settings/list.ts';
 import type { Copy } from '../ui/copy.ts';
 import { el } from '../ui/dom.ts';
 import { FAMILY } from './brush.ts';
 import { createMotion } from './motion.ts';
+import type { Side, Way } from './near.ts';
 import { createPainter, type Painter } from './paint.ts';
 import { createHands } from './press.ts';
 import { SKINS } from './skins.ts';
 import type { Thing } from './what.ts';
-import { FINGER, type Glass, MORE, type Placed, stand, type WidthOf } from './where.ts';
+import { type Box, FINGER, type Glass, glideFor, MORE, type Placed, stand, type WidthOf } from './where.ts';
 
 export interface Hud {
   readonly element: HTMLElement;
@@ -23,9 +26,20 @@ export interface Hud {
   resize(glass: Glass): void;
   /** What is on the screen from now on. `isOver`: it covers the land, and is all there is. */
   show(things: readonly Thing[], isOver?: boolean): void;
+  /** Where the chosen block is, in the page's points, and how what belongs to it stands around it; or none is chosen. */
+  near(block: Block | undefined, way: Way): void;
+  /**
+   * How far the block should move so that all of `things` fits, if it were there. `isNew`: the card may take another side
+   * of it than before.
+   */
+  glide(things: readonly Thing[], block: Block, way: Way, isNew: boolean): { readonly x: number; readonly y: number };
+  /** The models to take the pictures of the towers from. */
+  dress(pieces: Pieces): void;
   /** Draws what has changed, if anything has. */
   draw(now: number): void;
   focus(id: string): boolean;
+  /** Where something stands on the glass, in the page's points; nothing if it is not there. */
+  boxOf(id: string): Box | undefined;
   dispose(): void;
 }
 export interface HudOf {
@@ -34,6 +48,8 @@ export interface HudOf {
   /** The page's own elements that the list may name, by their ids. */
   readonly parts: Readonly<Record<string, HTMLElement>>;
   press(id: string): void;
+  /** A mouse came to a button, or left it. */
+  point(id: string, isOn: boolean): void;
   /** The button that had the keys has gone. */
   lost(): void;
 }
@@ -45,7 +61,7 @@ const MOST_DOTS = 2;
 export const loadLetters = (): Promise<unknown> =>
   Promise.all([600, 800].map((weight) => document.fonts.load(`${weight} 16px "${FAMILY}"`, 'aạ')));
 
-export function createHud({ copy, calm, parts, press, lost }: HudOf): Hud {
+export function createHud({ copy, calm, parts, press, point, lost }: HudOf): Hud {
   const element = el('div', 'hud');
   const canvas = el('canvas', 'layer');
   canvas.setAttribute('aria-hidden', 'true');
@@ -53,6 +69,10 @@ export function createHud({ copy, calm, parts, press, lost }: HudOf): Hud {
   let things: readonly Thing[] = [];
   let placed: readonly Placed[] = [];
   let key = '';
+  let block: Block | undefined;
+  let way: Way = 'updown';
+  /** Where the card stands: it does not change its side while one looks. */
+  let side: Side | undefined;
   let stale = true;
   let drawn = 0;
   /** Dots of the layer in a point of the page. */
@@ -66,7 +86,7 @@ export function createHud({ copy, calm, parts, press, lost }: HudOf): Hud {
     // No smoothing of its own: every shape is smooth by itself.
     renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, depth: true, powerPreference: 'low-power' });
     renderer.setClearColor(0, 0);
-    painter = createPainter(renderer, motion);
+    painter = createPainter(renderer, motion, copy);
   } catch {
     renderer = undefined;
   }
@@ -87,6 +107,7 @@ export function createHud({ copy, calm, parts, press, lost }: HudOf): Hud {
 
   const hands = createHands({
     lost,
+    point,
     touched: () => {
       stale = true;
     },
@@ -106,7 +127,7 @@ export function createHud({ copy, calm, parts, press, lost }: HudOf): Hud {
   const widthOf: WidthOf = painter?.widthOf ?? ((text, { size }) => text.length * size * 0.62);
 
   function place(): void {
-    const next = stand(things, { glass, widthOf, copy, pages });
+    const next = stand(things, { glass, widthOf, copy, pages, near: block && { block, way, side } });
     const nextKey = JSON.stringify([next, glass]);
     if (nextKey === key) return;
     [key, placed, stale] = [nextKey, next, true];
@@ -114,12 +135,13 @@ export function createHud({ copy, calm, parts, press, lost }: HudOf): Hud {
     hands.show(placed, measure);
     painter?.show(placed);
     for (const [id, part] of Object.entries(parts)) {
-      const { box, ratio } = placed.find((thing) => thing.id === id) ?? {};
+      const { box, ratio, isFaint = false } = placed.find((thing) => thing.id === id) ?? {};
       part.hidden = !box;
       if (!box) continue;
       part.style.translate = `${box.x * measure}px ${box.y * measure}px`;
       part.style.width = `${box.w * measure}px`;
       // A part without a shape of its own is as high as its words, and says so (`height` in what.ts).
+      part.classList.toggle('faint', isFaint);
       part.style.height = ratio ? `${box.h * measure}px` : '';
     }
   }
@@ -182,6 +204,19 @@ export function createHud({ copy, calm, parts, press, lost }: HudOf): Hud {
       hands.element.setAttribute('aria-labelledby', title ?? '');
       place();
     },
+    near(next, how) {
+      [block, way] = [next, how];
+    },
+    glide(list, at, how, isNew) {
+      const near = { block: at, way: how, side: isNew ? undefined : side };
+      const found = glideFor(list, { glass, widthOf, copy, pages, near });
+      side = found.side;
+      return found;
+    },
+    dress(pieces) {
+      painter?.dress(pieces);
+      stale = true;
+    },
     draw(now) {
       if (!painter || isLost || (!stale && !painter.moving)) {
         stale = false;
@@ -193,6 +228,11 @@ export function createHud({ copy, calm, parts, press, lost }: HudOf): Hud {
       painter.draw(now, width / measure, height / measure, dots * measure, hands.touchOf);
     },
     focus: hands.focus,
+    boxOf(id) {
+      const box = placed.find((thing) => thing.id === id)?.box;
+      const { measure } = glass;
+      return box && { x: box.x * measure, y: box.y * measure, w: box.w * measure, h: box.h * measure };
+    },
     dispose() {
       painter?.dispose();
       renderer?.dispose();

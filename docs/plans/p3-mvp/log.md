@@ -633,3 +633,17 @@ Append-only. Newest last.
     HUD, and gives the browser time where it may keep a move for its next picture.
   - **Not tried:** a real phone. `pnpm --filter @toheplay/game-hex-defense try <file.html>` makes the page that measures
     with the HUD and once without, and counts how often the page was hidden.
+- **2026-12-30. `td-act` is built.** #61 and #62 are merged at the owner's word: "ok tôi thấy ổn, merge #61 rồi #62 đi,
+  xong làm tiếp td-act nhé" (fine by me, merge #61, then #62, then go on with td-act). At a chosen cell stand its
+  buttons, above and below; the first touch shows the tower, its road and what it is worth there, the second does it.
+  What it hides and changed from the trial is in [the packet](packets/td-act.md#report).
+  - **Three more settings:** where the buttons stand, one touch or two, what the card says.
+  - **The road in reach that is hidden:** 28% for a free cell and 30% for a tower on a phone upright, 10% and 24% on its
+    side; in the trial 28 and 39, 19 and 29.
+  - **Little room is left:** 216 of 220 kB before the first picture. The next packet makes some first.
+  - **What the review found** (a second reader, before the pull request): eleven points. Ten are mended: the buttons went
+    or stood wrong when better models came late, and after a setting was changed; a double click on a cell could build; a
+    number key built what could not be seen. Each of these has a test that fails without the mending. Left as it is: the
+    second click of a double click on a button may choose the cell behind it, which costs nothing.
+  - **A check that was not steady is mended:** the test of a drag that is cut short read the view while the finger's last
+    move was still on its way.

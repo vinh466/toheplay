@@ -1,0 +1,276 @@
+// Acts on a cell in a real browser, run by looking.ts: a tower is built, raised, read about and sold by finger, by mouse
+// and by keys alone. What can be done is in near.test.ts, and so is where it stands; here it is tied to the page.
+import type { Page } from '@playwright/test';
+import type { Hex } from '../rules/hex.ts';
+import type { Trying } from '../tools/trying.ts';
+import { spots } from './bot.ts';
+import {
+  colours,
+  expect,
+  FIRST,
+  type Hand,
+  isInSight,
+  middleOf,
+  named,
+  rests,
+  towers,
+  VALLEY,
+  where,
+} from './hands.ts';
+
+declare const trying: Trying;
+
+interface Kept {
+  readonly game: { readonly gold: readonly number[]; readonly towers: readonly { kind: string; level: number }[] };
+}
+/** What the rules say there is; nothing is kept before the first order. */
+const built = (page: Page) =>
+  page.evaluate(() => {
+    const { game } = (trying.kept ?? { game: undefined }) as unknown as Partial<Kept>;
+    return game ? `${game.gold[0]}: ${game.towers.map(({ kind, level }) => `${kind} ${level}`).join(', ')}` : 'nothing';
+  });
+const FIRST_CELL = spots(FIRST)[0] as Hex;
+const card = (page: Page) => page.locator('#card');
+const act = (page: Page, id: string) => page.locator(`#act-${id}`);
+const boxOf = async (page: Page, id: string) => {
+  const box = await act(page, id).boundingBox({ timeout: 5000 });
+  if (!box) throw new Error(`no ${id}`);
+  return box;
+};
+
+/** With a finger the first touch shows and the second does it. */
+export async function byFinger(page: Page): Promise<void> {
+  const tap = async (id: string) => {
+    const { x, y } = middleOf(await boxOf(page, id));
+    await page.touchscreen.tap(x, y);
+  };
+  const choose = async () => {
+    const { x, y } = await where(page, FIRST_CELL);
+    await page.touchscreen.tap(x, y);
+    await rests(page);
+  };
+  await choose();
+  await expect(named(page, /^Cung, 50 vàng/)).toBeVisible();
+  await expect(card(page), 'nothing is told before it is asked').toBeHidden();
+  const before = await boxOf(page, 'arrow');
+  await tap('arrow');
+  await expect(card(page)).toContainText('Chạm lần nữa để xây');
+  expect(await built(page), 'looking changes nothing').toBe('nothing');
+  expect(await boxOf(page, 'arrow'), 'the button stays where the thumb is').toEqual(before);
+  // Another one is looked at, not built.
+  await tap('frost');
+  await expect(card(page)).toContainText('Băng');
+  expect(await built(page)).toBe('nothing');
+  await tap('arrow');
+  await tap('arrow');
+  await expect.poll(() => built(page)).toBe('100: arrow 0');
+  await expect(act(page, 'arrow'), 'the next one is built elsewhere').toBeHidden();
+
+  await choose();
+  await tap('raise');
+  await expect(card(page)).toContainText('Chạm lần nữa để nâng');
+  expect(await built(page)).toBe('100: arrow 0');
+  await tap('raise');
+  await expect.poll(() => built(page)).toBe('40: arrow 1');
+  // One goes on from there: what is too dear can be looked at, and is not done however often it is touched.
+  await tap('raise');
+  await tap('raise');
+  await expect(card(page)).toContainText(/Còn thiếu \d+ vàng/);
+  await tap('raise');
+  expect(await built(page)).toBe('40: arrow 1');
+
+  await tap('facts');
+  await expect(page.locator('#facts')).toContainText('Cung, cấp 2');
+  await expect(act(page, 'sell')).toBeHidden();
+  await named(page, 'Đóng').click();
+  await expect(page.locator('#facts')).toBeHidden();
+
+  // Two touches at once are one that slipped.
+  await tap('sell');
+  await tap('sell');
+  await expect(named(page, /^Bán thật\?/)).toBeVisible();
+  await expect(page.locator('[aria-live]').getByText(/Bán thật\?/), 'it is heard too').toHaveCount(1);
+  expect(await built(page)).toBe('40: arrow 1');
+  await page.waitForTimeout(600);
+  await tap('sell');
+  await expect.poll(() => towers(page)).toEqual([]);
+}
+
+/** A mouse shows by pointing, so one press does it; but for selling. */
+export async function byPointing(page: Page, hand: Hand): Promise<void> {
+  const point = async (id: string) => {
+    const { x, y } = middleOf(await boxOf(page, id));
+    await page.mouse.move(x, y);
+  };
+  const choose = async () => {
+    await hand.tap(page, await where(page, FIRST_CELL));
+    await rests(page);
+  };
+  await choose();
+  await point('cannon');
+  await expect(card(page)).toContainText('Pháo');
+  await point('arrow');
+  await expect(card(page)).toContainText('Cung');
+  await page.mouse.move(5, 300);
+  await expect(card(page)).toBeHidden();
+  expect(await built(page)).toBe('nothing');
+  await point('arrow');
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(() => built(page)).toBe('100: arrow 0');
+  await choose();
+  await point('sell');
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(named(page, /^Bán thật\?/)).toBeVisible();
+  expect(await built(page)).toBe('100: arrow 0');
+  await page.waitForTimeout(600);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(() => towers(page)).toEqual([]);
+}
+
+/** Nothing but keys: the numbers are the buttons in their order, and Escape goes back one step at a time. */
+export async function byNumbers(page: Page): Promise<void> {
+  const { keyboard } = page;
+  const board = page.locator('#board');
+  await board.focus();
+  await keyboard.press('ArrowRight');
+  await expect(act(page, 'arrow')).toBeVisible();
+  await keyboard.press('1');
+  await expect(card(page)).toContainText('Chạm lần nữa để xây');
+  await expect(page.locator('[aria-live]').getByText(/Cung/), 'a screen reader hears what it is worth').toHaveCount(1);
+  await keyboard.press('Escape');
+  await expect(card(page)).toBeHidden();
+  await expect(act(page, 'arrow'), 'the cell is still chosen').toBeVisible();
+  await keyboard.press('Escape');
+  await expect(act(page, 'arrow')).toBeHidden();
+  await keyboard.press('ArrowRight');
+  await keyboard.press('ArrowLeft');
+  for (let i = 0; i < 2; i++) await keyboard.press('1');
+  await expect.poll(() => built(page)).toBe('100: arrow 0');
+
+  // By the buttons themselves, as Tab reaches them.
+  await board.focus();
+  await keyboard.press('ArrowRight');
+  await keyboard.press('ArrowLeft');
+  await act(page, 'raise').focus();
+  await keyboard.press('Enter');
+  await expect(card(page)).toContainText('Chạm lần nữa để nâng');
+  await keyboard.press('Enter');
+  await expect.poll(() => built(page)).toBe('40: arrow 1');
+  await act(page, 'facts').focus();
+  await keyboard.press('Enter');
+  await expect(named(page, 'Đóng')).toBeFocused();
+  await keyboard.press('Escape');
+  await expect(act(page, 'facts')).toBeFocused();
+}
+
+/** Two clicks at once choose a cell and order nothing, wherever the buttons came to stand. */
+export async function byDoubleClick(page: Page): Promise<void> {
+  const free = FIRST.cells.filter(({ ground }) => ground === 'grass');
+  for (const hex of free) {
+    const { x, y } = await where(page, hex);
+    await page.mouse.dblclick(x, y);
+    await page.waitForTimeout(30);
+    expect(await built(page), `${hex.q},${hex.r}`).toBe('nothing');
+    await page.mouse.move(2, 2);
+    await page.evaluate(() => {
+      while (document.querySelector('[id^=act-]')) trying.back();
+    });
+    await rests(page);
+  }
+}
+
+/**
+ * The buttons stand at their block after everything that makes the view anew: a pause and a setting. And what
+ * has gone with the land is not pressed by a key.
+ */
+export async function staysAtItsBlock(page: Page): Promise<void> {
+  const free = FIRST.cells.filter(({ ground }) => ground === 'grass');
+  const edge = [free[0], free.at(-1), free[4]] as Hex[];
+  const tap = async (id: string) => {
+    const box = await page.locator(`#${id}`).boundingBox();
+    if (!box) throw new Error(`no ${id}`);
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  const choose = async (hex: Hex) => {
+    const { x, y } = await where(page, hex);
+    await page.touchscreen.tap(x, y);
+    await rests(page);
+    await expect(act(page, 'arrow')).toBeVisible();
+  };
+  /** Where the buttons are, from the block they belong to. */
+  const stand = async (hex: Hex) => {
+    await rests(page);
+    await page.waitForTimeout(150);
+    const [box, at] = [await boxOf(page, 'cannon'), await where(page, hex)];
+    return { x: Math.round((box.x - at.x) / 3), y: Math.round((box.y - at.y) / 3) };
+  };
+  for (const hex of edge) {
+    await choose(hex);
+    const before = await stand(hex);
+    await tap('pause');
+    await tap('settings');
+    await tap('set-palette');
+    await tap('back');
+    await tap('on');
+    expect(await stand(hex), `${hex.q},${hex.r}: after a setting`).toEqual(before);
+    await page.evaluate(() => trying.back());
+    await rests(page);
+  }
+  await choose(edge[0] as Hex);
+  await named(page, 'Lại gần').click();
+  await rests(page);
+  await page.evaluate(() => trying.scene.view.set({ x: 30, z: 30, cell: 120 }));
+  await expect(act(page, 'arrow')).toBeHidden();
+  await page.keyboard.press('1');
+  await expect(act(page, 'arrow'), 'the first key brings them back').toBeVisible();
+  await expect(card(page)).toBeHidden();
+  expect(await towers(page)).toEqual([]);
+}
+
+/** Better models bring another view, on a land that is larger than the glass; the buttons are where they were. */
+export async function staysWhenModelsCome(page: Page): Promise<void> {
+  await rests(page);
+  // The upper cells, for which the land has to make room.
+  const seen: { hex: Hex; y: number }[] = [];
+  for (const hex of spots(VALLEY)) if (await isInSight(page, hex)) seen.push({ hex, y: (await where(page, hex)).y });
+  const { hex } = seen.toSorted((a, b) => a.y - b.y)[0] ?? {};
+  if (!hex) throw new Error('no cell in sight');
+  const at = await where(page, hex);
+  await page.touchscreen.tap(at.x, at.y);
+  await rests(page);
+  await page.waitForTimeout(150);
+  const before = await boxOf(page, 'cannon');
+  const plain = await page.evaluateHandle(() => trying.scene);
+  await page.evaluate(() => trying.arrive());
+  await expect.poll(() => plain.evaluate((scene) => scene !== trying.scene)).toBe(true);
+  await rests(page);
+  await page.waitForTimeout(150);
+  const after = await boxOf(page, 'cannon');
+  expect(Math.hypot(after.x - before.x, after.y - before.y), 'the button moved').toBeLessThan(3);
+}
+
+/** The pale tower stands on the block, and the card is there at once: also when everything takes six times as long. */
+export async function atOnce(page: Page): Promise<void> {
+  const devtools = await page.context().newCDPSession(page);
+  const at = await where(page, FIRST_CELL);
+  await page.touchscreen.tap(at.x, at.y);
+  await rests(page);
+  await page.waitForTimeout(400);
+  const over = { x: at.x, y: at.y - 14 };
+  const [plain] = await colours(page, [over]);
+  await devtools.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  const took = await page.evaluate(() => {
+    const started = performance.now();
+    document.querySelector<HTMLElement>('#act-cannon')?.click();
+    return { ms: performance.now() - started, isThere: document.querySelector('#card') !== null };
+  });
+  await devtools.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  console.log(`the card of a cannon, six times slower: ${took.ms.toFixed(0)} ms`);
+  expect(took.isThere).toBe(true);
+  expect(took.ms, 'the card is ready').toBeLessThan(100);
+  await page.waitForTimeout(400);
+  expect((await colours(page, [over]))[0], 'a pale tower stands there').not.toEqual(plain);
+}

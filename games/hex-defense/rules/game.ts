@@ -175,14 +175,17 @@ export function step(level: Level, state: State): GameEvent[] {
 export const waveLength = (level: Level, wave: number): number =>
   Math.max(...(level.waves[wave - 1]?.groups ?? []).map((group) => group.after + (group.count - 1) * group.gap));
 
+/** An enemy's health in a wave, counted from 1. At least 1: without health it would be gone before anyone struck it. */
+export const healthOf = ({ waves, strength }: Level, wave: number, kind: EnemyKind): number =>
+  Math.max(1, Math.floor((ENEMIES[kind].health * (waves[wave - 1]?.health ?? 100) * strength) / 10_000));
+
 function spawn(level: Level, state: State): void {
   const wave = level.waves[state.wave - 1];
   const since = state.step - state.waveStep;
   for (const { enemy, count, gap, after, gate } of wave?.groups ?? []) {
     const passed = since - after;
     if (passed < 0 || passed % gap !== 0 || passed / gap >= count) continue;
-    // At least 1: an enemy without health would be gone before anyone struck it.
-    const health = Math.max(1, Math.floor((ENEMIES[enemy].health * (wave?.health ?? 100) * level.strength) / 10_000));
+    const health = healthOf(level, state.wave, enemy);
     // Where a gate has several roads, the enemies of a group take them in turn: no chance, so every phone agrees.
     const roads = level.map.gates[gate]?.roads ?? [];
     const road = roads[(passed / gap) % roads.length] as number;

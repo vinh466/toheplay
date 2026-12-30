@@ -295,6 +295,29 @@ describe('the view', () => {
     }
   });
 
+  it('goes beyond the edge for a chosen cell only, and not after another game began or it went home', () => {
+    for (const calm of [false, true])
+      for (const leave of ['open', 'goHome'] as const) {
+        const { rig } = rigOn(FIRST_LEVEL.map, PHONE, calm);
+        const drag = () => {
+          rig.down(1, 100, 300, 0);
+          for (const y of [320, 400, 500]) rig.move(1, 100, y, y);
+          rig.up(1, 900);
+          rest(rig);
+          return rig.view;
+        };
+        const before = drag();
+        let asked = 0;
+        rig.arrange(() => ({ x: 0, y: asked++ === 0 ? 120 : 0 }));
+        rest(rig);
+        expect(rig.view, 'it made room').not.toEqual(before);
+        if (leave === 'open') rig.open(false);
+        else rig.goHome();
+        rest(rig);
+        expect(drag(), `${leave}, ${calm ? 'calm' : 'moving'}`).toEqual(before);
+      }
+  });
+
   it('opens on the whole of a small land, which is home too', () => {
     const { rig } = rigOn(FIRST_LEVEL.map);
     const whole = rig.view;
