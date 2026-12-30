@@ -264,7 +264,8 @@ describe('what a tower did', () => {
     expect(the(card, 'card').says).toContain(copy.highest);
     expect(the(figures.with(card, both, 'small', cell), 'card').says).toContain(copy.highest);
     const glass = { width: 412, height: 763, insets: { top: 0, right: 0, bottom: 0, left: 0 }, measure: 1 };
-    const placed = stand(figures.with(book, both, 'small', cell), { glass, widthOf, copy, pages: new Map() });
+    const near = { block: { x: 200, top: 300, low: 360, half: 30 }, way: 'updown' } as const;
+    const placed = stand(figures.with(book, both, 'small', cell), { glass, widthOf, copy, pages: new Map(), near });
     expect(placed.find(({ id }) => id === 'facts')).toMatchObject({
       face: { ahead: [], aheadIs: copy.highest },
       parts: { did: expect.any(Number), aheadIs: expect.any(Number) },
