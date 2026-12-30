@@ -35,4 +35,6 @@ export const frost: TowerLook = {
   lamp: new Color('#3fbdf5'),
   kick: { back: 0, dip: 0.06 },
   shot: { shape: 'ball', size: 1.1, colour: ICE, from: 1.3, arc: 0, halo: 1.3, burst: ICE, chips: 5 },
+  number: new Color('#a5e6ff'),
+  chart: ['#0e8fc7', '#6cc7f5'],
 };

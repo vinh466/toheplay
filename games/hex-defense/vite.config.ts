@@ -113,6 +113,9 @@ export default defineConfig({
   build: {
     outDir: fileURLToPath(new URL('./dist', import.meta.url)),
     emptyOutDir: true,
+    // The first script in one file. Otherwise what a later part shares with it is cut out into small files, which cost
+    // more than they carry: 1.5 kB of what a phone waits for before the first picture.
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'first', tags: ['$initial'] }] } } },
     // Three.js asks for its licence in every copy.
     license: { fileName: LICENCES },
   },

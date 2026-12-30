@@ -8,7 +8,9 @@ import { UNIT } from '../../rules/hex.ts';
 import type { Hour, Level } from '../../rules/level.ts';
 import type { Copy } from '../ui/copy.ts';
 import type { Icon } from './icons.ts';
+import type { Lent } from './paint.ts';
 import type { Tone } from './skins.ts';
+import type { Stand } from './where.ts';
 
 /**
  * Q-068: what the keep has; the waves; the boss; time; people and the meter; the camera; what is next. Then the small map,
@@ -37,7 +39,9 @@ export type Place =
   | 'around'
   | 'sheet'
   | 'corner'
-  | 'row';
+  | 'row'
+  /** What one's towers do (figures.ts), over the small map. */
+  | 'meter';
 
 export interface Bead {
   readonly hour: Hour;
@@ -62,7 +66,7 @@ export type Face =
   | { readonly as: 'tile'; readonly tone: Tone; readonly icon?: Icon; readonly text?: string; readonly name?: string }
   | { readonly as: 'counts'; readonly lives: number; readonly gold: number }
   | { readonly as: 'waves'; readonly beads: readonly Bead[]; readonly text: string }
-  | { readonly as: 'coming'; readonly title: string; readonly foes: readonly Foes[] }
+  | { readonly as: 'coming'; readonly title: string; readonly foes: readonly Foes[]; readonly past?: string }
   | { readonly as: 'button'; readonly icon: Icon; readonly text: string }
   | { readonly as: 'note'; readonly text: string }
   /** Points at a place out of sight. */
@@ -104,7 +108,14 @@ export type Face =
       readonly rows: readonly (readonly [name: string, value: string])[];
       readonly aheadIs: string;
       readonly ahead: readonly { readonly picture: string; readonly name: string }[];
+      /** What it did so far. */
+      readonly did?: { readonly about: string; readonly rows: readonly (readonly [name: string, value: string])[] };
     }
+  /**
+   * Drawn by a function that came with it, after the first picture. `data` is what it shows: another one, another
+   * picture. The first of a list may place the whole list.
+   */
+  | { readonly as: 'lent'; readonly data: unknown; readonly draw: Lent; readonly stand?: Stand }
   | { readonly as: 'veil' }
   /** An element of the page itself, which stands where the list says. */
   | { readonly as: 'page' };
