@@ -5,26 +5,16 @@
 // `pnpm conformance` runs this, on every pull request.
 
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { chromium, webkit } from '@playwright/test';
-import { build, type Rolldown } from 'vite';
 import { BAKED } from '../tools/bake.ts';
+import { oneFile } from '../tools/one-file.ts';
 import type * as Everywhere from './everywhere.ts';
 import known from './known.json' with { type: 'json' };
 import { complaintsOf } from './page.ts';
 import { sketches } from './sketches.ts';
 
-const result = (await build({
-  configFile: false,
-  logLevel: 'error',
-  build: {
-    write: false,
-    lib: { entry: fileURLToPath(new URL('./everywhere.ts', import.meta.url)), formats: ['iife'], name: 'everywhere' },
-  },
-})) as Rolldown.RolldownOutput[];
-const code = result[0]?.output[0].code;
-if (!code) throw new Error('what runs everywhere did not build');
+const { script: code } = await oneFile('../test/everywhere.ts', 'everywhere');
 const files = sketches();
 if (files.length === 0) throw new Error('no sketches');
 const models = readFileSync(BAKED).toString('base64');

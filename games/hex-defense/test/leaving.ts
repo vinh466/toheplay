@@ -1,6 +1,7 @@
 // Opens a level, plays and draws it, and leaves it, again and again on one renderer, and counts what stays on the
 // graphics card; then the same with what draws the HUD. For engines.ts: it needs a browser. The count is taken at WebGL itself, of what was made less what was
 // deleted, so it also sees what Three.js forgot.
+
 import { WebGLRenderer } from 'three';
 import { actionsOf } from '../client/hud/actions.ts';
 import { around, facts, type Looking } from '../client/hud/chosen.ts';
@@ -16,6 +17,7 @@ import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
 import { command, newGame, step } from '../rules/game.ts';
 import { createTrials } from '../rules/trial.ts';
 import { spots } from './bot.ts';
+import { everyMonster } from './everyone.ts';
 
 const COUNTED = ['Buffer', 'Texture', 'Framebuffer', 'Renderbuffer', 'Program', 'Shader', 'VertexArray'] as const;
 type Held = Record<(typeof COUNTED)[number], number>;
@@ -66,7 +68,7 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
   const left: Held[] = [];
   let open = { ...held };
   for (let i = 0; i < times; i++) {
-    const pieces = await readPieces(bytes.slice(0));
+    const pieces = { ...(await readPieces(bytes.slice(0))), monsters: await everyMonster() };
     const scene = createScene(renderer, { map: LEVEL.map, season: 'green', pieces, onSky: () => {} });
     const state = newGame(LEVEL);
     state.gold = [100_000];
@@ -105,7 +107,7 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
 
 /** The HUD with everyone who comes in its portraits, then the pause over it, then a chosen tower and all about it. */
 export async function openAndLeaveHud(times: number, models: string): Promise<Leaving> {
-  const pieces = await readPieces(bytesOf(models));
+  const pieces = { ...(await readPieces(bytesOf(models))), monsters: await everyMonster() };
   const renderer = new WebGLRenderer({ alpha: true });
   renderer.setSize(360, 640, false);
   const held = count(renderer.getContext());

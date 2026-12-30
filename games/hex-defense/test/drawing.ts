@@ -2,17 +2,23 @@
 import { readFileSync } from 'node:fs';
 import { Camera, DirectionalLight, InstancedMesh, Mesh, Scene, type WebGLRenderer } from 'three';
 import { vi } from 'vitest';
-import { readPieces } from '../client/scene/reader.ts';
+import type { Monster } from '../client/scene/monsters.ts';
+import type { Pieces } from '../client/scene/pieces.ts';
+import { readMonster, readPieces } from '../client/scene/reader.ts';
 import { createScene } from '../client/scene/scene.ts';
+import { ENEMIES, type EnemyKind } from '../content/units.ts';
 import type { GameMap } from '../rules/map.ts';
 import { BAKED } from '../tools/bake.ts';
+import { monsterFile } from '../tools/bake-monsters.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
 
-const file = readFileSync(BAKED);
-export const pieces = await readPieces(
-  file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer,
-);
+const bytesOf = (path: string): ArrayBuffer => Uint8Array.from(readFileSync(path)).buffer;
+const KINDS = Object.keys(ENEMIES) as EnemyKind[];
+export const monsters = Object.fromEntries(
+  await Promise.all(KINDS.map(async (kind) => [kind, await readMonster(bytesOf(monsterFile(kind)))] as const)),
+) as Readonly<Record<EnemyKind, Monster>>;
+export const pieces: Pieces = { ...(await readPieces(bytesOf(BAKED))), monsters };
 
 /** The land of a sketch. */
 export function landOf(name: string): GameMap {

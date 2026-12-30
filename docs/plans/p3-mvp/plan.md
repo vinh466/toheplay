@@ -223,7 +223,7 @@ settled Q-055 to Q-059 and ADR-0016 and ADR-0017 as proposed, and asked that the
 | *Stop* | | | *The owner opens the island, the valley and one land for friends on a real phone. Pictures a second go in the log, and settle how large a map may be. The valley is done (2026-12-30: 60, for 20 minutes); a land for friends follows with `td-coop`.* |
 | *3. Three levels worth playing* | | | *Levels 1 to 3, whole: picture, sound, screens.* |
 | [`td-balance`](packets/td-balance.md) | T2 | `td-levels` | The lab and its targets; the machine that finds each level's strength; new numbers, so that cannons alone no longer win; cannons that break ice. |
-| `td-art` | T2 | `td-world` | Monsters from the packs in our light, and how they walk and fall; loading them with their level. |
+| [`td-art`](packets/td-art.md) | T2 | `td-world` | Monsters from the packs in our light, and how they walk and fall; loading them with their level. |
 | `game-sound` | T2 | — | `game-ui` plays recorded sounds and loops, with a volume for each group and a limit on voices. |
 | `td-feel` | T2 | `td-art`, `game-sound` | Recoil, hits, falls, building; ice on a slowed enemy; sound; the simpler picture for weak phones, and the pictures a second of the last wave. |
 | [`whole-screen`](packets/whole-screen.md) | T3 for the contract (ADR-0018) | — | A game may ask for the whole screen: the hub's bar goes once it is ready, the game says when the player leaves and when the sound goes off; "back" goes through the hub, which shows its bar when a game does not answer. The ADR first. |

@@ -554,17 +554,17 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture | 220 kB gz | 216 | 209 |
+| Script before the first picture | 220 kB gz | 217 | 209 |
 | Script beside and after it | – | 22: what reads the models, and the settings | – |
-| Models | 500 kB gz | 152, land and towers, near and far; 308 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
+| Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | none | – |
 | Fonts | 70 kB | 46 | 67 |
 | What the HUD hides of 412 × 763 | 20% before a wave, 26% with everything | 20%, and 22% while the first line says what to do; at most 26% | 18%; 25% |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
 | To open a map, files there, CPU 6 times slower | 3 s | 0.2 to 0.3 s on that phone, for the land alone | 2.7 s; 3.6 to 4.0 for friends, a sixth to a quarter of it work the game will not do |
 | Draw calls | 60; 70 for the whole of a land for friends | 25 for the first level, 32 to 50 for the sixteen lands, 27 to 33 near; **37 to 86** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
-| Triangles, 150 enemies, shadows included | 350,000 | 215,000 to 278,000 whole, 133,000 to 270,000 near; in the picture that draws the shadows again at most 351,000 near and 332,000 whole, but **370,000 and 396,000** for the whole of the two largest lands, and **455,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
-| Script time of a picture, CPU 6 times slower, 95% | 30 ms | 11 in the middle of 15 pictures, 15 to 21 the slowest | 24 to 51, not tuned |
+| Triangles, 150 enemies, shadows included | 350,000 | 111,000 to 218,000 whole, 124,000 to 250,000 near; in the picture that draws the shadows again at most 286,000 whole and 332,000 near. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
+| Script time of a picture, CPU 6 times slower, 95% | 30 ms | 13 to 14 in the middle of 15 pictures, 17 to 23 the slowest | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | 60 for 20 minutes, no slower when warm; without the HUD, sound and effects, which are still to come. Two gaps of seconds, [not from drawing](../../research/2026-12-30-a-hud-before-code.md#1-the-phone) `[A]` | – |
 | Save | 16 of 64 KiB | about 5 kB | – |
 | Cell one builds on, at the start, 360 px phone | 44 px | 44 | 54 |

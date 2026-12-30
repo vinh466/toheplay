@@ -1,6 +1,8 @@
 // The page of try.ts: a bar to choose a land, an hour and a season, and the real game below it, without the hub. What is
 // chosen is in the address, so a page can be passed on and opened again.
+
 import type { JsonValue, Session } from '@toheplay/game-sdk';
+import { everyMonster } from '../test/everyone.ts';
 import '../client/ui/style.css';
 import './trying.css';
 import { type Playing, startGame } from '../client/game.ts';
@@ -144,7 +146,8 @@ export interface Trying extends Playing {
   /** Where the middle of a cell is on the page. */
   where(hex: Hex): { readonly x: number; readonly y: number };
 }
-readPieces(bytes).then((pieces) => {
+Promise.all([readPieces(bytes), everyMonster()]).then(([world, monsters]) => {
+  const pieces = { ...world, monsters };
   const drawn = levelOn(land.map, { season, hours: [{ from: 0, hour }] });
   // For tests: how much the keep bears, and how many come in each group.
   const foes = asked.get('foes');

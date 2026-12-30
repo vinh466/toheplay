@@ -11,16 +11,18 @@ import {
   SphereGeometry,
 } from 'three';
 import type { EnemyKind, TowerKind } from '../../content/units.ts';
-import type { GameEvent, State } from '../../rules/game.ts';
+import type { Foe, GameEvent, State } from '../../rules/game.ts';
 import { type Hex, hexKey, sameHex, UNIT } from '../../rules/hex.ts';
 import { MAX_WAVE } from '../../rules/level.ts';
 import type { GameMap, Road } from '../../rules/map.ts';
 import { TILT } from './camera.ts';
 import { ICE } from './colours.ts';
 import { type Crowd, createCrowd } from './crowd.ts';
+import { PLAIN_TOP, plain } from './enemies/plain.ts';
 import type { ShotLook } from './look.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from './looks.ts';
 import type { Lamps, Materials } from './materials.ts';
+import type { Clip, Monster } from './monsters.ts';
 import type { Pieces } from './pieces.ts';
 import { alongRoad, SQRT3, surfaceAt, toWorld } from './place.ts';
 
@@ -33,6 +35,26 @@ const HEALTH_BACK = new Color('#141a30');
 const COLD = new Color(0.75, 1.25, 1.9);
 /** How long a burst is seen. */
 export const PUFF_MS = 320;
+/** How long one who fell lies there, and how long it then takes to sink into the ground. */
+const LIES_MS = 260;
+const SINKS_MS = 320;
+/** The most who can lie there at once; past it the first to fall is gone. */
+const FALLEN = 40;
+
+/** One who fell: it is no part of the game any more, only of the picture. */
+interface Fallen {
+  readonly kind: EnemyKind;
+  readonly monster: Monster;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly turn: number;
+  readonly colour: Color;
+  readonly born: number;
+}
+
+/** The moment of a clip, as the table of moves counts them; `share` of 0 is its first, 1 its last. */
+const momentOf = ({ from, count }: Clip, share: number) => from + Math.min(share * count, count - 0.001);
 
 interface Puff {
   readonly x: number;
@@ -59,34 +81,40 @@ export interface Eye {
   readonly without?: Hex | undefined;
   /** Whether a place, or its lamplight, may be on the screen. */
   sees(x: number, z: number): boolean;
+  /** One is close enough to see near shapes. */
+  readonly isNear: boolean;
 }
-const ALL: Eye = { liftOf: () => 0, sees: () => true };
+const ALL: Eye = { liftOf: () => 0, sees: () => true, isNear: true };
 
 export interface Actors {
   /** Takes note of what a step did. */
   show(events: readonly GameEvent[], now: number): void;
+  /** Forgets what is left of a game. */
+  clear(): void;
   draw(state: State, between: number, now: number, eye?: Eye): void;
-  /** A burst is still in the picture. */
+  /** A burst, or one who fell, is still in the picture. */
   readonly busy: boolean;
   dispose(): void;
 }
 
+/** `calm`: nobody moves a leg; they only go along their road. Nor does one tell this of falls then (game.ts). */
 export function createActors(
   scene: Scene,
   map: GameMap,
   pieces: Pieces,
   materials: Omit<Materials, 'ground' | 'pale'>,
   lamps: Lamps,
+  calm = false,
 ): Actors {
   const room = roomOn(map);
   const crowds: Crowd[] = [];
-  const crowd = (geometry: BufferGeometry, material: Material, most: number): Crowd => {
-    const made = createCrowd(scene, geometry, material, most);
+  const crowd = (geometry: BufferGeometry, material: Material, most: number, poses = false): Crowd => {
+    const made = createCrowd(scene, geometry, material, most, { poses });
     crowds.push(made);
     return made;
   };
-  const standing = (geometry: BufferGeometry, material: Material, most: number): Crowd => {
-    const made = crowd(geometry, material, most);
+  const standing = (geometry: BufferGeometry, material: Material, most: number, poses = false): Crowd => {
+    const made = crowd(geometry, material, most, poses);
     made.mesh.receiveShadow = true;
     return made;
   };
@@ -104,10 +132,20 @@ export function createActors(
       return made;
     }),
   );
-  const foes: Record<EnemyKind, Crowd> = eachLook(ENEMY_LOOKS, ({ model }) =>
-    standing(model(), materials.smooth, room.foes),
-  );
-  const shades = crowd(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), materials.shade, room.foes);
+  /** What only those who walk need, to be given back. */
+  const owned: { dispose(): void }[] = [];
+  const foes = Object.fromEntries(
+    (Object.keys(ENEMY_LOOKS) as EnemyKind[]).map((kind) => {
+      const monster = pieces.monsters[kind];
+      if (!monster) return [kind, standing(plain(ENEMY_LOOKS[kind].paint), materials.smooth, room.foes)];
+      const moves = monster.moves();
+      const material = materials.walking(moves);
+      owned.push(moves, material);
+      return [kind, standing(monster.shape(), material, room.foes + FALLEN, true)];
+    }),
+  ) as Record<EnemyKind, Crowd>;
+  const nearShapes = Object.entries(pieces.monsters) as [EnemyKind, Monster][];
+  const shades = crowd(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), materials.shade, room.foes + FALLEN);
   // The bars and halos face the camera; the pools lie on the ground.
   const bars = crowd(new PlaneGeometry(1, 0.13).rotateX(-TILT), materials.flat, 2 * room.foes);
   const shots: Record<ShotLook['shape'], Crowd> = {
@@ -128,6 +166,11 @@ export function createActors(
     return { ...toWorld(here.q, here.r), y: surfaceAt(map, here) };
   };
   let alive: Puff[] = [];
+  let fallen: Fallen[] = [];
+  /** The time of the last picture that had one. */
+  let seenAt = 0;
+  /** Which way each enemy looked in the last picture, and whether it was cold. */
+  const looked = new Map<number, { turn: number; colour: Color }>();
   /** Where each tower last aimed, by cell. */
   const aims = new Map<string, number>();
 
@@ -153,7 +196,27 @@ export function createActors(
     }
   }
 
+  /** How it stands on its way: a monster walks as far as it has come, so its feet hold the ground, and frost slows them. */
+  function stanceOf({ kind, id }: Foe, distance: number, now: number) {
+    const { size } = ENEMY_LOOKS[kind];
+    const monster = pieces.monsters[kind];
+    if (!monster) {
+      const beat = now * 0.008 + id * 1.7;
+      return {
+        rise: Math.abs(Math.sin(beat)) * 0.1,
+        height: size * (1 + Math.sin(beat * 2) * 0.05),
+        pose: 0,
+        top: PLAIN_TOP,
+      };
+    }
+    // Not all in step.
+    const rounds = ((distance / UNIT) * SQRT3) / (monster.stride * size) + id * 0.37;
+    const pose = calm ? 0 : momentOf(monster.walk, rounds - Math.floor(rounds));
+    return { rise: 0, height: size, pose, top: monster.top };
+  }
+
   function drawFoes(state: State, between: number, now: number, { sees }: Eye): void {
+    looked.clear();
     for (const foe of state.foes) {
       const { size } = ENEMY_LOOKS[foe.kind];
       const road = map.roads[foe.road] as Road;
@@ -163,18 +226,35 @@ export function createActors(
       // It looks a little ahead, so it turns before the corner; and never fully away, so its face shows.
       const next = alongRoad(map, road, Math.min(road.length, distance + UNIT * 0.4));
       const turn = next.x === x && next.z === z ? 0 : Math.atan2(next.x - x, next.z - z) * 0.6;
-      const beat = now * 0.008 + foe.id * 1.7;
+      const { rise, height, pose, top: high } = stanceOf(foe, distance, now);
       shades.add(x, ground + 0.03, z, SHADE, size * 2.9);
-      const y = ground + Math.abs(Math.sin(beat)) * 0.1;
-      const squash = 1 + Math.sin(beat * 2) * 0.05;
-      foes[foe.kind].add(x, y, z, foe.slow > 0 ? COLD : WHITE, size, size * squash, turn);
+      const y = ground + rise;
+      const colour = foe.slow > 0 ? COLD : WHITE;
+      looked.set(foe.id, { turn, colour });
+      foes[foe.kind].add(x, y, z, colour, size, height, turn, pose);
       if (foe.slow > 0) halos.add(x, y + size, z + size, dim(ICE, 0.03), size * 4);
       if (foe.health >= foe.maxHealth) continue;
       const left = Math.max(0.06, foe.health / foe.maxHealth);
       const wide = 0.5 + size;
-      const top = y + size * 2.3 + 0.24;
+      const top = y + size * high + 0.38;
       bars.add(x, top, z, HEALTH_BACK, wide + 0.06, 1.5);
       bars.add(x - (wide * (1 - left)) / 2, top + 0.02, z + 0.02, left > 0.4 ? HEALTH : HEALTH_LOW, wide * left, 1);
+    }
+  }
+
+  /** By the clock on the wall, as bursts are: a pause or a slower time does not hold a fall. */
+  function drawFallen(time: number): void {
+    // Drawn without a time (a new size, a pause), one who fell lies as in the last picture.
+    if (time !== 0) seenAt = time;
+    const now = seenAt;
+    fallen = fallen.filter(({ born, monster }) => now - born < monster.fallMs + LIES_MS + SINKS_MS);
+    for (const { kind, monster, x, y, z, turn, colour, born } of fallen) {
+      const { size } = ENEMY_LOOKS[kind];
+      const age = now - born;
+      const sunk = MathUtils.clamp((age - monster.fallMs - LIES_MS) / SINKS_MS, 0, 1);
+      const pose = momentOf(monster.fall, Math.min(1, age / monster.fallMs));
+      if (sunk === 0) shades.add(x, y + 0.03, z, SHADE, size * 2.9);
+      foes[kind].add(x, y - sunk * sunk * size * monster.top, z, colour, size, size, turn, pose);
     }
   }
 
@@ -211,26 +291,44 @@ export function createActors(
     show(events, now) {
       for (const event of events) {
         if (event.type === 'kill') {
-          alive.push({ ...at(event.at), size: ENEMY_LOOKS[event.kind].size * 1.7, colour: WHITE, born: now });
+          const { id, kind } = event;
+          const monster = pieces.monsters[kind];
+          const place = at(event.at);
+          const was = looked.get(id);
+          // One that was not in the picture falls unseen. A plain shape has no fall, so it leaves a burst.
+          if (monster && was) fallen = [...fallen, { ...place, ...was, kind, monster, born: now }].slice(-FALLEN);
+          else if (!monster) alive.push({ ...place, size: ENEMY_LOOKS[kind].size * 1.7, colour: WHITE, born: now });
         } else if (event.type === 'hit' && event.splash > 0) {
           const { burst } = TOWER_LOOKS[event.kind].shot;
           alive.push({ ...at(event.at), size: (event.splash / UNIT) * SQRT3 * 0.8, colour: burst, born: now });
         }
       }
     },
+    clear() {
+      alive = [];
+      fallen = [];
+      looked.clear();
+      aims.clear();
+    },
     draw(state, between, now, eye = ALL) {
       for (const each of crowds) each.clear();
       drawTowers(state, eye);
+      for (const [kind, { near }] of nearShapes) {
+        const { geometry } = foes[kind].mesh;
+        if (eye.isNear) geometry.setDrawRange(0, near);
+        else geometry.setDrawRange(near, Number.POSITIVE_INFINITY);
+      }
       drawFoes(state, between, now, eye);
+      drawFallen(now);
       drawShots(state, between);
       drawPuffs(now);
       for (const each of crowds) each.commit();
     },
     get busy() {
-      return alive.length > 0;
+      return alive.length > 0 || fallen.length > 0;
     },
     dispose() {
-      for (const each of crowds) each.dispose();
+      for (const each of [...crowds, ...owned]) each.dispose();
     },
   };
 }

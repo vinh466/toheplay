@@ -6,15 +6,14 @@
 // land.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
-import { build, type Rolldown } from 'vite';
 import { HOURS, SEASONS } from '../rules/level.ts';
 import { complaintsOf } from '../test/page.ts';
 import type * as Picturing from '../test/picturing.ts';
 import { sketches } from '../test/sketches.ts';
 import { BAKED } from './bake.ts';
+import { oneFile } from './one-file.ts';
 
 const BUDGET = { calls: 60, triangles: 350_000, script: 30 } as const;
 /** A budget is a wish, this is the end. */
@@ -31,20 +30,7 @@ const { values } = parseArgs({
   },
 });
 
-const result = (await build({
-  configFile: false,
-  logLevel: 'error',
-  build: {
-    write: false,
-    lib: {
-      entry: fileURLToPath(new URL('../test/picturing.ts', import.meta.url)),
-      formats: ['iife'],
-      name: 'picturing',
-    },
-  },
-})) as Rolldown.RolldownOutput[];
-const code = result[0]?.output[0].code;
-if (!code) throw new Error('the picture did not build');
+const { script: code } = await oneFile('../test/picturing.ts', 'picturing');
 const models = values.plain ? undefined : readFileSync(BAKED).toString('base64');
 const lands = sketches()
   .map((land, i) => ({ ...land, name: land.name.replace('.json', ''), season: SEASONS[i % SEASONS.length] ?? 'green' }))

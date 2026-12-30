@@ -146,5 +146,25 @@
       "tiles/roads/hex_road_M.bin": "10aa9769f544e3b7f04e1cfc632f2b3592701c3f49e3c1100fd96d82a0e707a5",
       "tiles/roads/hex_road_M.gltf": "69a0731190b501401f03dad95dc5f647d602bf9edc5b1ffadafbc7c544df2cc0"
     }
+  },
+  {
+    "folder": "quaternius-monsters",
+    "name": "Ultimate Monsters, four of them",
+    "author": "Quaternius",
+    "page": "https://quaternius.com/packs/ultimatemonsters.html",
+    "licence": "CC0-1.0",
+    "read": "2026-12-30",
+    "files": {
+      "blue-demon.glb": "6a8e743deba6f43f0f9b1e702016b04ddba1d3bf73b7101d2c86d64ae526f87c",
+      "dino.glb": "19b9a3841ebfd7595da9cd595b74e231da29730fe8030a2d17a021bc26b563ef",
+      "green-spiky-blob.glb": "ad5e8b1cdf8c0d328b4b44537d3da8fa98119a9a99fb6163e2f325dbb8bbecc1",
+      "pink-slime.glb": "34bb111a7931bb957f992e127d71fac321aaeea1bdcc7da56fa5aba55c83d783"
+    },
+    "stated": {
+      "blue-demon.glb": "https://poly.pizza/m/S7jYW6Amye",
+      "dino.glb": "https://poly.pizza/m/wuerCFCWNR",
+      "green-spiky-blob.glb": "https://poly.pizza/m/IoWG5F9WUc",
+      "pink-slime.glb": "https://poly.pizza/m/AyP8sQmDLh"
+    }
   }
 ]

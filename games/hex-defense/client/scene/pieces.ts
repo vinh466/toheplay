@@ -1,6 +1,8 @@
 // The free pack's pieces, as numbers, from the one file they are baked into (tools/bake.ts). If the file does not come,
 // each has a plain shape of its colour: missing is not broken, and the game can be played.
 import { CylinderGeometry } from 'three';
+import type { EnemyKind } from '../../content/units.ts';
+import { loadMonsters, type Monsters } from './monsters.ts';
 
 export interface Piece {
   /** Three numbers a corner. */
@@ -16,10 +18,27 @@ export interface Pieces {
   get(name: string, far?: boolean): Piece;
   /** They came, and are not stand-ins. */
   readonly real: boolean;
+  /** The enemies whose models came. */
+  readonly monsters: Monsters;
 }
 
-/** Never fails: without the file there are stand-ins. */
-export async function loadPieces(): Promise<Pieces> {
+/** How long the land, once it is there, waits for a monster that has not come. All were asked for at the same time. */
+const PATIENCE_MS = 3000;
+
+/** Never fails: without the file there are stand-ins. `enemies`: those of the level. */
+export async function loadPieces(enemies: readonly EnemyKind[]): Promise<Pieces> {
+  const late = new AbortController();
+  const monsters = loadMonsters(enemies, late.signal);
+  const land = await loadLand();
+  const wait = setTimeout(() => late.abort(new Error('too late')), PATIENCE_MS);
+  try {
+    return { ...land, monsters: await monsters };
+  } finally {
+    clearTimeout(wait);
+  }
+}
+
+async function loadLand(): Promise<Pieces> {
   try {
     // Both at once. The reader is a file of its own: the game can begin with plain shapes before it is there.
     const [{ readPieces }, answer] = await Promise.all([
@@ -59,6 +78,7 @@ export function standIns(): Pieces {
   const made = new Map<string, Piece>();
   return {
     real: false,
+    monsters: {},
     get(name) {
       const known = made.get(name);
       if (known) return known;

@@ -14,13 +14,31 @@ export interface Crowd {
   readonly mesh: InstancedMesh;
   clear(): void;
   /** Puts one more in the picture; past the room, nothing. */
-  add(x: number, y: number, z: number, colour: Color, size?: number, height?: number, turn?: number): void;
+  add(
+    x: number,
+    y: number,
+    z: number,
+    colour: Color,
+    size?: number,
+    height?: number,
+    turn?: number,
+    pose?: number,
+  ): void;
   /** Sends what was added to the graphics card. */
   commit(): void;
   dispose(): void;
 }
 
-export function createCrowd(scene: Scene, geometry: BufferGeometry, material: Material, room: number): Crowd {
+/** With `poses` each has a moment of its own in the table of moves (monsters.ts). */
+export function createCrowd(
+  scene: Scene,
+  geometry: BufferGeometry,
+  material: Material,
+  room: number,
+  { poses: hasPoses = false } = {},
+): Crowd {
+  const poses = hasPoses ? new InstancedBufferAttribute(new Float32Array(room), 1) : undefined;
+  if (poses) geometry.setAttribute('pose', poses);
   const mesh = new InstancedMesh(geometry, material, room);
   // There from the start: the first one in the picture needs no other shader.
   mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(room * 3), 3);
@@ -34,7 +52,7 @@ export function createCrowd(scene: Scene, geometry: BufferGeometry, material: Ma
     clear() {
       mesh.count = 0;
     },
-    add(x, y, z, colour, size = 1, height = size, turn = 0) {
+    add(x, y, z, colour, size = 1, height = size, turn = 0, pose = 0) {
       if (mesh.count >= room) return;
       slot.position.set(x, y, z);
       slot.rotation.set(0, turn, 0);
@@ -42,11 +60,12 @@ export function createCrowd(scene: Scene, geometry: BufferGeometry, material: Ma
       slot.updateMatrix();
       mesh.setMatrixAt(mesh.count, slot.matrix);
       mesh.setColorAt(mesh.count, colour);
+      poses?.setX(mesh.count, pose);
       mesh.count += 1;
     },
     commit() {
       if (mesh.count === 0) return;
-      for (const values of [mesh.instanceMatrix, mesh.instanceColor]) {
+      for (const values of [mesh.instanceMatrix, mesh.instanceColor, poses]) {
         if (!values) continue;
         values.clearUpdateRanges();
         values.addUpdateRange(0, mesh.count * values.itemSize);

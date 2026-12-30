@@ -1,23 +1,36 @@
 // What of the picture can be looked at without a graphics card. The rest: engines.ts.
-import { BufferGeometry, Color, InstancedMesh, Mesh, MeshBasicMaterial, Scene, Vector3, Vector4 } from 'three';
+import {
+  BufferGeometry,
+  Color,
+  InstancedMesh,
+  type Material,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  Scene,
+  type Texture,
+  Vector3,
+  Vector4,
+} from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SPEEDS } from '../client/save.ts';
 import { createActors, PUFF_MS } from '../client/scene/actors.ts';
 import { createBlock } from '../client/scene/block.ts';
 import { createCrowd } from '../client/scene/crowd.ts';
+import { PLAIN_TOP, plain } from '../client/scene/enemies/plain.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from '../client/scene/looks.ts';
 import { createMaterials } from '../client/scene/materials.ts';
 import { createPalette } from '../client/scene/paints.ts';
 import { alongRoad, RISE, surfaceAt, toHex, toWorld } from '../client/scene/place.ts';
 import { LEVELS } from '../content/levels.ts';
 import { ENEMIES, type EnemyKind, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
-import { newGame, type State } from '../rules/game.ts';
+import { type Foe, newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../rules/hex.ts';
 import { MAX_CELLS } from '../rules/land.ts';
 import { MAX_WAVE } from '../rules/level.ts';
 import type { Cell, GameMap } from '../rules/map.ts';
 import { spots } from './bot.ts';
-import { landOf, pieces, sceneOn } from './drawing.ts';
+import { landOf, monsters, pieces, sceneOn } from './drawing.ts';
 
 const LEVEL = LEVELS[0] as (typeof LEVELS)[number];
 const KINDS = Object.keys(TOWERS) as TowerKind[];
@@ -25,13 +38,24 @@ const KINDS = Object.keys(TOWERS) as TowerKind[];
 type One = MeshBasicMaterial;
 type Five = [One, One, One, One, One];
 
-function actorsOn(map: GameMap) {
+/** `plain`: the enemies' models did not come. */
+function actorsOn(map: GameMap, { plain = false, calm = false } = {}) {
   const scene = new Scene();
   const [stone, smooth, flat, glowing, shade] = Array.from({ length: 5 }, () => new MeshBasicMaterial()) as Five;
-  const actors = createActors(scene, map, pieces, { stone, smooth, flat, glowing, shade }, { value: 1 });
+  /** Whose material it is, by its table of moves. */
+  const walks = new Map<Material, Texture>();
+  const walking = (moves: Texture) => {
+    const material = new MeshBasicMaterial();
+    walks.set(material, moves);
+    return material;
+  };
+  const materials = { stone, smooth, flat, glowing, shade, walking };
+  const own = plain ? { ...pieces, monsters: {} } : pieces;
+  const actors = createActors(scene, map, own, materials, { value: 1 }, calm);
   const crowds = () => scene.children.filter((each) => each instanceof InstancedMesh);
   const standing = () => crowds().filter((each) => each.material === stone || each.material === smooth);
-  return { scene, actors, crowds, standing, materials: [stone, smooth, flat, glowing, shade] as const };
+  const walkers = () => crowds().filter((each) => walks.has(each.material as Material));
+  return { scene, actors, crowds, standing, walkers, walks, materials: [stone, smooth, flat, glowing, shade] as const };
 }
 
 describe('the looks', () => {
@@ -52,12 +76,11 @@ describe('the looks', () => {
         expect(Math.max(...highest), `${kind} ${level}`).toBeLessThan(top + 0.55);
       }
     }
-    for (const kind of Object.keys(ENEMIES) as EnemyKind[]) {
-      const geometry = ENEMY_LOOKS[kind].model();
-      geometry.computeBoundingBox();
-      expect(geometry.boundingBox?.max.x, kind).toBeCloseTo(1, 0);
-      expect(geometry.boundingBox?.min.y, kind).toBeCloseTo(0, 0);
-    }
+    const geometry = plain('walker');
+    geometry.computeBoundingBox();
+    expect(geometry.boundingBox?.max.x).toBeCloseTo(1, 0);
+    expect(geometry.boundingBox?.min.y).toBeCloseTo(0, 0);
+    expect(geometry.boundingBox?.max.y).toBeCloseTo(PLAIN_TOP, 1);
   });
 });
 
@@ -92,7 +115,7 @@ describe('the room in the picture', () => {
   });
 
   it('is enough for the largest wave, every enemy hurt and slowed, and every tower shooting', () => {
-    const { actors, crowds } = actorsOn(LEVEL.map);
+    const { actors, crowds } = actorsOn(LEVEL.map, { plain: true });
     const state: State = newGame(LEVEL);
     const at = { q: 0, r: 0 };
     const towers = spots(LEVEL.map);
@@ -101,7 +124,7 @@ describe('the room in the picture', () => {
     state.shots = towers.map(({ q, r }) => ({ ...shot, from: { q, r } }));
     const foe = { kind: 'brute', road: 0, maxHealth: 9, health: 5, distance: 900, moved: 9, slow: 5 } as const;
     state.foes = Array.from({ length: MAX_WAVE }, (_, id) => ({ ...foe, id }));
-    const kills = state.foes.map(() => ({ type: 'kill', kind: 'brute', at }) as const);
+    const kills = state.foes.map(({ id }) => ({ type: 'kill', id, kind: 'brute', at }) as const);
     const hits = towers.map(() => ({ type: 'hit', kind: 'cannon', at, splash: 900 }) as const);
     actors.show([...kills, ...hits], 1000);
     actors.draw(state, 0.5, 1010);
@@ -166,12 +189,18 @@ describe('on uneven land', () => {
     const [top, foot] = [surfaceAt(map, hill), toWorld(hill.q, hill.r)];
     expect(top).toBeCloseTo(hill.height * RISE, 5);
 
-    const all = actorsOn(map);
+    const all = actorsOn(map, { plain: true });
     const [stone, smooth, flat, , shade] = all.materials;
     const state = newGame(LEVEL);
     state.towers = [{ q: hill.q, r: hill.r, kind: 'arrow', level: 0, player: 0, spent: 0, cooldown: 0 }];
     state.foes = [{ id: 0, kind: 'brute', road, maxHealth: 9, health: 9, distance, moved: 0, slow: 0 }];
     all.actors.draw(state, 1, 0);
+    const walking = actorsOn(map);
+    walking.actors.draw(state, 1, 0);
+    const [walker] = walking.walkers().filter(({ count }) => count > 0);
+    const matrix = new Matrix4();
+    walker?.getMatrixAt(0, matrix);
+    expect(new Vector3().setFromMatrixPosition(matrix).y, 'a monster').toBeCloseTo(ground, 4);
     let spots = drawn(all);
     for (const { x, y, z } of spots.get(stone) ?? []) {
       expect(y, 'tower').toBeGreaterThanOrEqual(top - 1e-4);
@@ -205,9 +234,138 @@ describe('on uneven land', () => {
     }
 
     state.shots = [];
-    all.actors.show([{ type: 'kill', kind: 'brute', at: inUnits(at) }], 1000);
+    all.actors.show([{ type: 'kill', id: 1, kind: 'brute', at: inUnits(at) }], 1000);
     all.actors.draw(state, 0, 1010);
     expect(drawn(all).get(flat)?.[0]?.y, 'burst').toBeCloseTo(ground + 0.1, 4);
+  });
+});
+
+describe('who walks', () => {
+  const FOES = Object.keys(ENEMIES) as EnemyKind[];
+  const foeOf = (kind: EnemyKind, distance: number, more: Partial<Foe> = {}): Foe => {
+    return { id: 1, kind, road: 0, maxHealth: 9, health: 9, distance, moved: 0, slow: 0, ...more };
+  };
+  /** The picture of these enemies at `now`: each kind's crowd that has someone in it, and the moment of its first. */
+  function drawn(on: ReturnType<typeof actorsOn>, foes: Foe[], now = 1000) {
+    const state = { ...newGame(LEVEL), foes };
+    on.actors.draw(state, 1, now);
+    return on.walkers().flatMap((mesh) => {
+      if (mesh.count === 0) return [];
+      const matrix = new Matrix4();
+      mesh.getMatrixAt(0, matrix);
+      const place = new Vector3().setFromMatrixPosition(matrix);
+      return [{ mesh, count: mesh.count, pose: mesh.geometry.getAttribute('pose').getX(0), place }];
+    });
+  }
+  const at = { q: 2 * UNIT, r: 2 * UNIT };
+
+  it('is one draw for each kind, however many', () => {
+    const on = actorsOn(LEVEL.map);
+    const foes = FOES.flatMap((kind, k) =>
+      Array.from({ length: 20 }, (_, i) => foeOf(kind, i * 90, { id: k * 20 + i })),
+    );
+    expect(drawn(on, foes).map(({ count }) => count)).toEqual(FOES.map(() => 20));
+  });
+
+  it('moves its feet as far as it came, whatever the time, and is where it was after a whole round', () => {
+    for (const kind of FOES) {
+      const on = actorsOn(LEVEL.map);
+      const { walk, stride } = monsters[kind];
+      const poseAt = (distance: number, now: number) => drawn(on, [foeOf(kind, distance)], now)[0]?.pose as number;
+      expect(poseAt(500, 1000), kind).toBe(poseAt(500, 9000));
+      expect(poseAt(520, 1000), kind).not.toBe(poseAt(500, 1000));
+      const round = Math.round((stride * ENEMY_LOOKS[kind].size * UNIT) / Math.sqrt(3));
+      expect(Math.abs(poseAt(500 + round, 0) - poseAt(500, 0)), kind).toBeLessThan(0.1);
+      for (let distance = 0; distance < 3000; distance += 37) {
+        const pose = poseAt(distance, 0);
+        expect(pose >= walk.from && pose < walk.from + walk.count, `${kind} at ${distance}`).toBe(true);
+      }
+    }
+  });
+
+  it('is shown by the near shape or the far one, never by both', () => {
+    const on = actorsOn(LEVEL.map);
+    const state = { ...newGame(LEVEL), foes: [foeOf('brute', 500)] };
+    for (const isNear of [true, false]) {
+      on.actors.draw(state, 1, 1000, { liftOf: () => 0, sees: () => true, isNear });
+      const { geometry } = on.walkers().find(({ count }) => count > 0) as InstancedMesh;
+      const { start, count } = geometry.drawRange;
+      const all = geometry.getIndex()?.count ?? 0;
+      expect(start).toBe(isNear ? 0 : monsters.brute.near);
+      expect(Math.min(count, all - start)).toBe(isNear ? monsters.brute.near : all - monsters.brute.near);
+    }
+  });
+
+  it('falls where it was, the way it looked, lies there, sinks and is gone', () => {
+    for (const kind of FOES) {
+      const on = actorsOn(LEVEL.map);
+      const { fall, fallMs } = monsters[kind];
+      drawn(on, [foeOf(kind, 700, { slow: 5 })]);
+      on.actors.show([{ type: 'kill', id: 1, kind, at }], 1000);
+      expect(on.actors.busy).toBe(true);
+      const [first] = drawn(on, [], 1000);
+      expect(first?.pose, kind).toBeCloseTo(fall.from, 5);
+      expect(first?.place.x).toBeCloseTo(toWorld(2, 2).x, 4);
+      const [last] = drawn(on, [], 1000 + fallMs + 10);
+      expect(last?.pose, kind).toBeCloseTo(fall.from + fall.count, 2);
+      expect(last?.place.y).toBeCloseTo(first?.place.y ?? 0, 5);
+      const [sinking] = drawn(on, [], 1000 + fallMs + 480);
+      expect(sinking?.place.y, kind).toBeLessThan((first?.place.y ?? 0) - 0.05);
+      expect(drawn(on, [], 1000 + fallMs + 1000)).toEqual([]);
+      expect(on.actors.busy, 'nothing more is drawn for it').toBe(false);
+    }
+  });
+
+  it('falls unseen where the player was not looking', () => {
+    const on = actorsOn(LEVEL.map);
+    on.actors.draw({ ...newGame(LEVEL), foes: [foeOf('brute', 700)] }, 1, 1000, {
+      liftOf: () => 0,
+      sees: () => false,
+      isNear: true,
+    });
+    on.actors.show([{ type: 'kill', id: 1, kind: 'brute', at }], 1000);
+    expect(on.actors.busy).toBe(false);
+  });
+
+  it('lies as it lay in a picture without a time, and not at all once another game begins', () => {
+    const on = actorsOn(LEVEL.map);
+    drawn(on, [foeOf('brute', 700)]);
+    on.actors.show([{ type: 'kill', id: 1, kind: 'brute', at }], 1000);
+    const [before] = drawn(on, [], 1300);
+    expect(before?.pose).toBeGreaterThan(monsters.brute.fall.from);
+    expect(drawn(on, [], 0)[0]?.pose).toBe(before?.pose);
+    on.actors.clear();
+    expect(on.actors.busy).toBe(false);
+    expect(drawn(on, [], 1310)).toEqual([]);
+  });
+
+  it('has room for a whole wave that fell at once beside another that walks', () => {
+    const on = actorsOn(LEVEL.map);
+    const wave = Array.from({ length: MAX_WAVE }, (_, id) => foeOf('walker', id, { id }));
+    drawn(on, wave);
+    on.actors.show(
+      wave.map(({ id }) => ({ type: 'kill', id, kind: 'walker', at }) as const),
+      1000,
+    );
+    const [crowd] = drawn(on, wave, 1100);
+    expect(crowd?.count).toBeGreaterThan(MAX_WAVE);
+    expect(crowd?.count).toBe(crowd?.mesh.instanceMatrix.count);
+  });
+
+  it('only goes along the road where the player wants no motion', () => {
+    const on = actorsOn(LEVEL.map, { calm: true });
+    const poses = [500, 530, 700].map((distance) => drawn(on, [foeOf('runner', distance)], 0)[0]);
+    expect(new Set(poses.map((each) => each?.pose))).toEqual(new Set([0]));
+    expect(poses[0]?.place).not.toEqual(poses[2]?.place);
+  });
+
+  it('gives back its table and its material with the level', () => {
+    const on = actorsOn(LEVEL.map);
+    let gone = 0;
+    for (const [material, moves] of on.walks)
+      for (const each of [material, moves]) each.addEventListener('dispose', () => gone++);
+    on.actors.dispose();
+    expect(gone).toBe(2 * FOES.length);
   });
 });
 

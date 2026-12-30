@@ -7,6 +7,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   SRGBColorSpace,
+  type Texture,
   Vector3,
   Vector4,
 } from 'three';
@@ -38,6 +39,8 @@ export interface Materials {
   readonly pale: Material;
   /** The same for round bodies. */
   readonly smooth: Material;
+  /** The same for one that moves by its table (monsters.ts), as each of a crowd says by its `pose`. */
+  walking(moves: Texture): Material;
   /** One colour, whatever the light: health, shots. */
   readonly flat: Material;
   /** A soft round light on top of what is there. */
@@ -100,12 +103,47 @@ if (lift.w > 0.0) {
 #include <opaque_fragment>`;
 
 /**
- * Colours a shape from the picture of colours, by the column and the shade each corner names. `more`: for the land, what
- * it shows on itself.
+ * A corner that follows its bones: two of them, each between two moments. A line of a bone's matrix is a dot of the
+ * table.
  */
-function paintedBy(palette: Palette, lamps: Lamps, flatShading: boolean, more?: object): MeshLambertMaterial {
+const FOLLOWS = `#ifdef WALKS
+uniform highp sampler2D moves;
+attribute float pose;
+attribute vec4 bones;
+vec4 lineOf(float bone, int line) {
+  ivec2 at = ivec2(int(pose), int(bone + 0.5) * 3 + line);
+  return mix(texelFetch(moves, at, 0), texelFetch(moves, at + ivec2(1, 0), 0), fract(pose));
+}
+vec4 follow(int line) {
+  return mix(lineOf(bones.y, line), lineOf(bones.x, line), bones.z / 255.0);
+}
+#endif
+`;
+const TURNED = `#include <beginnormal_vertex>
+#ifdef WALKS
+vec4 lineX = follow(0);
+vec4 lineY = follow(1);
+vec4 lineZ = follow(2);
+objectNormal = vec3(dot(lineX.xyz, objectNormal), dot(lineY.xyz, objectNormal), dot(lineZ.xyz, objectNormal));
+#endif`;
+const MOVED = `#include <begin_vertex>
+#ifdef WALKS
+transformed = vec3(dot(lineX, vec4(position, 1.0)), dot(lineY, vec4(position, 1.0)), dot(lineZ, vec4(position, 1.0)));
+#endif`;
+
+/**
+ * Colours a shape from the picture of colours, by the column and the shade each corner names. `LAND`: with what the land
+ * shows on itself; `WALKS`: moved by its bones. `more` is what that needs.
+ */
+function paintedBy(
+  palette: Palette,
+  lamps: Lamps,
+  flatShading: boolean,
+  as?: 'LAND' | 'WALKS',
+  more?: object,
+): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ flatShading });
-  if (more) material.defines = { LAND: '' };
+  if (as) material.defines = { [as]: '' };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { palette: { value: palette.image }, lamps, glows: { value: GLOW_COLOURS } }, more);
     const across = `(tone.x + 0.5) / ${COLUMNS}.0`;
@@ -117,15 +155,17 @@ varying vec3 vGlow;
 #ifdef LAND
 varying vec3 vSpot;
 #endif
-${shader.vertexShader}`.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
+${FOLLOWS}${shader.vertexShader}`
+      .replace('#include <beginnormal_vertex>', TURNED)
+      .replace(
+        '#include <begin_vertex>',
+        `${MOVED}
 vTone = vec2(${across}, ${down});
 vGlow = glows[int(tone.z + 0.5)];
 #ifdef LAND
 vSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #endif`,
-    );
+      );
     shader.fragmentShader = `uniform sampler2D palette;
 uniform float lamps;
 varying vec2 vTone;
@@ -160,7 +200,7 @@ export function createMaterials(palette: Palette, lamps: Lamps): Materials & { d
   const [reach, lift, ink] = [new Vector3(), new Vector4(0, 0, 0, 0), new Color()];
   const wider = { value: 0 };
   const shown = { reach: { value: reach }, wider, lift: { value: lift }, ink: { value: ink } };
-  const land = paintedBy(palette, lamps, true, { ...shown, lit: { value: LIT }, line: { value: LINE } });
+  const land = paintedBy(palette, lamps, true, 'LAND', { ...shown, lit: { value: LIT }, line: { value: LINE } });
   const materials = {
     stone: paintedBy(palette, lamps, true),
     pale: Object.assign(paintedBy(palette, lamps, true), { transparent: true, opacity: 0.62 }),
@@ -171,6 +211,7 @@ export function createMaterials(palette: Palette, lamps: Lamps): Materials & { d
   };
   return {
     ...materials,
+    walking: (moves) => paintedBy(palette, lamps, false, 'WALKS', { moves: { value: moves } }),
     ground: { material: land, reach, wider, lift, ink },
     dispose() {
       for (const each of [...Object.values(materials), land, map]) each.dispose();
