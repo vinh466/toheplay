@@ -9,17 +9,20 @@ import type { LevelScene, Overlay } from '../client/scene/scene.ts';
 import { createSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { LEVELS } from '../content/levels.ts';
-import type { GameEvent } from '../rules/game.ts';
+import { type GameEvent, newGame } from '../rules/game.ts';
 import type { Level } from '../rules/level.ts';
 import { inTheThick } from './bot.ts';
 
 const LEVEL = LEVELS[0] as Level;
-const made: { isGone: boolean; heard: string[] }[] = [];
+const made: { isGone: boolean; heard: string[]; cleared: number }[] = [];
 vi.mock('../client/scene/numbers.ts', () => ({
   createNumbers() {
-    const one = { isGone: false, heard: [] as string[] };
+    const one = { isGone: false, heard: [] as string[], cleared: 0 };
     made.push(one);
     return {
+      clear: () => {
+        one.cleared += 1;
+      },
       hear: (_events: readonly GameEvent[], how: string) => one.heard.push(how),
       dispose: () => {
         one.isGone = true;
@@ -41,8 +44,8 @@ function open(set: Readonly<Record<string, string>>) {
     ...{ settings, calm: false, copy: copyFor('vi'), me: 0 },
     ...{ hud: { element: { querySelector: () => null } }, play: () => play, go: () => {}, changed: () => {} },
   } as unknown as CountingOf);
-  counted.join(scene);
-  return { counted, settings, laid, view };
+  counted.join(scene, state);
+  return { counted, settings, laid, view, scene, state };
 }
 /** What asks for a file is over. */
 const settled = () => vi.waitFor(async () => void (await import('../client/scene/numbers.ts')));
@@ -98,5 +101,16 @@ describe('what is turned off', () => {
     view.isFar = true;
     counted.hear([]);
     expect(made[0]?.heard).toEqual(['sum', 'falls']);
+  });
+
+  it('lays nothing of one game over the land of another, but keeps what is there when the models come', async () => {
+    const { counted, laid, scene, state } = open({});
+    await counted.load();
+    counted.join(scene, state);
+    expect(made[0]?.cleared, 'the same game').toBe(0);
+    counted.join(scene, newGame(LEVEL));
+    expect(made[0]?.cleared, 'another one').toBe(1);
+    expect(laid).toHaveLength(3);
+    expect(made).toHaveLength(1);
   });
 });
