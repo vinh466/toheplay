@@ -1,13 +1,17 @@
-// From level to level in a real browser, on the page of roaming.ts: the real game with the sixteen lands. Run by
-// looking.ts. That a level leaves nothing on the graphics card is counted in leaving.ts for one play; here it is the whole
+// From level to level in a real browser, on the page of roaming.ts: the real game with the sixteen lands, by touch and by
+// mouse in Chromium, by mouse and tap in WebKit, and by keys: node test/travelling.ts. That a level leaves nothing on the graphics card is counted in leaving.ts for one play; here it is the whole
 // page, with its HUD, its screens and its islands between two levels, and with who listens.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Browser, Page } from '@playwright/test';
 import type { JsonValue } from '@toheplay/game-sdk';
 import { RULES } from '../rules/level.ts';
-import { A_WALK, expect, type Hand, type Spot } from './hands.ts';
+import { A_WALK, ENGINES, expect, type Hand, type Spot } from './hands.ts';
 import { complaintsOf } from './page.ts';
 import type { Given, Roaming } from './roaming.ts';
+import { roamingPage } from './roaming-page.ts';
 
 declare const roaming: Roaming;
 
@@ -21,7 +25,7 @@ interface Kept {
     readonly phase: string;
     readonly wave: number;
     readonly step: number;
-    readonly towers: readonly { readonly kind: string }[];
+    readonly towers: readonly { readonly kind: string; readonly q: number; readonly r: number }[];
   };
 }
 const kept = (page: Page) => page.evaluate(() => roaming.kept) as Promise<unknown> as Promise<Kept>;
@@ -41,12 +45,7 @@ const IDS = [
   ...['bon-cua', 'cau-dai', 'hai-cang', 'rung-ram', 'thung-lung', 'dong-ho-cat', 'ngoi-sao'],
 ];
 
-export async function roam(
-  browser: Browser,
-  file: string,
-  given: Given,
-  options: Parameters<Browser['newContext']>[0],
-) {
+async function roam(browser: Browser, file: string, given: Given, options: Parameters<Browser['newContext']>[0]) {
   const context = await browser.newContext(options);
   const page = await context.newPage();
   const complaints = complaintsOf(page);
@@ -58,18 +57,21 @@ export async function roam(
 
 /** Builds a tower on the best free cell of the open level that can be seen. */
 async function build(page: Page, hand: Hand): Promise<void> {
-  const before = (await kept(page)).game.towers.length;
-  const at = await page.evaluate(() => {
-    const isFree = ({ x, y }: { x: number; y: number }) => document.elementFromPoint(x, y)?.id === 'board';
-    return roaming.free().map(roaming.where).find(isFree);
-  });
+  // Before the first thing one does nothing is kept.
+  const towers = async () => ((await kept(page)) as Kept | null)?.game.towers ?? [];
+  const built = await towers();
+  const at = await page.evaluate((taken) => {
+    const isInSight = ({ x, y }: { x: number; y: number }) => document.elementFromPoint(x, y)?.id === 'board';
+    const free = roaming.free().filter(({ q, r }) => !taken.some((one) => one.q === q && one.r === r));
+    return free.map(roaming.where).find(isInSight);
+  }, built);
   if (!at) throw new Error('no free cell in sight');
   await hand.tap(page, at);
   await has(page, 'act-arrow');
   await press(page, 'act-arrow');
   await expect
     .poll(async () => {
-      if ((await kept(page)).game.towers.length > before) return true;
+      if ((await towers()).length > built.length) return true;
       if ((await page.locator('#act-arrow').count()) > 0) await press(page, 'act-arrow');
       return false;
     })
@@ -277,7 +279,7 @@ async function overTheSea(page: Page, hand: Hand): Promise<void> {
 
 type Walk = readonly [what: string, given: Given, more: object, run: (page: Page, hand: Hand) => Promise<void>];
 const OPEN = held(IDS);
-export const TRAVELS: readonly Walk[] = [
+const TRAVELS: readonly Walk[] = [
   ['ten levels', { levels: 16, save: OPEN }, { reducedMotion: 'reduce' }, tenLevels],
   ['a level that goes on', { levels: 16, save: held(['first']) }, {}, goesOn],
   ['the first time', { levels: 16 }, {}, theFirstTime],
@@ -286,3 +288,32 @@ export const TRAVELS: readonly Walk[] = [
   ['the islands by keys', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, byKeysAlone],
   ['over the sea', { levels: 16, save: held(IDS.slice(0, 11)) }, {}, overTheSea],
 ];
+
+/** `node test/travelling.ts "WebKit" "ten levels"` does that one only. */
+const [only = '', onlyWhat = ''] = process.argv.slice(2);
+const folder = mkdtempSync(join(tmpdir(), 'thu-thanh-'));
+const file = join(folder, 'roaming.html');
+writeFileSync(file, await roamingPage());
+try {
+  await Promise.all(
+    ENGINES.filter(({ name }) => name.includes(only)).map(async ({ name, engine, options, hand }) => {
+      const browser = await engine.launch();
+      for (const [what, given, more, run] of TRAVELS) {
+        if (!what.includes(onlyWhat)) continue;
+        const { page, complaints, context } = await roam(browser, file, given, { ...options, ...more });
+        try {
+          await run(page, await hand(page));
+          expect(complaints, 'the page complains').toEqual([]);
+          console.log(`${name}, ${what}: as it should`);
+        } catch (error) {
+          console.error(`${name}, ${what}: ${error instanceof Error ? error.stack : error}`);
+          process.exitCode = 1;
+        }
+        await context.close();
+      }
+      await browser.close();
+    }),
+  );
+} finally {
+  rmSync(folder, { recursive: true });
+}

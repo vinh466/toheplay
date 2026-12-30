@@ -6,9 +6,9 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium, type Page, webkit } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { toWorld } from '../client/scene/place.ts';
-import { walk as walkOn } from '../client/ui/board.ts';
+import { walk } from '../client/ui/board.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { tryPage } from '../tools/try.ts';
 import type { Trying } from '../tools/trying.ts';
@@ -25,11 +25,9 @@ import { spots } from './bot.ts';
 import {
   A_WALK,
   apart,
-  byMouse,
-  byMouseAndTap,
-  byTouch,
   CALL,
   colours,
+  ENGINES,
   expect,
   FIRST,
   freeOf,
@@ -46,7 +44,6 @@ import {
   view,
   where,
 } from './hands.ts';
-import { roamingPage } from './roaming-page.ts';
 import {
   answersInSound,
   isDrawnWhenItChanges,
@@ -56,7 +53,6 @@ import {
   suitsSlowOnes,
   takesSettings,
 } from './shown.ts';
-import { roam, TRAVELS } from './travelling.ts';
 import { cutShort, keysAndWheel, lateInAPause, lostWhileDragging, whatOneCanPay } from './wired.ts';
 
 declare const trying: Trying;
@@ -204,7 +200,7 @@ async function byKeys(page: Page): Promise<void> {
       at = cells.toSorted((a, b) => apart(a.spot, middle) - apart(b.spot, middle))[0]?.hex as Hex;
       expect(apart(await where(page, at), middle), 'it is in the middle').toBeLessThan(80);
     } else {
-      const next = walkOn(VALLEY, at, key);
+      const next = walk(VALLEY, at, key);
       if (!next) continue;
       at = next;
     }
@@ -358,45 +354,15 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
   expect(sign.y + sign.height).toBeLessThanOrEqual(low.y + low.height);
 }
 
-const PHONE = { viewport: { width: 360, height: 700 }, hasTouch: true, isMobile: true };
-const COMPUTER = { viewport: { width: 1000, height: 700 }, hasTouch: false };
-const RUNS = [
-  { name: 'Chromium by touch', engine: chromium, options: PHONE, hand: byTouch },
-  { name: 'Chromium by mouse', engine: chromium, options: COMPUTER, hand: async () => byMouse },
-  {
-    name: 'WebKit by mouse and tap',
-    engine: webkit,
-    options: { ...PHONE, isMobile: false },
-    hand: async () => byMouseAndTap,
-  },
-] as const;
-
 /** `node test/looking.ts "Chromium by touch" "by keys"` does that one only. */
 const [only = '', onlyWhat = ''] = process.argv.slice(2);
 const folder = mkdtempSync(join(tmpdir(), 'thu-thanh-'));
 const file = join(folder, 'try.html');
 writeFileSync(file, await tryPage());
-const roamingFile = join(folder, 'roaming.html');
-writeFileSync(roamingFile, await roamingPage());
 try {
   await Promise.all(
-    RUNS.filter(({ name }) => name.includes(only)).map(async ({ name, engine, options, hand }) => {
+    ENGINES.filter(({ name }) => name.includes(only)).map(async ({ name, engine, options, hand }) => {
       const browser = await engine.launch();
-      const walk = async (
-        what: string,
-        { page, complaints, context }: Awaited<ReturnType<typeof open>>,
-        run: (page: Page) => Promise<void>,
-      ) => {
-        try {
-          await run(page);
-          expect(complaints, 'the page complains').toEqual([]);
-          console.log(`${name}, ${what}: as it should`);
-        } catch (error) {
-          console.error(`${name}, ${what}: ${error instanceof Error ? error.stack : error}`);
-          process.exitCode = 1;
-        }
-        await context.close();
-      };
       const runs = [
         ['thung-lung', 'across the valley', {}, async (page: Page) => acrossTheValley(page, await hand(page))],
         ['thung-lung', 'by keys', {}, byKeys],
@@ -442,13 +408,18 @@ try {
         ['first&lives=1', 'lost while dragging', {}, async (page: Page) => lostWhileDragging(page, await hand(page))],
       ] as const;
       for (const [land, what, more, run] of runs) {
-        if (what.includes(onlyWhat)) await walk(what, await open(browser, file, land, { ...options, ...more }), run);
+        if (!what.includes(onlyWhat)) continue;
+        const { page, complaints, context } = await open(browser, file, land, { ...options, ...more });
+        try {
+          await run(page);
+          expect(complaints, 'the page complains').toEqual([]);
+          console.log(`${name}, ${what}: as it should`);
+        } catch (error) {
+          console.error(`${name}, ${what}: ${error instanceof Error ? error.stack : error}`);
+          process.exitCode = 1;
+        }
+        await context.close();
       }
-      for (const [what, given, more, run] of TRAVELS)
-        if (what.includes(onlyWhat))
-          await walk(what, await roam(browser, roamingFile, given, { ...options, ...more }), async (page) =>
-            run(page, await hand(page)),
-          );
       await browser.close();
     }),
   );

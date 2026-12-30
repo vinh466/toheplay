@@ -100,7 +100,7 @@ export interface Roaming {
   listeners(): Readonly<Record<string, number>>;
   /** Where the middle of a cell of the open level is on the page. */
   where(hex: Hex): { readonly x: number; readonly y: number };
-  /** Free cells, the ones with most of the road about them first. */
+  /** Cells one may build on, built or not, the ones with most of the road about them first. */
   readonly free: () => readonly Hex[];
   enter(index: number): void;
 }
