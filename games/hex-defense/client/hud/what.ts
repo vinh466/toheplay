@@ -98,8 +98,6 @@ export type Face =
       readonly numbers?: readonly (readonly [name: string, value: string])[];
       readonly hint: string;
       readonly isTrouble: boolean;
-      /** The hint asks for nothing: what there is to tell of this tower may take its place. */
-      readonly isIdle?: boolean;
     }
   | {
       readonly as: 'facts';

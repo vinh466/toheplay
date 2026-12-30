@@ -31,7 +31,7 @@ export interface Figures {
 
 export interface FiguresOf {
   readonly me: number;
-  readonly copy: Pick<Copy, 'locale' | 'towers' | 'level'>;
+  readonly copy: Pick<Copy, 'locale' | 'towers' | 'level' | 'highest'>;
   /** A finger, a mouse or the keys are on the list: its rows stay where they are. */
   isHeld(): boolean;
   readonly clock?: () => number;
@@ -232,8 +232,9 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     const isHelping = (TOWERS[tower.kind][tower.level]?.slow ?? 0) > 0;
     const isRunning = isOn(state);
     const { face, says } = thing;
-    // Whatever else the card has to say goes before it.
-    if (face.as === 'card' && (face.hint === '' || face.isIdle) && !thing.isGone && state.wave > 0) {
+    // Whatever else the card has to say goes before it, but that there is no higher level: the steps on the card show it.
+    const isFree = face.as === 'card' && (face.hint === '' || face.hint === copy.highest);
+    if (isFree && !thing.isGone && state.wave > 0) {
       const hint = isRunning ? words.now(told(work.now), isHelping) : words.last(told(work.wave), isHelping);
       return { ...thing, face: { ...face, hint }, says: `${says} ${hint}` };
     }

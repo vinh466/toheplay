@@ -108,7 +108,6 @@ function card(looking: Looking, copy: Copy): Thing | undefined {
       ...(numbers && { numbers }),
       hint,
       isTrouble: action?.can === 'dear',
-      ...(hint === copy.highest && { isIdle: true }),
     },
     says: `${copy.level(name, form.level + 1)}. ${about} ${[what].flat().join(', ')}. ${isAsking ? `${words.sure} ` : ''}${hint}`,
     ...(isGone && { isGone }),
