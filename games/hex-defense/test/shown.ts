@@ -80,7 +80,11 @@ export async function restsAndGoesOn(page: Page, hand: Hand): Promise<void> {
 
 /** The settings, by keys and by finger: there at once, kept, and each map may have its own. */
 export async function takesSettings(page: Page, hand: Hand): Promise<void> {
-  const press = async (id: string) => hand.tap(page, await middleOf(page, id));
+  /** The list has a second page where the glass is low or its rows are large: its last row turns to it. */
+  const press = async (id: string) => {
+    if ((await page.locator(`#${id}`).count()) === 0) await hand.tap(page, await middleOf(page, 'more-row'));
+    await hand.tap(page, await middleOf(page, id));
+  };
   /** A place of the plate with the counts where no word is. */
   const plate = async () => {
     const box = await page.locator('#counts').boundingBox();

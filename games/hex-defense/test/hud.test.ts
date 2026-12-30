@@ -111,6 +111,21 @@ describe('where the HUD stands', () => {
         }
       });
 
+  it('shows every setting on some page, which its last row turns to', () => {
+    const list = settings(store, 'all', copy, 60);
+    for (const [width, height, isTouch, insets] of GLASSES)
+      for (const size of ['small', 'auto', 'large'] as const) {
+        const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
+        const on = (page: number) => stand(list, { glass, widthOf, copy, pages: new Map([[`${MORE}row`, page]]) });
+        const seen = new Set<string>();
+        for (let page = 0; page < list.length; page++) {
+          expect({ width, height, size, page, faults: faults(on(page), glass) }).toMatchObject({ faults: [] });
+          for (const { id } of on(page)) seen.add(id);
+        }
+        expect({ width, height, size, missing: list.filter(({ id }) => !seen.has(id)) }).toMatchObject({ missing: [] });
+      }
+  });
+
   it('keeps the sign of danger on a glass that is too low for a line and a sign', () => {
     const glass = { width: 360, height: 286, insets: none, measure: 1 };
     const seen = { ...FIRST, phase: 'wave', wave: 3, note: copy.simpler, danger: { x: 180, y: 3000 } } as const;
