@@ -491,9 +491,9 @@ sparks, numbers and tallies read the same event.
   which has the numbers, the meter and the list. Without that file the game goes on without figures. A thing of the HUD
   with the face `lent` brings the function that draws it.
 - **Tallies are part of the state:** for each wave and player what each kind of tower dealt, how many fell, how long
-  enemies were held, what brittle added, what was dealt on a friend's land; for each tower this wave and all. Whole
-  numbers; 40 towers and 12 waves are 4 kB. So the save keeps them and all phones agree. A trial by machines plays
-  without them (`isTallied`).
+  enemies were held, what brittle added; for each tower this wave and all. What was dealt on a friend's land comes with
+  *td-coop*. Whole numbers; 40 towers and 12 waves are 4 kB. So the save keeps them and all phones agree. A trial by
+  machines plays without them (`isTallied`).
 - **Per second is computed where it is shown,** from the tallies: over the last 5 seconds while a wave runs, over the
   whole wave after it. It is never in the state.
 - **The rules never read a tally.** No gold, lamp or achievement comes from one.
