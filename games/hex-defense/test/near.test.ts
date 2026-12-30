@@ -9,7 +9,7 @@ import { type Block, surfaceAt, toWorld } from '../client/scene/place.ts';
 import { SETTINGS } from '../client/settings/list.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
-import { TOWERS, type TowerKind } from '../content/units.ts';
+import { isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { allowed, newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -354,7 +354,7 @@ describe('what can be done at a cell', () => {
       for (const kind of Object.keys(TOWERS) as TowerKind[])
         TOWERS[kind].forEach((_, level) => {
           const told = factsOf({ kind, level }, words);
-          expect(told.length).toBeGreaterThan(3);
+          expect(told.length).toBeGreaterThan(isShooterKind(kind) ? 3 : 0);
           for (const [name, value] of told) expect(name && value).not.toMatch(/undefined|NaN/);
         });
   });

@@ -1,7 +1,7 @@
 // The hours of the day. The style is one, whatever the hour: lamps, deep colours, long shadows (owner, 2026-12-28). An
 // hour is two lights, a sky and the strength of the lamps; what it makes of each colour is in paints.ts.
 import { Color } from 'three';
-import type { Hour, Look } from '../../rules/level.ts';
+import type { Hour } from '../../rules/level.ts';
 
 export interface Light {
   /** The sky, and the sea far out. */
@@ -51,6 +51,4 @@ export function blend(out: Light, from: Light, to: Light, part: number): void {
     out[name] = from[name] + (to[name] - from[name]) * part;
 }
 
-/** The hour of a wave: the level says it, whatever the hub's theme. */
-export const hourOf = ({ hours }: Look, wave: number): Hour =>
-  hours.findLast(({ from }) => from <= wave)?.hour ?? 'day';
+export { hourOf } from '../../rules/light.ts';

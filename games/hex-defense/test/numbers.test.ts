@@ -57,7 +57,7 @@ function open(how: Counted, calm = false) {
 const sum = (list: readonly number[]) => list.reduce((all, one) => all + one, 0);
 const blow = (more: Partial<Hit> = {}): Hit => ({
   ...{ type: 'hit', kind: 'arrow', from: { q: 0, r: 0 }, player: 0, id: 1, enemy: 'walker' },
-  ...{ at: { q: 0, r: 0 }, took: 10, added: 0, brokeIce: false, isBlunted: false, isFall: false },
+  ...{ at: { q: 0, r: 0 }, took: 10, added: 0, brokeIce: false, isBlunted: false, isDark: false, isFall: false },
   ...more,
 });
 
@@ -173,7 +173,9 @@ describe('the numbers over the enemies', () => {
     const inks = {
       DULL,
       COLD,
-      ...Object.fromEntries(Object.entries(TOWER_LOOKS).map(([k, { number }]) => [k, number])),
+      ...Object.fromEntries(
+        Object.entries(TOWER_LOOKS).flatMap(([k, look]) => ('number' in look ? [[k, look.number]] : [])),
+      ),
     };
     for (const [what, ink] of Object.entries(inks)) {
       const ratio = contrastRatio(`#${ink.getHexString()}`, edge);

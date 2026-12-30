@@ -2,7 +2,7 @@
 // towers dealt, wave by wave. A list of things like any other of the HUD: `height` is what each would like, and each is
 // drawn within whatever box it is given, from `LEAST` on. The players keep the order of their seats and nobody is
 // measured against another; no gold, lamp or award hangs on a figure. No page here, so a test asks it.
-import { TOWERS, type TowerKind } from '../../content/units.ts';
+import { isShooterKind, type ShooterKind, TOWERS, type TowerKind } from '../../content/units.ts';
 import type { State } from '../../rules/game.ts';
 import type { Deeds, Tally } from '../../rules/tally.ts';
 import type { Copy } from '../ui/copy.ts';
@@ -33,14 +33,14 @@ export interface Chart {
   readonly wave: string;
   readonly columns: readonly { readonly wave: number; readonly all: number; readonly parts: Dealt }[];
   /** Each kind that dealt something, in its colour, with all it dealt. The first stands at the foot of the columns. */
-  readonly kinds: readonly { readonly kind: TowerKind; readonly name: string; readonly count: string }[];
+  readonly kinds: readonly { readonly kind: ShooterKind; readonly name: string; readonly count: string }[];
   /** The one axis: from nothing to `top`, with a line at each `every`. The same for all players. */
   readonly top: number;
   readonly every: number;
   /** The highest column, the only one with its number on it. */
   readonly best: number;
 }
-type Dealt = readonly { readonly kind: TowerKind; readonly count: number }[];
+type Dealt = readonly { readonly kind: ShooterKind; readonly count: number }[];
 
 /** Lines at round numbers, at most three over the ground. */
 export function axisFor(most: number): Pick<Chart, 'top' | 'every'> {
@@ -107,7 +107,9 @@ export function chartsOf(
   const charts = books.flatMap(({ player, name, waves }): Thing[] => {
     if (waves.length < LEAST_WAVES || sum(waves.map(dealtBy)) === 0) return [];
     // Always in this order, so that a kind has the same place in every column.
-    const kinds = (Object.keys(TOWERS) as TowerKind[]).filter((kind) => waves.some(({ dealt }) => dealt[kind]));
+    const kinds = (Object.keys(TOWERS) as TowerKind[])
+      .filter(isShooterKind)
+      .filter((kind) => waves.some(({ dealt }) => dealt[kind]));
     const columns = waves.map((deeds, i) => ({
       ...{ wave: i + 1, all: dealtBy(deeds) },
       parts: kinds.flatMap((kind) => (deeds.dealt[kind] ? [{ kind, count: deeds.dealt[kind] }] : [])),

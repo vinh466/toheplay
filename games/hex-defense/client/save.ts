@@ -3,7 +3,7 @@
 // others is dropped, and so is one that does not read. Nothing is repaired; the player starts a new game and is told so.
 import type { JsonValue } from '@toheplay/game-sdk';
 import { levelById } from '../content/levels.ts';
-import { ENEMIES, TOWERS, type TowerKind } from '../content/units.ts';
+import { ENEMIES, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import type { State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { type Level, RULES } from '../rules/level.ts';
@@ -71,6 +71,7 @@ export function isState(value: unknown, level: Level): value is State {
       value.shots,
       (shot) =>
         isLevel(shot.kind, shot.level) &&
+        isShooterKind(shot.kind as TowerKind) &&
         shot.player === 0 &&
         isHex(shot.from) &&
         isHex(shot.at) &&

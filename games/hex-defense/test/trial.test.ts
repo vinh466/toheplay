@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
-import { TOWERS, type TowerKind } from '../content/units.ts';
+import { isShooterKind, rangeOf, TOWERS, type TowerKind } from '../content/units.ts';
 import { command, fingerprint, healthOf, newGame, type State, step } from '../rules/game.ts';
 import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -9,7 +9,7 @@ import { spots } from './bot.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
 
-const KINDS = Object.keys(TOWERS) as TowerKind[];
+const KINDS = (Object.keys(TOWERS) as TowerKind[]).filter(isShooterKind);
 const [best, second] = spots(LEVEL.map) as [Hex, Hex];
 const rich = (level: Level = LEVEL): State => ({ ...newGame(level), gold: [100_000] });
 const free = (level: Level) => level.map.cells.filter(({ ground }) => ground === 'grass');
@@ -20,7 +20,7 @@ describe('what a tower is worth at a cell', () => {
     const { worthOf } = createTrials(LEVEL);
     for (const cell of free(LEVEL))
       for (const kind of KINDS) {
-        const isBeside = roadSeen(LEVEL, cell, TOWERS[kind][0]?.range ?? 0) > 0;
+        const isBeside = roadSeen(LEVEL, cell, rangeOf(TOWERS[kind][0])) > 0;
         const worth = worthOf(rich(), cell, kind, 0);
         if (!isBeside) expect(all(worth), `${kind} on ${hexKey(cell)}`).toBe(0);
         else if (kind !== 'frost') expect(all(worth), `${kind} on ${hexKey(cell)}`).toBeGreaterThan(0);

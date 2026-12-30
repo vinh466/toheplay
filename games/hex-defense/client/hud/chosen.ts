@@ -1,6 +1,6 @@
 // What stands at a chosen cell, as things of the HUD (what.ts): a button for each action, a card that says what one would
 // get, and the panel with all there is to know. It is told what the player looks at; it gives no order itself.
-import { TOWERS, type TowerKind } from '../../content/units.ts';
+import { isShooterKind, lightOf, rangeOf, TOWERS, type TowerKind } from '../../content/units.ts';
 import { type State, towerAt } from '../../rules/game.ts';
 import type { Hex } from '../../rules/hex.ts';
 import type { Level } from '../../rules/level.ts';
@@ -161,12 +161,14 @@ export function facts({ level, state, cell, trials }: Looking, copy: Copy): Thin
   const worth = (at: number) => trials.worthOf(state, cell, kind, at);
   const levels = levelsOf(kind);
   const strengths = strengthsOf(undefined, worth(tower.level), [worth(levels.length - 1)]);
-  const range = TOWERS[kind][tower.level]?.range ?? 0;
+  const stats = TOWERS[kind][tower.level];
   const title = copy.level(copy.towers[kind], tower.level + 1);
   const about = words.worth(waveAhead(level, state));
   const rows = [
     ...factsOf(tower, copy),
-    [words.fact.sees, words.fact.cells(String(roadSeen(level, cell, range)))] as const,
+    isShooterKind(kind)
+      ? ([words.fact.sees, words.fact.cells(String(roadSeen(level, cell, rangeOf(stats))))] as const)
+      : ([words.fact.lights, words.fact.cells(String(roadSeen(level, cell, lightOf(stats))))] as const),
   ];
   const ahead = levels
     .filter((at) => at > tower.level)

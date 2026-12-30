@@ -3,7 +3,7 @@
   "version": 1,
   "rules": 2,
   "id": "first",
-  "hash": "a94b2e2fc9081d0a2edd98b955e7bef1a7e05ff42147e50ae2ad1d68fa88558b",
+  "hash": "b2728741f3712dcb8407f5cf111dd4fd9e9f03fac56bc76f3c1e981cc2c25f6c",
   "play": {
     "land": [
       ".#..t..",
@@ -107,7 +107,7 @@
     "towers": ["arrow", "cannon", "frost"],
     "look": {
       "season": "green",
-      "hours": [{ "from": 0, "hour": "day" }, { "from": 5, "hour": "dusk" }, { "from": 8, "hour": "night" }]
+      "hours": [{ "from": 0, "hour": "day" }, { "from": 5, "hour": "dusk" }]
     }
   },
   "draft": {

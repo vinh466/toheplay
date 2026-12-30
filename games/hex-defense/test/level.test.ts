@@ -246,7 +246,8 @@ describe('a file with one fault', () => {
     expect(faults('play.look.hours.0.from', 1), 'the first holds from the start').toEqual([
       field('play.look.hours.0.from'),
     ]);
-    expect(faults('play.look.hours.2.from', 5), 'not after the one before').toEqual([field('play.look.hours.2.from')]);
+    const twice = [0, 5, 5].map((from) => ({ from, hour: 'dusk' }));
+    expect(faults('play.look.hours', twice), 'not after the one before').toEqual([field('play.look.hours.2.from')]);
   });
 
   it('has too little room for towers, or too much land', () => {

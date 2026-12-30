@@ -1,7 +1,7 @@
 // What can be done at a chosen cell, and what a tower is, as plain lists. Buttons, keys, the card and what is spoken
 // read the same ones, and none of them knows a tower by name: a new tower, or another thing to do, is a line here or in
 // content/units.ts.
-import { STEPS_PER_SECOND, TOWERS, type TowerKind } from '../../content/units.ts';
+import { isShooter, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../../content/units.ts';
 import { allowed, type Command, type State, sellValue, towerAt, upgradeCost } from '../../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import type { Level } from '../../rules/level.ts';
@@ -96,6 +96,7 @@ export function factsOf({ kind, level }: Form, copy: Copy): (readonly [name: str
   const words = copy.act.fact;
   const cells = (length: number) => words.cells(told(length / UNIT, copy));
   const seconds = (steps: number) => words.seconds(told(steps / STEPS_PER_SECOND, copy));
+  if (!isShooter(data)) return [[words.light, cells(data.light)]];
   return [
     [words.damage, String(data.damage)],
     // It rests so many steps, and shoots at the one after them.

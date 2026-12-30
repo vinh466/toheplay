@@ -5,7 +5,7 @@ import { standIns } from '../client/scene/pieces.ts';
 import { toWorld } from '../client/scene/place.ts';
 import { readPieces } from '../client/scene/reader.ts';
 import { createRenderer, createScene } from '../client/scene/scene.ts';
-import { ENEMIES, type EnemyKind, TOWERS } from '../content/units.ts';
+import { ENEMIES, type EnemyKind, isShooterKind, TOWERS } from '../content/units.ts';
 import { type GameEvent, newGame, type State } from '../rules/game.ts';
 import { UNIT } from '../rules/hex.ts';
 import type { Hour, Level, Season } from '../rules/level.ts';
@@ -105,6 +105,7 @@ export async function picture(order: Order): Promise<Cost> {
   // In the thick of it: every tower has just fired and hit.
   const events = state.towers.flatMap(({ q, r, kind }): GameEvent[] => {
     const at = { q: q * UNIT, r: r * UNIT };
+    if (!isShooterKind(kind)) return [];
     return [
       { type: 'shot', kind, from: { q, r } },
       { type: 'landed', kind, at, splash: TOWERS[kind][0]?.splash ?? 0 },

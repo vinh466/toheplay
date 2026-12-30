@@ -45,6 +45,7 @@ const HURT_MS = 110;
 const DUST = new Color('#b9a78c');
 const STEEL = new Color('#e8eef7');
 const BRASS = new Color('#ffc65c');
+const STILL = { back: 0, dip: 0 };
 /** How long the light of a shot is seen where it leaves. */
 const FLASH_MS = 120;
 /** How long a burst is seen. */
@@ -235,14 +236,15 @@ export function createActors(
       const { x, z } = toWorld(tower.q, tower.r);
       const y = surfaceAt(map, tower) + liftOf(tower);
       const { kick, tall } = stir.stanceOf(tower, now);
-      const high = tall * (1 - look.kick.dip * kick);
+      // One that never shoots is never kicked.
+      const { back, dip } = 'kick' in look ? look.kick : STILL;
+      const high = tall * (1 - dip * kick);
       // Out of sight too: its shadow is kept for when the view gets there.
       crowd.stands.add(x, y, z, WHITE, 1, high);
       if (!sees(x, z)) continue;
       if (form.turns) {
         const aim = aims.get(hexKey(tower)) ?? 0;
-        const back = look.kick.back * kick;
-        const [atX, atZ] = [x - Math.sin(aim) * back, z - Math.cos(aim) * back];
+        const [atX, atZ] = [x - Math.sin(aim) * back * kick, z - Math.cos(aim) * back * kick];
         crowd.turns?.add(atX, y + form.turns.at * high, atZ, WHITE, 1, tall, aim);
       }
       pools.add(x, y + 0.03, z + 0.15, dim(look.lamp, 0.17), 4.4);

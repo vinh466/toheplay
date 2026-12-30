@@ -1,13 +1,13 @@
 // How the figures look: the meter, the plate of its list and a row of it. The HUD's painter lends its tools (`Kit` in
 // paint.ts) and calls these for the things that hud/figures.ts put on the list.
-import type { TowerKind } from '../../content/units.ts';
+import type { ShooterKind } from '../../content/units.ts';
 import { TOWER_LOOKS } from '../scene/looks.ts';
 import type { Lent } from './paint.ts';
 import type { Skin } from './skins.ts';
 import { FONTS } from './where.ts';
 
 /** The colour of a kind of tower on a light plate or on a dark one. Its name or its picture is always beside it. */
-export function colourOf(kind: TowerKind, { stuffs }: Skin): string {
+export function colourOf(kind: ShooterKind, { stuffs }: Skin): string {
   const isDark = Number.parseInt(stuffs.plate.face.slice(1, 3), 16) < 128;
   return TOWER_LOOKS[kind].chart[isDark ? 1 : 0];
 }
@@ -43,7 +43,7 @@ export const drawSheet =
   };
 
 export interface Row {
-  readonly kind: TowerKind;
+  readonly kind: ShooterKind;
   readonly picture: string;
   readonly name: string;
   /** Where there is no room for the level, which the picture shows too. */

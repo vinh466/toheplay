@@ -1,16 +1,26 @@
 import { contrastRatio } from '@toheplay/ui/contrast';
 import { describe, expect, it } from 'vitest';
 import { blend, freshLight, hourOf, LIGHTS } from '../client/scene/hours.ts';
-import { FIRST_LEVEL } from '../content/levels.ts';
+import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
+import { isShooterKind } from '../content/units.ts';
 import { HOURS } from '../rules/level.ts';
 
-const WAVES = FIRST_LEVEL.waves.length;
-
 describe('the hours', () => {
-  it('go from day through dusk to night in one game, and never back', () => {
-    const seen = Array.from({ length: WAVES + 1 }, (_, wave) => HOURS.indexOf(hourOf(FIRST_LEVEL.look, wave)));
-    expect(new Set(seen)).toEqual(new Set([0, 1, 2]));
-    expect([...seen].sort()).toEqual(seen);
+  it('never go back in one game, and bring the night only where one can build a light', () => {
+    for (const { id, look, waves, towers } of LEVELS) {
+      const seen = Array.from({ length: waves.length + 1 }, (_, wave) => HOURS.indexOf(hourOf(look, wave)));
+      expect(seen, id).toEqual(seen.toSorted());
+      if (seen.includes(HOURS.indexOf('night')))
+        expect(
+          towers.some((kind) => !isShooterKind(kind)),
+          id,
+        ).toBe(true);
+    }
+  });
+
+  it('leave the first level in the light: the dark is a rule of its own, and comes when shooting is known', () => {
+    const seen = FIRST_LEVEL.waves.map((_, i) => hourOf(FIRST_LEVEL.look, i + 1));
+    expect(new Set(seen)).toEqual(new Set(['day', 'dusk']));
   });
 
   it('turn at the waves the level names, whatever comes before and after', () => {

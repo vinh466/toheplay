@@ -1,7 +1,7 @@
 // What one's towers did, for who wants to know: the small meter and its list, a line on the card of a tower and one about
 // the last wave, and a part of "Chi tiết". It reads the tallies of the game (rules/tally.ts) and adds things to the HUD's
 // list; it changes nothing in the game. It comes after the first picture (counting.ts). No page here, so a test asks it.
-import { STEPS_PER_SECOND, TOWERS } from '../../content/units.ts';
+import { isShooterKind, STEPS_PER_SECOND, TOWERS } from '../../content/units.ts';
 import { type State, towerAt } from '../../rules/game.ts';
 import { type Hex, hexKey } from '../../rules/hex.ts';
 import type { Deeds, Work } from '../../rules/tally.ts';
@@ -163,7 +163,8 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
 
   /** The towers in the order of the list. */
   function rowsOf(state: State, { towers }: Look): string[] {
-    const mine = state.towers.filter(({ player }) => player === me).map(hexKey);
+    // One that only lights deals nothing: a row of noughts would say it is worth nothing.
+    const mine = state.towers.filter(({ player, kind }) => player === me && isShooterKind(kind)).map(hexKey);
     const now = clock();
     const known = new Set(order);
     const isOld = now - ordered >= ORDER_MS && !isHeld();
@@ -196,7 +197,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     const rows = keys.flatMap((key): Thing[] => {
       const tower = state.towers.find((one) => hexKey(one) === key);
       const wave = seen.towers.get(key)?.wave ?? 0;
-      if (!tower) return [];
+      if (!tower || !isShooterKind(tower.kind)) return [];
       const name = copy.level(copy.towers[tower.kind], tower.level + 1);
       const short = copy.towers[tower.kind];
       const row = { kind: tower.kind, picture: pictureOf(tower), name, short, count: told(wave), share: wave / most };
@@ -223,7 +224,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
   function about(thing: Thing, state: State, cell: Hex): Thing {
     const tower = towerAt(state, cell);
     const work = tower && lookAt(state).towers.get(hexKey(cell));
-    if (!work || !tower) return thing;
+    if (!work || !tower || !isShooterKind(tower.kind)) return thing;
     const isHelping = (TOWERS[tower.kind][tower.level]?.slow ?? 0) > 0;
     const isRunning = isOn(state);
     const { face, says } = thing;

@@ -1,13 +1,13 @@
 // What is heard of a game: which sound each thing that happens has, and how loud it is against the others. All lie
 // in one file, equally loud, that tools/bake-sounds.ts makes of what tools/sounds.ts says.
 import type { Recording } from '@toheplay/game-ui';
-import type { TowerKind } from '../../content/units.ts';
+import type { ShooterKind } from '../../content/units.ts';
 import places from './effects.json' with { type: 'json' };
 
-/** A new tower needs a sound of its shot and of where it lands, or this does not compile. */
+/** A new tower that shoots needs a sound of its shot and of where it lands, or this does not compile. */
 export type EffectName =
-  | `shot-${TowerKind}`
-  | `lands-${TowerKind}`
+  | `shot-${ShooterKind}`
+  | `lands-${ShooterKind}`
   | 'breaks-ice'
   | 'off-armour'
   | 'falls'

@@ -36,6 +36,9 @@ export interface Preview {
   readonly range: number;
   /** The reach with what one looks at, where that is another. */
   readonly wider?: number | undefined;
+  /** The same two for one that lights: which cells would be lit. */
+  readonly lights?: number | undefined;
+  readonly lightsWider?: number | undefined;
   /** What would stand there. */
   readonly ghost?: Ghost | undefined;
   /** What one can do there. */

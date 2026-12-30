@@ -204,7 +204,7 @@ describe('what a tower did', () => {
   /** One that can still be raised, with ice or without. */
   const towerOf = (isHelping: boolean): Hex => {
     const found = state.towers.find(
-      ({ kind, level }) => (TOWERS[kind][level]?.slow ?? 0) > 0 === isHelping && level + 1 < TOWERS[kind].length,
+      ({ kind, level }) => (kind === 'frost') === isHelping && level + 1 < TOWERS[kind].length,
     );
     if (!found) throw new Error('no such tower');
     return found;

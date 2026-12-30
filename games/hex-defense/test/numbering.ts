@@ -131,7 +131,7 @@ export async function cost(order: Scenery) {
   const blows = Array.from({ length: 12 }, (_, id) => ({
     ...({ type: 'hit', kind: 'arrow', enemy: 'walker', player: 0, from: { q, r } } as const),
     ...{ id, at: { q: (q + (id % 4)) * UNIT, r: r * UNIT }, took: 10 + id, added: 0 },
-    ...{ brokeIce: false, isBlunted: false, isFall: false },
+    ...{ brokeIce: false, isBlunted: false, isDark: false, isFall: false },
   }));
   const draw = (at: number) => scene.draw(state, 1, at, undefined);
   const plain = timed(40, (i) => draw(2000 + i * 16));

@@ -1,7 +1,7 @@
 // Machines that play a whole game by the game's own rules. All of them judge alike (judge.ts); what makes one good and
 // one weak is how often they look, how far they misjudge, how far ahead they think and how much gold they let lie.
 // They compare levels and numbers. They do not say what is fun.
-import { TOWERS, type TowerKind } from '../content/units.ts';
+import { isShooter, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { type Command, command, newGame, type State, sellValue, step } from '../rules/game.ts';
 import { hexKey } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -21,7 +21,7 @@ export interface Skill {
   readonly idle: number;
   /** Whether it sells a tower to build a better one in its place. */
   readonly swaps: boolean;
-  /** How many kinds of tower it cares to use. */
+  /** How many kinds of tower that shoot it cares to use. One that lights is no weapon, and comes on top. */
   readonly kinds: number;
   /** How many times more than it is worth it may think of a kind it likes, and less of one it does not. */
   readonly taste: number;
@@ -84,11 +84,11 @@ function play(field: Field, skill: Skill, draw: () => number, { only, lean, tape
   const state = newGame(level, 1, false);
   const spent: Partial<Record<TowerKind, number>> = {};
   const open = level.towers.filter((kind) => !only || only.includes(kind));
-  const kinds = open
+  const drawn = open
     .map((kind) => ({ kind, by: draw() }))
     .sort((a, b) => a.by - b.by)
-    .slice(0, skill.kinds)
     .map(({ kind }) => kind);
+  const kinds = [...drawn.filter(isShooterKind).slice(0, skill.kinds), ...drawn.filter((kind) => !isShooterKind(kind))];
   const likes: Partial<Record<TowerKind, number>> = {};
   // From as much less to as much more, and as often one as the other.
   for (const kind of kinds) {
@@ -157,7 +157,7 @@ function choose(
   for (const kind of kinds) {
     const first = TOWERS[kind][0];
     if (!first) continue;
-    for (const at of cellsInMind(field, first.range, skill.places, draw)) {
+    for (const at of cellsInMind(field, isShooter(first) ? first.range : first.light, skill.places, draw)) {
       if (taken.has(at)) continue;
       const { q, r } = field.free[at] as { q: number; r: number };
       weigh([{ type: 'build', player: 0, q, r, kind }], kind, first.cost, gain({ at, kind, level: 0 }));
