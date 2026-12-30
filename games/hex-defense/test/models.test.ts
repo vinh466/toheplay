@@ -25,18 +25,22 @@ interface Credit {
   readonly licence: string;
   readonly read: string;
   readonly files: Readonly<Record<string, string>>;
+  /** False for what is too large to keep here: whoever bakes fetches it, and the tool looks at its fingerprint. */
+  readonly kept?: false;
   /** The page that names the licence of each file, where none came with them. */
   readonly stated?: Readonly<Record<string, string>>;
 }
 
-describe('where the models are from', () => {
+describe('where models and music are from', () => {
   it('is written down for every file, and each file is the one that was read', () => {
     const files = readdirSync(SOURCES, { recursive: true, encoding: 'utf8' })
       .map((name) => name.replaceAll('\\', '/'))
       .filter((name) => statSync(`${SOURCES}${name}`).isFile());
     const found = Object.fromEntries(files.map((name) => [name, sha256(`${SOURCES}${name}`)]));
     const known = Object.fromEntries(
-      credits.flatMap(({ folder, files }) => Object.entries(files).map(([name, hash]) => [`${folder}/${name}`, hash])),
+      (credits as readonly Credit[])
+        .filter(({ kept }) => kept !== false)
+        .flatMap(({ folder, files }) => Object.entries(files).map(([name, hash]) => [`${folder}/${name}`, hash])),
     );
     expect(found).toEqual(known);
   });

@@ -14,13 +14,8 @@ export {
   type Stat,
 } from './hud.ts';
 export { prefersReducedMotion } from './motion.ts';
-export {
-  createSound,
-  noteFrequency,
-  type Sound,
-  type SoundName,
-  type SoundOptions,
-  type Tone,
-  voice,
-} from './sound.ts';
+export { LEAD_S, type Loop } from './music.ts';
+export { createSound, type Sound, type SoundGroup, type SoundOptions } from './sound.ts';
 export { applyTheme, tokenColor } from './theme.ts';
+export { noteFrequency, type SoundName, type Tone, voice } from './tones.ts';
+export { MOST_VOICES, type Recording } from './voices.ts';

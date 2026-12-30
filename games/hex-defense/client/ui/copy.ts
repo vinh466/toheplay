@@ -135,6 +135,11 @@ const vi = {
         about: 'Khi đang chọn một ô giữa đợt.',
         options: { slow: 'Có', same: 'Không' },
       },
+      music: {
+        name: 'Nhạc',
+        about: 'Ngày, chạng vạng và đêm mỗi lúc một bài.',
+        options: { off: 'Tắt', quiet: 'Nhỏ', medium: 'Vừa', loud: 'Lớn' },
+      },
       picture: {
         name: 'Hình',
         about: 'Nhẹ: bỏ bóng đổ, cho máy yếu.',
@@ -273,6 +278,11 @@ const en: Copy = {
         name: 'Slower as you read',
         about: 'While a cell is chosen in a wave.',
         options: { slow: 'Yes', same: 'No' },
+      },
+      music: {
+        name: 'Music',
+        about: 'A piece each for day, dusk and night.',
+        options: { off: 'Off', quiet: 'Quiet', medium: 'Medium', loud: 'Loud' },
       },
       picture: {
         name: 'Picture',

@@ -422,7 +422,7 @@ the player's.**
 | Hình (the picture) | player, for touch and mouse apart | what the device can do | fine; simple |
 | Tông màu (the palette of the HUD) | player | Sữa | Kính đêm; Kẹo |
 | Cỡ nút và chữ (size of buttons and letters) | player, for touch and mouse apart | by the glass | small; large |
-| Nhạc (how loud the music is) | player, for touch and mouse apart | medium | 0 to 100% |
+| Nhạc (how loud the music is) | player, for touch and mouse apart | off (owner, 2026-12-30) | quiet; medium; loud |
 | Dạng cuối (last forms; D) | map | three | two; none |
 | Mỗi dạng mấy tháp (how many towers of each; E) | map | one for each player | as many as one pays for |
 | Chọn tháp ngắm con nào (choosing the aim; F) | map | yes | no |
@@ -494,7 +494,7 @@ MVP; all of it off with the platform's one switch.
 | An enemy falls, one gets through | Soft; low and clear |
 | Build, raise, sell, refused | Short, each its own |
 | Wave starts, is cleared; night falls; won, lost | A few notes each |
-| Behind it | One quiet loop for each hour, wind and crickets by night; music and effects have their own volume |
+| Behind it, for who turns it on | One quiet loop for each hour, later wind and crickets by night; music and effects have their own volume |
 
 Nothing is said by sound alone.
 
@@ -555,9 +555,9 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
 | Script before the first picture | 220 kB gz | 217 | 209 |
-| Script beside and after it | – | 22: what reads the models, and the settings | – |
+| Script beside and after it | – | 25: what reads the models, the settings, the sound | – |
 | Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
-| Sound | 1.5 MB | none | – |
+| Sound | 1.5 MB | 1.07: three loops of music | – |
 | Fonts | 70 kB | 46 | 67 |
 | What the HUD hides of 412 × 763 | 20% before a wave, 26% with everything | 20%, and 22% while the first line says what to do; at most 26% | 18%; 25% |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
