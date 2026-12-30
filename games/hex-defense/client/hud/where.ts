@@ -568,7 +568,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near }: St
     let tall: number = FACTS.head;
     let lines: string[] = [];
     if (thing.face.as === 'facts') {
-      const { line, strengths, rows, ahead, did } = thing.face;
+      const { line, strengths, rows, ahead, aheadIs, did } = thing.face;
       lines = broken(line, wide - 2 * FACTS.x, FONTS.line, widthOf);
       const high: Readonly<Record<Part, number>> = {
         line: lines.length * FACTS.line + 4,
@@ -576,7 +576,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near }: St
         strengths: strengths.length * FACTS.strength,
         rows: Math.ceil(rows.length / factColumns(wide)) * FACTS.row + 8,
         did: did ? FACTS.about + Math.ceil(did.rows.length / factColumns(wide)) * FACTS.row + 2 : 0,
-        aheadIs: ahead.length > 0 ? FACTS.about : 0,
+        aheadIs: aheadIs ? FACTS.about : 0,
         ahead: ahead.length > 0 ? FACTS.ahead : 0,
       };
       // By how much it is missed: the plain numbers are what one opened it for. What comes next, the buttons say too.

@@ -233,7 +233,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     const isRunning = isOn(state);
     const { face, says } = thing;
     // Whatever else the card has to say goes before it.
-    if (face.as === 'card' && face.hint === '' && !thing.isGone && state.wave > 0) {
+    if (face.as === 'card' && (face.hint === '' || face.isIdle) && !thing.isGone && state.wave > 0) {
       const hint = isRunning ? words.now(told(work.now), isHelping) : words.last(told(work.wave), isHelping);
       return { ...thing, face: { ...face, hint }, says: `${says} ${hint}` };
     }

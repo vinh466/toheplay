@@ -108,6 +108,7 @@ function card(looking: Looking, copy: Copy): Thing | undefined {
       ...(numbers && { numbers }),
       hint,
       isTrouble: action?.can === 'dear',
+      ...(hint === copy.highest && { isIdle: true }),
     },
     says: `${copy.level(name, form.level + 1)}. ${about} ${[what].flat().join(', ')}. ${isAsking ? `${words.sure} ` : ''}${hint}`,
     ...(isGone && { isGone }),
@@ -171,11 +172,12 @@ export function facts({ level, state, cell, trials }: Looking, copy: Copy): Thin
   const ahead = levels
     .filter((at) => at > tower.level)
     .map((at) => ({ picture: pictureOf({ kind, level: at }), name: words.levelAt(at + 1) }));
+  const aheadIs = ahead.length > 0 ? words.ahead : copy.highest;
   return [
     {
       id: 'facts',
       place: 'facts',
-      face: { as: 'facts', title, line: copy.about[kind], about, strengths, rows, ahead, aheadIs: words.ahead },
+      face: { as: 'facts', title, line: copy.about[kind], about, strengths, rows, ahead, aheadIs },
       says: `${title}. ${copy.about[kind]} ${about} ${spoken(strengths, copy)}. ${rows.map((row) => row.join(' ')).join(', ')}.`,
     },
     {

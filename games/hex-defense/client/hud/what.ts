@@ -98,6 +98,8 @@ export type Face =
       readonly numbers?: readonly (readonly [name: string, value: string])[];
       readonly hint: string;
       readonly isTrouble: boolean;
+      /** The hint asks for nothing: what there is to tell of this tower may take its place. */
+      readonly isIdle?: boolean;
     }
   | {
       readonly as: 'facts';
@@ -106,6 +108,7 @@ export type Face =
       readonly about: string;
       readonly strengths: readonly Strength[];
       readonly rows: readonly (readonly [name: string, value: string])[];
+      /** What the next levels are called, or that there is none. */
       readonly aheadIs: string;
       readonly ahead: readonly { readonly picture: string; readonly name: string }[];
       /** What it did so far. */

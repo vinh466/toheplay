@@ -248,6 +248,29 @@ describe('what a tower did', () => {
     expect(hintOf(figures.with(said, state, 'off', cell))).toBe('Còn thiếu 5 vàng');
   });
 
+  it('stands on the card of the highest level too, in place of the words that say so, which its panel has', () => {
+    const [cell] = spots(LEVEL.map).slice(-1) as [Hex];
+    const both = structuredClone(state);
+    both.gold[0] = 100_000;
+    command(LEVEL, both, { type: 'build', player: 0, q: cell.q, r: cell.r, kind: 'frost' });
+    while (command(LEVEL, both, { type: 'upgrade', player: 0, q: cell.q, r: cell.r }));
+    const { figures } = open();
+    const [card, book] = [atTower(both, cell, false), atTower(both, cell, true)];
+    // Until the figures are there, and before the first wave, it says what it always said.
+    expect(the(card, 'card').face).toMatchObject({ hint: copy.highest });
+    expect(the(figures.with(card, both, 'small', cell), 'card').face).toMatchObject({
+      hint: expect.stringMatching(/^Đang đánh \d+\/giây, cả nhờ băng$/),
+    });
+    expect(the(card, 'card').says).toContain(copy.highest);
+    expect(the(figures.with(card, both, 'small', cell), 'card').says).toContain(copy.highest);
+    const glass = { width: 412, height: 763, insets: { top: 0, right: 0, bottom: 0, left: 0 }, measure: 1 };
+    const placed = stand(figures.with(book, both, 'small', cell), { glass, widthOf, copy, pages: new Map() });
+    expect(placed.find(({ id }) => id === 'facts')).toMatchObject({
+      face: { ahead: [], aheadIs: copy.highest },
+      parts: { did: expect.any(Number), aheadIs: expect.any(Number) },
+    });
+  });
+
   it('begins at nothing for a tower built where another was sold, and in each wave', () => {
     const running = inTheThick(LEVEL, 9, 6, 0);
     const { hand, figures } = open();
