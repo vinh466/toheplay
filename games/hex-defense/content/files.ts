@@ -1,0 +1,5 @@
+// Generated from order.json by `pnpm --filter @toheplay/game-hex-defense list`. Do not edit it.
+import level_first from './levels/first.json' with { type: 'json' };
+
+/** The files of the levels built into the game, in the order they are played. */
+export const FILES = [level_first];

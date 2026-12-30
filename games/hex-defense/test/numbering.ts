@@ -12,13 +12,13 @@ import { copyFor } from '../client/ui/copy.ts';
 import { step } from '../rules/game.ts';
 import { UNIT } from '../rules/hex.ts';
 import type { Hour, Season } from '../rules/level.ts';
+import type { Cells } from '../sketch/draw.ts';
 import { inTheThick } from './bot.ts';
 import { everyMonster } from './everyone.ts';
 import { levelOn } from './lands.ts';
-import type { DrawnMap } from './sketches.ts';
 
 export interface Scenery {
-  readonly map: DrawnMap;
+  readonly map: Cells;
   readonly season: Season;
   readonly hour: Hour;
   readonly width: number;

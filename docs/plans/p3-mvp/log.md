@@ -709,3 +709,11 @@ Append-only. Newest last.
     machines, which take 60 to 190 ms for the same work; it is held against waves on the same machine now.
   - **Built:** a draft is checked in what it can break, everything runs when it is ready; all open pull requests can be
     checked joined together; workers commit on branches of their own. [How](../../guides/working-with-agents.md#side-by-side).
+- **2026-12-31. The Studio stands** ([`td-studio`](packets/td-studio.md)): a level is drawn, played by machines, won by
+  its maker and written into the game on one page. It goes into `main` before `td-numbers` and `td-screens`, which are
+  still being mended after their reviews; it touches nothing that phones load. Merged by the master: the owner, before
+  going to bed, "ok bạn tự merge khi hoàn thành nhé, tôi đi ngủ đây, mai tôi xem kết quả" (merge by yourself when it is
+  complete; I am going to sleep, I will look at the result tomorrow).
+- **2026-12-31. Damage is seen and counted** ([`td-numbers`](packets/td-numbers.md)). A new version of the rules, 4:
+  games under way are dropped with the usual line, though they would play on the same; no player is on them but the
+  owner. Merged by the master under the same word as the Studio.
