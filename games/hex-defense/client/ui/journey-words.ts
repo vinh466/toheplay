@@ -55,7 +55,7 @@ const en: JourneyWords = {
   place: (number, all) => `Island ${number} of ${all}`,
   opens: (land) => `Hold ${land} to open it.`,
   closed: 'Not open yet',
-  enter: 'Set foot',
+  enter: 'Go ashore',
   on: 'Go on',
   again: 'Play again',
   wave: (wave, waves) => `Wave ${wave}/${waves}`,
