@@ -9,7 +9,10 @@
 // - Pause and resume (H13): never before `ready`, never two `pause`s in a row.
 // - Settings (ADR-0013): the theme and `muted` go in `init`; after `ready`, each change goes in `settings`, and one
 //   that happened between `init` and `ready` is sent right after `ready`.
+// - A game may leave and switch the sound; one that holds the whole screen is asked on "back" (ADR-0018). The controller
+//   decides what follows.
 import {
+  BACK_TIMEOUT_MS,
   type ExactHubMessage,
   type ExactInitMessage,
   HANDSHAKE_TIMEOUT_MS,
@@ -40,7 +43,15 @@ export type SessionEvent =
   /** The device's storage failed while starting the session. */
   | { readonly type: 'storage-failed' }
   /** The record or the profile changed underneath, or a save was set aside: restart the game (rule 10). */
-  | { readonly type: 'restart' };
+  | { readonly type: 'restart' }
+  /** The player left from inside the game (ADR-0018). */
+  | { readonly type: 'leave' }
+  /** The player switched the sound inside the game. */
+  | { readonly type: 'sound'; readonly muted: boolean }
+  /** The game answered "back", in time or late. `stay`: it used it itself. */
+  | { readonly type: 'backed'; readonly stay: boolean }
+  /** The game did not answer "back" within `BACK_TIMEOUT_MS`. */
+  | { readonly type: 'back-unanswered' };
 
 export interface SessionOptions {
   readonly game: HubGame;
@@ -75,6 +86,10 @@ export class GameSession {
   /** Whether the record was there, at `init` or in what the watcher reported: only then can it disappear. */
   private recordSeen = false;
   private handshake: ReturnType<typeof setTimeout> | undefined;
+  private backs = 0;
+  /** The last "back" the game was asked and has not answered. */
+  private openBack: string | undefined;
+  private backTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly stops: (() => void)[] = [];
   private readonly queue: SaveQueue;
   private readonly canSave: boolean;
@@ -135,7 +150,29 @@ export class GameSession {
     if (!this.ready || this.ended || this.sentSettings === undefined) return;
     if (sameSettings(settings, this.sentSettings)) return;
     this.sentSettings = settings;
-    this.post({ tohe: true, type: 'settings', theme: settings.theme, muted: settings.muted });
+    this.post({ tohe: true, type: 'settings', ...settings });
+  }
+
+  /**
+   * Asks the game about a "back" (ADR-0018, decision 5): `backed` or `back-unanswered` follows. While one is being asked
+   * a second does nothing: its answer is at most a second away. False when there is no running game to ask.
+   */
+  askBack(): boolean {
+    if (!this.ready || this.ended) return false;
+    if (this.backTimer !== undefined) return true;
+    this.backs += 1;
+    this.openBack = String(this.backs);
+    this.backTimer = setTimeout(() => {
+      this.backTimer = undefined;
+      this.emit({ type: 'back-unanswered' });
+    }, BACK_TIMEOUT_MS);
+    this.post({ tohe: true, type: 'back', requestId: this.openBack });
+    return true;
+  }
+
+  /** Resolves once every save the game sent so far is stored, or could not be. */
+  saved(): Promise<void> {
+    return this.queue.drained();
   }
 
   private currentSettings(): GameSettings {
@@ -150,6 +187,7 @@ export class GameSession {
     if (!this.ended) {
       this.ended = true;
       clearTimeout(this.handshake);
+      clearTimeout(this.backTimer);
       for (const stop of this.stops.splice(0)) stop();
       this.port?.close();
       this.options.frame.remove();
@@ -198,8 +236,7 @@ export class GameSession {
       seed: (this.options.seed ?? randomSeed)(),
       save,
       locale: 'vi',
-      muted: settings.muted,
-      theme: settings.theme,
+      ...settings,
     };
     frame.postInit(init, channel.port2);
     this.stops.push(store.watch(profileId, game.id, (state) => this.onWatched(state)));
@@ -224,13 +261,27 @@ export class GameSession {
       if (this.options.hidden()) this.setHidden(true);
       return;
     }
-    // `hello` after init, and `save` before `ready`, are out of sequence (§5).
-    if (message.type !== 'save' || !this.ready) return;
-    if (!this.canSave) {
-      this.answer(message.requestId, 'not-declared');
-      return;
+    // `hello` after init, and anything else before `ready`, are out of sequence (§5).
+    if (!this.ready) return;
+    switch (message.type) {
+      case 'save':
+        if (this.canSave) this.queue.push({ requestId: message.requestId, data: message.data });
+        else this.answer(message.requestId, 'not-declared');
+        return;
+      case 'leave':
+        this.emit({ type: 'leave' });
+        return;
+      case 'sound':
+        this.emit({ type: 'sound', muted: message.muted });
+        return;
+      case 'backed':
+        if (message.requestId !== this.openBack) return;
+        this.openBack = undefined;
+        clearTimeout(this.backTimer);
+        this.backTimer = undefined;
+        this.emit({ type: 'backed', stay: message.stay });
+        return;
     }
-    this.queue.push({ requestId: message.requestId, data: message.data });
   }
 
   /** Writes one save under rule 2. A save set aside is stored too, and asks for a restart. */

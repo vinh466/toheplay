@@ -4,6 +4,7 @@ import {
   HANDSHAKE_TIMEOUT_MS,
   type HelloMessage,
   hubMessageSchema,
+  type Insets,
   inspectSaveData,
   type JsonValue,
   type Locale,
@@ -42,6 +43,22 @@ export interface ConnectOptions {
 export interface Settings {
   readonly theme: Theme;
   readonly muted: boolean;
+  /** What the notch and the home bar take of the game's frame on each side, in CSS pixels (ADR-0018). */
+  readonly insets: Insets;
+}
+
+/** For a hub that sends no insets: one before ADR-0018, and any that has its bar above the game. */
+const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+function sameSettings(a: Settings, b: Settings): boolean {
+  return (
+    a.theme === b.theme &&
+    a.muted === b.muted &&
+    a.insets.top === b.insets.top &&
+    a.insets.right === b.insets.right &&
+    a.insets.bottom === b.insets.bottom &&
+    a.insets.left === b.insets.left
+  );
 }
 
 /** The device's theme, for a hub too old to send one (before ADR-0013). */
@@ -61,6 +78,11 @@ export interface Session {
   /** The hub's theme now, `light` or `dark`: from `init`, then from each `settings`. */
   readonly theme: Theme;
   /**
+   * What the notch and the home bar take of the frame on each side now, in CSS pixels: from `init`, then from each
+   * `settings`. Zeros unless the manifest has `screen: "whole"` (ADR-0018).
+   */
+  readonly insets: Insets;
+  /**
    * Saves `data`. Resolves when the hub has stored it; rejects with a `GameSdkError`, never throws. Always settles:
    * without an answer within `SAVE_TIMEOUT_MS` it rejects with `save-timeout`.
    */
@@ -71,9 +93,27 @@ export interface Session {
   onResume(callback: () => void): () => void;
   /**
    * Calls `callback` with the new settings whenever the hub changes one during play, paused or not; returns a function
-   * that stops it. Read `theme` and `muted` when subscribing: a change sent before is not replayed.
+   * that stops it. Read `theme`, `muted` and `insets` when subscribing: a change sent before is not replayed. It is also
+   * called when the game itself calls `setMuted()`.
    */
   onSettings(callback: (settings: Settings) => void): () => void;
+  /**
+   * The player switched the sound inside the game. `muted` changes at once and `onSettings` hears it; the hub keeps it
+   * for the next game too. Under a hub before ADR-0018 it holds for this session only.
+   */
+  setMuted(muted: boolean): void;
+  /**
+   * The player leaves: the hub stores the last save and shows the shelf. Saves sent before are stored first. A hub
+   * before ADR-0018 ignores it, and has its own bar with the way out.
+   */
+  leave(): void;
+  /**
+   * Calls `callback` when the player goes back (the phone's button or gesture, the browser's arrow), paused or not; only
+   * a game with `screen: "whole"` is asked. Return `true` when that closed something or opened the pause: the player
+   * stays. Return `false` to let the player leave. The newest callback is asked first and the first `true` ends it, so an
+   * open panel can listen on its own; without a callback the player leaves. Returns a function that stops it.
+   */
+  onBack(callback: () => boolean): () => void;
 }
 
 /** Reports an error thrown by a game's callback without stopping the other callbacks. */
@@ -112,7 +152,8 @@ export function connect(options: ConnectOptions): Promise<Session> {
   const pauseListeners = new Set<() => void>();
   const resumeListeners = new Set<() => void>();
   const settingsListeners = new Set<(settings: Settings) => void>();
-  let settings: Settings = { theme: 'light', muted: false };
+  const backListeners = new Set<() => boolean>();
+  let settings: Settings = { theme: 'light', muted: false, insets: NO_INSETS };
   let lastRequest = 0;
   /** The port the hub transferred in `init`: the session's only channel once connected. */
   let session: MessagePort | undefined;
@@ -161,6 +202,30 @@ export function connect(options: ConnectOptions): Promise<Session> {
     }
   };
 
+  const follow = (next: Settings) => {
+    if (sameSettings(next, settings)) return;
+    settings = next;
+    for (const callback of [...settingsListeners]) {
+      try {
+        callback(next);
+      } catch (error) {
+        report(error);
+      }
+    }
+  };
+
+  /** Whether the game used a "back": its callbacks from the newest to the oldest, until one says so. */
+  const usesBack = (): boolean => {
+    for (const callback of [...backListeners].reverse()) {
+      try {
+        if (callback()) return true;
+      } catch (error) {
+        report(error);
+      }
+    }
+    return false;
+  };
+
   return new Promise((resolve, reject) => {
     const hello: HelloMessage = {
       tohe: true,
@@ -205,16 +270,11 @@ export function connect(options: ConnectOptions): Promise<Session> {
         return;
       }
       if (message.type === 'settings') {
-        const next: Settings = { theme: message.theme, muted: message.muted };
-        if (next.theme === settings.theme && next.muted === settings.muted) return;
-        settings = next;
-        for (const callback of [...settingsListeners]) {
-          try {
-            callback(next);
-          } catch (error) {
-            report(error);
-          }
-        }
+        follow({ theme: message.theme, muted: message.muted, insets: message.insets ?? settings.insets });
+        return;
+      }
+      if (message.type === 'back') {
+        send({ tohe: true, type: 'backed', requestId: message.requestId, stay: usesBack() });
         return;
       }
       notify(message.type === 'pause' ? pauseListeners : resumeListeners);
@@ -227,7 +287,11 @@ export function connect(options: ConnectOptions): Promise<Session> {
       const [hubPort] = ports;
       if (!hubPort) return;
       const message = result.data;
-      settings = { theme: message.theme ?? deviceTheme(), muted: message.muted };
+      settings = {
+        theme: message.theme ?? deviceTheme(),
+        muted: message.muted,
+        insets: message.insets ?? NO_INSETS,
+      };
       session = hubPort;
       clearInterval(retry);
       clearTimeout(timeout);
@@ -250,6 +314,9 @@ export function connect(options: ConnectOptions): Promise<Session> {
         get theme() {
           return settings.theme;
         },
+        get insets() {
+          return settings.insets;
+        },
         save,
         onPause: listen(pauseListeners),
         onResume: listen(resumeListeners),
@@ -257,6 +324,18 @@ export function connect(options: ConnectOptions): Promise<Session> {
           settingsListeners.add(callback);
           return () => {
             settingsListeners.delete(callback);
+          };
+        },
+        setMuted: (muted) => {
+          if (muted === settings.muted) return;
+          send({ tohe: true, type: 'sound', muted });
+          follow({ ...settings, muted });
+        },
+        leave: () => send({ tohe: true, type: 'leave' }),
+        onBack: (callback) => {
+          backListeners.add(callback);
+          return () => {
+            backListeners.delete(callback);
           };
         },
       });

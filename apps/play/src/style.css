@@ -371,6 +371,51 @@ body,
   margin: 0;
 }
 
+/* A game that holds the whole screen (ADR-0018). The frame has all of it from the start, so the game never changes its
+   size when it takes over; the bar, when it is there, lies over it. */
+.player-whole {
+  position: relative;
+}
+
+.player-whole .bar {
+  position: absolute;
+  inset: 0 0 auto;
+  /* Over the frame and the hub's messages. */
+  z-index: 2;
+}
+
+.player-whole .notice {
+  top: calc(0.5rem + env(safe-area-inset-top));
+}
+
+/* Over a game that does not answer "back". */
+.bar-over {
+  animation: bar-in 200ms ease-out;
+}
+
+@keyframes bar-in {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-over {
+    animation: none;
+  }
+}
+
+/* For a screen reader only. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Forms: joining and the profile. */
 .form {
   display: grid;

@@ -14,14 +14,19 @@ export const MAX_RESTARTS = 3;
 export const RESTART_WINDOW_MS = 60_000;
 /** How long the "restarted" notice shows (look §5). */
 export const NOTICE_MS = 4_000;
+/** The longest a player who leaves waits for the last save to be stored; it is stored after that all the same `[A]`. */
+export const LEAVE_WAIT_MS = 2_000;
 
 /** What the route shows. */
 export type PlayView =
   | { readonly kind: 'starting' }
   /** Another tab holds the session lock; this one waits in its queue (H7). */
   | { readonly kind: 'other-tab' }
-  /** The frame is shown. `restarted`: the game was restarted on a changed save (H6), for `NOTICE_MS`. */
-  | { readonly kind: 'playing'; readonly ready: boolean; readonly restarted: boolean }
+  /**
+   * The frame is shown. `restarted`: the game was restarted on a changed save (H6), for `NOTICE_MS`. `silent`: it did not
+   * answer "back", so the hub shows its bar until it does (ADR-0018).
+   */
+  | { readonly kind: 'playing'; readonly ready: boolean; readonly restarted: boolean; readonly silent: boolean }
   /** The game navigated its own frame; the session ended (H6). */
   | { readonly kind: 'stopped' }
   /** No `ready` within 10 s (H8). */
@@ -46,6 +51,8 @@ export interface ControllerOptions {
   readonly beforeInit: BeforeInit;
   /** The theme and sound setting the game follows (ADR-0013). Default: light, sound on, never changing. */
   readonly settings?: SettingsSource;
+  /** Shows the shelf: the player left from inside the game, or by "back", and the last save is stored (ADR-0018). */
+  readonly onLeave?: () => void;
   readonly now?: () => number;
   readonly seed?: () => number;
 }
@@ -58,6 +65,7 @@ export class PlayController {
   private lockProfileId: string | undefined;
   private profileId = '';
   private disposed = false;
+  private leaving = false;
   private restartWhenVisible: GameSession | undefined;
   private readonly restarted = new WeakSet<GameSession>();
   private restarts: number[] = [];
@@ -114,6 +122,17 @@ export class PlayController {
     });
   }
 
+  /**
+   * "Back" while a game holds the whole screen (ADR-0018, decision 5). A running game that answers is asked; when the hub
+   * itself speaks, or its bar is already over a silent game, the player leaves.
+   */
+  back(): void {
+    const { view } = this;
+    const runs = view.kind === 'playing' && view.ready && !view.silent && !this.options.visibility.hidden();
+    if (runs && this.session?.askBack()) return;
+    void this.leave();
+  }
+
   /** The player left the route: ends the session and releases the lock. */
   dispose(): void {
     if (this.disposed) return;
@@ -125,6 +144,18 @@ export class PlayController {
     const lock = this.lock;
     void (this.session?.end() ?? Promise.resolve()).finally(() => lock?.release());
     this.listeners.clear();
+  }
+
+  private async leave(): Promise<void> {
+    if (this.leaving || this.disposed) return;
+    this.leaving = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, LEAVE_WAIT_MS);
+    });
+    await Promise.race([this.session?.saved(), late]);
+    clearTimeout(timer);
+    if (!this.disposed) this.options.onLeave?.();
   }
 
   private async holdLockAndPlay(restarted: boolean): Promise<void> {
@@ -157,7 +188,7 @@ export class PlayController {
     this.session = session;
     this.restartWhenVisible = undefined;
     clearTimeout(this.noticeTimer);
-    this.show({ kind: 'playing', ready: false, restarted });
+    this.show({ kind: 'playing', ready: false, restarted, silent: false });
     session.start();
   }
 
@@ -191,7 +222,24 @@ export class PlayController {
       case 'restart':
         this.requestRestart(session);
         return;
+      case 'leave':
+        void this.leave();
+        return;
+      case 'sound':
+        this.options.settings?.setMuted(event.muted);
+        return;
+      case 'backed':
+        if (!event.stay) void this.leave();
+        else this.showSilent(false);
+        return;
+      case 'back-unanswered':
+        this.showSilent(true);
+        return;
     }
+  }
+
+  private showSilent(silent: boolean): void {
+    if (this.view.kind === 'playing' && this.view.silent !== silent) this.show({ ...this.view, silent });
   }
 
   /** Rule 10. Idempotent per session; a hidden page restarts when it is visible again. */

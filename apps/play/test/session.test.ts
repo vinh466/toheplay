@@ -467,3 +467,36 @@ describe("the session's own writes, in the orders a browser may report them (H11
     expect(s.events).toEqual(['ready', 'restart']);
   });
 });
+
+describe('a game that holds the whole screen (ADR-0018)', () => {
+  const insets = { top: 47, right: 0, bottom: 34, left: 0 };
+
+  it('hears the insets in init and in settings, and a game without them never does', async () => {
+    const whole = await ready({ settings: { theme: 'light', muted: false, insets } });
+    expect(whole.frame.init?.insets).toEqual(insets);
+    whole.setSettings({ theme: 'light', muted: false, insets: { ...insets } });
+    whole.setSettings({ theme: 'light', muted: false, insets: { ...insets, top: 0 } });
+    await eventually(() => whole.frame.received.length > 0);
+    await settle();
+    expect(whole.frame.received).toEqual([
+      { tohe: true, type: 'settings', theme: 'light', muted: false, insets: { ...insets, top: 0 } },
+    ]);
+    const bar = await ready();
+    expect(bar.frame.init).not.toHaveProperty('insets');
+  });
+
+  it('is not heard leaving or switching the sound before ready', async () => {
+    const s = setup();
+    s.session.start();
+    s.frame.fromWindow(hello);
+    await eventually(() => s.frame.port !== undefined);
+    s.frame.send({ tohe: true, type: 'leave' });
+    s.frame.send({ tohe: true, type: 'sound', muted: true });
+    s.frame.send({ tohe: true, type: 'ready' });
+    await eventually(() => s.events.length > 0);
+    expect(s.events).toEqual(['ready']);
+    expect(s.session.askBack()).toBe(true);
+    await s.session.end();
+    expect(s.session.askBack()).toBe(false);
+  });
+});

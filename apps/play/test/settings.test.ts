@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { wrongWayQuery } from '../src/host/orientation.ts';
-import { MUTED_KEY, pageSettings } from '../src/host/settings.ts';
+import { fixedSettings, MUTED_KEY, pageSettings, sameSettings, withInsets } from '../src/host/settings.ts';
 
 /** A window with what pageSettings uses: a media query, localStorage and events. */
 function stubWindow(options: { dark?: boolean; storage?: Map<string, string> | 'refused' } = {}) {
@@ -87,5 +87,45 @@ describe('the wrong way (ADR-0013)', () => {
     expect(wrongWayQuery('any')).toBeUndefined();
     expect(wrongWayQuery('portrait')).toBe('(orientation: landscape) and (pointer: coarse) and (max-height: 500px)');
     expect(wrongWayQuery('landscape')).toBe('(orientation: portrait) and (pointer: coarse) and (max-width: 500px)');
+  });
+});
+
+describe('the settings of a game that holds the whole screen (ADR-0018)', () => {
+  it('carry the insets, and tell of a change of either', () => {
+    const none = { top: 0, right: 0, bottom: 0, left: 0 };
+    const upright = { ...none, top: 47, bottom: 34 };
+    let insets = none;
+    const turned = new Set<() => void>();
+    const page = pageSettings(stubWindow().win);
+    const source = withInsets(page, {
+      current: () => insets,
+      onChange: (listener) => {
+        turned.add(listener);
+        return () => turned.delete(listener);
+      },
+    });
+    const heard: unknown[] = [];
+    const stop = source.onChange(() => heard.push(source.current()));
+    expect(source.current()).toEqual({ theme: 'light', muted: false, insets: none });
+    insets = upright;
+    for (const listener of turned) listener();
+    source.setMuted(true);
+    expect(heard).toEqual([
+      { theme: 'light', muted: false, insets: upright },
+      { theme: 'light', muted: true, insets: upright },
+    ]);
+    expect(page.current()).toEqual({ theme: 'light', muted: true });
+    stop();
+    source.setMuted(false);
+    expect(turned.size).toBe(0);
+    expect(heard).toHaveLength(2);
+  });
+
+  it('differ when one side does', () => {
+    const settings = fixedSettings().current();
+    const insets = { top: 47, right: 0, bottom: 34, left: 0 };
+    expect(sameSettings({ ...settings, insets }, { ...settings, insets: { ...insets } })).toBe(true);
+    expect(sameSettings({ ...settings, insets }, { ...settings, insets: { ...insets, bottom: 21 } })).toBe(false);
+    expect(sameSettings({ ...settings, insets }, settings)).toBe(false);
   });
 });
