@@ -13,8 +13,19 @@ const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
   bots: ['rules', 'content'],
   'client/scene': ['rules', 'content', 'three'],
   'client/settings': [],
+  'client/hud': ['rules', 'content', 'client/scene', 'client/settings', 'client/ui', 'three'],
   'client/ui': ['rules', 'content', 'client/settings', 'type @toheplay/game-sdk'],
-  client: ['rules', 'content', 'client/scene', 'client/settings', 'client/ui', 'three', '@toheplay', 'game.json'],
+  client: [
+    'rules',
+    'content',
+    'client/scene',
+    'client/settings',
+    'client/ui',
+    'client/hud',
+    'three',
+    '@toheplay',
+    'game.json',
+  ],
 };
 /** What every engine computes alike. A sine or a root may differ in its last digit, and then two phones part. */
 const EXACT = ['abs', 'ceil', 'floor', 'imul', 'max', 'min', 'round', 'sign', 'trunc'];
@@ -89,6 +100,17 @@ describe('the borders', () => {
   it('are kept by every import', () => {
     expect(sources.length).toBeGreaterThan(20);
     expect(sources.flatMap(crossings)).toEqual([]);
+  });
+
+  it('keep the picture and the page out of what is on the screen and where it stands', () => {
+    // A test in Node asks both about every screen (hud.test.ts).
+    const pure = sources.filter(({ path }) => ['client/hud/what.ts', 'client/hud/where.ts'].includes(path));
+    expect(pure).toHaveLength(2);
+    for (const { path, text } of pure) {
+      const needed = [...text.matchAll(/^import (?!type )[^;]*from '([^']+)'/gm)].map(([, name]) => name);
+      expect({ path, needed }).toEqual({ path, needed: path.endsWith('what.ts') ? ['../../rules/hex.ts'] : [] });
+      expect(text).not.toMatch(/\b(?:document|window)\./);
+    }
   });
 
   it('are seen when they are crossed', () => {

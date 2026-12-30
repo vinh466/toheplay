@@ -1,0 +1,243 @@
+// What is on the screen while one plays, as a list: what each thing shows, where it belongs, what it says to who cannot
+// see it, and whether it can be pressed. One place decides where it stands (where.ts), one draws it (paint.ts), one
+// takes touches and keys (press.ts). All read this list, so what is seen, pressed and spoken cannot differ. It knows no
+// picture and no page. A new thing is a line here; what happens when it is pressed is a line in game.ts, by its id.
+import type { EnemyKind } from '../../content/units.ts';
+import type { Phase, State } from '../../rules/game.ts';
+import { UNIT } from '../../rules/hex.ts';
+import type { Hour, Level } from '../../rules/level.ts';
+import type { Copy } from '../ui/copy.ts';
+import type { Icon } from './icons.ts';
+import type { Tone } from './skins.ts';
+
+/**
+ * Q-068: what the keep has; the waves; the boss; time; people and the meter; the camera; what is next. Then the small map,
+ * a line that tells something, a sign that points out of the screen; and what a screen over the land is made of.
+ */
+export type Place =
+  | 'keep'
+  | 'waves'
+  | 'boss'
+  | 'time'
+  | 'people'
+  | 'camera'
+  | 'next'
+  | 'map'
+  | 'note'
+  | 'edge'
+  | 'ground'
+  | 'head'
+  | 'middle'
+  | 'around'
+  | 'sheet'
+  | 'corner'
+  | 'row';
+
+export interface Bead {
+  readonly hour: Hour;
+  readonly is: 'done' | 'now' | 'next' | 'to-come';
+}
+export interface Foes {
+  readonly kind: EnemyKind;
+  readonly count: number;
+}
+
+/** How a thing looks. */
+export type Face =
+  /** A tile of the map: a picture, a short text, or a picture with its name under it. */
+  | { readonly as: 'tile'; readonly tone: Tone; readonly icon?: Icon; readonly text?: string; readonly name?: string }
+  | { readonly as: 'counts'; readonly lives: number; readonly gold: number }
+  | { readonly as: 'waves'; readonly beads: readonly Bead[]; readonly text: string }
+  | { readonly as: 'coming'; readonly title: string; readonly foes: readonly Foes[] }
+  | { readonly as: 'button'; readonly icon: Icon; readonly text: string }
+  | { readonly as: 'note'; readonly text: string }
+  /** Points at a place out of sight. */
+  | { readonly as: 'sign'; readonly text: string }
+  | { readonly as: 'words'; readonly text: string; readonly line: string }
+  | { readonly as: 'sheet'; readonly title: string }
+  /** One setting: its name, a line about it, and its value. */
+  | { readonly as: 'row'; readonly name: string; readonly line: string; readonly value: string }
+  | { readonly as: 'veil' }
+  /** An element of the page itself, which stands where the list says. */
+  | { readonly as: 'page' };
+
+export interface Thing {
+  readonly id: string;
+  /** Of several in one place the first is the most important. */
+  readonly place: Place;
+  readonly face: Face;
+  /** For who cannot see it. Without it the page says the same elsewhere. */
+  readonly says?: string;
+  /** It can be pressed; `off`: it is there, but leads nowhere now. */
+  readonly press?: 'on' | 'off';
+  /** It is not there, and its place stays free, so that its neighbours do not move under a finger. */
+  readonly isGone?: boolean;
+  /** Another number than before is bad news: it turns red for a moment. */
+  readonly alarm?: number;
+  /** For an element of the page: how wide it is for its height, or how high it is, in the HUD's points. */
+  readonly ratio?: number;
+  readonly height?: number;
+  /** For a sign: where what it points at would be, in the page's points from the picture's upper left corner. */
+  readonly at?: { readonly x: number; readonly y: number };
+}
+
+export interface Seen {
+  readonly lives: number;
+  readonly gold: number;
+  /** The last one that was started; 0 before the first. */
+  readonly wave: number;
+  readonly waves: number;
+  readonly phase: Phase;
+  readonly speed: number;
+  readonly hourOf: (wave: number) => Hour;
+  /** Who comes with the next wave, group by group. */
+  readonly coming: readonly { readonly enemy: EnemyKind; readonly count: number }[];
+  /** The player let time stand, and looks at the land. */
+  readonly isStill: boolean;
+  readonly note: string;
+  /** What is done with a chosen cell, or the end of the game, in the page's own panel: how high it is. */
+  readonly panel?: number | undefined;
+  readonly view: {
+    readonly isWhole: boolean;
+    readonly isNearest: boolean;
+    readonly hasHome: boolean;
+    /** What only leads to the whole land has gone, a moment after one got there. */
+    readonly isSettled: boolean;
+  };
+  readonly mapRatio: number;
+  readonly danger?: { readonly x: number; readonly y: number } | undefined;
+}
+
+/** Enemies so near the keep, in cells of their road, are worth a sign. */
+const DANGER = 6 * UNIT;
+/** Enemies are about to reach the keep. */
+export const isPressed = ({ foes }: Pick<State, 'foes'>, { map }: Pick<Level, 'map'>): boolean =>
+  foes.some(({ road, distance }) => distance > (map.roads[road]?.length ?? 0) - DANGER);
+
+/** Of a long game the string shows so many waves around the present one. */
+const MOST_BEADS = 10;
+
+function wavesOf({ wave, waves, phase, hourOf }: Seen, copy: Copy): Thing {
+  const isOn = phase === 'wave';
+  const shown = Math.min(waves, MOST_BEADS);
+  const from = Math.max(0, Math.min(waves - shown, wave - 4));
+  const beads = Array.from({ length: shown }, (_, i): Bead => {
+    const n = from + i + 1;
+    const is = n < wave || (n === wave && !isOn) ? 'done' : n === wave ? 'now' : n === wave + 1 && !isOn ? 'next' : '';
+    return { hour: hourOf(n), is: is || 'to-come' };
+  });
+  return {
+    id: 'waves',
+    place: 'waves',
+    face: { as: 'waves', beads, text: waves > shown ? `${wave}/${waves}` : '' },
+    says: copy.waveOf(wave, waves),
+  };
+}
+
+/** Everyone of the next wave, each kind once, in the order they come. */
+export function foesOf(groups: Seen['coming']): Foes[] {
+  const counts = new Map<EnemyKind, number>();
+  for (const { enemy, count } of groups) counts.set(enemy, (counts.get(enemy) ?? 0) + count);
+  return [...counts].map(([kind, count]) => ({ kind, count }));
+}
+
+export function playing(now: Seen, copy: Copy): Thing[] {
+  const { lives, gold, wave, phase, speed, isStill, note, panel, view, danger } = now;
+  const list: Thing[] = [
+    {
+      id: 'counts',
+      place: 'keep',
+      face: { as: 'counts', lives, gold },
+      says: copy.counts(lives, gold),
+      alarm: lives,
+    },
+    wavesOf(now, copy),
+  ];
+  const tile = (id: string, place: Place, icon: Icon, says: string, more: Partial<Thing> = {}) =>
+    list.push({ id, place, face: { as: 'tile', tone: 'tile', icon }, says, press: 'on', ...more });
+
+  tile('pause', 'time', 'pause', copy.pause.open);
+  list.push({
+    id: 'speed',
+    place: 'time',
+    face: { as: 'tile', tone: 'tile', text: `${speed}×` },
+    says: `${copy.speed} ${speed}×`,
+    press: 'on',
+  });
+  if (note) list.push({ id: 'note', place: 'note', face: { as: 'note', text: note } });
+  if (danger) {
+    const says = copy.look.danger;
+    list.push({ id: 'danger', place: 'edge', face: { as: 'sign', text: says }, says, press: 'on', at: danger });
+  }
+
+  const wide = { press: view.isWhole ? 'off' : 'on', isGone: view.isWhole && view.isSettled } as const;
+  tile('nearer', 'camera', 'nearer', copy.look.nearer, { press: view.isNearest ? 'off' : 'on' });
+  tile('farther', 'camera', 'farther', copy.look.farther, wide);
+  if (view.hasHome) tile('home', 'camera', 'home', copy.look.home);
+  tile('whole', 'camera', 'whole', copy.look.whole, wide);
+  if (!view.isWhole) list.push({ id: 'map', place: 'map', face: { as: 'page' }, ratio: now.mapRatio });
+
+  if (panel !== undefined) list.push({ id: 'panel', place: 'next', face: { as: 'page' }, height: panel });
+  else if (isStill) {
+    const text = copy.pause.on;
+    list.push({ id: 'on', place: 'next', face: { as: 'button', icon: 'play', text }, says: text, press: 'on' });
+  } else if (phase === 'ready') {
+    const foes = foesOf(now.coming);
+    const title = `${copy.wave} ${wave + 1}`;
+    const who = foes.map(({ kind, count }) => `${count} ${copy.enemies[kind]}`).join(', ');
+    list.push(
+      { id: 'coming', place: 'next', face: { as: 'coming', title, foes }, says: `${title}: ${who}` },
+      {
+        id: 'wave',
+        place: 'next',
+        face: { as: 'button', icon: 'horn', text: copy.horn },
+        says: copy.start(wave + 1),
+        press: 'on',
+      },
+    );
+  }
+  return list;
+}
+
+/** What stands over the land while the player rests: a honeycomb around "go on". */
+export interface Resting {
+  readonly wave: number;
+  readonly waves: number;
+  readonly isMuted: boolean;
+  /** The player asked for a new game, and was asked back whether this one may go. */
+  readonly isSure: boolean;
+  /** What went wrong, in place of the hint. */
+  readonly trouble?: string | undefined;
+}
+
+export function pause({ wave, waves, isMuted, isSure, trouble }: Resting, copy: Copy): Thing[] {
+  const words = copy.pause;
+  const at = wave > 0 ? `${copy.waveOf(wave, waves)}. ` : '';
+  const cell = (id: string, icon: Icon, name: string, tone: Tone = 'tile'): Thing => ({
+    id,
+    place: 'around',
+    face: { as: 'tile', tone, icon, name },
+    says: name,
+    press: 'on',
+  });
+  return [
+    { id: 'aside', place: 'ground', face: { as: 'veil' }, says: words.aside, press: 'on' },
+    {
+      id: 'title',
+      place: 'head',
+      face: { as: 'words', text: words.title, line: trouble ?? at + words.hint },
+      says: `${words.title}. ${trouble ?? at}`,
+    },
+    {
+      id: 'on',
+      place: 'middle',
+      face: { as: 'tile', tone: 'next', icon: 'play', name: words.on },
+      says: words.on,
+      press: 'on',
+    },
+    cell('again', 'again', isSure ? words.sure : words.again, isSure ? 'away' : 'tile'),
+    cell('settings', 'gear', copy.settings.title),
+    cell('leave', 'door', words.leave),
+    cell('sound', isMuted ? 'mute' : 'sound', isMuted ? words.muted : words.loud),
+  ];
+}

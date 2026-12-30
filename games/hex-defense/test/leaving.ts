@@ -1,8 +1,15 @@
 // Opens a level, plays and draws it, and leaves it, again and again on one renderer, and counts what stays on the
-// graphics card. For engines.ts: it needs a browser. The count is taken at WebGL itself, of what was made less what was
+// graphics card; then the same with what draws the HUD. For engines.ts: it needs a browser. The count is taken at WebGL itself, of what was made less what was
 // deleted, so it also sees what Three.js forgot.
-import { readPieces } from '../client/scene/pieces.ts';
+import { WebGLRenderer } from 'three';
+import { createMotion } from '../client/hud/motion.ts';
+import { createPainter } from '../client/hud/paint.ts';
+import { SKINS } from '../client/hud/skins.ts';
+import { pause, playing, type Seen } from '../client/hud/what.ts';
+import { stand } from '../client/hud/where.ts';
+import { readPieces } from '../client/scene/reader.ts';
 import { createRenderer, createScene } from '../client/scene/scene.ts';
+import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
 import { command, newGame, step } from '../rules/game.ts';
 import { spots } from './bot.ts';
@@ -43,6 +50,9 @@ export interface Leaving {
   readonly shaders: readonly string[];
 }
 
+const shadersOf = (renderer: WebGLRenderer) =>
+  (renderer.info.programs ?? []).map((program) => (program as unknown as { type: string }).type);
+
 /** `models`: the file of the pack's pieces, in base 64. */
 export async function openAndLeave(times: number, models: string): Promise<Leaving> {
   const renderer = createRenderer();
@@ -77,7 +87,51 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
     scene.dispose();
     left.push({ ...held });
   }
-  const shaders = (renderer.info.programs ?? []).map((program) => (program as unknown as { type: string }).type);
+  const shaders = shadersOf(renderer);
+  renderer.dispose();
+  return { left, open, shaders };
+}
+
+/** The HUD with everyone who comes in its portraits, then the pause over it. */
+export function openAndLeaveHud(times: number): Leaving {
+  const renderer = new WebGLRenderer({ alpha: true });
+  renderer.setSize(360, 640, false);
+  const held = count(renderer.getContext());
+  const copy = copyFor('vi');
+  const seen: Seen = {
+    ...({
+      lives: 20,
+      gold: 99,
+      wave: 0,
+      waves: 30,
+      phase: 'ready',
+      speed: 1,
+      isStill: false,
+      note: copy.pickCell,
+    } as const),
+    hourOf: () => 'day',
+    coming: (['walker', 'runner', 'brute', 'shell'] as const).map((enemy) => ({ enemy, count: 9 })),
+    view: { isWhole: false, isNearest: false, hasHome: true, isSettled: true },
+    mapRatio: 1,
+  };
+  const lists = [playing(seen, copy), pause({ wave: 3, waves: 30, isMuted: true, isSure: false }, copy)];
+  const insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  const glass = { width: 360, height: 640, insets, measure: 1 };
+  const left: Held[] = [];
+  let open = { ...held };
+  for (let i = 0; i < times; i++) {
+    const painter = createPainter(renderer, createMotion(false));
+    painter.wear(SKINS.milk);
+    for (const [n, list] of lists.entries()) {
+      painter.show(stand(list, { glass, widthOf: painter.widthOf, copy, pages: new Map() }));
+      for (let now = 0; now < 200; now += 50)
+        painter.draw(n * 1000 + now, 360, 640, 1, () => ({ isDown: false, isOver: false, isHeld: true }));
+    }
+    open = { ...held };
+    painter.dispose();
+    left.push({ ...held });
+  }
+  const shaders = shadersOf(renderer);
   renderer.dispose();
   return { left, open, shaders };
 }

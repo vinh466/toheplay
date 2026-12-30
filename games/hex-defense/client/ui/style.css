@@ -1,14 +1,11 @@
-/* The game's own look: a dark frame around a lit map, the lamps' amber for what goes on. The sky's colour comes from
-   client/scene/hours.ts and turns with the hour, so the frame is the same in both themes. */
+/* What of the page lies over the picture. The colours are the HUD's palette (client/hud/skins.ts), and one of its points
+   is `--measure` of the page's: both are set by client/hud/hud.ts. */
+@import "./letters/letters.css";
+
 :root {
-  --ink: #f6f4fb;
-  --soft: #b9bdd6;
-  --panel: #171b34;
-  --quiet: #292f52;
   --sky: #0c1830;
-  --go: #ffc04a;
-  --on-go: #2a1604;
-  color-scheme: dark;
+  --measure: 1;
+  --finger: 44px;
 }
 * {
   box-sizing: border-box;
@@ -17,387 +14,216 @@ html,
 body {
   height: 100%;
   margin: 0;
+  overscroll-behavior: none;
+  /* Two fingers zoom the land, never the page, also where a button or the settings lie over it. */
+  touch-action: none;
 }
+/* A phone lays a colour over what is touched, chooses words on a long touch and offers its menu. The game answers a
+   finger itself. */
 body {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
   background: var(--sky);
-  color: var(--ink);
+  color: #ffffff;
   font:
-    400 16px / 1.35 "Be Vietnam Pro",
+    600 16px / 1.35 "Nunito",
     system-ui,
     sans-serif;
   overflow: hidden;
-  -webkit-tap-highlight-color: transparent;
-}
-#game {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  height: 100dvh;
-}
-.failed {
-  align-self: center;
-  grid-row: 2;
-  padding: 1rem;
-  text-align: center;
-}
-.stats {
-  align-items: center;
-  display: flex;
-  /* Large words take a second row rather than push a button off the screen. */
-  flex-wrap: wrap;
-  gap: 1.1rem;
-  margin: 0 auto;
-  max-width: 40rem;
-  padding: 0.5rem 0.9rem;
-  width: 100%;
-}
-.stat {
-  display: grid;
-  line-height: 1.15;
-}
-.stat span {
-  color: #ffffff;
-  font-size: 0.8rem;
-}
-.stat b {
-  font-size: 1.25rem;
-  font-variant-numeric: tabular-nums;
-}
-.board {
-  -webkit-touch-callout: none;
-  min-height: 0;
-  overflow: hidden;
-  position: relative;
   -webkit-user-select: none;
   user-select: none;
 }
-#board {
-  display: block;
-  height: 100%;
-  inset: 0;
-  position: absolute;
-  /* One finger drags the land and two zoom it, not the page. */
-  touch-action: none;
-  width: 100%;
-}
-/* The sea goes on beyond the picture: its paler water fades into the page above and below. */
-.board::after {
-  background: linear-gradient(var(--sky), transparent 2rem, transparent calc(100% - 2rem), var(--sky));
-  content: "";
-  inset: 0;
-  pointer-events: none;
-  position: absolute;
-}
-/* It would hide the line that says where the keys are. */
-.board:has(canvas:focus-visible)::after {
-  content: none;
-}
-button {
-  background: var(--quiet);
-  border: 0;
-  border-radius: 14px;
-  color: var(--ink);
-  cursor: pointer;
-  font: inherit;
-  min-height: 48px;
-  padding: 0.35rem 0.9rem;
-}
-button:active {
-  transform: scale(0.98);
-}
-button:focus-visible,
-canvas:focus-visible {
-  outline: 3px solid #ffffff;
-  outline-offset: 2px;
-}
-canvas:focus-visible {
-  outline-offset: -3px;
-}
-button:disabled {
-  color: var(--soft);
-  cursor: default;
-}
-.head button {
-  min-height: 44px;
-}
-.stats button {
-  background: rgb(10 14 34 / 45%);
-  margin-left: auto;
-}
-#speed {
+#game {
+  height: 100dvh;
+  overflow: hidden;
   position: relative;
-  white-space: nowrap;
 }
-#settings {
-  margin-left: 0;
-  padding: 0 0.7rem;
-}
-svg {
-  display: block;
-  fill: none;
-  height: 24px;
-  stroke: currentcolor;
-  stroke-linecap: round;
-  stroke-width: 2;
-  width: 24px;
-}
-button.go {
-  background: var(--go);
-  color: var(--on-go);
-  font-weight: 700;
-}
-button.go:disabled {
-  background: var(--quiet);
-  color: var(--soft);
-}
-.panel {
-  background: var(--panel);
-  border-radius: 22px 22px 0 0;
-  margin: 0 auto;
-  max-width: 40rem;
-  min-height: calc(8.1rem + env(safe-area-inset-bottom));
-  padding: 0.5rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom));
-  width: 100%;
-}
-.head {
-  align-items: center;
-  display: flex;
-  gap: 0.6rem;
-  margin-bottom: 0.4rem;
-  min-height: 44px;
-}
-.panel p {
-  color: var(--soft);
-  flex: 1;
-  margin: 0;
-}
-.row {
-  display: grid;
-  gap: 0.5rem;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-}
-.choice {
-  align-content: center;
-  display: grid;
-  justify-items: center;
-  min-height: 60px;
-}
-.choice b {
-  font-weight: 700;
-}
-.choice small {
-  color: inherit;
-  font-size: 0.88rem;
-  font-variant-numeric: tabular-nums;
-}
-.panel p b {
-  color: var(--ink);
-}
-.wide {
-  min-height: 60px;
-  width: 100%;
-}
-/* No room for the word beside the button of the settings; a screen reader still has it. */
-@media (max-width: 400px) {
-  .stats {
-    gap: 0.7rem;
-  }
-  .word {
-    clip-path: inset(50%);
-    position: absolute;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  button:active {
-    transform: none;
-  }
-}
-/* At the map's upper edge, over the sky or the first row of cells. It takes no touch from the map. */
-.note {
-  background: rgb(10 14 34 / 70%);
-  border-radius: 999px;
-  left: 50%;
-  margin: 0;
-  padding: 0.25rem 0.9rem;
-  pointer-events: none;
-  position: absolute;
-  top: 0.4rem;
-  z-index: 1;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.note:empty {
-  padding: 0;
-}
-/* From below on a phone upright, from the right on anything wider than high. */
-.drawer {
-  background: var(--panel);
-  border: 0;
-  border-radius: 22px 22px 0 0;
-  color: var(--ink);
-  inset: auto 0 0;
-  margin: 0 auto;
-  max-height: calc(100dvh - 3rem);
-  max-width: 40rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 0.9rem calc(0.9rem + env(safe-area-inset-bottom));
-  width: 100%;
-}
-.drawer::backdrop {
-  background: rgb(10 14 34 / 45%);
-}
-@media (orientation: landscape) {
-  .drawer {
-    border-radius: 22px 0 0 22px;
-    inset: 0 0 0 auto;
-    margin: 0;
-    max-height: none;
-    height: 100dvh;
-    padding-right: calc(0.9rem + env(safe-area-inset-right));
-    width: min(24rem, 100%);
-  }
-}
-/* It stays in sight, so the button that closes is always free. */
-.drawer .head {
-  background: var(--panel);
-  justify-content: space-between;
-  margin: 0;
-  padding: 0.6rem 0;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-.drawer h2 {
-  font-size: 1.25rem;
-  margin: 0;
-}
-.drawer fieldset {
-  border: 0;
-  margin: 0 0 1.1rem;
-  min-width: 0;
-  padding: 0;
-}
-.drawer legend {
-  font-weight: 700;
-  margin-bottom: 0.4rem;
-  padding: 0;
-}
-.drawer small {
-  color: var(--go);
-  font-size: 0.88rem;
-}
-.drawer p {
-  color: var(--soft);
-  margin: 0.4rem 0 0;
-}
-.options {
-  background: var(--quiet);
-  border-radius: 14px;
-  display: grid;
-  gap: 4px;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  padding: 4px;
-}
-/* The radio button itself covers its words, unseen, so a touch anywhere on them is a touch on it. */
-.options label {
-  align-items: center;
-  border-radius: 10px;
-  display: grid;
-  min-height: 44px;
-  position: relative;
+.failed {
+  padding: 40dvh 1rem 0;
   text-align: center;
 }
-.options input {
-  cursor: pointer;
+.board,
+.hud,
+.hands,
+.layer,
+#board {
   height: 100%;
   inset: 0;
-  margin: 0;
-  opacity: 0;
   position: absolute;
   width: 100%;
 }
-.options label:has(:checked) {
-  background: var(--go);
-  color: var(--on-go);
-  font-weight: 700;
+#board {
+  display: block;
+  /* One finger drags the land and two zoom it, not the page. */
+  touch-action: none;
 }
-.options label:has(:focus-visible) {
+#board:focus-visible {
   outline: 3px solid #ffffff;
-  outline-offset: 1px;
+  outline-offset: -3px;
 }
-/* What helps to find one's way, over the picture and its fading edge. */
-.looks,
-.small,
-.danger {
-  position: absolute;
-  z-index: 1;
-}
-.looks {
-  bottom: 0.5rem;
-  display: flex;
-  gap: 0.4rem;
-  /* Between its buttons, and where one has gone, lies the land. */
+/* Between what lies over the land one touches the land. */
+.hud {
   pointer-events: none;
-  right: 0.5rem;
 }
-.looks button {
-  background: rgb(10 14 34 / 62%);
-  border-radius: 999px;
-  display: grid;
-  min-height: 44px;
-  padding: 0;
-  place-items: center;
+.hands > *,
+.small,
+.panel {
+  left: 0;
+  margin: 0;
+  position: absolute;
+  top: 0;
+}
+.hands button,
+.small,
+.panel {
   pointer-events: auto;
-  width: 44px;
 }
-.looks button[aria-disabled="true"] {
-  background: rgb(10 14 34 / 34%);
-  color: rgb(255 255 255 / 45%);
-  cursor: default;
-}
-/* With the whole land in sight, what only leads there goes away, so that it covers nothing. Not at once: a finger may
-   still be on its way to press it again. */
-.looks button[aria-disabled="true"]:not(:last-child, :focus-visible) {
-  opacity: 0;
-  transition:
-    opacity 0.2s 1s,
-    visibility 0s 1.2s;
-  visibility: hidden;
-}
-.looks [hidden],
 .small[hidden],
-.danger[hidden] {
+.panel[hidden] {
   display: none;
 }
 .small {
-  bottom: 0.5rem;
   cursor: pointer;
-  left: 0.5rem;
+  filter: drop-shadow(0 3px 6px rgb(42 23 72 / 40%));
   touch-action: none;
 }
-.danger {
-  align-items: center;
-  background: rgb(10 14 34 / 82%);
-  border-radius: 999px;
-  display: flex;
-  font-weight: 700;
-  gap: 0.4rem;
-  left: 0;
-  min-height: 44px;
-  padding: 0 0.9rem 0 0.7rem;
-  top: 0;
+button {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  touch-action: none;
+}
+/* The HUD draws them. They are here for a finger, for keys and for who listens. */
+.hands > * {
+  background: none;
+  color: transparent;
+  font-size: 1px;
+  outline: 0;
+  overflow: hidden;
   white-space: nowrap;
 }
-.danger svg {
-  color: #ff8d7a;
+.hands button[aria-disabled="true"] {
+  cursor: default;
 }
 .unseen {
   clip-path: inset(50%);
   height: 1px;
+  margin: 0;
   overflow: hidden;
   position: absolute;
   white-space: nowrap;
   width: 1px;
+}
+
+/* What one can do with the chosen cell, and how the game ended. */
+.panel {
+  background: linear-gradient(var(--plate), var(--plate-low));
+  border-radius: 1.3em;
+  box-shadow: 0 0.4em 1.2em rgb(42 23 72 / 34%);
+  color: var(--ink);
+  font-size: calc(15px * var(--measure));
+  padding: 0.3em 0.75em 0.75em;
+}
+.panel button {
+  background: linear-gradient(var(--tile), var(--tile-low));
+  border-radius: 999px;
+  box-shadow: 0 0.2em 0.6em rgb(42 23 72 / 24%);
+  color: var(--on-tile);
+  min-height: max(3em, var(--finger));
+  padding: 0 1em;
+  transition: scale 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.panel button:active {
+  scale: 0.955;
+  transition-duration: 0.05s;
+}
+.panel button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.panel button:disabled {
+  background: var(--off);
+  box-shadow: none;
+  color: var(--on-off);
+  cursor: default;
+}
+.panel button.go {
+  background: linear-gradient(var(--go), var(--go-low));
+  color: var(--on-go);
+}
+.head {
+  align-items: center;
+  display: flex;
+  gap: 0.6em;
+  margin-bottom: 0.35em;
+  min-height: max(3em, var(--finger));
+}
+.panel p {
+  color: var(--soft);
+  flex: 1;
+  font-size: 0.92em;
+  line-height: 1.25;
+  margin: 0;
+}
+.panel b {
+  font-weight: 800;
+}
+.panel p b {
+  color: var(--ink);
+}
+.row {
+  display: grid;
+  gap: 0.5em;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+.panel .choice {
+  align-content: center;
+  border-radius: 1.2em;
+  display: grid;
+  justify-items: center;
+  line-height: 1.25;
+  min-height: 3.8em;
+  padding: 0 0.3em;
+}
+.choice small {
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+.panel .wide {
+  font-weight: 800;
+  width: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel button,
+  .panel button:active {
+    scale: none;
+    transition: none;
+  }
+}
+
+/* Where the HUD's layer cannot be drawn they show themselves. */
+.plain > .layer {
+  display: none;
+}
+.plain > .hands > * {
+  align-content: center;
+  background: var(--plate);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.1;
+  text-align: center;
+  white-space: normal;
+}
+.plain > .hands > #aside {
+  background: rgb(29 18 64 / 70%);
+  color: transparent;
+}
+.plain > .hands > button:focus-visible {
+  outline: 3px solid #ffffff;
+}
+.plain > .hands > #sheet {
+  align-content: start;
 }

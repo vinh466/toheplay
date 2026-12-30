@@ -1,8 +1,6 @@
 // The free pack's pieces, as numbers, from the one file they are baked into (tools/bake.ts). If the file does not come,
 // each has a plain shape of its colour: missing is not broken, and the game can be played.
-import { type BufferAttribute, type BufferGeometry, CylinderGeometry, type Mesh } from 'three';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { CylinderGeometry } from 'three';
 
 export interface Piece {
   /** Three numbers a corner. */
@@ -20,41 +18,14 @@ export interface Pieces {
   readonly real: boolean;
 }
 
-/** The end of a far shape's name in the file. */
-const FAR = '~far';
-
-/** Reads the file's bytes. */
-export async function readPieces(bytes: ArrayBuffer): Promise<Pieces> {
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes, '');
-  const pieces = new Map<string, Piece>();
-  for (const node of scene.children) {
-    const { geometry } = node as Mesh<BufferGeometry>;
-    const place = geometry.getAttribute('position') as BufferAttribute;
-    const tone = geometry.getAttribute('_tone') as BufferAttribute;
-    const places = new Float32Array(place.count * 3);
-    const tones = new Uint8Array(place.count * 2);
-    for (let i = 0; i < place.count; i++) {
-      places.set([place.getX(i), place.getY(i), place.getZ(i)], i * 3);
-      tones.set([tone.getX(i), tone.getY(i)], i * 2);
-    }
-    // The file keeps places in whole steps; the node says how long one is.
-    for (let i = 0; i < places.length; i++) places[i] = (places[i] as number) * node.scale.x;
-    pieces.set(node.userData.name ?? node.name, { places, tones, corners: geometry.getIndex()?.array ?? [] });
-  }
-  return {
-    real: true,
-    get(name, far = false) {
-      const piece = (far && pieces.get(name + FAR)) || pieces.get(name);
-      if (!piece) throw new Error(`the models have no ${name}`);
-      return piece;
-    },
-  };
-}
-
 /** Never fails: without the file there are stand-ins. */
 export async function loadPieces(): Promise<Pieces> {
   try {
-    const answer = await fetch(new URL('./models/world.glb', import.meta.url));
+    // Both at once. The reader is a file of its own: the game can begin with plain shapes before it is there.
+    const [{ readPieces }, answer] = await Promise.all([
+      import('./reader.ts'),
+      fetch(new URL('./models/world.glb', import.meta.url)),
+    ]);
     if (!answer.ok) throw new Error(`models: ${answer.status}`);
     return await readPieces(await answer.arrayBuffer());
   } catch (error) {

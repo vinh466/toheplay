@@ -8,7 +8,7 @@ import type { Hour, Season } from '../../rules/level.ts';
 import type { Cell, GameMap } from '../../rules/map.ts';
 import { createActors } from './actors.ts';
 import { type Chosen, createBlock } from './block.ts';
-import { boundsOf, createCamera, halfSeen, lookAt, type View } from './camera.ts';
+import { boundsOf, createCamera, leaveRoom, lookAt, NO_ROOM, type Room, type View } from './camera.ts';
 import { buildBlock, buildLand, landMesh, withIslets } from './land.ts';
 import { TOWER_LOOKS } from './looks.ts';
 import { createMaterials, type Lamps } from './materials.ts';
@@ -35,7 +35,8 @@ export interface LevelScene {
   readonly view: Rig;
   /** Takes hold with the next `resize`. */
   setQuality(quality: Quality): void;
-  resize(width: number, height: number): void;
+  /** What the HUD takes of the picture at each side, and how large its points are; the camera heeds both. */
+  resize(width: number, height: number, room?: Room, unit?: number): void;
   /** Turns the light to an hour, slowly when `now` is given. */
   setHour(hour: Hour, now?: number): void;
   show(events: readonly GameEvent[], now: number): void;
@@ -157,7 +158,7 @@ export function createScene(
   function aim(): void {
     if (aimed === view.view) return;
     aimed = view.view;
-    lookAt(camera, aimed, view.height, bounds);
+    lookAt(camera, aimed, view.height - view.room.top - view.room.bottom, bounds);
   }
 
   return {
@@ -166,13 +167,13 @@ export function createScene(
       quality = next;
       sky.setShadows(next === 'fine');
     },
-    resize(width, height) {
+    resize(width, height, room = NO_ROOM, unit = 1) {
       if (width <= 0 || height <= 0) return;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, MOST_DOTS[quality]));
       renderer.setSize(width, height, false);
-      camera.aspect = width / height;
+      leaveRoom(camera, width, height, room);
       aimed = undefined;
-      view.resize(width, height);
+      view.resize(width, height, room, unit);
       sky.castAgain();
     },
     setHour: sky.setHour,
@@ -181,10 +182,10 @@ export function createScene(
       if (now > 0) sky.turn(now);
       aim();
       drawn = view.view;
-      const { x, z, cell } = view.view;
-      isNear = quality === 'fine' && cell >= (isNear ? FAR : NEAR_FROM);
+      const { cell } = view.view;
+      isNear = quality === 'fine' && cell >= (isNear ? FAR : NEAR_FROM) * view.unit;
       for (const square of land) square.show(isNear);
-      const { across, down } = halfSeen(cell, view.width, view.height);
+      const { x, z, across, down } = view.seen;
       sky.cover(x, z, across, down);
       block.show(preview?.hex, preview?.as ?? 'can', cell, now);
       actors.draw(state, between, now, {

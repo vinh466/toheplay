@@ -1,0 +1,182 @@
+// The HUD in a real browser, run by looking.ts: the pause and the settings, by finger and by keys; that it rests while
+// nothing changes; and that the game goes on when its layer is lost. Where things stand is in hud.test.ts.
+import type { Page } from '@playwright/test';
+import { hexKey } from '../rules/hex.ts';
+import type { Trying } from '../tools/trying.ts';
+import { spots } from './bot.ts';
+import { colours, expect, FIRST, type Hand, horn, named, towers, where } from './hands.ts';
+
+declare const trying: Trying;
+
+interface Kept {
+  readonly game: { readonly step: number; readonly wave: number };
+  readonly settings: { readonly all: Record<string, string>; readonly maps: Record<string, Record<string, string>> };
+}
+const kept = (page: Page) => page.evaluate(() => trying.kept) as Promise<unknown> as Promise<Kept>;
+const holder = (page: Page) => page.evaluate(() => document.activeElement?.id);
+const back = (page: Page) => page.evaluate(() => trying.back());
+async function middleOf(page: Page, id: string) {
+  const box = await page.locator(`#${id}`).boundingBox();
+  if (!box) throw new Error(`no ${id}`);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Time stands while something is open, and while one looks at the land; and nothing that was built is lost by one touch. */
+export async function restsAndGoesOn(page: Page, hand: Hand): Promise<void> {
+  const press = async (id: string) => hand.tap(page, await middleOf(page, id));
+  const [first, second] = spots(FIRST);
+  if (!first || !second) throw new Error('no cells');
+  await hand.tap(page, await where(page, first));
+  await named(page, /^Cung/).click();
+  await expect.poll(() => towers(page)).toEqual([hexKey(first)]);
+  expect(await back(page), 'back lets go of the cell').toBe(true);
+  await press('wave');
+  await expect(page.getByText('Đợt 1 đang tới.')).toHaveCount(1);
+
+  await press('pause');
+  await expect(page.getByRole('dialog', { name: /^Tạm dừng/ })).toBeVisible();
+  await expect(named(page, 'Tiếp tục')).toBeVisible();
+  // It is kept every three seconds of a wave, and not at all while time stands.
+  await page.waitForTimeout(300);
+  const before = await page.evaluate(() => trying.kept);
+  await page.waitForTimeout(3300);
+  expect(await page.evaluate(() => trying.kept), 'time stands').toEqual(before);
+  expect(await page.evaluate(() => (document.querySelector('.board') as HTMLElement).inert), 'the land').toBe(true);
+
+  // Beside it: the land, still at rest, where one may build.
+  await hand.tap(page, { x: 20, y: 300 });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('[role=status]')).toHaveText(/^Đang tạm dừng/);
+  await hand.tap(page, await where(page, second));
+  await named(page, /^Cung/).click();
+  await expect.poll(() => towers(page)).toEqual([hexKey(first), hexKey(second)]);
+  await named(page, 'Đóng').click();
+
+  // The phone's own way back: from the land to the pause, from the settings to the pause, and from there out.
+  expect(await back(page)).toBe(true);
+  await press('settings');
+  await expect(named(page, /^Tông màu/)).toBeVisible();
+  expect(await back(page)).toBe(true);
+  await expect(named(page, 'Rời game')).toBeVisible();
+  expect(await back(page), 'the player goes').toBe(false);
+
+  await press('sound');
+  await expect(named(page, 'Tiếng: bật')).toBeVisible();
+  expect(await page.evaluate(() => trying.muted)).toBe(false);
+  await press('leave');
+  await expect.poll(() => page.evaluate(() => trying.left)).toBe(1);
+
+  await press('again');
+  await expect(named(page, 'Bỏ ván này?')).toBeVisible();
+  await press('again');
+  expect(await towers(page), 'neither one touch nor two at once lose anything').toHaveLength(2);
+  await page.waitForTimeout(600);
+  await press('again');
+  await expect.poll(() => towers(page)).toEqual([]);
+  await expect(named(page, horn(1))).toBeVisible();
+}
+
+/** The settings, by keys and by finger: there at once, kept, and each map may have its own. */
+export async function takesSettings(page: Page, hand: Hand): Promise<void> {
+  const press = async (id: string) => hand.tap(page, await middleOf(page, id));
+  /** A place of the plate with the counts where no word is. */
+  const plate = async () => {
+    const box = await page.locator('#counts').boundingBox();
+    if (!box) throw new Error('no counts');
+    const [colour] = await colours(page, [{ x: box.x + box.width - 9, y: box.y + box.height / 2 }]);
+    return Math.max(...(colour ?? []));
+  };
+  await expect.poll(plate, 'milk is light').toBeGreaterThan(220);
+  await page.locator('#pause').focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => holder(page)).toBe('on');
+  await page.locator('#settings').focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => holder(page)).toBe('back');
+  await page.locator('#set-palette').focus();
+  await page.keyboard.press('Enter');
+  await expect(named(page, /^Tông màu: Kính đêm/)).toBeFocused();
+  expect((await kept(page)).settings.all).toEqual({ palette: 'night' });
+
+  await press('scope');
+  const small = await page.locator('#set-size').boundingBox();
+  await press('set-size');
+  await expect(named(page, /^Cỡ nút và chữ: Lớn\. Chỉ cho map này/)).toBeVisible();
+  const large = await page.locator('#set-size').boundingBox();
+  expect(large?.height, 'it is larger at once').toBeGreaterThan((small?.height ?? 0) * 1.05);
+  expect((await kept(page)).settings.maps).toEqual({ first: { [`size.${await device(page)}`]: 'large' } });
+  await press('reset');
+  await expect(named(page, /^Tông màu: Sữa/)).toBeVisible();
+  expect((await kept(page)).settings).toEqual({ all: {}, maps: {} });
+  await press('set-palette');
+
+  // Also when the keys are on nothing, as after a click between two rows.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('Escape');
+  await expect(named(page, 'Rời game')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(plate, 'night is dark').toBeLessThan(120);
+}
+const device = (page: Page) => page.evaluate(() => (matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse'));
+
+/** It is drawn when something in it changes, and not for every picture of the land. */
+export async function isDrawnWhenItChanges(page: Page, hand: Hand): Promise<void> {
+  const drawn = () => page.evaluate(() => trying.hudDrawn);
+  const rested = async () => {
+    const before = await drawn();
+    await page.waitForTimeout(400);
+    return (await drawn()) - before;
+  };
+  await expect.poll(rested, 'before a wave').toBe(0);
+  const before = await drawn();
+  await hand.tap(page, await middleOf(page, 'speed'));
+  await expect(named(page, 'Tốc độ 2×')).toBeVisible();
+  // Down, held for a moment and back: a quick touch is seen too.
+  await expect.poll(async () => (await drawn()) - before).toBeGreaterThan(3);
+
+  await named(page, horn(1)).click();
+  // What was there before the wave fades first, which takes longer where pictures come slowly.
+  await expect.poll(rested, 'in a wave it comes to rest').toBe(0);
+  const { hud, land } = await page.evaluate(async () => {
+    const { scene } = trying;
+    const { draw } = scene;
+    let land = 0;
+    scene.draw = (...all) => {
+      land += 1;
+      draw(...all);
+    };
+    const from = trying.hudDrawn;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    scene.draw = draw;
+    return { hud: trying.hudDrawn - from, land };
+  });
+  expect(land, 'the land goes on').toBeGreaterThan(2);
+  expect(hud, 'nobody has fallen and nobody has come through').toBe(0);
+}
+
+/** A phone may take a layer's memory away. Then the real buttons show themselves, until it comes back. */
+export async function losesItsLayer(page: Page, hand: Hand): Promise<void> {
+  const hud = page.locator('.hud');
+  await expect(hud).not.toHaveClass(/plain/);
+  const lost = await page.locator('.layer').evaluateHandle((it) => {
+    const card = (it as HTMLCanvasElement).getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    card?.loseContext();
+    return card;
+  });
+  await expect(hud).toHaveClass(/plain/);
+  await expect(page.locator('#pause')).toHaveCSS('font-size', '12px');
+  await hand.tap(page, await middleOf(page, 'pause'));
+  await expect(named(page, 'Tiếp tục')).toBeVisible();
+  await hand.tap(page, await middleOf(page, 'on'));
+  await expect(named(page, horn(1))).toBeVisible();
+  const before = await page.evaluate(() => trying.hudDrawn);
+  await lost.evaluate((card) => card?.restoreContext());
+  await expect(hud).not.toHaveClass(/plain/);
+  await expect.poll(() => page.evaluate(() => trying.hudDrawn)).toBeGreaterThan(before);
+  const box = await page.locator('#counts').boundingBox();
+  if (!box) throw new Error('no counts');
+  await expect
+    .poll(async () => (await colours(page, [{ x: box.x + box.width - 9, y: box.y + box.height / 2 }]))[0]?.[2])
+    .toBeGreaterThan(220);
+}

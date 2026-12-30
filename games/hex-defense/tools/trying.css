@@ -10,6 +10,9 @@ html {
   overflow-x: auto;
   padding: 4px;
 }
+#trying[hidden] {
+  display: none;
+}
 #trying :is(select, button) {
   background: #292f52;
   border: 0;
@@ -31,6 +34,10 @@ html {
   inset: 0;
   position: fixed;
   z-index: 9;
+}
+.tour > div {
+  min-height: 0;
+  position: relative;
 }
 .tour canvas {
   height: 100%;

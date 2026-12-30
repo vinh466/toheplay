@@ -5,7 +5,20 @@ import type { Page } from '@playwright/test';
 import type { Hex } from '../rules/hex.ts';
 import type { Trying } from '../tools/trying.ts';
 import { spots } from './bot.ts';
-import { A_WALK, CALL, colours, expect, FIRST, type Hand, named, rests, type Spot, view, where } from './hands.ts';
+import {
+  A_WALK,
+  CALL,
+  colours,
+  expect,
+  FIRST,
+  type Hand,
+  horn,
+  named,
+  rests,
+  type Spot,
+  view,
+  where,
+} from './hands.ts';
 
 declare const trying: Trying;
 
@@ -22,7 +35,7 @@ async function nearer(page: Page): Promise<void> {
 /** Down the land from its upper part, where nothing lies over it. */
 async function way(page: Page): Promise<readonly Spot[]> {
   const { x, y, width } = await boxOf(page, '#board');
-  return [60, 90, 130, 180].map((by) => ({ x: x + width / 2 + by / 6, y: y + by }));
+  return [150, 180, 220, 270].map((by) => ({ x: x + width / 2 + by / 6, y: y + by }));
 }
 const holder = (page: Page) => page.evaluate(() => document.activeElement?.id || document.activeElement?.ariaLabel);
 
@@ -162,7 +175,7 @@ export async function keysAndWheel(page: Page): Promise<void> {
   await page.keyboard.press('Enter');
   await rests(page);
   await page.waitForTimeout(1300);
-  expect(await holder(page), 'pressed with a key').toBe('Cả bản đồ');
+  expect(await holder(page), 'pressed with a key').toBe('whole');
 }
 
 /** What the picture is told about the chosen cell. */
@@ -176,7 +189,8 @@ export async function whatOneCanPay(page: Page, hand: Hand): Promise<void> {
         as = all[3]?.as;
         draw(...all);
       };
-      scene.resize(scene.view.width, scene.view.height);
+      const { width, height, room, unit } = scene.view;
+      scene.resize(width, height, room, unit);
       await new Promise((resolve) => setTimeout(resolve, 200));
       scene.draw = draw;
       return as;
@@ -215,7 +229,7 @@ export async function lostWhileDragging(page: Page, hand: Hand): Promise<void> {
     });
   expect(width * height).toBeGreaterThan(0);
   expect(await foes(), 'nobody comes').toBe(0);
-  for (const name of [/^Bắt đầu đợt 1/, /^Tốc độ/, /^Tốc độ/]) await named(page, name).click();
+  for (const name of [horn(1), /^Tốc độ/, /^Tốc độ/]) await named(page, name).click();
   await expect.poll(foes, 'the small map shows who comes').toBeGreaterThan(3);
   let count = 0;
   await hand.drag(page, await way(page), async () => {

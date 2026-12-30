@@ -1,6 +1,6 @@
 // The game's words (look §1), in Vietnamese and English.
 import type { Locale } from '@toheplay/game-sdk';
-import type { TowerKind } from '../../content/units.ts';
+import type { EnemyKind, TowerKind } from '../../content/units.ts';
 import type { SettingId, ValueOf } from '../settings/list.ts';
 
 /** The words of every setting and of every option it has. */
@@ -13,10 +13,16 @@ type SettingWords = {
 };
 
 const vi = {
-  lives: 'Mạng',
   gold: 'Vàng',
   wave: 'Đợt',
-  start: (wave: number) => `Bắt đầu đợt ${wave}`,
+  counts: (lives: number, gold: number) => `${lives} mạng, ${gold} vàng`,
+  waveOf: (wave: number, waves: number) => `Đợt ${wave} trên ${waves}`,
+  enemies: { walker: 'Lính', runner: 'Chạy nhanh', brute: 'Khổng lồ', shell: 'Mai cứng' } satisfies Record<
+    EnemyKind,
+    string
+  >,
+  horn: 'Thổi tù và',
+  start: (wave: number) => `Thổi tù và, bắt đầu đợt ${wave}`,
   waveOn: (wave: number) => `Đợt ${wave} đang tới. Vẫn xây thêm được.`,
   speed: 'Tốc độ',
   pickCell: 'Chạm một ô cỏ để xây tháp.',
@@ -44,23 +50,50 @@ const vi = {
   saveFailed: 'Chưa lưu được ván này.',
   dropped: 'Luật chơi vừa đổi nên ván cũ không chơi tiếp được. Đây là ván mới.',
   slowed: 'Đang xem nên giặc đi chậm lại',
+  more: 'Xem thêm',
+  pause: {
+    open: 'Tạm dừng',
+    title: 'Tạm dừng',
+    hint: 'Chạm ra ngoài để nhìn map.',
+    aside: 'Nhìn map, vẫn tạm dừng',
+    still: 'Đang tạm dừng: vẫn nhìn và xây được',
+    on: 'Tiếp tục',
+    again: 'Chơi lại',
+    sure: 'Bỏ ván này?',
+    leave: 'Rời game',
+    loud: 'Tiếng: bật',
+    muted: 'Tiếng: tắt',
+  },
   settings: {
     title: 'Cài đặt',
-    open: 'Cài đặt',
-    scope: 'Thay đổi áp dụng cho',
+    scope: 'Áp dụng cho',
+    scopeLine: 'Những gì bạn đổi từ đây.',
     all: 'Mọi map',
-    map: 'Chỉ map này',
+    map: 'Map này',
+    own: 'Chỉ cho map này.',
+    missing: 'Chưa tải được cài đặt. Có mạng thì thử lại nhé.',
     back: 'Về như cũ',
-    reach: 'Cho mọi map, cả điện thoại và máy tính.',
+    reach: 'Mọi map, cả điện thoại và máy tính.',
+    do: 'Đặt lại',
     list: {
+      palette: {
+        name: 'Tông màu',
+        about: 'Màu của nút và bảng.',
+        options: { milk: 'Sữa', night: 'Kính đêm', candy: 'Kẹo' },
+      },
+      size: {
+        name: 'Cỡ nút và chữ',
+        about: 'Điện thoại và máy tính nhớ riêng.',
+        options: { small: 'Nhỏ', auto: 'Tự động', large: 'Lớn' },
+      },
       reading: {
-        name: 'Đang đọc thì giặc đi chậm',
-        about: 'Khi đang chọn một ô hoặc mở bảng này giữa đợt.',
+        name: 'Đọc thì giặc chậm',
+        about: 'Khi đang chọn một ô giữa đợt.',
         options: { slow: 'Có', same: 'Không' },
       },
       picture: {
         name: 'Hình',
-        about: 'Nhẹ thì bỏ bóng đổ và bớt nét, cho máy yếu. Điện thoại và máy tính nhớ riêng.',
+        about: 'Nhẹ: bỏ bóng đổ, cho máy yếu.',
         options: { fine: 'Đẹp', simple: 'Nhẹ' },
       },
     } satisfies SettingWords as SettingWords,
@@ -74,10 +107,13 @@ const vi = {
 export type Copy = typeof vi;
 
 const en: Copy = {
-  lives: 'Lives',
   gold: 'Gold',
   wave: 'Wave',
-  start: (wave) => `Start wave ${wave}`,
+  counts: (lives, gold) => `${lives} lives, ${gold} gold`,
+  waveOf: (wave, waves) => `Wave ${wave} of ${waves}`,
+  enemies: { walker: 'Soldiers', runner: 'Runners', brute: 'Giants', shell: 'Hard shells' },
+  horn: 'Blow the horn',
+  start: (wave) => `Blow the horn, start wave ${wave}`,
   waveOn: (wave) => `Wave ${wave} is coming. You can still build.`,
   speed: 'Speed',
   pickCell: 'Tap a grass cell to build a tower.',
@@ -110,23 +146,50 @@ const en: Copy = {
   saveFailed: 'This game is not saved yet.',
   dropped: 'The rules have changed, so your last game cannot go on. This is a new one.',
   slowed: 'Enemies slow down while you look',
+  more: 'More',
+  pause: {
+    open: 'Pause',
+    title: 'Paused',
+    hint: 'Touch beside it to see the map.',
+    aside: 'See the map, still paused',
+    still: 'Paused: you can look and build',
+    on: 'Go on',
+    again: 'Restart',
+    sure: 'Drop this game?',
+    leave: 'Leave',
+    loud: 'Sound: on',
+    muted: 'Sound: off',
+  },
   settings: {
     title: 'Settings',
-    open: 'Settings',
-    scope: 'Changes hold for',
+    scope: 'Holds for',
+    scopeLine: 'What you change from here on.',
     all: 'Every map',
-    map: 'Only this map',
+    map: 'This map',
+    own: 'For this map only.',
+    missing: 'The settings did not load. Try again when you are online.',
     back: 'Back as it was',
-    reach: 'For every map, on phones and computers.',
+    reach: 'Every map, phones and computers.',
+    do: 'Reset',
     list: {
+      palette: {
+        name: 'Colours',
+        about: 'Of the buttons and plates.',
+        options: { milk: 'Milk', night: 'Night glass', candy: 'Candy' },
+      },
+      size: {
+        name: 'Size of buttons',
+        about: 'Phones and computers keep their own.',
+        options: { small: 'Small', auto: 'Automatic', large: 'Large' },
+      },
       reading: {
-        name: 'Enemies slow down while you read',
-        about: 'While a cell is chosen or this is open, during a wave.',
+        name: 'Slower as you read',
+        about: 'While a cell is chosen in a wave.',
         options: { slow: 'Yes', same: 'No' },
       },
       picture: {
         name: 'Picture',
-        about: 'Simple has no shadows and is less sharp, for weak devices. Phones and computers remember their own.',
+        about: 'Simple: no shadows, for weak devices.',
         options: { fine: 'Fine', simple: 'Simple' },
       },
     },

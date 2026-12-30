@@ -36,10 +36,11 @@ await Promise.all(
       const page = await browser.newPage();
       const complaints = complaintsOf(page);
       await page.addScriptTag({ content: code });
-      const { played, drawn, leaving } = await page.evaluate(
+      const { played, drawn, leavings } = await page.evaluate(
         async ({ drafts, models }) => {
-          const { playKnown, drawSketch, openAndLeave } = (globalThis as unknown as { everywhere: typeof Everywhere })
-            .everywhere;
+          const { playKnown, drawSketch, openAndLeave, openAndLeaveHud } = (
+            globalThis as unknown as { everywhere: typeof Everywhere }
+          ).everywhere;
           const drawings = drafts.map((draft) => drawSketch(draft).drawn);
           return {
             played: playKnown(),
@@ -48,7 +49,7 @@ await Promise.all(
               const { spots: _spots, roads: _roads, ...map } = one;
               return map;
             }),
-            leaving: await openAndLeave(10, models),
+            leavings: { 'ten levels': await openAndLeave(10, models), 'ten HUDs': openAndLeaveHud(10) },
           };
         },
         { drafts: files.map(({ draft }) => draft), models },
@@ -58,19 +59,23 @@ await Promise.all(
       const name = `${engine.name()} ${browser.version()}`;
       console.log(`${name}: ${same ? 'the same games' : 'OTHER GAMES'}`);
       console.log(`${name}: ${others.length > 0 ? 'OTHER MAPS' : `the same ${files.length} maps`}`);
-      // All but the shaders of shadows, which are the renderer's own and outlive a level.
-      const { shaders } = leaving;
       const own = { Buffer: 0, Texture: 0, Framebuffer: 0, Renderbuffer: 0, Shader: 0, VertexArray: 0 };
-      const clean =
-        shaders.every((made) => made === 'MeshDepthMaterial') &&
-        leaving.left.length === 10 &&
-        leaving.left.every((held) => isDeepStrictEqual(held, { ...own, Program: shaders.length }));
       const count = (held: object) => Object.values(held).reduce((sum: number, n: number) => sum + n, 0);
-      const sums = `${count(leaving.open)} things while open, ${count(leaving.left.at(-1) ?? {})} after`;
-      console.log(`${name}: ${clean ? 'nothing left' : 'SOMETHING LEFT'} on the graphics card by ten levels, ${sums}`);
+      let clean = true;
+      for (const [what, leaving] of Object.entries(leavings)) {
+        // All but the shaders of shadows, which are the renderer's own and outlive a level.
+        const { shaders, left, open } = leaving;
+        const isClean =
+          shaders.every((made) => made === 'MeshDepthMaterial') &&
+          left.length === 10 &&
+          left.every((held) => isDeepStrictEqual(held, { ...own, Program: shaders.length }));
+        const sums = `${count(open)} things while open, ${count(left.at(-1) ?? {})} after`;
+        console.log(`${name}: ${isClean ? 'nothing left' : 'SOMETHING LEFT'} on the graphics card by ${what}, ${sums}`);
+        if (!isClean) console.error(JSON.stringify(leaving, null, 2));
+        clean &&= isClean;
+      }
       if (complaints.length > 0) console.error(`${name}: the page complains\n${complaints.join('\n')}`);
       if (same && others.length === 0 && clean && complaints.length === 0) return;
-      if (!clean) console.error(JSON.stringify(leaving, null, 2));
       if (!same) console.error(JSON.stringify({ known, played }, null, 2));
       if (others.length > 0) console.error(others.map((file) => file.name).join(', '));
       process.exitCode = 1;

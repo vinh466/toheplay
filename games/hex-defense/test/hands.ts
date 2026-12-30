@@ -83,11 +83,12 @@ export const FIRST = mapOf('first');
 export const view = (page: Page) =>
   page.evaluate(() => ({ ...trying.scene.view.view, moving: trying.scene.view.moving }));
 export const where = (page: Page, hex: Hex) => page.evaluate((at) => trying.where(at), { q: hex.q, r: hex.r });
-/** The cell is what a finger finds in its middle. */
+/** The cell is what a finger finds in its middle: neither a hill nor a button hides it. */
 export const isInSight = (page: Page, hex: Hex) =>
   page.evaluate(
     (at) => {
       const { x, y } = trying.where(at);
+      if (document.elementFromPoint(x, y)?.id !== 'board') return false;
       const found = trying.scene.pick(x, y, []);
       return found?.q === at.q && found.r === at.r;
     },
@@ -101,6 +102,24 @@ export const towers = (page: Page) =>
 export const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 export const rests = (page: Page) => expect.poll(async () => (await view(page)).moving).toBe(false);
 export const named = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+/** What the HUD leaves of the picture, on the page: a view is in the middle of it. */
+export const freeOf = (page: Page) =>
+  page.evaluate(() => {
+    const { width, height, room } = trying.scene.view;
+    const { left = 0, top = 0 } = document.querySelector('#board')?.getBoundingClientRect() ?? {};
+    return {
+      x: left + room.left,
+      y: top + room.top,
+      width: width - room.left - room.right,
+      height: height - room.top - room.bottom,
+    };
+  });
+export const middleOf = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }) => ({
+  x: x + width / 2,
+  y: y + height / 2,
+});
+/** The button that starts a wave. */
+export const horn = (wave: number) => `Thổi tù và, bắt đầu đợt ${wave}`;
 export const CALL = 'Chạm một ô cỏ để xây tháp.';
 
 export async function open(

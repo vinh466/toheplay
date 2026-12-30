@@ -1,10 +1,10 @@
 // How a player moves over a land: what the fingers, the wheel, the keys and the buttons do with the view. No picture is
 // needed; that it is all wired to a real page is in looking.ts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isPressed } from '../client/hud/what.ts';
 import { boundsOf } from '../client/scene/camera.ts';
 import { surfaceAt, toWorld } from '../client/scene/place.ts';
 import { createRig, type Rig } from '../client/scene/rig.ts';
-import { edgePoint, isPressed } from '../client/ui/finder.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
 import { newGame } from '../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../rules/hex.ts';
@@ -15,6 +15,8 @@ import { landOf, sceneOn } from './drawing.ts';
 afterEach(() => void vi.unstubAllGlobals());
 
 const PHONE = [360, 560] as const;
+/** What the HUD takes of it. */
+const ROOM = { top: 88, right: 0, bottom: 144, left: 0 };
 const VALLEY = landOf('thung-lung');
 
 /** Lets a picture pass every 16 ms until the view rests; gives how long that took. */
@@ -428,7 +430,7 @@ describe('the view', () => {
 
   it('comes to a chosen cell only as far as it must, and never leaves it at the edge', () => {
     const { scene } = sceneOn(VALLEY);
-    scene.resize(...PHONE);
+    scene.resize(...PHONE, ROOM);
     const { view } = scene;
     const [width, height] = PHONE;
     const at = (hex: Hex) => {
@@ -443,7 +445,8 @@ describe('the view', () => {
         rest(view);
         const seen = scene.onScreen(place.x, place.z, place.height);
         const half = cell / 2;
-        const inside = seen.x > half && seen.x < width - half && seen.y > half && seen.y < height - 100;
+        const isBeside = seen.x > half && seen.x < width - half;
+        const inside = isBeside && seen.y > ROOM.top + half && seen.y < height - ROOM.bottom - half;
         expect(inside, `${hexKey(hex)} at ${cell}: ${JSON.stringify(seen)}`).toBe(true);
         const { view: there } = view;
         view.reveal(place.x, place.z, place.height);
@@ -459,6 +462,46 @@ describe('the view', () => {
   });
 });
 
+describe('the room for the HUD', () => {
+  it('is free of land where all of it is shown, and the land goes on beneath it elsewhere', () => {
+    const { scene } = sceneOn(VALLEY);
+    const [width, height] = PHONE;
+    scene.resize(width, height, ROOM);
+    scene.view.showWhole();
+    rest(scene.view);
+    for (const hex of spots(VALLEY)) {
+      const { x, z } = toWorld(hex.q, hex.r);
+      const seen = scene.onScreen(x, z, surfaceAt(VALLEY, hex));
+      const isFree = seen.y > ROOM.top && seen.y < height - ROOM.bottom && seen.x > 0 && seen.x < width;
+      expect(isFree, `${hexKey(hex)}: ${JSON.stringify(seen)}`).toBe(true);
+    }
+    scene.view.set({ ...toWorld(VALLEY.keep.q, VALLEY.keep.r), cell: 54 });
+    const { x, z, across, down } = scene.view.seen;
+    expect(scene.onScreen(x + across, z, 0).x / width).toBeCloseTo(1, 1);
+    expect(Math.abs(scene.onScreen(x, z + down, 0).y / height - 1), 'nearer is larger').toBeLessThan(0.08);
+  });
+
+  it('leaves the ground under a finger, and all lengths grow with the points of the glass', () => {
+    const { scene } = sceneOn(VALLEY);
+    scene.resize(...PHONE, ROOM, 1.2);
+    const { view } = scene;
+    const place = toWorld(VALLEY.keep.q, VALLEY.keep.r);
+    const height = surfaceAt(VALLEY, VALLEY.keep);
+    view.set({ cell: 1 });
+    expect(view.isFar).toBe(true);
+    view.reveal(place.x, place.z, height);
+    rest(view);
+    expect(view.view.cell).toBeCloseTo(54 * 1.2);
+    const from = scene.onScreen(place.x, place.z, height);
+    view.down(1, from.x, from.y, 0);
+    // From here on it is no tap.
+    view.move(1, from.x - 10, from.y, 10);
+    view.move(1, from.x - 50, from.y - 30, 30);
+    const now = scene.onScreen(place.x, place.z, height);
+    expect(Math.hypot(now.x - from.x + 40, now.y - from.y + 30)).toBeLessThan(1);
+  });
+});
+
 describe('the arrow', () => {
   it('is for enemies on the last six cells of their road', () => {
     const state = newGame(FIRST_LEVEL);
@@ -471,38 +514,5 @@ describe('the arrow', () => {
       false,
       true,
     ]);
-  });
-
-  it('lies on the way there, within its room', () => {
-    const room = { left: 80, right: 280, top: 60, bottom: 460 };
-    for (const [to, spot] of [
-      [
-        { x: 180, y: 900 },
-        { x: 180, y: 460, turn: 90 },
-      ],
-      [
-        { x: 980, y: 260 },
-        { x: 280, y: 260, turn: 0 },
-      ],
-      [
-        { x: -820, y: 260 },
-        { x: 80, y: 260, turn: 180 },
-      ],
-      [
-        { x: 380, y: 60 },
-        { x: 280, y: 160, turn: -45 },
-      ],
-      [
-        { x: 190, y: 270 },
-        { x: 190, y: 270, turn: 45 },
-      ],
-    ] as const) {
-      const found = edgePoint(to, room);
-      expect(found, JSON.stringify(to)).toEqual({
-        x: expect.closeTo(spot.x, 5),
-        y: expect.closeTo(spot.y, 5),
-        turn: expect.closeTo(spot.turn, 5),
-      });
-    }
   });
 });

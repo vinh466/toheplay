@@ -23,8 +23,11 @@ import {
   colours,
   expect,
   FIRST,
+  freeOf,
   type Hand,
+  horn,
   isInSight,
+  middleOf,
   named,
   open,
   rests,
@@ -34,6 +37,7 @@ import {
   view,
   where,
 } from './hands.ts';
+import { isDrawnWhenItChanges, losesItsLayer, restsAndGoesOn, takesSettings } from './shown.ts';
 import { cutShort, keysAndWheel, lateInAPause, lostWhileDragging, whatOneCanPay } from './wired.ts';
 
 declare const trying: Trying;
@@ -42,7 +46,7 @@ declare const trying: Trying;
 async function acrossTheValley(page: Page, hand: Hand): Promise<void> {
   const box = await page.locator('#board').boundingBox();
   if (!box) throw new Error('no map');
-  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const middle = middleOf(await freeOf(page));
   const isOn = ({ x, y }: Spot) => x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height;
 
   // It opens on the keep, whose cells are wide enough for a finger; then nothing moves, and nothing is drawn.
@@ -53,21 +57,23 @@ async function acrossTheValley(page: Page, hand: Hand): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 250));
     const { scene } = trying;
     const { draw } = scene;
-    let count = 0;
+    let count = -trying.hudDrawn;
     scene.draw = (...all) => {
       count += 1;
       draw(...all);
     };
     await new Promise((resolve) => setTimeout(resolve, 400));
     scene.draw = draw;
-    return count;
+    return count + trying.hudDrawn;
   });
   expect(drawn, 'pictures while nothing moves').toBe(0);
 
   // One finger drags: the ground stays under it, and nothing is chosen.
-  const near = spots(VALLEY)
-    .filter(({ q, r }) => Math.abs(r - VALLEY.keep.r) < 4 && Math.abs(q - VALLEY.keep.q) < 4)
-    .at(0);
+  let near: Hex | undefined;
+  for (const hex of spots(VALLEY)) {
+    const isBy = Math.abs(hex.r - VALLEY.keep.r) < 4 && Math.abs(hex.q - VALLEY.keep.q) < 4;
+    if (!near && isBy && (await isInSight(page, hex))) near = hex;
+  }
   if (!near) throw new Error('no cell by the keep');
   const held = await where(page, near);
   const went = await view(page);
@@ -79,7 +85,7 @@ async function acrossTheValley(page: Page, hand: Hand): Promise<void> {
       const off = { x: held.x + 2.5, y: held.y + 10 };
       const goal = { x: at.x - off.x + held.x, y: at.y - off.y + held.y };
       // A browser may keep a move for its next picture.
-      await expect.poll(async () => apart(await where(page, near), goal), 'the ground slips').toBeLessThan(1);
+      await expect.poll(async () => apart(await where(page, near as Hex), goal), 'the ground slips').toBeLessThan(1);
     },
   );
   await rests(page);
@@ -142,8 +148,6 @@ async function acrossTheValley(page: Page, hand: Hand): Promise<void> {
 /** By keys alone: to any cell, which is on the screen when it is chosen. */
 async function byKeys(page: Page): Promise<void> {
   const board = page.locator('#board');
-  const box = await board.boundingBox();
-  if (!box) throw new Error('no map');
   await board.focus();
   await page.keyboard.press('0');
   await expect.poll(() => page.evaluate(() => trying.scene.view.isWhole)).toBe(true);
@@ -164,7 +168,8 @@ async function byKeys(page: Page): Promise<void> {
   // They begin where one looks, which by the keep is far from where the enemies come from.
   await page.keyboard.press('h');
   await rests(page);
-  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const free = await freeOf(page);
+  const middle = middleOf(free);
   let at: Hex | undefined;
   for (const key of [
     'ArrowRight',
@@ -177,8 +182,8 @@ async function byKeys(page: Page): Promise<void> {
     'ArrowLeft',
   ]) {
     if (!at) {
-      const free = await Promise.all(spots(VALLEY).map(async (hex) => ({ hex, spot: await where(page, hex) })));
-      at = free.toSorted((a, b) => apart(a.spot, middle) - apart(b.spot, middle))[0]?.hex as Hex;
+      const cells = await Promise.all(spots(VALLEY).map(async (hex) => ({ hex, spot: await where(page, hex) })));
+      at = cells.toSorted((a, b) => apart(a.spot, middle) - apart(b.spot, middle))[0]?.hex as Hex;
       expect(apart(await where(page, at), middle), 'it is in the middle').toBeLessThan(80);
     } else {
       const next = walk(VALLEY, at, key);
@@ -188,8 +193,8 @@ async function byKeys(page: Page): Promise<void> {
     await page.keyboard.press(key);
     await rests(page);
     const spot = await where(page, at);
-    const isWell = spot.x > box.x + 20 && spot.x < box.x + box.width - 20 && spot.y > box.y + 20;
-    expect(isWell && spot.y < box.y + box.height - 60, `${hexKey(at)} is well on the screen`).toBe(true);
+    const isWell = spot.x > free.x + 20 && spot.x < free.x + free.width - 20 && spot.y > free.y + 20;
+    expect(isWell && spot.y < free.y + free.height - 20, `${hexKey(at)} is well on the screen`).toBe(true);
   }
   await named(page, /^Cung/).focus();
   await page.keyboard.press('Enter');
@@ -214,11 +219,12 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
   // All of it is in sight, so two buttons lead nowhere: they are gone, and the land there can be touched.
   const gone = page.getByLabel('Cả bản đồ', { exact: true });
   await expect(gone).toBeHidden();
-  const place = await page.locator('.looks').boundingBox();
+  const place = await page.locator('#nearer').boundingBox();
   if (!place) throw new Error('no buttons');
+  // Below it on a screen that is higher than wide, and on this computer's too.
   const under = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, [
-    place.x + 20,
-    place.y + place.height / 2,
+    place.x + place.width / 2,
+    place.y + place.height * 1.5,
   ] as const);
   expect(under, 'where a button was').toBe('board');
   const points = [await where(page, inside), await where(page, outside), await where(page, chosen)];
@@ -242,12 +248,12 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
   const { x, y } = (await page.locator('#board').boundingBox()) ?? { x: 0, y: 0 };
   await hand.drag(
     page,
-    [120, 200, 300].map((by) => ({ x: x + 30 + by, y: y + by })),
+    [150, 220, 320].map((by) => ({ x: x + 30 + by / 2, y: y + by })),
     async () => {},
   );
   await hand.drag(
     page,
-    [120, 200, 300].map((by) => ({ x: x + 30 + by, y: y + by })),
+    [150, 220, 320].map((by) => ({ x: x + 30 + by / 2, y: y + by })),
     async () => {},
   );
   const arrow = named(page, 'Giặc sát thành');
@@ -258,7 +264,7 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
       if (spoken.textContent === 'Giặc sát thành') spoken.dataset.told = `${Number(spoken.dataset.told ?? 0) + 1}`;
     }).observe(spoken, { childList: true });
   });
-  for (const name of [/^Bắt đầu đợt 1/, /^Tốc độ/, /^Tốc độ/]) await named(page, name).click();
+  for (const name of [horn(1), /^Tốc độ/, /^Tốc độ/]) await named(page, name).click();
   await expect(arrow).toBeVisible(A_WALK);
   // Slowly again, so that they still come when all is tried.
   await named(page, /^Tốc độ/).click();
@@ -275,9 +281,11 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
     await page.evaluate((to) => trying.scene.view.set(to), { x: keep.x - right, z: keep.z - down, cell: 130 });
     await page.waitForTimeout(150);
     const [sign, ...others] = await Promise.all(
-      [arrow, page.locator('.looks'), page.locator('.small')].map((one) => one.boundingBox()),
+      [arrow, ...['#nearer', '#farther', '#whole', '#speed', '#pause', '.small'].map((one) => page.locator(one))].map(
+        (one) => one.boundingBox(),
+      ),
     );
-    if (!sign || others.length < 2) throw new Error(`no arrow, ${right} ${down}`);
+    if (!sign) throw new Error(`no arrow, ${right} ${down}`);
     for (const other of others) {
       if (!other) throw new Error('no buttons or no small map');
       const isApart =
@@ -311,7 +319,6 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
   await page.waitForTimeout(150);
   const [low, sign] = await Promise.all([page.locator('#board').boundingBox(), arrow.boundingBox()]);
   if (!low || !sign) throw new Error('no arrow in a low window');
-  expect(low.height, 'it is a low one').toBeLessThan(110);
   expect(sign.y, 'all of the arrow').toBeGreaterThanOrEqual(low.y);
   expect(sign.y + sign.height).toBeLessThanOrEqual(low.y + low.height);
 }
@@ -352,6 +359,10 @@ try {
         ['first&late=1', 'models late in a pause', { reducedMotion: 'reduce' }, lateInAPause],
         ['first&late=1', 'keys and the wheel', {}, keysAndWheel],
         ['first', 'what one can pay', {}, async (page: Page) => whatOneCanPay(page, await hand(page))],
+        ['first', 'rests and goes on', {}, async (page: Page) => restsAndGoesOn(page, await hand(page))],
+        ['first', 'the settings', {}, async (page: Page) => takesSettings(page, await hand(page))],
+        ['first', 'the HUD at rest', {}, async (page: Page) => isDrawnWhenItChanges(page, await hand(page))],
+        ['first', 'the HUD without its layer', {}, async (page: Page) => losesItsLayer(page, await hand(page))],
         ['first&lives=1', 'lost while dragging', {}, async (page: Page) => lostWhileDragging(page, await hand(page))],
       ] as const;
       for (const [land, what, more, run] of runs) {

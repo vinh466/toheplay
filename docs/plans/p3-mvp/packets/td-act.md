@@ -22,7 +22,7 @@ every choice to come. All of it is drawn from lists, so the next tower, form or 
 ## Read first
 
 [Acting on a cell](../../../product/games/hex-defense.md#acting-on-a-cell); [Panels and
-input](../../../architecture/hex-defense.md#9-panels-and-input) and the clock's
+input](../../../architecture/hex-defense.md#9-the-hud-panels-and-input) and the clock's
 [reading](../../../architecture/hex-defense.md#2-flow-and-clock); [the
 note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md), above all what was wrong first.
 
