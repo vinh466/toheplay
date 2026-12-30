@@ -132,7 +132,8 @@ export async function isDrawnWhenItChanges(page: Page, hand: Hand): Promise<void
   await expect.poll(async () => (await drawn()) - before).toBeGreaterThan(3);
 
   await named(page, horn(1)).click();
-  await page.waitForTimeout(800);
+  // What was there before the wave fades first, which takes longer where pictures come slowly.
+  await expect.poll(rested, 'in a wave it comes to rest').toBe(0);
   const { hud, land } = await page.evaluate(async () => {
     const { scene } = trying;
     const { draw } = scene;
