@@ -190,6 +190,9 @@ test.describe('the models', () => {
   });
 
   test('come late, and take the place of the plain shapes in the game under way', async ({ page, backend }) => {
+    // A picture of the land takes a busy machine up to 2.5 s, and it takes several.
+    test.slow();
+    const looking = { timeout: 20_000 };
     const late = Promise.withResolvers<void>();
     await page.route(MODELS, async (route) => {
       await late.promise;
@@ -211,9 +214,9 @@ test.describe('the models', () => {
       plain = await board.screenshot();
       return plain.equals(before);
     };
-    await expect.poll(isStill, 'it comes to stand still').toBe(true);
+    await expect.poll(isStill, { ...looking, message: 'it comes to stand still' }).toBe(true);
     late.resolve();
-    await expect.poll(async () => (await board.screenshot()).equals(plain)).toBe(false);
+    await expect.poll(async () => (await board.screenshot()).equals(plain), looking).toBe(false);
     expect(await towers(page)).toEqual(['arrow 0']);
     await expect(frame(page).locator('#card'), 'and the cell is still chosen').toContainText('Cung, cấp 1');
   });
