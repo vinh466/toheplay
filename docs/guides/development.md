@@ -511,7 +511,8 @@ same-origin `fetch` and a worker from the game's folder. A probe prints its find
 - **Browsers on Linux** need system libraries. If Playwright reports missing ones, install them with your package
   manager (`playwright install-deps` needs root). CI installs them with `--with-deps`. WebKit on Linux is not Safari on
   iPhone: a pass there is evidence, not proof (packet K10, C1).
-- CI runs the parts [side by side](#what-ci-runs), with the browsers cached by Playwright version.
+- CI runs the parts [side by side](#what-ci-runs), with the browsers and their system packages cached by Playwright
+  version.
 - The servers bind to `127.0.0.1` on free ports. The traces of failed tests go to `.dev/toheplay-conformance-results`,
   and in CI to the system temp folder, which the workflow uploads.
 
