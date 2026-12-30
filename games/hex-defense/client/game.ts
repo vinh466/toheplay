@@ -510,14 +510,15 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function give(order: Command): void {
     if (paused || !command(level, state, order)) return;
     message = '';
-    // One raises again and again, but builds elsewhere next.
-    if (order.type === 'sell' || order.type === 'build') letGo();
+    // One raises again and again, but builds elsewhere next. And who calls a wave has done reading: with a cell still
+    // chosen all of it would come at the slower time.
+    if (order.type !== 'upgrade') letGo();
     touched = undefined;
     if (order.type !== 'wave') actedAt = performance.now();
     if (order.type === 'wave') board.say(copy.waveOn(state.wave));
     sound.play(order.type === 'wave' ? 'pop' : 'merge');
     haptics.play('tap');
-    if (order.type !== 'wave') arrange();
+    arrange();
     keep();
     render();
   }

@@ -334,8 +334,8 @@ stand, how often one touches and what the card says are [settings](#settings) of
 - **One panel for whatever needs a choice:** the last forms, the aim, and under "Chi tiết" the plain numbers and what
   comes next. Each later setting of a tower is one more list in it. Upright on a phone it is a sheet at the bottom,
   otherwise a column at the right.
-- **Reading costs nothing.** Alone, while a cell is chosen during a wave, time runs at a fifth.
-  With friends it never slows, since they would wait.
+- **Reading costs nothing.** Alone, while a cell is chosen during a wave, time runs at a fifth. Calling a wave lets go
+  of the cell, so that the wave does not begin slowly `[A]`. With friends it never slows, since they would wait.
 - **The land stays in sight:** what lies under the buttons turns faint, and if they do not fit the map glides a little.
   The card stands above them, below where the land ends or the map would have to go far, beside them on a phone on its
   side. Between the first touch and the second no button moves away from under the finger. Where a glass has no room for

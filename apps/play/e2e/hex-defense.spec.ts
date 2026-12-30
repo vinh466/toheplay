@@ -60,6 +60,8 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
   await context.setOffline(true);
   await game.getByRole('button', { name: horn(1) }).click();
   await expect(game.getByText('Đợt 1 đang tới.')).toBeVisible();
+  // Or all of the wave would come at the time for reading.
+  await expect(game.getByRole('button', { name: /^Nâng/ }), 'who calls a wave has done reading').toBeHidden();
   await game.getByRole('button', { name: 'Tốc độ 1×' }).click();
   await game.getByRole('button', { name: 'Tốc độ 2×' }).click();
   await expect(game.getByRole('button', { name: horn(2) })).toBeVisible({ timeout: 60_000 });

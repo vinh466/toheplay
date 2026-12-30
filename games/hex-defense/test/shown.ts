@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { hexKey } from '../rules/hex.ts';
 import type { Trying } from '../tools/trying.ts';
 import { spots } from './bot.ts';
-import { colours, expect, FIRST, type Hand, horn, named, towers, where } from './hands.ts';
+import { colours, expect, FIRST, type Hand, horn, named, pressTwice, towers, where } from './hands.ts';
 
 declare const trying: Trying;
 
@@ -68,9 +68,8 @@ export async function restsAndGoesOn(page: Page, hand: Hand): Promise<void> {
   await press('leave');
   await expect.poll(() => page.evaluate(() => trying.left)).toBe(1);
 
-  await press('again');
+  await pressTwice(page, 'again');
   await expect(named(page, 'Bỏ ván này?')).toBeVisible();
-  await press('again');
   expect(await towers(page), 'neither one touch nor two at once lose anything').toHaveLength(2);
   await page.waitForTimeout(600);
   await press('again');

@@ -645,5 +645,8 @@ Append-only. Newest last.
     or stood wrong when better models came late, and after a setting was changed; a double click on a cell could build; a
     number key built what could not be seen. Each of these has a test that fails without the mending. Left as it is: the
     second click of a double click on a button may choose the cell behind it, which costs nothing.
+  - **What CI found:** a tower stays chosen after it was raised, so a wave called then came at a fifth of the time all
+    the way. Calling a wave now lets go of the cell `[A]`. And two checks of "two touches at once" needed a quick
+    machine; now both touches come from within the page.
   - **A check that was not steady is mended:** the test of a drag that is cut short read the view while the finger's last
     move was still on its way.

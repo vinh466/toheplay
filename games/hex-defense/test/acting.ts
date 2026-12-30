@@ -12,6 +12,7 @@ import {
   isInSight,
   middleOf,
   named,
+  pressTwice,
   rests,
   towers,
   VALLEY,
@@ -86,8 +87,7 @@ export async function byFinger(page: Page): Promise<void> {
   await expect(page.locator('#facts')).toBeHidden();
 
   // Two touches at once are one that slipped.
-  await tap('sell');
-  await tap('sell');
+  await pressTwice(page, 'act-sell');
   await expect(named(page, /^Bán thật\?/)).toBeVisible();
   await expect(page.locator('[aria-live]').getByText(/Bán thật\?/), 'it is heard too').toHaveCount(1);
   expect(await built(page)).toBe('40: arrow 1');
@@ -169,17 +169,32 @@ export async function byNumbers(page: Page): Promise<void> {
 /** Two clicks at once choose a cell and order nothing, wherever the buttons came to stand. */
 export async function byDoubleClick(page: Page): Promise<void> {
   const free = FIRST.cells.filter(({ ground }) => ground === 'grass');
+  await page.evaluate(() => {
+    const presses: number[] = [];
+    Object.assign(globalThis, { presses });
+    addEventListener('pointerup', () => presses.push(performance.now()), true);
+  });
+  let quick = 0;
   for (const hex of free) {
     const { x, y } = await where(page, hex);
     await page.mouse.dblclick(x, y);
     await page.waitForTimeout(30);
-    expect(await built(page), `${hex.q},${hex.r}`).toBe('nothing');
+    const apart = await page.evaluate(() => {
+      const [first = 0, second = 0] = (globalThis as unknown as { presses: number[] }).presses.splice(0);
+      return second - first;
+    });
+    // On a machine that is busy the second may come so late that it is a click of its own.
+    if (apart < 300) {
+      quick++;
+      expect(await built(page), `${hex.q},${hex.r}`).toBe('nothing');
+    } else if ((await built(page)) !== 'nothing') break;
     await page.mouse.move(2, 2);
     await page.evaluate(() => {
       while (document.querySelector('[id^=act-]')) trying.back();
     });
     await rests(page);
   }
+  expect(quick, 'double clicks that were quick enough').toBeGreaterThan(5);
 }
 
 /**
