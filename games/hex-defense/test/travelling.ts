@@ -55,11 +55,16 @@ async function roam(browser: Browser, file: string, given: Given, options: Param
   return { page, complaints, context };
 }
 
+/** A land that is new shows itself whole and then comes nearer; until it has, a tap leads there and chooses nothing. */
+const rests = (page: Page) =>
+  expect.poll(() => page.evaluate(() => roaming.game.scene.view.moving || roaming.game.scene.busy)).toBe(false);
+
 /** Builds a tower on the best free cell of the open level that can be seen. */
 async function build(page: Page, hand: Hand): Promise<void> {
   // Before the first thing one does nothing is kept.
   const towers = async () => ((await kept(page)) as Kept | null)?.game.towers ?? [];
   const built = await towers();
+  await rests(page);
   const at = await page.evaluate((taken) => {
     const isInSight = ({ x, y }: { x: number; y: number }) => document.elementFromPoint(x, y)?.id === 'board';
     const free = roaming.free().filter(({ q, r }) => !taken.some((one) => one.q === q && one.r === r));
@@ -106,7 +111,7 @@ async function tenLevels(page: Page, hand: Hand): Promise<void> {
   await press(page, 'go');
   await has(page, 'pause');
   const measure = async () => {
-    await expect.poll(() => page.evaluate(() => roaming.game.scene.view.moving || roaming.game.scene.busy)).toBe(false);
+    await rests(page);
     return page.evaluate(() => ({ held: roaming.held(), listeners: roaming.listeners() }));
   };
   const found: Awaited<ReturnType<typeof measure>>[] = [];
@@ -169,6 +174,7 @@ async function theFirstTime(page: Page, hand: Hand): Promise<void> {
   await expect(page.locator('#go')).toHaveCount(0);
   await has(page, 'wave');
   await expect.poll(() => status(page)).toContain('Chạm một ô cỏ để xây tháp.');
+  await rests(page);
   const at = await page.evaluate(() => roaming.free().map(roaming.where)[0]);
   await hand.tap(page, at as Spot);
   await expect.poll(() => status(page)).toContainEqual(expect.stringMatching(/^Chọn một tháp/));
