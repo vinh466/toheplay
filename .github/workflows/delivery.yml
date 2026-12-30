@@ -8,12 +8,19 @@ name: delivery
 
 on:
   pull_request:
+    # No image and no chart holds a document.
+    paths-ignore: ["docs/**", "*.md"]
   push:
     branches: [main]
     tags: ["v*"]
 
 permissions:
   contents: read
+
+# A newer commit of a pull request makes the older one's checks pointless. Main and tags keep each run.
+concurrency:
+  group: delivery-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   images:

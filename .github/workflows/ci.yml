@@ -1,25 +1,54 @@
 name: ci
 
+# Every check on machines of its own: a public repository has up to twenty at a time for nothing, so the slow suites are
+# cut into parts that run side by side, and a developer's machine need not run them (docs/guides/development.md, "What
+# CI runs").
+
 on:
   pull_request:
   push:
     branches: [main]
+  # By hand, on any branch. `repeat` runs each end-to-end test so many times: to find one that is not steady.
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: How often each end-to-end test runs
+        default: "1"
 
 permissions:
   contents: read
 
+# A newer commit of a pull request makes the older one's checks pointless. On main each commit keeps its own.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  # Browsers cannot notice a change of documents alone; `verify` reads those.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.code.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request is checked out as its merge into the base, whose first parent is the base.
+          fetch-depth: 2
+      - id: code
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files="$(git diff --name-only HEAD^1 HEAD)"
+            echo "$files"
+            if [ -n "$files" ] && ! grep -qvE '^docs/|^[^/]+\.md$' <<<"$files"; then code=false; fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # No version input: pnpm/action-setup reads it from packageManager in package.json.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - run: pnpm verify
 
   stack:
@@ -36,73 +65,56 @@ jobs:
             caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   conformance:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    name: conformance (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: games, browsers: chromium webkit, args: --part games }
+          - { name: engines, browsers: chromium webkit, args: --part engines }
+          - { name: self-test chromium, browsers: chromium, args: --part self-test -- --project chromium }
+          - { name: self-test webkit, browsers: webkit, args: --part self-test -- --project webkit }
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # The browser builds belong to the Playwright version in the lockfile, so the cache is keyed by it.
-      - name: Playwright version
-        id: playwright
-        run: echo "version=$(pnpm --filter @toheplay/game-kit exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        id: browsers
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
-      - name: Browsers
-        if: steps.browsers.outputs.cache-hit != 'true'
-        run: pnpm --filter @toheplay/game-kit exec playwright install --with-deps chromium webkit
-      # The cache holds the browsers, not the system libraries they need.
-      - name: Browser system libraries
-        if: steps.browsers.outputs.cache-hit == 'true'
-        run: pnpm --filter @toheplay/game-kit exec playwright install-deps chromium webkit
-      - run: pnpm conformance
+          browsers: ${{ matrix.browsers }}
+      - run: pnpm conformance ${{ matrix.args }}
       # Traces and screenshots of the failed tests (playwright.config.ts: outputDir, trace retain-on-failure).
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: conformance-results
+          name: conformance-results ${{ matrix.name }}
           path: /tmp/toheplay-conformance-results
           if-no-files-found: ignore
 
+  # Builds everything, then runs the Play hub's suite (packet K5a, H16), against its own API and a throwaway PostgreSQL
+  # started through Testcontainers: GitHub's runners have Docker (packet K5b, B11).
   e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    name: e2e (${{ matrix.browser }} ${{ matrix.part }} of 2)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # The browser builds belong to the Playwright version in the lockfile, so the cache is keyed by it.
-      - name: Playwright version
-        id: playwright
-        run: echo "version=$(pnpm --filter @toheplay/play exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        id: browsers
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium-webkit
-      - name: Browsers
-        if: steps.browsers.outputs.cache-hit != 'true'
-        run: pnpm --filter @toheplay/play exec playwright install --with-deps chromium webkit
-      # The cache holds the browsers, not the system libraries they need.
-      - name: Browser system libraries
-        if: steps.browsers.outputs.cache-hit == 'true'
-        run: pnpm --filter @toheplay/play exec playwright install-deps chromium webkit
-      # Builds everything, then runs the Play hub's suite in Chromium and WebKit (packet K5a, H16), against its own API
-      # and a throwaway PostgreSQL started through Testcontainers: GitHub's runners have Docker (packet K5b, B11).
-      - run: pnpm e2e
+          browsers: ${{ matrix.browser }}
+      - run: pnpm e2e --project ${{ matrix.browser }} --shard ${{ matrix.part }}/2 --repeat-each "$REPEAT"
+        env:
+          REPEAT: ${{ inputs.repeat || '1' }}
       # Traces and screenshots of the failed tests (e2e/playwright.config.ts: outputDir, trace retain-on-failure).
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: e2e-results
+          name: e2e-results ${{ matrix.browser }} ${{ matrix.part }}
           path: /tmp/toheplay-play-e2e-results
           if-no-files-found: ignore

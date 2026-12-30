@@ -4,6 +4,8 @@
 //   node scripts/conformance.ts                 every built game; the kit's self-test when it is due (below)
 //   node scripts/conformance.ts hello ...       only the games named, and never the self-test
 //   node scripts/conformance.ts --self-test     every built game, and always the self-test
+//   node scripts/conformance.ts --part <part>   one part alone, as CI runs them side by side: `self-test`, `games` (the
+//                                               suite) or `engines` (the games' own checks, below)
 //   node scripts/conformance.ts ... -- <args>   arguments after `--` go to Playwright
 //
 // A game whose package.json has a script `engines` has it run too, after the suite.
@@ -14,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gameBuilds, gamesToCheck, selfTestReason } from './conformance-plan.ts';
+import { gameBuilds, gamesToCheck, type Request, readRequest, selfTestReason } from './conformance-plan.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const kit = join(root, 'packages/game-kit');
@@ -48,32 +50,34 @@ const args = process.argv.slice(2);
 const split = args.indexOf('--');
 const own = split < 0 ? args : args.slice(0, split);
 const passThrough = split < 0 ? [] : args.slice(split);
-const forced = own.includes('--self-test');
-const named = own.filter((arg) => arg !== '--self-test');
-const unknown = named.find((arg) => arg.startsWith('-'));
-if (unknown) fail(`unknown option ${unknown}`);
-
+let request: Request;
 let games: string[];
 try {
-  games = gamesToCheck(root, named);
+  request = readRequest(own);
+  games = gamesToCheck(root, request.named);
 } catch (error) {
   fail((error as Error).message);
 }
+const { forced, named, parts } = request;
 
-const reason = forced ? 'asked for' : named.length > 0 ? undefined : selfTestReason(Boolean(process.env.CI), git);
-if (reason) {
-  console.log(`conformance: the kit's self-test runs: ${reason}`);
-  run('conformance/self-test.ts', []);
-} else {
-  console.log("conformance: the kit's self-test is skipped: nothing it depends on changed, or games were named");
+if (parts.includes('self-test')) {
+  const reason = forced ? 'asked for' : named.length > 0 ? undefined : selfTestReason(Boolean(process.env.CI), git);
+  if (reason) {
+    console.log(`conformance: the kit's self-test runs: ${reason}`);
+    run('conformance/self-test.ts', parts.length === 1 ? passThrough.slice(1) : []);
+  } else {
+    console.log("conformance: the kit's self-test is skipped: nothing it depends on changed, or games were named");
+  }
 }
 
-const builds = games.flatMap((id) => gameBuilds(root, id));
-const taps = builds.flatMap(({ id }) => (TAPS[id] ? ['--tap', `${id}=${TAPS[id]}`] : []));
-run('src/cli.ts', [...taps, ...builds.map(({ dist }) => dist), ...passThrough]);
+if (parts.includes('games')) {
+  const builds = games.flatMap((id) => gameBuilds(root, id));
+  const taps = builds.flatMap(({ id }) => (TAPS[id] ? ['--tap', `${id}=${TAPS[id]}`] : []));
+  run('src/cli.ts', [...taps, ...builds.map(({ dist }) => dist), ...passThrough]);
+}
 
 // A game may bring a check of its own that needs the browsers: that its rules play the same game in each, for one.
-for (const id of games) {
+for (const id of parts.includes('engines') ? games : []) {
   const folder = join(root, 'games', id);
   const { scripts } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as {
     scripts?: Readonly<Record<string, string>>;

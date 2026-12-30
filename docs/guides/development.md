@@ -109,8 +109,24 @@ In order, stopping at the first failure:
    (see [API](#api)).
 5. `node scripts/check-docs.ts`.
 
-CI (`.github/workflows/ci.yml`) runs `pnpm install --frozen-lockfile`, then `pnpm verify`, on every pull request and
-on every push to `main`. GitHub's runners have Docker, so the integration tests run there too.
+## What CI runs
+
+Everything, on every pull request and every push to `main`, on machines of its own: a public repository has up to
+twenty of GitHub's at a time, for nothing. So leave the long suites to it. Here, run what you are working on (a
+package's tests, one spec by name) and `pnpm verify` before a commit; then push, and read the checks.
+
+| Workflow | Side by side |
+| --- | --- |
+| `ci.yml` | `verify`; the compose file and the Caddyfile; conformance in four: the games, the games' own checks, the self-test in each browser; the hub's end-to-end suite in four: each browser in two halves |
+| `delivery.yml` | the images, the chart, what a release would push; then the release on a throwaway cluster |
+
+- **A change of documents alone** runs `verify` and the stack's files, no browser and no image.
+- **A newer commit** of a pull request stops the checks of the older one.
+- **A test that is not steady:** `gh workflow run ci.yml --ref <branch> -f repeat=5` runs each end-to-end test five
+  times. Retries stay 0.
+- **A new slow check** becomes a part of its own, not a longer job: a line in the matrix of `ci.yml`.
+- What the jobs have in common, Node, the dependencies and the browsers, is `.github/actions/setup`. GitHub's machines
+  have Docker, so the integration tests run there too.
 
 ## TypeScript
 
@@ -415,6 +431,7 @@ pnpm --filter @toheplay/game-kit exec playwright install chromium webkit   # onc
 pnpm conformance                 # build, the kit's self-test when it is due, then every games/*/dist
 pnpm conformance hello           # build, then only the games named
 pnpm conformance --self-test     # the self-test whatever changed
+pnpm conformance --part games    # one part alone: self-test, games or engines
 ```
 
 `pnpm conformance` runs three things (`scripts/conformance.ts`):
@@ -432,6 +449,9 @@ pnpm conformance --self-test     # the self-test whatever changed
    CI it always runs.
 3. The suite, `packages/game-kit/src/cli.ts`: the game checks for every game,
    and the browser checks once.
+
+Then the checks a game brings of its own, its `engines` script. `--part self-test`, `--part games` (the suite) or
+`--part engines` runs one of these alone.
 
 The game checks, each a test per game and browser: the handshake within 10 s; the first `hello` matches the
 manifest; every game message passes `exactGameMessageSchema`; a save round-trips and every save is answered on the
@@ -478,7 +498,7 @@ same-origin `fetch` and a worker from the game's folder. A probe prints its find
 - **Browsers on Linux** need system libraries. If Playwright reports missing ones, install them with your package
   manager (`playwright install-deps` needs root). CI installs them with `--with-deps`. WebKit on Linux is not Safari on
   iPhone: a pass there is evidence, not proof (packet K10, C1).
-- CI's `conformance` job runs `pnpm conformance`, with the browsers cached by Playwright version.
+- CI runs the parts [side by side](#what-ci-runs), with the browsers cached by Playwright version.
 - The servers bind to `127.0.0.1` on free ports. The traces of failed tests go to `.dev/toheplay-conformance-results`,
   and in CI to the system temp folder, which the workflow uploads.
 
@@ -559,7 +579,7 @@ pnpm --filter @toheplay/play e2e --project chromium                     # one br
 - Chromium runs with `--ignore-certificate-errors` (`CHROMIUM_ARGS` in `e2e/harness.ts`): with Playwright's
   `ignoreHTTPSErrors` alone, pages load but Chromium refuses to register a service worker whose script came with a
   certificate error.
-- WebKit needs its system libraries, as for conformance; CI's `e2e` job runs both browsers.
+- WebKit needs its system libraries, as for conformance; CI's `e2e` jobs run both browsers.
 - **Against a deployed stack** (K9b; `pnpm cluster` sets these): set `TOHE_E2E_BASE_URL` (the players' origin,
   `https://...`), `TOHE_E2E_DATABASE_URL` (its database, to make codes and read `tohe_saves.saves`) and
   `TOHE_E2E_IDENTITY_CODE_KEY` (its `TOHE_IDENTITY_CODE_KEY`). The harness then starts nothing and builds nothing, and
