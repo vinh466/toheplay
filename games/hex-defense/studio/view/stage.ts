@@ -70,6 +70,8 @@ export interface Stage {
   flyTo(hex: Hex): void;
   /** Where a cell is on the page: for tests. */
   where(hex: Hex): Point;
+  /** No picture is still to come: the marks over the land stand where they belong. */
+  readonly isDrawn: boolean;
 }
 
 /** How wide a cell is where one begins to paint. */
@@ -321,6 +323,9 @@ export function createStage(on: StageOf): Stage {
       // Into the middle, where no panel lies over it.
       if (scene) scene.view.set({ ...toWorld(q, r), cell: Math.max(scene.view.view.cell, FIRST_CELL) });
       ask();
+    },
+    get isDrawn() {
+      return asked === 0;
     },
     where(hex) {
       // As it is, and not as it was in the last picture.

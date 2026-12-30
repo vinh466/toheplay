@@ -341,7 +341,7 @@ const forTests: Studio = {
     return modelNow();
   },
   get isStill() {
-    return coming === 0 && !drawing.isBusy;
+    return coming === 0 && !drawing.isBusy && stage.isDrawn;
   },
   where: (place) => stage.where(fromOffset(...place)),
 };
