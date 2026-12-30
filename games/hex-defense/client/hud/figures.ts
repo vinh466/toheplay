@@ -90,8 +90,10 @@ export const standMeter: Stand = (things, { shape, left, from, end, map, mapEnd,
 
 interface Sample {
   readonly step: number;
+  readonly wave: number;
   readonly all: number;
-  readonly towers: ReadonlyMap<string, number>;
+  /** By the line of the tower in the tally, not by its cell: another tower may be built there, and begins at nothing. */
+  readonly towers: ReadonlyMap<Work, number>;
 }
 
 /** All that is shown, as it was at one moment: what stands on one glass is of one time. */
@@ -123,8 +125,8 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
   };
 
   function sample(state: State): Sample {
-    const towers = new Map(Object.entries(state.tally?.towers ?? {}).map(([key, { wave }]) => [key, wave]));
-    return { step: state.step, all: waveOf(state), towers };
+    const towers = new Map(Object.values(state.tally?.towers ?? {}).map((work) => [work, work.wave]));
+    return { step: state.step, wave: state.wave, all: waveOf(state), towers };
   }
 
   /** Over the last seconds; over fewer when there were no more, but never over less than one. */
@@ -143,7 +145,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     const towers = new Map(
       Object.entries(state.tally?.towers ?? {}).map(([tower, work]) => [
         tower,
-        { ...work, now: perSecond(state, (from) => from.towers.get(tower), work.wave) },
+        { ...work, now: perSecond(state, (from) => from.towers.get(work), work.wave) },
       ]),
     );
     look = { at: now, of: key, now: perSecond(state, ({ all }) => all, wave), wave, towers };
@@ -153,7 +155,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
   function hear(state: State): void {
     const last = samples.at(-1);
     // Another game, or another wave, which begins at nothing.
-    const isNew = state !== of || !last || last.step > state.step || last.all > waveOf(state);
+    const isNew = state !== of || !last || last.step > state.step || last.wave !== state.wave;
     if (isNew) samples = [];
     of = state;
     if (!isNew && state.step - last.step < SAMPLE_STEPS) return;

@@ -227,6 +227,48 @@ describe('what a tower did', () => {
     expect(hintOf(figures.with(said, state, 'off', cell))).toBe('Còn thiếu 5 vàng');
   });
 
+  it('begins at nothing for a tower built where another was sold, and in each wave', () => {
+    const running = inTheThick(LEVEL, 9, 6, 0);
+    const { hand, figures } = open();
+    go(running, 20 * STEPS_PER_SECOND, () => figures.hear(running));
+    const works = Object.entries(running.tally?.towers ?? {});
+    const [key] = works.toSorted(([, a], [, b]) => b.wave - a.wave)[0] ?? ['', undefined];
+    const cell = running.towers.find((tower) => hexKey(tower) === key) as Hex;
+    const now = () => {
+      hand.now += FRESH_MS;
+      const { face } = the(figures.with(atTower(running, cell, true), running, 'small', cell), 'facts');
+      return Number((face.as === 'facts' ? face.did?.rows : undefined)?.find(([name]) => name === 'Mỗi giây')?.[1]);
+    };
+    expect(now(), 'the one before it did a lot').toBeGreaterThan(5);
+    command(LEVEL, running, { type: 'sell', player: 0, q: cell.q, r: cell.r });
+    command(LEVEL, running, { type: 'build', player: 0, q: cell.q, r: cell.r, kind: 'arrow' });
+    expect(now()).toBe(0);
+    for (let i = 0; i < 5 && running.phase === 'wave'; i++) {
+      go(running, STEPS_PER_SECOND, () => figures.hear(running));
+      // Over five seconds, or half a second more: it looks twice a second.
+      const all = running.tally?.towers[key]?.wave ?? 0;
+      const said = now();
+      expect(said).toBeGreaterThanOrEqual(Math.floor(all / 5.5));
+      expect(said).toBeLessThanOrEqual(Math.ceil(all / 5));
+    }
+    expect(running.tally?.towers[key]?.wave, 'the new one dealt something').toBeGreaterThan(0);
+  });
+
+  it("does not take what a friend's tower did in the last wave for less than nothing in this one", () => {
+    // Only the friend builds, so one's own sum stands at nothing from wave to wave.
+    const both = newGame(LEVEL, 2);
+    const [cell] = spots(LEVEL.map) as [Hex];
+    const { hand, figures } = open();
+    command(LEVEL, both, { type: 'build', player: 1, q: cell.q, r: cell.r, kind: 'arrow' });
+    command(LEVEL, both, { type: 'wave', player: 0 });
+    while (both.phase === 'wave') go(both, 1, () => figures.hear(both));
+    expect(both.tally?.towers[hexKey(cell)]?.wave).toBeGreaterThan(0);
+    command(LEVEL, both, { type: 'wave', player: 0 });
+    go(both, 1, () => figures.hear(both));
+    hand.now += FRESH_MS;
+    expect(the(figures.with(atTower(both, cell, true), both, 'small', cell), 'facts').says).toContain('Mỗi giây 0,');
+  });
+
   it('says of a tower with ice that what it made possible counts for it', () => {
     const { figures } = open();
     const [helps, plain] = [towerOf(true), towerOf(false)];
