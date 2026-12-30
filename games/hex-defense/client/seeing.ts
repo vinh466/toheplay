@@ -33,7 +33,7 @@ export interface Seeing {
   };
   /** `isSettled` would be another now than when it was last asked for. */
   readonly isUnsettled: boolean;
-  /** The keep, if enemies are near it and it is out of sight, or under one of `covers`. */
+  /** The keep, if enemies are near it and it is out of sight, or under `cover`. */
   danger(state: State, lowest: number, cover: Box | undefined): Point | undefined;
 }
 

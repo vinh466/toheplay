@@ -124,7 +124,8 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     isAwake: () => !paused,
   });
   const showing: Showing = createShowing({
-    ...{ me: PLAYER, copy, settings, play, menus, hud, panel, board, isReading, changed: render },
+    ...{ me: PLAYER, copy, settings, menus, hud, panel, board, isReading, changed: render },
+    play: () => play,
     speed: () => speed,
     measure: () => glass.measure,
   });
@@ -232,7 +233,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     play.restart();
     showing.say('');
     keep();
-    menus.turnTo('play');
+    menus.begin();
   }
 
   /** What is set takes hold. */

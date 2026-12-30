@@ -22,7 +22,7 @@ change. And there is room again before the first picture: 219.5 of 220 kB are us
 | S2 | One game on one level | Can go away and gives everything back, so that `td-screens` can open another without loading the page again. |
 | S3 | How they talk | Each part is made with the few functions it needs, named by what they do. No part imports another, no bus of events, no shared object that all may change. |
 | S4 | What comes later | Only what the game can do without: the words of the settings now come with their screen. Acting on a cell stays in the first file; as a file of its own it would save 4 kB, about 20 ms, and one could touch a cell in vain. |
-| S5 | Room | Shaders of materials the game does not use are left out of the build, 8 kB. |
+| S5 | Room | Parts of Three.js's shaders that no material of the game takes in are left out of the build, 7 kB. |
 | S6 | Left out | Leaving a level, any new screen: `td-screens`. |
 
 ## Paths you may change
@@ -43,10 +43,14 @@ Built 2026-12-31.
 
 | | Before | Now |
 | --- | --- | --- |
-| `client/game.ts` | 844 lines | 408 |
-| The parts | – | `acting` 245, `menus` 170, `play` 163, `showing` 146, `seeing` 110, `hearing` 66 |
-| Script before the first picture, packed | 220.0 kB | 212.6 |
+| `client/game.ts` | 844 lines | 412 |
+| The parts | – | `acting` 244, `menus` 173, `play` 163, `showing` 149, `seeing` 110, `hearing` 66 |
+| Script before the first picture, packed | 220 kB | 213 |
 
+- **What the review found** (a second reader, before anything was pushed): the first list of shader parts held one that
+  the plain material takes in, so the built game had no land, no towers and no keep, **and every check was green**: the
+  walks build their pages another way, and the end-to-end tests did not read the console. Now a test looks into the
+  shaders, and every end-to-end test fails when something could not be drawn, in any game.
 - **What each packet may now change without meeting another:** `td-numbers` the rules, the scene and, on the glass, a
   file of its own that `showing.ts` asks; `td-screens` `menus.ts`, `game.ts` and the HUD's screens; `td-light` the
   rules and the scene.

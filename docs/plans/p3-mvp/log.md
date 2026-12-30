@@ -691,4 +691,7 @@ Append-only. Newest last.
     in the guide.
   - **`td-apart`:** the flow is now seven parts instead of one file that every packet would have changed.
     [The packet](packets/td-apart.md).
+  - **What the review found** (a second reader, before the pull request): the built game had no land and no towers, and
+    every check was green. Mended; the end-to-end tests of all games now fail when something could not be drawn. The
+    rule from it is in [the lessons](../../lessons.md).
   - **`td-studio` is being built beside it,** from a plan the master approved before any code.

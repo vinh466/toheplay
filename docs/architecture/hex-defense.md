@@ -73,7 +73,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `seeing.ts` | Where a cell stands on the glass, and whether the keep is in danger out of sight |
 | `hearing.ts` | Sound, music, the phone's tremble |
 
-- **Another level in the same page** *(td-screens)* is another `play`; HUD, sound and settings stay.
+- **Another level in the same page** *(td-screens)* is another `play`; the page, the HUD and the sound stay. The settings
+  still hold the first level's id.
 - **The clock** turns screen time into whole steps, 20 a second. One picture brings at most 100 ms; a longer gap is
   dropped, not caught up. The picture is drawn between the last step and the next.
 - **Speed** is more steps for the same time. **Pause** is none; commands are still taken, so one may look and build
@@ -273,9 +274,9 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   first picture, its music after the first touch. All of it is kept for playing offline.
 - **The first picture waits for little script.** What a land at rest does not show, and the game can do without if it
   does not come, is a file of its own, asked for after it: the settings and their words, the sound. Acting on a cell is
-  not such a thing. The shaders of Three.js that only its physical materials use are left out of the build
-  (`vite.config.ts`), 8 kB; a test keeps such materials out of the game, and the build fails if Three.js names them
-  otherwise.
+  not such a thing. Parts of Three.js's shaders that no material of the game takes in are left out of the build
+  (`vite.config.ts`), 7 kB; `test/shaders.test.ts` looks into the shader of each material the game makes, and the
+  build fails if Three.js names a part otherwise.
 - **Missing is not broken:** a model that does not load is drawn as a plain shape of its paint; sound that does not load
   is silence.
 - **Sound** is MP3 decoded into memory by the kit (`packages/game-ui`), with a volume each for effects and music and at
@@ -380,7 +381,8 @@ first level and each of the sixteen lands with 40 towers and 150 enemies, whole 
 slowed six times, and writes draw calls, triangles and script time beside the budget; it fails when the calls of a
 picture, or the triangles of the one that draws the shadows again, are more than a fifth over. Times are for a quiet
 machine and never fail. It and `test/engines.ts` also fail on whatever the page complains of: a shader that does not
-compile draws nothing and is only written to the console. It takes a picture of each land at each hour too, for a person
+compile draws nothing and is only written to the console. The end-to-end tests read the console of the built game for
+the same reason: it is not built as those pages are. It takes a picture of each land at each hour too, for a person
 to look at. On a phone, the settings of the game say how many pictures a second the last wave had. The hub
 opens a game in a frame and passes nothing on, so a switch in the address would never reach it.
 

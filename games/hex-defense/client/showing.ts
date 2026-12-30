@@ -6,6 +6,7 @@ import type { Menus } from './menus.ts';
 import type { Play } from './play.ts';
 import type { Speed } from './save.ts';
 import { hourOf } from './scene/hours.ts';
+import type { LevelScene } from './scene/scene.ts';
 import type { Settings } from './settings/store.ts';
 import type { Board } from './ui/board.ts';
 import type { Copy } from './ui/copy.ts';
@@ -39,7 +40,8 @@ export interface ShowingOf {
   readonly me: number;
   readonly copy: Copy;
   readonly settings: Settings;
-  readonly play: Play;
+  /** Another one when another level is opened. */
+  play(): Play;
   readonly menus: Menus;
   readonly hud: Hud;
   readonly panel: Panel;
@@ -58,27 +60,27 @@ export function createShowing(needs: ShowingOf): Showing {
   let message = '';
   let isMarked = true;
   let found = 0;
-  let foundFrom = play.scene.view.view;
+  let foundFrom: LevelScene['view']['view'] | undefined;
   /** The view that the buttons of the chosen cell were placed for. */
-  let placedFrom = play.scene.view.goal;
+  let placedFrom: LevelScene['view']['goal'] | undefined;
 
   function line(): string {
     if (message) return message;
     if (menus.isStill) return copy.pause.still;
     if (isReading()) return copy.slowed;
-    const { wave, towers, phase } = play.state;
-    const isNew = wave === 0 && towers.length === 0 && !play.acting.chosen;
-    return isNew && phase === 'ready' ? copy.pickCell : '';
+    const { state, acting } = play();
+    const isNew = state.wave === 0 && state.towers.length === 0 && !acting.chosen;
+    return isNew && state.phase === 'ready' ? copy.pickCell : '';
   }
 
   function things(): readonly Thing[] {
     const over = menus.things();
     if (over) return over;
-    const { state, seeing, acting, small } = play;
-    const { waves, look } = play.level;
+    const { level, state, scene, seeing, acting, small } = play();
+    const { waves, look } = level;
     const { wave, phase, lives, gold } = state;
     // An open panel may hide the keep.
-    const { height, room } = play.scene.view;
+    const { height, room } = scene.view;
     const lowest = panel.isEmpty ? height : height - room.bottom;
     const list = playing(
       {
@@ -97,7 +99,7 @@ export function createShowing(needs: ShowingOf): Showing {
   }
 
   function tell(): void {
-    const { acting, scene, state, small } = play;
+    const { acting, scene, state, small } = play();
     const isOver = menus.screen !== 'play';
     board.element.inert = isOver;
     placedFrom = scene.view.goal;
@@ -113,15 +115,16 @@ export function createShowing(needs: ShowingOf): Showing {
     tell,
     mark() {
       isMarked = true;
-      panel.show(play.state);
+      panel.show(play().state);
       board.note(line());
     },
     draw(now) {
-      const { view, goal } = play.scene.view;
-      const isSame = !isMarked && view === foundFrom && !play.seeing.isUnsettled;
+      const { scene, seeing, acting } = play();
+      const { view, goal } = scene.view;
+      const isSame = !isMarked && view === foundFrom && !seeing.isUnsettled;
       // What stands around a chosen cell goes with the land. For the rest ten times a second is enough, and nothing at
       // all while nothing changes.
-      const isMoved = play.acting.chosen !== undefined && goal !== placedFrom;
+      const isMoved = acting.chosen !== undefined && goal !== placedFrom;
       if (isMoved || (!isSame && now - found >= FIND_EVERY_MS)) {
         [isMarked, found, foundFrom] = [false, now, view];
         tell();

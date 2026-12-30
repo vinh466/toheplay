@@ -120,11 +120,6 @@ describe('the borders', () => {
     }
   });
 
-  it('keep out the materials whose shaders are not built in (vite.config.ts)', () => {
-    const drawing = sources.filter(({ path }) => path.startsWith('client/'));
-    expect(drawing.filter(({ text }) => /\bMesh(?:Standard|Physical)Material\b/.test(text))).toEqual([]);
-  });
-
   it('are seen when they are crossed', () => {
     const cross = (path: string, text: string) => crossings({ path, text }).length;
     expect(cross('rules/game.ts', "import { Color } from 'three';")).toBe(1);

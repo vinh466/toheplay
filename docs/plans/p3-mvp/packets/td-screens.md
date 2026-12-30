@@ -38,6 +38,14 @@ pack](../../../architecture/packs-and-studio.md#2-a-pack).
 | R11 | Loaded when | The title is in the first file only as far as its first picture needs; islands, the end and the lesson come after it. |
 | R12 | Left out | The meter and its charts on the end (`td-numbers` gives them, the master puts them there), strengths, challenges, "Sổ tay" (a book of whom one has met). |
 
+**What stands in the way today,** found while reading `td-apart`:
+
+- `play` in `client/game.ts` is made once. A change of level needs one function: let go of the old, make the new, give
+  the HUD its small map, take the size, tell all.
+- The settings hold the first level's id, so "this map" would read and write its values.
+- Which maps a choice holds for, and the line of text, stay from the level before.
+- Models that come late go only to the open level, and `client/main.ts` loads only the first level's monsters.
+
 ## Paths you may change
 
 `games/hex-defense/client/` but not `scene/` (what the islands need there, a new file `client/scene/islands.ts`),

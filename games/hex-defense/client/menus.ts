@@ -1,7 +1,7 @@
 // What can lie over the land: the pause and the settings. It says what is on them and what their buttons do; while one is
 // open, time stands.
 import type { Session } from '@toheplay/game-sdk';
-import { SURE_MS } from './acting.ts';
+import { SURE_MS } from './hud/double.ts';
 import type { Hud } from './hud/hud.ts';
 import { pause, type Thing } from './hud/what.ts';
 import { SETTING_IDS } from './settings/list.ts';
@@ -16,6 +16,8 @@ export interface Menus {
   /** The player let time stand and looks at the land; one may build. */
   readonly isStill: boolean;
   turnTo(screen: Screen): void;
+  /** A game begins: nothing lies over the land, and time goes on. */
+  begin(): void;
   /** One step towards the land; false when nothing lies over it. */
   back(): boolean;
   /** What is on the open screen; nothing while the land is open. */
@@ -116,10 +118,7 @@ export function createMenus(needs: MenusOf): Menus {
         askedAt = performance.now();
         say(copy.pause.sure);
         changed();
-      } else if (!isWorth || performance.now() - (askedAt ?? 0) > SURE_MS) {
-        isStill = false;
-        restart();
-      }
+      } else if (!isWorth || performance.now() - (askedAt ?? 0) > SURE_MS) restart();
     },
     settings: () => turnTo('settings'),
     back: () => turnTo('pause'),
@@ -155,6 +154,10 @@ export function createMenus(needs: MenusOf): Menus {
       return isStill;
     },
     turnTo,
+    begin() {
+      isStill = false;
+      turnTo('play');
+    },
     back() {
       if (screen === 'play') return false;
       turnTo(screen === 'settings' ? 'pause' : 'play');

@@ -7,14 +7,13 @@ import type { Level } from '../rules/level.ts';
 import { createTrials } from '../rules/trial.ts';
 import { type Action, actionsOf, type Form, formsAt } from './hud/actions.ts';
 import { around, facts, type Looking } from './hud/chosen.ts';
+import { SURE_MS } from './hud/double.ts';
 import type { Hud } from './hud/hud.ts';
 import type { Thing } from './hud/what.ts';
 import type { LevelScene, Preview } from './scene/scene.ts';
 import type { Settings } from './settings/store.ts';
 import type { Copy } from './ui/copy.ts';
 
-/** So long after it was asked, a second touch is an answer. */
-export const SURE_MS = 500;
 /** Between two answers that are found before they are asked for, there is time for a picture. */
 const FORESEE_MS = 40;
 

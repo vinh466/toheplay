@@ -191,10 +191,12 @@ export function createHud({ copy, calm, press, point, lost }: HudOf): Hud {
         style.setProperty(`--${name}`, colour);
     },
     adopt(id, part) {
-      parts.get(id)?.remove();
+      const old = parts.get(id);
+      // In its place, for what comes later lies over what is before it.
+      if (old) old.replaceWith(part);
+      else hands.element.before(part);
       parts.set(id, part);
       part.hidden = true;
-      hands.element.before(part);
       key = '';
     },
     resize(next) {

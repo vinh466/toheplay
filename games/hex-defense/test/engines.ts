@@ -56,13 +56,16 @@ await Promise.all(
       let clean = true;
       for (const [what, leaving] of Object.entries(leavings)) {
         // All but the shaders of shadows, which are the renderer's own and outlive a level.
-        const { shaders, left, open } = leaving;
+        const { shaders, left, open, listeners = 0 } = leaving;
         const isClean =
+          listeners === 0 &&
           shaders.every((made) => made === 'MeshDepthMaterial') &&
           left.length === 10 &&
           left.every((held) => isDeepStrictEqual(held, { ...own, Program: shaders.length }));
         const sums = `${count(open)} things while open, ${count(left.at(-1) ?? {})} after`;
-        console.log(`${name}: ${isClean ? 'nothing left' : 'SOMETHING LEFT'} on the graphics card by ${what}, ${sums}`);
+        console.log(
+          `${name}: ${isClean ? 'nothing left' : 'SOMETHING LEFT'} on the graphics card or the page by ${what}, ${sums}`,
+        );
         if (!isClean) console.error(JSON.stringify(leaving, null, 2));
         clean &&= isClean;
       }

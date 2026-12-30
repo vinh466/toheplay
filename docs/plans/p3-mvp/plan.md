@@ -232,7 +232,7 @@ settled Q-055 to Q-059 and ADR-0016 and ADR-0017 as proposed, and asked that the
 | [`td-apart`](packets/td-apart.md) | T2 | `td-feel` | Nothing new to see: the flow in parts of their own, so that several can build at once; room again before the first picture. |
 | [`td-numbers`](packets/td-numbers.md) | T2 | `td-settings`, `td-act`, `td-apart` | Damage on enemies, tallies in the state, the meter for towers and players, the charts of the result. |
 | [`td-screens`](packets/td-screens.md) | T2 | `td-act`, `td-apart` | Choosing a level; the coming wave, where a touched picture tells the enemy's name and what stops it; the result; the player's own pause; every key; the small map's place beside the buttons; level 1 teaches by doing, with the buttons of `td-act`. |
-| `td-light` | T2 (Q-035) | `td-numbers`, `td-world` | The rule of light, the picture of lamplight, the lamp, level 3. |
+| [`td-light`](packets/td-light.md) | T2 (Q-035) | `td-numbers`, `td-world` | The rule of light, the picture of lamplight, the lamp, level 3. |
 | [`td-studio`](packets/td-studio.md) | T2 (ADR-0016) | `td-levels`, `td-world`, `td-balance` | The Studio on the developer's machine: draw a level, let machines play it, write the file. Before the thirteen levels that follow. |
 | *Stop* | | | *The owner plays the three levels on a real phone. Frame time goes in the log; the numbers of light are settled; so is whether a thumb hides what it acts on; the rest is ordered again.* |
 | *4. The whole game* | | | |
@@ -266,12 +266,13 @@ has folders of its own; [how they work side by side](../../guides/working-with-a
 | Lane | Its folders | In order |
 | --- | --- | --- |
 | Flow | `client/` itself | `td-apart`, alone, before the others |
-| Rules and numbers | `rules`, `content`, `bots`, `client/scene` | `td-numbers`, then `td-light` |
+| Rules and numbers | `rules`, `content`, `bots`, `client/scene`; files of its own in `client/hud` and `client/ui` | `td-numbers`, then `td-light` |
 | Screens | `client/hud`, `client/ui`, `client/` itself | `td-screens` |
 | Making | `studio` | `td-studio`, beside all others |
 
 `td-numbers` and `td-screens` meet at the result: the first gives the figures and their picture, the second the screen
-they stand on. The ground, the world, `td-bosses` and
+they stand on. In `hud/what.ts`, `hud/paint.ts` and `client/showing.ts` each adds its own lines and moves none; words
+of a new part go into a file of their own, as `ui/settings-words.ts`. The ground, the world, `td-bosses` and
 `td-forms` go one after the other: each changes what the others stand on.
 
 **Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in

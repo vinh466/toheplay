@@ -54,7 +54,35 @@ function count(gl: object): Held {
   return held;
 }
 
+/** What listens on the page itself, which outlives a level. Counts from now on. */
+function listenersOnPage(): { readonly count: number; stop(): void } {
+  const targets = [document, window];
+  let count = 0;
+  const own = targets.map((target) => [target, target.addEventListener, target.removeEventListener] as const);
+  for (const [target, add, remove] of own) {
+    target.addEventListener = (...args: Parameters<typeof add>) => {
+      count += 1;
+      add.apply(target, args);
+    };
+    target.removeEventListener = (...args: Parameters<typeof remove>) => {
+      count -= 1;
+      remove.apply(target, args);
+    };
+  }
+  return {
+    get count() {
+      return count;
+    },
+    stop() {
+      for (const [target, add, remove] of own)
+        Object.assign(target, { addEventListener: add, removeEventListener: remove });
+    },
+  };
+}
+
 export interface Leaving {
+  /** Listeners on the page that were left behind. */
+  readonly listeners?: number;
   /** What the card holds after each time a level was left. */
   readonly left: readonly Held[];
   /** What it held while the last one was open. */
@@ -76,6 +104,8 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
   const left: Held[] = [];
   let open = { ...held };
   const levels = [LEVEL, OTHER];
+  const settings = createSettings({ all: {}, maps: {} }, LEVEL.id, 'touch');
+  const listening = listenersOnPage();
   for (let i = 0; i < times; i++) {
     const level = levels[i % levels.length] ?? LEVEL;
     const pieces = { ...(await readPieces(bytes.slice(0))), monsters: await everyMonster() };
@@ -89,32 +119,35 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
     command(level, state, { type: 'wave', player: 0 });
     const play = createPlay({
       ...{ renderer, level, me: 0, state, pieces, calm: false, copy: copyFor('vi') },
-      settings: createSettings({ all: {}, maps: {} }, level.id, 'touch'),
+      settings,
       hud: { boxOf: () => undefined, focus: () => false, glide: () => ({ x: 0, y: 0 }) },
       ...{ all: () => [], isOnLand: () => true, isAwake: () => true },
       ...{ give: () => {}, say: () => {}, ring: () => {}, changed: () => {} },
     });
-    const { scene, acting } = play;
+    const { acting } = play;
     play.fit(360, 520, NO_ROOM, 1);
     acting.choose(free);
     acting.act(`act-${level.towers[0]}`, false);
     for (let now = 50; now <= 8000; now += 50) {
       play.advance(now, 50, 1, () => {});
-      if (now === 4000) scene.setHour('night', now);
+      // The models of a weak network come in the middle of a wave.
+      if (now === 2500) play.dress(pieces);
+      if (now === 4000) play.scene.setHour('night', now);
       // A few pictures are enough: with towers and enemies, shots and bursts, a chosen cell, and the hour turning.
       if (now % 1000 === 0) play.draw(now);
     }
     // The far shapes go to the card only when they are seen.
-    scene.setQuality('simple');
+    play.scene.setQuality('simple');
     play.fit(360, 520, NO_ROOM, 1);
     play.draw(8050, true);
     open = { ...held };
     play.dispose();
     left.push({ ...held });
   }
+  listening.stop();
   const shaders = shadersOf(renderer);
   renderer.dispose();
-  return { left, open, shaders };
+  return { left, open, shaders, listeners: listening.count };
 }
 
 /** The HUD with everyone who comes in its portraits, then the pause over it, then a chosen tower and all about it. */

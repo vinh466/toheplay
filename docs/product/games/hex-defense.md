@@ -557,7 +557,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture | 220 kB gz | 212.6 | 209 |
+| Script before the first picture | 220 kB gz | 213 | 209 |
 | Script beside and after it | – | 28: what reads the models, the settings, the sound | – |
 | Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.29: three loops of music 1.07, all other sounds 0.22 | – |

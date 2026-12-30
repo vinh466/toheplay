@@ -1,6 +1,8 @@
 // Tells the second half of a double click from a quick press elsewhere: it comes soon, and at the same place. Under a
 // pointer that did not move a button may have come meanwhile, which nobody meant to press.
 
+/** So long after it was asked, a second touch is an answer, and no longer a finger that slipped. */
+export const SURE_MS = 500;
 /** So soon after the first; what a system calls a double click is about as quick. */
 const SOON_MS = 350;
 /** In the page's points: a hand is never quite still. */

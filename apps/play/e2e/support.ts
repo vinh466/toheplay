@@ -87,8 +87,20 @@ export async function watchCsp(context: BrowserContext): Promise<void> {
 }
 
 /**
- * `test` with a worker-scoped `backend` (one pool of 1 per worker, closed when the worker ends) and a test-scoped
- * check that no document broke its Content Security Policy.
+ * What failed to be drawn in any page or frame of the context. A shader that does not compile draws nothing and stops
+ * nothing: a game goes on without its land, its buttons work, and only the console says so.
+ */
+function drawingFaults(context: BrowserContext): string[] {
+  const list: string[] = [];
+  context.on('console', (message) => {
+    if (message.type() === 'error' && /shader|webgl|three\./i.test(message.text())) list.push(message.text());
+  });
+  return list;
+}
+
+/**
+ * `test` with a worker-scoped `backend` (one pool of 1 per worker, closed when the worker ends) and test-scoped checks
+ * that no document broke its Content Security Policy and that everything a game draws could be drawn.
  */
 export const test = base.extend<{ cspViolations: string[] }, { backend: Backend }>({
   cspViolations: [
@@ -107,7 +119,9 @@ export const test = base.extend<{ cspViolations: string[] }, { backend: Backend 
   ],
   context: async ({ context, cspViolations: _ }, use) => {
     await watchCsp(context);
+    const faults = drawingFaults(context);
     await use(context);
+    expect(faults, 'what could not be drawn').toEqual([]);
   },
   backend: [
     // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the fixtures a fixture uses from its first argument.
