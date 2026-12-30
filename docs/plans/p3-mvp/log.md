@@ -561,3 +561,14 @@ Append-only. Newest last.
     them), `td-content` turns the trial lands into levels, with their own waves; "no bows" may be a challenge again.
   - **How long it takes:** three minutes with the machine to itself (179 s), not the two the packet asked for; seven to
     eleven beside other work. The same table came out both times. `--only` and `--try` answer in less.
+- **2026-12-30. A HUD of the game's own designed, nothing built.** The owner saw the real pictures of `td-camera` and
+  asked for a HUD that is wholly the game's, from the way in to the way out ("tôi thấy hiện tại đang dùng header k ổn",
+  the header used now is not right), and after it `td-balance`.
+  - **A page that can be played** carries the design; [the note](../../research/2026-12-30-a-hud-of-its-own.md) says
+    what was tried and measured. Six choices wait for the owner: Q-060 to Q-065.
+  - **Two packets are proposed,** `whole-screen` (the contract) and `td-hud`. If the owner agrees, they come before
+    `td-act` and `td-screens`, which would otherwise be drawn twice. `td-balance` touches neither and goes on now.
+  - **Script is the tight place:** 214 of 220 kB are used, and the kit needs about 10 more.
+- **2026-12-30. The owner accepted the HUD's design,** the first option of each of Q-060 to Q-065: "toi review HUD r cac
+  de xuat ok nha" (I have looked through the HUD, the proposals are fine). The two packets are in the plan now, after
+  `td-balance` and before `td-act`; the first, `whole-screen`, begins with an ADR for the contract.

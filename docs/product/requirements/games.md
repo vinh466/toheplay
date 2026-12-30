@@ -157,6 +157,13 @@ MVP · a Studio on the developer's machine first, levels from the server as the 
 [ADR-0016](../../decisions/0016-levels-as-packs-and-a-studio.md) · [the
 design](../../architecture/packs-and-studio.md) · owner, 2026-12-29
 
+### REQ-GAMES-031: The tower defense holds the whole screen, and its HUD is its own from the way in to the way out
+
+MVP `[A]` · one look for title, levels, play, pause, result and leaving · how is settled
+([Q-060](../../questions.md#q-060-who-holds-the-screen-while-a-game-is-played) to
+[Q-065](../../questions.md#q-065-what-does-the-pause-look-like)) · [the
+design](../../research/2026-12-30-a-hud-of-its-own.md) · owner, 2026-12-30
+
 ### REQ-GAMES-019: The tower defense in co-op, for 2 and 3 players
 
 NEXT · large fixed lands made for three, a land with two gates for each and a common one around the keep; whoever is
