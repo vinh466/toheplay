@@ -3,13 +3,14 @@
 // Spec: docs/architecture/contracts/game-contract.md.
 import { relative } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { exactGameMessageSchema, HANDSHAKE_TIMEOUT_MS, PROTOCOL_VERSION } from '@toheplay/contract';
+import { BACK_TIMEOUT_MS, exactGameMessageSchema, HANDSHAKE_TIMEOUT_MS, PROTOCOL_VERSION } from '@toheplay/contract';
 import { gamePath } from '../src/server.ts';
 import {
   builtFile,
   foreignCacheEntries,
   gamesFromEnv,
   gameUrl,
+  goBack,
   type HubPage,
   keepHubOffline,
   listStorage,
@@ -29,10 +30,15 @@ import {
 const TAPS = 3;
 /** How long the kit waits for something that should not happen, such as a save while paused. */
 const QUIET_MS = 500;
+/** How many times a player may have to go back before the game lets go (ADR-0018, decision 7). */
+const MAX_BACKS = 3;
+/** What a phone with a notch and a home bar takes, held upright. */
+const NOTCH = { top: 47, right: 0, bottom: 34, left: 0 };
 
 for (const game of gamesFromEnv()) {
   const manifest = readManifest(game.dist);
   const prefix = gamePath(manifest.version);
+  const whole = manifest.screen === 'whole';
 
   test.describe(`${manifest.id}@${manifest.version} (${relative(process.cwd(), game.dist) || '.'})`, () => {
     let servers: Servers;
@@ -49,6 +55,7 @@ for (const game of gamesFromEnv()) {
       page: Parameters<typeof openHub>[0],
       save: unknown = null,
       theme: 'light' | 'dark' | null = 'light',
+      insets = whole ? NOTCH : null,
     ) =>
       openHub(page, servers, {
         gameUrl: gameUrl(servers, manifest),
@@ -57,6 +64,7 @@ for (const game of gamesFromEnv()) {
         saveBytes: manifest.budgets.saveBytes,
         save,
         theme,
+        insets,
       });
 
     const tap = (hub: HubPage, selector: string, force = false) =>
@@ -230,6 +238,39 @@ for (const game of gamesFromEnv()) {
       expect(await hub.waitForReady(), 'no ready on an init without a theme').toBe(true);
       expect((await hub.frameRecord()).errors, 'uncaught errors in the game').toEqual([]);
     });
+
+    // Only a game that holds the whole screen is asked for these (ADR-0018, decision 7).
+    if (whole) {
+      test('starts without insets, from a hub that sends none', async ({ page }) => {
+        const hub = await open(page, null, 'light', null);
+        expect(await hub.waitForReady(), 'no ready on an init without insets').toBe(true);
+        expect((await hub.frameRecord()).errors, 'uncaught errors in the game').toEqual([]);
+      });
+
+      test('answers "back" within a second, running and paused', async ({ page }) => {
+        for (const paused of [false, true]) {
+          const hub = await open(paused ? await page.context().newPage() : page);
+          expect(await hub.waitForReady(), 'no ready within the handshake limit').toBe(true);
+          if (paused) await pause(hub);
+          const answer = await goBack(hub, BACK_TIMEOUT_MS * 2);
+          const when = paused ? 'paused' : 'running';
+          expect(answer, `no answer to "back" while ${when}`).toBeDefined();
+          expect(typeof answer?.stay, `"stay" while ${when}`).toBe('boolean');
+          expect(answer?.after, `ms until the answer while ${when}`).toBeLessThanOrEqual(BACK_TIMEOUT_MS);
+        }
+      });
+
+      test(`lets the player go after ${MAX_BACKS} times "back" at most`, async ({ page }) => {
+        const hub = await open(page);
+        expect(await hub.waitForReady(), 'no ready within the handshake limit').toBe(true);
+        let free = false;
+        for (let i = 0; i < MAX_BACKS && !free; i++) {
+          const answer = await goBack(hub, BACK_TIMEOUT_MS * 2);
+          free = answer?.stay === false || (await hub.record()).left;
+        }
+        expect(free, `the game still holds the player after ${MAX_BACKS} times "back"`).toBe(true);
+      });
+    }
 
     test(`no request leaves ${prefix} on the game's origin`, async ({ page }) => {
       const { hub } = await playSession(page);

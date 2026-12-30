@@ -1,0 +1,31 @@
+body {
+  box-sizing: border-box;
+}
+
+#break,
+#menu button {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 0.75rem;
+  font-size: 1rem;
+}
+
+#break {
+  position: fixed;
+  top: calc(0.5rem + var(--top, 0px));
+  left: calc(0.5rem + var(--left, 0px));
+}
+
+#menu {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 0.75rem;
+  background: rgb(0 0 0 / 60%);
+}
+
+#menu[hidden] {
+  display: none;
+}

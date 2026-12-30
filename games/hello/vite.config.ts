@@ -1,11 +1,31 @@
 // Builds hello into dist/: a self-contained static folder with relative URLs (base './') and its game.json, which is
 // validated against the contract first. Spec: docs/architecture/contracts/game-contract.md §2.
+//
+// With TOHE_HELLO_VARIANT=<name> it builds variants/<name>/ into variants/<name>/dist/ instead: the same game with that
+// folder's game.json and screen.ts. Only tests use a variant: no hub lists it (packet whole-screen, W6).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { manifestSchema } from '@toheplay/contract';
 import { defineConfig, type Plugin } from 'vite';
 
-const manifestFile = fileURLToPath(new URL('./game.json', import.meta.url));
+const variant = process.env.TOHE_HELLO_VARIANT;
+const folder = variant ? `./variants/${variant}/` : './';
+const manifestFile = fileURLToPath(new URL(`${folder}game.json`, import.meta.url));
+
+/** Puts the variant's files in the place of hello's own. */
+function useVariant(): Plugin {
+  const own = new Map(
+    ['../game.json', './screen.ts'].map((file) => [
+      file,
+      fileURLToPath(new URL(`${folder}${file.split('/').at(-1)}`, import.meta.url)),
+    ]),
+  );
+  return {
+    name: 'toheplay-hello-variant',
+    enforce: 'pre',
+    resolveId: (source) => (variant ? own.get(source) : undefined),
+  };
+}
 
 /** Emits game.json next to the entry, after checking it against the contract and the bundle. */
 function gameManifest(): Plugin {
@@ -35,9 +55,9 @@ export default defineConfig({
   root: fileURLToPath(new URL('./client', import.meta.url)),
   base: './',
   publicDir: false,
-  plugins: [gameManifest()],
+  plugins: [useVariant(), gameManifest()],
   build: {
-    outDir: fileURLToPath(new URL('./dist', import.meta.url)),
+    outDir: fileURLToPath(new URL(`${folder}dist`, import.meta.url)),
     emptyOutDir: true,
   },
 });

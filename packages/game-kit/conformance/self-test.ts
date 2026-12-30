@@ -1,4 +1,4 @@
-// The kit's own test: runs the game checks on copies of the built games/hello, thirteen of them broken on purpose, and
+// The kit's own test: runs the game checks on copies of the built games/hello, all but two of them broken on purpose, and
 // asserts that exactly the matching checks fail. Needs games/hello built. Extra arguments go to Playwright, e.g.
 // `--project chromium`.
 //
@@ -14,9 +14,14 @@ import { networkReporter } from './playwright.ts';
 
 const kitRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const helloDist = resolve(kitRoot, '../../games/hello/dist');
+/** The same game when it holds the whole screen (ADR-0018). */
+const wholeDist = resolve(kitRoot, '../../games/hello/variants/whole/dist');
 
-/** Each fixture: how it breaks the copy, and the checks that must fail (by the start of their title). */
-const fixtures: Record<string, { breakIt: (dir: string) => void; fails: string[] }> = {
+/**
+ * Each fixture: the build it copies (default: `helloDist`), how it breaks the copy, and the checks that must fail (by
+ * the start of their title). No name may end another's.
+ */
+const fixtures: Record<string, { from?: string; breakIt: (dir: string) => void; fails: string[] }> = {
   intact: { breakIt: () => {}, fails: [] },
   'inline-script': {
     breakIt: (dir) =>
@@ -105,6 +110,27 @@ const fixtures: Record<string, { breakIt: (dir: string) => void; fails: string[]
     breakIt: (dir) => editFile(join(dir, 'sw.js'), () => "self.addEventListener('fetch', () => {});\n"),
     fails: ['plays offline after one online load'],
   },
+  // A game that holds the whole screen, and three that hold it wrongly (ADR-0018, decision 7).
+  'whole-screen': { from: wholeDist, breakIt: () => {}, fails: [] },
+  'whole-silent': {
+    from: wholeDist,
+    breakIt: (dir) => changeSent(dir, "if (message.type === 'backed') return;"),
+    fails: ['answers "back" within a second', 'lets the player go'],
+  },
+  'whole-holding': {
+    from: wholeDist,
+    breakIt: (dir) => changeSent(dir, "if (message.type === 'backed') message.stay = true;"),
+    fails: ['lets the player go'],
+  },
+  'whole-needs-insets': {
+    from: wholeDist,
+    breakIt: (dir) =>
+      addScript(
+        dir,
+        "addEventListener('message', ({ data }) => {\n  if (data?.type === 'init') data.insets.top.toFixed();\n});\n",
+      ),
+    fails: ['starts without insets'],
+  },
   'wrong-hello': {
     // The game's hello says its built version; the manifest the hub loads says otherwise, so the hub must not answer.
     breakIt: (dir) =>
@@ -126,6 +152,14 @@ function addScript(dir: string, code: string): void {
   writeFileSync(join(dir, 'leak.js'), code);
   editFile(join(dir, 'index.html'), (html) =>
     html.replace('</head>', '<script type="module" src="./leak.js"></script></head>'),
+  );
+}
+
+/** Runs `code` on each `message` the game sends over the session's port, before it goes. */
+function changeSent(dir: string, code: string): void {
+  addScript(
+    dir,
+    `const send = MessagePort.prototype.postMessage;\nMessagePort.prototype.postMessage = function (message) {\n  ${code}\n  send.call(this, message);\n};\n`,
   );
 }
 
@@ -163,7 +197,7 @@ function results(suite: JsonSuite, describe = ''): Result[] {
   ];
 }
 
-if (!existsSync(join(helloDist, 'game.json'))) {
+if (![helloDist, wholeDist].every((dist) => existsSync(join(dist, 'game.json')))) {
   console.error('self-test: build games/hello first (pnpm build)');
   process.exit(2);
 }
@@ -173,7 +207,7 @@ const report = join(work, 'report.json');
 try {
   for (const [name, fixture] of Object.entries(fixtures)) {
     const dir = join(work, name);
-    cpSync(helloDist, dir, { recursive: true });
+    cpSync(fixture.from ?? helloDist, dir, { recursive: true });
     fixture.breakIt(dir);
     // As a game's build does after any change: the SDK's worker lists the copy's files as they now are. A copy whose
     // worker was removed or replaced on purpose keeps it as it is.
@@ -187,6 +221,8 @@ try {
       resolve(kitRoot, 'src/cli.ts'),
       '--tap',
       'hello=#tap',
+      '--tap',
+      'hello-whole=#tap',
       ...dirs,
       '--',
       'game.spec',

@@ -1,6 +1,6 @@
 // What `pnpm conformance` decides before it runs anything: which games it checks, and whether the kit's self-test is
 // due. Kept apart from scripts/conformance.ts, which runs when it is loaded. Tests: scripts/conformance-plan.test.ts.
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -35,6 +35,24 @@ export function gamesToCheck(root: string, named: readonly string[]): string[] {
     if (!game.built) throw new Error(`games/${id} has no dist/game.json: build it first (pnpm build)`);
   }
   return [...wanted];
+}
+
+/**
+ * The builds to check for one game, as paths from the root: its own, and each variant of it that only tests use
+ * (`games/<id>/variants/<name>/`, such as the hello that holds the whole screen). A variant with no build is an error.
+ */
+export function gameBuilds(root: string, id: string): { readonly id: string; readonly dist: string }[] {
+  const variants = join('games', id, 'variants');
+  const names = existsSync(join(root, variants)) ? readdirSync(join(root, variants)).sort() : [];
+  return [
+    { id, dist: join('games', id, 'dist') },
+    ...names.map((name) => {
+      const dist = join(variants, name, 'dist');
+      const manifest = join(root, dist, 'game.json');
+      if (!existsSync(manifest)) throw new Error(`${dist} has no game.json: build it first (pnpm build)`);
+      return { id: (JSON.parse(readFileSync(manifest, 'utf8')) as { id: string }).id, dist };
+    }),
+  ];
 }
 
 /** The lines a git command prints, or `undefined` when it fails. */
