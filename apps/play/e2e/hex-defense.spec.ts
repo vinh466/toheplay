@@ -19,6 +19,12 @@ interface Kept {
 }
 
 const horn = (wave: number) => `Thổi tù và, bắt đầu đợt ${wave}`;
+/**
+ * The first 3D picture without a graphics card: on a machine where nothing was drawn before, WebKit stands still for
+ * more than five seconds. What a phone may take is measured elsewhere (games/hex-defense/tools/measure.ts).
+ */
+const opening = { timeout: 20_000 };
+
 const frame = (page: Page) => page.frameLocator('iframe.game-frame');
 
 async function profileId(page: Page): Promise<string> {
@@ -43,7 +49,7 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
   await expect(page).toHaveURL(url(ID));
   const game = frame(page);
   const board = game.locator('#board');
-  await expect(board).toBeVisible();
+  await expect(board).toBeVisible(opening);
 
   // The keys: from the gate, the first grass cell to the right.
   await board.press('ArrowRight');
@@ -84,7 +90,9 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
 
   // Coming back finds the title, and one touch from there the same map, ready for the next wave.
   await page.reload();
-  await game.getByRole('button', { name: /^Chơi tiếp\. Đảo nhỏ/ }).click();
+  const goOn = game.getByRole('button', { name: /^Chơi tiếp\. Đảo nhỏ/ });
+  await expect(goOn).toBeVisible(opening);
+  await goOn.click();
   await expect(game.getByRole('button', { name: horn(2) })).toBeVisible();
   expect(await kept(page)).toEqual(offline);
 });
@@ -99,7 +107,7 @@ test('a finger chooses a cell, builds and sells, and lets go of the cell with a 
   await page.goto(url(ID));
   const game = frame(page);
   const board = game.locator('#board');
-  await expect(board).toBeVisible();
+  await expect(board).toBeVisible(opening);
   const box = await board.boundingBox();
   if (!box) throw new Error('the map has no box');
   // The map fills its canvas from the middle; below the middle road lies grass.
@@ -134,7 +142,7 @@ test.describe('on a phone', () => {
     const board = game.locator('#board');
     const small = game.locator('.small');
     const call = game.getByText('Chạm một ô cỏ để xây tháp.');
-    await expect(call).toBeVisible();
+    await expect(call).toBeVisible(opening);
     await expect(small, 'all of the first level is on the screen').toBeHidden();
     await game.getByRole('button', { name: 'Lại gần' }).tap();
     await expect(small).toBeVisible();
@@ -237,7 +245,9 @@ test('a game from before the rules changed is gone, with a line that says so, an
   await seedSave(backend, profile.id, ID, { version: 1, speed: 2, game });
   await page.goto(url(ID));
   const hub = frame(page);
-  await expect(hub.getByText('Luật chơi vừa đổi nên ván cũ không chơi tiếp được. Đây là ván mới.')).toBeVisible();
+  await expect(hub.getByText('Luật chơi vừa đổi nên ván cũ không chơi tiếp được. Đây là ván mới.')).toBeVisible(
+    opening,
+  );
   await hub.getByRole('button', { name: /^Chơi\. Đảo nhỏ/ }).click();
   await expect(hub.getByRole('button', { name: 'Tốc độ 2×' })).toBeVisible();
   await hub.getByRole('button', { name: horn(1) }).click();
@@ -255,7 +265,7 @@ test('the game holds the whole screen, "back" rests it, and the player leaves fr
   const enter = async () => {
     await page.goto(url(''));
     await page.getByRole('link', { name: /Thủ Thành/ }).click();
-    await expect(game.getByRole('button', { name: horn(1) })).toBeVisible();
+    await expect(game.getByRole('button', { name: horn(1) })).toBeVisible(opening);
   };
   await enter();
   const box = await page.locator('iframe.game-frame').boundingBox();
@@ -275,7 +285,7 @@ test('the game holds the whole screen, "back" rests it, and the player leaves fr
   await enter();
   await game.getByRole('button', { name: 'Tạm dừng' }).click();
   await game.getByRole('button', { name: 'Các đảo' }).click();
-  await expect(game.getByRole('button', { name: /^Vào đảo|^Chơi tiếp/ })).toBeVisible();
+  await expect(game.getByRole('button', { name: /^Vào đảo|^Chơi tiếp/ })).toBeVisible(opening);
   await back();
   await expect(game.getByRole('button', { name: /^Chơi\. Đảo nhỏ/ })).toBeVisible();
   await back();
@@ -384,7 +394,7 @@ test.describe('the settings', () => {
         }
         return (marks[2] as number) - (marks[1] as number);
       };
-      await expect(board).toBeVisible();
+      await expect(board).toBeVisible(opening);
       await board.press('ArrowRight');
       await expect(note).toBeHidden();
       await board.press('Escape');
