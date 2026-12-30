@@ -36,6 +36,40 @@ async function profileId(page: Page): Promise<string> {
 const kept = async (page: Page) => (await deviceRecord(page, await profileId(page), ID))?.data as Kept | undefined;
 const towers = async (page: Page) => (await kept(page))?.game?.towers.map(({ kind, level }) => `${kind} ${level}`);
 
+test('the game says hello as soon as its models are there', async ({ page, backend }) => {
+  // It opens the game three times.
+  test.slow();
+  await page.addInitScript(() => {
+    const seen = window as unknown as { hello?: number };
+    addEventListener('message', ({ data }) => {
+      if (data?.type === 'hello') seen.hello ??= performance.timeOrigin + performance.now();
+    });
+  });
+  await join(page, backend);
+  const board = frame(page).locator('#board');
+  const waits: number[] = [];
+  // A busy machine makes one start slow. What waits for itself is slow every time.
+  for (let i = 0; i < 3; i++) {
+    await page.goto(url(ID));
+    await expect(board).toBeVisible();
+    const hello = await page.evaluate(() => (window as unknown as { hello: number }).hello);
+    const { script, models } = await board.evaluate(() => {
+      const came = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+      const [own] = [...document.scripts].filter(({ src }) => src).map(({ src }) => src);
+      const script = came.find(({ name }) => name === own)?.responseEnd;
+      return {
+        script: script === undefined ? undefined : performance.timeOrigin + script,
+        models: came.filter(({ name }) => name.endsWith('.glb')).length,
+      };
+    });
+    if (script === undefined) throw new Error('no script');
+    expect(models).toBeGreaterThan(1);
+    waits.push(Math.round(hello - script));
+  }
+  // Without them it begins only after 1500 ms (client/main.ts), so before that they were there.
+  expect(Math.min(...waits), `waited ${waits.join(', ')} ms`).toBeLessThan(1000);
+});
+
 test('from the shelf, a tower and a wave, offline and back, with the save synced', async ({
   page,
   context,

@@ -6,7 +6,7 @@ import manifest from '../game.json' with { type: 'json' };
 import { startGame } from './game.ts';
 import { loadLetters } from './hud/hud.ts';
 import { enemiesOf } from './scene/monsters.ts';
-import { loadPieces, standIns } from './scene/pieces.ts';
+import { loadPieces, type Pieces, standIns } from './scene/pieces.ts';
 import { copyFor } from './ui/copy.ts';
 
 const root = document.querySelector<HTMLElement>('#game');
@@ -20,29 +20,34 @@ const LATEST_MS = 6000;
 const models = loadPieces(enemiesOf(FIRST_LEVEL));
 // They come meanwhile. The HUD looks again when they are there.
 void loadLetters().catch(() => {});
-const first = await Promise.race([
+// Never `await` out here: what reads the models imports from this same file (vite.config.ts), so it would wait for the
+// end of this file, and this file for it.
+void Promise.race([
   models,
   new Promise<undefined>((resolve) =>
     setTimeout(resolve, Math.min(PATIENCE_MS, LATEST_MS - performance.now()), undefined),
   ),
-]);
+]).then(start);
 
-// Only now, for from here on a pause must be heard at once (Game Contract §11).
-connect({ manifest }).then(
-  (session) => {
-    document.documentElement.lang = session.locale;
-    document.title = manifest.title[session.locale];
-    startGame({ session, root, pieces: first ?? standIns(), later: first ? undefined : models });
-  },
-  (error: unknown) => {
-    // No session, so no locale: the players' language.
-    const copy = copyFor('vi');
-    const code = error instanceof GameSdkError ? error.code : undefined;
-    const message = code === 'no-hub' ? copy.noHub : code === 'handshake-timeout' ? copy.timeout : copy.broken;
-    const line = document.createElement('p');
-    line.className = 'failed';
-    line.setAttribute('role', 'alert');
-    line.textContent = message;
-    root.replaceChildren(line);
-  },
-);
+/** Only now, for from here on a pause must be heard at once (Game Contract §11). */
+function start(first: Pieces | undefined): void {
+  if (!root) return;
+  connect({ manifest }).then(
+    (session) => {
+      document.documentElement.lang = session.locale;
+      document.title = manifest.title[session.locale];
+      startGame({ session, root, pieces: first ?? standIns(), later: first ? undefined : models });
+    },
+    (error: unknown) => {
+      // No session, so no locale: the players' language.
+      const copy = copyFor('vi');
+      const code = error instanceof GameSdkError ? error.code : undefined;
+      const message = code === 'no-hub' ? copy.noHub : code === 'handshake-timeout' ? copy.timeout : copy.broken;
+      const line = document.createElement('p');
+      line.className = 'failed';
+      line.setAttribute('role', 'alert');
+      line.textContent = message;
+      root.replaceChildren(line);
+    },
+  );
+}
