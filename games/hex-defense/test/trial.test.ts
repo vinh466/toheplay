@@ -98,8 +98,28 @@ describe('what a tower is worth at a cell', () => {
     expect(waveAhead(LEVEL, { phase: 'ready', wave: LEVEL.waves.length })).toBe(LEVEL.waves.length);
   });
 
-  it('takes less than a blink, also on the largest lands and among many towers', () => {
-    const BLINK_MS = 120;
+  it('costs no more than a few waves, also on the largest lands and among many towers', () => {
+    // Held against the rules on the same machine, not against a clock: GitHub's take 60 to 190 ms for what takes 15
+    // elsewhere. The pace on a slow phone is measured in a browser (test/acting.ts).
+    const WAVES = 10;
+    const timeOf = (run: () => void) => {
+      const from = performance.now();
+      run();
+      return performance.now() - from;
+    };
+    const crowded = rich();
+    spots(LEVEL.map)
+      .slice(0, 30)
+      .forEach(({ q, r }, i) => {
+        command(LEVEL, crowded, { type: 'build', player: 0, kind: KINDS[i % 3] as TowerKind, q, r });
+      });
+    const wave = () => {
+      const state = structuredClone(crowded);
+      state.wave = 7;
+      command(LEVEL, state, { type: 'wave', player: 0 });
+      for (let i = 0; i < 1200; i++) step(LEVEL, state);
+    };
+    for (let i = 0; i < 5; i++) wave();
     const took: { land: string; most: number }[] = [];
     for (const { name, map } of sketches()) {
       const level = levelOn(map);
@@ -108,22 +128,17 @@ describe('what a tower is worth at a cell', () => {
       cells.slice(0, 40).forEach(({ q, r }, i) => {
         command(level, state, { type: 'build', player: 0, kind: KINDS[i % 3] as TowerKind, q, r });
       });
-      const once = (cell: Hex) => {
-        const from = performance.now();
-        createTrials(level).worthOf(state, cell, 'cannon', 0);
-        return performance.now() - from;
-      };
-      // What is slow by itself is slow each time; a machine that stopped for a moment is not.
+      const once = (cell: Hex) => timeOf(() => createTrials(level).worthOf(state, cell, 'cannon', 0)) / timeOf(wave);
       const times = cells.slice(40, 52).map((cell) => {
         let best = once(cell);
-        for (let i = 0; i < 2 && best >= BLINK_MS; i++) best = Math.min(best, once(cell));
+        // What is slow by itself is slow each time; a machine that stopped for a moment is not.
+        for (let i = 0; i < 3 && best >= WAVES; i++) best = Math.min(best, once(cell));
+        expect(best, `${name}, ${hexKey(cell)}`).toBeLessThan(WAVES);
         return best;
       });
       took.push({ land: name, most: Math.max(0, ...times) });
     }
     const slowest = took.toSorted((a, b) => b.most - a.most)[0];
-    console.info('a card at most:', slowest, 'ms');
-    // Loose: other tests run beside it. The pace on a slow phone is measured in a browser (test/acting.ts).
-    expect(slowest?.most).toBeLessThan(BLINK_MS);
+    console.info('a card at most:', slowest, 'waves');
   });
 });

@@ -1,0 +1,26 @@
+name: together
+description: Joins the open pull requests into what is checked out, one after the other. Nothing is pushed.
+
+inputs:
+  heads:
+    description: Their commits, in order; none leaves everything as it is.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.heads != ''
+      shell: bash
+      env:
+        HEADS: ${{ inputs.heads }}
+      run: |
+        git config user.name together
+        git config user.email together@localhost
+        for head in $HEADS; do
+          echo "joining $(git log -1 --format='%h %s' "$head")"
+          if ! git merge --quiet --no-edit "$head"; then
+            files="$(git diff --name-only --diff-filter=U | paste -sd ' ')"
+            echo "::error::$(git log -1 --format='%h %s' "$head") does not join with main and those before it: $files"
+            exit 1
+          fi
+        done

@@ -695,3 +695,17 @@ Append-only. Newest last.
     every check was green. Mended; the end-to-end tests of all games now fail when something could not be drawn. The
     rule from it is in [the lessons](../../lessons.md).
   - **`td-studio` is being built beside it,** from a plan the master approved before any code.
+- **2026-12-31. CI answers drafts in a few minutes, so that branches at work side by side lean on it.** The owner, in
+  chat: "hãy tận dụng CI trên github để hỗ trợ CI khi làm việc song song vầy nhé, chúng ta sẽ merge squash nên việc
+  commit luôn để verify tôi nghĩ sẽ ổn" (use CI on GitHub when working in parallel like this; we squash at the merge,
+  so committing right away to have it checked should be fine), to be looked into first and then designed for several
+  branches at once; and later: "tôi vừa nâng tài khoản lên pro r nha" (I have just upgraded the account to Pro).
+  - **Found:** a pull request started 15 machines and took 6 minutes; GitHub gives 20 at a time, and 40 with Pro. Squash
+    merges and branches on top of each other do not go together by themselves: a plain merge of `main` runs into
+    conflicts. A way without pushing over was tried in a throwaway repository and is in the guide. GitHub's own stacked
+    pull requests, new since October, mend it by rebasing, which pushes over: not taken `[A]`.
+  - **Found by the first runs:** Ubuntu's mirror gave the browsers' system packages, 140 MB for each machine, at under
+    1 MB a second: seven minutes of standing still. They are cached now. And one test held a clock against GitHub's
+    machines, which take 60 to 190 ms for the same work; it is held against waves on the same machine now.
+  - **Built:** a draft is checked in what it can break, everything runs when it is ready; all open pull requests can be
+    checked joined together; workers commit on branches of their own. [How](../../guides/working-with-agents.md#side-by-side).
