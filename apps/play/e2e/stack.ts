@@ -26,7 +26,9 @@ import { contentType, type StaticServer, startGameServer, type Tls } from '@tohe
 export const appRoot = fileURLToPath(new URL('..', import.meta.url));
 export const repoRoot = resolve(appRoot, '../..');
 const fixtures = join(appRoot, 'e2e/fixtures');
-const FIXTURE_GAMES = ['saver', 'wanderer', 'other-version'];
+const FIXTURE_GAMES = ['saver', 'wanderer', 'other-version', 'quiet'];
+/** hello's build that holds the whole screen, which no player's shelf has (packet whole-screen, W6). */
+const WHOLE_HELLO = join(repoRoot, 'games/hello/variants/whole/dist');
 /** How long the API may take to answer ready `[A]`. */
 const API_READY_MS = 30_000;
 
@@ -294,6 +296,7 @@ export async function startStack(shelf: 'fixtures' | 'players', shown?: Shown): 
         cpSync(join(fixtures, 'fixture.js'), join(dist, 'fixture.js'));
         served.push(readGame(dist));
       }
+      served.push(readGame(WHOLE_HELLO));
     }
 
     // The stack: a throwaway PostgreSQL, the migrations, and the API with this stack's origin.

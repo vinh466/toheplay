@@ -16,6 +16,7 @@ const gamesDir = fileURLToPath(new URL('../../games', import.meta.url));
 /** The E2E build: also knows the fixture games, and exposes `window.__toheTest` (H16). */
 const e2e = process.env.TOHE_PLAY_E2E === '1';
 const fixturesDir = fileURLToPath(new URL('./e2e/fixtures/games', import.meta.url));
+const variantsDir = fileURLToPath(new URL('../../games/hello/variants', import.meta.url));
 
 const VIRTUAL_GAMES = 'virtual:toheplay/games';
 
@@ -29,7 +30,7 @@ function hubGames(): Plugin {
     },
     load(id) {
       if (id !== resolved) return undefined;
-      const games = loadHubGames(e2e ? [gamesDir, fixturesDir] : [gamesDir]);
+      const games = loadHubGames(e2e ? [gamesDir, fixturesDir, variantsDir] : [gamesDir]);
       const origins = parseGameOrigins(process.env.VITE_TOHE_GAME_ORIGINS, games, process.env.TOHE_PLAYERS_ORIGIN);
       return `export const games = ${JSON.stringify(games)};\nexport const origins = ${JSON.stringify(origins)};\n`;
     },

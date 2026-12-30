@@ -2,6 +2,8 @@
 // misbehave on purpose. The mode comes from <meta name="fixture">. The harness copies this file into each fixture's
 // folder. State for the tests: `window.fixture`.
 //   saver          saves on demand: `fixture.save(data)` resolves with the hub's `saved`;
+//   quiet          holds the whole screen and does not answer "back" until `fixture.answer(stay)`; `fixture.leave()`
+//                  leaves;
 //   navigate       saves once after ready, then navigates its own frame to second.html;
 //   second         the document a navigation lands on: says hello and saves on the window;
 //   wrong-version  says hello with a version the manifest does not have;
@@ -32,6 +34,9 @@ if (mode === 'forge') {
       pending.set(requestId, resolve);
       port.postMessage({ tohe: true, type: 'save', requestId, data });
     });
+  let asked;
+  state.answer = (stay) => port.postMessage({ tohe: true, type: 'backed', requestId: asked, stay });
+  state.leave = () => port.postMessage({ tohe: true, type: 'leave' });
   const retry = setInterval(() => parent.postMessage(hello, hub), 250);
   parent.postMessage(hello, hub);
   if (mode === 'second') {
@@ -46,6 +51,7 @@ if (mode === 'forge') {
     [port] = event.ports;
     port.onmessage = (message) => {
       state.received.push({ via: 'port', type: message.data?.type });
+      if (message.data?.type === 'back') asked = message.data.requestId;
       if (message.data?.type !== 'saved') return;
       state.saved.push(message.data);
       pending.get(message.data.requestId)?.(message.data);
