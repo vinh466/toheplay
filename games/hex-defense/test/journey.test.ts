@@ -274,6 +274,22 @@ describe('the coming wave, told in full', () => {
     ...checked(placed),
     ...(placed.find(({ id }) => id === 'scout')?.lines?.length ? [] : ['the last wave is not told']),
   ]);
+  it('tells of the last wave without taking anything from those who come, on a phone on its side', () => {
+    for (const locale of LANGUAGES)
+      for (const [width, height] of [
+        [740, 285],
+        [667, 320],
+        [763, 412],
+        [844, 390],
+      ] as const) {
+        const glass = { width, height, insets: none, measure: measureOf(width, height, true, 'auto') };
+        const [plain, told] = [list(locale), counted(locale)].map((things) =>
+          on(things, glass, locale).find(({ id }) => id === 'scout'),
+        );
+        expect(told?.lines?.join(' ')).toBe(past);
+        expect([told?.box, told?.cells]).toEqual([plain?.box, plain?.cells]);
+      }
+  });
   it('has room for that line on the small plate too, on phones held upright and on desks', () => {
     const line = 'Đợt 3: tháp đánh 360, không con nào lọt';
     for (const [width, height, isTouch] of [

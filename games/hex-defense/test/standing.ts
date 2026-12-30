@@ -145,9 +145,14 @@ export function faults(placed: readonly Placed[], glass: Glass): string[] {
     });
     // Under them the line about the wave before.
     if (face.as === 'scout') {
-      for (const line of lines) runs(id, [[line, FONTS.about]], box.w - 2 * KNOWN.x);
+      const close = things.find((thing) => thing.id === 'seen')?.hit;
+      const under = split === undefined ? lines : [];
+      for (const line of lines)
+        runs(id, [[line, FONTS.about]], split === undefined ? box.w - 2 * KNOWN.x : (close?.x ?? 0) - box.x - split);
+      if (split !== undefined && KNOWN.x + 6 + widthOf(face.title, FONTS.card) > split)
+        found.push(`${id}: the line about the last wave lies on the name`);
       const ends = cells.map(({ y, good, stops }) => y + KNOWN.name + (good.length + stops.length) * KNOWN.line);
-      if (Math.max(...ends) > box.y + box.h - lines.length * KNOWN.line - (lines.length > 0 ? SCOUT.past : 0))
+      if (Math.max(...ends) > box.y + box.h - under.length * KNOWN.line - (under.length > 0 ? SCOUT.past : 0))
         found.push(`${id}: the line about the last wave runs into those who come`);
     }
     if (face.as === 'act') for (const line of lines) runs(id, [[line, FONTS.name]], box.w);

@@ -47,7 +47,7 @@ export function journeyFaces(kit: Kit): LateFaces {
       });
     },
 
-    scout({ title, foes }, { box, cells = [], lines = [] }) {
+    scout({ title, foes }, { box, cells = [], lines = [], split }) {
       slab(plateIn(box, 24), plate(), 7);
       brush.text(title, box.x + KNOWN.x + 6, box.y + SCOUT.head / 2 + 1, FONTS.card, plate().ink);
       foes.forEach((who, i) => {
@@ -55,8 +55,10 @@ export function journeyFaces(kit: Kit): LateFaces {
         if (cell) known(who, cell);
       });
       lines.forEach((line, i) => {
-        const y = box.y + box.h - SCOUT.past - (lines.length - i - 0.5) * KNOWN.line;
-        brush.text(line, box.x + KNOWN.x + 6, y, FONTS.about, kit.skin.soft);
+        const under = box.h - SCOUT.past - (lines.length - i - 0.5) * KNOWN.line;
+        const beside = SCOUT.head / 2 + 2 + (i - (lines.length - 1) / 2) * KNOWN.line;
+        const [x, y] = split === undefined ? [KNOWN.x + 6, under] : [split, beside];
+        brush.text(line, box.x + x, box.y + y, FONTS.about, kit.skin.soft);
       });
     },
 

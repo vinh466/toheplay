@@ -68,7 +68,7 @@ export interface Placed extends Thing {
     readonly good: readonly string[];
     readonly stops: readonly string[];
   }[];
-  /** How far from its left edge a plate is parted in two. */
+  /** How far from its left edge a plate is parted in two, or the line beside its name begins. */
   readonly split?: number;
 }
 export type Part = 'line' | 'about' | 'strengths' | 'rows' | 'did' | 'aheadIs' | 'ahead';

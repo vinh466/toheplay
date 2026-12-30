@@ -13,8 +13,9 @@ export const KNOWN = { picture: 44, name: 20, line: 16, x: 12, y: 5 } as const;
 /** A lamp of the end, from its middle to a corner, and what a line under it takes. */
 export const LAMP = { radius: 29, line: 16 } as const;
 export const ENDING = { x: 18, y: 16, title: 29, line: 19, about: 24 } as const;
-/** The full coming wave: its head, and the air about the line that tells of the last one. */
-export const SCOUT = { head: 48, past: 7 } as const;
+/** The full coming wave: its head, the air under the line that tells of the last one or before it in the head, and what is
+ * free at the right of the button that closes it. */
+export const SCOUT = { head: 48, past: 7, beside: 14, close: 6 } as const;
 export const HARBOUR = { x: 14, y: 14, name: 28, line: 18 } as const;
 
 const apart = (a: Box, b: Box): boolean => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
@@ -244,7 +245,9 @@ function standScout(kit: Kit): void {
   const [scout, close] = kit.of('scout');
   if (scout?.face.as !== 'scout') return;
   const { left, right, bottom, top, shape, finger, widthOf, put, hex } = kit;
-  const { foes, past = '' } = scout.face;
+  const { title, foes, past = '' } = scout.face;
+  const inward = Math.max(TILE * 0.9 * WIDE, finger / 2);
+  const afterName = KNOWN.x + 6 + widthOf(title, FONTS.card) + SCOUT.beside;
   const isLow = shape === 'low';
 
   function find(isShort: boolean) {
@@ -267,8 +270,13 @@ function standScout(kit: Kit): void {
     const rows = Array.from({ length: Math.ceil(cells.length / columns) }, (_, row) =>
       Math.max(...cells.slice(row * columns, (row + 1) * columns).map(({ high }) => high)),
     );
-    const lines = past ? broken(past, wide - 2 * KNOWN.x - 12, FONTS.about, widthOf) : [];
-    const high = SCOUT.head + sum(rows) + KNOWN.y + (lines.length > 0 ? lines.length * KNOWN.line + SCOUT.past : 0);
+    // Beside the wave's name the line about the last one takes no room from those who come. Lying low it may break there.
+    const told = (most: number) => (past ? broken(past, most, FONTS.about, widthOf) : []);
+    const inHead = told(wide - afterName - GAP - 2 * inward - SCOUT.close);
+    const isHeaded = past !== '' && inHead.length <= (isLow ? 2 : 1);
+    const lines = isHeaded ? inHead : told(wide - 2 * KNOWN.x - 12);
+    const under = isHeaded || !past ? 0 : lines.length * KNOWN.line + SCOUT.past;
+    const high = SCOUT.head + sum(rows) + KNOWN.y + under;
     return {
       x,
       y: Math.max(upper, lowest - high),
@@ -279,6 +287,7 @@ function standScout(kit: Kit): void {
       cells,
       rows,
       lines,
+      isHeaded,
       fits: high <= lowest - upper,
     };
   }
@@ -289,15 +298,14 @@ function standScout(kit: Kit): void {
     kit.drop(place);
     found = find(true);
   }
-  const { x, y, wide, high, columns, each, cells, rows, lines } = found;
+  const { x, y, wide, high, columns, each, cells, rows, lines, isHeaded } = found;
   const places = cells.map(({ good, stops }, i) => ({
     x: x + KNOWN.x + (i % columns) * (each + GAP),
     y: y + SCOUT.head + sum(rows.slice(0, Math.floor(i / columns))),
     ...{ good, stops },
   }));
-  put(scout, { x, y, w: wide, h: high }, { cells: places, lines });
-  const inward = Math.max(TILE * 0.9 * WIDE, finger / 2);
-  if (close) put(close, hex(x + wide - inward - 6, y + 4 + inward / WIDE, TILE * 0.9));
+  put(scout, { x, y, w: wide, h: high }, { cells: places, lines, ...(isHeaded && { split: afterName }) });
+  if (close) put(close, hex(x + wide - inward - SCOUT.close, y + 4 + inward / WIDE, TILE * 0.9));
 }
 
 /** What makes room for a tip on a glass too small for both. */
