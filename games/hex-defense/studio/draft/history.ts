@@ -24,6 +24,22 @@ export function edit<T>(history: History<T>, next: T, run?: string): History<T> 
 export const settle = <T>(history: History<T>): History<T> =>
   history.run === undefined ? history : { ...history, run: undefined };
 
+/** The same change in every step, the undone ones too. One that is then as its neighbour is no step any more. */
+export function everywhere<T>(
+  { now, past, future }: History<T>,
+  make: (value: T) => T,
+  isSame: (one: T, other: T) => boolean,
+): History<T> {
+  const here = make(now);
+  /** Going away from now. */
+  const steps = (values: readonly T[]) => {
+    const kept: T[] = [];
+    for (const value of values.map(make)) if (!isSame(value, kept.at(-1) ?? here)) kept.push(value);
+    return kept;
+  };
+  return { now: here, past: steps(past.toReversed()).reverse(), future: steps(future), run: undefined };
+}
+
 export function undo<T>({ now, past, future, run }: History<T>): History<T> {
   const before = past.at(-1);
   if (before === undefined) return { now, past, future, run };

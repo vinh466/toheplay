@@ -319,6 +319,85 @@ async function losesNothing({ page, content }: Setting): Promise<void> {
   await expect(page.locator('.talk')).toContainText('đã bị ai đó đổi');
 }
 
+/** A second page, a draft of a newer Studio, a storage that is full: what the browser does then. What the bench makes of
+ * it is in studio-bench.test.ts. */
+async function othersInTheWay({ page }: Setting): Promise<void> {
+  const key = (one: Page) => one.evaluate(() => studio.model.key);
+  await openFrom(page, 'level:tu-khong');
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.waitForFunction(() => 'studio' in window && studio.isStill);
+  await expect(other.locator('.talk'), 'it was open last').toContainText('đang mở ở trang khác');
+  const own = await key(other);
+  expect(own).toMatch(/^new:/);
+  await openFrom(other, 'level:tu-khong');
+  await expect(other.locator('.talk')).toContainText('đang mở ở trang khác');
+  expect(await key(other)).toBe(own);
+  // Each comes back to its own, and finds it free: the browser takes the lock from the page that goes.
+  for (let i = 0; i < 4; i++) {
+    await openAnew(page);
+    expect(await key(page)).toBe('level:tu-khong');
+  }
+  await other.close();
+
+  // Another branch wrote a draft under rules that this build does not have.
+  const draft = await page.evaluate(() => {
+    const [, text] = Object.entries(localStorage).find(([name]) => name.startsWith('thu-thanh-studio/')) ?? [];
+    const kept = JSON.parse(text ?? 'null');
+    kept.file = { ...kept.file, id: 'cua-ban-moi', rules: 99 };
+    localStorage.setItem('thu-thanh-studio/new:77', JSON.stringify(kept));
+    return kept.file;
+  });
+  await openAnew(page);
+  await page.locator('.levels summary').click();
+  await expect(page.locator('.levels .why')).toContainText(
+    'Bản nháp không đọc được ở đây. Màn này làm cho bản luật mới',
+  );
+  const [file] = await Promise.all([page.waitForEvent('download'), named(page, 'Lưu ra file').click()]);
+  expect(JSON.parse(readFileSync(await file.path(), 'utf8'))).toEqual(draft);
+  await page.locator('[data-key="new:77"]').click();
+  await expect(page.locator('.talk')).toContainText('“cua-ban-moi” không mở được ở đây và vẫn được giữ nguyên');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('thu-thanh-studio/new:77') ?? '').file)).toEqual(
+    draft,
+  );
+
+  // Nothing more goes into the storage: it says so, asks before the level is left, and gives it out as a file.
+  await page.evaluate(() => {
+    for (let size = 1_000_000, i = 0; size > 0; i++) {
+      try {
+        localStorage.setItem(`fill-${i}`, 'x'.repeat(size));
+      } catch {
+        size = Math.floor(size / 2);
+      }
+    }
+  });
+  const mayGo = () =>
+    page.evaluate(() => {
+      const leaving = new Event('beforeunload', { cancelable: true });
+      dispatchEvent(leaving);
+      return !leaving.defaultPrevented;
+    });
+  expect(await mayGo()).toBe(true);
+  await fill(page, 'draft.seed', 123_456);
+  // A few letters may still find room; a wave does not.
+  await named(page, 'Đợt 1: Chép đợt này').click();
+  await expect(page.locator('.talk')).toContainText('Trình duyệt không lưu được bản nháp');
+  expect(await mayGo()).toBe(false);
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await openFrom(page, 'start:dao-nho');
+  expect(await page.evaluate(() => [studio.model.key, studio.model.document.sketch.seed])).toEqual([
+    'level:tu-khong',
+    123_456,
+  ]);
+  page.once('dialog', (dialog) => void dialog.accept());
+  const [saved] = await Promise.all([page.waitForEvent('download'), openFrom(page, 'start:dao-nho')]);
+  expect(JSON.parse(readFileSync(await saved.path(), 'utf8')).draft.seed).toBe(123_456);
+  await expect.poll(() => key(page)).toMatch(/^new:/);
+  await page.evaluate(() => {
+    for (const name of Object.keys(localStorage)) if (name.startsWith('fill-')) localStorage.removeItem(name);
+  });
+}
+
 /** Every tool once, by mouse and by keys, on a small island. */
 async function everyTool({ page }: Setting): Promise<void> {
   await openFrom(page, 'start:dao-nho');
@@ -484,7 +563,8 @@ for (const { name, engine } of [
   const { address, close } = await serveStudio(built, shelfAt(content), 0);
   const browser = await engine.launch();
   try {
-    const page = await browser.newPage({ viewport: WINDOW, acceptDownloads: true });
+    const context = await browser.newContext({ viewport: WINDOW, acceptDownloads: true });
+    const page = await context.newPage();
     const complaints = complaintsOf(page);
     await page.goto(address);
     await page.waitForFunction(() => 'studio' in window);
@@ -498,6 +578,7 @@ for (const { name, engine } of [
     const steps = {
       'from nothing into the game': fromNothing,
       'nothing is lost': losesNothing,
+      'others are in the way': othersInTheWay,
       'every tool': everyTool,
       'a point is followed': (one: Setting) => isQuick(one, name),
     };

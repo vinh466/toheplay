@@ -1,6 +1,8 @@
 // The Studio's words, but for those of the faults (draft/faults.ts). One language: those who make levels speak it.
 import type { Who } from '../../bots/player.ts';
 import type { Hour, Season } from '../../rules/level.ts';
+import type { Note } from '../bench/bench.ts';
+import { TROUBLES } from '../draft/faults.ts';
 import type { Miss } from '../draft/finished.ts';
 import type { CoverMark, Tool } from './model.ts';
 
@@ -13,6 +15,8 @@ export const WORDS = {
   starts: 'Bắt đầu từ đất có sẵn',
   changed: 'đang sửa',
   forget: 'Bỏ bản nháp',
+  unreadable: 'Bản nháp không đọc được ở đây.',
+  exportDraft: 'Lưu ra file',
   id: 'Tên file',
   idHint: 'Đặt tên trước khi cho máy chơi: đổi tên là một bản khác, phải chơi và thắng lại.',
   undo: 'Hoàn tác',
@@ -129,15 +133,50 @@ export const WORDS = {
   noPlaying: 'Máy chơi bị lỗi. Thử lại.',
   noGraphics: 'Trình duyệt này không vẽ được 3D (WebGL).',
   refused: {
-    changed: 'File trong game đã bị ai đó đổi từ lúc bạn mở. Xuất bản của bạn ra, tải lại trang, rồi mở file vừa xuất.',
+    changed: 'File trong game đã bị ai đó đổi từ lúc bạn mở. Xuất bản của bạn ra, rồi mở lại file vừa xuất để ghi đè.',
     'bad-id': 'Tên file không dùng được.',
     'not-sound': 'Máy chủ thấy màn này còn chỗ sai nên không ghi.',
     'other-cells': 'Máy chủ vẽ bản này ra đất khác. Tải lại trang rồi thử lại.',
     'other-hash': 'Tên theo nội dung không khớp. Tải lại trang rồi thử lại.',
     'not-finished': 'Còn thiếu: máy chưa chơi hoặc bạn chưa thắng bản này.',
+    taken: 'Trong game đã có màn tên này. Đặt tên khác.',
+    'other-draft': 'Trên máy này có bản nháp của một màn khác cũng tên này. Đặt tên khác, hoặc bỏ bản nháp đó.',
+    elsewhere: 'Màn tên này đang mở ở trang khác. Đóng nó ở đó trước.',
+    broken: 'Máy chủ gặp lỗi và chưa ghi gì. Dòng lỗi nằm ở cửa sổ đang chạy Studio.',
   } as Readonly<Record<string, string>>,
   notWritten: 'Không ghi được.',
-  taken: 'Trong game đã có màn tên này. Đặt tên khác.',
   replaces: 'Bạn đang có bản nháp của màn này trên máy. Mở file sẽ thay nó. Mở?',
   forgets: 'Bỏ bản nháp này? Không lấy lại được.',
+  leaves: 'Trình duyệt không lưu được bản nháp này: rời đi là mất những gì vừa sửa.\n\nXuất nó ra file rồi rời đi?',
 } as const;
+
+const NOTES: Readonly<Record<Exclude<Note['code'], 'bad-choice' | 'bad-file' | 'bad-draft' | 'strangers'>, string>> = {
+  elsewhere: 'Màn này đang mở ở trang khác. Đóng nó ở đó, rồi mở lại ở đây.',
+  changed: WORDS.refused.changed ?? WORDS.notWritten,
+  'not-here': 'Đây là bản nháp của một màn mà game ở nhánh này chưa có. Ghi vào game sẽ thêm nó như một màn mới.',
+  gone: 'Bản nháp này không còn nữa.',
+  'no-shelf': WORDS.noShelf,
+};
+/** What is said of an opening, and whether something is wrong. */
+export function sayNote(note: Note): { readonly text: string; readonly isTrouble: boolean } {
+  switch (note.code) {
+    case 'bad-choice':
+      return { text: TROUBLES[note.trouble], isTrouble: true };
+    case 'bad-file':
+      return { text: `File của màn này trong game không mở được. ${TROUBLES[note.trouble]}`, isTrouble: true };
+    case 'bad-draft': {
+      const why = TROUBLES[note.trouble];
+      const text = `Bản nháp “${note.name}” không mở được ở đây và vẫn được giữ nguyên. ${why} Trong “${WORDS.open}” có thể lưu nó ra file, hoặc bỏ nó.`;
+      return { text, isTrouble: true };
+    }
+    case 'strangers': {
+      const names = note.names.map((name) => `“${name}”`).join(', ');
+      return {
+        text: `File có phần Studio chưa biết: ${names}. Nó được giữ nguyên và ghi lại như cũ.`,
+        isTrouble: false,
+      };
+    }
+    default:
+      return { text: NOTES[note.code], isTrouble: note.code !== 'not-here' };
+  }
+}

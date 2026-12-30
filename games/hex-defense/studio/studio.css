@@ -361,6 +361,14 @@ input[type="checkbox"] {
 .pick[aria-current] {
   background: #e3defb;
 }
+/* Why a draft cannot be opened, under its name. */
+.why {
+  padding: 0 0 6px 9px;
+}
+.why small {
+  color: var(--bad);
+  flex: 1;
+}
 .toolbar {
   display: grid;
   gap: 4px;
@@ -695,6 +703,7 @@ input[type="checkbox"] {
 .talk {
   bottom: 72px;
   display: grid;
+  gap: 6px;
   justify-items: center;
   left: 0;
   pointer-events: none;

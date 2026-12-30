@@ -1,6 +1,7 @@
 // What the panels are shown, and what they may ask for. They hold nothing of the level themselves: the flow (main.ts)
 // changes it and shows it again.
 import type { Hour } from '../../rules/level.ts';
+import type { Lists } from '../bench/lists.ts';
 import type { Document } from '../draft/document.ts';
 import type { Said } from '../draft/faults.ts';
 import type { Finished, Miss, Wins } from '../draft/finished.ts';
@@ -25,20 +26,6 @@ export interface Pending {
   readonly from?: readonly [column: number, row: number];
 }
 
-/** One that can be opened. */
-export interface Listed {
-  readonly key: string;
-  readonly name: string;
-  /** What is kept in this browser is not what is on the shelf. */
-  readonly isChanged: boolean;
-}
-export interface Lists {
-  readonly levels: readonly Listed[];
-  /** Kept in this browser alone. */
-  readonly drafts: readonly Listed[];
-  readonly starts: readonly Listed[];
-}
-
 export interface Machines {
   /** What they do now, and how many games are over. */
   readonly busy: { readonly what: 'try' | 'search'; readonly played: number } | undefined;
@@ -50,8 +37,8 @@ export interface Machines {
 export interface Model {
   readonly document: Document;
   readonly key: string;
-  /** A level on the shelf keeps its name. */
-  readonly isOnShelf: boolean;
+  /** A level of the game keeps its name. */
+  readonly isNamed: boolean;
   readonly lists: Lists;
   readonly tool: Tool;
   readonly brushes: Brushes;
@@ -83,6 +70,8 @@ export interface Actions {
   create(): void;
   /** Throws away what is kept in this browser. */
   forget(key: string): void;
+  /** Gives out a draft that cannot be opened here, as it is. */
+  exportDraft(key: string): void;
   openFile(file: File): void;
   exportFile(): void;
   write(): void;

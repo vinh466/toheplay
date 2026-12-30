@@ -2,6 +2,9 @@
 // readers of the rules and of the sketch have the last word; a test holds this against them.
 import { MAX_WAVE } from '../../rules/level.ts';
 
+/** How long the name of a level may be: it names a file, and stands in lists. */
+export const LONGEST_ID = 40;
+
 export interface Range {
   readonly least: number;
   readonly most: number;

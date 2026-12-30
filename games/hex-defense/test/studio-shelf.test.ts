@@ -12,6 +12,7 @@ import type { Cells } from '../sketch/draw.ts';
 import { check } from '../studio/draft/check.ts';
 import { type Document, fileOf, open, type SketchData, startFrom, unfinishedOf } from '../studio/draft/document.ts';
 import { GAMES, readTried } from '../studio/draft/finished.ts';
+import { LONGEST_ID } from '../studio/draft/limits.ts';
 import { hashOf } from '../studio/work/seal.ts';
 import { listOf, readOrder } from '../tools/list.ts';
 import { shelfAt } from '../tools/shelf.ts';
@@ -104,6 +105,28 @@ describe('the shelf', () => {
     expect(list.map(({ id }) => id)).toEqual([...FILES.map(({ id }) => id), 'ho-moi']);
     expect(list.map((file) => readLevel(file).faults)).toEqual(list.map(() => undefined));
     expect(shelf.levels().map(({ id }) => id)).toContain('ho-moi');
+  });
+
+  it('writes nothing while the order cannot be read, and shows a file that is broken among the others', async () => {
+    const shelf = shelfAt(folder);
+    const file = await finished(fresh('ho-moi'));
+    const order = read(join(folder, 'order.json'));
+    writeFileSync(join(folder, 'order.json'), '["first",]');
+    expect(() => shelf.put('ho-moi', file, undefined)).toThrow();
+    expect(readdirSync(join(folder, 'levels'))).toEqual(readdirSync(join(content, 'levels')));
+    writeFileSync(join(folder, 'order.json'), order);
+    expect(shelf.put('ho-moi', file, undefined), 'mended, it is as if nothing had been').toHaveProperty('version');
+    writeFileSync(join(folder, 'levels', 'ho-moi.json'), '{"format":');
+    expect(shelf.levels().map(({ id, file: its }) => [id, its === null])).toContainEqual(['ho-moi', true]);
+    expect(shelf.levels()).toHaveLength(FILES.length + 1);
+  });
+
+  it('takes no name that is too long for a file', async () => {
+    const shelf = shelfAt(folder);
+    const [longest, longer] = ['a'.repeat(LONGEST_ID), 'a'.repeat(LONGEST_ID + 1)];
+    const cells = check(fresh('ho-moi')).cells;
+    expect(shelf.put(longer, await finished(fresh(longer), cells), undefined)).toEqual({ refused: 'bad-id' });
+    expect(shelf.put(longest, await finished(fresh(longest), cells), undefined)).toHaveProperty('version');
   });
 
   it('refuses what is not whole, not finished, or not what it says it is', async () => {

@@ -31,6 +31,7 @@ const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
   ],
   // The page on the developer's machine. What a level is and how it changes knows no page; the game knows none of it.
   'studio/draft': ['rules', 'content', 'sketch', 'bots'],
+  'studio/bench': ['rules', 'sketch', 'studio/draft'],
   'studio/work': ['rules', 'content', 'sketch', 'bots', 'studio/draft'],
   'studio/view': ['rules', 'content', 'sketch', 'studio/draft', 'client/scene', 'client/ui', 'three'],
   'studio/panels': [
@@ -38,6 +39,7 @@ const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
     'content',
     'sketch',
     'type bots',
+    'type studio/bench',
     'studio/draft',
     'studio/work',
     'client/ui',
@@ -47,6 +49,7 @@ const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
     'rules',
     'content',
     'sketch',
+    'studio/bench',
     'studio/draft',
     'studio/work',
     'studio/view',

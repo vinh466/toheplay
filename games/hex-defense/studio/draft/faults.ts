@@ -6,8 +6,8 @@ import { MAX_WAVE } from '../../rules/level.ts';
 import type { Place } from '../../sketch/draw.ts';
 import { MOST } from '../../sketch/sketch.ts';
 import type { AnyFault } from './check.ts';
-import type { Document, Trouble } from './document.ts';
-import { formOf, rangeOf } from './limits.ts';
+import { type Document, strangersIn, type Trouble } from './document.ts';
+import { formOf, LONGEST_ID, rangeOf } from './limits.ts';
 
 export interface Said {
   readonly code: AnyFault['code'];
@@ -69,7 +69,7 @@ const NAMES: Readonly<Record<string, string>> = {
 };
 /** What is wrong with a value that is no number, by its path without numbers. */
 const VALUES: Readonly<Record<string, string>> = {
-  id: 'Tên file chỉ gồm chữ thường không dấu, số và gạch nối, như “ho-giua-lang”.',
+  id: `Tên file chỉ gồm chữ thường không dấu, số và gạch nối, như “ho-giua-lang”, dài nhất ${LONGEST_ID} ký tự.`,
   'draft.keep': 'Thành nằm ngoài khung vẽ.',
   'draft.ways': 'Chưa có đường nào cho giặc đi. Chọn “Đường” rồi bấm lên đất để đặt cửa đầu tiên.',
   'draft.ways.#': `Mỗi cửa tối đa ${MOST.waysOfGate} đường, mỗi đường tối đa ${MOST.points} điểm.`,
@@ -111,6 +111,12 @@ function sayField(document: Document, path: string): string {
     return isBare
       ? 'Chưa có đất. Chọn “Đất” rồi tô lên biển.'
       : `Đất tô rộng quá: tối đa ${MOST.land.toLocaleString('vi-VN')} ô.`;
+  }
+  if (path === 'draft.ways' && document.sketch.ways.length > 0) {
+    return `Nhiều đường quá: tối đa ${MOST.ways} đường. Xoá bớt.`;
+  }
+  if (strangersIn(document).includes(path)) {
+    return `File có phần “${path}” mà bản game này không nhận. Studio giữ nguyên nó; ghi vào game thì cần bản mới hơn.`;
   }
   const form = formOf(path);
   const range = rangeOf(path);

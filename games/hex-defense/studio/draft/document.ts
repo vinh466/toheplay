@@ -40,6 +40,9 @@ export interface Document {
   readonly rules: number;
   readonly sketch: SketchData;
   readonly play: PlayData;
+  /** What the file has at its top that the Studio does not know, in its place among the names it does, which are empty
+   * here. It is written again as it was read. Not there if there is none. */
+  readonly beside?: Readonly<Record<string, unknown>>;
 }
 
 /**
@@ -54,6 +57,8 @@ export type Trouble = 'no-json' | 'not-a-level' | 'newer-form' | 'newer-rules' |
 
 export interface Opened {
   readonly document: Document;
+  /** It says that it is a whole level, so its cells are those of its sketch; an unfinished one has the last good ones. */
+  readonly isWhole: boolean;
   /** The cells the file has beside its sketch; nobody has checked them. */
   readonly cells: Cells | undefined;
   readonly tried: Tried | undefined;
@@ -80,7 +85,9 @@ export function open(raw: unknown): Opened | { readonly trouble: Trouble } {
       rules: rules as number,
       sketch: sketch as unknown as SketchData,
       play: rest as unknown as PlayData,
+      ...besideIn(raw),
     },
+    isWhole: raw.format === FORMAT,
     cells: cellsIn(play),
     tried: readTried(tried),
   };
@@ -96,14 +103,29 @@ export function openText(text: string): Opened | { readonly trouble: Trouble } {
   return open(raw);
 }
 
+const KNOWN = ['format', 'version', 'rules', 'id', 'hash', 'play', 'draft'];
+function besideIn(raw: Readonly<Record<string, unknown>>): Pick<Document, 'beside'> {
+  const all = Object.entries(raw);
+  if (all.every(([name]) => KNOWN.includes(name))) return {};
+  return { beside: Object.fromEntries(all.map(([name, value]) => [name, KNOWN.includes(name) ? null : value])) };
+}
+/** The names at the top of its file that the Studio does not know. */
+export const strangersIn = ({ beside = {} }: Pick<Document, 'beside'>): readonly string[] =>
+  Object.keys(beside).filter((name) => !KNOWN.includes(name));
+
 function cellsIn(play: Readonly<Record<string, unknown>>): Cells | undefined {
   const { land, gates, heights, slopes, rivers } = play;
   if (land === undefined) return undefined;
   return { land, gates, heights, ...(slopes ? { slopes } : {}), ...(rivers ? { rivers } : {}) } as unknown as Cells;
 }
 
+/** Two that are the same land have the same name. */
+export const nameOfCells = ({ land, heights, gates, slopes, rivers }: Cells): string =>
+  JSON.stringify([land, heights, gates, slopes, rivers]);
+
 /** A level's file, but for its hash. */
-export const fileOf = ({ id, rules, sketch, play }: Document, cells: Cells, tried: Tried | undefined) => ({
+export const fileOf = ({ id, rules, sketch, play, beside }: Document, cells: Cells, tried: Tried | undefined) => ({
+  ...beside,
   format: FORMAT,
   version: FORM,
   rules,

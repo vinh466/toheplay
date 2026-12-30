@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { crewOf, Dropped } from '../bots/crew.ts';
 import { FILES } from '../content/files.ts';
 import { fromOffset, hexDistance, hexKey } from '../rules/hex.ts';
-import { RULES, readLevel } from '../rules/level.ts';
+import { canonical, RULES, readLevel } from '../rules/level.ts';
 import type { Place } from '../sketch/draw.ts';
 import { line, paint, under } from '../studio/draft/brush.ts';
 import { type AnyFault, check, mapOf } from '../studio/draft/check.ts';
@@ -18,6 +18,7 @@ import {
   openText,
   type SketchData,
   startFrom,
+  strangersIn,
   UNFINISHED,
   unfinishedOf,
   withPlay,
@@ -34,8 +35,8 @@ import {
   type Tried,
   triedFor,
 } from '../studio/draft/finished.ts';
-import { edit, historyOf, redo, settle, undo } from '../studio/draft/history.ts';
-import { RANGES, type Ranged } from '../studio/draft/limits.ts';
+import { edit, everywhere, historyOf, redo, settle, undo } from '../studio/draft/history.ts';
+import { LONGEST_ID, RANGES, type Ranged } from '../studio/draft/limits.ts';
 import { addLine, addPoint, movePin, type Pin, pinsOf, removeLine, removePin } from '../studio/draft/points.ts';
 import { hashOf } from '../studio/work/seal.ts';
 import { sketches } from './sketches.ts';
@@ -74,6 +75,36 @@ describe('a document', () => {
       expect(JSON.stringify({ ...fileOf(document, cells, tried), hash: file.hash })).toBe(JSON.stringify(file));
       expect(check(document).cells).toEqual(cells);
     }
+  });
+
+  it('carries what it does not know at the top of a file along, in its place, and the reader of the game stays strict', () => {
+    const [file] = FILES;
+    if (!file) throw new Error('no level');
+    const { play, ...head } = file as unknown as Record<string, unknown>;
+    const { draft, ...names } = head;
+    const text = { name: { vi: 'Hồ nhỏ' } };
+    // Between names it knows, as another build would write it, and at the end.
+    const sent = { ...names, text, play, draft, later: [1] };
+    const { document, cells, tried } = opened(sent);
+    if (!cells) throw new Error('no cells');
+    expect(strangersIn(document)).toEqual(['text', 'later']);
+    expect(JSON.stringify({ ...fileOf(document, cells, tried), hash: file.hash })).toBe(JSON.stringify(sent));
+    // It stays through an edit and in the browser, and other words are another level.
+    const again = opened(unfinishedOf(withPlay(document, { gold: 1 }), cells, undefined));
+    expect(fileOf(again.document, cells, undefined)).toHaveProperty('text', text);
+    expect(canonical(fileOf(document, cells, tried))).toContain('Hồ nhỏ');
+    expect(strangersIn(opened(file).document)).toEqual([]);
+
+    const { level, faults } = check(document);
+    expect(level).toBeUndefined();
+    expect(faults).toEqual([
+      { code: 'field', path: 'text' },
+      { code: 'field', path: 'later' },
+    ]);
+    expect(faults.map((fault) => say(document, fault).text)).toEqual([
+      expect.stringContaining('“text” mà bản game này không nhận'),
+      expect.stringContaining('“later” mà bản game này không nhận'),
+    ]);
   });
 
   it('is not made from what is no level, or has none of its build', () => {
@@ -117,7 +148,7 @@ describe('a document', () => {
       const file = unfinishedOf(bad, cells, tried);
       expect(file.format).toBe(UNFINISHED);
       const again = openText(JSON.stringify(file));
-      expect(again).toEqual({ document: bad, cells, tried });
+      expect(again).toEqual({ document: bad, isWhole: false, cells, tried });
       expect(readLevel(JSON.parse(JSON.stringify(file))).faults).toEqual([{ code: 'not-a-level' }]);
     }
     expect(mapOf(good.cells)?.cells.length).toBe(132);
@@ -304,6 +335,18 @@ describe('undoing', () => {
     expect(redo(other).now, 'what was undone is gone after another edit').toBe('x');
   });
 
+  it('goes on beyond a change that is made in every step, and what was only that is no step any more', () => {
+    let history = historyOf('a1');
+    for (const now of ['b1', 'b2', 'c2', 'c3', 'd3']) history = edit(history, now);
+    history = undo(undo(history));
+    const all = everywhere(
+      history,
+      (text) => `${text[0]}9`,
+      (one, other) => one === other,
+    );
+    expect(all).toEqual({ now: 'c9', past: ['a9', 'b9'], future: ['d9'], run: undefined });
+  });
+
   it('brings back the very level, with the rules it was made for', () => {
     const history = edit(historyOf(FIRST), withPlay(FIRST, { gold: 1 }));
     expect(history.now.rules).toBe(RULES);
@@ -399,6 +442,25 @@ describe('what is wrong', () => {
     if (few?.code !== 'few-free') throw new Error(codes(bare).join());
     expect(say(bare, few).text).toContain(`${few.free} ô trống`);
     expect(say(bare, few).at).toEqual(few.at);
+  });
+
+  it('is told apart when there are no roads and when there are too many', () => {
+    const none = plain({ ways: [] });
+    expect(say(none, { code: 'field', path: 'draft.ways' }).text).toContain('Chưa có đường');
+    const many = plain({ ways: Array.from({ length: 13 }, (_, i): Place[] => [[i % 11, i > 10 ? 1 : 0]]) });
+    expect(check(many).faults).toContainEqual({ code: 'field', path: 'draft.ways' });
+    expect(say(many, { code: 'field', path: 'draft.ways' }).text).toContain('Nhiều đường quá: tối đa 12');
+  });
+
+  it('is a name that is too long for a file, though the game would take it', () => {
+    const named = (length: number) => check({ ...FIRST, id: 'a'.repeat(length) });
+    expect(named(LONGEST_ID).faults).toEqual([]);
+    expect(named(LONGEST_ID).level?.id).toHaveLength(LONGEST_ID);
+    const { level, faults } = named(LONGEST_ID + 1);
+    expect([level, faults]).toEqual([undefined, [{ code: 'field', path: 'id' }]]);
+    expect(say(FIRST, { code: 'field', path: 'id' }).text).toContain(`${LONGEST_ID} ký tự`);
+    // Once, whatever else is wrong with it.
+    expect(check({ ...FIRST, id: 'A'.repeat(99) }).faults).toEqual([{ code: 'field', path: 'id' }]);
   });
 
   it('has a word for every code', () => {

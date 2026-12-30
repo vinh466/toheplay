@@ -1,9 +1,11 @@
 // What can be opened: the levels of the game, what this browser alone keeps, and lands to begin from.
 import { button, el } from '../../client/ui/dom.ts';
-import type { Actions, Listed, Panel } from './model.ts';
+import type { Listed } from '../bench/lists.ts';
+import { TROUBLES } from '../draft/faults.ts';
+import type { Actions, Panel } from './model.ts';
 import { WORDS } from './words.ts';
 
-export function createLevels({ open, create, forget }: Actions): Panel {
+export function createLevels({ open, create, forget, exportDraft }: Actions): Panel {
   const element = el('details', 'card levels');
   const name = el('summary', '', WORDS.open);
   const list = el('div', 'list');
@@ -13,7 +15,7 @@ export function createLevels({ open, create, forget }: Actions): Panel {
 
   const part = (title: string, all: readonly Listed[], now: string, canForget: boolean) => {
     if (all.length === 0) return [];
-    const rows = all.map(({ key, name: called, isChanged }) => {
+    const rows = all.flatMap(({ key, name: called, isChanged, trouble }) => {
       const row = el('div', 'row');
       const one = button('pick', () => {
         element.open = false;
@@ -24,7 +26,14 @@ export function createLevels({ open, create, forget }: Actions): Panel {
       if (key === now) one.setAttribute('aria-current', 'true');
       row.append(one);
       if (canForget || isChanged) row.append(button('small', () => forget(key), WORDS.forget));
-      return row;
+      if (!trouble) return [row];
+      // Not deleted and not opened: why, and how to take it along.
+      const why = el('div', 'row why');
+      why.append(
+        el('small', '', `${WORDS.unreadable} ${TROUBLES[trouble]}`),
+        button('small', () => exportDraft(key), WORDS.exportDraft),
+      );
+      return [row, why];
     });
     return [el('h3', '', title), ...rows];
   };

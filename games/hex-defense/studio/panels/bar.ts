@@ -61,9 +61,9 @@ export function createBar(on: Actions): Panel {
 
   return {
     element,
-    show({ document, isOnShelf, canUndo, canRedo, finished, isReady, took: last }) {
+    show({ document, isNamed, canUndo, canRedo, finished, isReady, took: last }) {
       if (id !== id.ownerDocument.activeElement) id.value = document.id;
-      id.readOnly = isOnShelf;
+      id.readOnly = isNamed;
       undo.disabled = !canUndo;
       redo.disabled = !canRedo;
       const done = isDone(finished);

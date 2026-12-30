@@ -19,6 +19,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { canonical, readLevel } from '../rules/level.ts';
 import { cellsOf, drawSketch, withoutCells } from '../sketch/draw.ts';
 import { finishedAs, isFinished, readTried } from '../studio/draft/finished.ts';
+import { LONGEST_ID } from '../studio/draft/limits.ts';
 import { listOf, readOrder } from './list.ts';
 import { tidy } from './tidy.ts';
 
@@ -26,6 +27,7 @@ export interface OnShelf {
   readonly id: string;
   /** Names this very text of the file; whoever writes says which one was opened. */
   readonly version: string;
+  /** Nothing if it is no JSON: one broken file must not hide the others. */
   readonly file: unknown;
 }
 /** Why a level is not taken. */
@@ -75,7 +77,7 @@ export function shelfAt(content: string): Shelf {
       const ids = [...order.filter((id) => there.includes(id)), ...there.filter((id) => !order.includes(id)).sort()];
       return ids.map((id) => {
         const text = textOf(id) ?? '';
-        return { id, version: versionOf(text), file: JSON.parse(text) as unknown };
+        return { id, version: versionOf(text), file: parsed(text) };
       });
     },
     put(id, file, opened) {
@@ -83,9 +85,10 @@ export function shelfAt(content: string): Shelf {
       if (refused) return { refused };
       const before = textOf(id);
       if ((before === undefined ? undefined : versionOf(before)) !== opened) return { refused: 'changed' };
+      // Read before anything is written: with an order that is broken a level would lie there and be in no game.
+      const order = readOrder(readFileSync(orderFile, 'utf8'));
       const text = tidy(`content/levels/${id}.json`, JSON.stringify(file));
       if (text !== before) replace(pathOf(id), text);
-      const order = readOrder(readFileSync(orderFile, 'utf8'));
       if (!order.includes(id)) {
         const longer = [...order, id];
         // The list last: until it is there the game has the levels it had.
@@ -97,9 +100,17 @@ export function shelfAt(content: string): Shelf {
   };
 }
 
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 /** Everything the page has checked, again. */
 function refusalOf(id: string, file: unknown): Refusal | undefined {
-  if (!ID.test(id)) return 'bad-id';
+  if (!ID.test(id) || id.length > LONGEST_ID) return 'bad-id';
   const { level } = readLevel(file);
   if (!level) return 'not-sound';
   if (level.id !== id) return 'bad-id';

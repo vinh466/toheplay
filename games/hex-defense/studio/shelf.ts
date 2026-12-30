@@ -1,17 +1,7 @@
 // The Studio's way to the shelf, the small server behind it (tools/studio.ts): the levels of the game, and writing one.
 // Nothing else in the Studio talks to a server.
-
-export interface OnShelf {
-  readonly id: string;
-  readonly version: string;
-  readonly file: unknown;
-}
-export interface Shelf {
-  readonly levels: readonly OnShelf[];
-  /** Sketches that are no levels yet. */
-  readonly starts: readonly { readonly id: string; readonly draft: unknown }[];
-}
-export type Put = { readonly version: string } | { readonly refused: string };
+import type { Put } from './bench/bench.ts';
+import type { Shelf } from './bench/lists.ts';
 
 /** Throws when the server does not answer. */
 export async function readShelf(): Promise<Shelf> {
