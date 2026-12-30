@@ -4,9 +4,9 @@
 import first from '../content/levels/first.json' with { type: 'json' };
 import { FIRST_LEVEL } from '../content/levels.ts';
 import { type Level, type LevelText, type Look, readLevel, SEASONS } from '../rules/level.ts';
-import type { DrawnMap } from './sketches.ts';
+import type { Cells } from '../sketch/draw.ts';
 
-export function levelOn(map: DrawnMap, look: Look = FIRST_LEVEL.look): Level {
+export function levelOn(map: Cells, look: Look = FIRST_LEVEL.look): Level {
   const { text: _text, ...rest } = first;
   const { level, faults } = readLevel({ ...rest, play: { ...first.play, ...map, look } });
   if (!level) throw new Error(JSON.stringify(faults));
@@ -50,7 +50,7 @@ const NAMES: readonly (readonly [land: string, vi: string, en: string, hint: str
   ['ngoi-sao', 'Ngôi sao', 'The star', 'Năm cửa, một vòng xoáy quanh thành.', 'Five gates, one swirl.'],
 ];
 
-type Drawing = { readonly name: string; readonly map: DrawnMap };
+type Drawing = { readonly name: string; readonly map: Cells };
 
 /** The first level of the game, then so many lands more, each with an id, a name and a content of its own. */
 export function campaignOf(count: number, drawings: readonly Drawing[]): Level[] {

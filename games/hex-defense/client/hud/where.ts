@@ -91,6 +91,8 @@ export interface Edge {
   readonly mapEnd: number;
   /** The least a finger needs. */
   readonly finger: number;
+  /** Those who come next stand with the line of the last wave. */
+  readonly isTold: boolean;
   /** Nothing else stands there. */
   isFree(box: Box): boolean;
   put(thing: Thing, box: Box): void;
@@ -535,6 +537,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
       meter[0].face.stand?.(meter, {
         ...{ shape, left, finger, put, hex, mapEnd, from: peopleFrom, end: peopleEnd },
         map: placed.find(({ place }) => place === 'map')?.box,
+        isTold: placed.some(({ row }) => row?.past !== undefined),
         isFree: (box) => placed.every(({ hit }) => apart(hit, box)),
         fold: (rows, slots) => fold(rows, slots, pages.get(`${MORE}meter`) ?? 0, copy.more),
       }) ?? peopleEnd;
@@ -638,7 +641,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     let tall: number = FACTS.head;
     let lines: string[] = [];
     if (thing.face.as === 'facts') {
-      const { line, strengths, rows, ahead, did } = thing.face;
+      const { line, strengths, rows, ahead, aheadIs, did } = thing.face;
       lines = broken(line, wide - 2 * FACTS.x, FONTS.line, widthOf);
       const high: Readonly<Record<Part, number>> = {
         line: lines.length * FACTS.line + 4,
@@ -646,16 +649,16 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
         strengths: strengths.length * FACTS.strength,
         rows: Math.ceil(rows.length / factColumns(wide)) * FACTS.row + 8,
         did: did ? FACTS.about + Math.ceil(did.rows.length / factColumns(wide)) * FACTS.row + 2 : 0,
-        aheadIs: ahead.length > 0 ? FACTS.about : 0,
+        aheadIs: aheadIs ? FACTS.about : 0,
         ahead: ahead.length > 0 ? FACTS.ahead : 0,
       };
-      // By how much it is missed: the plain numbers are what one opened it for.
+      // By how much it is missed: the plain numbers are what one opened it for. What comes next, the buttons say too.
       const order: readonly (readonly Part[])[] = [
         ['rows'],
         ['about', 'strengths'],
         ['line'],
-        ['aheadIs', 'ahead'],
         ['did'],
+        ['aheadIs', 'ahead'],
       ];
       const kept = new Set<Part>();
       let sum = tall + GAP;

@@ -22,14 +22,14 @@ import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
 import { command, newGame } from '../rules/game.ts';
 import { createTrials } from '../rules/trial.ts';
+import type { Cells } from '../sketch/draw.ts';
 import { inTheThick, spots } from './bot.ts';
 import { count, type Held } from './counting.ts';
 import { everyMonster } from './everyone.ts';
 import { levelOn } from './lands.ts';
 import valley from './sketches/thung-lung.json' with { type: 'json' };
-import type { DrawnMap } from './sketches.ts';
 
-const OTHER = levelOn(valley.play as unknown as DrawnMap);
+const OTHER = levelOn(valley.play as unknown as Cells);
 
 /** What listens on the page itself, which outlives a level. Counts from now on. */
 function listenersOnPage(): { readonly count: number; stop(): void } {

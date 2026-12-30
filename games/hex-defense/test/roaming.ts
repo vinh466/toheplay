@@ -7,11 +7,11 @@ import { surfaceAt, toWorld } from '../client/scene/place.ts';
 import { readPieces } from '../client/scene/reader.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
+import type { Cells } from '../sketch/draw.ts';
 import { spots } from './bot.ts';
 import { countContexts, countListeners, type Held } from './counting.ts';
 import { everyMonster } from './everyone.ts';
 import { campaignOf } from './lands.ts';
-import type { DrawnMap } from './sketches.ts';
 
 export interface Given {
   /** So many levels, the first one of the game among them. */
@@ -24,7 +24,7 @@ export interface Given {
   readonly lives?: number;
 }
 interface Data {
-  readonly drawings: readonly { readonly name: string; readonly map: DrawnMap }[];
+  readonly drawings: readonly { readonly name: string; readonly map: Cells }[];
   readonly models: string;
 }
 

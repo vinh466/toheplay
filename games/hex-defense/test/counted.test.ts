@@ -15,8 +15,11 @@ import { inTheThick } from './bot.ts';
 
 const LEVEL = LEVELS[0] as Level;
 const made: { isGone: boolean; heard: string[]; cleared: number }[] = [];
+const network = { isGone: false, asked: 0 };
 vi.mock('../client/scene/numbers.ts', () => ({
   createNumbers() {
+    network.asked += 1;
+    if (network.isGone) throw new Error('gone');
     const one = { isGone: false, heard: [] as string[], cleared: 0 };
     made.push(one);
     return {
@@ -52,6 +55,7 @@ const settled = () => vi.waitFor(async () => void (await import('../client/scene
 
 beforeEach(() => {
   made.length = 0;
+  Object.assign(network, { isGone: false, asked: 0 });
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
 });
 
@@ -112,5 +116,31 @@ describe('what is turned off', () => {
     expect(made[0]?.cleared, 'another one').toBe(1);
     expect(laid).toHaveLength(3);
     expect(made).toHaveLength(1);
+  });
+
+  it('asks for numbers that did not come once more with each wave, and not with each step', async () => {
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    network.isGone = true;
+    const { counted, laid, state } = open({});
+    await counted.load();
+    const steps = async () => {
+      for (let i = 0; i < 40; i++) counted.hear([]);
+      await settled();
+    };
+    await steps();
+    expect(network.asked).toBe(1);
+    state.wave += 1;
+    await steps();
+    expect(network.asked).toBe(2);
+    expect(warn).toHaveBeenCalledTimes(2);
+    network.isGone = false;
+    state.wave += 1;
+    await steps();
+    expect(made).toHaveLength(1);
+    expect(laid.at(-1)).toBeDefined();
+    state.wave += 1;
+    await steps();
+    expect(network.asked).toBe(3);
+    warn.mockRestore();
   });
 });
