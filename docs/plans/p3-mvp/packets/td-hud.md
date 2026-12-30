@@ -3,8 +3,8 @@
 - **Milestone:** M9 of the [P3 plan](../plan.md), stage 3; REQ-GAMES-031, REQ-GAMES-021.
 - **Tier:** T2. Chosen by the owner: [Q-061](../../../questions.md#q-061-what-is-the-hud-of-thủ-thành-drawn-with) to
   [Q-065](../../../questions.md#q-065-what-does-the-pause-look-like), and
-  [Q-067](../../../questions.md#q-067-how-large-is-the-hud),
-  [Q-068](../../../questions.md#q-068-where-does-each-thing-of-the-hud-stand). No new package.
+  [Q-067](../../../questions.md#q-067-how-large-is-the-hud) to
+  [Q-069](../../../questions.md#q-069-which-look-does-the-hud-take). No new package.
 - **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
 - **Depends on:** `whole-screen`, `td-camera`. `td-act`, `td-numbers`, `td-screens`, `td-bosses` and `td-coop` put their
   things into it.
@@ -12,8 +12,8 @@
 
 ## Goal
 
-What one sees while playing is one world: lives, gold, waves, time, the coming wave, the camera and the pause, drawn in
-the land's own light, at a size a thumb finds on any phone. What comes later adds a line to a list, not a new layer.
+What one sees while playing is one world: lives, gold, waves, time, the coming wave, the camera and the pause, soft and
+modern, at a size a thumb finds on any phone. What comes later adds a line to a list, not a new layer.
 
 ## Read first
 
@@ -46,11 +46,32 @@ on every screen, in every state.
 | H3 | One measure | From the glass, and the setting. The camera's cells, its "from afar" and the 44 points of a finger use the same one. |
 | H4 | When it is drawn | When the list, the glass or the hour changes, or something moves. Not for every picture. |
 | H5 | A layer of its own | One more canvas over the land. If the owner's phone says it costs more than drawing both in one, one word changes it. |
-| H6 | Letters | Drawn by the browser into one picture, at the size the glass shows them. No text under 12 points of the HUD's measure. |
+| H6 | Letters | Nunito (OFL), 600 and 800, about 44 kB, in place of Be Vietnam Pro in this game, which keeps the fonts under their budget. Drawn by the browser into one picture, at the size the glass shows them. No text under 12 points of the HUD's measure. |
 | H7 | What is loaded when | The kit and what one plays with: at once. Pause and settings: once the first picture stands. The title, the islands and the result come with `td-screens` in the second file. |
 | H8 | What goes | The numbers above, the panel's head, the row of camera buttons and the drawer's own look, with their styles. The panel for building stays as it is until `td-act`. |
 | H9 | Without WebGL for it | If its layer cannot be made or is lost, the real buttons show themselves, plain. Nobody is locked in. |
-| H10 | The page that measures | `tools/try.ts` measures with the HUD on, and writes down when the page was hidden. |
+| H10 | Shapes | One square for each shape; the graphics card works out its round corners, slope of colour, light along the edge and shadow. So all between two models is one draw, and smooth at any size. |
+| H11 | A press | A spring: down to 0.91 (a wide button 0.955) in about 80 ms, back in 250 with 1% over. A quick tap stays down for 80 ms, or the eye misses it. With less motion the shadow alone draws in. The browser's own highlight, its menu and choosing text are off. |
+| H12 | The page that measures | `tools/try.ts` measures with the HUD on, and writes down when the page was hidden. |
+
+## The look
+
+Values of the trial the owner accepted `[A]`. A face runs from the first colour above to the second below.
+
+| | Sữa (default) | Kính đêm | Kẹo |
+| --- | --- | --- | --- |
+| Plate, to read | `#ffffff` `#f0edfb` | `#3a3068` `#251d49`, 82% | `#5f50d6` `#4a3bbb`, 96% |
+| Tile, to press | `#ffffff` `#e6e0fa` | `#64589f` `#443a7c`, 92% | `#7767f2` `#5643dc` |
+| Words, words beside | `#2f2654` `#6a6190` | `#ffffff` `#cfc8ee` | `#ffffff` `#e6e1ff` |
+| Gold, too dear | `#9a5600` `#c22b4d` | `#ffd98a` `#ffabb8` | `#ffe08f` `#ffc2cb` |
+| Track, still to come | `#ddd7f0` `#cfc8e8` | `#5a5088` `#6f64a4` | `#3d2fa0` `#8a7df0` |
+| Shadow | `#2a1748`, 34% | `#120a28`, 40% | `#1c0f4a`, 38% |
+
+In all three: what to do next `#ffd166` to `#ff9f43` with `#4a2300` on it and an amber shadow; selling `#ff7d8c` to
+`#e2486a`. The corner of a tile is a third of its radius. A plate has two shadows, a wide one for its height and a close
+one for its weight. A price hangs under its tile on a small plate; of several choices the chosen one grows and none is
+dimmed. Over a covered land (`#1d1240`, 56%) words are white. What misses 4.5 to 1 in any palette is changed, not
+excused: the trial's white on red is one.
 
 ## Paths you may change
 
@@ -64,6 +85,9 @@ on every screen, in every state.
   over the lists, and pictures for a person.
 - The HUD hides at most 20% of 412 × 763 before a wave, and at most 26% with all of it.
 - Every button by touch, mouse and keyboard; what is spoken is what is seen; words stand out by 4.5 to 1, at every hour.
+- Each palette, chosen in the settings, is there at once and after opening the game again. The first time it is Sữa.
+- A press is seen on a quick tap too, and the browser lays nothing over it: checked in the page, then on the owner's
+  phone.
 - While a wave runs and no number changes, the HUD is not drawn. A test counts.
 - On the owner's phone, the valley with the HUD on: 60 pictures a second in the middle; how much is left is written
   down.

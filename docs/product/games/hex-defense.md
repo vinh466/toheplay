@@ -347,11 +347,16 @@ stand, how often one touches and what the card says are [settings](#settings) of
 và phù hợp với game nhé", I want the HUD to be wholly the game's and to fit the game). [The
 design](../../research/2026-12-30-a-hud-of-its-own.md) is accepted
 ([Q-060](../../questions.md#q-060-who-holds-the-screen-while-a-game-is-played) to
-[Q-065](../../questions.md#q-065-what-does-the-pause-look-like)) and not built yet:
+[Q-069](../../questions.md#q-069-which-look-does-the-hud-take)) and not built yet:
 
 - **The game holds the whole screen** from the moment it is ready until it says that the player leaves.
 - **Three.js draws it over real buttons one does not see,** so keys and screen readers go on working.
-- **Blue roof slate with a rim of stone,** as the towers.
+- **Soft and modern:** tiles of the map with their corners worn round, plates with round ends, soft shadows, one round
+  typeface. No bevel, no rim, no thick edge. The one thing to do next is amber.
+- **What is pressed gives way** under the finger and swings back; nothing is laid over it, by the game or the browser.
+- **Three palettes,** "Sữa" (milk; the default), "Kính đêm" (night glass) and "Kẹo" (candy), a [setting](#settings).
+- **It takes its size from the glass,** and everything on it has [one of six
+  places](../../questions.md#q-068-where-does-each-thing-of-the-hud-stand).
 - **The first opening goes straight into level 1;** from then on one meets the title, with "Chơi tiếp" (go on).
 - **Levels are islands in one sea;** the camera dives into the chosen one.
 - **The pause is a honeycomb;** a touch outside clears it, and one can look and build while time stands.
@@ -406,6 +411,8 @@ the player's.**
 | Số sát thương (numbers over enemies) | player | added up; on a weak device only the falls | every hit; only the falls; off |
 | Bảng sức đánh (the meter) | player | small | open; only after each wave; off |
 | Hình (the picture) | player, for touch and mouse apart | what the device can do | fine; simple |
+| Tông màu (the palette of the HUD) | player | Sữa | Kính đêm; Kẹo |
+| Cỡ nút và chữ (size of buttons and letters) | player, for touch and mouse apart | by the glass | small; large |
 | Nhạc (how loud the music is) | player, for touch and mouse apart | medium | 0 to 100% |
 | Dạng cuối (last forms; D) | map | three | two; none |
 | Mỗi dạng mấy tháp (how many towers of each; E) | map | one for each player | as many as one pays for |

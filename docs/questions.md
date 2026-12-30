@@ -988,7 +988,8 @@ lists those still open.
 
 ### Q-062: What is the HUD of Thủ Thành made of?
 
-- **Status:** resolved (2026-12-30). Option 1.
+- **Status:** resolved (2026-12-30). First option 1, then replaced by
+  [Q-069](#q-069-which-look-does-the-hud-take).
 - **Raised:** 2026-12-30, by the master, on the trial for the owner.
 - **Options:** 1. blue roof slate with a rim of stone, as the towers; 2. wood; 3. stone. All three are in the trial.
 - **Proposal** `[A]`: 1. It is the colour of the player's own towers, and amber stands out on it best.
@@ -1060,3 +1061,16 @@ lists those still open.
 - **Proposal** `[A]`: 1 now. 2 costs little once the places are data, and can follow when somebody asks. 3 is much work,
   and every later packet would have to fit every arrangement.
 - **Resolution:** with [Q-066](#q-066-what-does-the-phones-back-do-in-a-game), by the same words.
+
+### Q-069: Which look does the HUD take?
+
+- **Status:** resolved (2026-12-30). Option 4, with option 1 as the default.
+- **Raised:** 2026-12-30, by the owner, on the trial made of roof slate: "styles trông cổ quá, tôi cần mềm mại hiện đại
+  trông hấp dẫn, ngoài ra khi tôi nhấn có thấy kiểu overlay khi click down -> làm cho tự nhiên hơn đi" (the styles look
+  too old, I need it soft, modern and attractive; and when I press I see a kind of overlay on touching down, make that
+  more natural).
+- **Options:** one soft HUD in three palettes: 1. "Sữa", white; 2. "Kính đêm", dark violet that lets a little through;
+  3. "Kẹo", bright violet; 4. all three, chosen by the player.
+- **Resolution:** the owner, 2026-12-30: "ok style ổn nha, giữ cả 3 tông có thể cho user setting nha, Sữa làm default,
+  chốt HUD nhé" (the style is fine, keep all three palettes, as a setting for the user, Sữa as the default; the HUD is
+  settled). What it looks like: [the packet](plans/p3-mvp/packets/td-hud.md#the-look).
