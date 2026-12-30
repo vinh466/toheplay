@@ -188,11 +188,11 @@ export function startGame({
     else if (from !== 'play') play.acting.arrange();
     render();
   }
-  /** The first level teaches, for as long as its keep was never held. */
+  /** The first level teaches, for as long as its keep was never held; a land that is only tried does not. */
   function lesson(): ReturnType<Parameters<typeof createShowing>[0]['lesson']> {
     const { late, isStill, isLooking } = menus;
     const { level: on, state, acting, seeing } = play;
-    if (!late || isStill || isLooking || on !== levels[0] || hasLamp(lamps, on.id, 'held')) return undefined;
+    if (!late || first || isStill || isLooking || on !== levels[0] || hasLamp(lamps, on.id, 'held')) return undefined;
     // A free cell keeps the room of its card before there is one.
     const around = () => acting.things().flatMap(({ id, isGone }) => (isGone ? [] : [id]));
     const isAtOnce = device === 'mouse' || settings.get('touches') === 'one';
