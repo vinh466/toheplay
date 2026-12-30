@@ -81,7 +81,7 @@ export function playerOf(level: Level) {
 
 function play(field: Field, skill: Skill, draw: () => number, { only, lean, tape }: Rules): Outcome {
   const { level } = field;
-  const state = newGame(level);
+  const state = newGame(level, 1, false);
   const spent: Partial<Record<TowerKind, number>> = {};
   const open = level.towers.filter((kind) => !only || only.includes(kind));
   const kinds = open

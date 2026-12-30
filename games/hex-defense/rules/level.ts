@@ -7,7 +7,7 @@ import type { GameMap, Gate } from './map.ts';
 import { isRecord, type Reader, reader } from './read.ts';
 
 /** Raised whenever a rule or a number changes a game: test/known.json holds the games it stands for. */
-export const RULES = 3;
+export const RULES = 4;
 export const FORMAT = 'thu-thanh/level';
 /** The version of the file's form. */
 export const FORM = 1;
