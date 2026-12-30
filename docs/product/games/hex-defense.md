@@ -422,7 +422,7 @@ the player's.**
 | Hình (the picture) | player, for touch and mouse apart | what the device can do | fine; simple |
 | Tông màu (the palette of the HUD) | player | Sữa | Kính đêm; Kẹo |
 | Cỡ nút và chữ (size of buttons and letters) | player, for touch and mouse apart | by the glass | small; large |
-| Nhạc (how loud the music is) | player, for touch and mouse apart | medium | off; quiet; loud |
+| Nhạc (how loud the music is) | player, for touch and mouse apart | off (owner, 2026-12-30) | quiet; medium; loud |
 | Dạng cuối (last forms; D) | map | three | two; none |
 | Mỗi dạng mấy tháp (how many towers of each; E) | map | one for each player | as many as one pays for |
 | Chọn tháp ngắm con nào (choosing the aim; F) | map | yes | no |
@@ -494,7 +494,7 @@ MVP; all of it off with the platform's one switch.
 | An enemy falls, one gets through | Soft; low and clear |
 | Build, raise, sell, refused | Short, each its own |
 | Wave starts, is cleared; night falls; won, lost | A few notes each |
-| Behind it | One quiet loop for each hour, later wind and crickets by night; music and effects have their own volume |
+| Behind it, for who turns it on | One quiet loop for each hour, later wind and crickets by night; music and effects have their own volume |
 
 Nothing is said by sound alone.
 

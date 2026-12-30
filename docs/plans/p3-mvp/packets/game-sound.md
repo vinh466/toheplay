@@ -28,7 +28,8 @@ kit](../../../research/2026-12-28-engines-and-growth.md#sound) and not a package
 | G5 | No gap in a loop | A browser may put silence before a decoded MP3. The file holds a round and a little of the next, so the jump is right wherever the sound begins. |
 | G6 | Standing still | With the game paused or out of sight all sound stands still and goes on where it was. Muted, nothing is fetched and no context is made. |
 | G7 | In Thủ Thành now | Music for day, dusk and night, and its setting: off, quiet, medium, loud. Shots, hits and falls come with `td-feel`, where they are seen too. |
-| G8 | Whose music | Komiku's, "It's time for adventure", CC0: three pieces of one series, for they are heard after each other. Which one, by measured loudness, pace and how well it goes round. **Nobody has chosen it by ear yet.** |
+| G8 | Whose music | Komiku's, "It's time for adventure", CC0: three pieces of one series, for they are heard after each other. Which one, by measured loudness, pace and how well it goes round. Kept by the owner, 2026-12-30. |
+| G9 | On or off | **Off until a player turns it on:** the owner, 2026-12-30, in chat: "giữ như vậy và tắt nhạc nên đi" (keep it as it is, and turn the background music off). |
 
 ## Paths you may change
 
@@ -49,7 +50,7 @@ Not the contract, the hub, or the rules.
 
 ## Report
 
-Built 2026-12-30. **Still to come: the owner's ear**, for which pieces and how loud; and an iPhone.
+Built 2026-12-30. The owner kept the pieces and had the music off by default. **Still to come: an iPhone.**
 
 | | Now |
 | --- | --- |
@@ -59,5 +60,8 @@ Built 2026-12-30. **Still to come: the owner's ear**, for which pieces and how l
 
 - **The pieces themselves are not kept here** (6.5 MB): `assets/credits.json` has each one's page and fingerprint, and
   the tool refuses another.
+- **Still open:** the files kept for playing offline are all of a build (Game Contract §11), so each phone fetches the
+  1.07 MB of music once, in the background, also where it stays off. Keeping a file only once it was used would be a
+  change of the contract (T3), so the owner decides.
 - **OpenGameArt, Kenney and itch.io** ask programs not to fetch; Wikimedia Commons allows it, slowly. What is only there
   must be fetched by a person.

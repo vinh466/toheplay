@@ -668,4 +668,6 @@ Append-only. Newest last.
   - **A phone loads** 1.07 MB of music, kept for playing offline.
   - **What the review found** (a second reader, before the pull request): five points, all mended and tested. The touch that
     turned the sound on did not start the music; in WebKit a pause that ended at once left the game silent.
-  - **Nobody has heard it yet:** the pieces were chosen by numbers. The owner has a page with these three and four others.
+  - **Off until a player turns it on,** the owner, 2026-12-30: "ok nhưng giữ như vậy và tắt nhạc nên đi, merge #65 rồi
+    làm tiếp td-feel nhé" (fine, but keep it as it is and turn the background music off; merge #65, then go on with
+    td-feel). The three pieces stay.

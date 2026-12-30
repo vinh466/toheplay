@@ -122,7 +122,7 @@ export async function takesSettings(page: Page, hand: Hand): Promise<void> {
 }
 const device = (page: Page) => page.evaluate(() => (matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse'));
 
-/** The music begins with the hub's sound and a touch, rests with the game, and goes with the player's setting. */
+/** Music is there for who asks for it: with the hub's sound, at rest with the game, as loud as the setting says. */
 export async function playsMusic(page: Page, hand: Hand): Promise<void> {
   const press = async (id: string) => hand.tap(page, await middleOf(page, id));
   await page.evaluate(() => {
@@ -143,9 +143,26 @@ export async function playsMusic(page: Page, hand: Hand): Promise<void> {
       const { loops, ended } = (window as unknown as { heard: Heard }).heard;
       return { begun: loops.length, ended, state: loops.at(-1)?.context.state };
     });
+  /** To the next value, also where the row stands behind the one that turns to the others. */
+  const turnTo = async (value: string) => {
+    await named(page, /^Nhạc/).evaluate((row: HTMLElement) => row.click());
+    await expect(named(page, new RegExp(`^Nhạc: ${value}`))).toHaveCount(1);
+  };
+  const none = { begun: 0, ended: 0, state: undefined };
   await press('pause');
+  await press('sound');
+  await expect(named(page, 'Tiếng: bật')).toBeVisible();
+  await press('settings');
+  await expect(named(page, /^Nhạc: Tắt/)).toHaveCount(1);
+  expect(await heard(), 'none until it is asked for').toEqual(none);
+  await press('back');
+  await press('sound');
   await expect(named(page, 'Tiếng: tắt')).toBeVisible();
-  expect(await heard(), 'silent, as the hub says').toEqual({ begun: 0, ended: 0, state: undefined });
+  await press('settings');
+  await turnTo('Nhỏ');
+  await turnTo('Vừa');
+  await press('back');
+  expect(await heard(), 'silent, as the hub says').toEqual(none);
   await press('sound');
   await expect(named(page, 'Tiếng: bật')).toBeVisible();
   await expect.poll(heard, 'it begins, without another touch').toEqual({ begun: 1, ended: 0, state: 'running' });
@@ -159,14 +176,10 @@ export async function playsMusic(page: Page, hand: Hand): Promise<void> {
   });
   await page.waitForTimeout(500);
   expect((await heard()).state, 'also when it rested for no time').toBe('running');
-  await press('settings');
 
-  await expect(named(page, /^Nhạc: Vừa/)).toHaveCount(1);
-  for (const next of ['Lớn', 'Tắt']) {
-    // It may stand behind the row that turns to the others.
-    await named(page, /^Nhạc/).evaluate((row: HTMLElement) => row.click());
-    await expect(named(page, new RegExp(`^Nhạc: ${next}`))).toHaveCount(1);
-  }
+  await press('settings');
+  await turnTo('Lớn');
+  await turnTo('Tắt');
   expect(await heard()).toMatchObject({ begun: 1, ended: 1 });
 }
 interface Heard {
