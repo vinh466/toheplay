@@ -2,7 +2,7 @@
 // speaks of. Pure, like where.ts, and asked by the same test about every glass.
 import type { Known } from './journey.ts';
 import type { Thing } from './what.ts';
-import { type Box, broken, FONTS, type Glass, type Kit, type Placer, type Sides } from './where.ts';
+import { type Box, broken, FONTS, type Font, type Glass, type Kit, type Placer, type Sides } from './where.ts';
 
 const GAP = 8;
 const WIDE = 0.9;
@@ -152,7 +152,7 @@ function standIslands(kit: Kit, harbour: Thing): void {
   const title = broken(harbour.face.name, inner, FONTS.title, widthOf);
   // On a very low glass the hint has no room, and is still read aloud.
   const isBare = bottom - top < title.length * HARBOUR.name + 150;
-  const lines = isBare ? [] : broken(harbour.face.hint, inner, FONTS.line, widthOf);
+  const lines = isBare ? [] : balanced(harbour.face.hint, inner, FONTS.line, widthOf);
   const words = title.length * HARBOUR.name + lines.length * HARBOUR.line;
   const [sail] = of('next');
   const line = sail?.face.as === 'button' && sail.face.line ? sail.face.line : '';
@@ -275,10 +275,10 @@ function standScout(kit: Kit): void {
 const SPARE = ['waves', 'camera', 'keep'] as const;
 
 /** Broken so that no line is much shorter than another: a word alone in the last one reads badly. */
-function balanced(text: string, most: number, widthOf: Kit['widthOf']): string[] {
-  let lines = broken(text, most, FONTS.note, widthOf);
+function balanced(text: string, most: number, font: Font, widthOf: Kit['widthOf']): string[] {
+  let lines = broken(text, most, font, widthOf);
   for (let wide = most - 8; wide > most / 2; wide -= 8) {
-    const next = broken(text, wide, FONTS.note, widthOf);
+    const next = broken(text, wide, font, widthOf);
     if (next.length > lines.length) break;
     lines = next;
   }
@@ -290,7 +290,7 @@ function standTip(kit: Kit): void {
   const [tip] = kit.of('tip');
   if (tip?.face.as !== 'tip') return;
   const { left, right, top, bottom, measure, widthOf, placed, put } = kit;
-  const lines = balanced(tip.face.text, 218, widthOf);
+  const lines = balanced(tip.face.text, 218, FONTS.note, widthOf);
   const w = Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28;
   const h = lines.length * 18 + 14;
   const { at, by } = tip;

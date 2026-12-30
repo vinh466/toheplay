@@ -256,7 +256,7 @@ async function overTheSea(page: Page, hand: Hand): Promise<void> {
   await press(page, 'islands');
   await has(page, 'harbour');
   const picked = () => says(page, 'harbour');
-  await expect.poll(picked).toContain('Hải cảng');
+  await expect.poll(picked).toMatch(/^Đảo 12 trên 16\. Hải cảng/);
   const box = await page.locator('.sea').boundingBox();
   if (!box) throw new Error('no sea');
   const isUpright = box.height > box.width;
@@ -265,8 +265,9 @@ async function overTheSea(page: Page, hand: Hand): Promise<void> {
   const ways = [0.05, 0.1, 0.16, 0.22].map((by) =>
     isUpright ? { x: from.x, y: from.y + by * box.height } : { x: from.x + by * box.width, y: from.y },
   );
-  await hand.drag(page, [from, ...ways], async () => {});
-  await expect.poll(picked).toContain(isUpright ? 'Rừng rậm' : 'Cầu dài');
+  // Drawn, not thrown, so it rests at each place: how far a throw goes is in islands.test.ts.
+  await hand.drag(page, [from, ...ways], () => page.waitForTimeout(150));
+  await expect.poll(picked).toMatch(isUpright ? /^Đảo 13 trên 16/ : /^Đảo 11 trên 16/);
   // The name of the one before stands on the sea and is a button; its land above the name is the sea itself.
   const other = page.locator('#isle-11');
   await expect(other).toHaveCount(1);
@@ -274,7 +275,7 @@ async function overTheSea(page: Page, hand: Hand): Promise<void> {
   const name = await other.boundingBox();
   if (!name) throw new Error('no name');
   await hand.tap(page, { x: name.x + name.width / 2, y: name.y - 50 });
-  await expect.poll(picked).toContain('Hải cảng');
+  await expect.poll(picked).toMatch(/^Đảo 12 trên 16\. Hải cảng/);
 }
 
 type Walk = readonly [what: string, given: Given, more: object, run: (page: Page, hand: Hand) => Promise<void>];

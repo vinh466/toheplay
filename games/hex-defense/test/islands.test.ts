@@ -69,6 +69,10 @@ describe('the sea of islands', () => {
       if (!here || !next) throw new Error('no places');
       islands.drag(here.x - next.x, here.y - next.y);
       expect(islands.nearest(0, 0)).toBe(6);
+      // However hard it is thrown, it goes no farther than one island on.
+      islands.goTo(5);
+      const [right, down] = [here.x - next.x, here.y - next.y];
+      expect(islands.nearest(right * 9, down * 9)).toBe(6);
       islands.drag(-9999, 9999);
       expect(islands.nearest(0, 0)).toBe(15);
     }

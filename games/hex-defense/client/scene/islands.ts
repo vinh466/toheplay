@@ -73,7 +73,7 @@ const SHARE = { upright: [0.47, 0.47], lying: [0.36, 0.66] } as const;
 const DIVE_MS = 620;
 /** The view covers this much of what is left in so many milliseconds. */
 const FOLLOWS_MS = 190;
-/** A finger that lets go at speed still carries the sea so far. */
+/** A finger that lets go at speed still carries the sea so far, but never by more than from one island to the next. */
 const CARRY_MS = 220;
 
 const colours = (names: Readonly<Record<string, string>>) =>
@@ -334,7 +334,11 @@ export function createIslands(
       target = moved(view, right, down);
       view = target;
     },
-    nearest: (right, down) => nearestTo(moved(view, right * CARRY_MS, down * CARRY_MS)),
+    nearest(right, down) {
+      const most = (isUpright ? UPRIGHT : SIDEWAYS).along * scale(view.cell);
+      const carry = Math.min(CARRY_MS, most / Math.max(Math.hypot(right, down), 1e-6));
+      return nearestTo(moved(view, right * carry, down * carry));
+    },
     under(x, y) {
       aim(scout, view);
       let best: { index: number; off: number } | undefined;

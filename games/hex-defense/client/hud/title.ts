@@ -68,7 +68,8 @@ function whole(kit: Kit): boolean {
   const letterIn = (room: number) => Math.min(isLow ? 25 : 33, room / (2 * WIDE * 1.03 * (longest + 0.5)));
   const highOf = (letter: number) => letter * (2 + 1.62 * (rows.length - 1));
 
-  const radius = Math.max(37, finger / 2 / WIDE);
+  // The longest name, that of the way out, is to stand in one line with air beside it.
+  const radius = Math.max(isLow ? 37 : 40, finger / 2 / WIDE);
   const pitch = 2 * radius * WIDE + 9;
   const [go] = of('next');
   const button = go?.face.as === 'button' ? go.face : undefined;
