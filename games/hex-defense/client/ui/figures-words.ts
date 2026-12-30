@@ -27,15 +27,16 @@ const vi = {
   },
   past: (wave: number, count: string, through: number) =>
     `Đợt ${wave}: tháp đánh ${count}, ${through === 0 ? 'không con nào lọt' : `lọt ${through} con`}`,
+  /** At the end of a game. `whose`: the towers of the one who looks, or of a friend. */
   chart: {
-    title: 'Sát thương qua từng đợt',
+    title: (name?: string): string => `Sát thương qua từng đợt${name ? ` của ${name}` : ''}`,
     wave: 'Đợt',
-    /** Read aloud: what the picture shows. */
-    says: (wave: number, parts: string) => `Đợt ${wave}: ${parts}`,
-    felled: 'Đã hạ',
-    held: 'Giữ chậm',
-    added: 'Nhờ băng',
-    best: (wave: number) => `Đợt ${wave} đánh nhiều nhất`,
+    /** Read aloud, for each wave: what the picture shows. */
+    says: (wave: number, all: string, parts: string) => `Đợt ${wave}: ${all}${parts ? ` (${parts})` : ''}.`,
+    whose: (name?: string): string => `Tháp của ${name ?? 'bạn'}`,
+    felled: (whose: string, count: string) => `${whose} đã hạ ${count} con`,
+    held: (whose: string, count: string) => `${whose} giữ chậm quái ${count} giây`,
+    added: (whose: string, count: string) => `${whose} giúp tháp khác đánh thêm ${count}`,
   },
 };
 
@@ -65,13 +66,13 @@ const en: FiguresWords = {
   past: (wave, count, through) =>
     `Wave ${wave}: towers dealt ${count}, ${through === 0 ? 'nobody got through' : `${through} got through`}`,
   chart: {
-    title: 'Damage, wave by wave',
+    title: (name) => `Damage, wave by wave${name ? `: ${name}` : ''}`,
     wave: 'Wave',
-    says: (wave, parts) => `Wave ${wave}: ${parts}`,
-    felled: 'Felled',
-    held: 'Slowed',
-    added: 'By its ice',
-    best: (wave) => `Most in wave ${wave}`,
+    says: (wave, all, parts) => `Wave ${wave}: ${all}${parts ? ` (${parts})` : ''}.`,
+    whose: (name) => (name ? `${name}'s towers` : 'Your towers'),
+    felled: (whose, count) => `${whose} felled ${count}`,
+    held: (whose, count) => `${whose} slowed enemies for ${count} s`,
+    added: (whose, count) => `${whose} helped others deal ${count} more`,
   },
 };
 
