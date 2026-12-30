@@ -202,6 +202,27 @@ test.describe('on a phone', () => {
   });
 });
 
+test('what counts the damage does not come at first, and is asked for again with the next wave', async ({
+  page,
+  backend,
+}) => {
+  let asked = 0;
+  await page.route('**/counted-*.js', (route) => {
+    asked += 1;
+    return asked === 1 ? route.fulfill({ status: 503 }) : route.continue();
+  });
+  await join(page, backend);
+  await page.goto(url(ID));
+  const game = frame(page);
+  await game.locator('#board').press('ArrowRight');
+  await game.getByRole('button', { name: /^Cung/ }).click();
+  await expect.poll(() => towers(page)).toEqual(['arrow 0']);
+  await expect.poll(() => asked).toBe(1);
+  await game.getByRole('button', { name: horn(1) }).click();
+  await expect(game.locator('#meter')).toHaveText(/^Tháp của bạn đánh \d+ mỗi giây/);
+  expect(asked).toBe(2);
+});
+
 test.describe('the models', () => {
   const MODELS = '**/world-*.glb';
 

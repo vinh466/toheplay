@@ -39,23 +39,34 @@ export interface CountingOf {
 export function createCounting(needs: CountingOf): Counting {
   let counted: Counting | undefined;
   let shown: Parameters<Counting['join']> | undefined;
+  /** It did not come, and this was the last wave then. */
+  let missed: number | undefined;
+
+  async function load(): Promise<void> {
+    missed = undefined;
+    try {
+      const { createCounted } = await import('./counted.ts');
+      counted = createCounted(needs);
+      if (shown) counted.join(...shown);
+      needs.changed();
+      await counted.load();
+    } catch (error) {
+      console.warn('Thủ Thành does not count:', error);
+      missed = needs.play().state.wave;
+    }
+  }
+
   return {
-    async load() {
-      try {
-        const { createCounted } = await import('./counted.ts');
-        counted = createCounted(needs);
-        if (shown) counted.join(...shown);
-        needs.changed();
-        await counted.load();
-      } catch (error) {
-        console.warn('Thủ Thành does not count:', error);
-      }
-    },
+    load,
     join(...next) {
       shown = next;
       counted?.join(...next);
     },
-    hear: (events) => counted?.hear(events),
+    hear(events) {
+      counted?.hear(events);
+      // Once with each wave, for a network that was gone only for a moment.
+      if (missed !== undefined && missed !== needs.play().state.wave) void load();
+    },
     heed: () => counted?.heed(),
     with: (things) => counted?.with(things) ?? things,
     press: (id) => counted?.press(id),

@@ -11,6 +11,8 @@ export function createCounted({ settings, calm, copy, me, hud, play, go, changed
   let scene: LevelScene | undefined;
   let of: State | undefined;
   let numbers: Numbers | undefined;
+  /** The last wave when they were asked for. */
+  let asked = 0;
   // A finger leaves its last button lit in some browsers, so there only a finger that is down counts.
   const held = matchMedia('(hover: hover)').matches ? ':is(:hover, :active, :focus-visible)' : ':active';
   const isHeld = () => hud.element.querySelector(`[id^="tower-"]${held}`) !== null;
@@ -24,6 +26,7 @@ export function createCounted({ settings, calm, copy, me, hud, play, go, changed
       return;
     }
     if (numbers) return;
+    asked = play().state.wave;
     try {
       const { createNumbers } = await import('./scene/numbers.ts');
       // It may have been turned off, or made, meanwhile.
@@ -46,6 +49,8 @@ export function createCounted({ settings, calm, copy, me, hud, play, go, changed
     hear(events) {
       const { level, scene, state } = play();
       const how = settings.get('numbers');
+      // They did not come. As in counting.ts: once more with each wave.
+      if (how !== 'off' && !numbers && asked !== state.wave) void heed();
       // From far away nobody could read them all, but that one fell is worth knowing.
       if (how !== 'off') numbers?.hear(events, scene.view.isFar ? 'falls' : how, level.map, scene.onScreen);
       figures.hear(state);

@@ -160,7 +160,7 @@ export const mixed = (from: string, to: string, share: number): string =>
     .join('')}`;
 
 /** Letters that change often are kept one by one, or every sum of gold would take a place in the sheet. */
-const IS_COUNT = /^[\d×/+−. ]+$/;
+export const IS_COUNT = /^[\d×/+−. \u00a0]+$/;
 
 interface Cell {
   readonly x: number;

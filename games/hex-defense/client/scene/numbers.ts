@@ -225,6 +225,8 @@ export function createNumbers({ family, calm, clock = () => performance.now() }:
   let until = Number.NEGATIVE_INFINITY;
   /** Its first picture is asked for while nothing happens: the shader is made then, and not at the first blow. */
   let isNew = true;
+  /** One is in the last picture. When it is over another picture follows, or it would stay there: nothing else may move. */
+  let isShown = false;
 
   /** How far up there is room at this point of the glass: two numbers side by side would read as one. */
   function liftAt(x: number, y: number, size: number, digits: number, now: number): number {
@@ -286,7 +288,7 @@ export function createNumbers({ family, calm, clock = () => performance.now() }:
   return {
     mesh,
     get busy() {
-      return isNew || clock() < until;
+      return isNew || isShown || clock() < until;
     },
     hear(events, how, map, onScreen) {
       const now = clock();
@@ -313,7 +315,8 @@ export function createNumbers({ family, calm, clock = () => performance.now() }:
       uniforms.now.value = (clock() - began) / 1000;
       glass.set(width, height);
       uniforms.unit.value = unit;
-      mesh.visible = isNew || clock() < until;
+      isShown = clock() < until;
+      mesh.visible = isNew || isShown;
       isNew = false;
     },
     clear() {

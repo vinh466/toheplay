@@ -31,16 +31,16 @@ export interface Figures {
 
 export interface FiguresOf {
   readonly me: number;
-  readonly copy: Pick<Copy, 'locale' | 'towers' | 'level'>;
+  readonly copy: Pick<Copy, 'locale' | 'towers' | 'level' | 'highest'>;
   /** A finger, a mouse or the keys are on the list: its rows stay where they are. */
   isHeld(): boolean;
   readonly clock?: () => number;
 }
 
-/** A whole number, in groups from five digits on. */
+/** A whole number, in groups from five digits on. The space between them never breaks a line. */
 export const told = (value: number): string => {
   const text = String(Math.round(value));
-  return text.length < 5 ? text : text.replace(/\B(?=(\d{3})+$)/g, ' ');
+  return text.length < 5 ? text : text.replace(/\B(?=(\d{3})+$)/g, '\u00a0');
 };
 export const secondsOf = (halfSteps: number): number => halfSteps / 2 / STEPS_PER_SECOND;
 export const dealtBy = ({ dealt }: Pick<Deeds, 'dealt'>): number =>
@@ -88,10 +88,15 @@ export const standMeter: Stand = (things, { shape, left, from, end, map, mapEnd,
   return isBeside ? end : (isOpen ? y : pill.y - more) - GAP;
 };
 
+/** For who wants a line after each wave: where it has no room beside those who come next, the meter tells the same. */
+const standInstead: Stand = (things, edge) => (edge.isTold ? edge.end : standMeter(things, edge));
+
 interface Sample {
   readonly step: number;
+  readonly wave: number;
   readonly all: number;
-  readonly towers: ReadonlyMap<string, number>;
+  /** By the line of the tower in the tally, not by its cell: another tower may be built there, and begins at nothing. */
+  readonly towers: ReadonlyMap<Work, number>;
 }
 
 /** All that is shown, as it was at one moment: what stands on one glass is of one time. */
@@ -123,8 +128,8 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
   };
 
   function sample(state: State): Sample {
-    const towers = new Map(Object.entries(state.tally?.towers ?? {}).map(([key, { wave }]) => [key, wave]));
-    return { step: state.step, all: waveOf(state), towers };
+    const towers = new Map(Object.values(state.tally?.towers ?? {}).map((work) => [work, work.wave]));
+    return { step: state.step, wave: state.wave, all: waveOf(state), towers };
   }
 
   /** Over the last seconds; over fewer when there were no more, but never over less than one. */
@@ -143,7 +148,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     const towers = new Map(
       Object.entries(state.tally?.towers ?? {}).map(([tower, work]) => [
         tower,
-        { ...work, now: perSecond(state, (from) => from.towers.get(tower), work.wave) },
+        { ...work, now: perSecond(state, (from) => from.towers.get(work), work.wave) },
       ]),
     );
     look = { at: now, of: key, now: perSecond(state, ({ all }) => all, wave), wave, towers };
@@ -153,7 +158,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
   function hear(state: State): void {
     const last = samples.at(-1);
     // Another game, or another wave, which begins at nothing.
-    const isNew = state !== of || !last || last.step > state.step || last.all > waveOf(state);
+    const isNew = state !== of || !last || last.step > state.step || last.wave !== state.wave;
     if (isNew) samples = [];
     of = state;
     if (!isNew && state.step - last.step < SAMPLE_STEPS) return;
@@ -175,7 +180,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     return [...order];
   }
 
-  function meter(state: State, isAside: boolean): Thing[] {
+  function meter(state: State, isAside: boolean, stand: Stand): Thing[] {
     const seen = lookAt(state);
     const isFolded = isAside || !isListOpen();
     const isRunning = isOn(state);
@@ -185,9 +190,9 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     const head: Thing = {
       id: 'meter',
       place: 'meter',
-      face: { as: 'lent', data: text, draw: drawHead(text), stand: standMeter },
-      says: `${says}. ${isFolded ? words.open : words.close}`,
-      press: 'on',
+      face: { as: 'lent', data: text, draw: drawHead(text), stand },
+      says: isAside ? `${says}.` : `${says}. ${isFolded ? words.open : words.close}`,
+      press: isAside ? 'off' : 'on',
     };
     if (isFolded) return [head];
     const keys = rowsOf(state, seen);
@@ -213,7 +218,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     const sheet: Thing = {
       id: 'meter-sheet',
       place: 'meter',
-      face: { as: 'lent', data: title, draw: drawSheet(title), stand: standMeter },
+      face: { as: 'lent', data: title, draw: drawSheet(title), stand },
       says: title,
     };
     return [sheet, ...rows, head];
@@ -227,8 +232,9 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     const isHelping = (TOWERS[tower.kind][tower.level]?.slow ?? 0) > 0;
     const isRunning = isOn(state);
     const { face, says } = thing;
-    // Whatever else the card has to say goes before it.
-    if (face.as === 'card' && face.hint === '' && !thing.isGone && state.wave > 0) {
+    // Whatever else the card has to say goes before it, but that there is no higher level: the steps on the card show it.
+    const isFree = face.as === 'card' && (face.hint === '' || face.hint === copy.highest);
+    if (isFree && !thing.isGone && state.wave > 0) {
       const hint = isRunning ? words.now(told(work.now), isHelping) : words.last(told(work.wave), isHelping);
       return { ...thing, face: { ...face, hint }, says: `${says} ${hint}` };
     }
@@ -270,10 +276,11 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
         return thing.id === 'coming' && how !== 'off' ? past(thing, state) : thing;
       });
       const has = (id: string) => things.some((thing) => thing.id === id);
-      const isWanted = (how === 'small' || how === 'open') && state.wave > 0 && !has('facts') && !has('panel');
-      if (!isWanted || !state.towers.some(({ player }) => player === me)) return list;
+      const isAfter = how === 'after' && !isOn(state);
+      const isWanted = (how === 'small' || how === 'open' || isAfter) && state.wave > 0;
+      if (!isWanted || has('facts') || has('panel') || !state.towers.some(({ player }) => player === me)) return list;
       // At a chosen cell its card has the room.
-      return [...list, ...meter(state, chosen !== undefined)];
+      return [...list, ...meter(state, chosen !== undefined, isAfter ? standInstead : standMeter)];
     },
     press(id) {
       if (id === 'meter') {
