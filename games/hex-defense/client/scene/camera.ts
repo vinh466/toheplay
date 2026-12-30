@@ -53,13 +53,39 @@ const HALF = Math.tan(MathUtils.degToRad(FIELD_OF_VIEW / 2));
 /** How far away one stands to see a cell so wide on a screen of this height; and the other way round. */
 const distanceFor = (cell: number, height: number): number => (SQRT3 * height) / (2 * HALF * cell);
 
+/** What the HUD takes at each side of the picture, in the screen's points: the land leaves it free when all is shown. */
+export interface Room {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
+export const NO_ROOM: Room = { top: 0, right: 0, bottom: 0, left: 0 };
+
 /** Half of what a view shows, on the ground: across, and up and down. */
 export const halfSeen = (cell: number, width: number, height: number) => ({
   across: ((width / cell) * SQRT3) / 2,
   down: ((height / cell) * SQRT3) / 2 / Math.sin(TILT),
 });
 
-/** Puts the camera where it sees a view. */
+/** The middle of the whole picture on the ground, and half of what is in it: also what lies under the HUD. */
+export function pictured({ x, z, cell }: View, width: number, height: number, room: Room) {
+  const unit = SQRT3 / cell / 2;
+  return {
+    x: x + (room.right - room.left) * unit,
+    z: z + ((room.bottom - room.top) * unit) / Math.sin(TILT),
+    ...halfSeen(cell, width, height),
+  };
+}
+
+/** The camera shows a view in the middle of what the HUD leaves free, and the land goes on beneath the HUD. */
+export function leaveRoom(camera: PerspectiveCamera, width: number, height: number, room: Room): void {
+  const [freeWidth, freeHeight] = [width - room.left - room.right, height - room.top - room.bottom];
+  camera.aspect = freeWidth / freeHeight;
+  camera.setViewOffset(freeWidth, freeHeight, -room.left, -room.top, width, height);
+}
+
+/** Puts the camera where it sees a view; `height` is what the HUD leaves of the picture's. */
 export function lookAt(camera: PerspectiveCamera, { x, z, cell }: View, height: number, { reach }: Bounds): void {
   const distance = distanceFor(cell, height);
   camera.position.set(x, Math.sin(TILT) * distance, z + Math.cos(TILT) * distance);

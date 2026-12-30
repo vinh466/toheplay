@@ -2,9 +2,21 @@
 // under a finger stays under it, and the land never leaves the screen. It knows no picture and no page, so it is tested
 // without either; whoever draws reads `view`.
 import { MathUtils, Plane, Raycaster, Vector2, Vector3 } from 'three';
-import { type Bounds, createCamera, halfSeen, lookAt, TILT, type View, wholeView } from './camera.ts';
+import {
+  type Bounds,
+  createCamera,
+  halfSeen,
+  lookAt,
+  NO_ROOM,
+  pictured,
+  type Room,
+  TILT,
+  type View,
+  wholeView,
+} from './camera.ts';
 import { SQRT3 } from './place.ts';
 
+// These are for a screen whose points are as large as most phones'; `unit` makes them larger or smaller (hud/where.ts).
 /** A cell is never wider than this, unless the whole map already shows it so. */
 const NEAREST = 130;
 /** How wide a cell is where one has flown to: wide enough for a finger. */
@@ -35,10 +47,14 @@ export interface RigOptions {
 export interface Rig {
   /** Another one for each change. */
   readonly view: View;
+  /** The whole picture, and what of it the HUD takes. */
   readonly width: number;
   readonly height: number;
-  /** Half of what is on the screen, on the ground: across, and up and down. */
-  readonly seen: { readonly across: number; readonly down: number };
+  readonly room: Room;
+  /** How large a point of the HUD is, in the screen's. */
+  readonly unit: number;
+  /** The middle of the picture on the ground, and half of what is in it: across, and up and down. */
+  readonly seen: { readonly x: number; readonly z: number; readonly across: number; readonly down: number };
   /** The whole land is on the screen. */
   readonly isWhole: boolean;
   /** Cells are too small to choose one. */
@@ -53,7 +69,7 @@ export interface Rig {
   readonly goal: View;
   /** The last touch was a tap: it went nowhere, and stopped nothing. */
   readonly tapped: boolean;
-  resize(width: number, height: number): void;
+  resize(width: number, height: number, room?: Room, unit?: number): void;
   down(id: number, x: number, y: number, now: number): void;
   move(id: number, x: number, y: number, now: number): void;
   up(id: number, now: number): void;
@@ -92,6 +108,10 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
   const camera = createCamera();
   const ray = new Raycaster();
   let [width, height] = [1, 1];
+  let room = NO_ROOM;
+  let unit = 1;
+  /** What the HUD leaves free. A view is in the middle of it, and all is counted from it. */
+  let free = { width: 1, height: 1 };
   let whole = wholeView(bounds, 1, 1);
   let view = whole;
   let flight: Flight | undefined;
@@ -108,20 +128,20 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
   let last = { x: 0, z: 0, at: 0 };
 
   const homeView = (): View =>
-    whole.cell >= WHOLE_IS_NEAR ? whole : within({ ...home, cell: Math.max(NEAR, whole.cell) });
-  const isGliding = () => Math.hypot(speed.x, speed.z) * (view.cell / SQRT3) > STILL;
+    whole.cell >= WHOLE_IS_NEAR * unit ? whole : within({ ...home, cell: Math.max(NEAR * unit, whole.cell) });
+  const isGliding = () => Math.hypot(speed.x, speed.z) * (view.cell / SQRT3) > STILL * unit;
 
   /** The same view, or the nearest to it that is allowed. */
   function within({ x, z, cell: wish }: View): View {
-    const cell = MathUtils.clamp(wish, whole.cell, Math.max(NEAREST, whole.cell));
+    const cell = MathUtils.clamp(wish, whole.cell, Math.max(NEAREST * unit, whole.cell));
     // All of it is in the middle. The nearer, the farther beyond the land's edge one may look: at last, till the edge is
     // half way from the middle of the screen to its side.
     const near = 1 - whole.cell / cell;
-    const seen = halfSeen(cell, width, height);
-    const room = (land: number, half: number) =>
+    const seen = halfSeen(cell, free.width, free.height);
+    const beyond = (land: number, half: number) =>
       near < 1e-3 ? 0 : MathUtils.clamp(land - half * (1 - near / 2), 0, land);
-    const across = room((bounds.right - bounds.left) / 2, seen.across);
-    const down = room((bounds.bottom - bounds.top) / 2, seen.down);
+    const across = beyond((bounds.right - bounds.left) / 2, seen.across);
+    const down = beyond((bounds.bottom - bounds.top) / 2, seen.down);
     return {
       x: MathUtils.clamp(x, whole.x - across, whole.x + across),
       z: MathUtils.clamp(z, whole.z - down, whole.z + down),
@@ -136,11 +156,14 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     if (held.z !== next.z) speed.z = 0;
     if (held.x === view.x && held.z === view.z && held.cell === view.cell) return;
     view = held;
-    lookAt(camera, view, height, bounds);
+    lookAt(camera, view, free.height, bounds);
   }
 
   function under(x: number, y: number, level: number): Vector3 {
-    ray.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
+    ray.setFromCamera(
+      new Vector2(((x - room.left) / free.width) * 2 - 1, 1 - ((y - room.top) / free.height) * 2),
+      camera,
+    );
     const hit = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -level), new Vector3());
     // The view leans down at every point of the screen, so there is always ground.
     return hit ?? new Vector3(view.x, level, view.z);
@@ -210,20 +233,26 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     get height() {
       return height;
     },
+    get room() {
+      return room;
+    },
+    get unit() {
+      return unit;
+    },
     get seen() {
-      return halfSeen(view.cell, width, height);
+      return pictured(view, width, height, room);
     },
     get isWhole() {
       return view.cell <= whole.cell * 1.01;
     },
     get isFar() {
-      return view.cell < FAR;
+      return view.cell < FAR * unit;
     },
     get isNearest() {
-      return view.cell >= Math.max(NEAREST, whole.cell) * 0.99;
+      return view.cell >= Math.max(NEAREST * unit, whole.cell) * 0.99;
     },
     get hasHome() {
-      return whole.cell < WHOLE_IS_NEAR;
+      return whole.cell < WHOLE_IS_NEAR * unit;
     },
     get moving() {
       return flight !== undefined || driven.x !== 0 || driven.z !== 0 || (grab === undefined && isGliding());
@@ -234,19 +263,24 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     get tapped() {
       return tapped;
     },
-    resize(newWidth, newHeight) {
+    resize(newWidth, newHeight, newRoom = NO_ROOM, newUnit = 1) {
       const isAll = ({ cell }: View) => cell <= whole.cell * 1.01;
       const [wasWhole, toWhole] = [isAll(view), flight !== undefined && isAll(flight.to)];
-      [width, height] = [newWidth, newHeight];
-      camera.aspect = width / height;
-      whole = wholeView(bounds, width, height);
+      [width, height, room, unit] = [newWidth, newHeight, newRoom, newUnit];
+      // On a glass that is too small for anything there is still a view.
+      free = {
+        width: Math.max(1, width - room.left - room.right),
+        height: Math.max(1, height - room.top - room.bottom),
+      };
+      camera.aspect = free.width / free.height;
+      whole = wholeView(bounds, free.width, free.height);
       view = wasWhole ? whole : within(view);
       // From here on, and not as far along as it was from there.
       if (flight) {
         const to = toWhole ? whole : within(flight.to);
         flight = { ...flight, from: view, to, gone: Math.min(0, flight.gone) };
       }
-      lookAt(camera, view, height, bounds);
+      lookAt(camera, view, free.height, bounds);
       if (grab) regrab();
     },
     down(id, x, y, now) {
@@ -269,7 +303,7 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
       if (!finger) return;
       [finger.x, finger.y] = [x, y];
       if (!moved) {
-        if (Math.hypot(x - began.x, y - began.y) < SLOP) return;
+        if (Math.hypot(x - began.x, y - began.y) < SLOP * unit) return;
         moved = true;
         tapped = false;
         regrab();
@@ -315,15 +349,15 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
       if (next.x === 0 && next.z === 0) {
         // It rolls out, as after a finger.
         if (!calm && (driven.x !== 0 || driven.z !== 0)) {
-          const unit = (DRIVE * SQRT3) / view.cell;
-          speed = { x: driven.x * unit, z: (driven.z * unit) / Math.sin(TILT) };
+          const by = (DRIVE * unit * SQRT3) / view.cell;
+          speed = { x: driven.x * by, z: (driven.z * by) / Math.sin(TILT) };
         }
       } else stop();
       driven = next;
     },
     approach(x, y) {
       const { x: atX, z } = under(x, y, heightAt(x, y));
-      fly({ x: atX, z, cell: NEAR });
+      fly({ x: atX, z, cell: NEAR * unit });
     },
     set(to) {
       stop();
@@ -344,17 +378,16 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     showWhole: () => fly(whole),
     reveal(x, z, above) {
       const to = flight?.to ?? view;
-      if (to.cell < FAR) {
-        fly({ x, z, cell: NEAR });
+      if (to.cell < FAR * unit) {
+        fly({ x, z, cell: NEAR * unit });
         return;
       }
       const dots = to.cell / SQRT3;
       const right = (x - to.x) * dots;
       const down = ((z - to.z) * Math.sin(TILT) - above * Math.cos(TILT)) * dots;
-      // More room below, where the buttons and the small map are.
-      const side = width / 2 - Math.min(width / 4, to.cell);
-      const upper = height / 2 - Math.min(height / 4, to.cell * 1.5);
-      const lower = height / 2 - Math.min(height * 0.4, 165);
+      const side = free.width / 2 - Math.min(free.width / 4, to.cell);
+      const upper = free.height / 2 - Math.min(free.height / 4, to.cell * 1.5);
+      const lower = free.height / 2 - Math.min(free.height / 4, to.cell);
       const over = (value: number, least: number, most: number) => value - MathUtils.clamp(value, least, most);
       const [byX, byZ] = [over(right, -side, side), over(down, -upper, lower)];
       if (byX !== 0 || byZ !== 0) fly({ ...to, x: to.x + byX / dots, z: to.z + byZ / dots / Math.sin(TILT) });
@@ -382,7 +415,7 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
       if (grab) return;
       const seconds = elapsed / 1000;
       if (driven.x !== 0 || driven.z !== 0) {
-        const by = (DRIVE * SQRT3 * seconds) / view.cell;
+        const by = (DRIVE * unit * SQRT3 * seconds) / view.cell;
         place({ ...view, x: view.x + driven.x * by, z: view.z + (driven.z * by) / Math.sin(TILT) });
       } else if (isGliding()) {
         place({ ...view, x: view.x + speed.x * seconds, z: view.z + speed.z * seconds });

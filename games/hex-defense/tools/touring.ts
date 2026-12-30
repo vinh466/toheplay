@@ -1,8 +1,14 @@
 // Measures how many pictures a second a machine draws, on a fixed tour over three lands full of towers and enemies: the
-// whole land, a flight to the keep, along a road at the width of a finger, and as near as one can go.
-import { readPieces } from '../client/scene/pieces.ts';
+// whole land, a flight to the keep, along a road at the width of a finger, and as near as one can go. The HUD is on, as in
+// the game, and the last land comes once more without it: what lies between the two is what the HUD costs.
+
+import { createHud, type Hud } from '../client/hud/hud.ts';
+import { playing } from '../client/hud/what.ts';
+import { measureOf } from '../client/hud/where.ts';
 import { toWorld } from '../client/scene/place.ts';
+import { readPieces } from '../client/scene/reader.ts';
 import { createRenderer, createScene } from '../client/scene/scene.ts';
+import { copyFor } from '../client/ui/copy.ts';
 import { button, el } from '../client/ui/dom.ts';
 import { UNIT } from '../rules/hex.ts';
 import { roadPoint } from '../rules/map.ts';
@@ -27,11 +33,44 @@ const LEGS = ['cả map', 'bay về thành', 'dọc đường, ô 54', 'dọc đ
 const sorted = (list: readonly number[]) => list.toSorted((a, b) => a - b);
 const at = (list: readonly number[], share: number) => sorted(list)[Math.floor(list.length * share)] ?? 0;
 
+const COPY = copyFor('vi');
+const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
+/** In a wave gold changes when an enemy falls. Twice a second is a busy one. */
+const GOLD_MS = 500;
+/** All that is on the screen in a wave, with an enemy by the keep. */
+const seen = (gold: number) =>
+  playing(
+    {
+      ...({
+        lives: 20,
+        gold,
+        wave: 7,
+        waves: 30,
+        phase: 'wave',
+        speed: 1,
+        isStill: false,
+        note: COPY.waveOn(7),
+      } as const),
+      hourOf: () => 'day',
+      coming: [],
+      view: { isWhole: false, isNearest: false, hasHome: true, isSettled: true },
+      mapRatio: 1,
+      danger: { x: 60, y: 300 },
+    },
+    COPY,
+  );
+
 /** Draws one land leg by leg, and tells for each how long its pictures took. */
-async function tour(box: HTMLElement, { map }: Tour['lands'][number], models: string, say: (leg: string) => void) {
+async function tour(
+  box: HTMLElement,
+  { map }: Tour['lands'][number],
+  models: string,
+  hud: Hud | undefined,
+  say: (leg: string) => void,
+) {
   const level = levelOn(map);
   const renderer = createRenderer();
-  box.replaceChildren(renderer.domElement);
+  box.replaceChildren(renderer.domElement, ...(hud ? [hud.element] : []));
   const bytes = Uint8Array.from(atob(models), (letter) => letter.charCodeAt(0)).buffer;
   const pieces = await readPieces(bytes);
   const began = performance.now();
@@ -39,6 +78,9 @@ async function tour(box: HTMLElement, { map }: Tour['lands'][number], models: st
   scene.setHour('day');
   scene.resize(renderer.domElement.clientWidth, renderer.domElement.clientHeight);
   const opened = performance.now() - began;
+  const { clientWidth: width, clientHeight: height } = renderer.domElement;
+  const isTouch = matchMedia('(pointer: coarse)').matches;
+  hud?.resize({ width, height, insets: NO_INSETS, measure: measureOf(width, height, isTouch, 'auto') });
   const { view } = scene;
   view.open(false);
   const state = full(level, 40, 150);
@@ -64,6 +106,8 @@ async function tour(box: HTMLElement, { map }: Tour['lands'][number], models: st
       } else view.step(gone);
       const start = performance.now();
       scene.draw(state, 0.5, now, undefined);
+      hud?.show(seen(Math.floor(now / GOLD_MS) % 1000));
+      hud?.draw(now);
       scripts.push(performance.now() - start);
       if (now - from > WARM_MS) times.push(gone);
     }
@@ -96,12 +140,24 @@ export async function measure({ lands, models, minutes }: Tour): Promise<string>
   const rows = [`màn hình ${innerWidth} × ${innerHeight}, ${devicePixelRatio} chấm; ${card}`, navigator.userAgent];
   const long = minutes > 0;
   const chosen = LANDS.slice(long ? -1 : 0).flatMap((name) => lands.find((land) => land.name === name) ?? []);
+  // A page nobody sees draws nothing, and its gaps would pass for slowness.
+  let hidden = 0;
+  const count = () => {
+    if (document.hidden) hidden += 1;
+  };
+  document.addEventListener('visibilitychange', count);
+  const hud = createHud({ copy: COPY, calm: false, parts: {}, press: () => {}, lost: () => {}, closes: () => {} });
+  hud.wear('milk');
+  const tours = chosen.map((land) => ({ land, hud: hud as Hud | undefined }));
+  const last = chosen.at(-1);
+  if (last && !long) tours.push({ land: last, hud: undefined });
   const start = performance.now();
   do {
-    for (const land of chosen) {
+    for (const { land, hud } of tours) {
       const minute = Math.round((performance.now() - start) / 60_000);
-      const title = long ? `${land.name}, phút ${minute}` : land.name;
-      const found = await tour(picture, land, models, (leg) => {
+      const name = hud ? land.name : `${land.name}, không HUD`;
+      const title = long ? `${name}, phút ${minute}` : name;
+      const found = await tour(picture, land, models, hud, (leg) => {
         line.textContent = `Đang đo ${title}: ${leg}. Xin đừng chạm và để màn hình sáng.`;
       });
       rows.push('', title, ...found);
@@ -109,6 +165,9 @@ export async function measure({ lands, models, minutes }: Tour): Promise<string>
   } while (performance.now() - start < minutes * 60_000);
   // The last picture's card was given back, and a browser shows a white box for it.
   picture.replaceChildren();
+  hud.dispose();
+  document.removeEventListener('visibilitychange', count);
+  rows.push('', `trang bị che ${hidden} lần`);
   text.value = rows.join('\n');
   text.hidden = false;
   line.textContent = 'Đo xong.';

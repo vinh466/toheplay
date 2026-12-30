@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { Camera, DirectionalLight, InstancedMesh, Mesh, Scene, type WebGLRenderer } from 'three';
 import { vi } from 'vitest';
-import { readPieces } from '../client/scene/pieces.ts';
+import { readPieces } from '../client/scene/reader.ts';
 import { createScene } from '../client/scene/scene.ts';
 import type { GameMap } from '../rules/map.ts';
 import { BAKED } from '../tools/bake.ts';

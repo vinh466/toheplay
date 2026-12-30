@@ -146,4 +146,20 @@ export const screens: readonly Screen[] = [
       await expect(game.getByRole('button', { name: /^Cung/ })).toBeVisible();
     },
   },
+  ...(
+    [
+      ['pause', ['Tạm dừng'], 'Rời game'],
+      ['settings', ['Tạm dừng', 'Cài đặt'], 'Áp dụng cho: Mọi map'],
+    ] as const
+  ).map(
+    ([name, path, last]): Screen => ({
+      name: `hex-defense-${name}`,
+      as: 'player',
+      open: async (page) => {
+        const game = await openGame(page, 'hex-defense', '#board');
+        for (const step of path) await game.getByRole('button', { name: step }).click();
+        await expect(game.getByRole('button', { name: last })).toBeVisible();
+      },
+    }),
+  ),
 ];

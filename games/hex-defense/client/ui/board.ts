@@ -9,7 +9,7 @@ export interface Board {
   readonly element: HTMLElement;
   /** Tells a screen reader. */
   say(text: string): void;
-  /** A line over the map, or none. A screen reader hears it too. */
+  /** What the HUD's line says now, or nothing: a screen reader hears it. */
   note(text: string): void;
   /** Lets go of every finger and key: the game stands still. */
   letGo(): void;
@@ -189,7 +189,7 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
 
   const spoken = el('p', 'unseen');
   spoken.setAttribute('aria-live', 'polite');
-  const note = el('p', 'note');
+  const note = el('p', 'unseen');
   // Always there, if empty: what appears together with its words is not read out everywhere.
   note.setAttribute('role', 'status');
   element.append(canvas, note, spoken);

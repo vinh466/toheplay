@@ -33,15 +33,23 @@ function gameManifest(): Plugin {
   };
 }
 
-/** The reader of packed models is a part of Three.js with an author and a licence of its own. */
-function decoderLicence(): Plugin {
+/** What comes with the game and has an author of its own, beside the packages that Vite lists. */
+const OTHERS = {
+  // A part of Three.js, the reader of packed models.
+  'meshoptimizer (inside three)': './node_modules/meshoptimizer/LICENSE.md',
+  'Nunito, a typeface': './client/ui/letters/OFL.txt',
+} as const;
+
+function otherLicences(): Plugin {
   return {
-    name: 'toheplay-decoder-licence',
+    name: 'toheplay-other-licences',
     apply: 'build',
     enforce: 'post',
     writeBundle({ dir = '' }) {
-      const licence = readFileSync(fileURLToPath(new URL('./node_modules/meshoptimizer/LICENSE.md', import.meta.url)));
-      appendFileSync(join(dir, LICENCES), `\n## meshoptimizer (inside three)\n\n${licence}`);
+      for (const [name, file] of Object.entries(OTHERS)) {
+        const licence = readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8');
+        appendFileSync(join(dir, LICENCES), `\n## ${name}\n\n${licence}`);
+      }
     },
   };
 }
@@ -66,7 +74,7 @@ export default defineConfig({
   root: fileURLToPath(new URL('./client', import.meta.url)),
   base: './',
   publicDir: false,
-  plugins: [withoutSketches(), gameManifest(), decoderLicence()],
+  plugins: [withoutSketches(), gameManifest(), otherLicences()],
   build: {
     outDir: fileURLToPath(new URL('./dist', import.meta.url)),
     emptyOutDir: true,

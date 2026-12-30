@@ -1,4 +1,4 @@
-// What a player can set, in one list: the drawer shows it, the store keeps it, and whoever is concerned asks for a
+// What a player can set, in one list: the HUD shows it, the store keeps it, and whoever is concerned asks for a
 // value by its name. A new setting is a line here, its words in ui/copy.ts, and one place that asks. Only what does
 // something is in the list. None of it ever reaches the rules: a preference never changes how a game turns out.
 
@@ -11,7 +11,11 @@ export interface Setting {
 }
 
 export const SETTINGS = {
-  /** Time runs slower while a cell is chosen or the drawer is open during a wave. */
+  /** The three palettes of the HUD (client/hud/skins.ts). */
+  palette: { options: ['milk', 'night', 'candy'], base: 'milk' },
+  /** How large the HUD and the land's cells are, against what the glass asks for (client/hud/where.ts). */
+  size: { options: ['small', 'auto', 'large'], base: 'auto', byDevice: true },
+  /** Time runs slower while a cell is chosen during a wave. */
   reading: { options: ['slow', 'same'], base: 'slow' },
   picture: { options: ['fine', 'simple'], base: 'fine', byDevice: true },
 } as const satisfies Readonly<Record<string, Setting>>;

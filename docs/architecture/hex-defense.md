@@ -11,6 +11,7 @@ sources:
   - docs/research/2026-12-29-acting-on-a-cell-and-last-forms.md
   - docs/research/2026-12-29-numbers-settings-and-growth.md
   - docs/research/2026-12-28-engines-and-growth.md
+  - docs/research/2026-12-30-a-hud-before-code.md
   - docs/decisions/0014-a-frame-for-many-games.md
 ---
 
@@ -43,7 +44,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `bots/` | Machines that play whole games: how they judge, three skills, what they are held against. Not part of what phones load | `rules`, `content` |
 | `client/scene/` | The picture: camera and what moves it, land, one file for each tower and enemy, what moves, the chosen block, hours | `rules`, `content`, Three.js |
 | `client/settings/` | What a player can set, and which value holds | nothing |
-| `client/ui/` | Panels, the drawer, buttons, words, fingers and keys on the map, the small map: plain DOM | `rules`, `content`, `client/settings`, the SDK for its types |
+| `client/hud/` | What is on the screen beside the land, as a list; where each thing stands; its drawing and its real buttons | `rules`, `content`, `client/settings`, `client/ui` for words, Three.js in what draws |
+| `client/ui/` | The panel at a chosen cell, words, letters, fingers and keys on the map, the small map: plain DOM | `rules`, `content`, `client/settings`, the SDK for its types |
 | `client/net/` *(td-coop)* | A seat in a room | `rules` |
 | `client/` | The flow, the clock, the save; the only place that knows all of the above | everything |
 
@@ -62,8 +64,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   gives all of it back when it is left *(td-screens; the scene can already go)*.
 - **The clock** turns screen time into whole steps, 20 a second. One picture brings at most 100 ms; a longer gap is
   dropped, not caught up. The picture is drawn between the last step and the next.
-- **Speed** is more steps for the same time. **Pause** is none; commands are still taken *(td-screens)*. **Reading** is
-  a fifth of the steps, alone and only while a cell is chosen or the drawer is open during a wave
+- **Speed** is more steps for the same time. **Pause** is none; commands are still taken, so one may look and build
+  while time stands. **Reading** is a fifth of the steps, alone and only while a cell is chosen during a wave
   ([Q-050](../questions.md#q-050-how-does-one-act); a setting); a line on the map says so. It is the clock's own affair:
   the rules never know, so a game is the same however long one reads.
 - **Drawn only when something changes**, so a waiting game costs no battery.
@@ -149,8 +151,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 
 - **Three.js on WebGL.** No other package draws: tried beside Three.js' own ways, the one for instances was three times
   slower.
-- **Layers, from the bottom:** water, land, things that stand on it, enemies and towers, soft light, then in DOM what
-  helps to find one's way, and the panels.
+- **Layers, from the bottom:** water, land, things that stand on it, enemies and towers, soft light; then [the
+  HUD](#9-the-hud-panels-and-input) on a canvas of its own, and the panel in DOM.
 - **The land is made of the free pack's pieces,** one for each cell: `tiles.ts` finds it by the sides at which a road, a
   river or the sea goes on, and how it is turned. They are merged in squares of about 45 cells. Each is one mesh with
   near shapes and simpler far ones, of which a picture draws one part. A square off the screen is not drawn. Near shapes
@@ -211,13 +213,15 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
 - **Another view is another object.** Whoever draws compares it with the one drawn last, so nothing is drawn while
   nothing moves.
 - **The board tells it what fingers, wheel and keys do** (`ui/board.ts`), through an interface of its own: `ui/` knows
-  no scene. The buttons, the small map and the arrow (`ui/finder.ts`, `ui/smallmap.ts`) are DOM and one small canvas
-  over the scene. They read the state and the view ten times a second, not in every picture, and only when one has
+  no scene. The buttons and the sign are the HUD's, the small map (`ui/smallmap.ts`) is a small canvas that the HUD
+  gives a place. They read the state and the view ten times a second, not in every picture, and only when one has
   changed.
+- **It looks at the part of the glass that the HUD leaves.** `roomFor` says how much is covered at each side; the
+  camera's middle, "home" and "the whole map" are those of the rest, while the land is drawn to every edge.
 - **The view is not kept:** a game that goes on begins at home.
 - **A page to try large lands** is made by `tools/try.ts`: one file with the real game on every sketched land, without
-  the hub, and a button that measures the machine it is open on by a fixed tour. `test/looking.ts` plays on it. No
-  player gets it.
+  the hub, and a button that measures the machine it is open on by a fixed tour, with the HUD and once without.
+  `test/looking.ts` plays on it. No player gets it.
 - **In co-op the camera is each player's own.** It is no order, so it never goes through the room and never changes the
   game.
 
@@ -246,10 +250,41 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
 - **Sound** is short M4A files decoded into memory, with groups for effects and music and at most 12 voices
   *(game-sound)*.
 
-## 9. Panels and input
+## 9. The HUD, panels and input
 
-- Plain DOM over one canvas. The panel is built again only when what it is for changes: WebKit drops a click whose
-  button was replaced under the finger.
+```text
+ state, settings, view ──► what.ts, screens.ts ──► a list of things: place, words, picture, whether it can be pressed
+                                                   │
+ glass, notch, measure ─► where.ts ────────────────┴─► the same list with a box for each
+                                                   │
+                                        ┌──────────┴──────────┐
+                                     paint.ts              press.ts
+                               Three.js, its own layer   real buttons, unseen
+```
+
+- **One list is drawn, pressed and spoken,** so the three cannot differ. A new thing is a line in `what.ts` and, if it
+  can be pressed, a line by its id in `game.ts`. What says what and where it stands knows no picture and no page: Node
+  tests it on every glass, in every state.
+- **A place, not a position.** A thing names one of [six
+  places](../questions.md#q-068-where-does-each-thing-of-the-hud-stand). Where a place is full, the last ones fold
+  behind one tile that turns to them.
+- **One measure** for its sizes, from the glass and the setting. The styles of the panel take it as `--measure`, and the
+  palette's colours as variables, so both change at once.
+- **A layer of its own** over the land, drawn only when the list, the glass or a palette changes or something moves:
+  while a wave runs and no number changes it is not drawn. A square for each shape; the shader works out round corners,
+  slope of colour, edge and shadow, so all shapes between two pictures are one draw.
+- **Letters are drawn by the browser** into one picture, at the size the glass shows them. Nunito (OFL), 600 and 800,
+  Latin and Vietnamese, lies in `ui/letters/`.
+- **Real buttons lie under what is drawn,** without colour. A touch is seen for 80 ms at least. Without WebGL for the
+  layer, or when the phone takes it away, they show themselves (`.plain`), and the game goes on.
+- **Loaded after the first picture:** the pause and the settings (`screens.ts`). **Loaded beside it:** what reads the
+  models (`scene/reader.ts`), for the game can begin with plain shapes.
+- **"Back"** closes the settings, then the pause; from the land it opens the pause, and lets go of a chosen cell first.
+  In the pause the game does not take it, so the player leaves
+  ([ADR-0018](../decisions/0018-a-game-may-hold-the-whole-screen.md)).
+
+- The panel at a chosen cell is plain DOM, until *td-act*. It is built again only when what it is for changes: WebKit
+  drops a click whose button was replaced under the finger.
 - A button asks `allowed()` and holds its command; keys press the same buttons.
 - Words live in one file for each language; no word is in the code of a panel.
 
@@ -324,10 +359,11 @@ fewer pixels; then smaller lands.
 | The same game and the same maps everywhere | Those games and every sketch in Node (`test/known.test.ts`, `test/sketch.test.ts`), Chromium and WebKit (`test/engines.ts`, run by `pnpm conformance`) | every pull request |
 | The land | Every land from the player's side without a hole, roads drawn as high as what stands and walks there, open to the right sides, and without a step; the cell under the finger however high (`test/world.test.ts`, `test/scene.test.ts`) | every commit |
 | The camera | What fingers, wheel, keys and buttons do with the view, on hills too (`test/camera.test.ts`); the same in a real page, by touch, mouse and keys, on the largest land, in Chromium and WebKit (`test/looking.ts`, run by `pnpm conformance`); and what ties the view to the game: a pause, the end, models that come late, who has the keys (`test/wired.ts`, run by the same) | every commit; every pull request |
+| The HUD | Every list on fifteen glasses and three sizes: nothing on another, nothing off the glass or under a notch, 44 px and more; how much it hides; words by 4.5 to 1 in each palette (`test/hud.test.ts`). In a real page: the pause, "back", the settings, that it rests, that it can be lost (`test/shown.ts`, run by `test/looking.ts`) | every commit; every pull request |
 | Models | Each source has its credit and its fingerprint; baking again gives the same file (`test/models.test.ts`) | every commit |
 | The cost of a picture | `tools/measure.ts`, run by `pnpm conformance` | every pull request |
 | The parts of the page | The borders, a look for each level, room for the fullest picture (`test/borders.test.ts`, `test/scene.test.ts`) | every commit |
-| A level that is left leaves nothing | Ten times in Chromium and WebKit, counted at WebGL (`test/leaving.ts`, run by `test/engines.ts`) | every pull request |
+| A level or a HUD that is left leaves nothing | Ten times in Chromium and WebKit, counted at WebGL (`test/leaving.ts`, run by `test/engines.ts`) | every pull request |
 | Balance | [The lab](#the-lab): each level by three kinds of bot at three strengths, against the targets of the game's page | by hand after a change of `content` or `rules` |
 | What the lab wrote down | It is of these rules and meets the targets; the first level is won as often as it says; what a bot expects of a tower is what the tower does (`test/bots.test.ts`) | every commit |
 | Networks | Two to four phones, simulated Wi-Fi, 4G, poor 4G, one that drops, one that is spoiled *(td-coop)* | a change of `rules` or `net` |
@@ -376,6 +412,7 @@ game wait for REQ-GAMES-013.
 | --- | --- | --- |
 | The phone takes the graphics memory back | "Đang lấy lại hình…", the game paused | draws again when it returns; after 5 seconds a button that opens the game again |
 | No WebGL | One line, today's | nothing more |
+| The HUD's layer cannot be had, or is lost | Plain buttons in its place | draws again when it returns |
 | A save fails | One line, and play goes on | tries again at the next command |
 | A save does not read | A new game; the lamps if they read | never repairs, never guesses |
 | A model or sound does not load | A plain shape, or silence | tries again at the next level |
@@ -386,9 +423,10 @@ game wait for REQ-GAMES-013.
 ## 14. Settings, hits and tallies
 
 **Settings.** What can be set is [on the game's page](../product/games/hex-defense.md#settings). One list, `SETTINGS` in
-`client/settings/list.ts`: options, base, and whether it is kept for touch and mouse apart. The drawer and the store
+`client/settings/list.ts`: options, base, and whether it is kept for touch and mouse apart. The HUD and the store
 read it, so a new setting is a line there, its words in both languages, which the type asks for, and one place that asks
-`get(id)`. Only what does something is in it: now the picture and the slower time; each packet adds its own.
+`get(id)`. Only what does something is in it: now the palette, the size, the slower time and the picture; each
+packet adds its own.
 
 | Whose | Which value holds, the first that is there |
 | --- | --- |

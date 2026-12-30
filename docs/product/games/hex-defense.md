@@ -347,7 +347,7 @@ stand, how often one touches and what the card says are [settings](#settings) of
 và phù hợp với game nhé", I want the HUD to be wholly the game's and to fit the game). [The
 design](../../research/2026-12-30-a-hud-of-its-own.md) is accepted
 ([Q-060](../../questions.md#q-060-who-holds-the-screen-while-a-game-is-played) to
-[Q-069](../../questions.md#q-069-which-look-does-the-hud-take)) and not built yet:
+[Q-069](../../questions.md#q-069-which-look-does-the-hud-take)):
 
 - **The game holds the whole screen** from the moment it is ready until it says that the player leaves.
 - **Three.js draws it over real buttons one does not see,** so keys and screen readers go on working.
@@ -359,7 +359,10 @@ design](../../research/2026-12-30-a-hud-of-its-own.md) is accepted
   places](../../questions.md#q-068-where-does-each-thing-of-the-hud-stand).
 - **The first opening goes straight into level 1;** from then on one meets the title, with "Chơi tiếp" (go on).
 - **Levels are islands in one sea;** the camera dives into the chosen one.
-- **The pause is a honeycomb;** a touch outside clears it, and one can look and build while time stands.
+- **The pause is a honeycomb** around "Tiếp tục" (go on): new game, settings, leave, sound. A touch outside clears it,
+  and one can look and build while time stands. A new game asks once more first: "Bỏ ván này?" (drop this game?) `[A]`.
+- **Held upright or sideways** `[A]`: every place has its spot for both, so the game no longer asks for one of them.
+- **A line that says a wave is over** goes after six seconds `[A]`.
 
 What is on each screen stays as below.
 
@@ -545,10 +548,12 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script | 220 kB gz | 213 | 209 |
+| Script before the first picture | 220 kB gz | 208 | 209 |
+| Script beside and after it | – | 22: what reads the models, the pause, the settings | – |
 | Models | 500 kB gz | 152, land and towers, near and far; 308 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | none | – |
-| Fonts | 70 kB | 67 | 67 |
+| Fonts | 70 kB | 46 | 67 |
+| What the HUD hides of 412 × 763 | 20% before a wave, 26% with everything | 20%, and 22% while the first line says what to do; at most 26% | 18%; 25% |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
 | To open a map, files there, CPU 6 times slower | 3 s | 0.2 to 0.3 s on that phone, for the land alone | 2.7 s; 3.6 to 4.0 for friends, a sixth to a quarter of it work the game will not do |
 | Draw calls | 60; 70 for the whole of a land for friends | 25 for the first level, 32 to 50 for the sixteen lands, 27 to 33 near; **37 to 86** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |

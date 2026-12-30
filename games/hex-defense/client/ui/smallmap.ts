@@ -19,18 +19,14 @@ export interface SmallMapAsks {
 
 export interface SmallMap {
   readonly element: HTMLCanvasElement;
-  /** 0 while it is not there. */
-  readonly width: number;
-  readonly height: number;
+  /** How wide it is for its height. Whoever places it makes it so large. */
+  readonly ratio: number;
   show(state: State, eye: Seeing): void;
 }
 
+/** What is in the picture: its middle on the ground, and half of what is seen across, and up and down. */
 export interface Seeing {
-  readonly view: Place;
-  readonly width: number;
-  readonly height: number;
-  readonly seen: { readonly across: number; readonly down: number };
-  readonly isWhole: boolean;
+  readonly seen: Place & { readonly across: number; readonly down: number };
 }
 
 const GRASS: Readonly<Record<Season, string>> = { green: '#5d9a5a', autumn: '#a8894a', snow: '#dfe3f0' };
@@ -48,9 +44,6 @@ const INK = {
   edge: '#1a1f3c',
   view: '#ffffff',
 } as const;
-/** It takes at most so much of the picture's width and height, and never more than so many points. */
-const PART = 0.32;
-const LARGEST = 150;
 /** A finger that goes on farther than this drags the view along. */
 const SLOP = 4;
 
@@ -70,18 +63,15 @@ export function createSmallMap(map: GameMap, season: Season, asks: SmallMapAsks)
   let dots = 0;
 
   /** The land itself, once for each size. */
-  function size(width: number, height: number): void {
-    const next = Math.min(LARGEST, width * PART) / wide;
-    const fits = Math.min(next, Math.min(LARGEST, height * PART) / high);
+  function size(): void {
+    const next = element.clientWidth / wide;
     const now = Math.min(2, window.devicePixelRatio);
-    if (fits === scale && now === dots) return;
-    [scale, dots] = [fits, now];
+    if (next === scale && now === dots) return;
+    [scale, dots] = [next, now];
     for (const one of [element, land]) {
       one.width = Math.round(wide * scale * dots);
       one.height = Math.round(high * scale * dots);
     }
-    element.style.width = `${wide * scale}px`;
-    element.style.height = `${high * scale}px`;
     const pen = land.getContext('2d');
     if (!pen) return;
     pen.setTransform(scale * dots, 0, 0, scale * dots, -left * scale * dots, -top * scale * dots);
@@ -124,16 +114,10 @@ export function createSmallMap(map: GameMap, season: Season, asks: SmallMapAsks)
 
   return {
     element,
-    get width() {
-      return element.hidden ? 0 : wide * scale;
-    },
-    get height() {
-      return element.hidden ? 0 : high * scale;
-    },
-    show(state, { view, width, height, seen, isWhole }) {
-      element.hidden = isWhole;
-      if (isWhole) return;
-      size(width, height);
+    ratio: wide / high,
+    show(state, { seen }) {
+      if (element.hidden) return;
+      size();
       const pen = element.getContext('2d');
       if (!pen) return;
       pen.setTransform(1, 0, 0, 1, 0, 0);
@@ -158,7 +142,7 @@ export function createSmallMap(map: GameMap, season: Season, asks: SmallMapAsks)
         mark(asks.place({ q: q / UNIT, r: r / UNIT }), 1.8, INK.foe);
       }
       const [across, down] = [seen.across * scale, seen.down * scale];
-      const [x, y] = [(view.x - left) * scale, (view.z - top) * scale];
+      const [x, y] = [(seen.x - left) * scale, (seen.z - top) * scale];
       // Never quite off the small map, or one side of the frame would be missing.
       const [x1, x2] = [Math.max(1, x - across), Math.min(wide * scale - 1, x + across)];
       const [y1, y2] = [Math.max(1, y - down), Math.min(high * scale - 1, y + down)];

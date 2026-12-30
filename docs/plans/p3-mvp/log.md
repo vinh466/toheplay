@@ -617,3 +617,15 @@ Append-only. Newest last.
     CI runs](../../guides/development.md#what-ci-runs).
   - **Found by it:** the self-test's sample game that needs insets passed once in WebKit. What breaks it was loaded after
     the game, so `init` could come before it listened. It is loaded first now.
+- **2026-12-30. `td-hud` is built.** Thủ Thành holds the whole screen, and all one sees while playing is the game's own:
+  lives and gold, the string of waves, who comes next, the camera, speed, the pause as a honeycomb, the settings, in
+  three palettes. No header any more. What it weighs, hides and changed from the trial is in [the
+  packet](packets/td-hud.md#report).
+  - **A phone loads** 208 of 220 kB of script before the first picture, and 22 beside and after it: 230 in all, 17 more
+    than before. Fonts went from 67 to 46 kB.
+  - **A picture found what the tests did not:** with four kinds of enemies the last count lay under the button. The test
+    knows it now.
+  - **The wheel that did not zoom** in WebKit's walk over the valley: not seen again; the walk was written anew for the
+    HUD, and gives the browser time where it may keep a move for its next picture.
+  - **Not tried:** a real phone. `pnpm --filter @toheplay/game-hex-defense try <file.html>` makes the page that measures
+    with the HUD and once without, and counts how often the page was hidden.

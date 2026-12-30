@@ -4,8 +4,9 @@ import type { JsonValue, Session } from '@toheplay/game-sdk';
 import '../client/ui/style.css';
 import './trying.css';
 import { type Playing, startGame } from '../client/game.ts';
-import { type Pieces, readPieces, standIns } from '../client/scene/pieces.ts';
+import { type Pieces, standIns } from '../client/scene/pieces.ts';
 import { surfaceAt, toWorld } from '../client/scene/place.ts';
+import { readPieces } from '../client/scene/reader.ts';
 import { button, el } from '../client/ui/dom.ts';
 import type { Hex } from '../rules/hex.ts';
 import { HOURS, type Hour, SEASONS, type Season } from '../rules/level.ts';
@@ -75,8 +76,17 @@ bar.append(
   button('', () => measure({ lands, models, minutes: 20 }), 'Đo 20 phút'),
 );
 
+// The game alone, as large as the page.
+if (asked.has('bare')) {
+  bar.hidden = true;
+  document.documentElement.style.setProperty('--bar', '0px');
+}
+
 /** What the hub would do, for tests. */
-const hub = { pause: () => {}, resume: () => {} };
+const hub = { pause: () => {}, resume: () => {}, back: () => false, tell: () => {}, left: 0, muted: true };
+/** With `#insets=47,0,34,0` there is a notch: above, right, below, left. */
+const [top = 0, right = 0, bottom = 0, left = 0] = (asked.get('insets') ?? '').split(',').map(Number);
+const insets = { top, right, bottom, left };
 /** With `#late` in the address the models come when a test says so. */
 const late = asked.has('late') ? Promise.withResolvers<Pieces>() : undefined;
 /** What was saved last, for tests. */
@@ -85,12 +95,22 @@ const session: Session = {
   seed: 1,
   lastSave: null,
   locale: asked.get('locale') === 'en' ? 'en' : 'vi',
-  muted: true,
+  get muted() {
+    return hub.muted;
+  },
   theme: 'dark',
-  insets: { top: 0, right: 0, bottom: 0, left: 0 },
-  setMuted: () => {},
-  leave: () => {},
-  onBack: () => () => {},
+  insets,
+  setMuted: (muted) => {
+    hub.muted = muted;
+    hub.tell();
+  },
+  leave: () => {
+    hub.left += 1;
+  },
+  onBack: (hear) => {
+    hub.back = hear;
+    return () => {};
+  },
   save: (data) => {
     kept = data;
     return Promise.resolve();
@@ -103,12 +123,20 @@ const session: Session = {
     hub.resume = hear;
     return () => {};
   },
-  onSettings: () => () => {},
+  onSettings: (hear) => {
+    hub.tell = () => hear({ theme: 'dark', muted: hub.muted, insets });
+    return () => {};
+  },
 };
 const bytes = Uint8Array.from(atob(models), (letter) => letter.charCodeAt(0)).buffer;
 /** What the page gives to a test. */
 export interface Trying extends Playing {
   readonly kept: JsonValue;
+  readonly muted: boolean;
+  /** How often the game was left. */
+  readonly left: number;
+  /** The player goes back; true if that stayed in the game. */
+  back(): boolean;
   pause(): void;
   resume(): void;
   /** The models come. */
@@ -140,9 +168,19 @@ readPieces(bytes).then((pieces) => {
     get scene() {
       return playing.scene;
     },
+    get hudDrawn() {
+      return playing.hudDrawn;
+    },
     get kept() {
       return kept;
     },
+    get muted() {
+      return hub.muted;
+    },
+    get left() {
+      return hub.left;
+    },
+    back: () => hub.back(),
     pause: () => hub.pause(),
     resume: () => hub.resume(),
     arrive: () => late?.resolve(pieces),

@@ -1,5 +1,5 @@
-// The panel below the map: what one can do now, for the chosen cell or for the whole map. It is shown a state and says
-// what was asked for; it changes nothing by itself.
+// The panel: what one can do with the chosen cell, and how the game ended. It is shown a state and says what was asked
+// for; it changes nothing by itself. Where it stands is the HUD's (client/hud/where.ts).
 import { TOWERS, type TowerKind } from '../../content/units.ts';
 import { allowed, type Command, type State, sellValue, type Tower, towerAt, upgradeCost } from '../../rules/game.ts';
 import type { Hex } from '../../rules/hex.ts';
@@ -9,8 +9,9 @@ import { button, el, write } from './dom.ts';
 
 export interface Panel {
   readonly element: HTMLElement;
-  /** `message` takes the place of the panel's own line. */
-  show(state: State, chosen: Hex | undefined, message: string): void;
+  show(state: State, chosen: Hex | undefined): void;
+  /** There is nothing to choose now, and no end to tell. */
+  readonly isEmpty: boolean;
   /** The tower whose button was last looked at, for its reach on the map. */
   readonly hinted: TowerKind;
 }
@@ -33,8 +34,7 @@ export function createPanel(copy: Copy, level: Level, player: number, asks: Pane
   let hinted = firstTower;
   /** What the panel is for. It is built again only when this changes: WebKit drops a click whose button is new. */
   let shown = '';
-  let message = '';
-  /** The panel's line, and what it says when there is no message. */
+  /** The panel's line, and what it says now. */
   let said = el('span');
   let says = () => '';
   /** The buttons that give an order: each is open while its order is allowed. */
@@ -58,12 +58,6 @@ export function createPanel(copy: Copy, level: Level, player: number, asks: Pane
     return box;
   }
 
-  function waveParts(state: State): Node[] {
-    if (state.phase === 'wave') return [head(() => copy.waveOn(state.wave))];
-    const go = button('go wide', () => asks.order({ type: 'wave', player }), copy.start(state.wave + 1));
-    return [head(() => copy.pickCell), act(go, 'wave')];
-  }
-
   function buildParts({ q, r }: Hex): Node[] {
     const row = el('div', 'row');
     for (const kind of level.towers) {
@@ -74,7 +68,7 @@ export function createPanel(copy: Copy, level: Level, player: number, asks: Pane
       choice.title = copy.about[kind];
       const hint = () => {
         hinted = kind;
-        write(said, message || says());
+        write(said, says());
         asks.hint();
       };
       choice.addEventListener('pointerenter', hint);
@@ -109,15 +103,14 @@ export function createPanel(copy: Copy, level: Level, player: number, asks: Pane
   function partsFor(state: State, chosen: Hex | undefined, tower: Tower | undefined): Node[] {
     if (state.phase === 'won' || state.phase === 'lost') return endParts(state);
     if (tower) return towerParts(tower);
-    return chosen ? buildParts(chosen) : waveParts(state);
+    return chosen ? buildParts(chosen) : [];
   }
 
   return {
     element,
-    show(state, chosen, next) {
-      message = next;
+    show(state, chosen) {
       const tower = chosen && towerAt(state, chosen);
-      const key = JSON.stringify(chosen ? [chosen, tower?.kind, tower?.level] : [state.phase, state.wave]);
+      const key = JSON.stringify(chosen ? [chosen, tower?.kind, tower?.level] : state.phase);
       const active = document.activeElement;
       const focused = active instanceof HTMLElement && element.contains(active) ? active.dataset.act : undefined;
       if (key !== shown) {
@@ -126,7 +119,7 @@ export function createPanel(copy: Copy, level: Level, player: number, asks: Pane
         orders.clear();
         element.replaceChildren(...partsFor(state, chosen, tower));
       }
-      write(said, message || says());
+      write(said, says());
       // Gold comes in during a wave: the buttons it opens change in place.
       for (const [choice, order] of orders) choice.disabled = !allowed(level, state, order);
       // The keys go on from the same button if it is still there and open, and from the map if not.
@@ -134,6 +127,9 @@ export function createPanel(copy: Copy, level: Level, player: number, asks: Pane
       const same = element.querySelector<HTMLElement>(`[data-act="${focused}"]:enabled`);
       if (!same) asks.focusMap();
       else if (document.activeElement !== same) same.focus();
+    },
+    get isEmpty() {
+      return element.childElementCount === 0;
     },
     get hinted() {
       return hinted;

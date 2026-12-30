@@ -1,5 +1,6 @@
 // The flow: it holds the state, gives commands to the rules, moves them with the clock, and keeps every command before
-// the player can leave. It is the only one that knows the rules, the scene (scene/) and the panels (ui/) together.
+// the player can leave. It is the only one that knows the rules, the scene (scene/), the HUD (hud/) and what of the page
+// lies over the land (ui/) together.
 import type { Session } from '@toheplay/game-sdk';
 import { createHaptics, createSound, prefersReducedMotion } from '@toheplay/game-ui';
 import type { WebGLRenderer } from 'three';
@@ -20,26 +21,36 @@ import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { createClock, MAX_FRAME_MS, READING_PACE } from './clock.ts';
 import { createFrames } from './frames.ts';
+import { createHud } from './hud/hud.ts';
+import { isPressed, playing, type Thing } from './hud/what.ts';
+import { type Glass, measureOf, roomFor } from './hud/where.ts';
 import { readSave, SPEEDS, type Speed, writeSave } from './save.ts';
 import { hourOf } from './scene/hours.ts';
 import type { Pieces } from './scene/pieces.ts';
 import { surfaceAt, toWorld } from './scene/place.ts';
 import { createRenderer, createScene, type LevelScene, type Preview } from './scene/scene.ts';
-import { createSettings } from './settings/store.ts';
-import { createBoard } from './ui/board.ts';
+import { SETTING_IDS } from './settings/list.ts';
+import { createSettings, type Scope } from './settings/store.ts';
+import { createBoard, NEARER } from './ui/board.ts';
 import { copyFor } from './ui/copy.ts';
 import { el } from './ui/dom.ts';
-import { createDrawer } from './ui/drawer.ts';
-import { createFinder } from './ui/finder.ts';
 import { createPanel } from './ui/panel.ts';
-import { createStats } from './ui/stats.ts';
+import { createSmallMap } from './ui/smallmap.ts';
 
 const PLAYER = 0;
 /** During a wave the game is kept this often too, so a phone that dies loses seconds. */
 const KEEP_EVERY_MS = 3000;
 
-/** The small map, the arrow and the buttons of the view follow it this often. */
+/** The small map, the sign of danger and the buttons of the view follow it this often. */
 const FIND_EVERY_MS = 100;
+/** A finger may be on its way to press again what leads to the whole land, so it goes only this long after one is there. */
+const SETTLES_MS = 1000;
+/** About as high as the panel is, in the HUD's points, before it can be measured. */
+const PANEL = 132;
+/** The pause and the settings are asked for this long after the first picture. */
+const AFTER_FIRST_MS = 600;
+/** How long a line stays that only tells what is over. */
+const TOLD_MS = 6000;
 
 export interface GameOf {
   readonly session: Session;
@@ -54,7 +65,12 @@ export interface GameOf {
 /** For tools and tests. */
 export interface Playing {
   readonly scene: LevelScene;
+  /** How often the HUD was drawn. */
+  readonly hudDrawn: number;
 }
+
+/** What the player has open: the land, or something over it. Time goes on only on the land. */
+type Screen = 'play' | 'pause' | 'settings';
 
 /** Without a graphics card there is only a line that says so. */
 export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }: GameOf): Playing | undefined {
@@ -68,11 +84,18 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   const device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
   const settings = createSettings(saved.settings, level.id, device);
   let chosen: Hex | undefined;
+  /** The hub let the game stand still; nothing is drawn and nothing answers. */
   let paused = false;
+  let screen: Screen = 'play';
+  let glass: Glass = { width: 1, height: 1, insets: session.insets, measure: 1 };
+  /** The player let time stand and looks at the land; one may build. */
+  let isStill = false;
+  let isSure = false;
+  let scope: Scope = 'all';
   let message = saved.dropped ? copy.dropped : '';
   /** The picture is out of date. Between waves nothing moves, so nothing is drawn and the phone rests. */
   let stale = true;
-  /** So are the small map and the buttons of the view. */
+  /** So is what follows the view: the small map, the sign of danger, the buttons of the camera. */
   let unfound = true;
 
   let renderer: WebGLRenderer;
@@ -106,39 +129,27 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   const haptics = createHaptics({ enabled: !session.muted });
 
   const over = () => state.phase === 'won' || state.phase === 'lost';
-  const stats = createStats(
-    copy,
-    () => {
-      if (paused) return;
-      speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
-      keep();
-      render();
-    },
-    // Also while the hub has paused the game: a setting is no order, and the game stands still all the same.
-    () => drawer.open(),
-  );
+  const isRunning = () => screen === 'play' && !isStill;
   const board = createBoard(canvas, copy, {
     map,
     view: () => scene.view,
     pick: (x, y) => scene.pick(x, y, state.towers),
-    awake: () => !paused,
-    open: () => !paused && !over(),
+    awake: () => !paused && screen === 'play',
+    open: () => !paused && screen === 'play' && !over(),
     chosen: () => chosen,
     middle,
     choose,
     zoom,
     reveal,
   });
-  const finder = createFinder(copy, level, {
-    view: () => scene.view,
-    awake: () => !paused,
+  const small = createSmallMap(map, level.look.season, {
     place: ({ q, r }) => toWorld(q, r),
-    onScreen,
-    zoom,
-    focusMap: () => canvas.focus(),
-    say: board.say,
+    go: (place, isFirst) => {
+      if (paused) return;
+      if (isFirst) scene.view.fly(place);
+      else scene.view.set(place);
+    },
   });
-  board.element.append(...finder.parts);
   const panel = createPanel(copy, level, PLAYER, {
     order: give,
     close: () => choose(undefined),
@@ -148,20 +159,188 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     },
     focusMap: () => canvas.focus(),
   });
-  const drawer = createDrawer(copy, settings, {
-    changed: () => {
-      scene.setQuality(settings.get('picture'));
-      size();
+  const hud = createHud({
+    copy,
+    calm,
+    parts: { map: small.element, panel: panel.element },
+    press: (id) => {
+      if (!paused) presses[id]?.();
+    },
+    lost: () => canvas.focus(),
+    closes: () => {
+      if (paused) return;
+      if (screen === 'settings') turnTo('pause');
+      else if (screen === 'pause') turnTo('play');
+      else choose(undefined);
+    },
+  });
+  hud.wear(settings.get('palette'));
+  root.replaceChildren(board.element, hud.element);
+
+  // Not needed for the first picture. If it does not come, time stands and goes on all the same.
+  let screens: typeof import('./hud/screens.ts') | undefined;
+  async function loadScreens(): Promise<void> {
+    if (screens) return;
+    try {
+      screens = await import('./hud/screens.ts');
+      if (screen !== 'play') turnTo(screen);
+    } catch (error) {
+      console.warn('Thủ Thành has no pause and no settings:', error);
+    }
+  }
+
+  /** What happens when a thing of the HUD is pressed, by its id. */
+  const presses: Readonly<Record<string, (() => void) | undefined>> = {
+    pause: () => turnTo('pause'),
+    speed: () => {
+      speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
       keep();
       render();
     },
-    turned: render,
-  });
-  root.replaceChildren(stats.element, board.element, panel.element, drawer.element);
+    nearer: () => zoom(NEARER),
+    farther: () => zoom(1 / NEARER),
+    whole: () => scene.view.showWhole(),
+    home: () => scene.view.goHome(),
+    danger: () => scene.view.fly(toWorld(map.keep.q, map.keep.r)),
+    wave: () => give({ type: 'wave', player: PLAYER }),
+    on: () => {
+      isStill = false;
+      turnTo('play');
+    },
+    aside: () => {
+      isStill = true;
+      turnTo('play');
+    },
+    again: () => {
+      // What was built and won so far is worth a second touch.
+      if (!isSure && (state.wave > 0 || state.towers.length > 0)) {
+        isSure = true;
+        render();
+        return;
+      }
+      restart();
+    },
+    settings: () => turnTo('settings'),
+    back: () => turnTo('pause'),
+    leave: () => {
+      keep();
+      session.leave();
+    },
+    sound: () => session.setMuted(!session.muted),
+    scope: () => {
+      scope = scope === 'all' ? 'map' : 'all';
+      render();
+    },
+    reset: () => {
+      settings.reset();
+      adjust();
+    },
+    ...Object.fromEntries(
+      SETTING_IDS.map((id) => [
+        `set-${id}`,
+        () => {
+          if (screens) settings.choose(id, screens.nextOf(settings, id), scope);
+          adjust();
+        },
+      ]),
+    ),
+  };
 
-  /** Time runs slower while the player looks at something during a wave, if they want it so. */
-  const isReading = () =>
-    state.phase === 'wave' && (chosen !== undefined || drawer.isOpen) && settings.get('reading') === 'slow';
+  /** A setting is another one. */
+  function adjust(): void {
+    scene.setQuality(settings.get('picture'));
+    hud.wear(settings.get('palette'));
+    size();
+    keep();
+    render();
+  }
+
+  function turnTo(next: Screen): void {
+    const before = screen;
+    screen = next;
+    isSure = false;
+    if (next !== 'play') {
+      board.letGo();
+      void loadScreens();
+    }
+    render();
+    // The keys go on where the eye does.
+    if (next === 'pause') hud.focus(before === 'settings' ? 'settings' : 'on');
+    else if (next === 'settings') hud.focus('back');
+    else if (before !== 'play') hud.focus(isStill ? 'on' : 'pause');
+  }
+
+  /** Time runs slower while the player looks at a cell during a wave, if they want it so. */
+  const isReading = () => state.phase === 'wave' && chosen !== undefined && settings.get('reading') === 'slow';
+
+  /** The view has shown the whole land since then. */
+  let wholeSince = Number.NEGATIVE_INFINITY;
+  const isSettled = () => {
+    const isOnIt = ['farther', 'whole'].includes(document.activeElement?.id ?? '');
+    const isByKeys = isOnIt && document.activeElement?.matches(':focus-visible');
+    return !isByKeys && performance.now() - wholeSince > SETTLES_MS;
+  };
+  let wasSettled = true;
+
+  /** The wave whose danger has been told: once is enough. */
+  let warned = 0;
+  function danger() {
+    if (state.wave < warned) warned = 0;
+    if (!isPressed(state, level)) return undefined;
+    const at = onScreen(map.keep);
+    const { width, height, room } = scene.view;
+    // An open panel may hide the keep.
+    const lowest = panel.isEmpty ? height : height - room.bottom;
+    if (at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= lowest) return undefined;
+    if (warned !== state.wave) board.say(copy.look.danger);
+    warned = state.wave;
+    return at;
+  }
+
+  function line(): string {
+    if (message) return message;
+    if (isStill) return copy.pause.still;
+    if (isReading()) return copy.slowed;
+    const isNew = state.wave === 0 && state.towers.length === 0 && !chosen;
+    return isNew && state.phase === 'ready' ? copy.pickCell : '';
+  }
+
+  function things(): Thing[] {
+    const { wave, phase, lives, gold } = state;
+    const waves = level.waves.length;
+    if (screens && screen === 'pause') return screens.pause({ wave, waves, isMuted: session.muted, isSure }, copy);
+    if (screens && screen === 'settings') return screens.settings(settings, scope, copy);
+    const { isWhole, isNearest, hasHome } = scene.view;
+    if (!isWhole) wholeSince = Number.POSITIVE_INFINITY;
+    else if (wholeSince === Number.POSITIVE_INFINITY) wholeSince = performance.now();
+    wasSettled = isSettled();
+    return playing(
+      {
+        lives,
+        gold: gold[PLAYER] ?? 0,
+        wave,
+        waves,
+        phase,
+        speed,
+        hourOf: (n) => hourOf(level.look, n),
+        coming: level.waves[wave]?.groups ?? [],
+        isStill: isStill || screen !== 'play',
+        note: line(),
+        panel: panel.isEmpty ? undefined : panel.element.offsetHeight / glass.measure || PANEL,
+        view: { isWhole, isNearest, hasHome, isSettled: wasSettled },
+        mapRatio: small.ratio,
+        danger: danger(),
+      },
+      copy,
+    );
+  }
+
+  function tell(): void {
+    const isOver = screens !== undefined && screen !== 'play';
+    board.element.inert = isOver;
+    hud.show(things(), isOver);
+    small.show(state, scene.view);
+  }
 
   let kept = 0;
   function keep(): void {
@@ -183,16 +362,16 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     unfound = true;
     // A wave may bring the next hour; without motion it is there at once.
     scene.setHour(hourOf(level.look, state.wave), calm ? undefined : performance.now());
-    const { lives, gold, wave } = state;
-    stats.show({ lives, gold: gold[PLAYER] ?? 0, wave, waves: level.waves.length, speed });
-    panel.show(state, chosen, message);
-    board.note(isReading() ? copy.slowed : '');
+    panel.show(state, chosen);
+    board.note(line());
+    tell();
   }
 
   function give(order: Command): void {
     if (paused || !command(level, state, order)) return;
     message = '';
     if (order.type === 'sell') chosen = undefined;
+    if (order.type === 'wave') board.say(copy.waveOn(state.wave));
     sound.play(order.type === 'wave' ? 'pop' : 'merge');
     haptics.play('tap');
     keep();
@@ -204,9 +383,10 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     state = newGame(level);
     chosen = undefined;
     message = '';
+    isStill = false;
     scene.view.open(true);
     keep();
-    render();
+    turnTo('play');
   }
 
   function onScreen({ q, r }: Hex) {
@@ -215,10 +395,10 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   }
 
   function middle(): Hex | undefined {
-    const { width, height } = scene.view;
+    const { width, height, room } = scene.view;
     const off = (hex: Hex) => {
       const { x, y } = onScreen(hex);
-      return Math.hypot(x - width / 2, y - height / 2);
+      return Math.hypot(x - (width + room.left - room.right) / 2, y - (height + room.top - room.bottom) / 2);
     };
     const free = map.cells.filter(({ ground }) => ground === 'grass').map((hex) => ({ hex, off: off(hex) }));
     return free.toSorted((a, b) => a.off - b.off)[0]?.hex;
@@ -261,7 +441,13 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
         haptics.play('error');
       }
       if (event.type === 'wave-cleared') {
-        message = copy.cleared(state.wave);
+        const told = copy.cleared(state.wave);
+        message = told;
+        setTimeout(() => {
+          if (message !== told) return;
+          message = '';
+          render();
+        }, TOLD_MS);
         sound.play('levelUp');
       }
       if (event.type === 'won') {
@@ -295,15 +481,17 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   /** Ten times a second is enough for what lies over the picture, and nothing at all while nothing changes. */
   function find(now: number): void {
     const { view } = scene.view;
-    if ((!unfound && view === foundFrom) || now - found < FIND_EVERY_MS) return;
+    const isSame = !unfound && view === foundFrom && wasSettled === isSettled();
+    if (isSame || now - found < FIND_EVERY_MS) return;
     [unfound, found, foundFrom] = [false, now, view];
-    finder.show(state);
+    tell();
   }
 
   const frames = createFrames((now, elapsed) => {
     scene.view.step(Math.min(elapsed, MAX_FRAME_MS));
-    const { steps, between } = clock.advance(elapsed, isReading() ? speed * READING_PACE : speed);
-    const moving = state.phase === 'wave';
+    const pace = !isRunning() ? 0 : isReading() ? speed * READING_PACE : speed;
+    const { steps, between } = clock.advance(elapsed, pace);
+    const moving = state.phase === 'wave' && isRunning();
     for (let i = 0; i < steps; i++) {
       // Between waves the rules stand still, so a map left open costs nothing and changes nothing.
       if (state.phase !== 'wave') break;
@@ -311,9 +499,10 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       if (!calm) scene.show(events, now);
       hear(events);
     }
-    if (state.phase === 'wave' && now - kept > KEEP_EVERY_MS) keep();
+    if (moving && now - kept > KEEP_EVERY_MS) keep();
     if (steps > 0 && moving) render();
     find(now);
+    hud.draw(now);
     if (!moving && !stale && !scene.busy) return;
     stale = false;
     scene.draw(state, state.phase === 'wave' ? between : 1, calm ? 0 : now, preview());
@@ -323,22 +512,31 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   canvas.addEventListener('webglcontextrestored', () => size());
   let isOpen = false;
   function fit(): void {
-    const { clientWidth, clientHeight } = board.element;
-    scene.resize(clientWidth, clientHeight);
+    const { clientWidth: width, clientHeight: height } = board.element;
+    const measure = measureOf(width, height, device === 'touch', settings.get('size'));
+    glass = { width, height, insets: session.insets, measure };
+    scene.resize(width, height, roomFor(glass), measure);
+    hud.resize(glass);
     // Only now is it known how much of the land there is room for.
-    if (!isOpen && clientWidth > 0 && clientHeight > 0) {
+    if (!isOpen && width > 0 && height > 0) {
       isOpen = true;
       scene.view.open(!saved.game);
     }
     unfound = true;
   }
   /** At once, for a canvas is emptied by its new size and would blink; and while the game is paused no picture follows. */
-  const drawNow = () => scene.draw(state, 1, 0, preview());
+  function drawNow(): void {
+    scene.draw(state, 1, 0, preview());
+    tell();
+    hud.draw(performance.now());
+  }
   function size(): void {
     fit();
     drawNow();
   }
   new ResizeObserver(size).observe(board.element);
+  // It is as high as its words need, and stands on the lower edge.
+  new ResizeObserver(tell).observe(panel.element);
   size();
   later?.then((models) => {
     if (!models.real) return;
@@ -369,17 +567,31 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     paused = false;
     run();
   });
-  session.onSettings((settings) => {
-    sound.setMuted(settings.muted);
-    haptics.setEnabled(!settings.muted);
+  session.onSettings(({ muted, insets }) => {
+    sound.setMuted(muted);
+    haptics.setEnabled(!muted);
+    if (JSON.stringify(insets) !== JSON.stringify(glass.insets)) size();
+    render();
+  });
+  session.onBack(() => {
+    if (screen === 'settings') turnTo('pause');
+    else if (screen === 'pause' || over()) return false;
+    else if (chosen) choose(undefined);
+    else turnTo('pause');
+    return true;
   });
   document.addEventListener('visibilitychange', () => (document.hidden ? frames.halt() : run()));
 
   render();
   run();
+  // The first picture stands before the rest is asked for.
+  setTimeout(loadScreens, AFTER_FIRST_MS);
   return {
     get scene() {
       return scene;
+    },
+    get hudDrawn() {
+      return hud.drawn;
     },
   };
 }

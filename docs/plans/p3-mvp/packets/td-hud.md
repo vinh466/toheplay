@@ -97,5 +97,28 @@ excused: the trial's white on red is one.
 
 ## Report
 
-The phone's numbers with both ways of layering; what the script weighs in each file; what of the trial was changed and
-why.
+Built 2026-12-30. **Still to come: the owner's phone,** with the HUD on, both ways of layering, "back" and the notch.
+
+| Script, gzip | |
+| --- | --- |
+| Before the first picture | 208 kB of 220 |
+| Beside it: what reads the models | 21 kB |
+| After it: the pause and the settings | 1 kB |
+| Fonts | 46 kB of 70 |
+
+- **All of it was 227 kB at first,** 7 more than allowed. What reads the models went into a file of its own, loaded at
+  the same time, since the game can begin with plain shapes. A phone still loads 230 kB in the end, 17 more than before.
+- **The HUD hides** 20% of 412 × 763 before a wave, 22% while the first line says what to do, and at most 26%. With four
+  kinds of enemies the plate was larger; now the wave's name stands beside them and the button below.
+
+| Changed from the trial | Why |
+| --- | --- |
+| Milk's grey words on what is off; the red of selling with dark words; night's plate 90% dense, candy's faces darker | 4.5 to 1 |
+| The veil over the land 70%, not 56% | white words at noon |
+| The camera's buttons two by two on a low glass | one above the other there was no room |
+| "Chơi lại" (play again) asks "Bỏ ván này?" once more | one touch would lose a game `[A]` |
+| `"orientation": "any"` in `game.json` | the HUD stands on a phone held sideways too `[A]` |
+| "Wave n is over" goes after six seconds | it would stay until the next wave `[A]` |
+
+**Not here:** the title, the islands and the result (`td-screens`); buttons at the chosen cell (`td-act`). The panel for
+building and the end of a game are the old ones in the new colours.

@@ -18,6 +18,7 @@ interface Kept {
   } | null;
 }
 
+const horn = (wave: number) => `Thổi tù và, bắt đầu đợt ${wave}`;
 const frame = (page: Page) => page.frameLocator('iframe.game-frame');
 
 async function profileId(page: Page): Promise<string> {
@@ -55,11 +56,11 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
 
   await game.getByRole('button', { name: 'Đóng' }).click();
   await context.setOffline(true);
-  await game.getByRole('button', { name: 'Bắt đầu đợt 1' }).click();
+  await game.getByRole('button', { name: horn(1) }).click();
   await expect(game.getByText('Đợt 1 đang tới.')).toBeVisible();
   await game.getByRole('button', { name: 'Tốc độ 1×' }).click();
   await game.getByRole('button', { name: 'Tốc độ 2×' }).click();
-  await expect(game.getByRole('button', { name: 'Bắt đầu đợt 2' })).toBeVisible({ timeout: 60_000 });
+  await expect(game.getByRole('button', { name: horn(2) })).toBeVisible({ timeout: 60_000 });
   await expect.poll(async () => (await kept(page))?.game?.phase).toBe('ready');
   const offline = await kept(page);
   expect(offline?.game?.wave).toBe(1);
@@ -79,7 +80,7 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
 
   // Coming back finds the same map, ready for the next wave.
   await page.reload();
-  await expect(game.getByRole('button', { name: 'Bắt đầu đợt 2' })).toBeVisible();
+  await expect(game.getByRole('button', { name: horn(2) })).toBeVisible();
   expect(await kept(page)).toEqual(offline);
 });
 
@@ -106,7 +107,7 @@ test('a finger chooses a cell, builds and sells, and lets go of the cell with a 
   await board.click({ position: { x: box.width / 2, y: box.height * 0.62 } });
   await expect(cannon).toBeVisible();
   await board.click({ position: { x: box.width / 2, y: box.height * 0.62 } });
-  await expect(game.getByRole('button', { name: 'Bắt đầu đợt 1' })).toBeVisible();
+  await expect(game.getByRole('button', { name: horn(1) })).toBeVisible();
 });
 
 test.describe('on a phone', () => {
@@ -166,10 +167,10 @@ test.describe('the models', () => {
     await game.getByRole('button', { name: /^Cung/ }).click();
     await expect.poll(() => towers(page)).toEqual(['arrow 0']);
     await game.getByRole('button', { name: 'Đóng' }).click();
-    await game.getByRole('button', { name: 'Bắt đầu đợt 1' }).click();
+    await game.getByRole('button', { name: horn(1) }).click();
     await game.getByRole('button', { name: 'Tốc độ 1×' }).click();
     await game.getByRole('button', { name: 'Tốc độ 2×' }).click();
-    await expect(game.getByRole('button', { name: 'Bắt đầu đợt 2' })).toBeVisible({ timeout: 60_000 });
+    await expect(game.getByRole('button', { name: horn(2) })).toBeVisible({ timeout: 60_000 });
     expect(asked).toBeGreaterThan(0);
   });
 
@@ -216,9 +217,36 @@ test('a game from before the rules changed is gone, with a line that says so, an
   const hub = frame(page);
   await expect(hub.getByText('Luật chơi vừa đổi nên ván cũ không chơi tiếp được. Đây là ván mới.')).toBeVisible();
   await expect(hub.getByRole('button', { name: 'Tốc độ 2×' })).toBeVisible();
-  await hub.getByRole('button', { name: 'Bắt đầu đợt 1' }).click();
+  await hub.getByRole('button', { name: horn(1) }).click();
   await expect(hub.getByText('Đợt 1 đang tới.')).toBeVisible();
   await expect(hub.getByText('Luật chơi vừa đổi')).toHaveCount(0);
+});
+
+test('the game holds the whole screen, "back" rests it, and the player leaves from there', async ({
+  page,
+  backend,
+}) => {
+  await join(page, backend);
+  const game = frame(page);
+  const back = () => page.evaluate(() => history.back());
+  const enter = async () => {
+    await page.goto(url(''));
+    await page.getByRole('link', { name: /Thủ Thành/ }).click();
+    await expect(game.getByRole('button', { name: horn(1) })).toBeVisible();
+  };
+  await enter();
+  const box = await page.locator('iframe.game-frame').boundingBox();
+  expect(box, 'nothing of the hub is beside it').toEqual({ x: 0, y: 0, ...page.viewportSize() });
+  await back();
+  await expect(game.getByRole('button', { name: 'Tiếp tục' })).toBeVisible();
+  await back();
+  await expect(page).toHaveURL(url(''));
+  await expect(page.locator('iframe.game-frame')).toHaveCount(0);
+
+  await enter();
+  await game.getByRole('button', { name: 'Tạm dừng' }).click();
+  await game.getByRole('button', { name: 'Rời game' }).click();
+  await expect(page).toHaveURL(url(''));
 });
 
 test.describe('the settings', () => {
@@ -227,8 +255,6 @@ test.describe('the settings', () => {
   }
   const settings = async (page: Page) => ((await kept(page)) as (Kept & WithSettings) | undefined)?.settings;
 
-  // A phone on its side is not among them: the hub asks to turn it upright and pauses the game. The low, wide screen is
-  // a small window on a computer.
   for (const { width, height, by, dots } of [
     { width: 360, height: 780, by: 'touch', dots: 2 },
     { width: 780, height: 360, by: 'keys', dots: 1 },
@@ -243,74 +269,63 @@ test.describe('the settings', () => {
         await join(page, backend);
         await page.goto(url(ID));
         const game = frame(page);
-        const opener = game.getByRole('button', { name: 'Cài đặt' });
-        const drawer = game.getByRole('dialog', { name: 'Cài đặt' });
-        const close = drawer.getByRole('button', { name: 'Đóng' });
-        const option = (group: RegExp, name: string) =>
-          drawer.getByRole('group', { name: group }).getByRole('radio', { name });
+        const sheet = game.getByRole('dialog', { name: 'Cài đặt' });
+        const row = (name: string) => game.getByRole('button', { name });
         const press = async (target: Locator) => {
           if (by === 'touch') await target.tap();
           else if (by === 'mouse') await target.click();
-          else {
-            await target.focus();
-            // A radio button is chosen by a space, any other by Enter.
-            await target.press((await target.getAttribute('type')) === 'radio' ? 'Space' : 'Enter');
-          }
+          else await target.press('Enter');
         };
         /** Dots of the picture for each point of the screen. */
         const sharpness = () =>
           game.locator('#board').evaluate((it) => (it as HTMLCanvasElement).width / it.clientWidth);
-        await press(opener);
-        await expect(drawer).toBeVisible();
+        const open = async () => {
+          await press(row('Tạm dừng'));
+          await press(row('Cài đặt'));
+          await expect(sheet).toBeVisible();
+        };
+        await open();
         if (dots === 2) expect(await sharpness()).toBeCloseTo(2, 1);
 
-        // Nothing is cut off at the sides, and what is below can be reached.
-        const { inside, wide } = await drawer.evaluate((it) => {
-          const { left, right, top, bottom } = it.getBoundingClientRect();
-          const { innerWidth, innerHeight } = window;
-          const within = left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight;
-          return { inside: within, wide: it.scrollWidth - it.clientWidth };
-        });
-        expect(inside, 'the drawer is on the screen').toBe(true);
-        expect(wide, 'nothing sticks out').toBeLessThanOrEqual(0);
+        // Every row is on the glass and wide enough for a finger.
+        for (const one of await game.locator('.hands button').all()) {
+          const { inside, small } = await one.evaluate((it) => {
+            const { left, right, top, bottom, width, height } = it.getBoundingClientRect();
+            const within = left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight;
+            return { inside: within, small: Math.min(width, height) };
+          });
+          expect(inside, `${await one.getAttribute('id')} is on the screen`).toBe(true);
+          expect(small, `${await one.getAttribute('id')} is large enough`).toBeGreaterThanOrEqual(43.9);
+        }
 
-        await press(option(/^Đang đọc/, 'Không'));
+        await press(row('Đọc thì giặc chậm: Có'));
         await expect.poll(async () => (await settings(page))?.all).toEqual({ reading: 'same' });
-        await press(option(/^Thay đổi/, 'Chỉ map này'));
-        await press(option(/^Hình/, 'Nhẹ'));
+        await press(row('Tông màu: Sữa'));
+        await press(row('Áp dụng cho: Mọi map'));
+        await press(row('Hình: Đẹp'));
+        await expect(row('Hình: Nhẹ · map này')).toBeVisible();
         const picture = by === 'touch' ? 'picture.touch' : 'picture.mouse';
-        const own = { all: { reading: 'same' }, maps: { first: { [picture]: 'simple' } } };
-        await expect.poll(() => settings(page)).toEqual(own);
-        await expect(drawer.getByRole('group', { name: 'Hình Chỉ map này' })).toBeVisible();
-
-        // The option that is lit already can be taken for every map, and for this one again.
-        await press(option(/^Thay đổi/, 'Mọi map'));
-        await press(option(/^Hình/, 'Nhẹ'));
-        await expect.poll(() => settings(page)).toEqual({ all: { reading: 'same', [picture]: 'simple' }, maps: {} });
-        await press(option(/^Thay đổi/, 'Chỉ map này'));
-        await press(option(/^Hình/, 'Nhẹ'));
-        await expect.poll(async () => (await settings(page))?.maps).toEqual(own.maps);
-
-        // The button that closes is free and in sight, also when the drawer is scrolled to its end.
-        await drawer.getByText('Cho mọi map, cả điện thoại và máy tính.').scrollIntoViewIfNeeded();
-        await close.click({ trial: true });
-        await press(close);
-        await expect(drawer).toBeHidden();
-        await expect(opener).toBeFocused();
+        const set = { all: { reading: 'same', palette: 'night' }, maps: { first: { [picture]: 'simple' } } };
+        await expect.poll(() => settings(page)).toEqual(set);
+        await page.keyboard.press('Escape');
+        await expect(row('Rời game')).toBeVisible();
+        await press(row('Tiếp tục'));
+        await expect(row(horn(1))).toBeVisible();
 
         await page.reload();
-        await press(opener);
-        await expect(option(/^Đang đọc/, 'Không')).toBeChecked();
-        await expect(option(/^Hình/, 'Nhẹ')).toBeChecked();
+        await open();
+        await expect(row('Đọc thì giặc chậm: Không')).toBeVisible();
+        await expect(row('Tông màu: Kính đêm')).toBeVisible();
+        await expect(row('Hình: Nhẹ · map này')).toBeVisible();
         if (dots === 2) expect(await sharpness()).toBeCloseTo(1.5, 1);
-        await press(drawer.getByRole('button', { name: 'Về như cũ' }));
-        await expect(close).toBeFocused();
-        await expect(option(/^Đang đọc/, 'Có')).toBeChecked();
-        await expect(option(/^Hình/, 'Đẹp')).toBeChecked();
+        await press(row('Về như cũ: Đặt lại'));
+        await expect(row('Đọc thì giặc chậm: Có')).toBeVisible();
+        await expect(row('Tông màu: Sữa')).toBeVisible();
+        await expect(row('Hình: Đẹp')).toBeVisible();
         await expect.poll(() => settings(page)).toEqual({ all: {}, maps: {} });
         if (dots === 2) expect(await sharpness()).toBeCloseTo(2, 1);
-        await page.keyboard.press('Escape');
-        await expect(drawer).toBeHidden();
+        await press(row('Đóng'));
+        await expect(sheet).toBeHidden();
       });
     });
   }
@@ -339,14 +354,15 @@ test.describe('the settings', () => {
       await board.press('ArrowRight');
       await expect(note).toBeHidden();
       await board.press('Escape');
-      await game.getByRole('button', { name: 'Bắt đầu đợt 1' }).click();
+      await game.getByRole('button', { name: horn(1) }).click();
       await board.press('ArrowRight');
       await expect(note).toBeVisible();
       const slow = await stretch();
 
-      await game.getByRole('button', { name: 'Cài đặt' }).click();
-      const same = game.getByRole('group', { name: /^Đang đọc/ }).getByRole('radio', { name: 'Không' });
-      await same.click();
+      // The cell stays chosen meanwhile.
+      for (const name of ['Tạm dừng', 'Cài đặt', 'Đọc thì giặc chậm: Có', 'Đóng', 'Tiếp tục'])
+        await game.getByRole('button', { name }).click();
+      await expect(game.getByRole('button', { name: /^Cung/ })).toBeVisible();
       await expect(note).toBeHidden();
       // A fifth, by the clock; how fast this machine draws is the same for both.
       expect(await stretch()).toBeGreaterThan(slow * 2);
