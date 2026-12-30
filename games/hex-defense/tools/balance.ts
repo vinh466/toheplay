@@ -12,7 +12,7 @@ import type { Lean, Outcome } from '../bots/player.ts';
 import { practise } from '../bots/practice.ts';
 import { findStrength } from '../bots/strength.ts';
 import { EASY, HARD, type Measure, TARGETS } from '../bots/targets.ts';
-import type { TowerKind } from '../content/units.ts';
+import { isShooterKind, type TowerKind } from '../content/units.ts';
 import { RULES } from '../rules/level.ts';
 import { playedWith, type Try } from '../test/bench.ts';
 import { type Crew, hire, TRIES } from './crew.ts';
@@ -46,9 +46,8 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
     return holds(lean, 10, 0.05);
   };
   const byKind = async (ask: (kind: TowerKind) => Promise<number>) =>
-    Object.fromEntries(await Promise.all(kinds.map(async (kind) => [kind, await ask(kind)]))) as Record<
-      TowerKind,
-      number
+    Object.fromEntries(await Promise.all(kinds.map(async (kind) => [kind, await ask(kind)]))) as Partial<
+      Record<TowerKind, number>
     >;
 
   const but = (kind: TowerKind) => kinds.filter((other) => other !== kind);
@@ -58,7 +57,10 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
     play(id, easy, 'weak', GAMES),
     play(id, hard, 'ordinary', FEW),
     byKind(async (kind) => percent(rate(await play(id, strength, 'ordinary', FEW, { only: [kind] })))),
-    byKind(async (kind) => percent(rate(await play(id, strength, 'ordinary', FEW, { only: but(kind) })))),
+    // What lights has a target of its own for this (targets.ts).
+    byKind(async (kind) =>
+      percent(rate(await play(id, strength, 'ordinary', isShooterKind(kind) ? FEW : GAMES, { only: but(kind) }))),
+    ),
     byKind(async (kind) => percent(rate(await play(id, hard, 'good', 20, { only: [kind] })))),
     good(kinds),
     byKind(async (kind) => await good(but(kind))),
@@ -82,16 +84,17 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
     alone,
     lacking,
     aloneAtHard,
-    without: await byKind(async (kind) => Math.round((100 * less[kind]) / all) / 100),
+    without: await byKind(async (kind) => Math.round((100 * (less[kind] ?? 0)) / all) / 100),
     lean: known,
     minutes: Math.round((10 * ordinary.reduce((sum, { steps }) => sum + steps, 0)) / ordinary.length / 1200) / 10,
   };
 }
 
 const row = (cells: readonly (string | number)[]): string => `| ${cells.join(' | ')} |`;
-const three = (record: Readonly<Record<string, number>>): string => Object.values(record).join(' / ');
 function print(all: readonly Measure[]): void {
-  const kinds = Object.keys(all[0]?.alone ?? {}).join(' / ');
+  const every = [...new Set(all.flatMap(({ alone }) => Object.keys(alone)))] as TowerKind[];
+  const kinds = every.join(' / ');
+  const by = (record: Measure['alone']): string => every.map((kind) => record[kind] ?? '-').join(' / ');
   const names = ['', 'Level', 'Health', 'Weak at "Dễ"', 'Weak / ordinary / good', 'Ordinary at "Khó"'];
   names.push(
     'Without a loss',
@@ -106,7 +109,7 @@ function print(all: readonly Measure[]): void {
   for (const { place, id, strength, wins, clean, alone, lacking, aloneAtHard, without, minutes } of all) {
     const who = `${wins.weak} / ${wins.ordinary} / ${wins.good}`;
     const cells = [place, id, strength, wins.weakAtEasy, who, wins.ordinaryAtHard, clean];
-    console.log(row([...cells, three(alone), three(lacking), three(aloneAtHard), three(without), minutes]));
+    console.log(row([...cells, by(alone), by(lacking), by(aloneAtHard), by(without), minutes]));
   }
 }
 

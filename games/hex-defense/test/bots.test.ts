@@ -7,10 +7,10 @@ import { howFar, practise } from '../bots/practice.ts';
 import { findStrength } from '../bots/strength.ts';
 import { type Measure, TARGETS } from '../bots/targets.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
-import { type EnemyKind, TOWERS, type TowerKind } from '../content/units.ts';
+import { type EnemyKind, type ShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { type Command, command, newGame, step } from '../rules/game.ts';
 import { lengthSquared } from '../rules/hex.ts';
-import { type Level, RULES } from '../rules/level.ts';
+import { type Hour, type Level, type Look, RULES } from '../rules/level.ts';
 import { hire } from '../tools/crew.ts';
 import { playedWith, type Try, tries } from './bench.ts';
 
@@ -51,9 +51,10 @@ describe('the judge of the machine players', () => {
   };
 
   /** For towers here and there that have something to do, what the judge says over what the game does, sorted. */
-  const ratios = (id: string, kind: TowerKind, iced: boolean): number[] => {
+  const ratios = (id: string, kind: ShooterKind, iced: boolean, hour: Hour = 'day', isBesideLamp = false): number[] => {
     // Nobody dies of a thousand times the health, so what is taken is what the towers can do.
-    const field = fieldOf({ ...tryOf(id).level, strength: 10_000_000 });
+    const look: Look = { season: 'green', hours: [{ from: 0, hour }] };
+    const field = fieldOf({ ...tryOf(id).level, look, strength: 10_000_000 });
     const seen = field.seen(2 * 1024);
     const sees = (at: number) => (seen[at] ?? []).reduce((sum, road) => sum + road.length, 0);
     const good = field.free.map((_, at) => at).filter((at) => sees(at) >= 3);
@@ -67,12 +68,13 @@ describe('the judge of the machine players', () => {
           const { q, r } = field.free[other] as { q: number; r: number };
           return lengthSquared(q - here.q, r - here.r);
         };
-        const beside = field.free
+        const [beside, next] = field.free
           .map((_, other) => other)
           .filter((other) => other !== at && sees(other) > 1)
-          .sort((a, b) => away(a) - away(b))[0] as number;
+          .sort((a, b) => away(a) - away(b)) as [number, number];
         const post = { at, kind, level: n % TOWERS[kind].length };
-        const posts = iced ? [post, { at: beside, kind: 'frost' as const, level: 1 }] : [post];
+        const posts: Post[] = iced ? [post, { at: beside, kind: 'frost' as const, level: 1 }] : [post];
+        if (isBesideLamp) posts.push({ at: next, kind: 'lamp', level: n % TOWERS.lamp.length });
         const does = taken(field, posts, wave);
         const says = judge(field, [], wave, 1).harm(posts);
         if (does > 0) all.push(says / does);
@@ -84,20 +86,27 @@ describe('the judge of the machine players', () => {
 
   it('says what the game does: in the middle within a third, and never three times too much or too little', () => {
     for (const id of ['first', 'nga-ba', 'bon-cua']) {
-      for (const [kind, iced] of [
+      for (const [kind, iced, hour, isBesideLamp] of [
         ['arrow', false],
         ['cannon', false],
         ['frost', false],
         ['arrow', true],
         ['cannon', true],
+        ['arrow', false, 'night'],
+        ['cannon', false, 'night'],
+        ['cannon', true, 'night'],
+        ['arrow', false, 'night', true],
+        ['cannon', true, 'night', true],
       ] as const) {
-        const name = `${kind}${iced ? ' and frost' : ''} on ${id}`;
-        const all = ratios(id, kind, iced);
+        const name = `${kind}${iced ? ' and frost' : ''}${isBesideLamp ? ' and a lamp' : ''} on ${id} by ${hour ?? 'day'}`;
+        const all = ratios(id, kind, iced, hour, isBesideLamp);
         expect(all.length, name).toBeGreaterThan(8);
         const middle = all[all.length >> 1] as number;
         expect(Math.max(middle, 1 / middle), `${name}, the middle one`).toBeLessThan(4 / 3);
         expect(all[0], `${name}, the least`).toBeGreaterThan(1 / 3);
-        expect(all.at(-1), `${name}, the most`).toBeLessThan(3);
+        // In the dark plate leaves 1 of a cannon's plain blow and 11 of one on ice, by day 8 and 21: what is misjudged of
+        // the ice counts for more there.
+        expect(all.at(-1), `${name}, the most`).toBeLessThan(hour === 'night' ? 4 : 3);
       }
     }
   });
@@ -110,6 +119,36 @@ describe('the judge of the machine players', () => {
     return { says: judge(field, [], 0, 1).harm(posts), does: taken(field, posts, 0) };
   };
   const group = (enemy: EnemyKind, count: number, after = 0) => ({ enemy, count, gap: 28, after, gate: 0 });
+
+  it('thinks of a lamp by night where towers strike in the dark, and of none by day', () => {
+    // So strong that nothing is stopped yet, and each tower counts for all it does.
+    const at = (hour: Hour) =>
+      fieldOf({
+        ...tryOf('nga-ba').level,
+        look: { season: 'green', hours: [{ from: 0, hour }] },
+        strength: 10_000_000,
+      });
+    const [day, night] = [at('day'), at('night')];
+    const seen = night.seen(TOWERS.lamp[0]?.light ?? 0).map((roads) => roads.flat().length);
+    const [best = 0, second = 0] = seen.map((_, i) => i).sort((a, b) => (seen[b] ?? 0) - (seen[a] ?? 0));
+    const posts: Post[] = [{ at: best, kind: 'cannon', level: 2 }];
+    const lamp: Post = { at: second, kind: 'lamp', level: 0 };
+    expect(judge(night, [], 0, 3).gain(lamp), 'nobody shoots there').toBe(0);
+    expect(judge(day, posts, 0, 3).gain(lamp)).toBe(0);
+    const lit = judge(night, posts, 0, 3).gain(lamp);
+    expect(lit).toBeGreaterThan(0);
+    // One tower in that light is worth more there than in the dark, and taking the lamp away costs what it gave.
+    const bow: Post = { at: second, kind: 'arrow', level: 0 };
+    const away = (at: number) => {
+      const [a, b] = [night.free[at], night.free[second]] as [{ q: number; r: number }, { q: number; r: number }];
+      return lengthSquared(a.q - b.q, a.r - b.r);
+    };
+    const next = seen.map((_, i) => i).filter((at) => at !== second);
+    const beside: Post = { ...lamp, level: 2, at: next.sort((a, b) => away(a) - away(b))[0] as number };
+    expect(judge(night, [beside], 0, 3).gain(bow)).toBeGreaterThan(1.2 * judge(night, [], 0, 3).gain(bow));
+    const nothing: Post = { ...lamp, at: seen.indexOf(0) };
+    expect(judge(night, [...posts, lamp], 0, 3).gain(nothing, lamp)).toBeCloseTo(-lit, 9);
+  });
 
   it('knows who is too quick for a cannon', () => {
     expect(against('cannon', [group('runner', 1)])).toEqual({ says: 0, does: 0 });

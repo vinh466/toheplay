@@ -1,10 +1,13 @@
 // What the balance is held against (docs/product/games/hex-defense.md, Balance). A level is measured once; each target
 // reads the measure and says whether it is met. "Dễ" and "Khó" are the enemies' health times 0.5 and 1.5.
-import type { TowerKind } from '../content/units.ts';
+import { isShooterKind, type TowerKind } from '../content/units.ts';
 import type { Lean } from './player.ts';
 
 export const EASY = 0.5;
 export const HARD = 1.5;
+
+/** For each kind that a level opens. */
+type ByKind = Readonly<Partial<Record<TowerKind, number>>>;
 
 /** What was measured on one level. Wins are of 100 games. */
 export interface Measure {
@@ -23,12 +26,12 @@ export interface Measure {
   /** Of the ordinary player's wins, those without a life lost. */
   readonly clean: number;
   /** The ordinary player with this kind alone, and with all but it. */
-  readonly alone: Readonly<Record<TowerKind, number>>;
-  readonly lacking: Readonly<Record<TowerKind, number>>;
+  readonly alone: ByKind;
+  readonly lacking: ByKind;
   /** The good player with this kind alone, at "Khó". */
-  readonly aloneAtHard: Readonly<Record<TowerKind, number>>;
+  readonly aloneAtHard: ByKind;
   /** How strong the enemies may be for the good player without this kind, as a part of what they may be with all. */
-  readonly without: Readonly<Record<TowerKind, number>>;
+  readonly without: ByKind;
   /** What the good player learnt by practising here. */
   readonly lean: Lean;
   /** How long the ordinary player's game takes at normal speed, building between waves aside. */
@@ -50,7 +53,13 @@ const each =
       const wrong = says(one);
       return wrong ? [`${one.place} ${one.id}: ${wrong}`] : [];
     });
-const kinds = (record: Readonly<Record<TowerKind, number>>) => Object.entries(record) as [TowerKind, number][];
+const kinds = (record: ByKind) => Object.entries(record) as [TowerKind, number][];
+/** Every kind that some level opens, with what was measured where it is open. */
+const opened = (all: readonly Measure[]): readonly (readonly [TowerKind, readonly Measure[]])[] =>
+  [...new Set(all.flatMap(({ without }) => kinds(without).map(([kind]) => kind)))].map((kind) => [
+    kind,
+    all.filter(({ without }) => without[kind] !== undefined),
+  ]);
 
 export const TARGETS: readonly Target[] = [
   {
@@ -89,19 +98,26 @@ export const TARGETS: readonly Target[] = [
   {
     name: 'every kind earns its place: over all levels, without it the good player holds a tenth less',
     missed: (all) =>
-      kinds(all[0]?.without ?? ({} as Record<TowerKind, number>)).flatMap(([kind]) => {
-        const mean = all.reduce((sum, { without }) => sum + without[kind], 0) / all.length;
+      opened(all).flatMap(([kind, where]) => {
+        const mean = where.reduce((sum, { without }) => sum + (without[kind] ?? 0), 0) / where.length;
         return mean > 0.9 ? [`${kind}: ${mean.toFixed(2)}`] : [];
       }),
   },
   {
     name: 'every kind earns its place: over all levels, without it the ordinary player wins a tenth less often',
     missed: (all) =>
-      kinds(all[0]?.lacking ?? ({} as Record<TowerKind, number>)).flatMap(([kind]) => {
-        const sum = (rate: (one: Measure) => number) => all.reduce((total, one) => total + rate(one), 0);
-        const part = sum(({ lacking }) => lacking[kind]) / sum(({ wins }) => wins.ordinary);
+      opened(all).flatMap(([kind, where]) => {
+        const sum = (rate: (one: Measure) => number) => where.reduce((total, one) => total + rate(one), 0);
+        const part = sum(({ lacking }) => lacking[kind] ?? 0) / sum(({ wins }) => wins.ordinary);
         return part > 0.9 ? [`${kind}: ${part.toFixed(2)}`] : [];
       }),
+  },
+  {
+    name: 'where one can build a light, the ordinary player without it wins at least 10 of 100 less',
+    missed: each(({ wins, lacking }) => {
+      const idle = kinds(lacking).filter(([kind, rate]) => !isShooterKind(kind) && wins.ordinary - rate < 10);
+      return idle.length > 0 && idle.map(([kind, rate]) => `${kind} ${rate}, with it ${wins.ordinary}`).join(', ');
+    }),
   },
   {
     name: 'in the last chapter at most 40 of 100 wins are without a loss',
