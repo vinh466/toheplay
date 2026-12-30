@@ -129,15 +129,26 @@ of `games/hex-defense`, not packages: only this game uses them. Loading a file n
   works, and marks such a file as unfinished.
 - **Finished means three things:** the checks find nothing, each kind of machine has played 50 games, and the maker has
   won it. Any change of the level or of the rules voids it, and undoing the change brings it back. A missed target of
-  [the balance](../product/games/hex-defense.md#balance) is shown and does not stop anybody.
+  [the balance](../product/games/hex-defense.md#balance) is shown and does not stop anybody. The tests ask less than the
+  Studio: a level that has a proof has one that reads, on the cells of its sketch. So new rules or a new strength stop
+  nobody; `tools/balance.ts` names at its end the levels nobody has won as they are now, and the Studio's list marks
+  them.
 - **Writing into the game** takes a finished level only. The server checks it again with the game's own code, is given
-  an id and never a path, and refuses when somebody changed the file since it was opened. A new level goes to the end of
-  the order. A person commits it.
+  an id of at most 40 characters and never a path, and refuses when somebody changed the file since it was opened. A new
+  level goes to the end of the order. When the strength is not what the search found for this very level, the Studio says
+  so and writes it all the same. A person commits it.
 - **After a new level** `node tools/balance.ts --write` has to run once; the tests say so until then.
 - **Its name first:** the id belongs to the content, so renaming a level voids what was played.
-- **A stroke is one undo.** The draft is kept in the browser as one works, for each port alone.
-- **How it is built:** `studio/draft/` is a level as a value and all that changes it, without a page; `studio/work/` the
-  workers that draw and play; `studio/view/` the land and the pointer; `studio/panels/` the rest of the page.
+- **A stroke is one undo.**
+- **The draft is kept in the browser** as one works, for each port alone, so all branches on a machine share it. A level
+  is open in one page at a time. A draft that this build cannot read is listed with its reason, can be saved as a file
+  and is never written over; one of a level that this branch does not have is listed as a draft. When the storage is
+  full, leaving a level asks first and offers the export.
+- **Names it does not know** at the top of a file are carried along unchanged, and it says so once. The game's own reader
+  refuses them.
+- **How it is built:** `studio/draft/` is a level as a value and all that changes it; `studio/bench/` which level is open
+  and where it is kept; both without a page. `studio/work/` the workers that draw and play; `studio/view/` the land and
+  the pointer; `studio/panels/` the rest of the page.
 - **Not in step 1:** two views side by side, a brush for houses, sizes of enemies' groups for each gate, new towers.
 
 ## 5. On the server *(packs)*
