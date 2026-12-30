@@ -58,7 +58,7 @@ what is.
 | Path | Shows |
 | --- | --- |
 | `/play/` | The shelf: the last game played across the first screen with **Chơi tiếp**, a link to `/play/me` with the username, the install card, and a tile per other game |
-| `/play/<id>` | The game: a top bar ("‹ Trò chơi" back to `/play/`, the game's title, the sound switch) and the frame filling the rest |
+| `/play/<id>` | The game: a top bar ("‹ Trò chơi" back to `/play/`, the game's title, the sound switch) and the frame filling the rest; a game with `screen: "whole"` has all of it while it runs (below) |
 | `/play/join` | The entry flow: sign in with Google, and an invite with a username the first time (see [Sync, Entering](#entering)) |
 | `/play/auth` | The provider's way back: finishes the sign-in, then the game list (see [Sync, Entering](#entering)) |
 | `/play/me` | The profile: the username, signing this device out, and deleting the profile |
@@ -105,12 +105,31 @@ A session runs from `init` until its frame is removed (`src/host/session.ts`):
 **Settings** ([ADR-0013](../decisions/0013-theme-settings-orientation.md); `src/host/settings.ts`). The theme follows
 the device (`prefers-color-scheme`), as the hub's own colours do; the sound switch in the top bar ("Tắt tiếng" /
 "Bật tiếng") sets `muted`, kept per device in `localStorage` (`toheplay.muted`) and shared with other tabs. After
-`ready`, each change goes to the game as `settings`, never a repeat.
+`ready`, each change goes to the game as `settings`, never a repeat. A game's own switch (`sound`) sets the same
+`muted`.
 
 **Orientation** (ADR-0013; `src/host/orientation.ts`). The hub never locks the screen. A game that declares
 `portrait` or `landscape`, on a phone held the other way (a coarse pointer and a short side under 500 px `[A]`), is
 covered with "Xoay dọc máy để chơi." or "Xoay ngang máy để chơi." and paused, as a hidden page is; turned back, it
 resumes.
+
+**The whole screen** ([ADR-0018](../decisions/0018-a-game-may-hold-the-whole-screen.md)). A game with
+`screen: "whole"` has a frame as large as the window from the start, so its size never changes; the top bar lies over it
+until `ready`, and whenever the hub itself speaks.
+
+- **"Back"** (`src/host/back.ts`) reaches the hub only while going back stays on the page, so the hub keeps one spare
+  entry in the history from `ready` on. A "back" uses it up; it is put back at once, and the game is asked. So the next
+  "back" is heard too, and never leads past the shelf, also when the game was opened by its own address. While an answer
+  is on its way, a second "back" does nothing. Leaving steps off the spare entry and puts the shelf in the game's place,
+  so the way back from the shelf is not the game.
+- A browser may pass over a spare entry that was made without a touch since the last one. "Back" then leaves without
+  asking, and nothing is lost. What a phone does is not tried yet `[A]`.
+- **No answer within a second:** the bar slides in over the game and takes the keyboard; "Trò chơi không trả lời." is
+  said to a screen reader. It goes when the answer comes after all.
+- **Leaving**, by the game's `leave` or by "back", waits until the saves sent before it are stored, 2 s at most
+  (`LEAVE_WAIT_MS`) `[A]`; a save that takes longer is still stored.
+- **The insets** (`src/host/insets.ts`) come from CSS, which alone knows `env(safe-area-inset-*)`: one unseen box
+  per side, as high as its value, and a `ResizeObserver` on them.
 
 Without `ready` within 10 s the hub closes the port and shows an error with "Thử lại". Offline, it says the game
 needs the network to open the first time.

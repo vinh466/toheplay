@@ -32,6 +32,9 @@ One big button. Tap it until the counter reaches the target.
 - On `pause` the button is disabled until `resume`.
 - From 0.3.0 it uses the game kit (`@toheplay/game-ui`): a pop and a short buzz on each tap, a fanfare and a longer
   buzz on the tap that reaches the target; silent and still when the hub's sound is off.
+- **A second build holds the whole screen** (`games/hello/variants/whole/`, from 0.4.0; ADR-0018): the same game with a
+  menu to leave from, a sound switch, room for the notch, and an answer to "back", which opens the menu and, with the
+  menu open, leaves. Tests use it, and a new game that wants the whole screen can start from its `screen.ts`.
 
 ## Modes
 
@@ -40,7 +43,7 @@ One: solo, offline. No scores, no rooms.
 ## Budgets
 
 - **Save:** the state is under 30 bytes of JSON, far inside the default save budget of 64 KiB.
-- **Size:** 43.8 kB of JavaScript (14.4 kB gzipped) for 0.3.0, measured locally on 2026-12-19; almost all of it is
+- **Size:** 44.8 kB of JavaScript (14.6 kB gzipped) for 0.4.0, measured locally on 2026-12-30; almost all of it is
   the SDK and `zod/mini`, and the kit's sound, haptics and theme add 2.8 kB (1.1 kB gzipped). No budget is set yet `[A]`.
 - **Weak phone:** not measured yet.
 

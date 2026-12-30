@@ -420,14 +420,16 @@ pnpm conformance --self-test     # the self-test whatever changed
 `pnpm conformance` runs three things (`scripts/conformance.ts`):
 
 1. `turbo run build`.
-2. The self-test, `node packages/game-kit/conformance/self-test.ts`: the game checks on copies of
-   `games/hello/dist`, one intact and the others broken on purpose: an inline script; requests outside the folder; a
-   cookie, `localStorage`, IndexedDB and a cache entry that is not a built file, each also written and then cleaned up
-   before the run ends; a call to the origin private file system; a build without its service worker; a worker that
-   passes every request to the network; and a `hello` that does not match the manifest. It fails unless each copy
-   fails exactly its matching checks (the list is `fixtures` in the script). It takes about five minutes, so on a
-   developer's machine it runs only when something it depends on differs from `origin/main`: the kit, the contract, the
-   SDK, `hello` and the packages it is built from, or the lockfile. In CI it always runs.
+2. The self-test, `node packages/game-kit/conformance/self-test.ts`: the game checks on copies of `games/hello/dist`,
+   one intact and the others broken on purpose: an inline script; requests outside the folder; a cookie,
+   `localStorage`, IndexedDB and a cache entry that is not a built file, each also written and then cleaned up before
+   the run ends; a call to the origin private file system; a build without its service worker; a worker that passes
+   every request to the network; and a `hello` that does not match the manifest. Four more are copies of the `hello`
+   that holds the whole screen: one intact, one that never answers "back", one that never lets go, and one that cannot
+   start without insets. It fails unless each copy fails exactly its matching checks (the list is `fixtures` in the
+   script). It takes about five minutes, so on a developer's machine it runs only when something it depends on differs
+   from `origin/main`: the kit, the contract, the SDK, `hello` and the packages it is built from, or the lockfile. In
+   CI it always runs.
 3. The suite, `packages/game-kit/src/cli.ts`: the game checks for every game,
    and the browser checks once.
 
@@ -435,7 +437,8 @@ The game checks, each a test per game and browser: the handshake within 10 s; th
 manifest; every game message passes `exactGameMessageSchema`; a save round-trips and every save is answered on the
 port; `pause` and `resume` reach the game, and a paused game does not save; no request leaves `/<version>/` on the
 game's origin; no cookie; no storage outside `save()`; plays offline after one online load; no CSP violation and no
-uncaught error.
+uncaught error. A game with `screen: "whole"` has three more (ADR-0018): it starts without `insets`; it answers `back`
+within a second, running and paused; after three at most it lets the player go.
 
 - The cookie and storage checks record every write call in the game's frame and list its cookies and storage after
   the run, so they see only what a game does during the run (contract §11). Any call to the origin private file
@@ -455,6 +458,11 @@ same-origin `fetch` and a worker from the game's folder. A probe prints its find
 - **`--tap <id>=<selector>`** names the element the kit taps to make a game save; a new game adds its own to `TAPS` in
   `scripts/conformance.ts`.
   A game that declares `save` fails the save check when no save happens.
+- **A variant of a game** in `games/<id>/variants/<name>/`, with a `game.json` and a `dist/` of its own, is checked with
+  the game. There is one, the `hello` that holds the whole screen (`TOHE_HELLO_VARIANT=whole`, in its `build` script);
+  only tests use it, and no player's shelf has it.
+- **Two runs at once** need a results folder each, `-- --output <folder>`: Playwright empties the folder first, so they
+  would delete each other's traces and fail with `ENOENT`.
 - **Arguments after `--`** go to Playwright. One game in one browser:
 
   ```sh
@@ -542,7 +550,7 @@ pnpm --filter @toheplay/play e2e --project chromium                     # one br
   ([Play hub, Sync](../architecture/play.md#sync)): it reads the device's data from IndexedDB directly and queries
   `tohe_saves.saves` with `pg`.
 - The games are every `games/*/dist` and the fixture games of `apps/play/e2e/fixtures/`, which speak the protocol by
-  hand so they can misbehave on purpose.
+  hand so they can misbehave on purpose, and the `hello` that holds the whole screen (`e2e/whole-screen.spec.ts`).
 - Only the E2E build exposes `window.__toheTest`, which reads and writes the device's data through the app's own
   Dexie.
 - The offline tests (`e2e/offline.spec.ts`) go offline with `context.setOffline(true)`, and once by closing a

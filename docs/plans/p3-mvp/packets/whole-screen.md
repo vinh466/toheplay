@@ -37,10 +37,10 @@ tried](../../../research/2026-12-30-a-hud-before-code.md), 2 and 3.
 | --- | --- | --- |
 | W1 | Schemas first | `packages/contract`, the page and the examples in one commit; then the SDK, the hub, the kit. |
 | W2 | The SDK | `session.leave()`, `session.setMuted(is)`, `session.onBack(() => stay)`, `session.insets` and with `onSettings`. No game must know a message. |
-| W3 | "Back" at the hub | One spare entry in the history while such a game runs, put back each time the game stays. It lives in one file with a test that needs no browser. |
+| W3 | "Back" at the hub | One spare entry in the history while such a game runs, put back each time it is used, before the game answers: so a second "back" is heard as well, also in a game opened by its own address. It lives in one file with a test that needs no browser. |
 | W4 | The bar over a silent game | Slides in, takes the focus and says "Trò chơi không trả lời" to a screen reader. It goes when the game answers later. |
 | W5 | Insets | Read at the hub from the browser's own values, sent when they change. |
-| W6 | The game that tries it | `hello`, in a second build only the tests use, so both ways stay tested without Thủ Thành. |
+| W6 | The game that tries it | `hello`, in a second build only the tests use (`games/hello/variants/whole/`), so both ways stay tested without Thủ Thành. |
 | W7 | Left out | The browser's full screen (`requestFullscreen`), locking the screen upright, `Origin-Agent-Cluster`. |
 
 ## Paths you may change
