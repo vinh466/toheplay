@@ -106,7 +106,7 @@ export function createStage(on: StageOf): Stage {
   let held:
     | { readonly as: 'brush'; readonly heightOf: HeightOf; last: Hex }
     | { readonly as: 'pin'; readonly heightOf: HeightOf; readonly pin: Pin; last: Hex }
-    | { readonly as: 'pan'; readonly isTap: boolean }
+    | { readonly as: 'pan'; readonly isTap: boolean; readonly on: Hex; last: Point }
     | undefined;
   let isSpaceDown = false;
 
@@ -181,7 +181,8 @@ export function createStage(on: StageOf): Stage {
       held = { as: 'brush', heightOf, last };
       on.stroke(last, last);
     } else {
-      held = { as: 'pan', isTap: event.button === 0 && !isSpaceDown };
+      const isTap = event.button === 0 && !isSpaceDown;
+      held = { as: 'pan', isTap, on: aim.cellAt(point, heightIn(land)), last: point };
       scene.view.down(1, point.x, point.y, event.timeStamp);
     }
     cursor();
@@ -189,8 +190,10 @@ export function createStage(on: StageOf): Stage {
   });
   element.addEventListener('pointermove', (event) => {
     const point = at(event);
-    if (held?.as === 'pan') scene?.view.move(1, point.x, point.y, event.timeStamp);
-    else if (held) {
+    if (held?.as === 'pan') {
+      held.last = point;
+      scene?.view.move(1, point.x, point.y, event.timeStamp);
+    } else if (held) {
       const hex = aim.cellAt(point, held.heightOf);
       hovered = hex;
       if (!sameHex(hex, held.last)) {
@@ -209,7 +212,8 @@ export function createStage(on: StageOf): Stage {
       const isTap = was.isTap && scene.view.tapped && event.type === 'pointerup';
       scene.view.up(1, event.timeStamp);
       scene.view.letGo();
-      if (isTap) on.tap(aim.cellAt(at(event), heightIn(land)));
+      // What was seen when the button went down is what is meant.
+      if (isTap) on.tap(was.on);
     } else if (was) on.release();
     cursor();
     ask();
@@ -262,6 +266,11 @@ export function createStage(on: StageOf): Stage {
       next.setHour(hour);
       next.resize(size.width, size.height);
       if (old) next.view.set(old.view.view);
+      // A land comes when it is drawn, also in the middle of a press: that goes on in the new scene, or it would be lost.
+      if (old && held?.as === 'pan') {
+        held = { ...held, isTap: held.isTap && old.view.tapped };
+        next.view.down(1, held.last.x, held.last.y, began);
+      }
       scene = next;
       land = map;
       bounds = boundsOf(whole);
@@ -314,6 +323,8 @@ export function createStage(on: StageOf): Stage {
       ask();
     },
     where(hex) {
+      // As it is, and not as it was in the last picture.
+      if (asked !== 0) draw();
       const box = element.getBoundingClientRect();
       const { x, y } = pointOf(hex);
       return { x: x + box.left, y: y + box.top };

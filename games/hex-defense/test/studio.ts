@@ -335,6 +335,19 @@ async function everyTool({ page }: Setting): Promise<void> {
   await press(page, [column + 1, row]);
   expect((await sketch(page)).cover?.[row]?.[column + 1]).toBe('o');
 
+  // A press counts though a new land comes before the button is let go: one presses while the last change is drawn.
+  await tool(page, 'rivers');
+  await still(page);
+  const pressed = await where(page, [1, 1]);
+  await page.mouse.move(pressed.x, pressed.y);
+  await page.mouse.down();
+  const drawn = await page.evaluate(() => studio.model.took);
+  await named(page, 'Gieo số khác').evaluate((button: HTMLElement) => button.click());
+  await still(page);
+  expect(await page.evaluate(() => studio.model.took), 'another land').not.toEqual(drawn);
+  await page.mouse.up();
+  expect(await page.evaluate(() => studio.model.pending)).toEqual({ kind: 'rivers', from: [1, 1] });
+
   // A river from sea to sea: two presses. They are wide apart, so first a step back.
   await tool(page, 'rivers');
   await named(page, 'Ra xa').click();
