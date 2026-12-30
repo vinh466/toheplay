@@ -27,6 +27,10 @@ export const COVER_PATTERN =
 export const ORIENTATIONS = ['any', 'portrait', 'landscape'] as const;
 export type Orientation = (typeof ORIENTATIONS)[number];
 
+/** How much of the screen a game holds while it runs (ADR-0018): under the hub's `bar`, or the `whole` of it. */
+export const SCREENS = ['bar', 'whole'] as const;
+export type Screen = (typeof SCREENS)[number];
+
 /** The capabilities protocol 1 knows. A game declares the ones it uses; the hub refuses the others. */
 export const CAPABILITIES = ['save'] as const;
 export type Capability = (typeof CAPABILITIES)[number];
@@ -64,6 +68,7 @@ export const manifestSchema = z.strictObject({
   }),
   capabilities: capabilitiesSchema,
   orientation: z._default(z.enum(ORIENTATIONS), 'any'),
+  screen: z._default(z.enum(SCREENS), 'bar'),
   cover: z.optional(z.string().check(z.regex(COVER_PATTERN))),
   poster: z.optional(z.string().check(z.regex(COVER_PATTERN))),
   logo: z.optional(z.string().check(z.regex(COVER_PATTERN))),

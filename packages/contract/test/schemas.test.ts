@@ -49,7 +49,7 @@ describe('the examples in the contract doc', () => {
     for (const example of examples) expect(exactGameMessageSchema().safeParse(example).error).toBeUndefined();
     for (const example of examples) expect(gameMessageSchema.safeParse(example).error).toBeUndefined();
     const types = new Set(examples.map((e) => (e as { type: string }).type));
-    expect([...types].sort()).toEqual(['hello', 'ready', 'save']);
+    expect([...types].sort()).toEqual(['backed', 'hello', 'leave', 'ready', 'save', 'sound']);
   });
 
   it('shows every hub message type, and every one is exact', () => {
@@ -57,7 +57,7 @@ describe('the examples in the contract doc', () => {
     for (const example of examples) expect(exactHubMessageSchema.safeParse(example).error).toBeUndefined();
     for (const example of examples) expect(hubMessageSchema.safeParse(example).error).toBeUndefined();
     const types = new Set(examples.map((e) => (e as { type: string }).type));
-    expect([...types].sort()).toEqual(['init', 'pause', 'resume', 'saved', 'settings']);
+    expect([...types].sort()).toEqual(['back', 'init', 'pause', 'resume', 'saved', 'settings']);
   });
 });
 
@@ -90,6 +90,7 @@ describe('manifestSchema', () => {
     ['a zero save budget', { ...manifest, budgets: { saveBytes: 0 } }],
     ['a save budget over 1 MiB', { ...manifest, budgets: { saveBytes: MAX_SAVE_BYTES + 1 } }],
     ['an unknown orientation', { ...manifest, orientation: 'upside-down' }],
+    ['an unknown screen', { ...manifest, screen: 'half' }],
     ['a cover leaving the folder', { ...manifest, cover: '../cover.png' }],
     ['an absolute cover', { ...manifest, cover: '/cover.png' }],
     ['a cover with a scheme', { ...manifest, cover: 'https://example.com/cover.png' }],
@@ -126,6 +127,11 @@ describe('manifestSchema', () => {
     expect(manifestSchema.parse(full)).toMatchObject({ orientation: 'landscape', cover: 'img/cover.webp' });
   });
 
+  it('leaves the hub its bar unless the game asks for the whole screen (ADR-0018)', () => {
+    expect(manifestSchema.parse(manifest).screen).toBe('bar');
+    expect(manifestSchema.parse({ ...manifest, screen: 'whole' }).screen).toBe('whole');
+  });
+
   it('takes a poster and a logo, and needs neither', () => {
     const pictures = { poster: 'poster.webp', logo: 'img/logo.svg' };
     expect(manifestSchema.parse({ ...manifest, ...pictures })).toMatchObject(pictures);
@@ -159,6 +165,9 @@ describe('message schemas', () => {
     ['a save without a request id', { tohe: true, type: 'save', data: { a: 1 } }],
     ['a save of null', { tohe: true, type: 'save', requestId: '1', data: null }],
     ['a save that is not JSON', { tohe: true, type: 'save', requestId: '1', data: { f: () => 1 } }],
+    ['a sound without muted', { tohe: true, type: 'sound' }],
+    ['a backed without stay', { tohe: true, type: 'backed', requestId: '1' }],
+    ['a backed without a request id', { tohe: true, type: 'backed', stay: true }],
     ['a hub message', init],
     ['a string', 'hello'],
     ['null', null],
@@ -176,6 +185,9 @@ describe('message schemas', () => {
     ['an unknown theme in init', { ...init, theme: 'dim' }],
     ['settings without muted', { tohe: true, type: 'settings', theme: 'dark' }],
     ['settings with an unknown theme', { ...settings, theme: 'dim' }],
+    ['a back without a request id', { tohe: true, type: 'back' }],
+    ['insets with a side missing', { ...init, insets: { top: 47, right: 0, bottom: 34 } }],
+    ['insets below zero', { ...settings, insets: { top: -1, right: 0, bottom: 0, left: 0 } }],
     ['a failed save without an error code', { tohe: true, type: 'saved', requestId: '1', ok: false }],
     ['a game message', hello],
   ])('hub → game refuses %s', (_, value) => {
@@ -215,6 +227,20 @@ describe('message schemas', () => {
     const { theme: _, ...old } = init;
     expect(hubMessageSchema.parse(old)).toEqual(old);
     expect(exactHubMessageSchema.safeParse(old).success).toBe(false);
+  });
+
+  it('takes insets in init and settings, and needs them in neither (ADR-0018)', () => {
+    const insets = { top: 47, right: 0, bottom: 33.5, left: 0 };
+    for (const message of [
+      { ...init, insets },
+      { ...settings, insets },
+    ]) {
+      expect(hubMessageSchema.parse(message)).toEqual(message);
+      expect(exactHubMessageSchema.safeParse(message).error).toBeUndefined();
+      const newer = { ...message, insets: { ...insets, fold: 8 } };
+      expect(hubMessageSchema.parse(newer)).toEqual(message);
+      expect(exactHubMessageSchema.safeParse(newer).success).toBe(false);
+    }
   });
 
   it('accepts the largest seed', () => {

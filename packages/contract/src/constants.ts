@@ -20,3 +20,9 @@ export const HANDSHAKE_TIMEOUT_MS = 10_000;
  * settles, even when the hub is gone (§4.1, §7). `[A]`: chosen to match the handshake limit, not measured.
  */
 export const SAVE_TIMEOUT_MS = 10_000;
+
+/**
+ * How long the hub waits for `backed` after it sends `back` (ADR-0018, decision 5). Then it shows its bar over the
+ * game, and the next "back" leaves. `[A]`: chosen, not measured.
+ */
+export const BACK_TIMEOUT_MS = 1_000;
