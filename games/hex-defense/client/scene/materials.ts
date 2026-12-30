@@ -11,7 +11,9 @@ import {
   Vector3,
   Vector4,
 } from 'three';
+import { LIT_AT, type Night, noNight } from './lightmap.ts';
 import { COLUMNS, columnOf, isGround, type Palette, ROAD, ROWS } from './paints.ts';
+import { SQRT3 } from './place.ts';
 import { GLOW_COLOURS } from './shapes.ts';
 
 /** The lamps' strength, 0 to 1, shared by everything that glows. */
@@ -26,6 +28,8 @@ export interface Ground {
   readonly reach: Vector3;
   /** How far it would be with what one looks at; 0 for nothing. A line of dashes, for it is not so yet. */
   readonly wider: { value: number };
+  /** The cells one that lights would light: the middle one, and the squares of two reaches in cells, as above. */
+  readonly lights: Vector4;
   /** The chosen block: the middle of its top, and 1; 0 for none. */
   readonly lift: Vector4;
   readonly ink: Color;
@@ -73,12 +77,66 @@ const LINE = new Color('#ffffff');
 
 const either = (columns: readonly number[]): string => columns.map((column) => `column == ${column}.0`).join(' || ');
 const GROUND = either([...Array(COLUMNS).keys()].filter(isGround));
+/**
+ * How the night looks, for what is lit so much and so warm: the dark is deep and blue but never black, and lamplight is
+ * gold on whatever it falls. What glows by itself, an enemy's eyes too, is not dimmed; eyes even stand out.
+ */
+const BY_NIGHT = `
+vec3 byNight(vec3 colour, vec2 seen) {
+  float grey = dot(colour, vec3(0.3, 0.59, 0.11));
+  vec3 inDark = mix(vec3(grey), colour, 0.62) * vec3(0.34, 0.42, 0.64);
+  vec3 inLight = colour * (1.0 + 0.35 * seen.y) + (grey + 0.02) * vec3(1.35, 0.72, 0.2) * seen.y;
+  return mix(colour, mix(inDark, inLight, seen.x), dark);
+}
+`;
+const DARKENED = `#if defined(LAND) || defined(DIMS)
+if (dark > 0.0) {
+#ifdef LAND
+  vec2 seen = litAt(vSpot.xz);
+  vec3 glow = totalEmissiveRadiance;
+#else
+  vec2 seen = vSeen;
+  vec3 glow = totalEmissiveRadiance * (1.0 + 1.2 * dark * (1.0 - seen.x));
+#endif
+  outgoingLight = byNight(outgoingLight - totalEmissiveRadiance, seen) + glow;
+}
+#endif
+`;
 /** For the land alone: where a dot is, and what is shown there. What stands on the ground shows nothing. */
-const SHOWN = `#ifdef LAND
+const SHOWN = `${DARKENED}#ifdef LAND
+float column = floor(vTone.x * ${COLUMNS}.0);
+if (lights.z > 0.0) {
+  // The cell of this dot, and its place in it.
+  vec3 at = vec3(vSpot.x / ${SQRT3} - vSpot.z / 3.0, vSpot.z / 1.5, 0.0);
+  at.z = -at.x - at.y;
+  vec3 whole = floor(at + 0.5);
+  vec3 miss = abs(whole - at);
+  if (miss.x > miss.y && miss.x > miss.z) whole.x = -whole.y - whole.z;
+  else if (miss.y > miss.z) whole.y = -whole.x - whole.z;
+  vec2 off = vSpot.xz - vec2(${SQRT3} * (whole.x + whole.y * 0.5), 1.5 * whole.y);
+  vec2 from = whole.xy - lights.xy;
+  vec2 mine = step(vec2(squareOf(from)), lights.zw + 0.01);
+  // How near a side is behind which it is otherwise, for each of the two; the second by dashes, one for each side.
+  vec2 edge = vec2(1.0);
+  for (int i = 0; i < 6; i++) {
+    float turn = float(i) * 1.0471976;
+    vec2 way = vec2(cos(turn), sin(turn));
+    vec2 beside = i == 0 ? vec2(1, 0) : i == 1 ? vec2(0, 1) : i == 2 ? vec2(-1, 1) : i == 3 ? vec2(-1, 0) : i == 4 ? vec2(0, -1) : vec2(1, -1);
+    vec2 theirs = step(vec2(squareOf(from + beside)), lights.zw + 0.01);
+    float near = ${SQRT3 / 2} - dot(off, way);
+    edge.x = min(edge.x, theirs.x == mine.x ? 1.0 : near);
+    edge.y = min(edge.y, theirs.y == mine.y || abs(dot(off, vec2(-way.y, way.x))) > 0.29 ? 1.0 : near);
+  }
+  float dot_ = fwidth(vSpot.x) + fwidth(vSpot.z) * 0.5;
+  if (${either([ROAD, columnOf('deck')])}) outgoingLight = mix(outgoingLight, outgoingLight * 0.5 + lit * 0.6, mine.x);
+  if (${GROUND}) {
+    outgoingLight = mix(outgoingLight, lit * 1.15, 1.0 - smoothstep(dot_ * 1.1, dot_ * 2.0, edge.y));
+    outgoingLight = mix(outgoingLight, line, 0.8 * (1.0 - smoothstep(dot_ * 0.8, dot_ * 1.7, edge.x)));
+  }
+}
 if (reach.z > 0.0) {
   float away = distance(vSpot.xz, reach.xy);
   float dot_ = fwidth(away);
-  float column = floor(vTone.x * ${COLUMNS}.0);
   if (${either([ROAD, columnOf('deck')])}) outgoingLight = mix(outgoingLight, outgoingLight * 0.5 + lit * 0.6, 1.0 - smoothstep(reach.z - dot_, reach.z, away));
   if (${GROUND}) outgoingLight = mix(outgoingLight, line, 0.7 * (1.0 - smoothstep(dot_ * 0.7, dot_ * 1.7, abs(away - reach.z))));
   if (wider > 0.0 && ${GROUND}) {
@@ -133,17 +191,18 @@ transformed = vec3(dot(lineX, vec4(position, 1.0)), dot(lineY, vec4(position, 1.
 
 /**
  * Colours a shape from the picture of colours, by the column and the shade each corner names. `LAND`: with what the land
- * shows on itself; `WALKS`: moved by its bones. `more` is what that needs.
+ * shows on itself; `DIMS`: all of it is as dark as the ground it stands on; `WALKS`: moved by its bones. `more` is what
+ * that needs.
  */
 function paintedBy(
   palette: Palette,
   lamps: Lamps,
   flatShading: boolean,
-  as?: 'LAND' | 'WALKS',
+  as: readonly ('LAND' | 'DIMS' | 'WALKS')[] = [],
   more?: object,
 ): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ flatShading });
-  if (as) material.defines = { [as]: '' };
+  if (as.length > 0) material.defines = Object.fromEntries(as.map((name) => [name, '']));
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { palette: { value: palette.image }, lamps, glows: { value: GLOW_COLOURS } }, more);
     const across = `(tone.x + 0.5) / ${COLUMNS}.0`;
@@ -155,6 +214,9 @@ varying vec3 vGlow;
 #ifdef LAND
 varying vec3 vSpot;
 #endif
+#ifdef DIMS
+${LIT_AT}varying vec2 vSeen;
+#endif
 ${FOLLOWS}${shader.vertexShader}`
       .replace('#include <beginnormal_vertex>', TURNED)
       .replace(
@@ -164,6 +226,12 @@ vTone = vec2(${across}, ${down});
 vGlow = glows[int(tone.z + 0.5)];
 #ifdef LAND
 vSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif
+#ifdef DIMS
+vSeen = vec2(1.0, 0.0);
+#ifdef USE_INSTANCING
+if (dark > 0.0) vSeen = litAt(instanceMatrix[3].xz);
+#endif
 #endif`,
       );
     shader.fragmentShader = `uniform sampler2D palette;
@@ -178,6 +246,16 @@ uniform vec4 lift;
 uniform vec3 ink;
 uniform vec3 lit;
 uniform vec3 line;
+uniform vec4 lights;
+float squareOf(vec2 way) { return way.x * way.x + way.x * way.y + way.y * way.y; }
+${LIT_AT}
+#endif
+#ifdef DIMS
+uniform float dark;
+varying vec2 vSeen;
+#endif
+#if defined(LAND) || defined(DIMS)
+${BY_NIGHT}
 #endif
 ${shader.fragmentShader}`
       .replace(
@@ -193,26 +271,38 @@ ${shader.fragmentShader}`
   return material;
 }
 
-export function createMaterials(palette: Palette, lamps: Lamps): Materials & { dispose(): void } {
+export function createMaterials(
+  palette: Palette,
+  lamps: Lamps,
+  night: Night = noNight(),
+): Materials & { dispose(): void } {
   const map = glowTexture();
   const soft = { map, transparent: true, depthWrite: false, toneMapped: false };
   // Not `new Vector4()`, whose last number is 1: a cell would be lit from the start.
   const [reach, lift, ink] = [new Vector3(), new Vector4(0, 0, 0, 0), new Color()];
+  const lights = new Vector4(0, 0, 0, 0);
   const wider = { value: 0 };
-  const shown = { reach: { value: reach }, wider, lift: { value: lift }, ink: { value: ink } };
-  const land = paintedBy(palette, lamps, true, 'LAND', { ...shown, lit: { value: LIT }, line: { value: LINE } });
+  const shown = {
+    reach: { value: reach },
+    wider,
+    lights: { value: lights },
+    lift: { value: lift },
+    ink: { value: ink },
+  };
+  const inks = { lit: { value: LIT }, line: { value: LINE } };
+  const land = paintedBy(palette, lamps, true, ['LAND'], { ...shown, ...inks, ...night });
   const materials = {
     stone: paintedBy(palette, lamps, true),
     pale: Object.assign(paintedBy(palette, lamps, true), { transparent: true, opacity: 0.62 }),
-    smooth: paintedBy(palette, lamps, false),
+    smooth: paintedBy(palette, lamps, false, ['DIMS'], night),
     flat: new MeshBasicMaterial({ toneMapped: false }),
     glowing: new MeshBasicMaterial({ ...soft, blending: AdditiveBlending }),
     shade: new MeshBasicMaterial({ alphaMap: map, transparent: true, depthWrite: false, opacity: 0.45 }),
   };
   return {
     ...materials,
-    walking: (moves) => paintedBy(palette, lamps, false, 'WALKS', { moves: { value: moves } }),
-    ground: { material: land, reach, wider, lift, ink },
+    walking: (moves) => paintedBy(palette, lamps, false, ['DIMS', 'WALKS'], { ...night, moves: { value: moves } }),
+    ground: { material: land, reach, wider, lights, lift, ink },
     dispose() {
       for (const each of [...Object.values(materials), land, map]) each.dispose();
     },

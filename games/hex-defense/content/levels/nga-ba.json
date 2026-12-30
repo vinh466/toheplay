@@ -1,0 +1,214 @@
+{
+  "format": "thu-thanh/level",
+  "version": 1,
+  "rules": 5,
+  "id": "nga-ba",
+  "hash": "04d8f72ea8737be4b079aa033e986c4af109b27b68cfe8f444a24da470b8c3f2",
+  "play": {
+    "land": [
+      "                 ",
+      "                 ",
+      "       .         ",
+      "      .o.        ",
+      "   .. .o.....    ",
+      "  .#.....o##o    ",
+      "   .#.....#...   ",
+      "  ..#....#...    ",
+      "   .#.....#..o   ",
+      "  .#......##..   ",
+      "  ..####....#.t  ",
+      " .o....#..t#...  ",
+      "  .ottt.#..#.o.. ",
+      "  ttt...###....  ",
+      "  .ot.###...oo.  ",
+      "  to.#...oooo.   ",
+      "   to#.ttoo..o.  ",
+      "   t.#..to....   ",
+      "    t.##..o...   ",
+      "    t..#....     ",
+      "      t.##..     ",
+      "       ....      ",
+      "         .       ",
+      "                 "
+    ],
+    "gates": [
+      { "at": [3, 5], "ways": ["1122100011123322110110"] },
+      { "at": [11, 5], "ways": ["32211012223323322110110"] }
+    ],
+    "heights": [
+      "                 ",
+      "                 ",
+      "       0         ",
+      "      000        ",
+      "   00 0110000    ",
+      "  01001110110    ",
+      "   00111110110   ",
+      "  01011110110    ",
+      "   00111100000   ",
+      "  000110000000   ",
+      "  0000000000010  ",
+      " 00000100000000  ",
+      "  00111100000000 ",
+      "  0111110000000  ",
+      "  0000000000000  ",
+      "  000000000000   ",
+      "   000000000000  ",
+      "   00000000000   ",
+      "    0000000000   ",
+      "    00000000     ",
+      "      000000     ",
+      "       0000      ",
+      "         0       ",
+      "                 "
+    ],
+    "slopes": [{ "at": [4, 6], "to": 4, "rise": 1 }, { "at": [10, 6], "to": 5, "rise": 1 }],
+    "waves": [
+      { "groups": [{ "enemy": "walker", "count": 12, "gap": 24, "after": 0, "gate": 0 }], "health": 100, "reward": 30 },
+      {
+        "groups": [
+          { "enemy": "walker", "count": 14, "gap": 20, "after": 0, "gate": 1 },
+          { "enemy": "runner", "count": 8, "gap": 18, "after": 220, "gate": 1 }
+        ],
+        "health": 120,
+        "reward": 30
+      },
+      {
+        "groups": [
+          { "enemy": "walker", "count": 11, "gap": 24, "after": 0, "gate": 0 },
+          { "enemy": "walker", "count": 11, "gap": 24, "after": 60, "gate": 1 }
+        ],
+        "health": 140,
+        "reward": 35
+      },
+      {
+        "groups": [
+          { "enemy": "runner", "count": 14, "gap": 16, "after": 0, "gate": 0 },
+          { "enemy": "runner", "count": 14, "gap": 16, "after": 120, "gate": 1 }
+        ],
+        "health": 165,
+        "reward": 35
+      },
+      {
+        "groups": [
+          { "enemy": "brute", "count": 3, "gap": 90, "after": 0, "gate": 0 },
+          { "enemy": "walker", "count": 16, "gap": 18, "after": 60, "gate": 1 }
+        ],
+        "health": 200,
+        "reward": 40
+      },
+      {
+        "groups": [
+          { "enemy": "walker", "count": 20, "gap": 16, "after": 0, "gate": 0 },
+          { "enemy": "shell", "count": 6, "gap": 34, "after": 80, "gate": 1 }
+        ],
+        "health": 240,
+        "reward": 45
+      },
+      {
+        "groups": [
+          { "enemy": "brute", "count": 4, "gap": 80, "after": 0, "gate": 1 },
+          { "enemy": "runner", "count": 22, "gap": 12, "after": 160, "gate": 0 }
+        ],
+        "health": 290,
+        "reward": 50
+      },
+      {
+        "groups": [
+          { "enemy": "walker", "count": 24, "gap": 14, "after": 0, "gate": 0 },
+          { "enemy": "walker", "count": 24, "gap": 14, "after": 100, "gate": 1 }
+        ],
+        "health": 350,
+        "reward": 55
+      },
+      {
+        "groups": [
+          { "enemy": "brute", "count": 5, "gap": 70, "after": 0, "gate": 0 },
+          { "enemy": "shell", "count": 8, "gap": 30, "after": 60, "gate": 1 },
+          { "enemy": "runner", "count": 14, "gap": 14, "after": 260, "gate": 1 }
+        ],
+        "health": 420,
+        "reward": 60
+      },
+      {
+        "groups": [
+          { "enemy": "walker", "count": 24, "gap": 14, "after": 0, "gate": 1 },
+          { "enemy": "brute", "count": 5, "gap": 60, "after": 60, "gate": 0 },
+          { "enemy": "brute", "count": 4, "gap": 60, "after": 120, "gate": 1 },
+          { "enemy": "runner", "count": 24, "gap": 10, "after": 400, "gate": 0 }
+        ],
+        "health": 500,
+        "reward": 0
+      }
+    ],
+    "strength": 50,
+    "gold": 220,
+    "lives": 20,
+    "towers": ["arrow", "cannon", "frost", "lamp"],
+    "look": { "season": "green", "hours": [{ "from": 0, "hour": "dusk" }, { "from": 3, "hour": "night" }] }
+  },
+  "draft": {
+    "wish": 85,
+    "seed": 45,
+    "land": [
+      "                 ",
+      "                 ",
+      "       1         ",
+      "      110        ",
+      "   00 1110000    ",
+      "  00111110000    ",
+      "   11111111111   ",
+      "  11111111111    ",
+      "   00111100001   ",
+      "  000110000001   ",
+      "  0000000000011  ",
+      " 00000100000001  ",
+      "  00111100000001 ",
+      "  1111110000000  ",
+      "  0000000000000  ",
+      "  000000000000   ",
+      "   000000000000  ",
+      "   00000000000   ",
+      "    0000000000   ",
+      "    00000000     ",
+      "      000000     ",
+      "       0000      ",
+      "         0       ",
+      "                 "
+    ],
+    "cover": [
+      "                 ",
+      "                 ",
+      "                 ",
+      "                 ",
+      "       o         ",
+      "                 ",
+      "                 ",
+      "                 ",
+      "                 ",
+      "                 ",
+      "                 ",
+      "  o              ",
+      "   o             ",
+      "                 ",
+      "   o        oo   ",
+      "   o     oooo    ",
+      "         oo  o   ",
+      "         o       ",
+      "          o      ",
+      "                 ",
+      "                 ",
+      "                 ",
+      "                 ",
+      "                 "
+    ],
+    "keep": [9, 20],
+    "ways": [
+      [[3, 5], [3, 9], [7, 10], [8, 13], [5, 15], [6, 18]],
+      [[11, 5], [9, 7], [12, 10], [11, 12], [8, 13], [5, 15], [6, 18]]
+    ],
+    "woods": 42,
+    "clear": 2,
+    "bends": 55,
+    "bridges": false
+  }
+}

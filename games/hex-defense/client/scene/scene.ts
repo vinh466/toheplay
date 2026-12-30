@@ -21,6 +21,7 @@ import { type Chosen, createBlock, LIFT } from './block.ts';
 import { boundsOf, createCamera, leaveRoom, lookAt, NO_ROOM, type Room, seenAt, type View } from './camera.ts';
 import { createGhost, type Ghost } from './ghost.ts';
 import { buildBlock, buildLand, landMesh, withIslets } from './land.ts';
+import { createLightMap } from './lightmap.ts';
 import { TOWER_LOOKS } from './looks.ts';
 import { createMaterials, type Lamps } from './materials.ts';
 import { createPalette } from './paints.ts';
@@ -135,17 +136,19 @@ export function createScene(
   const bounds = boundsOf(map);
   const lamps: Lamps = { value: 1 };
   const palette = createPalette();
-  const materials = createMaterials(palette, lamps);
+  const light = createLightMap(map, bounds);
+  const materials = createMaterials(palette, lamps, light.night);
 
   const scenery = withIslets(map);
   const land = buildLand(map, scenery, pieces).map((square) => landMesh(square, materials.ground.material));
   scene.add(...land.map(({ mesh }) => mesh));
-  const water = createWater(scene, scenery, pieces, bounds);
-  const actors = createActors(scene, map, pieces, materials, lamps, calm);
-  const sky = createSky(scene, bounds, lamps, (light, from, to, share) => {
+  const water = createWater(scene, scenery, pieces, bounds, light.night);
+  const actors = createActors(scene, map, pieces, materials, lamps, calm, light.night);
+  const sky = createSky(scene, bounds, lamps, (hour, from, to, share) => {
     palette.paint(from, to, share, season);
-    water.paint(light);
-    onSky(`#${light.sky.getHexString()}`);
+    light.night.dark.value = hour.dark;
+    water.paint(hour);
+    onSky(`#${hour.sky.getHexString()}`);
   });
 
   const block = createBlock(
@@ -250,6 +253,9 @@ export function createScene(
     },
     draw(state, between, now, preview) {
       if (now > 0) sky.turn(now);
+      // By day nothing reads it, and nothing is painted.
+      if (light.night.dark.value > 0) light.show(state.towers, calm || now === 0 ? undefined : now);
+      if (now > 0) light.turn(now);
       aim();
       drawn = view.view;
       const { cell } = view.view;
@@ -277,11 +283,15 @@ export function createScene(
       shaded = standing;
       materials.ground.wider.value = ((preview?.wider ?? 0) / UNIT) * SQRT3;
       materials.ground.reach.set(place.x, place.z, ((preview?.range ?? 0) / UNIT) * SQRT3);
+      const squares = [preview?.lights ?? 0, preview?.lightsWider ?? 0].map((far) => (far / UNIT) ** 2);
+      materials.ground.lights.set(preview?.hex.q ?? 0, preview?.hex.r ?? 0, squares[0] ?? 0, squares[1] ?? 0);
       over?.draw(view.width, view.height, view.unit);
       renderer.render(scene, camera);
     },
     get busy() {
-      return drawn !== view.view || actors.busy || sky.turning || block.rising || (over?.busy ?? false);
+      return (
+        drawn !== view.view || actors.busy || sky.turning || light.turning || block.rising || (over?.busy ?? false)
+      );
     },
     blockAt(hex, forms) {
       const { goal, width, height, room } = view;
@@ -323,6 +333,7 @@ export function createScene(
       ghost.dispose();
       sky.dispose();
       materials.dispose();
+      light.dispose();
       palette.dispose();
     },
   };

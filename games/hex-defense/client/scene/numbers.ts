@@ -46,7 +46,7 @@ const [HIGH, ABOVE] = [2, 0.8];
 
 /** What it is written on, so that it reads on snow and by night (4.5 to 1, test/numbers.test.ts). */
 export const EDGE = new Color('#241340');
-/** Armour took more than half of it. */
+/** Armour took more than half of it, or it fell in the dark. */
 export const DULL = new Color('#c9cedb');
 /** Ice made it more. */
 export const COLD = new Color('#d9c2ff');
@@ -163,7 +163,7 @@ interface One {
   hardest: number;
   colour: Color;
   isCold: boolean;
-  /** Armour took more than half of every blow. */
+  /** Armour took more than half of every blow, or the dark its part. */
   isDull: boolean;
   /** Once it is written. */
   shown?: Shown;
@@ -292,7 +292,7 @@ export function createNumbers({ family, calm, clock = () => performance.now() }:
       const now = clock();
       for (const event of events) {
         if (event.type !== 'hit') continue;
-        const { id, kind, enemy, at, took, added, isBlunted, isFall } = event;
+        const { id, kind, enemy, at, took, added, isBlunted, isDark, isFall } = event;
         const cell: Hex = { q: at.q / UNIT, r: at.r / UNIT };
         const y = surfaceAt(map, cell) + ENEMY_LOOKS[enemy].size * HIGH + ABOVE;
         const { x, z } = toWorld(cell.q, cell.r);
@@ -302,7 +302,7 @@ export function createNumbers({ family, calm, clock = () => performance.now() }:
         one.sum += took;
         if (took > one.hardest) [one.hardest, one.colour] = [took, TOWER_LOOKS[kind].number];
         one.isCold ||= added > 0;
-        one.isDull &&= isBlunted;
+        one.isDull &&= isBlunted || isDark;
         if (how === 'sum' && !one.shown && one.sum >= LEAST) one.since = now;
         const isWritten = isFall || how === 'each' || (how === 'sum' && one.sum >= LEAST);
         if (isWritten) write(one, isFall, now, { x, y, z }, point);

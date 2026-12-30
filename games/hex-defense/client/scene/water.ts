@@ -14,6 +14,7 @@ import {
 import type { Bounds } from './camera.ts';
 import type { Light } from './hours.ts';
 import type { Scenery } from './land.ts';
+import { LIT_AT, type Night } from './lightmap.ts';
 import type { Piece, Pieces } from './pieces.ts';
 import { PACK_SIZE, SEA, SIXTH, toWorld } from './place.ts';
 import { besideOn, tileOf } from './tiles.ts';
@@ -93,7 +94,7 @@ export interface Water {
   dispose(): void;
 }
 
-export function createWater(scene: Scene, scenery: Scenery, pieces: Pieces, bounds: Bounds): Water {
+export function createWater(scene: Scene, scenery: Scenery, pieces: Pieces, bounds: Bounds, night: Night): Water {
   const { dots, wide, high, left, top } = shoreOf(scenery, pieces, bounds);
   const shore = new DataTexture(dots, wide, high, RedFormat);
   shore.minFilter = shore.magFilter = LinearFilter;
@@ -109,7 +110,7 @@ export function createWater(scene: Scene, scenery: Scenery, pieces: Pieces, boun
   const area = new Vector4(left, top, DOTS / wide, DOTS / high);
   const material = new MeshBasicMaterial({ toneMapped: false });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, colours, { shore: { value: shore }, area: { value: area } });
+    Object.assign(shader.uniforms, colours, night, { shore: { value: shore }, area: { value: area } });
     shader.vertexShader = `varying vec2 vSpot;\n${shader.vertexShader}`.replace(
       '#include <project_vertex>',
       '#include <project_vertex>\nvSpot = (modelMatrix * vec4(transformed, 1.0)).xz;',
@@ -120,7 +121,7 @@ uniform vec3 deep;
 uniform vec3 shallow;
 uniform vec3 foam;
 varying vec2 vSpot;
-float random(vec2 p) { return fract(sin(dot(mod(p, 251.0), vec2(12.9898, 78.233))) * 43758.5453); }
+${LIT_AT}float random(vec2 p) { return fract(sin(dot(mod(p, 251.0), vec2(12.9898, 78.233))) * 43758.5453); }
 float soft(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -135,7 +136,9 @@ float ripple = soft(vSpot * 0.9) * 0.6 + soft(vSpot * 2.1) * 0.4;
 float out_ = smoothstep(0.0, 3.4, away + (ripple - 0.5) * 0.5 * smoothstep(0.0, 0.5, ${DEEP}.0 - away));
 float edge = 1.0 - smoothstep(0.06, 0.2, away - ripple * 0.1);
 float line = 1.0 - smoothstep(0.05, 0.12, abs(away - 0.62 - ripple * 0.35));
-diffuseColor.rgb = mix(mix(shallow, deep, out_), foam, clamp(edge * 0.75 + line * 0.4, 0.0, 1.0));`,
+diffuseColor.rgb = mix(mix(shallow, deep, out_), foam, clamp(edge * 0.75 + line * 0.4, 0.0, 1.0));
+// The sea has the sky's colour far out, so it grows no darker by night; lamplight on it shows all the same.
+if (dark > 0.0) diffuseColor.rgb += (diffuseColor.rgb + 0.03) * vec3(1.5, 0.85, 0.2) * litAt(vSpot).y * dark;`,
     );
   };
   const plane = new Mesh(new PlaneGeometry(wide / DOTS, high / DOTS).rotateX(-Math.PI / 2), material);

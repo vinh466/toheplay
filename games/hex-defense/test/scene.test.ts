@@ -384,6 +384,7 @@ describe('the chosen block', () => {
       material,
       reach: new Vector3(),
       wider: { value: 0 },
+      lights: new Vector4(0, 0, 0, 0),
       lift: new Vector4(0, 0, 0, 0),
       ink: new Color(),
     };

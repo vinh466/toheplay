@@ -15,12 +15,14 @@ export interface Light {
   fillPower: number;
   /** How strongly the lamps show, 0 to 1. */
   lamps: number;
+  /** How dark it is where none of them shines, 0 to 1. It is a rule by night (rules/light.ts), and so only then. */
+  dark: number;
 }
 
 const light = (
   [sky, shallow, foam]: readonly [string, string, string],
   [sun, above, below]: readonly [string, string, string],
-  [sunPower, fillPower, lamps]: readonly [number, number, number],
+  [sunPower, fillPower, lamps, dark]: readonly [number, number, number, number],
 ): Light => ({
   sky: new Color(sky),
   shallow: new Color(shallow),
@@ -31,23 +33,24 @@ const light = (
   sunPower,
   fillPower,
   lamps,
+  dark,
 });
 
 /** The skies are dark enough for white words on them (4.5 to 1): the numbers above the map stand on the sky. */
 export const LIGHTS: Readonly<Record<Hour, Light>> = {
-  day: light(['#1f6f8c', '#6fd0cf', '#eafaf4'], ['#ffe6c4', '#cfe0ff', '#8a7090'], [2.7, 1.3, 0.35]),
-  dusk: light(['#35608f', '#8fa9b8', '#ffe2c2'], ['#ffbd94', '#d0b4ec', '#7c5478'], [2.3, 1.5, 0.7]),
-  night: light(['#12234a', '#2c5480', '#7fa6cc'], ['#bccbff', '#8e9fdc', '#5a4f80'], [2.1, 1.6, 1]),
+  day: light(['#1f6f8c', '#6fd0cf', '#eafaf4'], ['#ffe6c4', '#cfe0ff', '#8a7090'], [2.7, 1.3, 0.35, 0]),
+  dusk: light(['#35608f', '#8fa9b8', '#ffe2c2'], ['#ffbd94', '#d0b4ec', '#7c5478'], [2.3, 1.5, 0.7, 0]),
+  night: light(['#12234a', '#2c5480', '#7fa6cc'], ['#bccbff', '#8e9fdc', '#5a4f80'], [2.1, 1.6, 1, 1]),
 };
 
 /** A light of its own to blend into. */
-export const freshLight = (): Light => light(['#000', '#000', '#000'], ['#000', '#000', '#000'], [0, 0, 0]);
+export const freshLight = (): Light => light(['#000', '#000', '#000'], ['#000', '#000', '#000'], [0, 0, 0, 0]);
 
 /** Puts `out` between two hours. */
 export function blend(out: Light, from: Light, to: Light, part: number): void {
   for (const name of ['sky', 'shallow', 'foam', 'sun', 'above', 'below'] as const)
     out[name].lerpColors(from[name], to[name], part);
-  for (const name of ['sunPower', 'fillPower', 'lamps'] as const)
+  for (const name of ['sunPower', 'fillPower', 'lamps', 'dark'] as const)
     out[name] = from[name] + (to[name] - from[name]) * part;
 }
 
