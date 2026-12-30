@@ -594,3 +594,18 @@ Append-only. Newest last.
 - **2026-12-30. A check that is not steady:** on main after #58, which changed documents only, WebKit's walk across the
   valley failed once, since a turn of the wheel did not zoom; run again it passed. `td-hud` touches the camera and
   settles it.
+- **2026-12-30. `whole-screen` is built.** One line in a game's `game.json`, and the screen is the game's from "ready" on;
+  a game without it looks as before, to the dot, at three sizes. No game of the shelf asks for it yet: `td-hud` does.
+  - **"Back" is heard twice in a row too.** The hub puts its spare entry back at once, not after the answer. A game that
+    was restarted on a newer save, or loaded again, still hears it, in both engines.
+  - **What the review found** (a second reader, before the PR): leaving by the hub's bar left the game behind the shelf,
+    so "back" opened it again. Mended, with a test. When the shelf is there a second "back" leaves the hub, as any page;
+    the packet says "while the game holds the screen" now.
+  - **What it costs:** the hub's script grows by 5.1 kB, 1.6 kB gzipped, to 155.5 kB.
+  - **Tried:** in Chromium and WebKit on a computer. The insets in Chromium only, which can be given a notch; there they
+    reach the game in time and follow a turn.
+  - **Not tried:** "back" and the notch on a real phone. The owner's phone comes first (the page of the trial has a
+    button for it), an iPhone after. A browser may pass over the spare entry when nothing was touched since the last
+    "back"; then the player leaves at once, and nothing is lost.
+  - **`td-hud` finds:** `session.leave()`, `session.setMuted()`, `session.onBack()` (the newest listener is asked first,
+    so an open panel can listen on its own) and `session.insets`; an example in `games/hello/variants/whole/`.

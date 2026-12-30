@@ -23,6 +23,10 @@ const record = {
   toGame: [],
   initAt: null,
   readyAt: null,
+  /** The answer to each `back`, in order: `{ requestId, stay, after }`, `after` in ms since it was asked. */
+  backed: [],
+  /** Whether the game sent `leave`. */
+  left: false,
   /** The data of every `save` answered with `ok: true`, in order. */
   saves: [],
 };
@@ -62,6 +66,11 @@ function onSessionMessage(event) {
     if (record.readyAt === null) record.readyAt = now();
   } else if (data.type === 'save') {
     if (record.readyAt !== null) onSave(data);
+  } else if (data.type === 'backed') {
+    const asked = record.toGame.find((sent) => sent.data.type === 'back' && sent.data.requestId === data.requestId);
+    if (asked) record.backed.push({ requestId: data.requestId, stay: data.stay, after: now() - asked.at });
+  } else if (data.type === 'leave') {
+    record.left = true;
   }
 }
 
@@ -92,6 +101,8 @@ window.addEventListener('message', (event) => {
     muted: config.muted,
     // A hub before ADR-0013 sends no theme: `theme: null` in the config leaves it out.
     ...(config.theme === null ? {} : { theme: config.theme }),
+    // Only to a game with `screen: "whole"`, and not from a hub before ADR-0018: `insets: null` leaves them out.
+    ...(config.insets === null ? {} : { insets: config.insets }),
   };
   record.toGame.push({ at, data: init });
   frame.contentWindow.postMessage(init, gameOrigin, [channel.port2]);
@@ -100,8 +111,8 @@ window.addEventListener('message', (event) => {
 window.fakeHub = {
   /**
    * Frames the game. `config`: `gameUrl` (the entry's URL, on the game's own origin), `id`, `version`, `saveBytes`,
-   * `seed`, `save` (or null), `locale`, `muted`, `theme` (`light`, `dark`, or null for none), and `encodeHub` (true: `#hub=` holds the URL-encoded origin; false:
-   * the origin as is).
+   * `seed`, `save` (or null), `locale`, `muted`, `theme` (`light`, `dark`, or null for none),
+   * `insets` (or null for none), and `encodeHub` (true: `#hub=` holds the URL-encoded origin; false: the origin as is).
    */
   start(options) {
     if (frame) throw new Error('the fake hub frames one game per page');
@@ -125,6 +136,10 @@ window.fakeHub = {
   /** Sends `settings` (ADR-0013). */
   settings(theme, muted) {
     post({ tohe: true, type: 'settings', theme, muted });
+  },
+  /** Asks the game about a "back" (ADR-0018). */
+  back(requestId) {
+    post({ tohe: true, type: 'back', requestId });
   },
   /** Sends any message to the game over the session's port. */
   post,

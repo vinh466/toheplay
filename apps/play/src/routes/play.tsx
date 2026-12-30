@@ -1,12 +1,16 @@
 // `/play/:gameId`: plays one game (H2, H6–H8; look §5). A top bar with the one way back, the title and the sound
-// switch, the frame filling the rest, and a line or a message over it. Copy: docs/architecture/look.md §5.
+// switch, the frame filling the rest, and a line or a message over it. A game with `screen: "whole"` holds the whole
+// screen while it runs, and the bar is there only when the hub itself speaks (ADR-0018). Copy: docs/architecture/look.md
+// §5.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { findGame, gameOrigin } from '../config.ts';
+import { BackKeeper } from '../host/back.ts';
 import { PlayController, type PlayView, type Visibility } from '../host/controller.ts';
 import { createGameFrame } from '../host/game-frame.ts';
+import { type InsetsSource, pageInsets } from '../host/insets.ts';
 import { turnLine, wrongWayQuery } from '../host/orientation.ts';
-import { pageSettings } from '../host/settings.ts';
+import { pageSettings, type SettingsSource, withInsets } from '../host/settings.ts';
 import type { HubGame } from '../hub-game.ts';
 import { deviceStore } from '../store/device.ts';
 import { beforeInit } from '../sync/runtime.ts';
@@ -26,10 +30,17 @@ const noController = () => () => {};
 const never = { matches: false, addEventListener() {}, removeEventListener() {} };
 
 /** The page's theme and sound setting, one for every game the page opens (ADR-0013). */
-let settings: ReturnType<typeof pageSettings> | undefined;
+let settings: SettingsSource | undefined;
 function hubSettings() {
   settings ??= pageSettings();
   return settings;
+}
+
+/** What the notch takes of the page, one for every game that holds the whole screen (ADR-0018). */
+let insets: InsetsSource | undefined;
+function hubInsets() {
+  insets ??= pageInsets();
+  return insets;
 }
 
 /** Hidden when the page is, or when the game is held the wrong way: either pauses it (H13; ADR-0013). */
@@ -49,6 +60,9 @@ function pageVisibility(wrongWay: Pick<MediaQueryList, 'matches' | 'addEventList
 
 function Player({ game }: { game: HubGame }) {
   const stage = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLElement>(null);
+  const navigate = useNavigate();
+  const whole = game.screen === 'whole';
   const [controller, setController] = useState<PlayController>();
   const source = hubSettings();
   const sound = useSyncExternalStore(source.onChange, source.current);
@@ -67,7 +81,8 @@ function Player({ game }: { game: HubGame }) {
   useEffect(() => {
     const container = stage.current;
     if (!container) return;
-    const created = new PlayController({
+    const back = whole ? new BackKeeper(window, () => created.back()) : undefined;
+    const created: PlayController = new PlayController({
       game,
       store: deviceStore(),
       createFrame: () =>
@@ -76,31 +91,62 @@ function Player({ game }: { game: HubGame }) {
       visibility: pageVisibility(wrongWay),
       online: () => navigator.onLine,
       beforeInit,
-      settings: source,
+      settings: whole ? withInsets(source, hubInsets()) : source,
+      onLeave: () => {
+        if (back) back.leave(() => void navigate('/', { replace: true }));
+        else void navigate('/');
+      },
     });
+    if (back) {
+      created.subscribe(() => {
+        const now = created.getView();
+        if (now.kind === 'playing' && now.ready) back.keep();
+      });
+    }
     setController(created);
     void created.start();
-    return () => created.dispose();
-  }, [game, wrongWay, source]);
+    return () => {
+      back?.stop();
+      created.dispose();
+    };
+  }, [game, whole, wrongWay, source, navigate]);
 
   const view = useSyncExternalStore(controller?.subscribe ?? noController, controller?.getView ?? (() => starting));
 
+  // The turn line only over a game that runs or starts: an error view and its Thử lại stay.
+  const turnTo =
+    turned && game.orientation !== 'any' && (view.kind === 'playing' || view.kind === 'starting')
+      ? game.orientation
+      : undefined;
+  const runs = view.kind === 'playing' && view.ready && !turnTo;
+  const silent = whole && runs && view.silent;
+  const holds = whole && runs && !view.silent;
+
+  // The keyboard follows who holds the screen: the game, or the hub's bar over a silent one.
+  useEffect(() => {
+    if (silent) bar.current?.querySelector('a')?.focus();
+    else if (holds) stage.current?.querySelector('iframe')?.focus();
+  }, [silent, holds]);
+
   return (
-    <div className="player">
-      <header className="bar">
-        <BackToShelf />
-        <h1 className="bar-title">{game.title.vi}</h1>
-        <button type="button" onClick={() => source.setMuted(!sound.muted)}>
-          {sound.muted ? 'Bật tiếng' : 'Tắt tiếng'}
-        </button>
-      </header>
+    <div className={whole ? 'player player-whole' : 'player'}>
+      {holds ? null : (
+        <header className={silent ? 'bar bar-over' : 'bar'} ref={bar}>
+          {/* As for "back": the game's entry in the history becomes the shelf's. */}
+          <BackToShelf onLeave={whole && controller ? () => void controller.leave() : undefined} />
+          <h1 className="bar-title">{game.title.vi}</h1>
+          {silent ? (
+            <p className="visually-hidden" role="alert">
+              Trò chơi không trả lời.
+            </p>
+          ) : null}
+          <button type="button" onClick={() => source.setMuted(!sound.muted)}>
+            {sound.muted ? 'Bật tiếng' : 'Tắt tiếng'}
+          </button>
+        </header>
+      )}
       <div className="stage" ref={stage}>
-        {/* The turn line only over a game that runs or starts: an error view and its Thử lại stay. */}
-        {turned && game.orientation !== 'any' && (view.kind === 'playing' || view.kind === 'starting') ? (
-          <Message text={turnLine(game.orientation)} />
-        ) : (
-          <Overlay view={view} retry={() => controller?.retry()} />
-        )}
+        {turnTo ? <Message text={turnLine(turnTo)} /> : <Overlay view={view} retry={() => controller?.retry()} />}
       </div>
     </div>
   );

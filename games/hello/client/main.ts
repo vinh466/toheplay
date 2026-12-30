@@ -5,6 +5,7 @@ import { connect, GameSdkError, type Locale, type Session } from '@toheplay/game
 import { applyTheme, createHaptics, createSound } from '@toheplay/game-ui';
 import manifest from '../game.json' with { type: 'json' };
 import { type HelloState, hello, isHelloState, reachedTarget } from '../rules/index.ts';
+import { holdScreen } from './screen.ts';
 
 const copy = {
   vi: {
@@ -86,6 +87,7 @@ function play(session: Session): void {
     paused = false;
     render();
   });
+  holdScreen(session);
   render();
 }
 

@@ -1,5 +1,5 @@
 // A game the hub knows, as the build reads it from the game's manifest (packet K5a, H3). No `catalog` module yet.
-import type { Capability, Orientation } from '@toheplay/contract';
+import type { Capability, Orientation, Screen } from '@toheplay/contract';
 
 export interface HubGame {
   readonly id: string;
@@ -12,6 +12,8 @@ export interface HubGame {
   readonly saveBytes: number;
   /** How the game wants the screen held (ADR-0013). */
   readonly orientation: Orientation;
+  /** Whether the hub's bar stays above the running game, or the game holds the whole screen (ADR-0018). */
+  readonly screen: Screen;
   /** The cover image, a path relative to the game's folder, when the game has one (ADR-0013). */
   readonly cover?: string;
   /** An upright picture, and the title in the game's own lettering: paths like `cover` (look §5). */

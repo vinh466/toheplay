@@ -389,7 +389,11 @@ describe('settings (ADR-0013)', () => {
     await hub.send({ tohe: true, type: 'settings', theme: 'dark', muted: false, extra: 1 });
     await hub.send({ tohe: true, type: 'settings', theme: 'dim', muted: true });
     expect(session).toMatchObject({ muted: false, theme: 'dark' });
-    expect(calls).toEqual([{ theme: 'dark', muted: true }, 'second', 'second']);
+    expect(calls).toEqual([
+      { theme: 'dark', muted: true, insets: { top: 0, right: 0, bottom: 0, left: 0 } },
+      'second',
+      'second',
+    ]);
   });
 
   it('ignores settings on the window', async () => {
@@ -397,6 +401,100 @@ describe('settings (ADR-0013)', () => {
     hub.sendWindow({ tohe: true, type: 'settings', theme: 'dark', muted: false });
     await hub.settle();
     expect(session).toMatchObject({ muted: true, theme: 'light' });
+  });
+});
+
+describe('a game that holds the whole screen (ADR-0018)', () => {
+  const none = { top: 0, right: 0, bottom: 0, left: 0 };
+  const upright = { top: 47, right: 0, bottom: 34, left: 0 };
+  const sideways = { top: 0, right: 47, bottom: 21, left: 47 };
+  const settings = { tohe: true, type: 'settings', theme: 'light', muted: true };
+  /** What the game sent since `ready`. */
+  const sent = (hub: FakeHub) =>
+    hub.received
+      .filter(({ via }) => via === 'port')
+      .flatMap(({ message }) => (message.type === 'ready' ? [] : [message]));
+
+  it('has the insets of init, then of each settings that carries them', async () => {
+    const hub = new FakeHub();
+    const connecting = connect({ manifest, port: hub });
+    hub.sendInit({ ...init, insets: upright });
+    const session = await connecting;
+    expect(session.insets).toEqual(upright);
+    const calls: unknown[] = [];
+    session.onSettings((next) => calls.push(next));
+    await hub.send({ ...settings, insets: sideways });
+    await hub.send({ ...settings, insets: sideways });
+    expect(session.insets).toEqual(sideways);
+    expect(calls).toEqual([{ theme: 'light', muted: true, insets: sideways }]);
+    await hub.send({ ...settings, muted: false });
+    expect(session.insets).toEqual(sideways);
+  });
+
+  it('has zeros from a hub that sends none', async () => {
+    const { session } = await connected();
+    expect(session.insets).toEqual(none);
+  });
+
+  it('switches the sound at once, tells the hub, and hears no echo', async () => {
+    const { hub, session } = await connected();
+    const calls: boolean[] = [];
+    session.onSettings(({ muted }) => calls.push(muted));
+    session.setMuted(true);
+    expect(calls).toEqual([]);
+    session.setMuted(false);
+    expect(session.muted).toBe(false);
+    await hub.send({ ...settings, muted: false });
+    expect(calls).toEqual([false]);
+    expect(sent(hub)).toEqual([{ tohe: true, type: 'sound', muted: false }]);
+  });
+
+  it('leaves after the save sent before it', async () => {
+    const { hub, session } = await connected();
+    const saving = session.save({ taps: 4 });
+    // The SDK looks at the data before it sends, in the same turn.
+    session.leave();
+    await hub.settle();
+    expect(sent(hub).map(({ type }) => type)).toEqual(['save', 'leave']);
+    await hub.send({ tohe: true, type: 'saved', requestId: '1', ok: true });
+    await saving;
+  });
+
+  it('answers back with false when nobody listens', async () => {
+    const { hub } = await connected();
+    await hub.send({ tohe: true, type: 'back', requestId: 'b1' });
+    await hub.settle();
+    expect(sent(hub)).toEqual([{ tohe: true, type: 'backed', requestId: 'b1', stay: false }]);
+  });
+
+  it('asks the newest callback first, until one stays; one that throws does not hold the player', async () => {
+    const reported = vi.fn();
+    vi.stubGlobal('reportError', reported);
+    const { hub, session } = await connected();
+    const asked: string[] = [];
+    session.onBack(() => {
+      asked.push('pause');
+      return asked.length > 3;
+    });
+    const closed = session.onBack(() => {
+      asked.push('panel');
+      return true;
+    });
+    const back = async (requestId: string) => {
+      await hub.send({ tohe: true, type: 'back', requestId });
+      await hub.settle();
+      return sent(hub).at(-1);
+    };
+    expect(await back('1')).toMatchObject({ requestId: '1', stay: true });
+    expect(asked).toEqual(['panel']);
+    closed();
+    expect(await back('2')).toMatchObject({ requestId: '2', stay: false });
+    session.onBack(() => {
+      throw new Error('broken');
+    });
+    expect(await back('3')).toMatchObject({ requestId: '3', stay: false });
+    expect(reported).toHaveBeenCalledOnce();
+    expect(await back('4')).toMatchObject({ requestId: '4', stay: true });
   });
 });
 

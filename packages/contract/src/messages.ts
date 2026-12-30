@@ -25,6 +25,12 @@ export type SaveErrorCode = (typeof SAVE_ERROR_CODES)[number];
 const marker = z.literal(true);
 const requestId = z.string().check(z.minLength(1), z.maxLength(64));
 
+// What the notch and the home bar take of the frame on each side, in CSS pixels (ADR-0018, decision 6).
+const side = z.number().check(z.gte(0));
+const insetsFields = { top: side, right: side, bottom: side, left: side };
+const insetsReader = z.optional(z.object(insetsFields));
+const insetsExact = z.optional(z.strictObject(insetsFields));
+
 // The fields of each message, shared by the tolerant and the exact schemas.
 
 const helloFields = {
@@ -41,6 +47,9 @@ const saveFields = (saveBytes: number) => ({
   requestId,
   data: saveDataSchema(saveBytes),
 });
+const leaveFields = { tohe: marker, type: z.literal('leave') };
+const soundFields = { tohe: marker, type: z.literal('sound'), muted: z.boolean() };
+const backedFields = { tohe: marker, type: z.literal('backed'), requestId, stay: z.boolean() };
 const initFields = {
   tohe: marker,
   type: z.literal('init'),
@@ -50,15 +59,23 @@ const initFields = {
   locale: z.enum(LOCALES),
   muted: z.boolean(),
   theme: z.enum(THEMES),
+  insets: insetsExact,
 };
 // A hub cached on a phone may be older than the game (§4.1), and hubs before ADR-0013 send no theme: a reader takes
 // `init` without one.
-const initReaderFields = { ...initFields, theme: z.optional(z.enum(THEMES)) };
-const settingsFields = { tohe: marker, type: z.literal('settings'), muted: z.boolean(), theme: z.enum(THEMES) };
+const initReaderFields = { ...initFields, theme: z.optional(z.enum(THEMES)), insets: insetsReader };
+const settingsFields = {
+  tohe: marker,
+  type: z.literal('settings'),
+  muted: z.boolean(),
+  theme: z.enum(THEMES),
+  insets: insetsExact,
+};
 const savedOkFields = { tohe: marker, type: z.literal('saved'), requestId, ok: z.literal(true) };
 const savedErrorFields = { tohe: marker, type: z.literal('saved'), requestId, ok: z.literal(false) };
 const pauseFields = { tohe: marker, type: z.literal('pause') };
 const resumeFields = { tohe: marker, type: z.literal('resume') };
+const backFields = { tohe: marker, type: z.literal('back'), requestId };
 
 // Readers: tolerant.
 
@@ -70,22 +87,34 @@ export function saveMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
   return z.object(saveFields(saveBytes));
 }
 
+export const leaveMessageSchema = z.object(leaveFields);
+export const soundMessageSchema = z.object(soundFields);
+export const backedMessageSchema = z.object(backedFields);
+
 /** What the hub reads from a game whose save budget is `saveBytes`. */
 export function createGameMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
-  return z.discriminatedUnion('type', [helloMessageSchema, readyMessageSchema, saveMessageSchema(saveBytes)]);
+  return z.discriminatedUnion('type', [
+    helloMessageSchema,
+    readyMessageSchema,
+    saveMessageSchema(saveBytes),
+    leaveMessageSchema,
+    soundMessageSchema,
+    backedMessageSchema,
+  ]);
 }
 
 /** What the hub reads from a game, with the default save budget. */
 export const gameMessageSchema = createGameMessageSchema();
 
 export const initMessageSchema = z.object(initReaderFields);
-export const settingsMessageSchema = z.object(settingsFields);
+export const settingsMessageSchema = z.object({ ...settingsFields, insets: insetsReader });
 export const savedMessageSchema = z.discriminatedUnion('ok', [
   z.object(savedOkFields),
   z.object({ ...savedErrorFields, error: z.string() }),
 ]);
 export const pauseMessageSchema = z.object(pauseFields);
 export const resumeMessageSchema = z.object(resumeFields);
+export const backMessageSchema = z.object(backFields);
 
 /** What a game reads from the hub. */
 export const hubMessageSchema = z.discriminatedUnion('type', [
@@ -94,6 +123,7 @@ export const hubMessageSchema = z.discriminatedUnion('type', [
   pauseMessageSchema,
   resumeMessageSchema,
   settingsMessageSchema,
+  backMessageSchema,
 ]);
 
 // Exact: what a sender must send.
@@ -104,15 +134,18 @@ export function exactGameMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
     z.strictObject(helloFields),
     z.strictObject(readyFields),
     z.strictObject(saveFields(saveBytes)),
+    z.strictObject(leaveFields),
+    z.strictObject(soundFields),
+    z.strictObject(backedFields),
   ]);
 }
 
-/** Exactly the messages the hub may send. */
 /** `init` exactly as a sender sends it: `theme` required (ADR-0013). */
 export const exactInitMessageSchema = z.strictObject(initFields);
 /** `settings` exactly as a sender sends it. */
 export const exactSettingsMessageSchema = z.strictObject(settingsFields);
 
+/** Exactly the messages the hub may send. */
 export const exactHubMessageSchema = z.discriminatedUnion('type', [
   exactInitMessageSchema,
   z.discriminatedUnion('ok', [
@@ -122,17 +155,24 @@ export const exactHubMessageSchema = z.discriminatedUnion('type', [
   z.strictObject(pauseFields),
   z.strictObject(resumeFields),
   exactSettingsMessageSchema,
+  z.strictObject(backFields),
 ]);
 
+/** What the notch and the home bar take of the frame on each side, in CSS pixels. */
+export type Insets = Readonly<z.output<z.ZodMiniObject<typeof insetsFields>>>;
 export type HelloMessage = z.output<typeof helloMessageSchema>;
 export type ReadyMessage = z.output<typeof readyMessageSchema>;
 export type SaveMessage = z.output<ReturnType<typeof saveMessageSchema>>;
+export type LeaveMessage = z.output<typeof leaveMessageSchema>;
+export type SoundMessage = z.output<typeof soundMessageSchema>;
+export type BackedMessage = z.output<typeof backedMessageSchema>;
 /** A message a game sends. */
 export type GameMessage = z.output<ReturnType<typeof exactGameMessageSchema>>;
 export type InitMessage = z.output<typeof initMessageSchema>;
 export type SavedMessage = z.output<typeof savedMessageSchema>;
 export type PauseMessage = z.output<typeof pauseMessageSchema>;
 export type ResumeMessage = z.output<typeof resumeMessageSchema>;
+export type BackMessage = z.output<typeof backMessageSchema>;
 export type SettingsMessage = z.output<typeof settingsMessageSchema>;
 /** A hub message as a game reads it: `saved.error` may be a code this version does not know. */
 export type HubMessage = z.output<typeof hubMessageSchema>;

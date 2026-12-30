@@ -50,6 +50,11 @@
       "type": "string",
       "enum": ["any", "portrait", "landscape"]
     },
+    "screen": {
+      "default": "bar",
+      "type": "string",
+      "enum": ["bar", "whole"]
+    },
     "cover": {
       "type": "string",
       "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\\.(?:png|jpe?g|webp|avif|svg)$"

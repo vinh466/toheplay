@@ -1,0 +1,9 @@
+{
+  "id": "quiet",
+  "version": "1.0.0",
+  "protocol": 1,
+  "entry": "index.html",
+  "title": { "vi": "Fixture: quiet", "en": "Fixture: quiet" },
+  "screen": "whole",
+  "capabilities": ["save"]
+}

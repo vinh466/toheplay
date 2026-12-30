@@ -5,7 +5,7 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node"]
+    "types": ["node", "vite/client"]
   },
-  "include": ["client", "rules", "test", "game.json", "vite.config.ts", "vitest.config.ts"]
+  "include": ["client", "rules", "test", "variants/*/*.ts", "game.json", "vite.config.ts", "vitest.config.ts"]
 }

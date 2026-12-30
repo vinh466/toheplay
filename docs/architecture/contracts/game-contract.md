@@ -10,6 +10,7 @@ sources:
   - docs/decisions/0008-one-origin-per-game.md
   - docs/decisions/0010-first-level-game-hosts.md
   - docs/decisions/0013-theme-settings-orientation.md
+  - docs/decisions/0018-a-game-may-hold-the-whole-screen.md
   - docs/research/2026-12-07-offline-game-files.md
   - docs/plans/m0-walking-skeleton/packets/k5c-offline.md
   - archive/v1/tohe-PRD.md
@@ -78,6 +79,7 @@ One JSON object (G2). Unknown fields are refused, at every level.
 | `capabilities` | array | What the game uses, each at most once. Protocol 1 knows only `save` |
 | `budgets` | object | Optional. `saveBytes`: an integer from 1 to 1 048 576 (1 MiB), default 65 536 (64 KiB); see §8 |
 | `orientation` | string | Optional. `any` (the default), `portrait` or `landscape`: how the game wants the screen held (ADR-0013). The hub never locks the screen; held the other way, it covers the game with a line to turn it and pauses it |
+| `screen` | string | Optional. `bar` (the default) or `whole`: how much of the screen the game holds while it runs (ADR-0018). With `whole` the hub's bar goes at `ready`, and what a game must then do itself is in §11 |
 | `cover` | string | Optional. A relative path to an image in the folder, ending in `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif` or `.svg`, with the same path rules as `entry`. At 16:9, 1600 × 900 px is enough: the hub's first screen shows it on a wide window (ADR-0013) |
 | `poster` | string | Optional. The same rule as `cover`. An upright picture, about 4:5 and 1000 px wide, its subject in the middle, a little above the centre: the hub's first screen on a phone, and, cut to a square, the game's tile |
 | `logo` | string | Optional. The same rule as `cover`. The game's name in its own lettering, white or light, on nothing, cut close: the hub lays it over the dark foot of the picture. Without it the hub writes the title |
@@ -96,7 +98,7 @@ A manifest with the defaults left out:
 }
 ```
 
-A manifest with a budget, and one without capabilities:
+A manifest with a budget:
 
 ```json manifest
 {
@@ -126,6 +128,20 @@ A manifest with the shelf's fields and an orientation (ADR-0013):
 }
 ```
 
+A manifest of a game that holds the whole screen (ADR-0018), and one without capabilities:
+
+```json manifest
+{
+  "id": "quiet-valley",
+  "version": "1.0.0",
+  "protocol": 1,
+  "entry": "index.html",
+  "title": { "vi": "Thung lũng yên", "en": "Quiet valley" },
+  "screen": "whole",
+  "capabilities": ["save"]
+}
+```
+
 ```json manifest
 {
   "id": "tap-tap",
@@ -148,8 +164,7 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 - Every message is one plain object, sent with `postMessage`, with the marker `tohe: true` and a string `type` (G3).
 - **Two channels, one after the other** (Q-023, option 1; packet K5a, H5). `hello` and `init` go between the windows:
   the game posts `hello` to `window.parent`, and the hub posts `init` to the game's window with a `MessagePort`
-  transferred. Every later message, both ways, goes over that port: `ready`, `save`, `saved`, `pause`, `resume` and
-  `settings`.
+  transferred. Every later message, both ways, goes over that port.
   The port travels in `event.ports`, not in the data, so the message schemas are the same on both channels (§6.2).
 - **Senders are exact.** A sender sends exactly the fields listed below for each type, and only the listed error
   codes. `exactGameMessageSchema` and `exactHubMessageSchema` in `packages/contract` check this; the SDK's tests and
@@ -167,8 +182,11 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 | `type` | Fields | When |
 | --- | --- | --- |
 | `hello` | `protocol` (`1`), `id`, `version` (as in the manifest) | First, then repeated until `init` arrives (§5) |
-| `ready` | none | Once, in answer to `init`. From then on the game takes `saved`, `pause`, `resume` and `settings` |
+| `ready` | none | Once, in answer to `init`. From then on the game takes `saved`, `pause`, `resume`, `settings` and `back` |
 | `save` | `requestId` (string, 1–64 characters, unique among the game's pending saves), `data` (§8) | After `ready`, whenever the game saves |
+| `leave` | none | After `ready`, when the player leaves from inside the game. The hub stores the last save, ends the session and shows the shelf. Any game may send it (ADR-0018) |
+| `sound` | `muted` (boolean) | After `ready`, when the player switches the sound inside the game. The hub keeps it, for every game, and answers with `settings` when that changed something. Any game may send it (ADR-0018) |
+| `backed` | `requestId` (from the `back`), `stay` (boolean) | Once per `back`, within a second. `stay: true`: the game used it, to close something or to show its pause; `false`: the hub goes to the shelf |
 
 ```json game-to-hub
 { "tohe": true, "type": "hello", "protocol": 1, "id": "hello", "version": "1.0.0" }
@@ -182,18 +200,35 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 { "tohe": true, "type": "save", "requestId": "3", "data": { "target": 12, "taps": 4 } }
 ```
 
+```json game-to-hub
+{ "tohe": true, "type": "leave" }
+```
+
+```json game-to-hub
+{ "tohe": true, "type": "sound", "muted": true }
+```
+
+```json game-to-hub
+{ "tohe": true, "type": "backed", "requestId": "1", "stay": true }
+```
+
 ### 4.3 Hub → game
 
 | `type` | Fields | When |
 | --- | --- | --- |
-| `init` | `protocol` (`1`), `seed` (integer 0 to 2³²−1), `save` (the last save of this game, or `null` for none; §8), `locale` (`vi` or `en`), `muted` (boolean), `theme` (`light` or `dark`, the hub's theme now; ADR-0013) | Once, in answer to the first valid `hello`, posted to the game's window with a `MessagePort` transferred (§6.2). An `init` that carries no port is ignored |
+| `init` | `protocol` (`1`), `seed` (integer 0 to 2³²−1), `save` (the last save of this game, or `null` for none; §8), `locale` (`vi` or `en`), `muted` (boolean), `theme` (`light` or `dark`, the hub's theme now; ADR-0013), and to a game with `screen: "whole"` `insets` (below) | Once, in answer to the first valid `hello`, posted to the game's window with a `MessagePort` transferred (§6.2). An `init` that carries no port is ignored |
 | `saved` | `requestId` (from the `save`), `ok`; when `ok` is `false`, `error` (§7) | Once per `save`, on the port |
 | `pause` | none | After `ready`, whenever the hub needs the game to stop. The game stops until `resume` |
 | `resume` | none | After a `pause`. The game may go on |
-| `settings` | `theme` (`light` or `dark`), `muted` (boolean), both always present | After `ready`, on the port, each time one of them changes; a change made between `init` and `ready` is sent right after `ready`. Never a repeat of what the game has. The game follows it at once (ADR-0013) |
+| `settings` | `theme` (`light` or `dark`), `muted` (boolean), both always present, and to a game with `screen: "whole"` `insets` | After `ready`, on the port, each time one of them changes; a change made between `init` and `ready` is sent right after `ready`. Never a repeat of what the game has. The game follows it at once (ADR-0013) |
+| `back` | `requestId` (string, 1–64 characters) | After `ready`, on the port, when the player goes back (the phone's button or gesture, the browser's arrow). Only to a game with `screen: "whole"`; never a second one before the first is answered or its second has passed (ADR-0018) |
 
 A reader takes an `init` without `theme`, as a hub older than ADR-0013 sends it; the SDK then uses the device's
 `prefers-color-scheme`. A sender always sends it.
+
+`insets` is `top`, `right`, `bottom` and `left`, each a number from 0 up: how many CSS pixels of the frame the notch and
+the home bar take on that side. It is optional in both messages: a hub older than ADR-0018 sends none, nor does any hub
+to a game that has the bar above it. The SDK then gives zeros.
 
 ```json hub-to-game
 { "tohe": true, "type": "init", "protocol": 1, "seed": 2654435769, "save": null, "locale": "vi", "muted": false, "theme": "light" }
@@ -201,6 +236,10 @@ A reader takes an `init` without `theme`, as a hub older than ADR-0013 sends it;
 
 ```json hub-to-game
 { "tohe": true, "type": "init", "protocol": 1, "seed": 7, "save": { "target": 12, "taps": 4 }, "locale": "en", "muted": true, "theme": "dark" }
+```
+
+```json hub-to-game
+{ "tohe": true, "type": "init", "protocol": 1, "seed": 7, "save": null, "locale": "vi", "muted": false, "theme": "light", "insets": { "top": 47, "right": 0, "bottom": 34, "left": 0 } }
 ```
 
 ```json hub-to-game
@@ -221,6 +260,14 @@ A reader takes an `init` without `theme`, as a hub older than ADR-0013 sends it;
 
 ```json hub-to-game
 { "tohe": true, "type": "settings", "theme": "dark", "muted": true }
+```
+
+```json hub-to-game
+{ "tohe": true, "type": "settings", "theme": "dark", "muted": true, "insets": { "top": 0, "right": 34, "bottom": 21, "left": 47 } }
+```
+
+```json hub-to-game
+{ "tohe": true, "type": "back", "requestId": "1" }
 ```
 
 ### 4.4 Validation
@@ -247,7 +294,11 @@ A reader takes an `init` without `theme`, as a hub older than ADR-0013 sends it;
   │ saved (requestId, ok | error) ─────────────────►│
   │ pause ─────────────────────────────────────────►│  the game stops
   │ resume ────────────────────────────────────────►│
-  │ settings (theme, muted) ───────────────────────►│  when one changes
+  │ settings (theme, muted, insets) ───────────────►│  when one changes
+  │◄─────────────────────────────────────── sound    │  switched inside the game; settings follows
+  │ back (requestId) ──────────────────────────────►│  only to a game with screen "whole"
+  │◄────────────────────────────────────── backed    │  requestId, stay
+  │◄─────────────────────────────────────── leave    │  the last save is stored, then the shelf
 ```
 
 - **The handshake limit is 10 seconds** (v1 PRD §10.4), `HANDSHAKE_TIMEOUT_MS`:
@@ -261,8 +312,13 @@ A reader takes an `init` without `theme`, as a hub older than ADR-0013 sends it;
 - **`save()` always settles.** The SDK rejects a pending `save()` with `save-timeout` when no `saved` arrives within
   10 seconds of sending it, `SAVE_TIMEOUT_MS` `[A]` (chosen to match the handshake limit, not measured), and ignores a
   `saved` that arrives later for it. So a game is never left waiting when the hub is gone.
-- `save` before `ready`, and `saved`, `pause`, `resume` or `settings` before `init`, are out of sequence; a receiver may ignore
-  them.
+- **"Back" always gets the player out** (ADR-0018, decision 5). When no `backed` arrives within a second of `back`,
+  `BACK_TIMEOUT_MS` `[A]`, the hub shows its bar over the game, and the next "back" leaves without asking. A `backed`
+  that arrives later is still heard: the bar goes, or the hub leaves. While the hub itself speaks (opening, failed, held
+  the wrong way) it does not ask: "back" leaves.
+- **`leave` waits for the saves sent before it**, two seconds at most `[A]`, so storage that hangs holds nobody.
+- Anything but `ready` before `ready`, and anything but `init` before `init`, is out of sequence; a receiver may ignore
+  it.
 - The game starts running after `ready`. A hub that needs the game paused before play, for example because the page is
   hidden, sends `pause` right after `ready`.
 - The SDK posts `ready` just before `connect()` resolves. A hub message is a separate task, so it reaches the game
@@ -469,6 +525,9 @@ never throws. Adding a code keeps the protocol number (§10).
   manifest fields `orientation`, `cover` and `hook`.
 - Packet `hub-stage` added, inside protocol 1, the optional manifest fields `poster` and `logo` (owner, 2026-12-28:
   [Q-031](../../questions.md#q-031-which-look-does-the-hub-take)).
+- ADR-0018 added, inside protocol 1, the optional manifest field `screen`, the messages `leave`, `sound`, `backed` and
+  `back`, and the optional `insets` of `init` and `settings`. An older hub ignores the first three and has its bar; it
+  never sends `back`, and an older game is never asked, since it has no `screen`.
 
 ## 11. A game must and must not (protocol 1)
 
@@ -491,6 +550,10 @@ From v1 PRD §10.2, only what protocol 1 covers. Contrast, layout and the shell 
   `onSettings` after another `await` reads `session.theme` and `session.muted` first, since a change sent right after
   `ready` may have passed;
 - keep working, without errors, when the hub covers it for orientation: it gets `pause` and then `resume`;
+- with `screen: "whole"` (ADR-0018), be complete without the hub's bar: offer a way to leave (`session.leave()`) and a
+  sound switch (`session.setMuted()`), keep its buttons out of `session.insets`, start when there are none,
+  answer `back` within a second, also while paused, and let go after at most three "backs" in a row
+  (`session.onBack()`). The conformance kit checks the last three;
 - keep each save within its budget;
 - accept or discard a save written by an earlier version of itself: `init.save` is not tied to a version (§8);
 - play offline after one online load: once the hub has framed it online, it starts, finishes the handshake and saves

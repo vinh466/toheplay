@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build && tohe-game-sw dist",
+    "build": "vite build && tohe-game-sw dist && TOHE_HELLO_VARIANT=whole vite build && tohe-game-sw variants/whole/dist",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

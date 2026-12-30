@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gamesToCheck, selfTestReason } from './conformance-plan.ts';
+import { gameBuilds, gamesToCheck, selfTestReason } from './conformance-plan.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const kit = join(root, 'packages/game-kit');
@@ -22,6 +22,7 @@ const kit = join(root, 'packages/game-kit');
 /** The element the kit taps to make each game save. A game that declares `save` needs one. */
 const TAPS: Readonly<Record<string, string>> = {
   hello: '#tap',
+  'hello-whole': '#tap',
   'tap-merge': '#board',
   'hex-defense': '#speed',
 };
@@ -67,8 +68,9 @@ if (reason) {
   console.log("conformance: the kit's self-test is skipped: nothing it depends on changed, or games were named");
 }
 
-const taps = games.flatMap((id) => (TAPS[id] ? ['--tap', `${id}=${TAPS[id]}`] : []));
-run('src/cli.ts', [...taps, ...games.map((id) => join('games', id, 'dist')), ...passThrough]);
+const builds = games.flatMap((id) => gameBuilds(root, id));
+const taps = builds.flatMap(({ id }) => (TAPS[id] ? ['--tap', `${id}=${TAPS[id]}`] : []));
+run('src/cli.ts', [...taps, ...builds.map(({ dist }) => dist), ...passThrough]);
 
 // A game may bring a check of its own that needs the browsers: that its rules play the same game in each, for one.
 for (const id of games) {

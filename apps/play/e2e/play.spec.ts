@@ -307,10 +307,10 @@ test("the game's frame has the game's own origin, and messages from another fram
   expect(await page.locator('iframe.game-frame').getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
 
   // Forged from the hub's own window, and from a frame on another game's origin.
-  await page.evaluate(() => {
-    window.postMessage({ tohe: true, type: 'hello', protocol: 1, id: 'hello', version: '0.3.0' }, '*');
+  await page.evaluate((version) => {
+    window.postMessage({ tohe: true, type: 'hello', protocol: 1, id: 'hello', version }, '*');
     window.postMessage({ tohe: true, type: 'save', requestId: 'forged', data: { taps: 999 } }, '*');
-  });
+  }, helloVersion);
   await page.evaluate(
     (src) => {
       const forger = document.createElement('iframe');

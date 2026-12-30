@@ -1,24 +1,49 @@
 // The settings a game follows during play (ADR-0013): the theme, from the device, and whether sound is off, from the
-// top bar's button. The hub sends them in `init`, and in `settings` whenever one changes after `ready`.
-import type { Theme } from '@toheplay/contract';
+// top bar's button or the game's own (ADR-0018); for a game that holds the whole screen also what the notch takes of it.
+// The hub sends them in `init`, and in `settings` whenever one changes after `ready`.
+import type { Insets, Theme } from '@toheplay/contract';
+import type { InsetsSource } from './insets.ts';
 
 export interface GameSettings {
   readonly theme: Theme;
   readonly muted: boolean;
+  /** Only for a game with `screen: "whole"` (ADR-0018). */
+  readonly insets?: Insets;
 }
 
 export interface SettingsSource {
   current(): GameSettings;
   /** Calls `listener` on every change; returns a function that stops it. */
   onChange(listener: () => void): () => void;
+  /** Keeps the sound setting, for every game. */
+  setMuted(muted: boolean): void;
 }
 
-export const sameSettings = (a: GameSettings, b: GameSettings): boolean => a.theme === b.theme && a.muted === b.muted;
+export const sameSettings = (a: GameSettings, b: GameSettings): boolean =>
+  a.theme === b.theme &&
+  a.muted === b.muted &&
+  a.insets?.top === b.insets?.top &&
+  a.insets?.right === b.insets?.right &&
+  a.insets?.bottom === b.insets?.bottom &&
+  a.insets?.left === b.insets?.left;
 
 /** Settings that never change: the default for tests and for code with no page. */
 export const fixedSettings = (settings: GameSettings = { theme: 'light', muted: false }): SettingsSource => ({
   current: () => settings,
   onChange: () => () => {},
+  setMuted: () => {},
+});
+
+/** The settings of a game that holds the whole screen: the page's, and the insets. */
+export const withInsets = (source: SettingsSource, insets: InsetsSource): SettingsSource => ({
+  current: () => ({ ...source.current(), insets: insets.current() }),
+  onChange(listener) {
+    const stops = [source.onChange(listener), insets.onChange(listener)];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  },
+  setMuted: (muted) => source.setMuted(muted),
 });
 
 /** The `localStorage` key of the sound setting, per device. */
@@ -26,9 +51,9 @@ export const MUTED_KEY = 'toheplay.muted';
 
 /**
  * The page's settings: the theme follows `prefers-color-scheme` (the look §3), and `muted` is kept in `localStorage`.
- * One per page; `setMuted` is what the top bar's button calls.
+ * One per page; the top bar's button and a game's `sound` call `setMuted`.
  */
-export function pageSettings(win: Window = window): SettingsSource & { setMuted(muted: boolean): void } {
+export function pageSettings(win: Window = window): SettingsSource {
   const media = win.matchMedia('(prefers-color-scheme: dark)');
   const listeners = new Set<() => void>();
   const readMuted = (): boolean => {

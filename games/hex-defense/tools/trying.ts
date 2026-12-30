@@ -87,6 +87,10 @@ const session: Session = {
   locale: asked.get('locale') === 'en' ? 'en' : 'vi',
   muted: true,
   theme: 'dark',
+  insets: { top: 0, right: 0, bottom: 0, left: 0 },
+  setMuted: () => {},
+  leave: () => {},
+  onBack: () => () => {},
   save: (data) => {
     kept = data;
     return Promise.resolve();

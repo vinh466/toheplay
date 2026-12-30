@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Frame, Page } from '@playwright/test';
-import { type GameManifest, HANDSHAKE_TIMEOUT_MS, manifestSchema } from '@toheplay/contract';
+import { type GameManifest, HANDSHAKE_TIMEOUT_MS, type Insets, manifestSchema } from '@toheplay/contract';
 import { gamePath, type StaticServer, startGameServer, startStaticServer } from '../src/server.ts';
 
 export const kitRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -286,6 +286,8 @@ export interface HubRecord {
   toGame: { at: number; data: { type: string; requestId?: string } }[];
   initAt: number | null;
   readyAt: number | null;
+  backed: { requestId: string; stay: unknown; after: number }[];
+  left: boolean;
   saves: unknown[];
 }
 
@@ -300,6 +302,8 @@ export interface HubConfig {
   readonly muted: boolean;
   /** The theme in `init`; `null` leaves it out, as a hub before ADR-0013 does. */
   readonly theme: 'light' | 'dark' | null;
+  /** The insets in `init`; `null` leaves them out, as a hub does for a game that has its bar (ADR-0018). */
+  readonly insets: Insets | null;
   readonly encodeHub: boolean;
 }
 
@@ -347,6 +351,7 @@ export async function openHub(page: Page, servers: Servers, config: Partial<HubC
     locale: 'vi',
     muted: false,
     theme: 'light',
+    insets: null,
     encodeHub: true,
     ...config,
   };
@@ -387,6 +392,7 @@ interface FakeHubWindow {
     pause(): void;
     resume(): void;
     settings(theme: 'light' | 'dark', muted: boolean): void;
+    back(requestId: string): void;
     record(): HubRecord;
   };
 }
@@ -432,6 +438,22 @@ export const sendSettings = (hub: HubPage, theme: 'light' | 'dark', muted: boole
     ([t, m]) => (window as unknown as FakeHubWindow).fakeHub.settings(t as 'light' | 'dark', m as boolean),
     [theme, muted] as const,
   );
+
+let backs = 0;
+/** Asks the game about a "back" and waits for its answer: what it said, or `undefined` when it said nothing in time. */
+export async function goBack(hub: HubPage, timeout: number): Promise<HubRecord['backed'][number] | undefined> {
+  backs += 1;
+  const requestId = `kit-${backs}`;
+  await hub.page.evaluate((id) => (window as unknown as FakeHubWindow).fakeHub.back(id), requestId);
+  const answer = (record: HubRecord) => record.backed.find((backed) => backed.requestId === requestId);
+  return answer(
+    await until(
+      () => hub.record(),
+      (record) => answer(record) !== undefined,
+      timeout,
+    ),
+  );
+}
 
 /** Polls `read` until `done` holds or `timeout` ms pass; returns the last value read. */
 export async function until<T>(read: () => Promise<T>, done: (value: T) => boolean, timeout = 5_000): Promise<T> {

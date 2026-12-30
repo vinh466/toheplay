@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { type Git, gamesToCheck, selfTestReason } from './conformance-plan.ts';
+import { type Git, gameBuilds, gamesToCheck, selfTestReason } from './conformance-plan.ts';
 
 function repository(games: Readonly<Record<string, boolean>>): string {
   const root = mkdtempSync(join(tmpdir(), 'toheplay-plan-'));
@@ -29,6 +29,20 @@ test('a game with no build stops the run, it is never skipped in silence', (t) =
   t.after(() => rmSync(root, { recursive: true }));
   assert.throws(() => gamesToCheck(root, []), /games\/two has no dist\/game\.json/);
   assert.deepEqual(gamesToCheck(root, ['one']), ['one']);
+});
+
+test("a game's variants are checked with it, and one with no build stops the run", (t) => {
+  const root = repository({ one: true, two: true });
+  t.after(() => rmSync(root, { recursive: true }));
+  const variant = join(root, 'games/one/variants/whole');
+  mkdirSync(join(variant, 'dist'), { recursive: true });
+  assert.throws(() => gameBuilds(root, 'one'), /games\/one\/variants\/whole\/dist has no game\.json/);
+  writeFileSync(join(variant, 'dist/game.json'), '{"id":"one-whole"}');
+  assert.deepEqual(gameBuilds(root, 'one'), [
+    { id: 'one', dist: 'games/one/dist' },
+    { id: 'one-whole', dist: 'games/one/variants/whole/dist' },
+  ]);
+  assert.deepEqual(gameBuilds(root, 'two'), [{ id: 'two', dist: 'games/two/dist' }]);
 });
 
 test('the self-test runs in CI, when something it depends on changed, and when git cannot tell', () => {

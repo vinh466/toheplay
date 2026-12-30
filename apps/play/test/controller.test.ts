@@ -1,5 +1,6 @@
+import { BACK_TIMEOUT_MS } from '@toheplay/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MAX_RESTARTS, NOTICE_MS, PlayController, RESTART_WINDOW_MS } from '../src/host/controller.ts';
+import { LEAVE_WAIT_MS, MAX_RESTARTS, NOTICE_MS, PlayController, RESTART_WINDOW_MS } from '../src/host/controller.ts';
 import type { LockManagerLike } from '../src/host/lock.ts';
 import type { GameSettings, SettingsSource } from '../src/host/settings.ts';
 import { MemoryStore } from '../src/store/memory.ts';
@@ -28,7 +29,11 @@ function setup(
   const store = options.store ?? new MemoryStore();
   const frames: FakeFrame[] = [];
   const visibility = new FakeVisibility();
+  let shelf = 0;
   const controller = new PlayController({
+    onLeave: () => {
+      shelf += 1;
+    },
     game,
     store,
     createFrame: () => {
@@ -55,7 +60,7 @@ function setup(
     await eventually(() => controller.currentSession?.isReady === true);
     return frame;
   };
-  return { store, frames, visibility, controller, last, handshake };
+  return { store, frames, visibility, controller, last, handshake, shelf: () => shelf };
 }
 
 async function profileId(store: MemoryStore) {
@@ -92,6 +97,7 @@ describe('settings (ADR-0013)', () => {
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
+      setMuted: (muted) => change({ ...value, muted }),
     };
     const change = (next: GameSettings) => {
       value = next;
@@ -104,6 +110,11 @@ describe('settings (ADR-0013)', () => {
     change({ theme: 'dark', muted: true });
     await eventually(() => frame.received.length === 1);
     expect(frame.received[0]).toEqual({ tohe: true, type: 'settings', theme: 'dark', muted: true });
+    // The game's own switch (ADR-0018): kept by the source, and told back to the game that follows it.
+    frame.send({ tohe: true, type: 'sound', muted: false });
+    await eventually(() => frame.received.length === 2);
+    expect(value).toEqual({ theme: 'dark', muted: false });
+    expect(frame.received[1]).toEqual({ tohe: true, type: 'settings', theme: 'dark', muted: false });
     s.controller.dispose();
     expect(listeners.size).toBe(0);
   });
@@ -121,7 +132,7 @@ describe('the restart (rule 10, H6)', () => {
     const second = await s.handshake();
     expect(second.init?.save).toEqual({ taps: 100 });
     expect(s.controller.restartCount).toBe(1);
-    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: true });
+    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: true, silent: false });
   });
 
   it(`clears the restarted notice after ${NOTICE_MS} ms (look §5)`, async () => {
@@ -133,11 +144,11 @@ describe('the restart (rule 10, H6)', () => {
     s.store.putRecord(pulled(await profileId(s.store), 1));
     await eventually(() => s.frames.length === 2);
     await s.handshake();
-    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: true });
+    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: true, silent: false });
     vi.advanceTimersByTime(NOTICE_MS - 1);
     expect(s.controller.getView()).toMatchObject({ restarted: true });
     vi.advanceTimersByTime(1);
-    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: false });
+    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: false, silent: false });
   });
 
   it('ends a session once when both the watcher and a set-aside save ask for a restart', async () => {
@@ -306,5 +317,137 @@ describe('one session per profile and game (H7)', () => {
     void three.controller.start();
     await three.handshake();
     expect(two.frames).toHaveLength(0);
+  });
+});
+
+describe('leaving, and "back" (ADR-0018)', () => {
+  const running = async () => {
+    const s = setup();
+    void s.controller.start();
+    const frame = await s.handshake();
+    const answer = (stay: boolean) =>
+      frame.send({ tohe: true, type: 'backed', requestId: frame.received.at(-1)?.requestId, stay });
+    /** Goes back, and waits until the game has been asked. */
+    const back = async () => {
+      const asked = frame.types().filter((type) => type === 'back').length;
+      s.controller.back();
+      await eventually(() => frame.types().filter((type) => type === 'back').length === asked + 1);
+    };
+    return { ...s, frame, answer, back };
+  };
+  const silent = (s: Awaited<ReturnType<typeof running>>) => {
+    const view = s.controller.getView();
+    return view.kind === 'playing' && view.silent;
+  };
+
+  it('shows the shelf once the save sent before "leave" is stored', async () => {
+    const s = await running();
+    const stored: boolean[] = [];
+    const write = s.store.writeSave.bind(s.store);
+    const gate = Promise.withResolvers<void>();
+    s.store.writeSave = async (request) => {
+      await gate.promise;
+      stored.push(s.shelf() === 0);
+      return write(request);
+    };
+    s.frame.send({ tohe: true, type: 'save', requestId: '1', data: { taps: 5 } });
+    s.frame.send({ tohe: true, type: 'leave' });
+    s.frame.send({ tohe: true, type: 'leave' });
+    await settle();
+    expect(s.shelf()).toBe(0);
+    gate.resolve();
+    await eventually(() => s.shelf() > 0);
+    await settle();
+    expect(s.shelf()).toBe(1);
+    expect(stored).toEqual([true]);
+    expect(await s.store.record(await profileId(s.store), 'hello')).toMatchObject({ data: { taps: 5 } });
+  });
+
+  it('does not hold the player when the storage hangs', async () => {
+    const s = await running();
+    s.store.writeSave = () => new Promise(() => {});
+    s.frame.send({ tohe: true, type: 'save', requestId: '1', data: { taps: 5 } });
+    await settle();
+    vi.useFakeTimers();
+    s.controller.back();
+    await vi.advanceTimersByTimeAsync(BACK_TIMEOUT_MS);
+    s.controller.back();
+    await vi.advanceTimersByTimeAsync(LEAVE_WAIT_MS - 1);
+    expect(s.shelf()).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(s.shelf()).toBe(1);
+    vi.useRealTimers();
+    // Let the test end: this session's save never settles.
+    s.controller.dispose();
+  });
+
+  it('stays when the game used "back", and leaves when it did not', async () => {
+    const s = await running();
+    await s.back();
+    s.answer(true);
+    await settle();
+    expect(s.shelf()).toBe(0);
+    expect(silent(s)).toBe(false);
+    await s.back();
+    s.answer(false);
+    await eventually(() => s.shelf() === 1);
+  });
+
+  it('asks once while the answer is on its way', async () => {
+    const s = await running();
+    await s.back();
+    s.controller.back();
+    await settle();
+    expect(s.frame.types().filter((type) => type === 'back')).toHaveLength(1);
+    expect(s.shelf()).toBe(0);
+  });
+
+  it('shows its bar over a game that does not answer within a second; the next "back" leaves', async () => {
+    const s = await running();
+    vi.useFakeTimers();
+    s.controller.back();
+    await vi.advanceTimersByTimeAsync(BACK_TIMEOUT_MS - 1);
+    expect(silent(s)).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(silent(s)).toBe(true);
+    expect(s.shelf()).toBe(0);
+    s.controller.back();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.shelf()).toBe(1);
+  });
+
+  it('takes the bar away when the game answers late, and hears no answer to another question', async () => {
+    const s = await running();
+    vi.useFakeTimers();
+    s.controller.back();
+    await vi.advanceTimersByTimeAsync(BACK_TIMEOUT_MS);
+    vi.useRealTimers();
+    await eventually(() => s.frame.types().includes('back'));
+    s.frame.send({ tohe: true, type: 'backed', requestId: 'other', stay: true });
+    await settle();
+    expect(silent(s)).toBe(true);
+    s.answer(true);
+    await eventually(() => !silent(s));
+    expect(s.shelf()).toBe(0);
+  });
+
+  it('leaves without asking while the hub itself speaks: opening, stopped, or held the wrong way', async () => {
+    const opening = setup();
+    void opening.controller.start();
+    await eventually(() => opening.frames.length === 1);
+    opening.controller.back();
+    await eventually(() => opening.shelf() === 1);
+
+    const stopped = await running();
+    stopped.frame.navigate();
+    expect(stopped.controller.getView().kind).toBe('stopped');
+    stopped.controller.back();
+    await eventually(() => stopped.shelf() === 1);
+
+    const turned = await running();
+    turned.visibility.set(true);
+    turned.controller.back();
+    await eventually(() => turned.shelf() === 1);
+    expect(turned.frame.types()).not.toContain('back');
   });
 });

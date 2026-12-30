@@ -48,6 +48,7 @@ export function loadHubGames(dirs: readonly string[]): HubGame[] {
         capabilities: m.capabilities,
         saveBytes: m.budgets.saveBytes,
         orientation: m.orientation,
+        screen: m.screen,
         ...(m.cover === undefined ? {} : { cover: m.cover }),
         ...(m.poster === undefined ? {} : { poster: m.poster }),
         ...(m.logo === undefined ? {} : { logo: m.logo }),

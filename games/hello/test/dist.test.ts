@@ -9,6 +9,7 @@ import { manifestSchema } from '@toheplay/contract';
 import { readGameWorkerConfig, writeGameWorker } from '@toheplay/game-sdk/build';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import manifest from '../game.json' with { type: 'json' };
 
 const configFile = fileURLToPath(new URL('../vite.config.ts', import.meta.url));
 let outDir = '';
@@ -42,7 +43,9 @@ describe('the built hello', () => {
   it("holds the SDK's service worker, which lists every other file of the build", () => {
     const config = readGameWorkerConfig(readFileSync(join(outDir, 'sw.js'), 'utf8'));
     expect(config?.files).toEqual(files.filter((file) => file !== 'sw.js').sort());
-    expect(config?.cache).toMatch(/^tohe-game:0\.3\.0:[0-9a-f]{16}$/);
+    const [name, version, hash] = config?.cache.split(':') ?? [];
+    expect([name, version]).toEqual(['tohe-game', manifest.version]);
+    expect(hash).toMatch(/^[0-9a-f]{16}$/);
   });
 
   it('holds no absolute http: or https: URL in any file', () => {

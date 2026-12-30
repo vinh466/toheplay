@@ -11,6 +11,7 @@ export const game: HubGame = {
   capabilities: ['save'],
   saveBytes: 100,
   orientation: 'any',
+  screen: 'bar',
 };
 
 export const hello = { tohe: true, type: 'hello', protocol: 1, id: 'hello', version: '1.0.0' };
