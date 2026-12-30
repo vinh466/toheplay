@@ -59,10 +59,9 @@ const vi = {
   close: 'Đóng',
   cleared: (wave: number) => `Qua đợt ${wave}.`,
   won: 'Giữ được thành!',
-  wonLine: (lives: number) => `Còn ${lives} mạng sau mười đợt.`,
+  wonLine: (lives: number, waves: number) => `Còn ${lives} mạng sau ${waves} đợt.`,
   lost: 'Thành bị phá.',
   lostLine: (wave: number) => `Dừng ở đợt ${wave}.`,
-  again: 'Chơi ván mới',
   board:
     'Bản đồ. Phím mũi tên để chọn ô, W A S D để đi, cộng và trừ để lại gần hay ra xa, 0 để xem cả bản đồ, H để về thành.',
   look: { nearer: 'Lại gần', farther: 'Ra xa', whole: 'Cả bản đồ', home: 'Về thành', danger: 'Giặc sát thành' },
@@ -84,6 +83,7 @@ const vi = {
     leave: 'Rời game',
     loud: 'Tiếng: bật',
     muted: 'Tiếng: tắt',
+    islands: 'Các đảo',
   },
   settings: {
     title: 'Cài đặt',
@@ -150,10 +150,9 @@ const en: Copy = {
   close: 'Close',
   cleared: (wave) => `Wave ${wave} cleared.`,
   won: 'The keep stands!',
-  wonLine: (lives) => `${lives} lives left after ten waves.`,
+  wonLine: (lives, waves) => `${lives} lives left after ${waves} waves.`,
   lost: 'The keep has fallen.',
   lostLine: (wave) => `Stopped at wave ${wave}.`,
-  again: 'New game',
   board: 'The map. Arrow keys choose a cell, W A S D move, plus and minus zoom, 0 shows the whole map, H goes home.',
   look: {
     nearer: 'Nearer',
@@ -180,6 +179,7 @@ const en: Copy = {
     leave: 'Leave',
     loud: 'Sound: on',
     muted: 'Sound: off',
+    islands: 'Islands',
   },
   settings: {
     title: 'Settings',

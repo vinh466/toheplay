@@ -10,12 +10,9 @@ import type { LevelScene } from './scene/scene.ts';
 import type { Settings } from './settings/store.ts';
 import type { Board } from './ui/board.ts';
 import type { Copy } from './ui/copy.ts';
-import type { Panel } from './ui/panel.ts';
 
 /** The small map, the sign of danger and the buttons of the view follow it this often. */
 const FIND_EVERY_MS = 100;
-/** About as high as the panel is, in the HUD's points, before it can be measured. */
-const PANEL = 132;
 /** How long a line stays that only tells what is over. */
 const TOLD_MS = 6000;
 
@@ -32,6 +29,8 @@ export interface Showing {
   say(line: string): void;
   /** A line that only tells what is over: it goes by itself. */
   sayAWhile(line: string): void;
+  /** A line that would go by itself goes at once. */
+  passOn(): void;
   /** Takes back a line, if it is still there. */
   unsay(line: string): void;
 }
@@ -44,20 +43,23 @@ export interface ShowingOf {
   play(): Play;
   readonly menus: Menus;
   readonly hud: Hud;
-  readonly panel: Panel;
   readonly board: Board;
   speed(): Speed;
   /** Time runs slower, for the player reads. */
   isReading(): boolean;
-  /** Dots of the page in one of the HUD's points. */
-  measure(): number;
+  /** The step of the lesson that holds now, with its words: the first level teaches as long as it was never won. */
+  lesson(): { readonly text: string; readonly thing: Thing } | undefined;
   /** A line went by itself. */
   changed(): void;
 }
 
 export function createShowing(needs: ShowingOf): Showing {
-  const { me, copy, settings, play, menus, hud, panel, board, speed, isReading, measure, changed } = needs;
+  const { me, copy, settings, play, menus, hud, board, speed, isReading, lesson, changed } = needs;
   let message = '';
+  /** Until when a line stays that goes by itself. */
+  let goes: ReturnType<typeof setTimeout> | undefined;
+  /** A step of the lesson stands on the glass. */
+  let isTaught = false;
   let isMarked = true;
   let found = 0;
   let foundFrom: LevelScene['view']['view'] | undefined;
@@ -74,28 +76,28 @@ export function createShowing(needs: ShowingOf): Showing {
   }
 
   function things(): readonly Thing[] {
-    const over = menus.things();
+    const over = menus.things(message);
     if (over) return over;
+    const taught = message ? undefined : lesson();
+    isTaught = taught !== undefined;
     const { level, state, scene, seeing, acting, small } = play();
     const { waves, look } = level;
     const { wave, phase, lives, gold } = state;
-    // An open panel may hide the keep.
-    const { height, room } = scene.view;
-    const lowest = panel.isEmpty ? height : height - room.bottom;
     const list = playing(
       {
         ...{ lives, wave, phase, speed: speed(), gold: gold[me] ?? 0, waves: waves.length },
-        ...{ isBook: acting.isBook, isStill: menus.isStill, note: line() },
+        ...{ isBook: acting.isBook, isStill: menus.isStill, isLooking: menus.isLooking },
+        note: taught ? '' : line(),
         hourOf: (n) => hourOf(look, n),
         coming: waves[wave]?.groups ?? [],
-        panel: panel.isEmpty ? undefined : panel.element.offsetHeight / measure() || PANEL,
         view: seeing.view(),
         mapRatio: small.ratio,
-        danger: seeing.danger(state, lowest, hud.boxOf('facts')),
+        danger: seeing.danger(state, scene.view.height, hud.boxOf('facts')),
       },
       copy,
     );
-    return [...list, ...acting.things()];
+    if (menus.isLooking) return [...list, ...menus.scouting()];
+    return [...list, ...acting.things(), ...(taught ? [taught.thing] : [])];
   }
 
   function tell(): void {
@@ -115,8 +117,7 @@ export function createShowing(needs: ShowingOf): Showing {
     tell,
     mark() {
       isMarked = true;
-      panel.show(play().state);
-      board.note(line());
+      board.note(menus.screen === 'play' ? (message ? '' : lesson()?.text) || line() : message);
     },
     draw(now) {
       const { scene, seeing, acting } = play();
@@ -124,7 +125,8 @@ export function createShowing(needs: ShowingOf): Showing {
       const isSame = !isMarked && view === foundFrom && !seeing.isUnsettled;
       // What stands around a chosen cell goes with the land. For the rest ten times a second is enough, and nothing at
       // all while nothing changes.
-      const isMoved = acting.chosen !== undefined && goal !== placedFrom;
+      // So does a step of the lesson, which stands at a cell of its own.
+      const isMoved = (acting.chosen !== undefined || isTaught) && goal !== placedFrom;
       if (isMoved || (!isSame && now - found >= FIND_EVERY_MS)) {
         [isMarked, found, foundFrom] = [false, now, view];
         tell();
@@ -132,15 +134,22 @@ export function createShowing(needs: ShowingOf): Showing {
       hud.draw(now);
     },
     say(next) {
-      message = next;
+      clearTimeout(goes);
+      [message, goes] = [next, undefined];
     },
     sayAWhile(next) {
+      clearTimeout(goes);
       message = next;
-      setTimeout(() => {
-        if (message !== next) return;
-        message = '';
+      // Another line lets go of the clock, or it would take that one away.
+      goes = setTimeout(() => {
+        [message, goes] = ['', undefined];
         changed();
       }, TOLD_MS);
+    },
+    passOn() {
+      if (goes === undefined) return;
+      clearTimeout(goes);
+      [message, goes] = ['', undefined];
     },
     unsay(old) {
       if (message === old) message = '';

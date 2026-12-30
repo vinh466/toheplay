@@ -82,8 +82,9 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
     )
     .toEqual(offline);
 
-  // Coming back finds the same map, ready for the next wave.
+  // Coming back finds the title, and one touch from there the same map, ready for the next wave.
   await page.reload();
+  await game.getByRole('button', { name: /^Chơi tiếp\. Đảo nhỏ/ }).click();
   await expect(game.getByRole('button', { name: horn(2) })).toBeVisible();
   expect(await kept(page)).toEqual(offline);
 });
@@ -237,6 +238,7 @@ test('a game from before the rules changed is gone, with a line that says so, an
   await page.goto(url(ID));
   const hub = frame(page);
   await expect(hub.getByText('Luật chơi vừa đổi nên ván cũ không chơi tiếp được. Đây là ván mới.')).toBeVisible();
+  await hub.getByRole('button', { name: /^Chơi\. Đảo nhỏ/ }).click();
   await expect(hub.getByRole('button', { name: 'Tốc độ 2×' })).toBeVisible();
   await hub.getByRole('button', { name: horn(1) }).click();
   await expect(hub.getByText('Đợt 1 đang tới.')).toBeVisible();
@@ -268,6 +270,17 @@ test('the game holds the whole screen, "back" rests it, and the player leaves fr
   await game.getByRole('button', { name: 'Tạm dừng' }).click();
   await game.getByRole('button', { name: 'Rời game' }).click();
   await expect(page).toHaveURL(url(''));
+
+  // From the islands to the title, and out: the title is where one leaves.
+  await enter();
+  await game.getByRole('button', { name: 'Tạm dừng' }).click();
+  await game.getByRole('button', { name: 'Các đảo' }).click();
+  await expect(game.getByRole('button', { name: /^Vào đảo|^Chơi tiếp/ })).toBeVisible();
+  await back();
+  await expect(game.getByRole('button', { name: /^Chơi\. Đảo nhỏ/ })).toBeVisible();
+  await back();
+  await expect(page).toHaveURL(url(''));
+  await expect(page.locator('iframe.game-frame')).toHaveCount(0);
 });
 
 test.describe('the settings', () => {

@@ -46,18 +46,60 @@ describe("the game's levels", () => {
       expect(file.hash, `${name}: run node tools/seal.ts`).toBe(hash);
     }
   });
+
+  it('each have a name and a hint in both languages, and no two the same name', () => {
+    for (const { id, text } of LEVELS) expect(text, `${id} has no text`).toBeDefined();
+    for (const locale of ['vi', 'en'] as const) {
+      const names = LEVELS.map(({ text }) => text?.name[locale]);
+      expect(new Set(names).size).toBe(LEVELS.length);
+    }
+  });
+
+  it('keep the name by content that saved games know, whatever they are called', () => {
+    const released = JSON.parse(readFileSync(new URL('./saves/version-2.json', import.meta.url), 'utf8')) as Raw;
+    expect(levelById('first')?.hash).toBe(released.hash);
+  });
 });
 
 describe("a level's name by content", () => {
-  it('does not mind the order of the names or a draft, and minds everything else', () => {
+  it('does not mind the order of the names, a draft or the words, and minds everything else', () => {
     const file = JSON.parse(crossroads) as Raw;
-    const turned = Object.fromEntries(Object.entries({ ...file, draft: { any: 1 }, hash: 'x' }).reverse());
+    const turned = Object.fromEntries(
+      Object.entries({ ...file, draft: { any: 1 }, text: { any: 1 }, hash: 'x' }).reverse(),
+    );
     expect(canonical(turned)).toBe(canonical(file));
     expect(canonical(spoiled('id', 'other'))).not.toBe(canonical(file));
     expect(canonical(spoiled('play.gold', 261))).not.toBe(canonical(file));
     expect(canonical(spoiled('play.towers', ['arrow', 'cannon', 'frost'])), 'a list has an order').not.toBe(
       canonical(file),
     );
+  });
+});
+
+describe('the words of a level', () => {
+  const text = { name: { vi: 'Đảo nhỏ', en: 'Little island' }, hint: { vi: 'Bắt đầu từ đâu?', en: 'Where to start?' } };
+
+  it('come with it, and may be missing', () => {
+    expect(readLevel(spoiled('text', text)).level?.text).toEqual(text);
+    expect(readLevel(spoiled('text', undefined)).level).toBeDefined();
+  });
+
+  it('are whole, short and in both languages', () => {
+    for (const [path, value, fault] of [
+      ['name', { vi: 'Đảo' }, 'text.name.en'],
+      ['name', { vi: '', en: 'x' }, 'text.name.vi'],
+      ['name', { vi: ' Đảo', en: 'x' }, 'text.name.vi'],
+      ['name', { vi: 'x'.repeat(25), en: 'x' }, 'text.name.vi'],
+      ['hint', { vi: 'x', en: 'x'.repeat(61) }, 'text.hint.en'],
+      ['hint', { vi: 'một\ndòng', en: 'x' }, 'text.hint.vi'],
+      ['hint', { vi: 'x', en: 'x', fr: 'x' }, 'text.hint.fr'],
+      ['story', 'x', 'text.story'],
+    ] as const) {
+      expect(faults('text', { ...text, [path]: value }), JSON.stringify(value)).toEqual([
+        { code: 'field', path: fault },
+      ]);
+    }
+    expect(faults('text', 7)).toContainEqual({ code: 'field', path: 'text' });
   });
 });
 

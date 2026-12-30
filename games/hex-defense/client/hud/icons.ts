@@ -41,6 +41,14 @@ export const ICONS = {
     isWhole: true,
   },
   arrow: { path: 'M4 12h15M13 6l6 6-6 6' },
+  // The way through the game: two islands, a lamp that burns, the next one, and what there is to know.
+  islands: { path: 'M3.5 13.5h9l-1.8-5H5.6zM8 8.5V5M12.5 20h8l-1.6-4.5h-4.8zM3 17.5c1.5-1 3-1 4.5 0' },
+  lamp: {
+    path: 'M12 2.5c2.6 3.2 4.6 5.4 4.6 8.2a4.6 4.6 0 0 1-9.2 0c0-1.7.8-3 1.9-4.1.2 1.2.8 1.9 1.6 2.1C10.6 6.5 10.9 4.5 12 2.5zM7 17.5h10v1.8H7zM9 20.7h6v1.8H9z',
+    isWhole: true,
+  },
+  next: { path: 'M9.5 5l7 7-7 7' },
+  about: { path: 'M12 11.5v5M12 7.8h.01M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17z' },
 } as const satisfies Readonly<Record<string, Drawing>>;
 
 export type Icon = keyof typeof ICONS;

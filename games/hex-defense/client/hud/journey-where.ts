@@ -1,0 +1,344 @@
+// Where the things of journey.ts stand: the islands, the end of a level, a wave told in full, and a tip beside what it
+// speaks of. Pure, like where.ts, and asked by the same test about every glass.
+import type { Known } from './journey.ts';
+import type { Thing } from './what.ts';
+import { type Box, broken, FONTS, type Glass, type Kit, type Placer, type Sides } from './where.ts';
+
+const GAP = 8;
+const WIDE = 0.9;
+/** A tile that is pressed, from its middle to a corner. */
+const TILE = 25.5;
+/** Someone who comes or got through: the picture's size, and how high the lines beside it are. */
+export const KNOWN = { picture: 44, name: 20, line: 16, x: 12, y: 5 } as const;
+/** A lamp of the end, from its middle to a corner, and what a line under it takes. */
+export const LAMP = { radius: 29, line: 16 } as const;
+export const ENDING = { x: 18, y: 16, title: 29, line: 19, about: 24 } as const;
+export const SCOUT = { head: 48 } as const;
+export const HARBOUR = { x: 14, y: 14, name: 28, line: 18 } as const;
+
+const apart = (a: Box, b: Box): boolean => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+const inside = (a: Box, b: Box): boolean =>
+  a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
+const sum = (list: readonly number[]) => list.reduce((all, one) => all + one, 0);
+
+/** How wide the plate of the chosen island is, on a glass `w` wide, in the HUD's points. */
+const plateWide = (w: number, isUpright: boolean): number => (isUpright ? 430 : Math.min(340, w * 0.5));
+
+/** What of the glass the sea leaves to the HUD while one sails, in the page's points. */
+export function seaRoom({ width, height, insets, measure }: Glass): Sides {
+  const isUpright = width <= height * 1.15;
+  return {
+    top: insets.top + 58 * measure,
+    right: insets.right + (isUpright ? 0 : (plateWide(width / measure, false) + 16) * measure),
+    bottom: insets.bottom + (isUpright ? 178 : 12) * measure,
+    left: insets.left,
+  };
+}
+
+/** The lines beside a picture. `isShort` leaves out what it is good at. */
+function linesOf({ good, stops }: Known, wide: number, isShort: boolean, { widthOf }: Kit) {
+  const most = wide - KNOWN.picture - 8;
+  const cut = (text: string) => broken(text, most, FONTS.about, widthOf);
+  const lines = { good: isShort ? [] : cut(good), stops: cut(stops) };
+  const high = KNOWN.name + (lines.good.length + lines.stops.length) * KNOWN.line + 2 * KNOWN.y;
+  return { ...lines, high: Math.max(high, KNOWN.picture + 4) };
+}
+
+function standEnding(kit: Kit, head: Thing): void {
+  if (head.face.as !== 'ending') return;
+  const { left, right, top, bottom, shape, finger, widthOf, of, put } = kit;
+  // On a low glass what happened stands at the left, and what to do at the right.
+  const isTwo = shape === 'low';
+  const wide = Math.min(isTwo ? 640 : shape === 'upright' ? 430 : 400, right - left);
+  const room = wide - 2 * ENDING.x;
+  const [main, ...others] = of('next');
+  const longest = main?.face.as === 'button' ? 60 + widthOf(main.face.text, FONTS.go) : 0;
+  const hand = isTwo ? Math.max(room * 0.4, longest) : room;
+  const text = isTwo ? room - ENDING.x - hand : room;
+  const title = broken(head.face.title, text, FONTS.title, widthOf);
+  const lines = head.face.lines.flatMap((line) => broken(line, text, FONTS.line, widthOf));
+  const { about } = head.face;
+  const from = ENDING.y + title.length * ENDING.title + lines.length * ENDING.line + (about ? ENDING.about : 0) + 6;
+
+  const lamps = of('middle').map((thing) => {
+    const words = thing.face.as === 'lamp' ? broken(thing.face.text, text / 2 - 8, FONTS.about, widthOf) : [];
+    return { thing, words };
+  });
+  const lampsHigh =
+    lamps.length > 0 ? 2 * LAMP.radius + 8 + Math.max(...lamps.map(({ words }) => words.length)) * LAMP.line + 8 : 0;
+  const more = of('more').map((thing) => ({ thing, high: Math.max(40, thing.press ? finger : 0) }));
+
+  // The name of the next island may need a second line.
+  const mainLines =
+    main?.face.as === 'button' && main.face.line ? broken(main.face.line, hand - 78, FONTS.about, widthOf) : [];
+  const mainHigh = Math.max(56, finger) + 15 * Math.max(0, mainLines.length - 1);
+  const otherHigh = Math.max(46, finger);
+  const least = Math.max(
+    0,
+    ...others.map(({ face }) => (face.as === 'button' ? 52 + widthOf(face.text, FONTS.button) : 0)),
+  );
+  const isRow = !isTwo && others.length > 1 && (hand - GAP * (others.length - 1)) / others.length >= least;
+  const rows = isRow ? 1 : others.length;
+  const handHigh = mainHigh + rows * (otherHigh + GAP);
+
+  const spare = bottom - top - ENDING.y - from - (isTwo ? 0 : handHigh + GAP) - lampsHigh;
+  // First what it is good at goes, then who cost least, and what somebody else counts before all of it.
+  const known = (isShort: boolean) =>
+    of('around').flatMap((thing) =>
+      thing.face.as === 'known' ? [{ thing, ...linesOf(thing.face.who, text, isShort, kit) }] : [],
+    );
+  let who = known(false);
+  if (sum(who.map(({ high }) => high)) > spare) who = known(true);
+  while (who.length > 1 && sum(who.map(({ high }) => high)) > spare) who.pop();
+  const whoHigh = sum(who.map(({ high }) => high));
+  while (more.length > 0 && sum(more.map(({ high }) => high + 4)) + whoHigh > spare) more.pop();
+  const moreHigh = sum(more.map(({ high }) => high + 4));
+
+  const told = from + lampsHigh + whoHigh + moreHigh;
+  const high = (isTwo ? Math.max(told, ENDING.y + handHigh) : told + GAP + handHigh) + ENDING.y;
+  const x = shape === 'wide' ? right - wide : (left + right - wide) / 2;
+  const y = shape === 'upright' ? bottom - high : (top + bottom - high) / 2;
+  put(head, { x, y, w: wide, h: high }, { title, lines, ...(isTwo && { split: text + 1.5 * ENDING.x }) });
+
+  let at = y + from;
+  lamps.forEach(({ thing, words }, i) => {
+    const each = text / lamps.length;
+    put(thing, { x: x + ENDING.x + i * each, y: at, w: each, h: lampsHigh - 8 }, { lines: words });
+  });
+  at += lampsHigh;
+  for (const { thing, high, good, stops } of who) {
+    put(thing, { x: x + ENDING.x, y: at, w: text, h: high }, { cells: [{ x: x + ENDING.x, y: at, good, stops }] });
+    at += high;
+  }
+  for (const { thing, high } of more) {
+    put(thing, { x: x + ENDING.x, y: at, w: text, h: high });
+    at += high + 4;
+  }
+  const handX = isTwo ? x + wide - ENDING.x - hand : x + ENDING.x;
+  let down = isTwo ? y + (high - handHigh) / 2 : at + GAP;
+  if (main) put(main, { x: handX, y: down, w: hand, h: mainHigh }, { lines: mainLines });
+  down += mainHigh + GAP;
+  const each = isRow ? (hand - GAP * (others.length - 1)) / others.length : hand;
+  others.forEach((thing, i) => {
+    const box = isRow ? { x: handX + i * (each + GAP), y: down } : { x: handX, y: down + i * (otherHigh + GAP) };
+    put(thing, { ...box, w: each, h: otherHigh });
+  });
+}
+
+function standIslands(kit: Kit, harbour: Thing): void {
+  if (harbour.face.as !== 'harbour') return;
+  const { w, h, left, right, top, bottom, shape, measure, finger, widthOf, of, put, hex } = kit;
+  const inward = Math.max(TILE * WIDE, finger / 2);
+  const corner = (id: string) => of('corner').find((thing) => thing.id === id);
+  for (const thing of of('ground')) put(thing, { x: 0, y: 0, w, h });
+
+  const isUpright = shape === 'upright';
+  const wide = Math.min(plateWide(w, isUpright), right - left);
+  // Lying, the plate has the right side to itself, and the rest stands over the sea.
+  const end = isUpright ? right : right - wide - GAP;
+
+  const back = corner('back');
+  if (back) put(back, hex(left + inward, top + TILE, TILE));
+  const [note] = of('note');
+  if (note?.face.as === 'note') {
+    const lines = broken(note.face.text, Math.min(430, end - left) - 28, FONTS.note, widthOf);
+    const long = Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28;
+    put(note, { x: (left + end - long) / 2, y: top + 2 * TILE + GAP, w: long, h: lines.length * 18 + 10 }, { lines });
+  }
+
+  // The plate of the chosen one: its name between the two that lead to its neighbours, and under it what to do.
+  const [before, after] = [corner('before'), corner('after')];
+  const inner = wide - 2 * HARBOUR.x - (before || after ? 4 * inward + 2 * GAP : 0);
+  const title = broken(harbour.face.name, inner, FONTS.title, widthOf);
+  // On a very low glass the hint has no room, and is still read aloud.
+  const isBare = bottom - top < title.length * HARBOUR.name + 150;
+  const lines = isBare ? [] : broken(harbour.face.hint, inner, FONTS.line, widthOf);
+  const words = title.length * HARBOUR.name + lines.length * HARBOUR.line;
+  const [sail] = of('next');
+  const line = sail?.face.as === 'button' && sail.face.line ? sail.face.line : '';
+  const under = line ? broken(line, wide - 2 * HARBOUR.x - 60, FONTS.about, widthOf) : [];
+  const sailHigh = Math.max(56, finger) + 15 * Math.max(0, under.length - 1);
+  const headHigh = Math.max(words, 2 * TILE);
+  const high = 2 * HARBOUR.y + headHigh + 10 + sailHigh;
+  const [x, y] = [isUpright ? (w - wide) / 2 : right - wide, bottom - high];
+  put(harbour, { x, y, w: wide, h: high }, { title, lines });
+  const lit = corner('sum');
+  if (lit?.face.as === 'sum') {
+    const long = widthOf(lit.face.text, FONTS.first) + 48;
+    // On a very low glass the plate reaches up to it.
+    const isOver = y >= top + 43 + GAP;
+    put(lit, { x: (isOver ? right : end) - long, y: top + 7, w: long, h: 36 });
+  }
+  const middle = y + HARBOUR.y + headHigh / 2;
+  if (before) put(before, hex(x + HARBOUR.x + inward - 2, middle, TILE));
+  if (after) put(after, hex(x + wide - HARBOUR.x - inward + 2, middle, TILE));
+  const deck = { x: x + HARBOUR.x, y: y + high - HARBOUR.y - sailHigh, w: wide - 2 * HARBOUR.x, h: sailHigh };
+  if (sail) put(sail, deck, { lines: under });
+
+  // The names out on the sea, where there is room: the chosen one's first, which the plate has too.
+  const free: Box = { x: left, y: top, w: right - left, h: bottom - top };
+  const taken = kit.placed.filter(({ place }) => place !== 'ground').map(({ hit }) => hit);
+  const isPicked = ({ face }: Thing) => face.as === 'isle' && face.isPicked;
+  const boxes = new Map<Thing, Box>();
+  for (const thing of of('isle').toSorted((a, b) => Number(isPicked(b)) - Number(isPicked(a)))) {
+    const { face, at } = thing;
+    if (!at) continue;
+    const isNote = face.as === 'note';
+    const text = isNote ? face.text : face.as === 'isle' ? face.name : '';
+    const signs = face.as === 'isle' ? (face.isOpen ? face.lamps.length * 17 : 17) + 8 : 0;
+    const long = widthOf(text, isNote ? FONTS.note : FONTS.first) + signs + 26;
+    const tall = Math.max(34, isNote ? 0 : finger);
+    const middle = at.x / measure;
+    // By the edge it moves in as long as its island is in sight.
+    const isIn = middle > left && middle < right;
+    const wished = middle - long / 2;
+    const x = isIn ? Math.min(Math.max(wished, left), right - long) : wished;
+    const wish = { x, y: at.y / measure, w: long, h: tall };
+    const isFree = (box: Box) => inside(box, free) && taken.every((other) => apart(box, other));
+    // Under it, or over the sea beside it when the plate is in the way.
+    const box = isFree(wish) || !isPicked(thing) ? wish : kit.clear(wish, free);
+    if (!isFree(box)) continue;
+    taken.push(box);
+    boxes.set(thing, box);
+  }
+  for (const thing of of('isle')) {
+    const box = boxes.get(thing);
+    if (!box) continue;
+    const text = thing.face.as === 'note' ? [thing.face.text] : [];
+    put(thing, { ...box, y: box.y + (box.h - 34) / 2, h: 34 }, { lines: text });
+  }
+}
+
+/** What makes room for a wave told in full on a glass too small for both, one after the other. */
+const LESS = ['waves', 'keep', 'time', 'next'] as const;
+
+/** A wave told in full, over the horn; on its side beside it. */
+function standScout(kit: Kit): void {
+  const [scout, close] = kit.of('scout');
+  if (scout?.face.as !== 'scout') return;
+  const { left, right, bottom, top, shape, finger, widthOf, put, hex } = kit;
+  const { foes } = scout.face;
+  const isLow = shape === 'low';
+
+  function find(isShort: boolean) {
+    const horn = kit.placed.find(({ place }) => place === 'next')?.hit;
+    const others = kit.placed.filter(({ place }) => place !== 'next').map(({ hit }) => hit);
+    // Lying low it stands beside the horn, two and two if there is room for it.
+    const end = isLow && horn ? horn.x - GAP : right;
+    const most = Math.min(isLow ? 640 : shape === 'upright' ? 430 : 340, end - left);
+    const named = foes.map(({ name, count }) => widthOf(name, FONTS.first) + widthOf(`×${count}`, FONTS.foes));
+    const least = KNOWN.picture + 16 + Math.max(...named);
+    const isPaired = isLow && foes.length > 1 && (most - 2 * KNOWN.x - GAP) / 2 >= least;
+    const columns = isPaired ? 2 : 1;
+    const wide = isPaired ? most : Math.min(most, shape === 'upright' ? 430 : 340);
+    const each = (wide - 2 * KNOWN.x - (columns - 1) * GAP) / columns;
+    const x = shape === 'upright' ? (left + right - wide) / 2 : end - wide;
+    const over = others.filter((box) => box.x < x + wide && box.x + box.w > x);
+    const upper = Math.max(top, ...over.map((box) => box.y + box.h + GAP));
+    const lowest = isLow || !horn ? bottom : horn.y - GAP;
+    const cells = foes.map((who) => linesOf(who, each, isShort, kit));
+    const rows = Array.from({ length: Math.ceil(cells.length / columns) }, (_, row) =>
+      Math.max(...cells.slice(row * columns, (row + 1) * columns).map(({ high }) => high)),
+    );
+    const high = SCOUT.head + sum(rows) + KNOWN.y;
+    return {
+      x,
+      y: Math.max(upper, lowest - high),
+      wide,
+      high,
+      columns,
+      each,
+      cells,
+      rows,
+      fits: high <= lowest - upper,
+    };
+  }
+  let found = find(false);
+  if (!found.fits) found = find(true);
+  for (const place of LESS) {
+    if (found.fits) break;
+    kit.drop(place);
+    found = find(true);
+  }
+  const { x, y, wide, high, columns, each, cells, rows } = found;
+  const places = cells.map(({ good, stops }, i) => ({
+    x: x + KNOWN.x + (i % columns) * (each + GAP),
+    y: y + SCOUT.head + sum(rows.slice(0, Math.floor(i / columns))),
+    ...{ good, stops },
+  }));
+  put(scout, { x, y, w: wide, h: high }, { cells: places });
+  const inward = Math.max(TILE * 0.9 * WIDE, finger / 2);
+  if (close) put(close, hex(x + wide - inward - 6, y + 4 + inward / WIDE, TILE * 0.9));
+}
+
+/** What makes room for a tip on a glass too small for both. */
+const SPARE = ['waves', 'camera', 'keep'] as const;
+
+/** Broken so that no line is much shorter than another: a word alone in the last one reads badly. */
+function balanced(text: string, most: number, widthOf: Kit['widthOf']): string[] {
+  let lines = broken(text, most, FONTS.note, widthOf);
+  for (let wide = most - 8; wide > most / 2; wide -= 8) {
+    const next = broken(text, wide, FONTS.note, widthOf);
+    if (next.length > lines.length) break;
+    lines = next;
+  }
+  return lines;
+}
+
+/** Beside what it speaks of, with a tail that points there; where there is no room, as near as there is. */
+function standTip(kit: Kit): void {
+  const [tip] = kit.of('tip');
+  if (tip?.face.as !== 'tip') return;
+  const { left, right, top, bottom, measure, widthOf, placed, put } = kit;
+  const lines = balanced(tip.face.text, 218, widthOf);
+  const w = Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28;
+  const h = lines.length * 18 + 14;
+  const { at, by } = tip;
+  const of = placed.find(({ id }) => id === by)?.hit;
+  // A block of the land is about so large where one can build.
+  const it: Box | undefined = of ?? (at && { x: at.x / measure - 27, y: at.y / measure - 24, w: 54, h: 48 });
+  if (!it) return;
+  // A button on a plate is spoken of from beyond the plate.
+  const plate = placed.find(({ id, box }) => id !== by && inside(it, box))?.box ?? it;
+  const [upper, lower] = [Math.min(it.y, plate.y), Math.max(it.y + it.h, plate.y + plate.h)];
+  const middle = { x: it.x + it.w / 2, y: it.y + it.h / 2 };
+  const held = (value: number, least: number, most: number) => Math.min(Math.max(least, most), Math.max(least, value));
+  const along = held(middle.x - w / 2, left, right - w);
+  const beside = held(middle.y - h / 2, top, bottom - h);
+  const [across, down] = [held(middle.x, along + 18, along + w - 18), held(middle.y, beside + 14, beside + h - 14)];
+  const tail = 9;
+  const free: Box = { x: left, y: top, w: right - left, h: bottom - top };
+  const isFree = (box: Box) => inside(box, free) && placed.every(({ hit }) => apart(box, hit));
+  const above = { box: { x: along, y: upper - h - tail, w, h }, tail: { x: across, y: upper - tail } };
+  const found = [
+    above,
+    { box: { ...above.box, y: lower + tail }, tail: { x: across, y: lower + tail } },
+    { box: { x: it.x - w - tail, y: beside, w, h }, tail: { x: it.x - tail, y: down } },
+    { box: { x: it.x + it.w + tail, y: beside, w, h }, tail: { x: it.x + it.w + tail, y: down } },
+  ].find(({ box }) => isFree(box));
+  if (found) {
+    put(tip, found.box, { lines, tail: found.tail });
+    return;
+  }
+  let box = kit.clear(above.box, free);
+  for (const place of SPARE) {
+    if (isFree(box)) break;
+    kit.drop(place);
+    box = kit.clear(above.box, free);
+  }
+  put(tip, box, { lines });
+}
+
+export const PLACE_JOURNEY: Placer = {
+  whole(kit) {
+    const [head] = kit.of('head');
+    if (head?.face.as === 'ending') standEnding(kit, head);
+    else if (head?.face.as === 'harbour') standIslands(kit, head);
+    else return false;
+    return true;
+  },
+  beside(kit) {
+    standScout(kit);
+    standTip(kit);
+  },
+};

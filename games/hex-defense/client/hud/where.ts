@@ -57,6 +57,17 @@ export interface Placed extends Thing {
   readonly isFaint?: boolean;
   /** How far down in the panel each of its parts begins. What there is no room for is not in it. */
   readonly parts?: Readonly<Partial<Record<Part, number>>>;
+  /** Where the tail of a tip points to; a tip without room beside what it speaks of has none. */
+  readonly tail?: { readonly x: number; readonly y: number };
+  /** Each of those told of on a plate: the upper left corner of its picture's place, and the lines beside it. */
+  readonly cells?: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly good: readonly string[];
+    readonly stops: readonly string[];
+  }[];
+  /** How far from its left edge a plate is parted in two. */
+  readonly split?: number;
 }
 export type Part = 'line' | 'about' | 'strengths' | 'rows' | 'aheadIs' | 'ahead';
 
@@ -89,6 +100,9 @@ export const FONTS = {
   card: { size: 17, isBold: true },
   hint: { size: 13.5, isBold: true },
   strength: { size: 15, isBold: true },
+  /** The large button of a screen, and a letter of the game's name, which grows with its tile. */
+  go: { size: 19, isBold: true },
+  letter: { size: 34, isBold: true },
 } as const satisfies Readonly<Record<string, Font>>;
 
 const EDGE = 8;
@@ -134,7 +148,7 @@ export const factColumns = (wide: number): number => (wide < 325 ? 1 : 2);
 /** Further from where they fit than this, for the player moved the land away, the buttons wait for it to come back. */
 const MOST_OFF = 40;
 
-type Shape = 'upright' | 'wide' | 'low';
+export type Shape = 'upright' | 'wide' | 'low';
 const shapeOf = (w: number, h: number): Shape => (w <= h * 1.15 ? 'upright' : h < 480 ? 'low' : 'wide');
 
 const TIMES: Readonly<Record<ValueOf<'size'>, number>> = { small: 0.85, auto: 1, large: 1.2 };
@@ -223,6 +237,38 @@ export function broken(text: string, most: number, font: Font, widthOf: WidthOf)
   return line ? [...lines, line] : lines;
 }
 
+/** What a screen in a file of its own needs to place its things: the glass, in the HUD's points, and how to put one. */
+export interface Kit {
+  readonly w: number;
+  readonly h: number;
+  readonly shape: Shape;
+  readonly measure: number;
+  /** Within the notch and a small edge. */
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+  /** The least a finger needs. */
+  readonly finger: number;
+  readonly widthOf: WidthOf;
+  /** What stands there already. */
+  readonly placed: readonly Placed[];
+  of(place: Place): Thing[];
+  put(thing: Thing, box: Box, more?: Partial<Placed>): Box;
+  hex(x: number, y: number, r: number): Box;
+  /** The nearest place to a wished one on which nothing else stands. */
+  clear(wish: Box, room: Box): Box;
+  /** Takes away what stands in a place, on a glass that has no room for both. */
+  drop(place: Place): void;
+}
+/** Places what is in a file of its own: the title, and what comes later. */
+export interface Placer {
+  /** A screen that is all there is; false if it is another one's. */
+  whole?(kit: Kit): boolean;
+  /** What stands on the land beside all else. */
+  beside?(kit: Kit): void;
+}
+
 export interface StandOf {
   readonly glass: Glass;
   readonly widthOf: WidthOf;
@@ -231,6 +277,7 @@ export interface StandOf {
   readonly pages: ReadonlyMap<string, number>;
   /** The chosen block, in the page's points from the picture's upper left corner, and how its buttons stand. */
   readonly near?: { readonly block: Block; readonly way: Way; readonly side?: Side | undefined } | undefined;
+  readonly placers?: readonly Placer[];
 }
 
 export const stand = (things: readonly Thing[], of: StandOf): Placed[] => lay(things, of).placed;
@@ -254,7 +301,7 @@ function sizesOf({ lines, strengths, numbers }: Extract<Face, { as: 'card' }>, w
   return rows > 0 ? [all, least] : [all];
 }
 
-function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near }: StandOf) {
+function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, placers = [] }: StandOf) {
   let shift: Near['shift'] = { x: 0, y: 0 };
   let cardSide: Side | undefined;
   const { insets, measure } = glass;
@@ -280,6 +327,19 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near }: St
   /** The middle of a tile that ends at an edge, also when a finger needs more than one sees. */
   const inward = Math.max(TILE * WIDE, finger / 2);
 
+  const kit: Kit = {
+    ...{ w, h, shape, measure, left, right, top, bottom, finger, widthOf, placed, of, put, hex },
+    clear: (wish, room) =>
+      clear(
+        wish,
+        room,
+        placed.map(({ hit }) => hit),
+      ),
+    drop(place) {
+      placed.splice(0, placed.length, ...placed.filter((thing) => thing.place !== place));
+    },
+  };
+  if (of('head').length > 0 && placers.some((placer) => placer.whole?.(kit))) return { placed, shift, side: cardSide };
   if (of('ground').length > 0) {
     for (const thing of of('ground')) put(thing, { x: 0, y: 0, w, h });
     if (of('sheet').length > 0) sheet();
@@ -389,12 +449,6 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near }: St
     const x = shape === 'upright' ? (w - wide) / 2 : right - wide;
     put(button, { x, y: bottom - high, w: wide, h: high });
   }
-  for (const thing of next) {
-    if (thing.face.as !== 'page') continue;
-    const wide = Math.min(430, dock.w);
-    const x = shape === 'upright' ? (w - wide) / 2 : dock.x;
-    put(thing, { x, y: bottom - (thing.height ?? 0), w: wide, h: thing.height ?? 0 });
-  }
 
   // The edges: the camera at the right, people and the small map at the left. What is next grows below them, never into
   // them. On a low glass there is no room for one above the other, so the camera's stand two by two.
@@ -431,6 +485,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near }: St
   stack('people', peopleEnd, peopleFrom, false, false);
 
   atBlock();
+  for (const placer of placers) placer.beside?.(kit);
 
   // What points out of the screen, as near to that way as there is room.
   for (const thing of of('edge')) {

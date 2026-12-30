@@ -1,0 +1,28 @@
+// The words of the title, which is in the first file: the first thing a player who comes back sees.
+import type { Locale } from '@toheplay/game-sdk';
+
+const vi = {
+  /** The name of the game, a row of tiles for each word. */
+  rows: ['THỦ', 'THÀNH'],
+  name: 'Thủ Thành',
+  on: 'Chơi tiếp',
+  play: 'Chơi',
+  again: 'Chơi lại',
+  at: (land: string, wave: number, waves: number) => `${land} · đợt ${wave}/${waves}`,
+  islands: 'Các đảo',
+  missing: 'Chưa tải được các đảo. Có mạng thì thử lại nhé.',
+};
+export type TitleWords = typeof vi;
+
+const en: TitleWords = {
+  rows: ['HEX', 'DEFENSE'],
+  name: 'Hex Defense',
+  on: 'Go on',
+  play: 'Play',
+  again: 'Play again',
+  at: (land, wave, waves) => `${land} · wave ${wave}/${waves}`,
+  islands: 'Islands',
+  missing: 'The islands did not load. Try again when you are online.',
+};
+
+export const TITLE_WORDS: Readonly<Record<Locale, TitleWords>> = { vi, en };

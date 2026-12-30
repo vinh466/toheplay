@@ -1,0 +1,82 @@
+// What an enemy is good at and what stops it, read off the two tables the rules count with (content/units.ts): so no line
+// can say otherwise than the game does, and a new enemy needs no line here. And which of those who got through cost most.
+import { ENEMIES, type EnemyKind, TOWERS, type TowerKind, type TowerLevel } from '../../content/units.ts';
+import type { JourneyWords } from '../ui/journey-words.ts';
+
+/** What one notices first about it: each has a line of words. */
+export type Trait = keyof JourneyWords['good'];
+
+export interface Nature {
+  readonly trait: Trait;
+  /** Lives it costs. */
+  readonly harm: number;
+  /**
+   * Towers that stop it well: one of them, all of them together (`isPair`: the first holds it, the second strikes it on
+   * ice), or none by name, for any will do.
+   */
+  readonly stops: readonly TowerKind[];
+  readonly isPair: boolean;
+}
+
+const KINDS = Object.keys(TOWERS) as TowerKind[];
+/** A tower is judged by what it can become. */
+const highest = (kind: TowerKind): TowerLevel => TOWERS[kind][TOWERS[kind].length - 1] as TowerLevel;
+const middleSpeed = Object.values(ENEMIES)
+  .map(({ speed }) => speed)
+  .sort((a, b) => a - b)[Math.floor(Object.keys(ENEMIES).length / 2)] as number;
+
+/** Its armour takes more than half of a hit: the test of the rules themselves (`isBlunted` in rules/game.ts). */
+const isBlunt = (enemy: EnemyKind, { damage }: TowerLevel) => 2 * ENEMIES[enemy].armour > damage;
+/** Who runs on is out of the hit by the time it falls. */
+const isLate = (enemy: EnemyKind, { splash, flight }: TowerLevel) =>
+  splash > 0 && ENEMIES[enemy].speed * flight > splash;
+/** It is built to slow, and this one cannot be slowed. */
+const isIdle = (enemy: EnemyKind, { slow }: TowerLevel) => slow > 0 && ENEMIES[enemy].hold === 0;
+
+/** `open`: what may be built on this land. Where nothing of that helps, it tells what would. */
+export function natureOf(enemy: EnemyKind, open: readonly TowerKind[] = KINDS): Nature {
+  const { speed, hold, harm } = ENEMIES[enemy];
+  const fails = (kind: TowerKind) => {
+    const level = highest(kind);
+    return isBlunt(enemy, level) || isLate(enemy, level) || isIdle(enemy, level);
+  };
+  const isLarge = harm > 1;
+  const isFast = speed > 1.5 * middleSpeed;
+  const isFree = hold === 0;
+  const trait: Trait = isLarge
+    ? 'large'
+    : KINDS.some((kind) => isBlunt(enemy, highest(kind)))
+      ? 'armoured'
+      : isFast
+        ? isFree
+          ? 'fastAndFree'
+          : 'fast'
+        : isFree
+          ? 'free'
+          : 'plain';
+  const good = KINDS.filter((kind) => !fails(kind));
+  const here = (list: readonly TowerKind[]) => {
+    const some = list.filter((kind) => open.includes(kind));
+    return some.length > 0 ? some : list;
+  };
+  if (good.length < KINDS.length) return { trait, harm, stops: here(good), isPair: false };
+  if (!isLarge) return { trait, harm, stops: [], isPair: false };
+  // Nothing fails, and yet one of a kind is not enough: what holds it, and what strikes harder what is held.
+  const holder = good.find((kind) => highest(kind).slow > 0);
+  const striker = good.find((kind) => highest(kind).onIce > 100);
+  const pair = here([holder, striker].filter((kind) => kind !== undefined));
+  return { trait, harm, stops: pair, isPair: pair.length === 2 };
+}
+
+/** Of those who got through the ones that cost most lives, the worst first. */
+export function worstOf(
+  through: Partial<Record<EnemyKind, number>>,
+  most: number,
+): { kind: EnemyKind; count: number }[] {
+  const cost = ({ kind, count }: { kind: EnemyKind; count: number }) => ENEMIES[kind].harm * count;
+  return (Object.entries(through) as [EnemyKind, number][])
+    .map(([kind, count]) => ({ kind, count }))
+    .filter(({ count }) => count > 0)
+    .sort((a, b) => cost(b) - cost(a))
+    .slice(0, most);
+}

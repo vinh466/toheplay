@@ -1,12 +1,18 @@
-// The game's one save: the whole state of the game under way, so it continues at the very step it was left, and the
-// player's speed and settings. It names the version of the rules and the level's content it was played with: a game from
-// others is dropped, and so is one that does not read. Nothing is repaired; the player starts a new game and is told so.
+// The game's one save: the whole state of the game under way, so it continues at the very step it was left, the lamps of
+// every level, and the player's speed and settings. It names the version of the rules and the level's content the game
+// was played with: a game from others is dropped, and so is one that does not read. Nothing is repaired; the player
+// starts a new game and is told so.
+//
+// Speed, settings and lamps are the player's own and mean the same in every version, a newer one too: they are read
+// from any, and what this game does not know in them is written back as it was. So a phone with an older game takes
+// nothing away from one with a newer.
 import type { JsonValue } from '@toheplay/game-sdk';
-import { levelById } from '../content/levels.ts';
+import { LEVELS } from '../content/levels.ts';
 import { ENEMIES, TOWERS, type TowerKind } from '../content/units.ts';
 import type { State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { type Level, RULES } from '../rules/level.ts';
+import { isUnderWay, type Lamps, lampsOf, withLamps } from './campaign.ts';
 import { type KeptSettings, readSettings } from './settings/store.ts';
 
 export const SPEEDS = [1, 2, 3] as const;
@@ -14,7 +20,10 @@ export type Speed = (typeof SPEEDS)[number];
 
 export interface Save {
   readonly speed: Speed;
+  /** A speed that only a newer game has. It is played at the usual one, and stays in the save until one is chosen. */
+  readonly otherSpeed?: number | undefined;
   readonly settings: KeptSettings;
+  readonly lamps: Lamps;
   readonly game: State | null;
 }
 
@@ -109,24 +118,61 @@ function isTally(value: unknown, level: Level): boolean {
 }
 
 /** Whether someone would miss this game, of any version: something was done in it, and it was not over. */
-const isUnderWay = ({ phase, wave, towers }: Raw): boolean =>
-  phase !== 'won' && phase !== 'lost' && ((whole(wave) && wave > 0) || (Array.isArray(towers) && towers.length > 0));
+const isMissed = ({ phase, wave, towers }: Raw): boolean =>
+  isUnderWay({
+    phase: phase as State['phase'],
+    wave: whole(wave) ? wave : 0,
+    towers: Array.isArray(towers) ? towers : [],
+  });
 
-export function readSave(raw: unknown): Kept {
-  if (!isRecord(raw)) return { speed: 1, settings: readSettings(undefined), game: null, dropped: false };
-  // The speed and the settings mean the same in every version so far.
-  const speed = SPEEDS.find((times) => times === raw.speed) ?? 1;
-  const settings = readSettings(raw.settings);
-  const old = isRecord(raw.game) ? raw.game : undefined;
-  if (!old) return { speed, settings, game: null, dropped: false };
-  const level = levelById(old.level);
-  const same = raw.version === 2 && raw.rules === RULES && level !== undefined && raw.hash === level.hash;
-  const game = same && isState(old, level) ? structuredClone(old) : null;
-  return { speed, settings, game, dropped: game === null && isUnderWay(old) };
+/** More than all levels to come need. A save with more was not written by the game. */
+const MOST_LETTERS = 8000;
+
+/** Never throws: what does not read is left out, and all of it if there is far too much. */
+function readLamps(raw: unknown): Lamps {
+  if (!isRecord(raw) || JSON.stringify(raw).length > MOST_LETTERS) return {};
+  const lists = Object.entries(raw).map(([id, list]) => {
+    const names = Array.isArray(list) ? list.filter((lamp): lamp is string => typeof lamp === 'string') : [];
+    return [id, [...new Set(names)]] as const;
+  });
+  return Object.fromEntries(lists.filter(([, names]) => names.length > 0));
 }
 
-export function writeSave({ speed, settings, game }: Save): JsonValue {
-  const hash = game && levelById(game.level)?.hash;
-  const kept = settings as unknown as JsonValue;
-  return { version: 2, rules: RULES, speed, settings: kept, hash: hash ?? null, game: game as unknown as JsonValue };
+export function readSave(raw: unknown, levels: readonly Level[] = LEVELS): Kept {
+  if (!isRecord(raw)) return { speed: 1, settings: readSettings(undefined), lamps: {}, game: null, dropped: false };
+  const speed = SPEEDS.find((times) => times === raw.speed);
+  const settings = readSettings(raw.settings);
+  const own = {
+    ...{ speed: speed ?? 1, settings },
+    ...(speed === undefined && Number.isFinite(raw.speed) && { otherSpeed: raw.speed as number }),
+  };
+  const lamps = readLamps(raw.lamps);
+  const old = isRecord(raw.game) ? raw.game : undefined;
+  if (!old) return { ...own, lamps, game: null, dropped: false };
+  const level = levels.find(({ id }) => id === old.level);
+  // The state of a game is the same in both; version 2 only had no lamps yet.
+  const isKnown = raw.version === 2 || raw.version === 3;
+  const same = isKnown && raw.rules === RULES && level !== undefined && raw.hash === level.hash;
+  const game = same && isState(old, level) ? structuredClone(old) : null;
+  // A keep that was held stays held, by whatever rules.
+  const won =
+    level && old.phase === 'won' && whole(old.lives) ? lampsOf({ phase: 'won', lives: old.lives }, level) : [];
+  return {
+    ...own,
+    lamps: level ? withLamps(lamps, level.id, won) : lamps,
+    game,
+    dropped: game === null && isMissed(old),
+  };
+}
+
+export function writeSave(save: Save, levels: readonly Level[] = LEVELS): JsonValue {
+  const { speed, otherSpeed, settings, lamps, game } = save;
+  const hash = game && levels.find(({ id }) => id === game.level)?.hash;
+  return {
+    ...{ version: 3, rules: RULES, speed: otherSpeed ?? speed },
+    settings: settings as unknown as JsonValue,
+    lamps: lamps as unknown as JsonValue,
+    hash: hash ?? null,
+    game: game as unknown as JsonValue,
+  };
 }

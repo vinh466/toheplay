@@ -1,0 +1,228 @@
+// The road of islands with one level, two and sixteen, and what of it lies in the save: read from the released version 2,
+// from this one and from one that does not exist yet.
+import { readFileSync } from 'node:fs';
+import { inspectSaveData, manifestSchema } from '@toheplay/contract';
+import { describe, expect, it } from 'vitest';
+import {
+  frontier,
+  isFirstTime,
+  islandsOf,
+  type Lamps,
+  lampsOf,
+  nextAfter,
+  offerOf,
+  withLamps,
+} from '../client/campaign.ts';
+import { readSave, type Save, writeSave } from '../client/save.ts';
+import { FIRST_LEVEL } from '../content/levels.ts';
+import manifest from '../game.json' with { type: 'json' };
+import { command, newGame, type State, step } from '../rules/game.ts';
+import { RULES } from '../rules/level.ts';
+import { spots } from './bot.ts';
+import { campaignOf } from './lands.ts';
+import { sketches } from './sketches.ts';
+
+const drawings = sketches();
+const ONE = campaignOf(1, drawings);
+const TWO = campaignOf(2, drawings);
+const ALL = campaignOf(16, drawings);
+const held = (...ids: string[]): Lamps => Object.fromEntries(ids.map((id) => [id, ['held']]));
+const again = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const file = (name: string): Record<string, unknown> =>
+  JSON.parse(readFileSync(new URL(`./saves/${name}.json`, import.meta.url), 'utf8'));
+
+/** A game somebody began: a tower stands, and the first wave is under way. */
+function begun(level = FIRST_LEVEL): State {
+  const state = newGame(level);
+  const { q, r } = spots(level.map)[0] ?? { q: 0, r: 0 };
+  command(level, state, { type: 'build', player: 0, q, r, kind: 'arrow' });
+  command(level, state, { type: 'wave', player: 0 });
+  for (let i = 0; i < 90; i++) step(level, state);
+  return state;
+}
+
+describe('the lamps', () => {
+  it('are one for a keep that was held and one for no life lost, and none before the end', () => {
+    expect(lampsOf({ phase: 'won', lives: 20 }, { lives: 20 })).toEqual(['held', 'whole']);
+    expect(lampsOf({ phase: 'won', lives: 1 }, { lives: 20 })).toEqual(['held']);
+    for (const phase of ['ready', 'wave', 'lost'] as const)
+      expect(lampsOf({ phase, lives: 20 }, { lives: 20 })).toEqual([]);
+  });
+
+  it('are never taken away by a worse game', () => {
+    const both = withLamps({}, 'first', ['held', 'whole']);
+    expect(withLamps(both, 'first', ['held'])).toBe(both);
+    expect(withLamps(held('first'), 'first', ['held', 'whole'])).toEqual({ first: ['held', 'whole'] });
+    expect(withLamps(held('first'), 'other', [])).toEqual(held('first'));
+  });
+});
+
+describe('the islands', () => {
+  it('open one after the other, and each closed one names what opens it', () => {
+    for (const levels of [ONE, TWO, ALL]) {
+      expect(islandsOf(levels, {}).map(({ isOpen }) => isOpen)).toEqual(levels.map((_, i) => i === 0));
+      const won = held(...levels.map(({ id }) => id));
+      expect(islandsOf(levels, won).every(({ isOpen }) => isOpen)).toBe(true);
+      for (const [i, { opener }] of islandsOf(levels, {}).entries()) expect(opener).toBe(levels[i - 1]);
+    }
+    expect(islandsOf(ALL, held('first', 'ho-giua-lang')).filter(({ isOpen }) => isOpen)).toHaveLength(3);
+  });
+
+  it('stay open once they were held, also when a level was put in before them', () => {
+    const [first, second, third] = islandsOf(ALL, held('nga-ba'));
+    expect([first?.isOpen, second?.isOpen, third?.isOpen]).toEqual([true, false, true]);
+  });
+
+  it('show no lamp that only a newer game knows', () => {
+    expect(islandsOf(ONE, { first: ['held', 'hard'] })[0]?.lamps).toEqual(['held']);
+  });
+
+  it('go on at the first that was not held, and end after the last', () => {
+    expect(frontier(ONE, {})?.id).toBe('first');
+    expect(frontier(ONE, held('first'))).toBeUndefined();
+    expect(frontier(TWO, held('first'))?.id).toBe('ho-giua-lang');
+    expect(nextAfter(ONE, 'first')).toBeUndefined();
+    expect(nextAfter(TWO, 'first')?.id).toBe('ho-giua-lang');
+    expect(nextAfter(ALL, 'ngoi-sao')).toBeUndefined();
+    expect(nextAfter(ALL, 'nowhere')).toBeUndefined();
+  });
+});
+
+describe('what the title offers', () => {
+  const over = (phase: 'won' | 'lost'): State => ({ ...begun(), phase });
+  const what = (levels: typeof ONE, lamps: Lamps, game: State | null) => {
+    const { does, level } = offerOf(levels, lamps, FIRST_LEVEL, game);
+    return `${does} ${level.id}`;
+  };
+
+  it('is the game under way, else the next island, else the last once more', () => {
+    for (const levels of [ONE, TWO, ALL]) {
+      expect(what(levels, {}, begun())).toBe('on first');
+      expect(what(levels, held('first'), begun())).toBe('on first');
+      expect(what(levels, {}, over('lost'))).toBe('play first');
+      expect(what(levels, {}, null)).toBe('play first');
+      expect(what(levels, {}, newGame(FIRST_LEVEL)), 'untouched is not under way').toBe('play first');
+    }
+    expect(what(ONE, held('first'), over('won'))).toBe('again first');
+    expect(what(TWO, held('first'), over('won'))).toBe('play ho-giua-lang');
+  });
+});
+
+describe('the very first time', () => {
+  it('is as long as nothing was done', () => {
+    const none = { lamps: {}, game: null, dropped: false };
+    expect(isFirstTime(none)).toBe(true);
+    expect(isFirstTime({ ...none, game: newGame(FIRST_LEVEL) }), 'only the speed was set').toBe(true);
+    expect(isFirstTime({ ...none, game: begun() })).toBe(false);
+    expect(isFirstTime({ ...none, lamps: held('first') })).toBe(false);
+    expect(isFirstTime({ ...none, dropped: true }), 'who loses a game is told so on the title').toBe(false);
+  });
+});
+
+describe('a save of the released version 2', () => {
+  const settings = {
+    all: { reading: 'same', palette: 'candy', 'picture.touch': 'simple' },
+    maps: { first: { where: 'dock' } },
+  };
+
+  it('keeps speed and settings, and tells that its game cannot go on by other rules', () => {
+    const raw = file('version-2');
+    expect(raw).toMatchObject({ version: 2, rules: 3, game: { wave: 4, phase: 'wave' } });
+    expect(RULES).toBeGreaterThan(3);
+    expect(readSave(raw)).toEqual({ speed: 2, settings, lamps: {}, game: null, dropped: true });
+  });
+
+  it('goes on where the rules are the same', () => {
+    // The released one's twin: no such file was ever written, for the rules changed together with the save.
+    const raw: Record<string, unknown> = { ...file('version-2'), rules: RULES };
+    const { game, dropped, ...rest } = readSave(raw);
+    expect(game).toEqual(raw.game);
+    expect({ ...rest, dropped }).toEqual({ speed: 2, settings, lamps: {}, dropped: false });
+    // And from there it can be played to its end.
+    const state = game as State;
+    while (state.phase === 'wave') step(FIRST_LEVEL, state);
+    expect(state.phase).toBe('ready');
+  });
+
+  it('gives the lamps of the game it had won, by whatever rules and on whatever land', () => {
+    const raw = file('version-2-won');
+    for (const spoil of [{}, { rules: RULES + 1 }, { hash: '0'.repeat(64) }]) {
+      const read = readSave({ ...raw, ...spoil });
+      expect(read.lamps, JSON.stringify(spoil)).toEqual({ first: ['held', 'whole'] });
+      expect([read.speed, read.settings, read.dropped]).toEqual([2, settings, false]);
+    }
+    const hurt = { ...raw, rules: RULES + 1, game: { ...(raw.game as object), lives: 3 } };
+    expect(readSave(hurt).lamps).toEqual({ first: ['held'] });
+  });
+});
+
+describe('a save of this version', () => {
+  const settings = { all: {}, maps: {} };
+
+  it('comes back on whichever level it is, with all lamps', () => {
+    for (const levels of [ONE, TWO, ALL]) {
+      const level = levels.at(-1) ?? FIRST_LEVEL;
+      const save: Save = { speed: 3, settings, lamps: held(...levels.map(({ id }) => id)), game: begun(level) };
+      const raw = again(writeSave(save, levels));
+      expect(raw).toMatchObject({ version: 3, hash: level.hash });
+      expect(readSave(raw, levels)).toEqual({ ...save, dropped: false });
+    }
+  });
+
+  it('keeps the lamps where the game cannot go on', () => {
+    const save: Save = { speed: 1, settings, lamps: held('first'), game: begun(ALL[1]) };
+    const raw = again(writeSave(save, ALL)) as Record<string, unknown>;
+    for (const spoil of [{ rules: RULES + 1 }, { hash: 'f'.repeat(64) }, { game: { level: 'gone', wave: 2 } }]) {
+      const read = readSave({ ...raw, ...spoil }, ALL);
+      expect(read).toEqual({ speed: 1, settings, lamps: held('first'), game: null, dropped: true });
+    }
+  });
+
+  it('reads no lamps out of what is none', () => {
+    const raw = again(writeSave({ speed: 1, settings, lamps: {}, game: null })) as Record<string, unknown>;
+    for (const lamps of [null, 7, [], 'x', { first: 'held' }, { first: [1, null] }, { first: [] }])
+      expect(readSave({ ...raw, lamps }).lamps, JSON.stringify(lamps)).toEqual({});
+    const many = Object.fromEntries(Array.from({ length: 900 }, (_, i) => [`level-${i}`, ['held']]));
+    expect(readSave({ ...raw, lamps: many }).lamps).toEqual({});
+    expect(readSave({ ...raw, lamps: { first: ['held', 'held'] } }).lamps).toEqual(held('first'));
+  });
+
+  it('is within the budget with every lamp of sixteen levels', () => {
+    const lamps = Object.fromEntries(ALL.map(({ id }) => [id, ['held', 'whole', 'hard']]));
+    const data = writeSave({ speed: 1, settings, lamps, game: begun() }, ALL);
+    expect(inspectSaveData(data, manifestSchema.parse(manifest).budgets.saveBytes)).toBeUndefined();
+    expect(JSON.stringify(lamps).length).toBeLessThan(1000);
+  });
+});
+
+describe('a save of a version to come', () => {
+  // Made up: nobody knows what version 4 will be. Only what is the player's own keeps its place and its meaning.
+  const later = {
+    version: 4,
+    rules: RULES + 9,
+    speed: 4,
+    settings: { all: { reading: 'same', weather: 'rain' }, maps: { 'sky-islands': { where: 'dock' } } },
+    lamps: { first: ['held', 'hard'], 'sky-islands': ['held'] },
+    hash: 'a'.repeat(64),
+    game: { level: 'sky-islands', phase: 'wave', wave: 3, towers: [], clouds: 7 },
+  };
+
+  it('gives speed, settings and lamps, and its game is dropped', () => {
+    const read = readSave(later);
+    expect(read).toMatchObject({ speed: 1, otherSpeed: 4, game: null, dropped: true });
+    expect(read.settings.all.reading).toBe('same');
+    expect(islandsOf(TWO, read.lamps).map(({ isOpen }) => isOpen)).toEqual([true, true]);
+  });
+
+  it('gets back what this game does not know in them', () => {
+    const { dropped: _dropped, ...read } = readSave(later);
+    const written = again(writeSave({ ...read, lamps: withLamps(read.lamps, 'first', ['held', 'whole']) }));
+    expect(written).toMatchObject({
+      speed: 4,
+      settings: later.settings,
+      lamps: { first: ['held', 'hard', 'whole'], 'sky-islands': ['held'] },
+    });
+    // Until the player sets a speed of ours.
+    expect(writeSave({ ...read, speed: 2, otherSpeed: undefined })).toMatchObject({ speed: 2 });
+  });
+});

@@ -115,5 +115,6 @@ export default defineConfig({
     emptyOutDir: true,
     // Three.js asks for its licence in every copy.
     license: { fileName: LICENCES },
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'first', tags: ['$initial'] }] } } },
   },
 });

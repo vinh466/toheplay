@@ -103,6 +103,33 @@ describe('choosing', () => {
     expect(open(settings.keep(), 'there').get('reading')).toBe('same');
   });
 
+  it('for this map goes with the map that is played', () => {
+    const settings = open({ all: { reading: 'same' }, maps: { there: { reading: 'slow' } } });
+    settings.turnTo('there');
+    expect([settings.get('reading'), settings.isOwn('reading')]).toEqual(['slow', true]);
+    settings.choose('picture', 'simple', 'map');
+    settings.turnTo('here');
+    expect([settings.get('reading'), settings.isOwn('reading')]).toEqual(['same', false]);
+    expect(settings.get('picture'), 'what was set there stays there').toBe('fine');
+    settings.choose('reading', 'slow', 'map');
+    expect(settings.keep().maps).toEqual({
+      here: { reading: 'slow' },
+      there: { reading: 'slow', 'picture.touch': 'simple' },
+    });
+    // Coming back to it changes nothing, and a map without a word of its own is not in the save.
+    settings.turnTo('elsewhere');
+    settings.turnTo('there');
+    expect(settings.get('picture')).toBe('simple');
+    expect(Object.keys(settings.keep().maps).sort()).toEqual(['here', 'there']);
+  });
+
+  it('keeps for the next map what the device showed of itself', () => {
+    const settings = open(undefined);
+    settings.suit('picture', 'simple');
+    settings.turnTo('there');
+    expect([settings.get('picture'), settings.isChosen('picture')]).toEqual(['simple', false]);
+  });
+
   it('takes no value that is not an option', () => {
     const settings = open(undefined);
     settings.choose('reading', 'never', 'all');
