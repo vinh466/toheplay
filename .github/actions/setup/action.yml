@@ -1,0 +1,44 @@
+name: setup
+description: Node, pnpm, the dependencies, and the browsers a job asks for.
+
+inputs:
+  browsers:
+    description: Playwright's names, "chromium", "webkit" or both; none when empty.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # No version input: pnpm/action-setup reads it from packageManager in package.json.
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+    # The browser builds belong to the Playwright version in the lockfile, so the cache is keyed by it.
+    - name: Playwright version
+      if: inputs.browsers != ''
+      id: playwright
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        echo "version=$(pnpm --filter @toheplay/play exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+        echo "names=${BROWSERS// /-}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      if: inputs.browsers != ''
+      id: browsers
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.names }}
+    - name: Browsers
+      if: inputs.browsers != '' && steps.browsers.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm --filter @toheplay/play exec playwright install --with-deps ${{ inputs.browsers }}
+    # The cache holds the browsers, not the system libraries they need.
+    - name: Browser system libraries
+      if: inputs.browsers != '' && steps.browsers.outputs.cache-hit == 'true'
+      shell: bash
+      run: pnpm --filter @toheplay/play exec playwright install-deps ${{ inputs.browsers }}

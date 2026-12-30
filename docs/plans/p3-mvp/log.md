@@ -609,3 +609,11 @@ Append-only. Newest last.
     "back"; then the player leaves at once, and nothing is lost.
   - **`td-hud` finds:** `session.leave()`, `session.setMuted()`, `session.onBack()` (the newest listener is asked first,
     so an open panel can listen on its own) and `session.insets`; an example in `games/hello/variants/whole/`.
+- **2026-12-30. CI is cut into parts that run side by side.** The owner: "chúng ta đang có 20 runner free từ github nên
+  hãy tận dụng nó để bớt gánh nặng máy local này [...] tối ưu CI để phục vụ hiệu quả nếu ổn định nha" (we have 20 free
+  runners from GitHub, so use them to relieve this local machine; tune CI to serve well, if it is stable).
+  - **Before:** conformance and the end-to-end suite each ran in a row on one machine, 11 and 6 minutes. **Now** four
+    machines each, a change of documents alone starts no browser, and a newer commit stops the older one's checks: [what
+    CI runs](../../guides/development.md#what-ci-runs).
+  - **Found by it:** the self-test's sample game that needs insets passed once in WebKit. What breaks it was loaded after
+    the game, so `init` could come before it listened. It is loaded first now.

@@ -55,6 +55,34 @@ export function gameBuilds(root: string, id: string): { readonly id: string; rea
   ];
 }
 
+/** What `pnpm conformance` runs, in this order. */
+export const PARTS = ['self-test', 'games', 'engines'] as const;
+export type Part = (typeof PARTS)[number];
+
+export interface Request {
+  readonly parts: readonly Part[];
+  /** The self-test runs whatever changed. */
+  readonly forced: boolean;
+  /** Only these games; none for all. */
+  readonly named: readonly string[];
+}
+
+/** Reads the arguments before `--`. */
+export function readRequest(args: readonly string[]): Request {
+  const at = args.indexOf('--part');
+  const part = at < 0 ? undefined : PARTS.find((one) => one === args[at + 1]);
+  if (at >= 0 && !part) throw new Error(`--part takes one of ${PARTS.join(', ')}`);
+  const rest = at < 0 ? args : [...args.slice(0, at), ...args.slice(at + 2)];
+  const named = rest.filter((arg) => arg !== '--self-test');
+  const unknown = named.find((arg) => arg.startsWith('-'));
+  if (unknown) throw new Error(`unknown option ${unknown}`);
+  return {
+    parts: part ? [part] : PARTS,
+    forced: rest.includes('--self-test') || part === 'self-test',
+    named,
+  };
+}
+
 /** The lines a git command prints, or `undefined` when it fails. */
 export type Git = (...args: string[]) => string[] | undefined;
 

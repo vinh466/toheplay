@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { type Git, gameBuilds, gamesToCheck, selfTestReason } from './conformance-plan.ts';
+import { type Git, gameBuilds, gamesToCheck, PARTS, readRequest, selfTestReason } from './conformance-plan.ts';
 
 function repository(games: Readonly<Record<string, boolean>>): string {
   const root = mkdtempSync(join(tmpdir(), 'toheplay-plan-'));
@@ -22,6 +22,16 @@ test('every game is checked, or the ones named', (t) => {
   assert.deepEqual(gamesToCheck(root, []).sort(), ['one', 'two']);
   assert.deepEqual(gamesToCheck(root, ['two']), ['two']);
   assert.throws(() => gamesToCheck(root, ['three']), /no game games\/three/);
+});
+
+test('all parts run, or the one asked for, which the self-test then is', () => {
+  assert.deepEqual(readRequest([]), { parts: PARTS, forced: false, named: [] });
+  assert.deepEqual(readRequest(['hello', '--self-test']), { parts: PARTS, forced: true, named: ['hello'] });
+  assert.deepEqual(readRequest(['--part', 'self-test']), { parts: ['self-test'], forced: true, named: [] });
+  assert.deepEqual(readRequest(['--part', 'engines', 'one']), { parts: ['engines'], forced: false, named: ['one'] });
+  assert.throws(() => readRequest(['--part']), /--part takes one of self-test, games, engines/);
+  assert.throws(() => readRequest(['--part', 'all']), /--part takes one of/);
+  assert.throws(() => readRequest(['--fast']), /unknown option --fast/);
 });
 
 test('a game with no build stops the run, it is never skipped in silence', (t) => {
