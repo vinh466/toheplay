@@ -123,8 +123,23 @@ Bosses, friends, the meter and long games will all want a place. All of them at 
 The HUD's kit alone is 7 kB. So it fits into 220 kB with what one meets first, a game under way; the title, the islands,
 settings and the result come as a second file, asked for once the first picture stands `[A]`.
 
-## 8. What to choose
+## 8. A soft look
+
+The owner found the trial smooth and its look old, and saw something laid over what they pressed.
+
+- **The overlay was the browser's:** a phone paints a coloured box over any button one touches, and the unseen buttons
+  were touched. The page switches it off; in the pause it had covered the whole screen, since the ground is a button
+  there `[A]`.
+- **Old was** the bevel, the pale rim, the thick edge and a serif title. The trial was made again with round corners,
+  soft shadows and Nunito, chosen among eight free typefaces with Vietnamese by the game's own words.
+- **Round is cheaper than bevelled:** one square for a shape instead of a mesh. The HUD with everything on is built in
+  1.5 to 2.5 ms instead of 3.4 to 4.1, on this computer.
+- **Three palettes** on the same shapes. White stands out best on every ground, and bright violet comes close to the
+  colour of the keep's roof.
+
+## 9. What to choose
 
 [ADR-0018](../decisions/0018-a-game-may-hold-the-whole-screen.md) and
 [Q-066](../questions.md#q-066-what-does-the-phones-back-do-in-a-game) to
-[Q-068](../questions.md#q-068-where-does-each-thing-of-the-hud-stand).
+[Q-068](../questions.md#q-068-where-does-each-thing-of-the-hud-stand); all answered, and
+[Q-069](../questions.md#q-069-which-look-does-the-hud-take) after them.

@@ -588,3 +588,9 @@ Append-only. Newest last.
 - **2026-12-30. The owner accepted ADR-0018 and option 1 of Q-066 to Q-068:** "ok duyệt hết theo đề xuất, merge
   #56 rồi #58 đi" (all approved as proposed; merge #56, then #58). `whole-screen` may be built. Still to come: the
   trial's page on the owner's phone, for "back" and for what the HUD costs.
+- **2026-12-30. The HUD's look settled:** soft and modern instead of roof slate, in three palettes the player chooses
+  from, Sữa first ([Q-069](../../questions.md#q-069-which-look-does-the-hud-take)). The owner on the trial: "ok style ổn
+  nha [...] chốt HUD nhé" (the style is fine, the HUD is settled). `whole-screen` is built next.
+- **2026-12-30. A check that is not steady:** on main after #58, which changed documents only, WebKit's walk across the
+  valley failed once, since a turn of the wheel did not zoom; run again it passed. `td-hud` touches the camera and
+  settles it.
