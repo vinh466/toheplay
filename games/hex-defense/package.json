@@ -12,6 +12,7 @@
     "balance": "node tools/balance.ts",
     "bake": "node tools/bake-all.ts",
     "engines": "node test/engines.ts && node test/looking.ts && node tools/measure.ts",
+    "engines:journey": "node test/travelling.ts",
     "measure": "node tools/measure.ts",
     "try": "node tools/try.ts"
   },
