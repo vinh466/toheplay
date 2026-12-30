@@ -78,3 +78,20 @@ export function playBot(
   }
   return { state, log, livesAfter };
 }
+
+/** A rich player's land with so many towers of every kind, `after` steps into a wave. */
+export function inTheThick(level: Level, towers: number, wave: number, after: number): State {
+  const state = newGame(level);
+  state.gold = [100_000];
+  state.lives = 100_000;
+  for (const [i, { q, r }] of spots(level.map).slice(0, towers).entries()) {
+    const kind = level.towers[i % level.towers.length] ?? 'arrow';
+    command(level, state, { type: 'build', player: 0, q, r, kind });
+    for (let n = 0; n < Math.floor(i / level.towers.length) % TOWERS[kind].length; n++)
+      command(level, state, { type: 'upgrade', player: 0, q, r });
+  }
+  state.wave = wave - 1;
+  command(level, state, { type: 'wave', player: 0 });
+  for (let i = 0; i < after; i++) step(level, state);
+  return state;
+}

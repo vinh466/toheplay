@@ -37,6 +37,10 @@ export interface TowerLook {
   /** What a shot does to it: what turns goes back so far, and all of it dips by this part of its height. */
   readonly kick: { readonly back: number; readonly dip: number };
   readonly shot: ShotLook;
+  /** What it took from an enemy is written so, on a dark edge. */
+  readonly number: Color;
+  /** Its part of a chart, on a light plate and on a dark one: all of them are told apart by who sees few colours. */
+  readonly chart: readonly [light: string, dark: string];
 }
 
 export interface EnemyLook {

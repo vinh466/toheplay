@@ -42,4 +42,6 @@ export const cannon: TowerLook = {
     burst: BLAST,
     chips: 9,
   },
+  number: new Color('#ffb765'),
+  chart: ['#c2410c', '#ff8a4a'],
 };

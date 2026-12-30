@@ -10,7 +10,7 @@ import { el } from '../ui/dom.ts';
 import { FAMILY } from './brush.ts';
 import { createMotion } from './motion.ts';
 import type { Side, Way } from './near.ts';
-import { createPainter, type LateFaces, type Painter, type Tools } from './paint.ts';
+import { createPainter, type Kit, type LateFaces, type Painter } from './paint.ts';
 import { createHands } from './press.ts';
 import { SKINS } from './skins.ts';
 import { PLACE_TITLE } from './title.ts';
@@ -35,7 +35,7 @@ export interface Hud {
   readonly drawn: number;
   wear(palette: ValueOf<'palette'>): void;
   /** Screens in a file of their own came: where their things stand, and how they look. */
-  learn(placer: Placer, faces: (tools: Tools) => LateFaces): void;
+  learn(placer: Placer, faces: (kit: Kit) => LateFaces): void;
   /** Another element of the page takes this name: another land has another small map. */
   adopt(id: string, part: HTMLElement): void;
   resize(glass: Glass): void;

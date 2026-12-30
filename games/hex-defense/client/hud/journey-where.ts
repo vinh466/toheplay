@@ -13,7 +13,8 @@ export const KNOWN = { picture: 44, name: 20, line: 16, x: 12, y: 5 } as const;
 /** A lamp of the end, from its middle to a corner, and what a line under it takes. */
 export const LAMP = { radius: 29, line: 16 } as const;
 export const ENDING = { x: 18, y: 16, title: 29, line: 19, about: 24 } as const;
-export const SCOUT = { head: 48 } as const;
+/** The full coming wave: its head, and the air about the line that tells of the last one. */
+export const SCOUT = { head: 48, past: 7 } as const;
 export const HARBOUR = { x: 14, y: 14, name: 28, line: 18 } as const;
 
 const apart = (a: Box, b: Box): boolean => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
@@ -66,7 +67,12 @@ function standEnding(kit: Kit, head: Thing): void {
   });
   const lampsHigh =
     lamps.length > 0 ? 2 * LAMP.radius + 8 + Math.max(...lamps.map(({ words }) => words.length)) * LAMP.line + 8 : 0;
-  const more = of('more').map((thing) => ({ thing, high: Math.max(40, thing.press ? finger : 0) }));
+  // What is too narrow to be read is not told.
+  const more = of('more').flatMap((thing) => {
+    const high = Math.max(thing.height ?? 40, thing.press ? finger : 0);
+    const least = thing.least ?? { w: 0, h: high };
+    return least.w <= text ? [{ thing, high, least }] : [];
+  });
 
   // The name of the next island may need a second line.
   const mainLines =
@@ -79,7 +85,14 @@ function standEnding(kit: Kit, head: Thing): void {
   );
   const isRow = !isTwo && others.length > 1 && (hand - GAP * (others.length - 1)) / others.length >= least;
   const rows = isRow ? 1 : others.length;
-  const handHigh = mainHigh + rows * (otherHigh + GAP);
+  const doHigh = mainHigh + rows * (otherHigh + GAP);
+  // On a low glass there is more room over the buttons than under the words: the last to tell stands there.
+  const last = more.at(-1);
+  const roomOver = bottom - top - 2 * ENDING.y - GAP - doHigh;
+  const isOver = isTwo && more.length > 1 && last && last.least.h <= roomOver && last.least.w <= hand;
+  const over = isOver ? more.pop() : undefined;
+  const overHigh = over ? Math.min(over.high, roomOver) : 0;
+  const handHigh = doHigh + (over ? overHigh + GAP : 0);
 
   const spare = bottom - top - ENDING.y - from - (isTwo ? 0 : handHigh + GAP) - lampsHigh;
   // First what it is good at goes, then who cost least, and what somebody else counts before all of it.
@@ -91,8 +104,18 @@ function standEnding(kit: Kit, head: Thing): void {
   if (sum(who.map(({ high }) => high)) > spare) who = known(true);
   while (who.length > 1 && sum(who.map(({ high }) => high)) > spare) who.pop();
   const whoHigh = sum(who.map(({ high }) => high));
-  while (more.length > 0 && sum(more.map(({ high }) => high + 4)) + whoHigh > spare) more.pop();
-  const moreHigh = sum(more.map(({ high }) => high + 4));
+  while (more.length > 0 && sum(more.map(({ least }) => least.h + 4)) + whoHigh > spare) more.pop();
+  // Where not all can be as high as they would like, the last gives way first.
+  let tooHigh = Math.max(0, sum(more.map(({ high }) => high + 4)) + whoHigh - spare);
+  const further = more
+    .toReversed()
+    .map(({ thing, high, least }) => {
+      const cut = Math.min(high - least.h, tooHigh);
+      tooHigh -= cut;
+      return { thing, high: high - cut };
+    })
+    .toReversed();
+  const moreHigh = sum(further.map(({ high }) => high + 4));
 
   const told = from + lampsHigh + whoHigh + moreHigh;
   const high = (isTwo ? Math.max(told, ENDING.y + handHigh) : told + GAP + handHigh) + ENDING.y;
@@ -110,12 +133,16 @@ function standEnding(kit: Kit, head: Thing): void {
     put(thing, { x: x + ENDING.x, y: at, w: text, h: high }, { cells: [{ x: x + ENDING.x, y: at, good, stops }] });
     at += high;
   }
-  for (const { thing, high } of more) {
+  for (const { thing, high } of further) {
     put(thing, { x: x + ENDING.x, y: at, w: text, h: high });
     at += high + 4;
   }
   const handX = isTwo ? x + wide - ENDING.x - hand : x + ENDING.x;
   let down = isTwo ? y + (high - handHigh) / 2 : at + GAP;
+  if (over) {
+    put(over.thing, { x: handX, y: down, w: hand, h: overHigh });
+    down += overHigh + GAP;
+  }
   if (main) put(main, { x: handX, y: down, w: hand, h: mainHigh }, { lines: mainLines });
   down += mainHigh + GAP;
   const each = isRow ? (hand - GAP * (others.length - 1)) / others.length : hand;
@@ -217,7 +244,7 @@ function standScout(kit: Kit): void {
   const [scout, close] = kit.of('scout');
   if (scout?.face.as !== 'scout') return;
   const { left, right, bottom, top, shape, finger, widthOf, put, hex } = kit;
-  const { foes } = scout.face;
+  const { foes, past = '' } = scout.face;
   const isLow = shape === 'low';
 
   function find(isShort: boolean) {
@@ -240,7 +267,8 @@ function standScout(kit: Kit): void {
     const rows = Array.from({ length: Math.ceil(cells.length / columns) }, (_, row) =>
       Math.max(...cells.slice(row * columns, (row + 1) * columns).map(({ high }) => high)),
     );
-    const high = SCOUT.head + sum(rows) + KNOWN.y;
+    const lines = past ? broken(past, wide - 2 * KNOWN.x - 12, FONTS.about, widthOf) : [];
+    const high = SCOUT.head + sum(rows) + KNOWN.y + (lines.length > 0 ? lines.length * KNOWN.line + SCOUT.past : 0);
     return {
       x,
       y: Math.max(upper, lowest - high),
@@ -250,6 +278,7 @@ function standScout(kit: Kit): void {
       each,
       cells,
       rows,
+      lines,
       fits: high <= lowest - upper,
     };
   }
@@ -260,13 +289,13 @@ function standScout(kit: Kit): void {
     kit.drop(place);
     found = find(true);
   }
-  const { x, y, wide, high, columns, each, cells, rows } = found;
+  const { x, y, wide, high, columns, each, cells, rows, lines } = found;
   const places = cells.map(({ good, stops }, i) => ({
     x: x + KNOWN.x + (i % columns) * (each + GAP),
     y: y + SCOUT.head + sum(rows.slice(0, Math.floor(i / columns))),
     ...{ good, stops },
   }));
-  put(scout, { x, y, w: wide, h: high }, { cells: places });
+  put(scout, { x, y, w: wide, h: high }, { cells: places, lines });
   const inward = Math.max(TILE * 0.9 * WIDE, finger / 2);
   if (close) put(close, hex(x + wide - inward - 6, y + 4 + inward / WIDE, TILE * 0.9));
 }

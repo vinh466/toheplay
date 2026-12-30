@@ -49,6 +49,8 @@ export const ICONS = {
   },
   next: { path: 'M9.5 5l7 7-7 7' },
   about: { path: 'M12 11.5v5M12 7.8h.01M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17z' },
+  sword: { path: 'M19.5 4.5l-10 10M6.5 11.5l6 6M8.8 15.2l-4 4' },
+  fold: { path: 'M5.5 9l6.5 6.5L18.5 9' },
 } as const satisfies Readonly<Record<string, Drawing>>;
 
 export type Icon = keyof typeof ICONS;

@@ -1,5 +1,6 @@
 import { contrastRatio } from '@toheplay/ui/contrast';
 import { describe, expect, it } from 'vitest';
+import { createFigures } from '../client/hud/figures.ts';
 import { settings } from '../client/hud/screens.ts';
 import { SKINS, type Tone, VEIL } from '../client/hud/skins.ts';
 import { foesOf, pause, playing, type Seen, type Thing } from '../client/hud/what.ts';
@@ -7,6 +8,8 @@ import { type Glass, MORE, measureOf, roomFor, stand } from '../client/hud/where
 import { SETTING_IDS, SETTINGS } from '../client/settings/list.ts';
 import { createSettings, readSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
+import { FIRST_LEVEL } from '../content/levels.ts';
+import { inTheThick } from './bot.ts';
 import { faults, GLASSES, none, notch, widthOf } from './standing.ts';
 
 const copy = copyFor('vi');
@@ -76,6 +79,21 @@ describe('where the HUD stands', () => {
           expect({ size, faults: faults(placed, glass) }).toEqual({ size, faults: [] });
         }
       });
+
+  it('shows every setting on some page, which its last row turns to', () => {
+    const list = settings(store, 'all', copy, 60);
+    for (const [width, height, isTouch, insets] of GLASSES)
+      for (const size of ['small', 'auto', 'large'] as const) {
+        const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
+        const on = (page: number) => stand(list, { glass, widthOf, copy, pages: new Map([[`${MORE}row`, page]]) });
+        const seen = new Set<string>();
+        for (let page = 0; page < list.length; page++) {
+          expect({ width, height, size, page, faults: faults(on(page), glass) }).toMatchObject({ faults: [] });
+          for (const { id } of on(page)) seen.add(id);
+        }
+        expect({ width, height, size, missing: list.filter(({ id }) => !seen.has(id)) }).toMatchObject({ missing: [] });
+      }
+  });
 
   it('keeps the sign of danger on a glass that is too low for a line and a sign', () => {
     const glass = { width: 360, height: 286, insets: none, measure: 1 };
@@ -176,6 +194,28 @@ describe("how much of the land the HUD hides on the owner's phone", () => {
     expect(share({ coming: everyone, wave: 29, waves: 40, gold: 12_345 })).toBeLessThanOrEqual(0.26);
     const danger = { x: 0, y: 380 };
     expect(share({ phase: 'wave', wave: 3, danger, note: copy.waveOn(3) })).toBeLessThanOrEqual(0.26);
+  });
+});
+
+describe('and how much with the figures of the towers', () => {
+  const glass = { width: 412, height: 763, insets: none, measure: measureOf(412, 763, true, 'auto') };
+  /** Seen from near, with the small map: the most there is at once. */
+  const share = (after: number, how: 'small' | 'open' | 'after' | 'off') => {
+    const state = inTheThick(FIRST_LEVEL, 12, 6, after);
+    const { phase, wave } = state;
+    const seen = { ...FIRST, mapRatio: 0.4, wave, phase, view: { ...near, isSettled: true } };
+    const figures = createFigures({ me: 0, copy, isHeld: () => false });
+    return hidden(figures.with(playing(seen, copy), state, how, undefined), glass);
+  };
+  it('little until one asks for the list', () => {
+    const [running, resting] = [400, 100_000];
+    // The base: the meter while a wave runs; between two waves also a line about the last one.
+    expect(share(running, 'small') - share(running, 'off')).toBeLessThanOrEqual(0.015);
+    expect(share(resting, 'small') - share(resting, 'off')).toBeLessThanOrEqual(0.035);
+    expect(share(resting, 'small')).toBeLessThanOrEqual(0.235);
+    expect(share(running, 'open')).toBeLessThanOrEqual(0.33);
+    // Then one builds, and the list does not stand in the way by itself.
+    expect(share(resting, 'open')).toBe(share(resting, 'small'));
   });
 });
 

@@ -1,7 +1,16 @@
 // The picture of one level: a map of hexagons seen from above at a tilt, drawn with Three.js. It reads the state and
 // never changes it; the rules do not know that it exists. It is given a renderer, which outlives it, and `dispose` gives
 // back everything it made.
-import { NeutralToneMapping, PCFShadowMap, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
+import {
+  NeutralToneMapping,
+  type Object3D,
+  PCFShadowMap,
+  Raycaster,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
 import type { TowerKind } from '../../content/units.ts';
 import type { Command, GameEvent, State, Tower } from '../../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
@@ -33,6 +42,16 @@ export interface Preview {
   readonly as: Chosen;
 }
 
+/** Drawn over the land and made apart from it: it comes later, may go again, and outlives the scene. */
+export interface Overlay {
+  readonly mesh: Object3D;
+  /** It needs another picture. */
+  readonly busy: boolean;
+  /** Told the glass and its points before each picture. */
+  draw(width: number, height: number, unit: number): void;
+  clear(): void;
+}
+
 /** `simple` is for weak devices: no shadows, fewer dots, and fewer pieces that fly. */
 export type Quality = 'fine' | 'simple';
 
@@ -50,6 +69,8 @@ export interface LevelScene {
   answer(order: Command, now: number): void;
   /** Another game begins: nothing of the last one is still falling. */
   clear(): void;
+  /** Lays this over the land, in place of what lay there. */
+  lay(over: Overlay | undefined): void;
   draw(state: State, between: number, now: number, preview: Preview | undefined): void;
   /** Where a block of the land is on the screen when it is chosen, once the view is where it goes to. */
   blockAt(hex: Hex, forms: readonly Ghost[]): Block;
@@ -155,6 +176,7 @@ export function createScene(
 
   let quality: Quality = 'fine';
   let isNear = true;
+  let over: Overlay | undefined;
 
   /** Goes down the ray through a point of the screen until `meets` finds something there, or to the sea. */
   function descend<T>(
@@ -214,7 +236,15 @@ export function createScene(
     setHour: sky.setHour,
     show: actors.show,
     answer: actors.answer,
-    clear: actors.clear,
+    clear() {
+      actors.clear();
+      over?.clear();
+    },
+    lay(next) {
+      if (over) scene.remove(over.mesh);
+      over = next;
+      if (next) scene.add(next.mesh);
+    },
     draw(state, between, now, preview) {
       if (now > 0) sky.turn(now);
       aim();
@@ -244,10 +274,11 @@ export function createScene(
       shaded = standing;
       materials.ground.wider.value = ((preview?.wider ?? 0) / UNIT) * SQRT3;
       materials.ground.reach.set(place.x, place.z, ((preview?.range ?? 0) / UNIT) * SQRT3);
+      over?.draw(view.width, view.height, view.unit);
       renderer.render(scene, camera);
     },
     get busy() {
-      return drawn !== view.view || actors.busy || sky.turning || block.rising;
+      return drawn !== view.view || actors.busy || sky.turning || block.rising || (over?.busy ?? false);
     },
     blockAt(hex, forms) {
       const { goal, width, height, room } = view;

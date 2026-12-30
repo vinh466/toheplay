@@ -5,6 +5,7 @@ import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { gotThrough } from '../rules/tally.ts';
 import { islandsOf, isUnderWay, type Lamps, lampsOf, nextAfter, waveAt } from './campaign.ts';
+import { chartsOf } from './hud/charts.ts';
 import { worstOf } from './hud/foes.ts';
 import { ending, islands, scouting, tip } from './hud/journey.ts';
 import type { Thing } from './hud/what.ts';
@@ -41,7 +42,8 @@ export function sailing({ levels, lamps, level, state, picked, isSure, places, n
   return islands({ isles, picked, under, isSure, beyond: places[isles.length], note }, copy);
 }
 
-export function ended({ levels, level, state }: Omit<Way, 'lamps'>, copy: Copy): Thing[] {
+/** `isCounted`: the player wants to see what the towers did. */
+export function ended({ levels, level, state }: Omit<Way, 'lamps'>, isCounted: boolean, copy: Copy): Thing[] {
   const { lives, wave, phase, tally } = state;
   const isWon = phase === 'won';
   const next = isWon ? nextAfter(levels, level.id) : undefined;
@@ -50,6 +52,8 @@ export function ended({ levels, level, state }: Omit<Way, 'lamps'>, copy: Copy):
       ...{ isWon, lives, wave, waves: level.waves.length, towers: level.towers, lamps: lampsOf(state, level) },
       // A game without a tally does not know who it was.
       through: tally ? worstOf(gotThrough(tally), MOST_THROUGH) : [],
+      // The first is the last to go where there is no room for all.
+      more: isCounted ? chartsOf(state, copy) : [],
       next: next && { name: next.text?.name[copy.locale], number: levels.indexOf(next) + 1 },
     },
     copy,

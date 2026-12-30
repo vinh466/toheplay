@@ -482,14 +482,18 @@ packet adds its own.
   a newer game that knows it.
 
 **Hits.** One event for each enemy that is struck: which one, by which kind of tower, whether ice broke, whether armour
-took more than half; sound and sparks read it. With *td-numbers* it also says how much was lost, what brittle ice added,
-by which tower and player, and whether it fell, and numbers and tallies read the same event.
+took more than half, how much was lost, what brittle ice added, by which tower and player, and whether it fell. Sound,
+sparks, numbers and tallies read the same event.
 
 - **Numbers are only picture.** One instanced mesh, digits from one image, room for 96, the oldest gives way. Hits on
-  one enemy within 0.35 s add up, 0.6 s for a boss. Reduced motion keeps them still.
+  one enemy within 0.45 s add up. Reduced motion keeps them still.
+- **Figures come after the first picture:** `client/counting.ts` stands in for them and asks for `client/counted.ts`,
+  which has the numbers, the meter and the list. Without that file the game goes on without figures. A thing of the HUD
+  with the face `lent` brings the function that draws it.
 - **Tallies are part of the state:** for each wave and player what each kind of tower dealt, how many fell, how long
   enemies were held, what brittle added, what was dealt on a friend's land; for each tower this wave and all. Whole
-  numbers, at most 4 kB. So the save keeps them and all phones agree.
+  numbers; 40 towers and 12 waves are 4 kB. So the save keeps them and all phones agree. A trial by machines plays
+  without them (`isTallied`).
 - **Per second is computed where it is shown,** from the tallies: over the last 5 seconds while a wave runs, over the
   whole wave after it. It is never in the state.
 - **The rules never read a tally.** No gold, lamp or achievement comes from one.

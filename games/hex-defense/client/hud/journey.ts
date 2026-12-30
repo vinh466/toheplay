@@ -22,7 +22,8 @@ export interface Known {
 export type JourneyFace =
   /** A line beside what it speaks of. */
   | { readonly as: 'tip'; readonly text: string }
-  | { readonly as: 'scout'; readonly title: string; readonly foes: readonly Known[] }
+  /** `past`: a line about the wave before, for whoever counts. */
+  | { readonly as: 'scout'; readonly title: string; readonly foes: readonly Known[]; readonly past?: string }
   /** An island's name with its lamps, lit or not, or with a lock. */
   | {
       readonly as: 'isle';

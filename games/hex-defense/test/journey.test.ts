@@ -2,6 +2,7 @@
 // told in full and a step of the lesson. The islands are where the sea really puts them.
 import type { WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
+import { chartsOf, LEAST } from '../client/hud/charts.ts';
 import { type Ended, ending, type Isle, islands, scouting, tip } from '../client/hud/journey.ts';
 import { PLACE_JOURNEY, seaRoom } from '../client/hud/journey-where.ts';
 import { PLACE_TITLE, title } from '../client/hud/title.ts';
@@ -10,6 +11,8 @@ import { type Glass, measureOf, type Placed, stand } from '../client/hud/where.t
 import { createIslands } from '../client/scene/islands.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
+import { newGame } from '../rules/game.ts';
+import { newTally } from '../rules/tally.ts';
 import { campaignOf } from './lands.ts';
 import { sketches } from './sketches.ts';
 import { apart, faults, GLASSES, inside, none, widthOf } from './standing.ts';
@@ -146,6 +149,15 @@ const WON: Ended = {
   next: { name: 'Sông và ba cầu', number: 6 },
 };
 
+/** What the towers did in twelve waves: a good thing, and a chart of three kinds. */
+const figures = (locale: 'vi' | 'en') => {
+  const waves = Array.from({ length: 12 }, (_, i) => ({
+    through: {},
+    players: [{ dealt: { arrow: 900 * i + 9, cannon: 700 * i, frost: 400 * i }, felled: 9, held: 900, added: 90 }],
+  }));
+  return chartsOf({ ...newGame(FIRST_LEVEL), tally: { ...newTally(), waves } }, copyFor(locale));
+};
+
 describe('the end of a level', () => {
   for (const [name, ended] of Object.entries({
     won: WON,
@@ -166,6 +178,38 @@ describe('the end of a level', () => {
           .map((id) => `${id} is missing`),
       ],
     );
+
+  for (const [name, ended] of Object.entries({ won: WON, lost: LOST }))
+    everywhere(
+      `${name}, with the figures`,
+      (locale) => ending({ ...ended, more: figures(locale) }, copyFor(locale)),
+      (placed) => [
+        ...checked(placed),
+        ...['again', 'islands', ...(ended.next ? ['next'] : [])]
+          .filter((id) => !ids(placed).includes(id))
+          .map((id) => `${id} is missing`),
+        // Never smaller than one can read it.
+        ...placed.flatMap(({ id, box }) => {
+          const least = id.startsWith('chart-') ? LEAST.chart : id.startsWith('good-') ? LEAST.good : undefined;
+          return least && (box.w < least.w || box.h < least.h) ? [`${id} is ${box.w} × ${box.h}`] : [];
+        }),
+      ],
+    );
+
+  it('shows the figures on the glasses people have, won and lost', () => {
+    for (const [width, height, isTouch] of [
+      [360, 640, true],
+      [360, 780, true],
+      [763, 412, true],
+      [667, 320, true],
+      [1440, 900, false],
+    ] as const)
+      for (const [name, ended] of Object.entries({ won: WON, lost: { ...LOST, through: LOST.through.slice(0, 1) } })) {
+        const glass = { width, height, insets: none, measure: measureOf(width, height, isTouch, 'auto') };
+        const seen = ids(on(ending({ ...ended, more: figures('vi') }, copyFor('vi')), glass));
+        expect({ width, height, name, seen: seen.includes('chart-0') }).toEqual({ width, height, name, seen: true });
+      }
+  });
 
   it('shows all of it on a small phone held upright', () => {
     expect(ids(on(ending(LOST, copyFor('vi')), phone))).toEqual(
@@ -213,6 +257,30 @@ describe('the coming wave, told in full', () => {
     ...playing({ ...SEEN, isLooking: true }, copyFor(locale)),
     ...scouting(coming.slice(2, 3), 30, TOWERS, copyFor(locale)),
   ]);
+  const past = 'Đợt 29: tháp đánh 128k, không con nào lọt';
+  const counted = (locale: 'vi' | 'en') =>
+    list(locale).map((thing) => (thing.face.as === 'scout' ? { ...thing, face: { ...thing.face, past } } : thing));
+  everywhere('with everyone, and what the last wave was', counted, (placed) => [
+    ...checked(placed),
+    ...(placed.find(({ id }) => id === 'scout')?.lines?.length ? [] : ['the last wave is not told']),
+  ]);
+  it('has room for that line on the small plate too, on phones held upright and on desks', () => {
+    const line = 'Đợt 3: tháp đánh 360, không con nào lọt';
+    for (const [width, height, isTouch] of [
+      [360, 640, true],
+      [360, 780, true],
+      [1180, 820, true],
+      [1280, 760, false],
+      [1440, 900, false],
+    ] as const) {
+      const things = playing({ ...SEEN, coming: coming.slice(0, 2) }, copyFor('vi')).map((thing) =>
+        thing.face.as === 'coming' ? { ...thing, face: { ...thing.face, past: line } } : thing,
+      );
+      const placed = on(things, { width, height, insets: none, measure: measureOf(width, height, isTouch, 'auto') });
+      const isTold = placed.find(({ id }) => id === 'coming')?.row?.past !== undefined;
+      expect({ width, height, isTold }).toEqual({ width, height, isTold: true });
+    }
+  });
   it('names each kind with its count, what it is good at and what stops it', () => {
     const [scout] = scouting(coming.slice(1, 3), 3, TOWERS, copyFor('vi'));
     expect(scout?.says).toMatchInlineSnapshot(

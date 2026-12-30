@@ -184,7 +184,7 @@ export function createMenus(needs: MenusOf): Menus {
       const isSure = askedAt !== undefined;
       return late.sailing({ levels, lamps, level, state, picked, isSure, places: sea.places(), note: text }, copy);
     }
-    if (late && screen === 'end') return late.ended({ levels, level, state }, copy);
+    if (late && screen === 'end') return late.ended({ levels, level, state }, settings.get('meter') !== 'off', copy);
     if (screen === 'pause') {
       const isSure = askedAt !== undefined;
       return pause({ wave: state.wave, waves, isMuted: session.muted, isSure, trouble }, copy);

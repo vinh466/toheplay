@@ -48,6 +48,8 @@ export interface Placed extends Thing {
     readonly pitch: number;
     readonly most: number;
     readonly isBeside: boolean;
+    /** The line about the last wave, where there is room for it. */
+    readonly past?: number;
   };
   /** The name of a row, broken into lines. */
   readonly title?: readonly string[];
@@ -69,7 +71,7 @@ export interface Placed extends Thing {
   /** How far from its left edge a plate is parted in two. */
   readonly split?: number;
 }
-export type Part = 'line' | 'about' | 'strengths' | 'rows' | 'aheadIs' | 'ahead';
+export type Part = 'line' | 'about' | 'strengths' | 'rows' | 'did' | 'aheadIs' | 'ahead';
 
 /** A round typeface at 600 and 800; the numbers and what is pressed are bold. */
 export interface Font {
@@ -77,6 +79,27 @@ export interface Font {
   readonly isBold?: boolean;
 }
 export type WidthOf = (text: string, font: Font) => number;
+
+/** What a list that places itself is told (`stand` of a lent face): the left edge, from the upper end to the lower. */
+export interface Edge {
+  readonly shape: Shape;
+  readonly left: number;
+  readonly from: number;
+  readonly end: number;
+  /** The small map, and where it ends or would. */
+  readonly map: Box | undefined;
+  readonly mapEnd: number;
+  /** The least a finger needs. */
+  readonly finger: number;
+  /** Nothing else stands there. */
+  isFree(box: Box): boolean;
+  put(thing: Thing, box: Box): void;
+  hex(x: number, y: number, radius: number): Box;
+  /** So many of them, and a tile that turns to the others. */
+  fold(rows: readonly Thing[], slots: number): Thing[];
+}
+/** Says where what is above it ends. */
+export type Stand = (things: readonly Thing[], edge: Edge) => number;
 
 /** Sizes that the one who draws needs too. */
 export const FONTS = {
@@ -114,6 +137,11 @@ const WIDE = 0.9;
 export const FINGER = 44;
 /** What the lower edge keeps free for what is next, whatever it is now: so the camera's buttons never move. */
 const DOCK = 136;
+/**
+ * A line about the last wave, in what is next: how much higher it makes that, how much closer the rows may stand for it,
+ * what it keeps free beside it, and how wide it may make a plate at the right.
+ */
+const PAST = { high: 14, closer: 8, beside: 30, most: 370 } as const;
 /** On its side what is next stands at the right, so wide. */
 const COLUMN = 300;
 const PLATE = 214;
@@ -421,10 +449,16 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const buttonWide = (thing: Thing) => 58 + (thing.face.as === 'button' ? widthOf(thing.face.text, FONTS.button) : 0);
   const coming = next.find(({ face }) => face.as === 'coming');
   if (coming?.face.as === 'coming' && button) {
-    const { foes, title } = coming.face;
+    const { foes, title, past = '' } = coming.face;
     const pitch = Math.max(...foes.map(({ count }) => widthOf(`×${count}`, FONTS.foes))) + FOE / 2 + COUNT + 4;
     const who = 10 + foes.length * pitch;
-    const wide = shape === 'upright' ? Math.min(430, dock.w) : Math.min(Math.max(PLATE, who + 8), dock.w);
+    const told = past === '' ? 0 : widthOf(past, FONTS.about) + PAST.beside;
+    // On its side it is as wide as what it tells, and for the line a little wider than its column. Not on a low glass
+    // where the towers' numbers stand beside it.
+    const column = Math.min(Math.max(PLATE, who + 8), dock.w);
+    const isShared = shape === 'low' && of('meter').length > 0;
+    const canWiden = told <= (isShared ? dock.w : Math.min(PAST.most, right - left));
+    const wide = shape === 'upright' ? Math.min(430, dock.w) : Math.max(column, canWiden ? told : 0);
     const isRow = shape === 'upright' && who + buttonWide(button) + 20 <= wide;
     // Many of them: the button goes below, and the wave's name beside them, or the plate would hide too much.
     const beside = 26 + widthOf(title, FONTS.wave);
@@ -432,18 +466,29 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     const most = Math.max(1, Math.floor((wide - 10) / pitch));
     const more = (Math.ceil(foes.length / most) - 1) * FOE;
     const tall = isRow ? Math.max(74, high + 24) : (isNamed ? 52 : 68) + more + high + 10;
+    // It is worth its place only within what is kept free anyway.
+    const over = Math.max(0, tall + PAST.high - DOCK);
+    const hasPast = past !== '' && over <= PAST.closer && told <= wide;
+    const closer = hasPast ? over / 2 : 0;
     const x = shape === 'upright' ? (w - wide) / 2 : right - wide;
-    const y = bottom - tall;
+    const low = hasPast ? bottom - PAST.high : bottom;
+    const y = low - tall + 2 * closer;
     const row = {
+      ...(hasPast && { past: low + 2 }),
       x: x + (isNamed ? beside : 10) + FOE / 2,
-      y: y + (isNamed ? 28 : 45),
+      y: y + (isNamed ? 28 : 45) - closer,
       pitch,
       most,
       isBeside: isNamed,
     };
-    put(coming, { x, y, w: wide, h: tall }, { row });
+    put(coming, { x, y, w: wide, h: bottom - y }, { row });
     const span = isRow ? buttonWide(button) : wide - 24;
-    put(button, { x: x + wide - span - 12, y: isRow ? y + (tall - high) / 2 : bottom - high - 11, w: span, h: high });
+    put(button, {
+      x: x + wide - span - 12,
+      y: isRow ? y + (tall - high) / 2 : low - high - 11 + closer,
+      w: span,
+      h: high,
+    });
   } else if (button) {
     const wide = Math.max(196, buttonWide(button));
     const x = shape === 'upright' ? (w - wide) / 2 : right - wide;
@@ -482,6 +527,15 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     const wide = Math.min(108, w * 0.3, tall * ratio);
     peopleEnd = put(thing, { x: left, y: mapEnd - wide / ratio, w: wide, h: wide / ratio }).y - GAP;
   }
+  const meter = of('meter');
+  if (meter[0]?.face.as === 'lent')
+    peopleEnd =
+      meter[0].face.stand?.(meter, {
+        ...{ shape, left, finger, put, hex, mapEnd, from: peopleFrom, end: peopleEnd },
+        map: placed.find(({ place }) => place === 'map')?.box,
+        isFree: (box) => placed.every(({ hit }) => apart(hit, box)),
+        fold: (rows, slots) => fold(rows, slots, pages.get(`${MORE}meter`) ?? 0, copy.more),
+      }) ?? peopleEnd;
   stack('people', peopleEnd, peopleFrom, false, false);
 
   atBlock();
@@ -582,18 +636,25 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     let tall: number = FACTS.head;
     let lines: string[] = [];
     if (thing.face.as === 'facts') {
-      const { line, strengths, rows, ahead } = thing.face;
+      const { line, strengths, rows, ahead, did } = thing.face;
       lines = broken(line, wide - 2 * FACTS.x, FONTS.line, widthOf);
       const high: Readonly<Record<Part, number>> = {
         line: lines.length * FACTS.line + 4,
         about: FACTS.about,
         strengths: strengths.length * FACTS.strength,
         rows: Math.ceil(rows.length / factColumns(wide)) * FACTS.row + 8,
+        did: did ? FACTS.about + Math.ceil(did.rows.length / factColumns(wide)) * FACTS.row + 2 : 0,
         aheadIs: ahead.length > 0 ? FACTS.about : 0,
         ahead: ahead.length > 0 ? FACTS.ahead : 0,
       };
       // By how much it is missed: the plain numbers are what one opened it for.
-      const order: readonly (readonly Part[])[] = [['rows'], ['about', 'strengths'], ['line'], ['aheadIs', 'ahead']];
+      const order: readonly (readonly Part[])[] = [
+        ['rows'],
+        ['about', 'strengths'],
+        ['line'],
+        ['aheadIs', 'ahead'],
+        ['did'],
+      ];
       const kept = new Set<Part>();
       let sum = tall + GAP;
       for (const group of order) {

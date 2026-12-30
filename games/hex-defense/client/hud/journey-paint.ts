@@ -1,7 +1,7 @@
 // How the things of journey.ts look, drawn with the tools of the painter (paint.ts), which takes this in when it comes.
 import type { Known } from './journey.ts';
 import { ENDING, HARBOUR, KNOWN, LAMP, SCOUT } from './journey-where.ts';
-import { barIn, type LateFaces, middleOf, plateIn, type Tools, tileAt } from './paint.ts';
+import { type Kit, type LateFaces, middleOf, tileAt } from './paint.ts';
 import { BEADS } from './skins.ts';
 import { FONTS } from './where.ts';
 
@@ -9,8 +9,9 @@ import { FONTS } from './where.ts';
 const WAIT_MS = 520;
 const LIGHTS_MS = 300;
 
-export function journeyFaces({ brush, motion, skin, slab, pressed, portrait }: Tools): LateFaces {
-  const plate = () => skin().stuffs.plate;
+export function journeyFaces(kit: Kit): LateFaces {
+  const { brush, motion, slab, pressed, portrait, plateIn, barIn } = kit;
+  const plate = () => kit.skin.stuffs.plate;
 
   /** Who it is, how many, what it is good at and what stops it, from the upper left corner of its place. */
   function known(
@@ -24,14 +25,14 @@ export function journeyFaces({ brush, motion, skin, slab, pressed, portrait }: T
     const x = at.x + KNOWN.picture + 8;
     let y = at.y + (high - KNOWN.name - lines * KNOWN.line) / 2;
     brush.text(name, x, y + 10, FONTS.first, plate().ink);
-    brush.text(`×${count}`, x + brush.widthOf(name, FONTS.first) + 7, y + 10, FONTS.foes, skin().gold);
+    brush.text(`×${count}`, x + brush.widthOf(name, FONTS.first) + 7, y + 10, FONTS.foes, kit.skin.gold);
     y += KNOWN.name;
     for (const line of good) {
-      brush.text(line, x, y + 7, FONTS.about, skin().soft);
+      brush.text(line, x, y + 7, FONTS.about, kit.skin.soft);
       y += KNOWN.line;
     }
     for (const line of stops) {
-      brush.text(line, x, y + 7, FONTS.about, skin().good);
+      brush.text(line, x, y + 7, FONTS.about, kit.skin.good);
       y += KNOWN.line;
     }
   }
@@ -46,12 +47,16 @@ export function journeyFaces({ brush, motion, skin, slab, pressed, portrait }: T
       });
     },
 
-    scout({ title, foes }, { box, cells = [] }) {
+    scout({ title, foes }, { box, cells = [], lines = [] }) {
       slab(plateIn(box, 24), plate(), 7);
       brush.text(title, box.x + KNOWN.x + 6, box.y + SCOUT.head / 2 + 1, FONTS.card, plate().ink);
       foes.forEach((who, i) => {
         const cell = cells[i];
         if (cell) known(who, cell);
+      });
+      lines.forEach((line, i) => {
+        const y = box.y + box.h - SCOUT.past - (lines.length - i - 0.5) * KNOWN.line;
+        brush.text(line, box.x + KNOWN.x + 6, y, FONTS.about, kit.skin.soft);
       });
     },
 
@@ -72,7 +77,7 @@ export function journeyFaces({ brush, motion, skin, slab, pressed, portrait }: T
         }
         lamps.forEach((isLit, i) => {
           // Lit it is a flame, else a small stone: not by colour alone.
-          if (isLit) brush.icon('lamp', from + i * 17, y, 18, skin().gold);
+          if (isLit) brush.icon('lamp', from + i * 17, y, 18, kit.skin.gold);
           else brush.shape(tileAt(from + i * 17, y, 4), { face: ink, alpha: 0.5 });
         });
       });
@@ -81,7 +86,7 @@ export function journeyFaces({ brush, motion, skin, slab, pressed, portrait }: T
     sum({ text }, { box }) {
       slab(barIn(box), plate(), 4);
       const y = box.y + box.h / 2;
-      brush.icon('lamp', box.x + 20, y, 21, skin().gold);
+      brush.icon('lamp', box.x + 20, y, 21, kit.skin.gold);
       brush.text(text, box.x + 34, y, FONTS.first, plate().ink);
     },
 
@@ -95,7 +100,7 @@ export function journeyFaces({ brush, motion, skin, slab, pressed, portrait }: T
         y += HARBOUR.name;
       }
       for (const line of lines) {
-        brush.text(line, x, y + HARBOUR.line / 2, FONTS.line, skin().soft, 'center');
+        brush.text(line, x, y + HARBOUR.line / 2, FONTS.line, kit.skin.soft, 'center');
         y += HARBOUR.line;
       }
     },
@@ -109,10 +114,10 @@ export function journeyFaces({ brush, motion, skin, slab, pressed, portrait }: T
         y += ENDING.title;
       }
       for (const line of lines) {
-        brush.text(line, x, y + ENDING.line / 2, FONTS.line, skin().soft, 'center');
+        brush.text(line, x, y + ENDING.line / 2, FONTS.line, kit.skin.soft, 'center');
         y += ENDING.line;
       }
-      if (about) brush.text(about, box.x + ENDING.x, y + 14, FONTS.about, skin().soft);
+      if (about) brush.text(about, box.x + ENDING.x, y + 14, FONTS.about, kit.skin.soft);
     },
 
     lamp({ isLit, order }, { id, box, lines = [] }) {
@@ -120,7 +125,7 @@ export function journeyFaces({ brush, motion, skin, slab, pressed, portrait }: T
       const y = box.y + LAMP.radius + 2;
       const waited = isLit && motion.ease(`${id}/wait`, 1, WAIT_MS * (order + 1), 0) > 0.9;
       const light = motion.ease(`${id}/lit`, waited ? 1 : 0, LIGHTS_MS, 0);
-      const { off, next } = skin().stuffs;
+      const { off, next } = kit.skin.stuffs;
       slab(tileAt(x, y, LAMP.radius), off, 0);
       brush.icon('lamp', x, y, 26, off.ink);
       if (light > 0) {
@@ -132,7 +137,7 @@ export function journeyFaces({ brush, motion, skin, slab, pressed, portrait }: T
         });
       }
       lines.forEach((line, i) => {
-        const ink = isLit ? plate().ink : skin().soft;
+        const ink = isLit ? plate().ink : kit.skin.soft;
         brush.text(line, x, box.y + 2 * LAMP.radius + 8 + LAMP.line * (i + 0.5), FONTS.about, ink, 'center');
       });
     },

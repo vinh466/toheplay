@@ -11,6 +11,7 @@ import type { Level } from '../rules/level.ts';
 import { stepOut } from './back.ts';
 import { frontier, hasLamp, isFirstTime, islandsOf, lampsOf, withLamps } from './campaign.ts';
 import { MAX_FRAME_MS, READING_PACE } from './clock.ts';
+import { createCounting } from './counting.ts';
 import { createFrames } from './frames.ts';
 import { createHearing } from './hearing.ts';
 import { createPresses } from './hud/double.ts';
@@ -145,8 +146,17 @@ export function startGame({
     },
     turned,
   });
+  const counting = createCounting({
+    ...{ settings, calm, copy, hud, me: PLAYER, changed: render },
+    play: () => play,
+    go: (hex) => {
+      choose(hex);
+      reveal(hex);
+    },
+  });
   const openPlay = (on: Level, state?: Play['state']): Play =>
     createPlay({
+      opened: counting.join,
       ...{ renderer, level: on, me: PLAYER, state, pieces: models.pieces, calm, copy, settings, hud },
       ...{ isOnLand, give, changed: render, say: board.say, ring: hearing.play },
       all: () => showing.things(),
@@ -157,7 +167,7 @@ export function startGame({
   /** The sea between the islands comes after the first picture. */
   let voyage: Voyage | undefined;
   const showing: Showing = createShowing({
-    ...{ me: PLAYER, copy, settings, menus, hud, board, isReading, lesson, changed: render },
+    ...{ me: PLAYER, copy, settings, menus, hud, board, counting, isReading, lesson, changed: render },
     play: () => play,
     speed: () => speed,
   });
@@ -236,6 +246,7 @@ export function startGame({
       return;
     }
     presses[id]?.();
+    counting.press(id);
     // The call of a wave is a sound of its own.
     if (id !== 'wave') hearing.play('press');
   }
@@ -338,6 +349,7 @@ export function startGame({
 
   /** What is set takes hold. */
   function heed(): void {
+    counting.heed();
     play.scene.setQuality(settings.get('picture'));
     hud.wear(settings.get('palette'));
     size();
@@ -353,6 +365,7 @@ export function startGame({
    * Says whether it is another now.
    */
   function suitPicture(): boolean {
+    if ((pace.last ?? SLOW) < SLOW) settings.suit('numbers', 'falls');
     if (settings.isChosen('picture') || settings.get('picture') === 'simple' || (pace.last ?? SLOW) >= SLOW)
       return false;
     settings.suit('picture', 'simple');
@@ -379,6 +392,7 @@ export function startGame({
   /** What a step did, told to ears and hands, and to the flow. */
   function hear(events: readonly GameEvent[]): void {
     hearing.hear(events, play.seeing.isSeen);
+    counting.hear(events);
     for (const { type } of events) {
       if (type !== 'wave-cleared' && type !== 'won' && type !== 'lost') continue;
       pace.end();
@@ -505,7 +519,7 @@ export function startGame({
   render();
   run();
   // The first picture stands before the rest is asked for.
-  setTimeout(() => void Promise.all([menus.load(), hearing.load()]), AFTER_FIRST_MS);
+  setTimeout(() => void Promise.all([menus.load(), hearing.load(), counting.load()]), AFTER_FIRST_MS);
   return {
     get level() {
       return play.level;

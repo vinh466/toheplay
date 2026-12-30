@@ -1,6 +1,6 @@
 // What must be true of everything the HUD puts on a glass, whoever asks: hud.test.ts for its lists, near.test.ts for what
 // stands at a chosen cell.
-import { KNOWN } from '../client/hud/journey-where.ts';
+import { KNOWN, SCOUT } from '../client/hud/journey-where.ts';
 import {
   type Box,
   CARD,
@@ -56,8 +56,13 @@ export const apart = (a: Box, b: Box) =>
 export const inside = (a: Box, b: Box) =>
   a.x >= b.x - 0.01 && a.y >= b.y - 0.01 && a.x + a.w <= b.x + b.w + 0.01 && a.y + a.h <= b.y + b.h + 0.01;
 /** Things that lie on another on purpose. */
-const isGround = ({ place, face }: Placed) =>
-  place === 'ground' || place === 'sheet' || place === 'head' || face.as === 'coming' || face.as === 'scout';
+const isGround = ({ id, place, face }: Placed) =>
+  place === 'ground' ||
+  place === 'sheet' ||
+  place === 'head' ||
+  face.as === 'coming' ||
+  face.as === 'scout' ||
+  id === 'meter-sheet';
 
 /** What is wrong with where the things of the HUD stand. */
 export function faults(placed: readonly Placed[], glass: Glass): string[] {
@@ -137,6 +142,13 @@ export function faults(placed: readonly Placed[], glass: Glass): string[] {
       );
       if (end > below + 0.01) found.push(`${id}: ${name} has more words than room`);
     });
+    // Under them the line about the wave before.
+    if (face.as === 'scout') {
+      for (const line of lines) runs(id, [[line, FONTS.about]], box.w - 2 * KNOWN.x);
+      const ends = cells.map(({ y, good, stops }) => y + KNOWN.name + (good.length + stops.length) * KNOWN.line);
+      if (Math.max(...ends) > box.y + box.h - lines.length * KNOWN.line - (lines.length > 0 ? SCOUT.past : 0))
+        found.push(`${id}: the line about the last wave runs into those who come`);
+    }
     if (face.as === 'act') for (const line of lines) runs(id, [[line, FONTS.name]], box.w);
     if (face.as === 'card') {
       const room = box.w - 2 * CARD.x;
@@ -163,8 +175,9 @@ export function faults(placed: readonly Placed[], glass: Glass): string[] {
       const room = box.w - 2 * FACTS.x;
       runs(id, [[face.title, FONTS.card]], room - 40);
       runs(id, [[face.about, FONTS.about]], room);
+      if (parts.did !== undefined && face.did) runs(id, [[face.did.about, FONTS.about]], room);
       if (parts.rows !== undefined)
-        for (const row of face.rows)
+        for (const row of [...face.rows, ...(face.did?.rows ?? [])])
           runs(
             id,
             [
@@ -187,6 +200,10 @@ export function faults(placed: readonly Placed[], glass: Glass): string[] {
     const button = things.find((thing) => thing.face.as === 'button');
     if (!inside(who, box)) found.push('those who come do not fit their plate');
     if (button && !apart(who, button.box)) found.push('those who come are under the button');
+    if (row.past === undefined) continue;
+    const line = { x: box.x + 18, y: row.past - 8, w: widthOf(face.past ?? '', FONTS.about), h: 16 };
+    if (!inside(line, box)) found.push('the line of the last wave leaves the plate');
+    if (!apart(line, who) || (button && !apart(line, button.box))) found.push('it runs into those who come');
   }
   return found;
 }

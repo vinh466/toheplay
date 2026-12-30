@@ -9,7 +9,9 @@ import type { Hour, Level } from '../../rules/level.ts';
 import type { Copy } from '../ui/copy.ts';
 import type { Icon } from './icons.ts';
 import type { JourneyFace } from './journey.ts';
+import type { Lent } from './paint.ts';
 import type { Tone } from './skins.ts';
+import type { Stand } from './where.ts';
 
 /**
  * Q-068: what the keep has; the waves; the boss; time; people and the meter; the camera; what is next. Then the small map,
@@ -43,7 +45,9 @@ export type Place =
   | 'scout'
   | 'tip'
   | 'isle'
-  | 'more';
+  | 'more'
+  /** What one's towers do (figures.ts), over the small map. */
+  | 'meter';
 
 export interface Bead {
   readonly hour: Hour;
@@ -68,7 +72,7 @@ export type Face =
   | { readonly as: 'tile'; readonly tone: Tone; readonly icon?: Icon; readonly text?: string; readonly name?: string }
   | { readonly as: 'counts'; readonly lives: number; readonly gold: number }
   | { readonly as: 'waves'; readonly beads: readonly Bead[]; readonly text: string }
-  | { readonly as: 'coming'; readonly title: string; readonly foes: readonly Foes[] }
+  | { readonly as: 'coming'; readonly title: string; readonly foes: readonly Foes[]; readonly past?: string }
   /** `line`: a second, smaller one under it. Without a tone it is what to do next. */
   | {
       readonly as: 'button';
@@ -121,7 +125,14 @@ export type Face =
       readonly rows: readonly (readonly [name: string, value: string])[];
       readonly aheadIs: string;
       readonly ahead: readonly { readonly picture: string; readonly name: string }[];
+      /** What it did so far. */
+      readonly did?: { readonly about: string; readonly rows: readonly (readonly [name: string, value: string])[] };
     }
+  /**
+   * Drawn by a function that came with it, after the first picture. `data` is what it shows: another one, another
+   * picture. The first of a list may place the whole list.
+   */
+  | { readonly as: 'lent'; readonly data: unknown; readonly draw: Lent; readonly stand?: Stand }
   | { readonly as: 'veil' }
   /** An element of the page itself, which stands where the list says. */
   | { readonly as: 'page' };
@@ -141,6 +152,9 @@ export interface Thing {
   readonly alarm?: number;
   /** For an element of the page: how wide it is for its height. */
   readonly ratio?: number;
+  /** Of what more there is to tell at an end: how high it would like to be, and the least it can be read at. */
+  readonly height?: number;
+  readonly least?: { readonly w: number; readonly h: number };
   /** For a tip: the thing it speaks of, where that is one of the list and no place of the land. */
   readonly by?: string;
   /** Where what it speaks of or points at would be, in the page's points from the picture's upper left corner. */

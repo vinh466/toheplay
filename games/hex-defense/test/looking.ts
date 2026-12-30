@@ -53,6 +53,7 @@ import {
   suitsSlowOnes,
   takesSettings,
 } from './shown.ts';
+import { tellsWhatTowersDid } from './telling.ts';
 import { cutShort, keysAndWheel, lateInAPause, lostWhileDragging, whatOneCanPay } from './wired.ts';
 
 declare const trying: Trying;
@@ -400,6 +401,7 @@ try {
         ['first', 'acts by numbers', {}, byNumbers],
         ['first', 'rests and goes on', {}, async (page: Page) => restsAndGoesOn(page, await hand(page))],
         ['first', 'the settings', {}, async (page: Page) => takesSettings(page, await hand(page))],
+        ['first', 'the figures', {}, async (page: Page) => tellsWhatTowersDid(page, await hand(page))],
         ['first', 'the music', {}, async (page: Page) => playsMusic(page, await hand(page))],
         ['first', 'the sounds', {}, async (page: Page) => answersInSound(page, await hand(page))],
         ['first&lives=99', 'a slow device', {}, async (page: Page) => suitsSlowOnes(page, await hand(page))],

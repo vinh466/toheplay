@@ -1,5 +1,6 @@
 // What is on the glass now, and when it is told again: the HUD's list, made of what the game, the chosen cell and what
 // lies over the land each have to show; the line of text; the small map.
+import type { Counting } from './counting.ts';
 import type { Hud } from './hud/hud.ts';
 import { playing, type Thing } from './hud/what.ts';
 import type { Menus } from './menus.ts';
@@ -44,6 +45,7 @@ export interface ShowingOf {
   readonly menus: Menus;
   readonly hud: Hud;
   readonly board: Board;
+  readonly counting: Pick<Counting, 'with'>;
   speed(): Speed;
   /** Time runs slower, for the player reads. */
   isReading(): boolean;
@@ -54,7 +56,7 @@ export interface ShowingOf {
 }
 
 export function createShowing(needs: ShowingOf): Showing {
-  const { me, copy, settings, play, menus, hud, board, speed, isReading, lesson, changed } = needs;
+  const { me, copy, settings, play, menus, hud, board, speed, isReading, lesson, changed, counting } = needs;
   let message = '';
   /** Until when a line stays that goes by itself. */
   let goes: ReturnType<typeof setTimeout> | undefined;
@@ -96,8 +98,8 @@ export function createShowing(needs: ShowingOf): Showing {
       },
       copy,
     );
-    if (menus.isLooking) return [...list, ...menus.scouting()];
-    return [...list, ...acting.things(), ...(taught ? [taught.thing] : [])];
+    if (menus.isLooking) return counting.with([...list, ...menus.scouting()]);
+    return counting.with([...list, ...acting.things(), ...(taught ? [taught.thing] : [])]);
   }
 
   function tell(): void {

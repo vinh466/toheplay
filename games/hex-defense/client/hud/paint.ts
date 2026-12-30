@@ -26,27 +26,9 @@ type FaceOf<As extends Face['as']> = Extract<Face, { as: As }>;
 type Faces<As extends Face['as']> = { readonly [One in As]: (face: FaceOf<One>, thing: Placed, touch: Touch) => void };
 /** The looks that are not in the first file. */
 export type LateFaces = Faces<JourneyFace['as']>;
-/** What a look in a file of its own draws with. */
-export interface Tools {
-  readonly brush: Brush;
-  readonly motion: Motion;
-  skin(): Skin;
-  slab(shape: Shape, fill: Fill & { glow?: string }, high: number): void;
-  ring(shape: Shape): void;
-  pressed(
-    thing: Placed,
-    shape: Shape,
-    tone: Tone,
-    touch: Touch,
-    how: { high: number; gives: number },
-    inside: (ink: string) => void,
-  ): void;
-  portrait(key: string, x: number, y: number, size: number): void;
-}
-
 export interface Painter {
   /** Takes in the looks that came after the first picture. */
-  learn(more: (tools: Tools) => LateFaces): void;
+  learn(more: (kit: Kit) => LateFaces): void;
   readonly widthOf: Brush['widthOf'];
   /** Something is still on its way. */
   readonly moving: boolean;
@@ -61,6 +43,27 @@ export interface Painter {
   forget(): void;
   dispose(): void;
 }
+
+/** What the painter lends to who draws a thing of its own (`lent` in what.ts), or a look in a file of its own. */
+export interface Kit {
+  readonly brush: Brush;
+  readonly motion: Motion;
+  readonly skin: Skin;
+  slab(shape: Shape, fill: Fill, high: number): void;
+  ring(shape: Shape): void;
+  portrait(key: string, x: number, y: number, size: number): void;
+  pressed(
+    thing: Placed,
+    shape: Shape,
+    tone: Tone,
+    touch: Touch,
+    how: { readonly high: number; readonly gives: number },
+    inside: (ink: string) => void,
+  ): void;
+  plateIn(box: Box, round: number): Shape;
+  barIn(box: Box): Shape;
+}
+export type Lent = (kit: Kit, thing: Placed, touch: Touch) => void;
 
 const COMES_MS = 170;
 /** How long bad news is red. */
@@ -86,6 +89,7 @@ const FROM: Readonly<Partial<Record<Place, readonly [number, number]>>> = {
   scout: [0, 50],
   tip: [0, 10],
   isle: [0, 10],
+  meter: [-40, 0],
 };
 /** What steps back is still seen, but not in the way. */
 const FAINT = 0.25;
@@ -192,6 +196,13 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
     brush.icon(icon, x, y, 13, ink);
   }
 
+  const kit: Kit = {
+    ...{ brush, motion, slab, ring, portrait, pressed, plateIn, barIn },
+    get skin() {
+      return skin;
+    },
+  };
+
   const faces: Faces<Exclude<Face['as'], keyof LateFaces>> = {
     tile(face, thing, touch) {
       const { x, y } = middleOf(thing.box);
@@ -239,7 +250,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       });
     },
 
-    coming({ title, foes }, { box, row }) {
+    coming({ title, foes, past }, { box, row }) {
       if (!row) return;
       const { ink } = stuffOf('plate');
       slab(plateIn(box, 21), stuffOf('plate'), 5);
@@ -257,6 +268,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
         portrait(kind, x, y, FOE);
         brush.text(`×${count}`, x + COUNT, y + 4, FONTS.foes, ink);
       });
+      if (past && row.past) brush.text(past, box.x + 18, row.past, FONTS.about, skin.soft);
     },
 
     button({ icon, text, line, tone = 'next' }, thing, touch) {
@@ -390,7 +402,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       brush.text(hint, left, y + 10, FONTS.hint, isTrouble ? skin.bad : skin.gold);
     },
 
-    facts({ title, about, strengths, rows, aheadIs, ahead }, { box, lines = [], parts = {} }) {
+    facts({ title, about, strengths, rows, aheadIs, ahead, did }, { box, lines = [], parts = {} }) {
       const { ink } = stuffOf('plate');
       slab(plateIn(box, 24), stuffOf('plate'), 8);
       const [left, right] = [box.x + FACTS.x, box.x + box.w - FACTS.x];
@@ -413,14 +425,19 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
           brush.text(told(strength.next, copy), right, middle, FONTS.strength, ink, 'right');
         });
       });
-      at('rows', (y) => {
+      const table = (list: typeof rows, y: number) => {
         const columns = factColumns(box.w);
         const each = (right - left + 18) / columns;
-        rows.forEach(([what, value], i) => {
+        list.forEach(([what, value], i) => {
           const [x, middle] = [left + (i % columns) * each, y + 14 + Math.floor(i / columns) * FACTS.row];
           brush.text(what, x, middle, FONTS.about, skin.soft);
           brush.text(value, x + each - 18, middle, FONTS.value, ink, 'right');
         });
+      };
+      at('rows', (y) => table(rows, y));
+      at('did', (y) => {
+        brush.text(did?.about ?? '', left, y + 10, FONTS.about, ink);
+        table(did?.rows ?? [], y + FACTS.about - 2);
       });
       at('aheadIs', (y) => brush.text(aheadIs, left, y + 10, FONTS.about, skin.soft));
       at('ahead', (y) => {
@@ -436,6 +453,8 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       const { x, y } = middleOf(box);
       brush.shape({ x, y, w: box.w, h: box.h, round: 0 }, { face: VEIL.colour, alpha: VEIL.alpha });
     },
+
+    lent: ({ draw }, thing, touch) => draw(kit, thing, touch),
 
     // The page shows it.
     page() {},
@@ -499,7 +518,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
 
   return {
     learn(more) {
-      late = more({ brush, motion, skin: () => skin, slab, ring, pressed, portrait });
+      late = more(kit);
     },
     widthOf: brush.widthOf,
     get moving() {

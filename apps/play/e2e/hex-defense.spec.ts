@@ -245,9 +245,7 @@ test('a game from before the rules changed is gone, with a line that says so, an
   await seedSave(backend, profile.id, ID, { version: 1, speed: 2, game });
   await page.goto(url(ID));
   const hub = frame(page);
-  await expect(hub.getByText('Luật chơi vừa đổi nên ván cũ không chơi tiếp được. Đây là ván mới.')).toBeVisible(
-    opening,
-  );
+  await expect(hub.getByText('Luật chơi vừa đổi nên ván cũ không chơi tiếp được.')).toBeVisible(opening);
   await hub.getByRole('button', { name: /^Chơi\. Đảo nhỏ/ }).click();
   await expect(hub.getByRole('button', { name: 'Tốc độ 2×' })).toBeVisible();
   await hub.getByRole('button', { name: horn(1) }).click();

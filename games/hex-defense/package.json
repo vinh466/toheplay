@@ -17,6 +17,7 @@
     "engines:mouse": "node test/looking.ts 'Chromium by mouse'",
     "engines:webkit": "node test/looking.ts WebKit",
     "engines:journey": "node test/travelling.ts",
+    "engines:cost-of-numbers": "node test/costing.ts",
     "measure": "node tools/measure.ts",
     "try": "node tools/try.ts"
   },

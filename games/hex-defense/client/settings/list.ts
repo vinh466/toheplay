@@ -26,6 +26,10 @@ export const SETTINGS = {
   /** How loud the music is behind the game: none until a player asks for it (owner, 2026-12-30). The hub's switch turns it off with all other sound. */
   music: { options: ['off', 'quiet', 'medium', 'loud'], base: 'off', byDevice: true },
   picture: { options: ['fine', 'simple'], base: 'fine', byDevice: true },
+  /** The damage over an enemy: every blow, added up for a moment, or only the one that fells (Q-056). */
+  numbers: { options: ['sum', 'each', 'falls', 'off'], base: 'sum', byDevice: true },
+  /** The damage of one's towers: a small figure while a wave runs, the list of them, only a line after each wave, or none. */
+  meter: { options: ['small', 'open', 'after', 'off'], base: 'small' },
 } as const satisfies Readonly<Record<string, Setting>>;
 
 export type SettingId = keyof typeof SETTINGS;
