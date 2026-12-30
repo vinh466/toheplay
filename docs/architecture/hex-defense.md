@@ -42,6 +42,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `content/` | Towers, enemies, levels: numbers and text | `rules` for types and hexagons |
 | `sketch/` | The tool that makes a level's cells from a sketch. Not part of what phones load | `rules` |
 | `bots/` | Machines that play whole games: how they judge, three skills, what they are held against. Not part of what phones load | `rules`, `content` |
+| `studio/` | [The page on a developer's machine](packs-and-studio.md#4-the-studio) where levels are drawn. Not part of what phones load | `rules`, `content`, `sketch`, `bots`, the game's own parts |
 | `client/scene/` | The picture: camera and what moves it, land, one file for each tower and enemy, what moves, the chosen block, hours | `rules`, `content`, Three.js |
 | `client/settings/` | What a player can set, and which value holds | nothing |
 | `client/sound/` | What is heard: the music of each hour, how loud | `rules` and `client/settings` for types, the kit |
@@ -147,8 +148,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   cell names its land: one of three, or the common one.
 - **Who is missing** is told to the rules when a game starts, or by an order later: their land reads as common, the
   cells do not change. The enemies' health follows how many play. So one map serves three, two and one.
-- **A level is a pack, and the Studio draws it** *(td-studio)*: [its own page](packs-and-studio.md). Until
-  then `pnpm lab` shows a level as it will look ([Q-042](../questions.md#q-042-how-are-maps-made)).
+- **A level is a pack, and the Studio draws it:** `pnpm lab studio`, on [its own page](packs-and-studio.md)
+  ([Q-042](../questions.md#q-042-how-are-maps-made)).
 
 ## 5. Paths
 
@@ -482,14 +483,18 @@ packet adds its own.
   a newer game that knows it.
 
 **Hits.** One event for each enemy that is struck: which one, by which kind of tower, whether ice broke, whether armour
-took more than half; sound and sparks read it. With *td-numbers* it also says how much was lost, what brittle ice added,
-by which tower and player, and whether it fell, and numbers and tallies read the same event.
+took more than half, how much was lost, what brittle ice added, by which tower and player, and whether it fell. Sound,
+sparks, numbers and tallies read the same event.
 
 - **Numbers are only picture.** One instanced mesh, digits from one image, room for 96, the oldest gives way. Hits on
-  one enemy within 0.35 s add up, 0.6 s for a boss. Reduced motion keeps them still.
+  one enemy within 0.45 s add up. Reduced motion keeps them still.
+- **Figures come after the first picture:** `client/counting.ts` stands in for them and asks for `client/counted.ts`,
+  which has the numbers, the meter and the list. Without that file the game goes on without figures. A thing of the HUD
+  with the face `lent` brings the function that draws it.
 - **Tallies are part of the state:** for each wave and player what each kind of tower dealt, how many fell, how long
-  enemies were held, what brittle added, what was dealt on a friend's land; for each tower this wave and all. Whole
-  numbers, at most 4 kB. So the save keeps them and all phones agree.
+  enemies were held, what brittle added; for each tower this wave and all. What was dealt on a friend's land comes with
+  *td-coop*. Whole numbers; 40 towers and 12 waves are 4 kB. So the save keeps them and all phones agree. A trial by
+  machines plays without them (`isTallied`).
 - **Per second is computed where it is shown,** from the tallies: over the last 5 seconds while a wave runs, over the
   whole wave after it. It is never in the state.
 - **The rules never read a tally.** No gold, lamp or achievement comes from one.

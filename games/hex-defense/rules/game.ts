@@ -5,6 +5,18 @@ import { ENEMIES, type EnemyKind, SELL_PERCENT, TOWERS, type TowerKind, type Tow
 import { type Hex, hexKey, lengthSquared, sameHex, UNIT } from './hex.ts';
 import type { Level } from './level.ts';
 import { type GameMap, type Road, roadPoint } from './map.ts';
+import {
+  newTally,
+  noteBuilt,
+  noteFree,
+  noteHeld,
+  noteHit,
+  noteIce,
+  noteSold,
+  noteThrough,
+  noteWave,
+  type Tally,
+} from './tally.ts';
 
 export type Phase = 'ready' | 'wave' | 'won' | 'lost';
 
@@ -67,6 +79,8 @@ export type State = {
   towers: Tower[];
   foes: Foe[];
   shots: Shot[];
+  /** Who did what. Written here, never read; a machine that plays thousands of games does without. */
+  readonly tally?: Tally;
 };
 
 export type Command =
@@ -86,22 +100,31 @@ export type GameEvent =
   | { readonly type: 'shot'; readonly kind: TowerKind; readonly from: Hex }
   /** A shot came down, on somebody or not. */
   | { readonly type: 'landed'; readonly kind: TowerKind; readonly at: Hex; readonly splash: number }
-  /** An enemy was struck, one event for each; `kind` is the tower's. */
+  /** An enemy was struck, one event for each; `kind`, `from` and `player` are the tower's. */
   | {
       readonly type: 'hit';
       readonly kind: TowerKind;
+      readonly from: Hex;
+      readonly player: number;
       readonly id: number;
+      readonly enemy: EnemyKind;
       readonly at: Hex;
+      /** The health it cost, never more than was left. */
+      readonly took: number;
+      /** The part of `took` that would not have been without ice: the frost tower's, not the shooter's. */
+      readonly added: number;
+      /** It fell. */
+      readonly isFall: boolean;
       /** It wore ice, and the blow was the harder for it. */
       readonly brokeIce: boolean;
       /** Its armour took more than half. */
       readonly isBlunted: boolean;
     }
   | { readonly type: 'kill'; readonly id: number; readonly kind: EnemyKind; readonly at: Hex }
-  | { readonly type: 'leak' }
+  | { readonly type: 'leak'; readonly kind: EnemyKind }
   | { readonly type: 'wave-cleared' | 'won' | 'lost' };
 
-export function newGame(level: Level, players = 1): State {
+export function newGame(level: Level, players = 1, isTallied = true): State {
   return {
     level: level.id,
     step: 0,
@@ -114,6 +137,7 @@ export function newGame(level: Level, players = 1): State {
     towers: [],
     foes: [],
     shots: [],
+    ...(isTallied && { tally: newTally() }),
   };
 }
 
@@ -148,6 +172,7 @@ export function command(level: Level, state: State, order: Command): boolean {
     state.phase = 'wave';
     state.wave += 1;
     state.waveStep = state.step;
+    noteWave(state);
     return true;
   }
   if (order.type === 'build') {
@@ -155,12 +180,14 @@ export function command(level: Level, state: State, order: Command): boolean {
     pay(cost);
     const { q, r, kind, player } = order;
     state.towers.push({ q, r, kind, player, level: 0, spent: cost, cooldown: 0 });
+    noteBuilt(state, order);
     return true;
   }
   const tower = towerAt(state, order) as Tower;
   if (order.type === 'sell') {
     pay(-sellValue(tower));
     state.towers = state.towers.filter((other) => other !== tower);
+    noteSold(state, tower);
     return true;
   }
   const cost = upgradeCost(tower) as number;
@@ -212,12 +239,17 @@ function walk(map: GameMap, state: State, events: GameEvent[]): void {
     const { speed } = ENEMIES[foe.kind];
     foe.moved = foe.slow > 0 ? speed >> 1 : speed;
     foe.distance += foe.moved;
-    if (foe.slow > 0) foe.slow -= 1;
+    if (foe.slow === 0) continue;
+    noteHeld(state, foe);
+    foe.slow -= 1;
+    if (foe.slow === 0) noteFree(state, foe);
   }
   state.foes = state.foes.filter((foe) => {
     if (foe.distance < roadOf(map, foe).length) return true;
     state.lives = Math.max(0, state.lives - ENEMIES[foe.kind].harm);
-    events.push({ type: 'leak' });
+    noteThrough(state, foe);
+    noteFree(state, foe);
+    events.push({ type: 'leak', kind: foe.kind });
     return false;
   });
 }
@@ -249,11 +281,18 @@ function land(map: GameMap, state: State, events: GameEvent[]): void {
       const damage = foe.slow > 0 ? Math.floor((level.damage * level.onIce) / 100) : level.damage;
       const { armour } = ENEMIES[foe.kind];
       const at = placeOf(map, foe);
+      const took = Math.min(foe.health, Math.max(1, damage - armour));
+      const added = Math.max(0, took - Math.max(1, level.damage - armour));
       foe.health -= Math.max(1, damage - armour);
-      const [brokeIce, isBlunted] = [damage > level.damage, 2 * armour > damage];
-      events.push({ type: 'hit', kind: shot.kind, id: foe.id, at, brokeIce, isBlunted });
-      foe.slow = Math.max(foe.slow, Math.floor((level.slow * ENEMIES[foe.kind].hold) / 100));
+      noteHit(state, shot, foe, took, added);
+      const [brokeIce, isBlunted, isFall] = [damage > level.damage, 2 * armour > damage, foe.health <= 0];
+      const [{ kind, from, player }, { id, kind: enemy }] = [shot, foe];
+      events.push({ type: 'hit', kind, from, player, id, enemy, at, took, added, brokeIce, isBlunted, isFall });
+      const slow = Math.floor((level.slow * ENEMIES[foe.kind].hold) / 100);
+      if (slow > foe.slow) noteIce(state, shot, foe);
+      foe.slow = Math.max(foe.slow, slow);
       if (foe.health > 0) continue;
+      noteFree(state, foe);
       state.gold[shot.player] = (state.gold[shot.player] ?? 0) + ENEMIES[foe.kind].gold;
       events.push({ type: 'kill', id: foe.id, kind: foe.kind, at });
     }

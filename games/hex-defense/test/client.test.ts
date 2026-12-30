@@ -60,6 +60,16 @@ describe('the save', () => {
       { towers: [{ ...LEVEL.map.roads[0]?.cells[4], kind: 'arrow', level: 0, player: 0, spent: 50, cooldown: 0 }] },
       { towers: [{ ...spots(LEVEL.map)[0], kind: 'arrow', level: 3, player: 0, spent: 50, cooldown: 0 }] },
       { step: 0.5 },
+      { tally: null },
+      { tally: {} },
+      { tally: { ...game.tally, waves: [{}] } },
+      { tally: { ...game.tally, waves: [{ through: { laser: 1 }, players: [] }] } },
+      { tally: { ...game.tally, waves: [{ through: {}, players: [] }] } },
+      { tally: { ...game.tally, waves: Array(11).fill(game.tally?.waves[0]) } },
+      { tally: { ...game.tally, towers: { '0,0': { wave: 1, all: 1 } } } },
+      { tally: { ...game.tally, towers: { '0,0': { wave: 1, all: 0.5, felled: 0 } } } },
+      { tally: { ...game.tally, ice: { 1: ['frost', 1] } } },
+      { tally: { ...game.tally, ice: { 1: ['frost', 0, 'constructor'] } } },
     ]) {
       expect(readSave({ ...good, game: { ...good.game, ...spoil } }), JSON.stringify(spoil)).toEqual({
         speed: 3,
@@ -86,6 +96,14 @@ describe('the save', () => {
     expect(readSave(old)).toEqual({ ...lost, settings: NONE });
     const won = { ...old, game: { ...old.game, phase: 'won' } };
     expect(readSave(won)).toEqual({ ...lost, settings: NONE, dropped: false });
+  });
+
+  it('keeps the tallies, and takes a game without them', () => {
+    const { tally, ...rest } = fullest();
+    expect(Object.keys(tally?.ice ?? {}).length, 'somebody is held').toBeGreaterThan(0);
+    const good = JSON.parse(JSON.stringify(writeSave({ speed: 1, settings: NONE, game: { ...rest } })));
+    expect(readSave(good).game).toEqual(rest);
+    expect(readSave({ ...good, game: { ...rest, tally } }).game?.tally).toEqual(tally);
   });
 
   it('says nothing about a lost game in which nothing was done', () => {

@@ -9,6 +9,7 @@ import type { Command, GameEvent } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { MAX_FRAME_MS, READING_PACE } from './clock.ts';
+import { createCounting } from './counting.ts';
 import { createFrames } from './frames.ts';
 import { createHearing } from './hearing.ts';
 import { createPresses } from './hud/double.ts';
@@ -117,14 +118,23 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       render();
     },
   });
+  const counting = createCounting({
+    ...{ settings, calm, copy, hud, me: PLAYER, changed: render },
+    play: () => play,
+    go: (hex) => {
+      choose(hex);
+      reveal(hex);
+    },
+  });
   const play: Play = createPlay({
+    opened: counting.join,
     ...{ renderer, level, me: PLAYER, state: saved.game ?? undefined, pieces, calm, copy, settings, hud },
     ...{ isOnLand, give, changed: render, say: board.say, ring: hearing.play },
     all: () => showing.things(),
     isAwake: () => !paused,
   });
   const showing: Showing = createShowing({
-    ...{ me: PLAYER, copy, settings, menus, hud, panel, board, isReading, changed: render },
+    ...{ me: PLAYER, copy, settings, menus, hud, panel, board, counting, isReading, changed: render },
     play: () => play,
     speed: () => speed,
     measure: () => glass.measure,
@@ -176,6 +186,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       return;
     }
     presses[id]?.();
+    counting.press(id);
     // The call of a wave is a sound of its own.
     if (id !== 'wave') hearing.play('press');
   }
@@ -238,6 +249,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
 
   /** What is set takes hold. */
   function heed(): void {
+    counting.heed();
     play.scene.setQuality(settings.get('picture'));
     hud.wear(settings.get('palette'));
     size();
@@ -253,6 +265,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
    * Says whether it is another now.
    */
   function suitPicture(): boolean {
+    if ((pace.last ?? SLOW) < SLOW) settings.suit('numbers', 'falls');
     if (settings.isChosen('picture') || settings.get('picture') === 'simple' || (pace.last ?? SLOW) >= SLOW)
       return false;
     settings.suit('picture', 'simple');
@@ -279,6 +292,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   /** What a step did, told to ears and hands, and to the flow. */
   function hear(events: readonly GameEvent[]): void {
     hearing.hear(events, play.seeing.isSeen);
+    counting.hear(events);
     for (const { type } of events) {
       if (type !== 'wave-cleared' && type !== 'won' && type !== 'lost') continue;
       pace.end();
@@ -400,7 +414,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   render();
   run();
   // The first picture stands before the rest is asked for.
-  setTimeout(() => void Promise.all([menus.load(), hearing.load()]), AFTER_FIRST_MS);
+  setTimeout(() => void Promise.all([menus.load(), hearing.load(), counting.load()]), AFTER_FIRST_MS);
   return {
     get scene() {
       return play.scene;

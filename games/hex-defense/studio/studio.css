@@ -1,0 +1,782 @@
+/* The Studio's page: for a computer, 1280 by 800 and more. Its colours are the game's palette "Sữa", set as variables by
+   panels/page.ts; its shapes are those of the HUD: round, soft, without an edge. */
+@import "../client/ui/letters/letters.css";
+
+:root {
+  --sky: #bfe6f5;
+  --round: 14px;
+  --shade: 0 2px 10px rgb(42 23 72 / 12%);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+body {
+  -webkit-tap-highlight-color: transparent;
+  background: #e9e4f7;
+  color: var(--ink);
+  font:
+    600 14px / 1.4 "Nunito",
+    system-ui,
+    sans-serif;
+  overflow: hidden;
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 15px;
+  font-weight: 800;
+}
+h3 {
+  font-size: 13px;
+  font-weight: 800;
+}
+small {
+  color: var(--soft);
+  font-size: 12px;
+}
+
+#studio {
+  display: grid;
+  gap: 10px;
+  grid-template: auto minmax(0, 1fr) / 272px minmax(0, 1fr) 356px;
+  height: 100dvh;
+  min-width: 1200px;
+  padding: 10px;
+}
+
+/* What is pressed gives way, and swings back. */
+button {
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+button:active {
+  scale: 0.96;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: scale 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  button:active {
+    transition-duration: 0.05s;
+  }
+}
+button:disabled {
+  cursor: default;
+  scale: 1;
+}
+:is(button, input, select, summary):focus-visible {
+  outline: 2.5px solid #8279e6;
+  outline-offset: 1px;
+}
+button svg,
+.chip svg {
+  fill: none;
+  height: 18px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+  width: 18px;
+}
+button.soft,
+button.next {
+  min-height: 34px;
+  padding: 0 14px;
+}
+button.soft {
+  background: var(--tile-low);
+  color: var(--on-tile);
+}
+button.soft:hover {
+  background: var(--track);
+}
+button.next {
+  background: linear-gradient(var(--next), var(--next-low));
+  color: var(--on-next);
+  font-weight: 800;
+}
+button.next:disabled,
+button.soft:disabled {
+  background: var(--off);
+  color: var(--on-off);
+  opacity: 0.75;
+}
+button.tiny {
+  color: var(--on-tile);
+  display: grid;
+  flex: none;
+  height: 30px;
+  place-items: center;
+  width: 30px;
+}
+button.tiny:disabled {
+  opacity: 0.35;
+}
+button.tiny:hover:enabled {
+  background: var(--tile-low);
+}
+button.small {
+  color: var(--soft);
+  flex: none;
+  font-size: 12px;
+  min-height: 28px;
+  padding: 0 8px;
+}
+button.small:hover {
+  background: var(--tile-low);
+  color: var(--ink);
+}
+
+input:not([type="checkbox"]),
+select {
+  background-color: #f4f1fd;
+  border: 0;
+  border-radius: 9px;
+  color: var(--ink);
+  font: inherit;
+  height: 32px;
+  min-width: 0;
+  padding: 0 8px;
+}
+/* Without the frame each browser gives it. */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%234a3fa8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  background-position: right 5px center;
+  background-repeat: no-repeat;
+  background-size: 12px;
+  cursor: pointer;
+  /* No word runs under the arrow. */
+  padding-right: 21px;
+  text-overflow: ellipsis;
+}
+input[aria-invalid],
+select[aria-invalid] {
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+input[type="checkbox"] {
+  accent-color: #8279e6;
+  height: 17px;
+  margin: 0;
+  width: 17px;
+}
+
+.card {
+  background: linear-gradient(var(--plate), var(--plate-low));
+  border-radius: var(--round);
+  box-shadow: var(--shade);
+  display: grid;
+  gap: 9px;
+  padding: 12px;
+}
+.side {
+  align-content: start;
+  display: grid;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the shadows of its cards. */
+  margin: -4px;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+.settings,
+.waves,
+.machines {
+  display: grid;
+  gap: 10px;
+}
+.grid {
+  display: grid;
+  gap: 8px 10px;
+  grid-template-columns: 1fr 1fr;
+}
+.field {
+  display: grid;
+  font-size: 12px;
+  gap: 2px;
+}
+.field > span {
+  color: var(--soft);
+}
+.field input {
+  font-size: 14px;
+  width: 100%;
+}
+.row {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+.hint {
+  color: var(--soft);
+  font-size: 12.5px;
+}
+.said,
+.miss {
+  color: var(--bad);
+  font-size: 12.5px;
+}
+.grid .said {
+  grid-column: 1 / -1;
+}
+.met {
+  color: var(--good);
+  font-size: 12.5px;
+}
+.check {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+/* One of a few. */
+.choices {
+  background: var(--tile-low);
+  border-radius: 999px;
+  display: flex;
+  padding: 3px;
+}
+.choices button {
+  color: var(--on-tile);
+  flex: 1 1 auto;
+  min-height: 28px;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+.choices [aria-checked="true"] {
+  background: var(--plate);
+  box-shadow: 0 1px 4px rgb(42 23 72 / 18%);
+  color: var(--ink);
+}
+.labelled {
+  align-items: center;
+  color: var(--soft);
+  display: grid;
+  font-size: 12.5px;
+  gap: 10px;
+  grid-template-columns: auto 1fr;
+}
+
+/* Above. */
+.bar {
+  align-items: center;
+  background: linear-gradient(var(--plate), var(--plate-low));
+  border-radius: var(--round);
+  box-shadow: var(--shade);
+  display: flex;
+  gap: 8px;
+  grid-column: 1 / -1;
+  padding: 8px 10px 8px 12px;
+}
+.bar .name input {
+  font-weight: 800;
+  width: 200px;
+}
+.bar .name input:read-only {
+  background: none;
+}
+.bar .said {
+  max-width: 260px;
+}
+.done {
+  display: flex;
+  gap: 6px;
+  margin-left: 8px;
+}
+.chip {
+  align-items: center;
+  background: var(--off);
+  border-radius: 999px;
+  color: var(--on-off);
+  display: flex;
+  font-size: 12.5px;
+  gap: 4px;
+  height: 28px;
+  padding: 0 11px 0 7px;
+}
+.chip[data-state="yes"] {
+  background: #d9f3e3;
+  color: #0b5c34;
+}
+.took {
+  flex: 1;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* At the left. */
+.levels summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+.levels[open] summary {
+  margin-bottom: 9px;
+}
+.levels .list {
+  display: grid;
+  gap: 2px;
+  margin-top: 9px;
+  max-height: 46dvh;
+  overflow-y: auto;
+}
+.levels h3 {
+  color: var(--soft);
+  margin: 6px 0 2px;
+}
+.pick {
+  align-items: baseline;
+  border-radius: 9px;
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  justify-content: space-between;
+  min-height: 30px;
+  padding: 5px 9px;
+  text-align: left;
+}
+.pick:hover {
+  background: var(--tile-low);
+}
+.pick[aria-current] {
+  background: #e3defb;
+}
+/* Why a draft cannot be opened, under its name. */
+.why {
+  padding: 0 0 6px 9px;
+}
+.why small {
+  color: var(--bad);
+  flex: 1;
+}
+.toolbar {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(5, 1fr);
+}
+.tool {
+  border-radius: 12px;
+  color: var(--on-tile);
+  display: grid;
+  font-size: 12px;
+  gap: 2px;
+  justify-items: center;
+  padding: 7px 0 5px;
+}
+.tool svg {
+  height: 22px;
+  width: 22px;
+}
+.tool:hover {
+  background: var(--tile-low);
+}
+.tool[aria-checked="true"] {
+  background: linear-gradient(var(--next), var(--next-low));
+  color: var(--on-next);
+}
+.lines {
+  display: grid;
+  gap: 5px;
+}
+.waits {
+  background: #fff1cc;
+  border-radius: 9px;
+  color: var(--on-next);
+  font-size: 13px;
+  padding: 7px 10px;
+}
+.hours {
+  display: grid;
+  gap: 6px;
+}
+.hours .field {
+  align-items: center;
+  flex: 1;
+  grid-template-columns: auto 1fr;
+  gap: 6px;
+}
+
+/* At the right. */
+.tabs {
+  background: var(--track);
+  border-radius: 999px;
+  display: flex;
+  padding: 4px;
+}
+.right {
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+/* With room for the shadows of its cards, as in .side. */
+.below {
+  margin: -4px;
+  overflow-y: auto;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+.tab {
+  flex: 1;
+  min-height: 34px;
+}
+.tab[aria-selected="true"] {
+  background: var(--plate);
+  box-shadow: 0 1px 4px rgb(42 23 72 / 18%);
+}
+.wave header {
+  align-items: center;
+  display: flex;
+}
+.wave header h3 {
+  flex: 1;
+  font-size: 14px;
+}
+.group {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr) 46px 46px 52px 44px 24px;
+}
+.bare > span {
+  display: none;
+}
+.group :is(input, select) {
+  font-size: 13px;
+  padding: 0 6px;
+}
+.group select {
+  padding: 0 17px 0 6px;
+}
+.group .tiny {
+  height: 24px;
+  width: 24px;
+}
+.heads {
+  color: var(--soft);
+  font-size: 11.5px;
+  margin-bottom: -5px;
+}
+.result {
+  display: grid;
+  gap: 5px;
+}
+.result + .result {
+  margin-top: 6px;
+}
+.result header {
+  display: flex;
+  justify-content: space-between;
+}
+.meter {
+  background: var(--track);
+  border-radius: 4px;
+  height: 8px;
+  overflow: hidden;
+}
+.meter i {
+  background: #8279e6;
+  border-radius: 0 4px 4px 0;
+  display: block;
+  height: 100%;
+}
+.fell {
+  display: flex;
+  gap: 2px;
+  height: 58px;
+}
+.fell div {
+  display: grid;
+  flex: 1;
+  font-size: 11px;
+  grid-template-rows: 14px 1fr 14px;
+  justify-items: center;
+  line-height: 14px;
+}
+.fell b {
+  font-weight: 600;
+}
+.fell i {
+  align-self: end;
+  background: #8279e6;
+  border-radius: 4px 4px 0 0;
+  max-width: 18px;
+  width: 80%;
+}
+.fell small {
+  border-top: 1px solid var(--track);
+  font-size: 11px;
+  text-align: center;
+  width: 100%;
+}
+.results {
+  display: grid;
+  gap: 8px;
+}
+.busy {
+  color: var(--soft);
+}
+
+/* The land. */
+.middle {
+  border-radius: var(--round);
+  box-shadow: var(--shade);
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+.stage {
+  background: var(--sky);
+  inset: 0;
+  outline: 0;
+  overflow: hidden;
+  position: absolute;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.stage canvas {
+  display: block;
+  height: 100%;
+  inset: 0;
+  position: absolute;
+  width: 100%;
+}
+.marks {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+.marks > * {
+  left: 0;
+  position: absolute;
+  top: 0;
+}
+.pin {
+  cursor: grab;
+  height: 0;
+  pointer-events: auto;
+  touch-action: none;
+  width: 0;
+}
+.pin:active {
+  scale: 1;
+}
+/* What is pressed is larger than what is seen. */
+.pin::before {
+  content: "";
+  height: 30px;
+  left: -15px;
+  position: absolute;
+  top: -15px;
+  width: 30px;
+}
+.pin span {
+  background: #ffb340;
+  border: 2.5px solid #ffffff;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgb(42 23 72 / 35%);
+  color: var(--on-next);
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  height: 16px;
+  left: 0;
+  position: absolute;
+  top: 0;
+  translate: -50% -50%;
+  white-space: nowrap;
+  width: 16px;
+}
+.pin.end span {
+  height: auto;
+  padding: 1px 9px;
+  width: auto;
+}
+.pin.rivers span {
+  background: #4aa8ff;
+}
+.pin.keep span {
+  background: #8279e6;
+  color: #ffffff;
+}
+.pin.chosen span {
+  box-shadow:
+    0 0 0 4px rgb(130 121 230 / 65%),
+    0 2px 6px rgb(42 23 72 / 35%);
+}
+.pin:focus-visible {
+  outline: 0;
+}
+.pin:focus-visible span {
+  outline: 3px solid #4a3fa8;
+}
+/* With a brush in the hand they are seen and not taken hold of. */
+.quiet .pin {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.wrong {
+  height: 0;
+  width: 0;
+}
+.wrong b {
+  background: var(--bad);
+  border: 2.5px solid #ffffff;
+  border-radius: 999px;
+  color: #ffffff;
+  display: grid;
+  height: 24px;
+  left: -12px;
+  line-height: 1;
+  place-items: center;
+  pointer-events: auto;
+  position: absolute;
+  top: -36px;
+  width: 24px;
+}
+.quiet .wrong b {
+  pointer-events: none;
+}
+.wrong p {
+  background: var(--plate);
+  border-radius: 11px;
+  box-shadow: 0 3px 14px rgb(42 23 72 / 26%);
+  font-size: 13px;
+  left: 18px;
+  padding: 7px 11px;
+  position: absolute;
+  top: -42px;
+  width: max-content;
+  max-width: 250px;
+  z-index: 1;
+}
+.wrong:not(.open, :hover) p {
+  opacity: 0;
+}
+.found {
+  background: linear-gradient(var(--plate), var(--plate-low));
+  border-radius: var(--round);
+  box-shadow: 0 3px 14px rgb(42 23 72 / 22%);
+  display: grid;
+  left: 12px;
+  max-width: 340px;
+  padding: 6px;
+  position: absolute;
+  top: 12px;
+}
+.found small {
+  padding: 0 9px 3px;
+}
+.found .pick {
+  font-size: 13px;
+  width: 100%;
+}
+.found > .pick {
+  color: var(--bad);
+  font-size: 15px;
+  font-weight: 800;
+}
+.looks {
+  align-items: center;
+  background: linear-gradient(var(--plate), var(--plate-low));
+  border-radius: 999px;
+  bottom: 12px;
+  box-shadow: 0 3px 14px rgb(42 23 72 / 22%);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  position: absolute;
+  right: 12px;
+}
+
+/* What is said once, above the buttons of the view. */
+.talk {
+  bottom: 72px;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  left: 0;
+  pointer-events: none;
+  position: fixed;
+  right: 0;
+  z-index: 2;
+}
+.talk .line {
+  align-items: center;
+  background: var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 5px 22px rgb(42 23 72 / 35%);
+  color: #ffffff;
+  display: flex;
+  gap: 10px;
+  max-width: 640px;
+  padding: 9px 9px 9px 18px;
+  pointer-events: auto;
+}
+.talk .trouble {
+  background: #8d1734;
+}
+.talk button {
+  color: #ffffff;
+}
+.talk button:hover {
+  background: rgb(255 255 255 / 18%);
+  color: #ffffff;
+}
+
+/* The real game, over all of it. */
+.trying {
+  background: var(--plate);
+  border: 0;
+  border-radius: 18px;
+  height: calc(100dvh - 40px);
+  max-height: none;
+  max-width: none;
+  overflow: hidden;
+  padding: 0;
+  width: calc(100vw - 40px);
+}
+.trying[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.trying::backdrop {
+  background: rgb(29 18 64 / 60%);
+}
+.trying header {
+  align-items: center;
+  display: flex;
+  font-weight: 800;
+  justify-content: space-between;
+  padding: 7px 8px 7px 18px;
+}
+.trying iframe {
+  border: 0;
+  height: 100%;
+  width: 100%;
+}
+/* Last, so that it holds against every way something is laid out above. */
+#studio [hidden] {
+  display: none;
+}

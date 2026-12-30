@@ -446,19 +446,21 @@ How much of it is open at first is settled in
 `[A]`.
 
 **Over an enemy** a number rises and fades, in the colour of the tower. Small and grey: armour took more than half.
-Violet: brittle ice added to it. Larger: the blow that fell it. Hits close together add up into one number. Zoomed far
-out only the falls show. With reduced motion the numbers stay where they are.
+Violet: brittle ice added to it. Larger: the blow that fell it. Blows within half a second are one number, and less than
+4 waits for the next. Zoomed far out only the falls show, and so they do with the picture of a weak device, until the
+player chooses otherwise. With reduced motion the numbers stay where they are.
 
 | Where | When | What |
 | --- | --- | --- |
 | A tower's card and "Chi tiết" | always | its damage a second now, in this wave and in the whole game; how many it felled; for frost the seconds it held enemies |
 | The small meter | while a wave runs | one's own damage a second, over the last 5 seconds |
-| The list, one touch away | the same | "Người": each player, frost's holding in a row of its own. "Tháp": one's towers, the strongest first; a touch flies to it |
+| The list, one touch away | the same | "Người", from the second player on: each player, frost's holding in a row of its own. "Tháp": one's towers, the strongest first; a touch flies to it |
 | One line in the panel of the coming wave | between waves | what one dealt in the last wave, and how many got through |
-| The result | at the end | damage of each wave, by player, and one good thing about each player |
+| The result | at the end, unless the meter is off | damage of each wave in columns, by kind of tower, with each kind's sum; one good thing about each player: what that player did most of, helping other towers, slowing enemies or felling them |
 
-- **Frost gets its due:** what brittle ice adds counts for the frost tower, and holding is shown beside damage, never
-  turned into it.
+- **Frost gets its due:** what a blow gains because its target walks in frost counts for the frost tower whose ice it
+  is, and the card says so. If that tower was sold, it stays in the wave's book of its player. Holding is shown beside
+  damage, never turned into it.
 - **For joy and for understanding, not for reward:** no gold, lamp or achievement comes from these figures. Nobody is
   marked last, and the list keeps the order of the seats.
 - **Everybody sees the same figures,** and a saved game keeps them.

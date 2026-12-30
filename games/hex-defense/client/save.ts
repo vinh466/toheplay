@@ -75,6 +75,35 @@ export function isState(value: unknown, level: Level): value is State {
         isHex(shot.from) &&
         isHex(shot.at) &&
         [shot.target, shot.fired, shot.lands].every(whole),
+    ) &&
+    (value.tally === undefined || isTally(value.tally, level))
+  );
+}
+
+/** Whether a value is a tally: figures only, and of kinds, players and towers there are. */
+function isTally(value: unknown, level: Level): boolean {
+  if (!isRecord(value) || !isRecord(value.towers) || !isRecord(value.ice)) return false;
+  const { waves, towers, ice } = value as { waves: unknown[]; towers: Raw; ice: Raw };
+  const counts = (record: unknown, kinds: object): boolean =>
+    isRecord(record) && Object.entries(record).every(([kind, count]) => Object.hasOwn(kinds, kind) && whole(count));
+  return (
+    every(
+      waves,
+      ({ through, players }) =>
+        counts(through, ENEMIES) &&
+        every(
+          players,
+          ({ dealt, felled, held, added }) => counts(dealt, TOWERS) && [felled, held, added].every(whole),
+        ) &&
+        (players as unknown[]).length === 1,
+    ) &&
+    waves.length <= level.waves.length &&
+    every(Object.values(towers), ({ wave, all, felled, held = 0, added = 0, since = 0 }) =>
+      [wave, all, felled, held, added, since].every(whole),
+    ) &&
+    Object.values(ice).every(
+      (one) =>
+        Array.isArray(one) && isLevel(one[0], 0) && one[1] === 0 && (one.length < 3 || Object.hasOwn(towers, one[2])),
     )
   );
 }

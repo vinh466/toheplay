@@ -29,4 +29,6 @@ export const arrow: TowerLook = {
   lamp: AMBER,
   kick: { back: 0, dip: 0.05 },
   shot: { shape: 'bolt', size: 1, colour: new Color('#ffe2a0'), from: 1.7, arc: 0, halo: 0.9, burst: BLAST, chips: 2 },
+  number: new Color('#ffeeb8'),
+  chart: ['#d99a00', '#ffd45e'],
 };
