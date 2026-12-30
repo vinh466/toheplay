@@ -3,9 +3,9 @@
 import first from '../content/levels/first.json' with { type: 'json' };
 import { FIRST_LEVEL } from '../content/levels.ts';
 import { type Level, type Look, readLevel } from '../rules/level.ts';
-import type { DrawnMap } from './sketches.ts';
+import type { Cells } from '../sketch/draw.ts';
 
-export function levelOn(map: DrawnMap, look: Look = FIRST_LEVEL.look): Level {
+export function levelOn(map: Cells, look: Look = FIRST_LEVEL.look): Level {
   const { level, faults } = readLevel({ ...first, play: { ...first.play, ...map, look } });
   if (!level) throw new Error(JSON.stringify(faults));
   return level;

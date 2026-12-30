@@ -8,29 +8,29 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { Lean, Outcome } from '../bots/player.ts';
+import type { Crew } from '../bots/crew.ts';
+import type { Lean } from '../bots/player.ts';
 import { practise } from '../bots/practice.ts';
-import { findStrength } from '../bots/strength.ts';
+import { findStrength, strengthFor, wonOf } from '../bots/strength.ts';
 import { EASY, HARD, type Measure, TARGETS } from '../bots/targets.ts';
 import type { TowerKind } from '../content/units.ts';
 import { RULES } from '../rules/level.ts';
 import { playedWith, type Try } from '../test/bench.ts';
-import { type Crew, hire, TRIES } from './crew.ts';
+import { hire, TRIES } from './crew.ts';
 
 /** What a target is held against is played this often: 100 games tell 85 from 95. */
 const GAMES = 100;
-/** The search, and what only has to be seen roughly. */
+/** What only has to be seen roughly. */
 const FEW = 50;
 const option = (name: string): string | undefined => {
   const at = process.argv.indexOf(name);
   return at < 0 ? undefined : process.argv[at + 1];
 };
-const rate = (played: readonly Outcome[]): number => played.filter(({ won }) => won).length / played.length;
 const percent = (part: number): number => Math.round(100 * part);
 
 async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise<Measure> {
   const kinds = level.towers;
-  const strength = await findStrength(async (at) => rate(await play(id, at, 'ordinary', FEW)), wish / 100, 0.02);
+  const strength = await strengthFor((at, games) => play(id, at, 'ordinary', games), wish);
   const easy = Math.round(strength * EASY);
   const hard = Math.round(strength * HARD);
 
@@ -40,7 +40,7 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
    */
   const good = async (only: readonly TowerKind[]): Promise<number> => {
     const holds = (lean: Lean, games: number, within: number) =>
-      findStrength(async (at) => rate(await play(id, at, 'good', games, { only, lean })), 0.5, within);
+      findStrength(async (at) => wonOf(await play(id, at, 'good', games, { only, lean })), 0.5, within);
     const match = await holds({}, 6, 0.15);
     const lean = await practise(level, only, (one) => play(id, match, 'good', 6, { only, lean: one }));
     return holds(lean, 10, 0.05);
@@ -57,9 +57,9 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
     play(id, strength, 'weak', FEW),
     play(id, easy, 'weak', GAMES),
     play(id, hard, 'ordinary', FEW),
-    byKind(async (kind) => percent(rate(await play(id, strength, 'ordinary', FEW, { only: [kind] })))),
-    byKind(async (kind) => percent(rate(await play(id, strength, 'ordinary', FEW, { only: but(kind) })))),
-    byKind(async (kind) => percent(rate(await play(id, hard, 'good', 20, { only: [kind] })))),
+    byKind(async (kind) => percent(wonOf(await play(id, strength, 'ordinary', FEW, { only: [kind] })))),
+    byKind(async (kind) => percent(wonOf(await play(id, strength, 'ordinary', FEW, { only: but(kind) })))),
+    byKind(async (kind) => percent(wonOf(await play(id, hard, 'good', 20, { only: [kind] })))),
     good(kinds),
     byKind(async (kind) => await good(but(kind))),
   ]);
@@ -72,11 +72,11 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
     wish,
     strength,
     wins: {
-      weakAtEasy: percent(rate(weakAtEasy)),
-      weak: percent(rate(weak)),
-      ordinary: percent(rate(ordinary)),
-      ordinaryAtHard: percent(rate(ordinaryAtHard)),
-      good: percent(rate(await play(id, strength, 'good', GAMES, { lean: known }))),
+      weakAtEasy: percent(wonOf(weakAtEasy)),
+      weak: percent(wonOf(weak)),
+      ordinary: percent(wonOf(ordinary)),
+      ordinaryAtHard: percent(wonOf(ordinaryAtHard)),
+      good: percent(wonOf(await play(id, strength, 'good', GAMES, { lean: known }))),
     },
     clean: percent(won.filter(({ livesLost }) => livesLost === 0).length / Math.max(1, won.length)),
     alone,

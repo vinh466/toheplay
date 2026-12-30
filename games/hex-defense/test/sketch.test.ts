@@ -2,13 +2,23 @@ import { fileURLToPath } from 'node:url';
 import { build, type Rolldown } from 'vite';
 import { describe, expect, it } from 'vitest';
 import first from '../content/levels/first.json' with { type: 'json' };
+import { LEVELS } from '../content/levels.ts';
 import { fromOffset, type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import { FORMAT, type Level, RULES, readLevel } from '../rules/level.ts';
-import { type Drawn, drawSketch, isCleanCoast, isStraight, type Spot, waterBeside } from '../sketch/draw.ts';
+import {
+  type Cells,
+  cellsOf,
+  type Drawn,
+  drawSketch,
+  isCleanCoast,
+  isStraight,
+  type Spot,
+  waterBeside,
+} from '../sketch/draw.ts';
 import { readSketch, type Sketch } from '../sketch/sketch.ts';
 import { beside, directionTo, turnBetween } from '../sketch/way.ts';
 import { playBot } from './bot.ts';
-import { type DrawnMap, mapOf, sketches } from './sketches.ts';
+import { sketches } from './sketches.ts';
 
 const files = sketches();
 const SIDES = [0, 1, 2, 3, 4, 5];
@@ -22,7 +32,7 @@ const cell = (column: number, row: number) => fromOffset(column, row);
 const spot = ({ spots }: Drawn, at: Hex) => spots.get(hexKey(at)) as Spot;
 
 /** The cells as a level, with the waves of the first one, dealt to all gates. */
-function levelOf(map: DrawnMap): Level {
+function levelOf(map: Cells): Level {
   const waves = first.play.waves.map((wave) => ({
     ...wave,
     groups: wave.groups.map((group, i) => ({ ...group, gate: i % map.gates.length })),
@@ -128,15 +138,15 @@ const plain = (change: Readonly<Record<string, unknown>> = {}) => ({
 });
 
 describe('every sketch there is', () => {
-  it('counts the first level and the sixteen lands of the trial', () => {
-    expect(files).toHaveLength(17);
+  it('counts those of the game and the sixteen lands of the trial', () => {
+    expect(files).toHaveLength(LEVELS.length + 16);
   });
 
   it.each(files)('$name gives the cells in its file, and they are as they must be', ({ draft, map }) => {
     const read = readSketch(draft);
     if ('faults' in read) throw new Error(JSON.stringify(read.faults));
     const drawn = draw(draft);
-    expect(mapOf(drawn), 'draw it again: pnpm run draw').toEqual(map);
+    expect(cellsOf(drawn), 'draw it again: pnpm run draw').toEqual(map);
     expect(broken(read.sketch, drawn)).toEqual([]);
   });
 
@@ -761,13 +771,18 @@ describe('any sketch', () => {
   });
 });
 
-it('no sketch is in what a phone loads', async () => {
+it('neither the sketch tool, the machines nor the Studio are in what a phone loads', async () => {
   const { output } = (await build({
     configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)),
     logLevel: 'error',
     build: { write: false, minify: false },
   })) as Rolldown.RolldownOutput;
-  const code = output.map((file) => (file.type === 'chunk' ? file.code : '')).join('');
+  const chunks = output.filter((file) => file.type === 'chunk');
+  const modules = chunks.flatMap(({ moduleIds }) => moduleIds);
+  expect(modules.filter((id) => id.endsWith('/client/game.ts'))).toHaveLength(1);
+  expect(modules.filter((id) => /\/hex-defense\/(?:sketch|bots|studio|tools|test)\//.test(id))).toEqual([]);
+  // The draft in a level's file stays out as well.
+  const code = chunks.map((chunk) => chunk.code).join('');
   expect(code).toContain(first.hash);
   for (const name of ['bends', 'woods', 'roads-touch']) expect(code).not.toContain(name);
 }, 30_000);

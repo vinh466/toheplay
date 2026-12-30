@@ -54,13 +54,18 @@ Parts not in the code name the packet that brings them, in *italics*.
 | Later | Whose land *(td-coop)*; the map's rules and which are open *(td-forms)* |
 
 - **The cells are the truth, not the sketch:** a newer tool may draw the same sketch otherwise. Every sketch in the
-  repository is drawn again on each commit and must give the cells beside it; opening a pack where it does not says so
-  *(td-studio)*.
+  repository is drawn again on each commit and must give the cells beside it; the Studio says so when it opens a pack
+  where it does not.
 - **Whole numbers only** in `play`, each with a smallest and a largest value. A name the form does not know is a fault,
   so a slip of the pen is found.
 - **Version 1 is a promise from the day a pack leaves the repository** *(packs)*. Until then it may still grow. After
   that a changed form is version 2, with code that reads both.
 - **`node tools/seal.ts`** names a file again after a change; a test fails if someone forgets.
+- **Which levels are built in, and in which order,** is `content/order.json`, a list of ids. `content/files.ts` is made
+  from it (`pnpm --filter @toheplay/game-hex-defense list`), for a build takes only what a file names; a test fails when
+  it is out of date.
+- **A level that is not whole** is a file of its own kind, `thu-thanh/unfinished`: the same form, with the last good
+  cells beside the sketch as it is now. Only the Studio opens it; the game and the shelf refuse it.
 - **Other kinds later:** `thu-thanh/numbers` for the table of towers and enemies. Every level is played by machines
   again after such a change.
 
@@ -75,6 +80,7 @@ What a person paints and sets; `sketch/` turns it into cells. It is data, in the
 | `keep`, `ways` | The keep; for each road its gate and the points it passes, without the keep |
 | `rivers` | If given, points from spring or sea to sea or another river |
 | `wish` | If given, how many of 100 games an ordinary player should win. For the lab; nothing is drawn from it |
+| `tried` | If given, [the proof that the level is finished](#4-the-studio): the hash and the version of the rules it belongs to, how many of 50 games each kind of machine won, and that its maker won. Only the Studio and the tests read it |
 | `woods`, `clear`, `bends` | How much of the open land is wood, in percent; how many cells beside a road stay clear of it; how much roads wind, in percent |
 | `bridges`, `seed` | Whether roads may cross the sea; another number gives other woods and bends |
 
@@ -94,7 +100,7 @@ What a person paints and sets; `sketch/` turns it into cells. It is data, in the
 - **`pnpm --filter @toheplay/game-hex-defense draw`** draws every sketch again, prints what changed, and seals. If
   one has a fault, all faults are listed and no file is touched.
 
-## 3. The four parts under two pages *(td-studio)*
+## 3. The four parts under two pages
 
 | Part | Does | Runs in |
 | --- | --- | --- |
@@ -106,7 +112,10 @@ What a person paints and sets; `sketch/` turns it into cells. It is data, in the
 The game and the Studio are two thin pages over them. The lab of the command line uses the same `bots`. They are folders
 of `games/hex-defense`, not packages: only this game uses them. Loading a file never changes a number.
 
-## 4. The Studio *(td-studio)*
+## 4. The Studio
+
+`pnpm lab studio`, then the address it prints. It needs no Docker. A small server on this machine
+(`tools/studio.ts`) gives the page and writes levels; nobody else on the network reaches it.
 
 | Place | On it |
 | --- | --- |
@@ -116,8 +125,19 @@ of `games/hex-defense`, not packages: only this game uses them. Loading a file n
 | Above | Undo, open, export, "Chơi thử" (try it) |
 
 - **For a computer,** 1280 × 800 and more. Not for phones.
-- **While something is wrong** the last good land stays, and export and playing are off.
-- **A stroke is one undo.** The draft is kept as one works.
+- **While something is wrong** the last good land stays, and playing and writing into the game are off. Export always
+  works, and marks such a file as unfinished.
+- **Finished means three things:** the checks find nothing, each kind of machine has played 50 games, and the maker has
+  won it. Any change of the level or of the rules voids it, and undoing the change brings it back. A missed target of
+  [the balance](../product/games/hex-defense.md#balance) is shown and does not stop anybody.
+- **Writing into the game** takes a finished level only. The server checks it again with the game's own code, is given
+  an id and never a path, and refuses when somebody changed the file since it was opened. A new level goes to the end of
+  the order. A person commits it.
+- **After a new level** `node tools/balance.ts --write` has to run once; the tests say so until then.
+- **Its name first:** the id belongs to the content, so renaming a level voids what was played.
+- **A stroke is one undo.** The draft is kept in the browser as one works, for each port alone.
+- **How it is built:** `studio/draft/` is a level as a value and all that changes it, without a page; `studio/work/` the
+  workers that draw and play; `studio/view/` the land and the pointer; `studio/panels/` the rest of the page.
 - **Not in step 1:** two views side by side, a brush for houses, sizes of enemies' groups for each gate, new towers.
 
 ## 5. On the server *(packs)*

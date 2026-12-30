@@ -28,7 +28,7 @@ note](../../../research/2026-12-29-numbers-settings-and-growth.md#2-numbers-over
 | N1 | One event | A hit says everything once; sound, sparks, numbers and tallies read it. |
 | N2 | Tallies | In the state, for each wave and player and for each tower; whole numbers. A new version of the rules. |
 | N3 | Drawing | One instanced mesh, room for 96, digits from one image. No page element for a number. |
-| N4 | Fairness | Brittle ice counts for its frost tower; holding has its own row; no order from best to worst among players. |
+| N4 | Fairness | What a hit gains because its target walks in frost counts for the frost tower whose ice it is; holding has its own row; no order from best to worst among players. |
 | N5 | No reward | The step never reads a tally. |
 | N6 | The HUD | The meter and the charts are files of their own in `client/hud/`, asked for after the first picture; without them the game goes on without figures. The end of a level belongs to `td-screens`: the charts are a list of things that can be placed there. |
 | N7 | Left out | A film of a finished game, comparing with an earlier game, sharing figures. |
@@ -36,8 +36,9 @@ note](../../../research/2026-12-29-numbers-settings-and-growth.md#2-numbers-over
 ## Paths you may change
 
 `games/hex-defense/`: `rules/`, `bots/` where a new version of the rules asks for it, `client/scene/`, new files in
-`client/hud/` and `client/ui/`, one line each in `client/showing.ts`, `client/play.ts`, `client/settings/list.ts` and
-`client/ui/settings-words.ts`, `test/`. Pages under `docs/` are the master's.
+`client/hud/` and `client/ui/`, a new `client/counting.ts`, `test/`. Additions only in `client/showing.ts`,
+`client/play.ts`, `client/game.ts`, `client/save.ts`, `client/settings/list.ts`, `client/ui/settings-words.ts` and, in
+`client/hud/`, `what.ts`, `where.ts`, `paint.ts`, `hud.ts` and `icons.ts`. Pages under `docs/` are the master's.
 
 ## Done when
 

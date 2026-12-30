@@ -7,5 +7,5 @@
     "lib": ["ES2024"],
     "types": []
   },
-  "include": ["bots", "content", "rules", "sketch"]
+  "include": ["bots", "content", "rules", "sketch", "studio/draft"]
 }

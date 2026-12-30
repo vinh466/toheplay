@@ -57,13 +57,13 @@ export type SketchFault =
 
 const COVER: Readonly<Record<string, Cover | undefined>> = { '.': 'grass', t: 'tree', o: 'rock' };
 /** So a drawing never takes long. The land is that of the largest map there will be, for three players. */
-const MOST = { rows: 120, columns: 120, land: 1150, ways: 12, waysOfGate: 4, rivers: 6, points: 40 } as const;
+export const MOST = { rows: 120, columns: 120, land: 1150, ways: 12, waysOfGate: 4, rivers: 6, points: 40 } as const;
 
 export function readSketch(raw: unknown): { sketch: Sketch } | { faults: readonly SketchFault[] } {
   const faults: SketchFault[] = [];
   const read = reader((path) => faults.push({ code: 'field', path }));
   const names = ['seed', 'land', 'keep', 'ways', 'woods', 'clear', 'bends', 'bridges'];
-  const file = read.record(raw, '', names, ['cover', 'rivers', 'wish']);
+  const file = read.record(raw, '', names, ['cover', 'rivers', 'wish', 'tried']);
 
   const lines = readRows(read, file.land, 'land', /^[0-9 ]*$/);
   const columns = Math.max(1, ...lines.map((line) => line.length));
@@ -121,7 +121,8 @@ export function readSketch(raw: unknown): { sketch: Sketch } | { faults: readonl
     });
   }
   if (typeof file.bridges !== 'boolean') read.wrong('bridges');
-  // For who balances the level (test/bench.ts); nothing is drawn from it.
+  // For who balances the level (test/bench.ts); nothing is drawn from it. Nor from `tried`, which is the Studio's own
+  // and read by it alone (studio/draft/finished.ts).
   if (file.wish !== undefined) read.whole(file.wish, 'wish', 1, 100);
   const sketch: Sketch = {
     seed: read.whole(file.seed, 'seed', 0, 1_000_000),

@@ -4,9 +4,11 @@
 //   pnpm lab                  starts the stack with a signed-in player, prints the addresses, stays up until stopped
 //   pnpm lab open             the same behind one link, already signed in, for a person's own browser (front.ts)
 //   pnpm lab shots [name...]  saves a picture of every screen (screens.ts), or of those named, and stops
+//   pnpm lab studio           the Studio of the tower defense, where its levels are drawn; needs no stack, so no Docker
 //
 // `pnpm lab` writes `.dev/lab.json`: the addresses, and the player's browser state for Playwright's `storageState`.
 // Pictures go to `.dev/shots/<width>x<height>-<theme>/<screen>.png`. Both are git-ignored.
+import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { type Browser, chromium } from '@playwright/test';
@@ -152,11 +154,28 @@ async function openFront(): Promise<Front> {
   }
 }
 
+/** A page and a small server of the game's own (games/hex-defense/tools/studio.ts). Resolves when it has stopped. */
+function runStudio(): Promise<number> {
+  const studio = spawn('pnpm', ['--filter', '@toheplay/game-hex-defense', 'studio'], {
+    cwd: repoRoot,
+    stdio: 'inherit',
+  });
+  void stopped().then((why) => studio.kill(why as NodeJS.Signals));
+  return new Promise((done) => {
+    studio.once('exit', (code) => done(code ?? 0));
+    studio.once('error', (error) => {
+      console.error(`lab: ${error.message}`);
+      done(1);
+    });
+  });
+}
+
 const [command, ...names] = process.argv.slice(2);
-if (command !== undefined && command !== 'shots' && command !== 'open') {
-  console.error('usage: pnpm lab [open | shots [screen...]]');
+if (command !== undefined && command !== 'shots' && command !== 'open' && command !== 'studio') {
+  console.error('usage: pnpm lab [open | shots [screen...] | studio]');
   process.exit(2);
 }
+if (command === 'studio') process.exit(await runStudio());
 const unknown = names.filter((name) => !screens.some((screen) => screen.name === name));
 if (unknown.length > 0) {
   console.error(`lab: no screen ${unknown.join(', ')}; there are ${screens.map((screen) => screen.name).join(', ')}`);
