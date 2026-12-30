@@ -111,20 +111,33 @@ In order, stopping at the first failure:
 
 ## What CI runs
 
-Everything, on every pull request and every push to `main`, on machines of its own: a public repository has up to
-twenty of GitHub's at a time, for nothing. So leave the long suites to it. Here, run what you are working on (a
-package's tests, one spec by name) and `pnpm verify` before a commit; then push, and read the checks.
+Everything before a merge and on every push to `main`, and on a draft pull request what its change can break. Each suite
+has a machine of its own: for a public repository they cost nothing, and as many run at once as [GitHub's
+limits](https://docs.github.com/en/actions/reference/limits) give the owner's plan, 40 with Pro and 20 without. So leave
+the long suites to it. Here, run what you are working on (a package's tests, one spec by name); then push, and read the
+checks.
+
+| | A draft | Ready, and `main` |
+| --- | --- | --- |
+| `verify`, the compose file and the Caddyfile | always | always |
+| Only one game changed | the contract's suite for it, its own checks, its end-to-end tests | everything |
+| Anything else changed | all games, the whole end-to-end suite; the kit's self-test if the kit or what it stands on changed | everything |
+| Images, chart, the cluster | – | always |
+| Only documents changed | – | – |
 
 | Workflow | Side by side |
 | --- | --- |
-| `ci.yml` | `verify`; the compose file and the Caddyfile; conformance in four: the games, the games' own checks, the self-test in each browser; the hub's end-to-end suite in four: each browser in two halves |
+| `ci.yml` | `verify`; the compose file and the Caddyfile; conformance: the games, the self-test in each browser; each game's own checks, a machine for each of its scripts `engines:<name>`; the hub's end-to-end suite in four: each browser in two halves |
 | `delivery.yml` | the images, the chart, what a release would push; then the release on a throwaway cluster |
 
-- **A change of documents alone** runs `verify` and the stack's files, no browser and no image.
-- **A newer commit** of a pull request stops the checks of the older one.
+- **Which suites a change needs** is `scripts/ci-plan.ts`; `DRAFT=true node scripts/ci-plan.ts origin/main` prints it.
+- **A newer commit** of a pull request stops the checks of the older one, and so does marking it ready.
+- **All open pull requests at once:** `gh workflow run ci.yml --ref main -f together=true` joins them and runs what they
+  can break. What it is for: [Side by side](working-with-agents.md#side-by-side).
 - **A test that is not steady:** `gh workflow run ci.yml --ref <branch> -f repeat=5` runs each end-to-end test five
   times. Retries stay 0.
-- **A new slow check** becomes a part of its own, not a longer job: a line in the matrix of `ci.yml`.
+- **A new slow check** becomes a part of its own, not a longer job: a script `engines:<name>` of the game, or a suite in
+  `scripts/ci-plan.ts`.
 - What the jobs have in common, Node, the dependencies and the browsers, is `.github/actions/setup`. GitHub's machines
   have Docker, so the integration tests run there too.
 

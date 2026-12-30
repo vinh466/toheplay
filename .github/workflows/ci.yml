@@ -1,53 +1,83 @@
 name: ci
 
-# Every check on machines of its own: a public repository has up to twenty at a time for nothing, so the slow suites are
-# cut into parts that run side by side, and a developer's machine need not run them (docs/guides/development.md, "What
-# CI runs").
+# Every check on machines of its own: a public repository has them for nothing, up to a number at a time that goes with
+# the owner's plan, so the slow suites are cut into parts that run side by side, and a developer's machine need not run
+# them (docs/guides/development.md, "What CI runs").
 
 on:
   pull_request:
+    # `ready_for_review`: a draft gets a shorter answer (scripts/ci-plan.ts), so the rest runs when it is one no more.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   # By hand, on any branch. `repeat` runs each end-to-end test so many times: to find one that is not steady.
+  # `together` joins every open pull request of this repository first: to find what does not go with what.
   workflow_dispatch:
     inputs:
       repeat:
         description: How often each end-to-end test runs
         default: "1"
+      together:
+        description: With all open pull requests joined
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# A newer commit of a pull request makes the older one's checks pointless. On main each commit keeps its own.
+# A newer commit of a pull request makes the older one's checks pointless, and so does a newer look at all of them
+# together. On main each commit keeps its own.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || inputs.together && 'together' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  # Browsers cannot notice a change of documents alone; `verify` reads those.
-  changes:
+  # Which suites run, and what is joined first.
+  plan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
-      code: ${{ steps.code.outputs.code }}
+      suites: ${{ steps.plan.outputs.suites }}
+      heads: ${{ steps.heads.outputs.heads }}
     steps:
       - uses: actions/checkout@v7
         with:
           # A pull request is checked out as its merge into the base, whose first parent is the base.
-          fetch-depth: 2
-      - id: code
+          fetch-depth: ${{ inputs.together && '0' || '2' }}
+      # Not those from a fork: whoever wrote them, their code would run beside ours.
+      - id: heads
+        if: inputs.together
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          code=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            files="$(git diff --name-only HEAD^1 HEAD)"
-            echo "$files"
-            if [ -n "$files" ] && ! grep -qvE '^docs/|^[^/]+\.md$' <<<"$files"; then code=false; fi
-          fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
+          heads="$(gh pr list --limit 50 --json number,headRefOid,isCrossRepository \
+            --jq 'map(select(.isCrossRepository | not)) | sort_by(.number) | map(.headRefOid) | join(" ")')"
+          echo "heads=$heads" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/together
+        with:
+          heads: ${{ steps.heads.outputs.heads }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - id: plan
+        run: node scripts/ci-plan.ts $BASE
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || inputs.together && github.sha || '' }}
+          DRAFT: ${{ github.event.pull_request.draft || inputs.together || false }}
+          REPEAT: ${{ inputs.repeat || '1' }}
 
   verify:
+    needs: plan
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ needs.plan.outputs.heads && '0' || '1' }}
+      - uses: ./.github/actions/together
+        with:
+          heads: ${{ needs.plan.outputs.heads }}
       - uses: ./.github/actions/setup
       - run: pnpm verify
 
@@ -64,57 +94,33 @@ jobs:
           docker run --rm -v "$PWD/deploy/compose/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" \
             caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
-  conformance:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    name: conformance (${{ matrix.name }})
+  # What needs a browser: the Game Contract's conformance (packet K10), the games' own checks, and the Play hub's
+  # end-to-end suite (packet K5a, H16) against its own API and a throwaway PostgreSQL started through Testcontainers:
+  # GitHub's runners have Docker (packet K5b, B11).
+  suites:
+    needs: plan
+    if: needs.plan.outputs.suites != '[]'
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: games, browsers: chromium webkit, args: --part games }
-          - { name: engines, browsers: chromium webkit, args: --part engines }
-          - { name: self-test chromium, browsers: chromium, args: --part self-test -- --project chromium }
-          - { name: self-test webkit, browsers: webkit, args: --part self-test -- --project webkit }
+        include: ${{ fromJSON(needs.plan.outputs.suites) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ needs.plan.outputs.heads && '0' || '1' }}
+      - uses: ./.github/actions/together
+        with:
+          heads: ${{ needs.plan.outputs.heads }}
       - uses: ./.github/actions/setup
         with:
           browsers: ${{ matrix.browsers }}
-      - run: pnpm conformance ${{ matrix.args }}
-      # Traces and screenshots of the failed tests (playwright.config.ts: outputDir, trace retain-on-failure).
+      - run: ${{ matrix.run }}
+      # Traces and screenshots of the failed tests (each playwright.config.ts: outputDir, trace retain-on-failure).
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: conformance-results ${{ matrix.name }}
-          path: /tmp/toheplay-conformance-results
-          if-no-files-found: ignore
-
-  # Builds everything, then runs the Play hub's suite (packet K5a, H16), against its own API and a throwaway PostgreSQL
-  # started through Testcontainers: GitHub's runners have Docker (packet K5b, B11).
-  e2e:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    name: e2e (${{ matrix.browser }} ${{ matrix.part }} of 2)
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chromium, webkit]
-        part: [1, 2]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-        with:
-          browsers: ${{ matrix.browser }}
-      - run: pnpm e2e --project ${{ matrix.browser }} --shard ${{ matrix.part }}/2 --repeat-each "$REPEAT"
-        env:
-          REPEAT: ${{ inputs.repeat || '1' }}
-      # Traces and screenshots of the failed tests (e2e/playwright.config.ts: outputDir, trace retain-on-failure).
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: e2e-results ${{ matrix.browser }} ${{ matrix.part }}
-          path: /tmp/toheplay-play-e2e-results
+          name: results ${{ matrix.name }}
+          path: /tmp/toheplay-*-results
           if-no-files-found: ignore

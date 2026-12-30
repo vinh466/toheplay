@@ -12,6 +12,10 @@
     "balance": "node tools/balance.ts",
     "bake": "node tools/bake-all.ts",
     "engines": "node test/engines.ts && node test/looking.ts && node tools/measure.ts",
+    "engines:same-and-cost": "node test/engines.ts && node tools/measure.ts",
+    "engines:touch": "node test/looking.ts 'Chromium by touch'",
+    "engines:mouse": "node test/looking.ts 'Chromium by mouse'",
+    "engines:webkit": "node test/looking.ts WebKit",
     "measure": "node tools/measure.ts",
     "try": "node tools/try.ts"
   },
