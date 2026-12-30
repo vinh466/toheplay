@@ -12,6 +12,7 @@ import { copyFor } from '../client/ui/copy.ts';
 import { button, el } from '../client/ui/dom.ts';
 import { UNIT } from '../rules/hex.ts';
 import { roadPoint } from '../rules/map.ts';
+import { everyMonster } from '../test/everyone.ts';
 import { levelOn } from '../test/lands.ts';
 import { full } from '../test/picturing.ts';
 import type { DrawnMap } from '../test/sketches.ts';
@@ -72,7 +73,7 @@ async function tour(
   const renderer = createRenderer();
   box.replaceChildren(renderer.domElement, ...(hud ? [hud.element] : []));
   const bytes = Uint8Array.from(atob(models), (letter) => letter.charCodeAt(0)).buffer;
-  const pieces = await readPieces(bytes);
+  const pieces = { ...(await readPieces(bytes)), monsters: await everyMonster() };
   const began = performance.now();
   const scene = createScene(renderer, { map: level.map, season: 'green', pieces, onSky: () => {} });
   scene.setHour('day');

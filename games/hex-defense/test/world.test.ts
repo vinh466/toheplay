@@ -179,7 +179,7 @@ describe('the pieces', () => {
     ];
     for (const answer of answers) {
       vi.stubGlobal('fetch', answer);
-      expect((await loadPieces()).real).toBe(false);
+      expect((await loadPieces([])).real).toBe(false);
     }
     const [first] = LANDS;
     if (!first) throw new Error('no land');

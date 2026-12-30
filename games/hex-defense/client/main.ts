@@ -1,9 +1,11 @@
 // Thủ Thành's entry: connects to the hub, then starts the game. Spec: docs/product/games/hex-defense.md.
 import { connect, GameSdkError } from '@toheplay/game-sdk';
 import './ui/style.css';
+import { FIRST_LEVEL } from '../content/levels.ts';
 import manifest from '../game.json' with { type: 'json' };
 import { startGame } from './game.ts';
 import { loadLetters } from './hud/hud.ts';
+import { enemiesOf } from './scene/monsters.ts';
 import { loadPieces, standIns } from './scene/pieces.ts';
 import { copyFor } from './ui/copy.ts';
 
@@ -15,7 +17,7 @@ const PATIENCE_MS = 1500;
 /** The hub gives a page ten seconds to answer. Where the script itself came late, there is no time left to wait. */
 const LATEST_MS = 6000;
 
-const models = loadPieces();
+const models = loadPieces(enemiesOf(FIRST_LEVEL));
 // They come meanwhile. The HUD looks again when they are there.
 void loadLetters().catch(() => {});
 const first = await Promise.race([

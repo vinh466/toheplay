@@ -129,19 +129,29 @@ export interface Baked {
   readonly triangles: Readonly<Record<string, readonly [source: number, near: number, far: number]>>;
 }
 
-export async function bake(): Promise<Baked> {
-  await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
+/** An empty file for a phone, packed when it is written. */
+export function newFile(name: string) {
   const io = new NodeIO()
     .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
     .registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
-  const out = new Document();
-  out.createExtension(KHRMeshQuantization).setRequired(true);
-  out
+  const document = new Document();
+  document.createExtension(KHRMeshQuantization).setRequired(true);
+  document
     .createExtension(EXTMeshoptCompression)
     .setRequired(true)
     .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-  const buffer = out.createBuffer();
-  const scene = out.createScene('world');
+  return {
+    io,
+    document,
+    buffer: document.createBuffer(),
+    scene: document.createScene(name),
+    write: () => io.writeBinary(document),
+  };
+}
+
+export async function bake(): Promise<Baked> {
+  await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
+  const { io, document: out, buffer, scene, write } = newFile('world');
 
   const put = (name: string, { places, tones }: Shape, corners: Uint32Array): number => {
     // In the order the graphics card reads best, which also packs best; corners no triangle uses fall away.
@@ -183,5 +193,5 @@ export async function bake(): Promise<Baked> {
     const far = piece.far === undefined ? near : put(piece.name + FAR, shape, coarse(shape, piece.far));
     triangles[piece.name] = [shape.corners.length / 3, near, far];
   }
-  return { file: await io.writeBinary(out), triangles };
+  return { file: await write(), triangles };
 }

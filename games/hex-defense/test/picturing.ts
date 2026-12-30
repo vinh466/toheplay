@@ -1,5 +1,6 @@
 // A full picture of a land, and what it costs: many towers of every kind and 150 enemies on its roads. For
 // tools/measure.ts: it needs a browser.
+
 import { standIns } from '../client/scene/pieces.ts';
 import { toWorld } from '../client/scene/place.ts';
 import { readPieces } from '../client/scene/reader.ts';
@@ -8,6 +9,7 @@ import { ENEMIES, type EnemyKind, TOWERS } from '../content/units.ts';
 import { newGame, type State } from '../rules/game.ts';
 import type { Hour, Level, Season } from '../rules/level.ts';
 import { spots } from './bot.ts';
+import { everyMonster } from './everyone.ts';
 import { levelOn } from './lands.ts';
 import type { DrawnMap } from './sketches.ts';
 
@@ -78,7 +80,8 @@ export function full(level: Level, towers: number, foes: number): State {
 export async function picture(order: Order): Promise<Cost> {
   const { season, hour, width, height, models } = order;
   const level = levelOn(order.map, { season, hours: [{ from: 0, hour }] });
-  const pieces = models ? await readPieces(Uint8Array.from(atob(models), (c) => c.charCodeAt(0)).buffer) : standIns();
+  const bytes = models && Uint8Array.from(atob(models), (c) => c.charCodeAt(0)).buffer;
+  const pieces = bytes ? { ...(await readPieces(bytes)), monsters: await everyMonster() } : standIns();
   Object.defineProperty(window, 'devicePixelRatio', { value: order.dots, configurable: true });
   const renderer = createRenderer();
   renderer.info.autoReset = false;

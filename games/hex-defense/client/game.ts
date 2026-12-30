@@ -529,6 +529,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function restart(): void {
     if (paused) return;
     state = newGame(level);
+    scene.clear();
     letGo();
     message = '';
     isStill = false;
@@ -712,7 +713,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   new ResizeObserver(tell).observe(panel.element);
   size();
   later?.then((models) => {
-    if (!models.real) return;
+    if (!models.real && Object.keys(models.monsters).length === 0) return;
     const { view, goal } = scene.view;
     scene.dispose();
     scene = open(models);

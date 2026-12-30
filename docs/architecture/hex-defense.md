@@ -191,11 +191,15 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
   best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
 - **One look for each tower and enemy,** a file each in `scene/towers/` and `scene/enemies/`: for a tower what stands
-  and what turns at each level, how high it is, its lamp and its shot; for an enemy its shape and size. `scene/looks.ts`
+  and what turns at each level, how high it is, its lamp and its shot; for an enemy its size, its paint and its file. `scene/looks.ts`
   lists them, required by the type: a kind without a look does not compile, and nothing in the picture asks for a kind
-  by name. Later: a fall *(td-feel)*. A last form *(td-forms)* has a look of its own too: a
-  foot, a head that turns where it aims, how high it stands and where its shot leaves.
-- **Enemies walk** *(td-art)* by a texture that holds the moves of their bones: one draw for each kind, however many.
+  by name. A last form *(td-forms)* has a look of its own too: a foot, a head that turns where it aims, how high it
+  stands and where its shot leaves.
+- **Enemies walk and fall without a skeleton** (`scene/monsters.ts`): a texture holds where each bone is at each moment,
+  and the graphics card looks it up (`walking` in `scene/materials.ts`). One draw for each kind, however many. The step
+  follows the way gone, not the clock, so feet do not slide, frost slows them and a pause stops them.
+- **A fall is of the picture alone:** the event says who fell, `scene/actors.ts` keeps the body for about a second. No
+  rule waits for it, and a pause does not hold it. With reduced motion there is no step, no fall and no burst.
 - **Two qualities:** the full one; and a simple one without shadows, with far meshes always and a pixel ratio of at most
   1.5, later with fewer particles. The player chooses; *(td-feel)* the game measures its first seconds and proposes.
 - **It can go away.** The page has one renderer, since a phone allows few; a scene is made on it for one level, and
@@ -231,20 +235,23 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
  a pack (its page, its licence) ─► assets/source ─► bake ─► one .glb ─► load ─► paint by hour ─► instance
 ```
 
-- **Baked on the developer's machine** by `pnpm bake` *(land and towers; td-art: what walks)*: which of the pack's 32
+- **Baked on the developer's machine** by `pnpm bake`: which of the pack's 32
   colours, and how dark, goes into the corners, parts become one mesh, triangles go down to the budget, once for near
   and once for far, meshopt packs it. The result is checked in; a test bakes again and compares. `tools/pieces.ts` lists
-  what is taken.
+  what is taken for land and towers, `tools/monsters.ts` for what walks. For those the clips become the table of moves:
+  bones that go with another are left out, and a corner follows two at most.
 - **`assets/credits.json`** names each source: page, author, licence, the day it was read, the fingerprint of the file.
-  A file without an entry fails a test (REQ-GAMES-012).
+  A file without an entry fails a test (REQ-GAMES-012). Where no licence came with a file, the entry names the page that
+  states it.
 - **The pictures on buttons and in panels are taken from the models themselves,** when they are first shown
   (`hud/portraits.ts`), and again when better models come. They cannot differ from what stands on the land, and a phone
   loads nothing for them.
 - **No pictures inside models:** the platform's policy refuses `blob:` addresses, and a corner that names its colour
   needs none.
-- **Loading:** land and towers are one file. The game waits for it at most 1.5 seconds `[A]`, behind the hub's own sign
-  of loading; then it starts with plain shapes, and the real ones take their place when they come, in the game under
-  way. Later the monsters of the level *(td-art)*, then sound. All of it is kept for playing offline.
+- **Loading:** land and towers are one file, each kind of enemy another; a level asks for those it has. The game waits
+  for them at most 1.5 seconds `[A]`, behind the hub's own sign of loading; then it starts with plain shapes, and the
+  real ones take their place when they come, in the game under way. A monster that has not come three seconds after the
+  land stays plain `[A]`: it holds nobody up. Later sound. All of it is kept for playing offline.
 - **Missing is not broken:** a model that does not load is drawn as a plain shape of its paint; sound that does not load
   is silence.
 - **Sound** is short M4A files decoded into memory, with groups for effects and music and at most 12 voices

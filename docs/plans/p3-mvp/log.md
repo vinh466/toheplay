@@ -651,3 +651,13 @@ Append-only. Newest last.
     The guard against double clicks also held up who pressed quickly elsewhere; now it asks for the same place too.
   - **A check that was not steady is mended:** the test of a drag that is cut short read the view while the finger's last
     move was still on its way.
+- **2026-12-30. `td-art` is built.** #63 is merged at the owner's word: "ngon, tiếp đi" (nice, go on). Four monsters of
+  Quaternius take the place of the plain bodies: a slime, a dinosaur, a demon with a club, a ball of spikes. They walk as
+  far as they go and fall when they are beaten. What they weigh is in [the packet](packets/td-art.md#report).
+  - **A phone loads** 58 kB more models, packed, and 1 kB more script: 217 of 220 kB before the first picture.
+  - **Fewer triangles than before:** at most 332,000 with 150 enemies in the heaviest picture measured, for the far
+    shapes are simpler than the plain bodies were. But 439,000 on the largest land at the width where near shapes begin
+    (455,000 before): over the budget, and to be mended before such a land is in the game.
+  - **What the review found** (a second reader, before the pull request): seven points, six mended. One monster that never
+    answered kept the whole land plain; the checks in browsers were green even if no monster had loaded; who fell in the
+    last game lay in the next; the brute's feet slid. Left as it is, and written down: a pause does not hold a fall.

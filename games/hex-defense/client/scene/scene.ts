@@ -46,6 +46,8 @@ export interface LevelScene {
   /** Turns the light to an hour, slowly when `now` is given. */
   setHour(hour: Hour, now?: number): void;
   show(events: readonly GameEvent[], now: number): void;
+  /** Another game begins: nothing of the last one is still falling. */
+  clear(): void;
   draw(state: State, between: number, now: number, preview: Preview | undefined): void;
   /** Where a block of the land is on the screen when it is chosen, once the view is where it goes to. */
   blockAt(hex: Hex, forms: readonly Ghost[]): Block;
@@ -113,7 +115,7 @@ export function createScene(
   const land = buildLand(map, scenery, pieces).map((square) => landMesh(square, materials.ground.material));
   scene.add(...land.map(({ mesh }) => mesh));
   const water = createWater(scene, scenery, pieces, bounds);
-  const actors = createActors(scene, map, pieces, materials, lamps);
+  const actors = createActors(scene, map, pieces, materials, lamps, calm);
   const sky = createSky(scene, bounds, lamps, (light, from, to, share) => {
     palette.paint(from, to, share, season);
     water.paint(light);
@@ -208,6 +210,7 @@ export function createScene(
     },
     setHour: sky.setHour,
     show: actors.show,
+    clear: actors.clear,
     draw(state, between, now, preview) {
       if (now > 0) sky.turn(now);
       aim();
@@ -222,6 +225,7 @@ export function createScene(
       const foot = preview ? surfaceAt(map, preview.hex) + block.liftOf(preview.hex) : 0;
       ghost.show(preview?.ghost, place.x, foot, place.z);
       actors.draw(state, between, now, {
+        isNear,
         liftOf: block.liftOf,
         without: preview?.ghost && preview.hex,
         // What stands high is seen from farther down.

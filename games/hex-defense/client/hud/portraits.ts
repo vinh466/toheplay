@@ -12,6 +12,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { ENEMIES, type EnemyKind, TOWERS, type TowerKind } from '../../content/units.ts';
+import { plain } from '../scene/enemies/plain.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from '../scene/looks.ts';
 import { createMaterials } from '../scene/materials.ts';
 import { createPalette } from '../scene/paints.ts';
@@ -23,7 +24,10 @@ const SIDE = 192;
 const seenBy = (size: number) => 1.05 / (0.24 + size);
 
 export interface Studio {
-  /** An enemy by its kind, a tower by its kind and level (`arrow0`); nothing for a tower before the models are there. */
+  /**
+   * An enemy by its kind, a tower by its kind and level (`arrow0`). Before the models are there: nothing for a tower, and
+   * a plain shape for an enemy.
+   */
   of(key: string): HTMLCanvasElement | undefined;
   /** The models to take towers from. */
   dress(pieces: Pieces): void;
@@ -38,6 +42,8 @@ interface Sitter {
   readonly turn: number;
   /** Half of what the picture shows, in the model's own lengths. */
   readonly half: number;
+  /** To be given back with it. */
+  readonly done?: { dispose(): void };
 }
 
 export function createStudio(renderer: WebGLRenderer): Studio {
@@ -51,11 +57,22 @@ export function createStudio(renderer: WebGLRenderer): Studio {
   const camera = new OrthographicCamera(-1, 1, 1, -1, -20, 20);
   const pictures = new Map<string, HTMLCanvasElement>();
   let pieces: Pieces | undefined;
+  /** Kept to the end: with the last of them its shader would go, and the next monster would need it again. */
+  const walking: Material[] = [];
 
   function sitterOf(key: string): Sitter | undefined {
     if (key in ENEMIES) {
-      const { model, size } = ENEMY_LOOKS[key as EnemyKind];
-      return { parts: [{ model: model(), at: 0 }], material: materials.smooth, turn: 0.5, half: seenBy(size) };
+      const { paint, size } = ENEMY_LOOKS[key as EnemyKind];
+      const monster = pieces?.monsters[key as EnemyKind];
+      const look = { turn: 0.5, half: seenBy(size) };
+      if (!monster) return { ...look, parts: [{ model: plain(paint), at: 0 }], material: materials.smooth };
+      // As it begins a round of its walk: without a `pose` a shape is at the first moment.
+      const moves = monster.moves();
+      const material = materials.walking(moves);
+      walking.push(material);
+      const model = monster.shape();
+      model.setDrawRange(0, monster.near);
+      return { ...look, parts: [{ model, at: 0 }], material, done: moves };
     }
     const [kind, level] = [key.slice(0, -1), Number(key.slice(-1))];
     if (!(kind in TOWERS) || !pieces) return undefined;
@@ -66,7 +83,7 @@ export function createStudio(renderer: WebGLRenderer): Studio {
     return { parts, material: materials.stone, turn: 0.6, half: Math.max(0.95, 0.35 + form.top * 0.52) };
   }
 
-  function take({ parts, material, turn, half }: Sitter): HTMLCanvasElement {
+  function take({ parts, material, turn, half, done }: Sitter): HTMLCanvasElement {
     const meshes = parts.map(({ model, at }) => {
       const mesh = new Mesh(model, material);
       mesh.position.set(0, at * Math.cos(0.35), at * Math.sin(0.35));
@@ -98,6 +115,7 @@ export function createStudio(renderer: WebGLRenderer): Studio {
     renderer.toneMapping = toneMapping;
     scene.remove(...meshes);
     for (const { model } of parts) model.dispose();
+    done?.dispose();
     return picture;
   }
 
@@ -117,6 +135,7 @@ export function createStudio(renderer: WebGLRenderer): Studio {
     },
     forget: () => pictures.clear(),
     dispose() {
+      for (const each of walking) each.dispose();
       materials.dispose();
       palette.dispose();
     },

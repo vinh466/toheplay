@@ -84,7 +84,7 @@ export type Command =
 export type GameEvent =
   | { readonly type: 'shot'; readonly kind: TowerKind }
   | { readonly type: 'hit'; readonly kind: TowerKind; readonly at: Hex; readonly splash: number }
-  | { readonly type: 'kill'; readonly kind: EnemyKind; readonly at: Hex }
+  | { readonly type: 'kill'; readonly id: number; readonly kind: EnemyKind; readonly at: Hex }
   | { readonly type: 'leak' }
   | { readonly type: 'wave-cleared' | 'won' | 'lost' };
 
@@ -238,7 +238,7 @@ function land(map: GameMap, state: State, events: GameEvent[]): void {
       foe.slow = Math.max(foe.slow, Math.floor((level.slow * ENEMIES[foe.kind].hold) / 100));
       if (foe.health > 0) continue;
       state.gold[shot.player] = (state.gold[shot.player] ?? 0) + ENEMIES[foe.kind].gold;
-      events.push({ type: 'kill', kind: foe.kind, at: placeOf(map, foe) });
+      events.push({ type: 'kill', id: foe.id, kind: foe.kind, at: placeOf(map, foe) });
     }
   }
   state.shots = state.shots.filter((shot) => shot.lands > state.step);

@@ -35,6 +35,9 @@ const glowNames = Object.keys(GLOWS) as Glow[];
 /** In the order in which a corner names them. */
 export const GLOW_COLOURS: readonly Color[] = Object.values(GLOWS);
 
+/** How a corner names what it gives off. */
+export const glowOf = (glow: Glow): number => glowNames.indexOf(glow);
+
 export interface Where {
   readonly x?: number;
   readonly y?: number;
@@ -123,7 +126,7 @@ export function builder({ round = false } = {}): Builder {
       const own = round && !smooth && shape.index ? shape.toNonIndexed() : shape;
       const from = own.getAttribute('position');
       const first = putPlaces(from.array, from.count);
-      const tone = [columnOf(paint), 0, glowNames.indexOf(glow), 0];
+      const tone = [columnOf(paint), 0, glowOf(glow), 0];
       const at = tones.room(from.count * 4);
       for (let i = 0; i < from.count; i++) tones.list.set(tone, at + i * 4);
       if (round) {

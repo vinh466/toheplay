@@ -1,6 +1,7 @@
 // What the picture must know of a tower and of an enemy. Each has a file with its look (towers/, enemies/), and looks.ts
 // lists them all: a kind without one does not compile.
 import type { BufferGeometry, Color } from 'three';
+import type { Paint } from './paints.ts';
 import type { Pieces } from './pieces.ts';
 
 /** A tower at one of its levels. Lengths are from the ground of its cell. */
@@ -37,5 +38,8 @@ export interface TowerLook {
 export interface EnemyLook {
   /** Its radius on the road; the model is about 1 in radius, stands on height 0 and looks along z. */
   readonly size: number;
-  readonly model: () => BufferGeometry;
+  /** Its model with how it walks and falls, baked by tools/bake-monsters.ts. */
+  readonly file: URL;
+  /** What it wears if the model does not come. */
+  readonly paint: Paint;
 }
