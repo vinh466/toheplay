@@ -37,10 +37,10 @@ export interface FiguresOf {
   readonly clock?: () => number;
 }
 
-/** A whole number, in groups from five digits on. */
+/** A whole number, in groups from five digits on. The space between them never breaks a line. */
 export const told = (value: number): string => {
   const text = String(Math.round(value));
-  return text.length < 5 ? text : text.replace(/\B(?=(\d{3})+$)/g, ' ');
+  return text.length < 5 ? text : text.replace(/\B(?=(\d{3})+$)/g, '\u00a0');
 };
 export const secondsOf = (halfSteps: number): number => halfSteps / 2 / STEPS_PER_SECOND;
 export const dealtBy = ({ dealt }: Pick<Deeds, 'dealt'>): number =>

@@ -92,7 +92,9 @@ describe('the columns', () => {
 
   it('are told as a table to who cannot see them', () => {
     const [chart] = chartsOf(gameOf([deeds({ arrow: 40, cannon: 12_000 })], [deeds({})]), vi);
-    expect(chart?.says).toBe('Sát thương qua từng đợt. Đợt 1: 12 040 (Cung 40, Pháo 12 000). Đợt 2: 0.');
+    expect(chart?.says).toBe(
+      `Sát thương qua từng đợt. Đợt 1: ${told(12_040)} (Cung 40, Pháo ${told(12_000)}). Đợt 2: 0.`,
+    );
   });
 });
 

@@ -2,11 +2,12 @@
 // find their place on every glass.
 import { describe, expect, it } from 'vitest';
 import { actionsOf } from '../client/hud/actions.ts';
+import { IS_COUNT } from '../client/hud/brush.ts';
 import { around, facts, type Looking } from '../client/hud/chosen.ts';
 import { createFigures, FRESH_MS, ORDER_MS, secondsOf, told } from '../client/hud/figures.ts';
 import type { Row } from '../client/hud/figures-paint.ts';
 import { playing, type Seen, type Thing } from '../client/hud/what.ts';
-import { FONTS, MORE, measureOf, type Placed, stand } from '../client/hud/where.ts';
+import { broken, FONTS, MORE, measureOf, type Placed, stand } from '../client/hud/where.ts';
 import type { ValueOf } from '../client/settings/list.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { LEVELS } from '../content/levels.ts';
@@ -62,6 +63,22 @@ function go(state: State, steps: number, after: () => void = () => {}): number[]
   });
 }
 const countOf = (thing: Thing) => (thing.face.as === 'lent' ? (thing.face.data as { count: string }).count : '');
+
+describe('a number', () => {
+  it('is one word, however large, and kept letter by letter as the other counts are', () => {
+    expect([0, 7.4, 9999, 14_171, 1_234_567].map(told)).toEqual([
+      '0',
+      '7',
+      '9999',
+      '14\u00a0171',
+      '1\u00a0234\u00a0567',
+    ]);
+    for (const value of [14_171, 1_234_567]) {
+      expect(broken(`Tháp đã đánh ${told(value)}`, 1, FONTS.about, widthOf).at(-1)).toBe(told(value));
+      expect(told(value)).toMatch(IS_COUNT);
+    }
+  });
+});
 
 describe('the meter', () => {
   it('tells what was dealt a second over the last five seconds', () => {
