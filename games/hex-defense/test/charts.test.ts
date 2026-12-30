@@ -137,8 +137,8 @@ describe('a good thing about a player', () => {
 });
 
 describe('in every box', () => {
-  const BOXES = [LEAST.w, 268, 324, 394].flatMap((w) =>
-    [LEAST.chart, 120, HIGH.chart, 220].map((h) => ({ x: 20, y: 30, w, h })),
+  const BOXES = [LEAST.chart.w, 240, 268, 324, 394].flatMap((w) =>
+    [LEAST.chart.h, HIGH.chart, 220].map((h) => ({ x: 20, y: 30, w, h })),
   );
   const GAMES = { short: long(2, 50), first: long(10, 4_000), long: long(25, 98_000), huge: long(12, 900_000) };
 
@@ -147,7 +147,7 @@ describe('in every box', () => {
       it(`${name}, ${locale}: nothing on another, nothing outside`, () => {
         const chart = chartIn(chartsOf(state, copyFor(locale)));
         for (const box of BOXES) {
-          const { plot, ticks, columns, wide, legend } = planOf(chart, box, widthOf);
+          const { plot, label, ticks, columns, wide, legend } = planOf(chart, box, widthOf);
           const text = (
             words: string,
             x: number,
@@ -160,6 +160,7 @@ describe('in every box', () => {
           };
           const foot = plot.y + plot.h;
           const words = [
+            text(label.text, label.x, label.y, 0.5, FONTS.value),
             text(chart.wave, plot.x - 7, foot + 13, 1, FONTS.about),
             ...ticks
               .filter(({ isTold }) => isTold)
@@ -197,7 +198,7 @@ describe('in every box', () => {
     for (const what of ['felled', 'held', 'added'] as const)
       for (const locale of ['vi', 'en'] as const)
         for (const [name, w] of [
-          [undefined, LEAST.w],
+          [undefined, LEAST.good.w],
           ['Hoàng Anh', 268],
         ] as const) {
           const state = gameOf([deeds({ arrow: 99_999 }, { [what]: counts[what] })]);

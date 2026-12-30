@@ -45,8 +45,20 @@ export function planOf(chart: Chart, { x, y, w, h }: Box, widthOf: WidthOf) {
   // The numbers of the waves: all of them, or each second, fifth or tenth.
   const step = [1, 2, 5, 10, 20].find((n) => n * slot >= least) ?? columns.length;
   const isTight = plot.h / (ticks.length - 1) < APART.y;
+  // The one number on a column, over it and within the plot.
+  const highest = columns[chart.best - 1];
+  const sum = told(highest?.all ?? 0);
+  const half = widthOf(sum, FONTS.value) / 2;
+  const over = plot.x + (chart.best - 0.5) * slot;
+  const label = {
+    text: sum,
+    x: Math.min(Math.max(over, plot.x + half), plot.x + plot.w - half),
+    y: plot.y + plot.h * (1 - (highest?.all ?? 0) / top) - 9,
+    half,
+  };
   return {
     plot,
+    label,
     ticks: ticks.map((value) => ({
       value,
       y: plot.y + plot.h * (1 - value / top),
@@ -66,17 +78,22 @@ export const drawChart =
   (chart: Chart): Lent =>
   ({ brush, skin, plateIn }, { box }) => {
     const { ink } = skin.stuffs.plate;
-    const { plot, ticks, columns, wide, legend } = planOf(chart, box, brush.widthOf);
+    const { plot, label, ticks, columns, wide, legend } = planOf(chart, box, brush.widthOf);
     const foot = plot.y + plot.h;
     brush.text(chart.title, box.x, box.y + TITLE / 2, FONTS.about, skin.soft);
     for (const { value, y, isTold } of ticks) {
-      brush.shape(plateIn({ x: plot.x, y: y - 0.5, w: plot.w, h: 1 }, 0), {
-        face: value === 0 ? skin.soft : skin.track,
-      });
+      const line = (from: number, to: number) =>
+        brush.shape(plateIn({ x: from, y: y - 0.5, w: to - from, h: 1 }, 0), {
+          face: value === 0 ? skin.soft : skin.track,
+        });
+      // No line runs through the number.
+      const isCut = Math.abs(y - label.y) < 9;
+      line(plot.x, isCut ? Math.max(plot.x, label.x - label.half - 4) : plot.x + plot.w);
+      if (isCut) line(Math.min(plot.x + plot.w, label.x + label.half + 4), plot.x + plot.w);
       if (isTold) brush.text(told(value), plot.x - 7, y, FONTS.about, skin.soft, 'right');
     }
     brush.text(chart.wave, plot.x - 7, foot + 13, FONTS.about, skin.soft, 'right');
-    for (const { wave, all, parts, x, isTold } of columns) {
+    for (const { wave, parts, x, isTold } of columns) {
       let low = foot;
       parts.forEach(({ kind, count }, i) => {
         const high = (count / chart.top) * plot.h;
@@ -92,12 +109,8 @@ export const drawChart =
         low -= high;
       });
       if (isTold) brush.text(String(wave), x, foot + 13, FONTS.about, skin.soft, 'center');
-      if (wave === chart.best) {
-        const half = brush.widthOf(told(all), FONTS.value) / 2;
-        const at = Math.min(Math.max(x, plot.x + half), plot.x + plot.w - half);
-        brush.text(told(all), at, low - 9, FONTS.value, ink, 'center');
-      }
     }
+    brush.text(label.text, label.x, label.y, FONTS.value, ink, 'center');
     // From the upper end down as the parts of a column are.
     chart.kinds.toReversed().forEach(({ kind, name, count }, i) => {
       const y = legend.y + (i + 0.5) * legend.each;

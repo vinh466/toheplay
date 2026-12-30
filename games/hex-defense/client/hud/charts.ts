@@ -12,9 +12,9 @@ import { dealtBy, secondsOf, told } from './figures.ts';
 import type { Thing } from './what.ts';
 
 /** How high each would like to be, in the HUD's points. */
-export const HIGH = { good: 40, chart: 150 } as const;
-/** And the least, beside the least width. */
-export const LEAST = { w: 230, good: 36, chart: 96 } as const;
+export const HIGH = { good: 40, chart: 130 } as const;
+/** The least each is read at: how high, and how wide. */
+export const LEAST = { good: { w: 230, h: 36 }, chart: { w: 200, h: 96 } } as const;
 /** With one wave there is no "wave by wave". */
 const LEAST_WAVES = 2;
 /** Less than this is no praise: a part of all damage, and seconds. `[A]` */
