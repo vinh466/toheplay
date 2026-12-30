@@ -77,12 +77,12 @@ describe('the levels in the repository', () => {
 
   it('are named when nobody has won them as they are now', async () => {
     const shelf = shelfAt(folder);
-    const first = FILES.map(({ id }) => id);
-    // The first level is from before the Studio.
-    expect(unwonIn(folder)).toEqual(first);
+    // Whatever the game has by now; the first level is from before the Studio.
+    const before = unwonIn(folder);
+    expect(before).toContain('first');
     const file = await finished(fresh('ho-moi'));
     shelf.put('ho-moi', file, undefined);
-    expect(unwonIn(folder)).toEqual(first);
+    expect(unwonIn(folder)).toEqual(before);
     const path = join(folder, 'levels', 'ho-moi.json');
     const { draft, play, ...head } = JSON.parse(read(path));
     for (const other of [
@@ -92,7 +92,7 @@ describe('the levels in the repository', () => {
       { ...head, play, draft: { ...draft, tried: { ...draft.tried, won: false } } },
     ]) {
       writeFileSync(path, JSON.stringify(other));
-      expect(unwonIn(folder)).toEqual([...first, 'ho-moi']);
+      expect(unwonIn(folder)).toEqual([...before, 'ho-moi']);
     }
   });
 

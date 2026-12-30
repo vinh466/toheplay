@@ -451,6 +451,7 @@ describe('a file from elsewhere', () => {
 describe('a level of another branch', () => {
   it('is listed as a draft, opens as what it is, and can be written here', async () => {
     const browser = browserOf();
+    const order = readFileSync(join(folder, 'order.json'), 'utf8');
     await written(browser, 'nhanh-khac');
     const a = await browser.page();
     await a.bench.open('level:nhanh-khac');
@@ -458,13 +459,13 @@ describe('a level of another branch', () => {
     a.close();
     // The same browser, in a branch without that level.
     rmSync(pathOf('nhanh-khac'));
-    writeFileSync(join(folder, 'order.json'), '["first"]\n');
+    writeFileSync(join(folder, 'order.json'), order);
     const { bench, notes } = await browser.page();
     expect(codes({ notes })).toEqual(['not-here']);
     expect([bench.key, bench.isNamed, bench.piece.document.play.gold]).toEqual(['level:nhanh-khac', true, 171]);
     await bench.create();
     expect(bench.lists.drafts.map(({ key }) => key)).toEqual(['level:nhanh-khac', bench.key]);
-    expect(bench.lists.levels.map(({ key }) => key)).toEqual(['level:first']);
+    expect(bench.lists.levels.map(({ key }) => key)).not.toContain('level:nhanh-khac');
 
     // Another level of that name does not come over it.
     bench.piece.edit((document) => ({ ...document, id: 'nhanh-khac' }));
@@ -491,10 +492,8 @@ describe('writing into the game', () => {
     expect(await bench.write(file)).toEqual({ written: 'ho-moi' });
     expect([bench.key, bench.isNamed, browser.kept]).toEqual(['level:ho-moi', true, {}]);
     // The first level is from before the Studio: nobody has won it here.
-    expect(bench.lists.levels.map(({ name, isUnwon }) => [name, isUnwon])).toEqual([
-      ['first', true],
-      ['ho-moi', false],
-    ]);
+    const unwon = Object.fromEntries(bench.lists.levels.map(({ name, isUnwon }) => [name, isUnwon]));
+    expect(unwon).toMatchObject({ first: true, 'ho-moi': false });
 
     const steps: [string, number][] = [];
     const { piece } = bench;

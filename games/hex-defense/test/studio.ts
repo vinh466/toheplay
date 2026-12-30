@@ -310,7 +310,8 @@ async function losesNothing({ page, content }: Setting): Promise<void> {
   expect(await finished(page)).toEqual({ isSound: true, isPlayed: true, isWon: true });
   await expect(page.locator('.levels .pick', { hasText: 'đang sửa' })).toHaveCount(0);
   // The first level is from before the Studio.
-  await expect(page.locator('.levels .pick', { hasText: 'chưa thắng' })).toHaveText(['firstchưa thắng']);
+  await expect(page.locator('.levels [data-key="level:first"]')).toContainText('chưa thắng');
+  await expect(page.locator('.levels [data-key="level:tu-khong"]')).not.toContainText('chưa thắng');
   // This page has not searched for its strength: that is said, and stops nobody.
   await named(page, 'Ghi vào game').click();
   await expect(page.locator('.talk')).toContainText('Đã ghi content/levels/tu-khong.json');
