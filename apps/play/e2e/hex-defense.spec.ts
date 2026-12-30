@@ -303,7 +303,7 @@ test.describe('the settings', () => {
         await press(row('Tông màu: Sữa'));
         await press(row('Áp dụng cho: Mọi map'));
         await press(row('Hình: Đẹp'));
-        await expect(row('Hình: Nhẹ · map này')).toBeVisible();
+        await expect(row('Hình: Nhẹ. Chỉ cho map này.')).toBeVisible();
         const picture = by === 'touch' ? 'picture.touch' : 'picture.mouse';
         const set = { all: { reading: 'same', palette: 'night' }, maps: { first: { [picture]: 'simple' } } };
         await expect.poll(() => settings(page)).toEqual(set);
@@ -316,7 +316,7 @@ test.describe('the settings', () => {
         await open();
         await expect(row('Đọc thì giặc chậm: Không')).toBeVisible();
         await expect(row('Tông màu: Kính đêm')).toBeVisible();
-        await expect(row('Hình: Nhẹ · map này')).toBeVisible();
+        await expect(row('Hình: Nhẹ. Chỉ cho map này.')).toBeVisible();
         if (dots === 2) expect(await sharpness()).toBeCloseTo(1.5, 1);
         await press(row('Về như cũ: Đặt lại'));
         await expect(row('Đọc thì giặc chậm: Có')).toBeVisible();

@@ -1,8 +1,8 @@
 import { contrastRatio } from '@toheplay/ui/contrast';
 import { describe, expect, it } from 'vitest';
-import { pause, settings } from '../client/hud/screens.ts';
+import { settings } from '../client/hud/screens.ts';
 import { SKINS, type Tone, VEIL } from '../client/hud/skins.ts';
-import { foesOf, playing, type Seen, type Thing } from '../client/hud/what.ts';
+import { foesOf, pause, playing, type Seen, type Thing } from '../client/hud/what.ts';
 import {
   type Box,
   COUNT,
@@ -13,10 +13,12 @@ import {
   MORE,
   measureOf,
   type Placed,
+  ROW_PAD,
   roomFor,
   stand,
   type WidthOf,
 } from '../client/hud/where.ts';
+import { SETTING_IDS, SETTINGS } from '../client/settings/list.ts';
 import { createSettings, readSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
 
@@ -30,6 +32,7 @@ const side = { top: 0, right: 47, bottom: 21, left: 47 };
 /** Glasses that people have: phones, small and set to show much, held both ways; a tablet; computers. */
 const GLASSES = [
   [320, 568, true, none],
+  [320, 568, true, notch],
   [360, 640, true, none],
   [360, 740, true, none],
   [412, 763, true, none],
@@ -38,8 +41,12 @@ const GLASSES = [
   [390, 844, true, notch],
   [484, 1070, true, none],
   [568, 320, true, none],
+  [667, 300, true, side],
+  [740, 285, true, none],
   [740, 360, true, none],
   [844, 390, true, side],
+  [500, 500, false, none],
+  [700, 700, false, none],
   [768, 1024, true, none],
   [820, 1180, true, none],
   [1180, 820, true, none],
@@ -95,11 +102,14 @@ const STATES: Readonly<Record<string, Seen>> = {
 };
 
 const store = createSettings(readSettings(undefined), 'first', 'touch');
+const own = createSettings(readSettings(undefined), 'first', 'touch');
+for (const id of SETTING_IDS) own.choose(id, SETTINGS[id].base, 'map');
 const resting = { wave: 30, waves: 40, isMuted: false, isSure: true };
 const LISTS: Readonly<Record<string, readonly Thing[]>> = {
   ...Object.fromEntries(Object.entries(STATES).map(([name, seen]) => [name, playing(seen, copy)])),
   'the pause': pause(resting, copy),
   'the settings': settings(store, 'all', copy),
+  'the settings, each for this map, in English': settings(own, 'map', copyFor('en')),
 };
 
 const apart = (a: Box, b: Box) =>
@@ -131,6 +141,14 @@ function faults(placed: readonly Placed[], glass: Glass): string[] {
       if (!apart(a.press ? a.hit : a.box, b.press ? b.hit : b.box)) found.push(`${a.id} lies on ${b.id}`);
     }
   });
+  // A row's words end before its value, and before the next row.
+  for (const { id, face, title = [], lines = [], box } of things) {
+    if (face.as !== 'row') continue;
+    const value = widthOf(face.value, FONTS.value) + ROW_PAD.value;
+    const name = Math.max(...title.map((line) => widthOf(line, FONTS.row)));
+    if (name + value + 2 * ROW_PAD.x > box.w) found.push(`${id}: its name runs under its value`);
+    if (title.length * ROW_PAD.name + lines.length * ROW_PAD.line > box.h) found.push(`${id}: more words than room`);
+  }
   // Those who come next, with their counts, end before the plate does, and before the button beside them.
   for (const { face, row, box } of things) {
     if (face.as !== 'coming' || !row) continue;
@@ -207,7 +225,11 @@ describe('where the HUD stands', () => {
       const measure = measureOf(width, height, isTouch, 'auto');
       const room = roomFor({ width, height, insets, measure });
       const share = ((width - room.left - room.right) * (height - room.top - room.bottom)) / (width * height);
-      expect({ width, height, isEnough: share > 0.4 }).toEqual({ width, height, isEnough: true });
+      expect({ width, height, isEnough: share > (height < 320 ? 0.35 : 0.4) }).toEqual({
+        width,
+        height,
+        isEnough: true,
+      });
     }
   });
 });

@@ -103,7 +103,7 @@ Built 2026-12-30. **Still to come: the owner's phone,** with the HUD on, both wa
 | --- | --- |
 | Before the first picture | 208 kB of 220 |
 | Beside it: what reads the models | 21 kB |
-| After it: the pause and the settings | 1 kB |
+| After it: the settings | 1 kB |
 | Fonts | 46 kB of 70 |
 
 - **All of it was 227 kB at first,** 7 more than allowed. What reads the models went into a file of its own, loaded at
@@ -115,8 +115,9 @@ Built 2026-12-30. **Still to come: the owner's phone,** with the HUD on, both wa
 | --- | --- |
 | Milk's grey words on what is off; the red of selling with dark words; night's plate 90% dense, candy's faces darker | 4.5 to 1 |
 | The veil over the land 70%, not 56% | white words at noon |
-| The camera's buttons two by two on a low glass | one above the other there was no room |
-| "Chơi lại" (play again) asks "Bỏ ván này?" once more | one touch would lose a game `[A]` |
+| The camera's buttons two by two on a low glass, beside time on a very low one | one above the other there was no room |
+| With four kinds of enemies the wave's name stands beside them, the button below | the last count lay under the button |
+| "Chơi lại" (play again) asks "Bỏ ván này?" once more, and half a second must pass | one touch, or two at once, would lose a game `[A]` |
 | `"orientation": "any"` in `game.json` | the HUD stands on a phone held sideways too `[A]` |
 | "Wave n is over" goes after six seconds | it would stay until the next wave `[A]` |
 

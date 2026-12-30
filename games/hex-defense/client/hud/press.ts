@@ -19,8 +19,6 @@ export interface HandsAsk {
   touched(): void;
   /** The button that had the keys has gone. */
   lost(): void;
-  /** The key that closes. */
-  closes(): void;
 }
 
 /** A quick tap is over before the eye sees it, so a button stays down at least so long. */
@@ -34,13 +32,14 @@ interface Hand {
   touch: Touch;
 }
 
-export function createHands({ press, touched, lost, closes }: HandsAsk): Hands {
+export function createHands({ press, touched, lost }: HandsAsk): Hands {
   const element = el('div', 'hands');
   const hands = new Map<string, Hand>();
   // A long touch asks for the browser's menu. Here it is only a long touch.
   element.addEventListener('contextmenu', (event) => event.preventDefault());
-  element.addEventListener('keydown', ({ key }) => {
-    if (key === 'Escape') closes();
+  // A key held down presses once, not again and again.
+  element.addEventListener('keydown', (event) => {
+    if (event.repeat && event.key === 'Enter') event.preventDefault();
   });
 
   function make({ id, press: isButton }: Placed): Hand {

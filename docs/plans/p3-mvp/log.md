@@ -625,6 +625,10 @@ Append-only. Newest last.
     than before. Fonts went from 67 to 46 kB.
   - **A picture found what the tests did not:** with four kinds of enemies the last count lay under the button. The test
     knows it now.
+  - **What the review found** (a second reader, on the pull request): fifteen points, all mended. Two quick taps on
+    "play again" lost the game; on a low glass the camera's buttons lay on the pause; without a network just after the first
+    picture there was no way to leave; two fingers on the pause zoomed the page; in English the settings ran into each
+    other. The placing is tested on smaller glasses now, and its rows by their words, in both languages.
   - **The wheel that did not zoom** in WebKit's walk over the valley: not seen again; the walk was written anew for the
     HUD, and gives the browser time where it may keep a move for its next picture.
   - **Not tried:** a real phone. `pnpm --filter @toheplay/game-hex-defense try <file.html>` makes the page that measures

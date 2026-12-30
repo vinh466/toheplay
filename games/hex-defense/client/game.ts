@@ -22,7 +22,7 @@ import type { Level } from '../rules/level.ts';
 import { createClock, MAX_FRAME_MS, READING_PACE } from './clock.ts';
 import { createFrames } from './frames.ts';
 import { createHud } from './hud/hud.ts';
-import { isPressed, playing, type Thing } from './hud/what.ts';
+import { isPressed, pause, playing, type Thing } from './hud/what.ts';
 import { type Glass, measureOf, roomFor } from './hud/where.ts';
 import { readSave, SPEEDS, type Speed, writeSave } from './save.ts';
 import { hourOf } from './scene/hours.ts';
@@ -47,8 +47,10 @@ const FIND_EVERY_MS = 100;
 const SETTLES_MS = 1000;
 /** About as high as the panel is, in the HUD's points, before it can be measured. */
 const PANEL = 132;
-/** The pause and the settings are asked for this long after the first picture. */
+/** The settings are asked for this long after the first picture. */
 const AFTER_FIRST_MS = 600;
+/** So long after it was asked, a second touch is an answer. */
+const SURE_MS = 500;
 /** How long a line stays that only tells what is over. */
 const TOLD_MS = 6000;
 
@@ -90,7 +92,10 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   let glass: Glass = { width: 1, height: 1, insets: session.insets, measure: 1 };
   /** The player let time stand and looks at the land; one may build. */
   let isStill = false;
-  let isSure = false;
+  /** When the player asked for a new game and was asked back. */
+  let askedAt: number | undefined;
+  /** The settings did not come. */
+  let trouble: string | undefined;
   let scope: Scope = 'all';
   let message = saved.dropped ? copy.dropped : '';
   /** The picture is out of date. Between waves nothing moves, so nothing is drawn and the phone rests. */
@@ -167,25 +172,33 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       if (!paused) presses[id]?.();
     },
     lost: () => canvas.focus(),
-    closes: () => {
-      if (paused) return;
-      if (screen === 'settings') turnTo('pause');
-      else if (screen === 'pause') turnTo('play');
-      else choose(undefined);
-    },
   });
   hud.wear(settings.get('palette'));
-  root.replaceChildren(board.element, hud.element);
+  // What is said aloud stands beside the land, which sleeps while something lies over it.
+  root.replaceChildren(board.element, ...board.voices, hud.element);
+  document.addEventListener('keydown', ({ key }) => {
+    if (key !== 'Escape' || paused) return;
+    if (screen === 'settings') turnTo('pause');
+    else if (screen === 'pause') turnTo('play');
+    else choose(undefined);
+  });
 
-  // Not needed for the first picture. If it does not come, time stands and goes on all the same.
+  // Not needed for the first picture.
   let screens: typeof import('./hud/screens.ts') | undefined;
   async function loadScreens(): Promise<void> {
     if (screens) return;
     try {
       screens = await import('./hud/screens.ts');
-      if (screen !== 'play') turnTo(screen);
     } catch (error) {
-      console.warn('Thủ Thành has no pause and no settings:', error);
+      console.warn('Thủ Thành has no settings yet:', error);
+    }
+    if (screen !== 'settings') return;
+    if (screens) turnTo('settings');
+    else {
+      turnTo('pause');
+      trouble = copy.settings.missing;
+      board.say(trouble);
+      render();
     }
   }
 
@@ -208,17 +221,18 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       turnTo('play');
     },
     aside: () => {
-      isStill = true;
+      // After the end there is nothing to build and nothing to go on with.
+      isStill = !over();
       turnTo('play');
     },
     again: () => {
-      // What was built and won so far is worth a second touch.
-      if (!isSure && (state.wave > 0 || state.towers.length > 0)) {
-        isSure = true;
+      // What was built and won so far is worth a second touch, and a double tap is not one.
+      const isWorth = !over() && (state.wave > 0 || state.towers.length > 0);
+      if (isWorth && askedAt === undefined) {
+        askedAt = performance.now();
+        board.say(copy.pause.sure);
         render();
-        return;
-      }
-      restart();
+      } else if (!isWorth || performance.now() - (askedAt ?? 0) > SURE_MS) restart();
     },
     settings: () => turnTo('settings'),
     back: () => turnTo('pause'),
@@ -226,7 +240,10 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       keep();
       session.leave();
     },
-    sound: () => session.setMuted(!session.muted),
+    sound: () => {
+      askedAt = undefined;
+      session.setMuted(!session.muted);
+    },
     scope: () => {
       scope = scope === 'all' ? 'map' : 'all';
       render();
@@ -241,6 +258,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
         () => {
           if (screens) settings.choose(id, screens.nextOf(settings, id), scope);
           adjust();
+          board.say(things().find((thing) => thing.id === `set-${id}`)?.says ?? '');
         },
       ]),
     ),
@@ -258,11 +276,10 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function turnTo(next: Screen): void {
     const before = screen;
     screen = next;
-    isSure = false;
-    if (next !== 'play') {
-      board.letGo();
-      void loadScreens();
-    }
+    askedAt = undefined;
+    trouble = undefined;
+    if (next !== 'play') board.letGo();
+    if (next === 'settings') void loadScreens();
     render();
     // The keys go on where the eye does.
     if (next === 'pause') hud.focus(before === 'settings' ? 'settings' : 'on');
@@ -308,8 +325,9 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function things(): Thing[] {
     const { wave, phase, lives, gold } = state;
     const waves = level.waves.length;
-    if (screens && screen === 'pause') return screens.pause({ wave, waves, isMuted: session.muted, isSure }, copy);
     if (screens && screen === 'settings') return screens.settings(settings, scope, copy);
+    if (screen !== 'play')
+      return pause({ wave, waves, isMuted: session.muted, isSure: askedAt !== undefined, trouble }, copy);
     const { isWhole, isNearest, hasHome } = scene.view;
     if (!isWhole) wholeSince = Number.POSITIVE_INFINITY;
     else if (wholeSince === Number.POSITIVE_INFINITY) wholeSince = performance.now();
@@ -324,7 +342,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
         speed,
         hourOf: (n) => hourOf(level.look, n),
         coming: level.waves[wave]?.groups ?? [],
-        isStill: isStill || screen !== 'play',
+        isStill,
         note: line(),
         panel: panel.isEmpty ? undefined : panel.element.offsetHeight / glass.measure || PANEL,
         view: { isWhole, isNearest, hasHome, isSettled: wasSettled },
@@ -336,7 +354,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   }
 
   function tell(): void {
-    const isOver = screens !== undefined && screen !== 'play';
+    const isOver = screen !== 'play';
     board.element.inert = isOver;
     hud.show(things(), isOver);
     small.show(state, scene.view);
@@ -357,14 +375,20 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     );
   }
 
+  /** What an act of the player's changed is seen at once. */
   function render(): void {
+    follow();
+    tell();
+  }
+
+  /** What a step changed; `find` tells the HUD of it soon enough. */
+  function follow(): void {
     stale = true;
     unfound = true;
     // A wave may bring the next hour; without motion it is there at once.
     scene.setHour(hourOf(level.look, state.wave), calm ? undefined : performance.now());
     panel.show(state, chosen);
     board.note(line());
-    tell();
   }
 
   function give(order: Command): void {
@@ -500,7 +524,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       hear(events);
     }
     if (moving && now - kept > KEEP_EVERY_MS) keep();
-    if (steps > 0 && moving) render();
+    if (steps > 0 && moving) follow();
     find(now);
     hud.draw(now);
     if (!moving && !stale && !scene.busy) return;
@@ -560,6 +584,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   // Registered before any await, so no pause is missed (Game Contract §11).
   session.onPause(() => {
     paused = true;
+    askedAt = undefined;
     board.letGo();
     frames.halt();
   });
@@ -576,8 +601,11 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   session.onBack(() => {
     if (screen === 'settings') turnTo('pause');
     else if (screen === 'pause' || over()) return false;
-    else if (chosen) choose(undefined);
-    else turnTo('pause');
+    else if (chosen) {
+      // Also while the hub has the game stand still, when nothing can be chosen.
+      chosen = undefined;
+      render();
+    } else turnTo('pause');
     return true;
   });
   document.addEventListener('visibilitychange', () => (document.hidden ? frames.halt() : run()));

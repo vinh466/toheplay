@@ -4,9 +4,8 @@
 import { WebGLRenderer } from 'three';
 import { createMotion } from '../client/hud/motion.ts';
 import { createPainter } from '../client/hud/paint.ts';
-import { pause } from '../client/hud/screens.ts';
 import { SKINS } from '../client/hud/skins.ts';
-import { playing, type Seen } from '../client/hud/what.ts';
+import { pause, playing, type Seen } from '../client/hud/what.ts';
 import { stand } from '../client/hud/where.ts';
 import { readPieces } from '../client/scene/reader.ts';
 import { createRenderer, createScene } from '../client/scene/scene.ts';

@@ -1,6 +1,7 @@
 // What moves in the HUD, and whether something still does: a thing comes and goes softly, and gives way under a finger.
 
 export interface Motion {
+  readonly calm: boolean;
   /** Something has not come to rest: another picture is needed. */
   readonly moving: boolean;
   begin(now: number): void;
@@ -26,6 +27,7 @@ export function createMotion(calm: boolean): Motion {
   let elapsed = 0;
   let moving = false;
   return {
+    calm,
     get moving() {
       return moving;
     },

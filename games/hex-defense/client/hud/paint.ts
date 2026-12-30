@@ -27,7 +27,7 @@ export interface Painter {
   show(placed: readonly Placed[]): void;
   /** `width` and `height` in the HUD's points; `dots` of the glass in one of them. */
   draw(now: number, width: number, height: number, dots: number, touchOf: (id: string) => Touch): void;
-  /** Another typeface came. */
+  /** Another typeface came, or the pictures are lost. */
   forget(): void;
   dispose(): void;
 }
@@ -112,7 +112,9 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion): Painter 
     const down = motion.spring(`${id}/down`, isOn && touch.isDown ? 1 : 0);
     const over = motion.ease(`${id}/over`, isOn && touch.isOver && !touch.isDown ? 1 : 0, 110, 0);
     const stuff = stuffOf(isOn ? tone : 'off');
-    const change = { size: 1 - gives * down + 0.025 * over, about: middleOf(box), y: high * 0.3 * down };
+    // With less motion the shadow alone draws in.
+    const size = motion.calm ? 1 : 1 - gives * down + 0.025 * over;
+    const change = { size, about: middleOf(box), y: motion.calm ? 0 : high * 0.3 * down };
     brush.within(change, () => {
       if (touch.isHeld) ring(shape);
       slab(shape, stuff, isOn ? Math.max(1.5, high * (1 - 0.7 * down) + 2 * over) : 0);
@@ -146,7 +148,8 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion): Painter 
 
     counts({ lives, gold }, { id, box }) {
       const { since = Number.NEGATIVE_INFINITY } = alarms.get(id) ?? {};
-      const left = Math.max(0, 1 - (now - since) / ALARM_MS);
+      // It may have begun after the picture did.
+      const left = Math.min(1, Math.max(0, 1 - (now - since) / ALARM_MS));
       if (left > 0) isAlarmed = true;
       const { face, low, ...rest } = stuffOf('plate');
       slab(barIn(box), { ...rest, face: mixed(face, HEART, left), low: mixed(low, HEART, left) }, 5);
@@ -226,17 +229,20 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion): Painter 
     },
 
     row({ name, value }, thing, touch) {
-      const { box, lines = [], press } = thing;
+      const { box, title = [name], lines = [], press } = thing;
       const { ink } = stuffOf('plate');
       const lit = motion.ease(`${thing.id}/lit`, press === 'on' && touch.isOver ? 1 : 0, 110, 0);
       const inner = plateIn({ x: box.x + 2, y: box.y + 2, w: box.w - 4, h: box.h - 4 }, 16);
       if (touch.isHeld) ring({ ...inner, w: inner.w - 4, h: inner.h - 4 });
       if (lit > 0) brush.within({ alpha: 0.5 * lit }, () => brush.shape(inner, { face: skin.track }));
       const y = box.y + box.h / 2;
-      const high = 20 + lines.length * 15;
-      brush.text(name, box.x + ROW_PAD.x, y - high / 2 + 10, FONTS.row, ink);
+      const heads = title.length * ROW_PAD.name;
+      const high = heads + lines.length * ROW_PAD.line;
+      title.forEach((line, i) => {
+        brush.text(line, box.x + ROW_PAD.x, y - high / 2 + 10 + i * ROW_PAD.name, FONTS.row, ink);
+      });
       lines.forEach((line, i) => {
-        brush.text(line, box.x + ROW_PAD.x, y - high / 2 + 28 + i * 15, FONTS.about, skin.soft);
+        brush.text(line, box.x + ROW_PAD.x, y - high / 2 + heads + 8 + i * ROW_PAD.line, FONTS.about, skin.soft);
       });
       const wide = brush.widthOf(value, FONTS.value) + ROW_PAD.value;
       const at = { x: box.x + box.w - ROW_PAD.x - wide, y: y - 16, w: wide, h: 32 };
@@ -303,7 +309,10 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion): Painter 
       for (const thing of here) paint(thing, motion.ease(`${thing.id}/here`, 1, COMES_MS, 0), touchOf(thing.id));
       brush.end();
     },
-    forget: brush.forget,
+    forget() {
+      portraits = undefined;
+      brush.forget();
+    },
     dispose: brush.dispose,
   };
 }

@@ -277,10 +277,11 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   Latin and Vietnamese, lies in `ui/letters/`.
 - **Real buttons lie under what is drawn,** without colour. A touch is seen for 80 ms at least. Without WebGL for the
   layer, or when the phone takes it away, they show themselves (`.plain`), and the game goes on.
-- **Loaded after the first picture:** the pause and the settings (`screens.ts`). **Loaded beside it:** what reads the
+- **Loaded after the first picture:** the settings (`screens.ts`). The pause is there from the start, for it is the way
+  out. **Loaded beside it:** what reads the
   models (`scene/reader.ts`), for the game can begin with plain shapes.
-- **"Back"** closes the settings, then the pause; from the land it opens the pause, and lets go of a chosen cell first.
-  In the pause the game does not take it, so the player leaves
+- **"Back"** goes from the settings to the pause, and from the land to the pause, after it let go of a chosen cell. In
+  the pause the game does not take it, so the player leaves
   ([ADR-0018](../decisions/0018-a-game-may-hold-the-whole-screen.md)).
 
 - The panel at a chosen cell is plain DOM, until *td-act*. It is built again only when what it is for changes: WebKit
@@ -359,7 +360,7 @@ fewer pixels; then smaller lands.
 | The same game and the same maps everywhere | Those games and every sketch in Node (`test/known.test.ts`, `test/sketch.test.ts`), Chromium and WebKit (`test/engines.ts`, run by `pnpm conformance`) | every pull request |
 | The land | Every land from the player's side without a hole, roads drawn as high as what stands and walks there, open to the right sides, and without a step; the cell under the finger however high (`test/world.test.ts`, `test/scene.test.ts`) | every commit |
 | The camera | What fingers, wheel, keys and buttons do with the view, on hills too (`test/camera.test.ts`); the same in a real page, by touch, mouse and keys, on the largest land, in Chromium and WebKit (`test/looking.ts`, run by `pnpm conformance`); and what ties the view to the game: a pause, the end, models that come late, who has the keys (`test/wired.ts`, run by the same) | every commit; every pull request |
-| The HUD | Every list on fifteen glasses and three sizes: nothing on another, nothing off the glass or under a notch, 44 px and more; how much it hides; words by 4.5 to 1 in each palette (`test/hud.test.ts`). In a real page: the pause, "back", the settings, that it rests, that it can be lost (`test/shown.ts`, run by `test/looking.ts`) | every commit; every pull request |
+| The HUD | Every list on every glass of a list, from 320 × 568 to 1920 × 1000, in three sizes: nothing on another, nothing off the glass or under a notch, 44 px and more; how much it hides; words by 4.5 to 1 in each palette (`test/hud.test.ts`). In a real page: the pause, "back", the settings, that it rests, that it can be lost (`test/shown.ts`, run by `test/looking.ts`) | every commit; every pull request |
 | Models | Each source has its credit and its fingerprint; baking again gives the same file (`test/models.test.ts`) | every commit |
 | The cost of a picture | `tools/measure.ts`, run by `pnpm conformance` | every pull request |
 | The parts of the page | The borders, a look for each level, room for the fullest picture (`test/borders.test.ts`, `test/scene.test.ts`) | every commit |

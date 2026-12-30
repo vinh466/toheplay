@@ -7,6 +7,8 @@ import { el, write } from './dom.ts';
 
 export interface Board {
   readonly element: HTMLElement;
+  /** What is read aloud: what the last act did, and the line that holds now. */
+  readonly voices: readonly HTMLElement[];
   /** Tells a screen reader. */
   say(text: string): void;
   /** What the HUD's line says now, or nothing: a screen reader hears it. */
@@ -163,7 +165,6 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
   };
   on('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || !asks.awake()) return;
-    if (event.key === 'Escape') return asks.choose(undefined);
     if (DRIVES.has(event.code)) {
       // A key that is still down after a pause goes on.
       if (held.has(event.code)) return;
@@ -192,9 +193,10 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
   const note = el('p', 'unseen');
   // Always there, if empty: what appears together with its words is not read out everywhere.
   note.setAttribute('role', 'status');
-  element.append(canvas, note, spoken);
+  element.append(canvas);
   return {
     element,
+    voices: [note, spoken],
     say(text) {
       spoken.textContent = text;
     },

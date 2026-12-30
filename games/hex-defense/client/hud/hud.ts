@@ -36,8 +36,6 @@ export interface HudOf {
   press(id: string): void;
   /** The button that had the keys has gone. */
   lost(): void;
-  /** The key that closes was pressed on one of its buttons. */
-  closes(): void;
 }
 
 /** Past 2 dots a point the eye gains little, and the phone holds the layer in its memory. */
@@ -47,7 +45,7 @@ const MOST_DOTS = 2;
 export const loadLetters = (): Promise<unknown> =>
   Promise.all([600, 800].map((weight) => document.fonts.load(`${weight} 16px "${FAMILY}"`, 'aạ')));
 
-export function createHud({ copy, calm, parts, press, lost, closes }: HudOf): Hud {
+export function createHud({ copy, calm, parts, press, lost }: HudOf): Hud {
   const element = el('div', 'hud');
   const canvas = el('canvas', 'layer');
   canvas.setAttribute('aria-hidden', 'true');
@@ -57,6 +55,8 @@ export function createHud({ copy, calm, parts, press, lost, closes }: HudOf): Hu
   let key = '';
   let stale = true;
   let drawn = 0;
+  /** Dots of the layer in a point of the page. */
+  let dots = 1;
   const pages = new Map<string, number>();
   const motion = createMotion(calm);
 
@@ -72,15 +72,21 @@ export function createHud({ copy, calm, parts, press, lost, closes }: HudOf): Hu
   }
   const setPlain = (isPlain: boolean) => element.classList.toggle('plain', isPlain);
   setPlain(!painter);
-  canvas.addEventListener('webglcontextlost', () => setPlain(true));
+  let isLost = false;
+  canvas.addEventListener('webglcontextlost', () => {
+    isLost = true;
+    setPlain(true);
+  });
   canvas.addEventListener('webglcontextrestored', () => {
+    isLost = false;
     setPlain(false);
+    // Pictures taken meanwhile are empty.
+    painter?.forget();
     stale = true;
   });
 
   const hands = createHands({
     lost,
-    closes,
     touched: () => {
       stale = true;
     },
@@ -108,12 +114,13 @@ export function createHud({ copy, calm, parts, press, lost, closes }: HudOf): Hu
     hands.show(placed, measure);
     painter?.show(placed);
     for (const [id, part] of Object.entries(parts)) {
-      const box = placed.find((thing) => thing.id === id)?.box;
+      const { box, ratio } = placed.find((thing) => thing.id === id) ?? {};
       part.hidden = !box;
       if (!box) continue;
       part.style.translate = `${box.x * measure}px ${box.y * measure}px`;
       part.style.width = `${box.w * measure}px`;
-      part.style.height = `${box.h * measure}px`;
+      // A part without a shape of its own is as high as its words, and says so (`height` in what.ts).
+      part.style.height = ratio ? `${box.h * measure}px` : '';
     }
   }
 
@@ -163,7 +170,7 @@ export function createHud({ copy, calm, parts, press, lost, closes }: HudOf): Hu
       glass = next;
       document.documentElement.style.setProperty('--measure', String(next.measure));
       document.documentElement.style.setProperty('--finger', `${FINGER}px`);
-      const dots = Math.min(window.devicePixelRatio, MOST_DOTS);
+      dots = Math.min(window.devicePixelRatio, MOST_DOTS);
       renderer?.setSize(Math.round(next.width * dots), Math.round(next.height * dots), false);
       place();
       stale = true;
@@ -176,15 +183,14 @@ export function createHud({ copy, calm, parts, press, lost, closes }: HudOf): Hu
       place();
     },
     draw(now) {
-      if (!painter || (!stale && !painter.moving)) {
+      if (!painter || isLost || (!stale && !painter.moving)) {
         stale = false;
         return;
       }
       stale = false;
       drawn += 1;
       const { width, height, measure } = glass;
-      const dots = Math.min(window.devicePixelRatio, MOST_DOTS) * measure;
-      painter.draw(now, width / measure, height / measure, dots, hands.touchOf);
+      painter.draw(now, width / measure, height / measure, dots * measure, hands.touchOf);
     },
     focus: hands.focus,
     dispose() {

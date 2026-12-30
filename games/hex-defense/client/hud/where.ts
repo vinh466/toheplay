@@ -46,6 +46,8 @@ export interface Placed extends Thing {
     readonly most: number;
     readonly isBeside: boolean;
   };
+  /** The name of a row, broken into lines. */
+  readonly title?: readonly string[];
   /** Words broken into lines. */
   readonly lines?: readonly string[];
 }
@@ -94,7 +96,8 @@ export const BEAD = 18;
 export const FOE = 44;
 /** The count begins a little over the picture. */
 export const COUNT = 16;
-export const ROW_PAD = { x: 14, value: 34 } as const;
+/** A row of the settings: beside its words, around its value, and how high a line of its name and of what it does is. */
+export const ROW_PAD = { x: 14, value: 34, name: 20, line: 15 } as const;
 
 type Shape = 'upright' | 'wide' | 'low';
 const shapeOf = (w: number, h: number): Shape => (w <= h * 1.15 ? 'upright' : h < 480 ? 'low' : 'wide');
@@ -234,8 +237,19 @@ export function stand(things: readonly Thing[], { glass, widthOf, copy, pages }:
     put(thing, hex(right - inward - x, top + TILE + y, TILE));
   });
   const [timeWide, timeHigh] = isStacked ? [1, time.length] : [time.length, 1];
-  const timeFrom = right - 2 * inward - (timeWide - 1) * pitch;
+  let timeFrom = right - 2 * inward - (timeWide - 1) * pitch;
   const timeEnd = top + TILE + Math.max(TILE, finger / 2) + (timeHigh - 1) * pitch;
+
+  // On a very low glass the camera's have no row between time and what is next: they go on beside time.
+  const isBeside = shape === 'low' && bottom - DOCK - timeEnd - GAP < pitch;
+  if (isBeside) {
+    const slots = Math.floor((timeFrom - keep - GAP) / pitch);
+    const shown = fold(of('camera'), slots, pages.get(`${MORE}camera`) ?? 0, copy.more);
+    shown.forEach((thing, i) => {
+      if (!thing.isGone) put(thing, hex(timeFrom - pitch + inward - i * pitch, top + TILE, TILE));
+    });
+    timeFrom -= shown.length * pitch;
+  }
 
   // What tells of the game stands in the middle: below the keep's and time, or between them on a low glass. Where that is
   // too narrow, it stands at the left under the waves.
@@ -288,13 +302,19 @@ export function stand(things: readonly Thing[], { glass, widthOf, copy, pages }:
     const isRow = shape === 'upright' && who + buttonWide(button) + 20 <= wide;
     // Many of them: the button goes below, and the wave's name beside them, or the plate would hide too much.
     const beside = 26 + widthOf(title, FONTS.wave);
-    const isBeside = shape === 'upright' && !isRow && beside + who <= wide;
+    const isNamed = shape === 'upright' && !isRow && beside + who <= wide;
     const most = Math.max(1, Math.floor((wide - 10) / pitch));
     const more = (Math.ceil(foes.length / most) - 1) * FOE;
-    const tall = isRow ? Math.max(74, high + 24) : (isBeside ? 52 : 68) + more + high + 10;
+    const tall = isRow ? Math.max(74, high + 24) : (isNamed ? 52 : 68) + more + high + 10;
     const x = shape === 'upright' ? (w - wide) / 2 : right - wide;
     const y = bottom - tall;
-    const row = { x: x + (isBeside ? beside : 10) + FOE / 2, y: y + (isBeside ? 28 : 45), pitch, most, isBeside };
+    const row = {
+      x: x + (isNamed ? beside : 10) + FOE / 2,
+      y: y + (isNamed ? 28 : 45),
+      pitch,
+      most,
+      isBeside: isNamed,
+    };
     put(coming, { x, y, w: wide, h: tall }, { row });
     const span = isRow ? buttonWide(button) : wide - 24;
     put(button, { x: x + wide - span - 12, y: isRow ? y + (tall - high) / 2 : bottom - high - 11, w: span, h: high });
@@ -327,15 +347,22 @@ export function stand(things: readonly Thing[], { glass, widthOf, copy, pages }:
       if (!thing.isGone) put(thing, hex(x, y, TILE));
     });
   }
-  stack('camera', bottom - DOCK, free, true, shape === 'low');
+  // Room for two at least, if need be from what is kept free for what is next and it does not use.
+  const nextFrom = Math.min(bottom, ...placed.filter(({ place }) => place === 'next').map(({ hit }) => hit.y)) - GAP;
+  const cameraEnd = Math.max(bottom - DOCK, Math.min(free + (shape === 'low' ? 1 : 2) * pitch, nextFrom));
+  if (!isBeside) stack('camera', cameraEnd, free, true, shape === 'low');
   const mapEnd = shape === 'upright' ? bottom - DOCK : bottom;
+  const peopleFrom = isBetween || shape === 'wide' ? wavesEnd : under;
   let peopleEnd = mapEnd;
   for (const thing of of('map')) {
     const ratio = thing.ratio ?? 1;
-    const wide = Math.min(108, w * 0.3, Math.min(120, h * 0.3) * ratio);
+    const tall = Math.min(120, h * 0.3, mapEnd - peopleFrom);
+    // Smaller than that it tells nothing.
+    if (tall < 40) continue;
+    const wide = Math.min(108, w * 0.3, tall * ratio);
     peopleEnd = put(thing, { x: left, y: mapEnd - wide / ratio, w: wide, h: wide / ratio }).y - GAP;
   }
-  stack('people', peopleEnd, isBetween || shape === 'wide' ? wavesEnd : under, false, false);
+  stack('people', peopleEnd, peopleFrom, false, false);
 
   // What points out of the screen, as near to that way as there is room.
   for (const thing of of('edge')) {
@@ -412,8 +439,12 @@ export function stand(things: readonly Thing[], { glass, widthOf, copy, pages }:
       if (thing.face.as !== 'row') return;
       const at = { x: x + GAP + Math.floor(i / each) * cell, y: y + head + (i % each) * tall, w: cell, h: tall };
       const value = widthOf(thing.face.value, FONTS.value) + ROW_PAD.value;
-      const lines = broken(thing.face.line, cell - value - 3 * ROW_PAD.x, FONTS.about, widthOf);
-      put(thing, at, { lines });
+      const most = cell - value - 3 * ROW_PAD.x;
+      const title = broken(thing.face.name, most, FONTS.row, widthOf);
+      const lines = broken(thing.face.line, most, FONTS.about, widthOf);
+      // Where not all of it has room, the name is what counts.
+      const isAll = title.length * ROW_PAD.name + lines.length * ROW_PAD.line + 4 <= tall;
+      put(thing, at, { title, lines: isAll ? lines : [] });
     });
   }
 }

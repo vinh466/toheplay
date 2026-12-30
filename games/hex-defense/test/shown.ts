@@ -68,7 +68,9 @@ export async function restsAndGoesOn(page: Page, hand: Hand): Promise<void> {
 
   await press('again');
   await expect(named(page, 'Bỏ ván này?')).toBeVisible();
-  expect(await towers(page), 'one touch loses nothing').toHaveLength(2);
+  await press('again');
+  expect(await towers(page), 'neither one touch nor two at once lose anything').toHaveLength(2);
+  await page.waitForTimeout(600);
   await press('again');
   await expect.poll(() => towers(page)).toEqual([]);
   await expect(named(page, horn(1))).toBeVisible();
@@ -99,7 +101,7 @@ export async function takesSettings(page: Page, hand: Hand): Promise<void> {
   await press('scope');
   const small = await page.locator('#set-size').boundingBox();
   await press('set-size');
-  await expect(named(page, /^Cỡ nút và chữ: Lớn · map này/)).toBeVisible();
+  await expect(named(page, /^Cỡ nút và chữ: Lớn\. Chỉ cho map này/)).toBeVisible();
   const large = await page.locator('#set-size').boundingBox();
   expect(large?.height, 'it is larger at once').toBeGreaterThan((small?.height ?? 0) * 1.05);
   expect((await kept(page)).settings.maps).toEqual({ first: { [`size.${await device(page)}`]: 'large' } });
@@ -108,6 +110,8 @@ export async function takesSettings(page: Page, hand: Hand): Promise<void> {
   expect((await kept(page)).settings).toEqual({ all: {}, maps: {} });
   await press('set-palette');
 
+  // Also when the keys are on nothing, as after a click between two rows.
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press('Escape');
   await expect(named(page, 'Rời game')).toBeVisible();
   await page.keyboard.press('Escape');

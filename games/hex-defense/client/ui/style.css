@@ -15,6 +15,8 @@ body {
   height: 100%;
   margin: 0;
   overscroll-behavior: none;
+  /* Two fingers zoom the land, never the page, also where a button or the settings lie over it. */
+  touch-action: none;
 }
 /* A phone lays a colour over what is touched, chooses words on a long touch and offers its menu. The game answers a
    finger itself. */
@@ -90,7 +92,7 @@ button {
   cursor: pointer;
   font: inherit;
   padding: 0;
-  touch-action: manipulation;
+  touch-action: none;
 }
 /* The HUD draws them. They are here for a finger, for keys and for who listens. */
 .hands > * {
@@ -103,30 +105,6 @@ button {
 }
 .hands button[aria-disabled="true"] {
   cursor: default;
-}
-/* Where the HUD's layer cannot be drawn they show themselves. */
-.plain > .layer {
-  display: none;
-}
-.plain > .hands > * {
-  align-content: center;
-  background: var(--plate);
-  border-radius: 12px;
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 1.1;
-  text-align: center;
-  white-space: normal;
-}
-.plain > .hands > #aside {
-  background: rgb(29 18 64 / 70%);
-  color: transparent;
-}
-.plain > .hands > button:focus-visible {
-  outline: 3px solid #ffffff;
-}
-.plain > .hands > #sheet {
-  align-content: start;
 }
 .unseen {
   clip-path: inset(50%);
@@ -223,4 +201,29 @@ button {
     scale: none;
     transition: none;
   }
+}
+
+/* Where the HUD's layer cannot be drawn they show themselves. */
+.plain > .layer {
+  display: none;
+}
+.plain > .hands > * {
+  align-content: center;
+  background: var(--plate);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.1;
+  text-align: center;
+  white-space: normal;
+}
+.plain > .hands > #aside {
+  background: rgb(29 18 64 / 70%);
+  color: transparent;
+}
+.plain > .hands > button:focus-visible {
+  outline: 3px solid #ffffff;
+}
+.plain > .hands > #sheet {
+  align-content: start;
 }

@@ -198,3 +198,46 @@ export function playing(now: Seen, copy: Copy): Thing[] {
   }
   return list;
 }
+
+/** What stands over the land while the player rests: a honeycomb around "go on". */
+export interface Resting {
+  readonly wave: number;
+  readonly waves: number;
+  readonly isMuted: boolean;
+  /** The player asked for a new game, and was asked back whether this one may go. */
+  readonly isSure: boolean;
+  /** What went wrong, in place of the hint. */
+  readonly trouble?: string | undefined;
+}
+
+export function pause({ wave, waves, isMuted, isSure, trouble }: Resting, copy: Copy): Thing[] {
+  const words = copy.pause;
+  const at = wave > 0 ? `${copy.waveOf(wave, waves)}. ` : '';
+  const cell = (id: string, icon: Icon, name: string, tone: Tone = 'tile'): Thing => ({
+    id,
+    place: 'around',
+    face: { as: 'tile', tone, icon, name },
+    says: name,
+    press: 'on',
+  });
+  return [
+    { id: 'aside', place: 'ground', face: { as: 'veil' }, says: words.aside, press: 'on' },
+    {
+      id: 'title',
+      place: 'head',
+      face: { as: 'words', text: words.title, line: trouble ?? at + words.hint },
+      says: `${words.title}. ${trouble ?? at}`,
+    },
+    {
+      id: 'on',
+      place: 'middle',
+      face: { as: 'tile', tone: 'next', icon: 'play', name: words.on },
+      says: words.on,
+      press: 'on',
+    },
+    cell('again', 'again', isSure ? words.sure : words.again, isSure ? 'away' : 'tile'),
+    cell('settings', 'gear', copy.settings.title),
+    cell('leave', 'door', words.leave),
+    cell('sound', isMuted ? 'mute' : 'sound', isMuted ? words.muted : words.loud),
+  ];
+}
