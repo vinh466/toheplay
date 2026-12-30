@@ -186,15 +186,31 @@ grep -q "server: https://127.0.0.1:$api_port" "$KUBECONFIG" || fail "the kubecon
 # platforms and build attestations, which the cluster's import does not take.
 log "importing the images"
 docker save --platform linux/amd64 --output "$work/images.tar" "${images[@]}" "$postgres_image" "$idp_image"
-k3d image import --cluster "$cluster" "$work/images.tar" >"$work/k3d-import.log" 2>&1 || {
-  cat "$work/k3d-import.log" >&2
-  fail "k3d image import"
+# The first of the images that the cluster does not have; nothing when it has them all.
+missing_image() {
+  local imported image
+  imported="$(docker exec "k3d-$cluster-server-0" ctr --namespace k8s.io images list --quiet || true)"
+  for image in "${images[@]}" "docker.io/library/$postgres_image" "$idp_image"; do
+    grep -qxF "$image" <<<"$imported" || {
+      echo "$image"
+      return
+    }
+  done
 }
-rm -f "$work/images.tar"
-imported="$(docker exec "k3d-$cluster-server-0" ctr --namespace k8s.io images list --quiet)"
-for image in "${images[@]}" "docker.io/library/$postgres_image" "$idp_image"; do
-  grep -qxF "$image" <<<"$imported" || fail "$image is not in the cluster after the import"
+# Twice at most: k3s may start again once in its first seconds, which cuts an import short, and k3d calls it a success.
+for attempt in 1 2; do
+  k3d image import --cluster "$cluster" "$work/images.tar" >"$work/k3d-import.log" 2>&1 || {
+    cat "$work/k3d-import.log" >&2
+    fail "k3d image import"
+  }
+  missing="$(missing_image)"
+  [[ -n "$missing" ]] || break
+  cat "$work/k3d-import.log" >&2
+  [[ "$attempt" == 1 ]] || fail "$missing is not in the cluster after the import"
+  log "$missing is not in the cluster after the import; importing once more"
+  kubectl wait --for=condition=Ready node --all --timeout=60s >/dev/null || fail "the cluster's node is not ready"
 done
+rm -f "$work/images.tar"
 
 # Secrets from files of the run's own, never from the command line.
 (
