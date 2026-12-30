@@ -49,8 +49,8 @@ export interface PlayOf extends FromPage {
   readonly calm: boolean;
   /** The hub lets the game go on. */
   isAwake(): boolean;
-  /** Told of each scene of this game: the first, and the one with the models that came late. */
-  opened?(scene: LevelScene): void;
+  /** Told of each scene of this game: the first, and the one with the models that came late. The game is not here yet. */
+  opened?(scene: LevelScene, state: State): void;
 }
 
 export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: PlayOf): Play {
@@ -72,7 +72,7 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
     });
     opened.setQuality(page.settings.get('picture'));
     opened.setHour(hourOf(look, state.wave));
-    page.opened?.(opened);
+    page.opened?.(opened, state);
     return opened;
   };
   let scene = open(pieces);
