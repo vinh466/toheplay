@@ -12,6 +12,15 @@ import { walk } from '../client/ui/board.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { tryPage } from '../tools/try.ts';
 import type { Trying } from '../tools/trying.ts';
+import {
+  atOnce,
+  byDoubleClick,
+  byFinger,
+  byNumbers,
+  byPointing,
+  staysAtItsBlock,
+  staysWhenModelsCome,
+} from './acting.ts';
 import { spots } from './bot.ts';
 import {
   A_WALK,
@@ -124,7 +133,6 @@ async function acrossTheValley(page: Page, hand: Hand): Promise<void> {
   await hand.tap(page, await where(page, far));
   await named(page, /^Cung/).click();
   await expect.poll(() => towers(page)).toEqual([hexKey(far)]);
-  await named(page, 'Đóng').click();
 
   // Home by its button, and back by the small map.
   if (!isFar) return;
@@ -198,6 +206,8 @@ async function byKeys(page: Page): Promise<void> {
   }
   await named(page, /^Cung/).focus();
   await page.keyboard.press('Enter');
+  await expect(page.locator('#card')).toBeVisible();
+  await page.keyboard.press('Enter');
   await expect.poll(() => towers(page)).toEqual([hexKey(at as Hex)]);
 }
 
@@ -208,14 +218,15 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
   const far = (a: Hex, b: Hex) => Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs(a.q + a.r - b.q - b.r));
   // A cell beside the road, the road next to it, and the road beyond any reach, where it runs straight and so through the
   // middle of its cell.
-  const chosen = free.find((hex) => road.some((one) => far(one, hex) === 1)) as Hex;
+  // The upper one, so that its card leaves the lower part of the land in sight.
+  const chosen = free.filter((hex) => road.some((one) => far(one, hex) === 1)).toSorted((a, b) => a.r - b.r)[0] as Hex;
   const inside = road.find((one) => far(one, chosen) === 1);
-  const outside = road.find((one, i) => {
+  const outside = road.filter((one, i) => {
     const [before, after] = [road[i - 1], road[i + 1]];
     const isStraight = before && after && before.q + after.q === 2 * one.q && before.r + after.r === 2 * one.r;
     return isStraight && far(one, chosen) > 3;
   });
-  if (!inside || !outside) throw new Error('no such road');
+  if (!inside || outside.length === 0) throw new Error('no such road');
   // All of it is in sight, so two buttons lead nowhere: they are gone, and the land there can be touched.
   const gone = page.getByLabel('Cả bản đồ', { exact: true });
   await expect(gone).toBeHidden();
@@ -227,20 +238,34 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
     place.y + place.height * 1.5,
   ] as const);
   expect(under, 'where a button was').toBe('board');
-  const points = [await where(page, inside), await where(page, outside), await where(page, chosen)];
+  // First it is chosen, for the land may glide a little to make room for its buttons.
+  await hand.tap(page, await where(page, chosen));
+  await expect(named(page, /^Cung/)).toBeVisible();
+  await rests(page);
+  await page.waitForTimeout(400);
+  const points = await Promise.all([inside, chosen, ...outside].map((hex) => where(page, hex)));
   const plain = await colours(page, points);
-  await hand.tap(page, points[2] as Spot);
-  await expect(named(page, 'Đóng')).toBeVisible();
-  await page.waitForTimeout(150);
+  await named(page, /^Cung/).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#card')).toBeVisible();
+  await page.waitForTimeout(400);
   const lit = await colours(page, points);
   const [red, , blue] = [0, 1, 2].map((i) => (lit[0]?.[i] ?? 0) - (plain[0]?.[i] ?? 0)) as [number, number, number];
   expect(red, 'the road in reach is lit').toBeGreaterThan(8);
   expect(red, 'and warmer').toBeGreaterThan(blue + 8);
-  expect(lit[1], 'the road beyond is as it was').toEqual(plain[1]);
-  expect(lit[2], 'the chosen block is lit').not.toEqual(plain[2]);
-  await named(page, 'Đóng').click();
-  await page.waitForTimeout(150);
+  // Where neither the card nor a button lies over it.
+  const bare = await page.evaluate(
+    (all) => all.flatMap(({ x, y }, i) => (document.elementFromPoint(x, y)?.id === 'board' && i > 1 ? [i] : [])),
+    points,
+  );
+  expect(bare.length, 'some of the road beyond is in sight').toBeGreaterThan(0);
+  for (const i of bare) expect(lit[i], 'the road beyond is as it was').toEqual(plain[i]);
+  expect(lit[1], 'a pale tower stands on the block').not.toEqual(plain[1]);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
   expect(await colours(page, points), 'all is as it was').toEqual(plain);
+  await page.keyboard.press('Escape');
+  await rests(page);
 
   // Enemies by the keep, out of sight: an arrow, which leads there and is gone then.
   await named(page, 'Lại gần').click();
@@ -324,7 +349,7 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
 }
 
 const PHONE = { viewport: { width: 360, height: 700 }, hasTouch: true, isMobile: true };
-const COMPUTER = { viewport: { width: 1000, height: 700 } };
+const COMPUTER = { viewport: { width: 1000, height: 700 }, hasTouch: false };
 const RUNS = [
   { name: 'Chromium by touch', engine: chromium, options: PHONE, hand: byTouch },
   { name: 'Chromium by mouse', engine: chromium, options: COMPUTER, hand: async () => byMouse },
@@ -359,6 +384,27 @@ try {
         ['first&late=1', 'models late in a pause', { reducedMotion: 'reduce' }, lateInAPause],
         ['first&late=1', 'keys and the wheel', {}, keysAndWheel],
         ['first', 'what one can pay', {}, async (page: Page) => whatOneCanPay(page, await hand(page))],
+        ...(options.hasTouch ? ([['first', 'acts by finger', {}, byFinger]] as const) : []),
+        ...(name === 'Chromium by touch' ? ([['first', 'the card at once', {}, atOnce]] as const) : []),
+        ...(name === 'Chromium by touch'
+          ? []
+          : ([
+              [
+                'first',
+                'acts by pointing',
+                {},
+                async (page: Page) => byPointing(page, await (hand as (page: Page) => Promise<Hand>)(page)),
+              ],
+            ] as const)),
+        ...(options.hasTouch
+          ? ([
+              ['first', 'acts where the block is', {}, staysAtItsBlock],
+              ['thung-lung&late=1', 'acts when models come', {}, staysWhenModelsCome],
+            ] as const)
+          : ([
+              ['first', 'acts not by a double click', { viewport: { width: 1000, height: 560 } }, byDoubleClick],
+            ] as const)),
+        ['first', 'acts by numbers', {}, byNumbers],
         ['first', 'rests and goes on', {}, async (page: Page) => restsAndGoesOn(page, await hand(page))],
         ['first', 'the settings', {}, async (page: Page) => takesSettings(page, await hand(page))],
         ['first', 'the HUD at rest', {}, async (page: Page) => isDrawnWhenItChanges(page, await hand(page))],

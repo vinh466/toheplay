@@ -52,3 +52,11 @@ export function alongRoad(map: GameMap, road: Road, distance: number): Vector3Li
   const at = { q: from.q + (to.q - from.q) * part, r: from.r + (to.r - from.r) * part };
   return { ...toWorld(at.q, at.r), y: surfaceAt(map, at) };
 }
+
+/** The chosen block with what stands on it, or may stand there soon, on the glass: its middle, its two ends, and half its width. */
+export interface Block {
+  readonly x: number;
+  readonly top: number;
+  readonly low: number;
+  readonly half: number;
+}

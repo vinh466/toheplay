@@ -25,6 +25,12 @@ export type Place =
   | 'map'
   | 'note'
   | 'edge'
+  /** At the chosen cell: its buttons, its card; and the panel, with what closes it. */
+  | 'above'
+  | 'below'
+  | 'card'
+  | 'facts'
+  | 'close'
   | 'ground'
   | 'head'
   | 'middle'
@@ -42,6 +48,14 @@ export interface Foes {
   readonly count: number;
 }
 
+/** How many of a kind a tower is good for: now, with what is looked at, and at most with what there is here. */
+export interface Strength {
+  readonly kind: EnemyKind;
+  readonly now?: number;
+  readonly next: number;
+  readonly most: number;
+}
+
 /** How a thing looks. */
 export type Face =
   /** A tile of the map: a picture, a short text, or a picture with its name under it. */
@@ -57,6 +71,40 @@ export type Face =
   | { readonly as: 'sheet'; readonly title: string }
   /** One setting: its name, a line about it, and its value. */
   | { readonly as: 'row'; readonly name: string; readonly line: string; readonly value: string }
+  /** Something to do at a cell. The next touch does it when it is `ready`, or `sure` for what cannot be taken back. */
+  | {
+      readonly as: 'act';
+      readonly picture?: string;
+      readonly icon?: Icon;
+      readonly name: string;
+      readonly gold?: string;
+      readonly is: 'plain' | 'ready' | 'sure' | 'locked';
+      readonly isDear: boolean;
+      readonly isAside: boolean;
+    }
+  /** What one would get. `lines`: every sentence that may stand there, for it keeps room for the longest. */
+  | {
+      readonly as: 'card';
+      readonly name: string;
+      readonly steps: readonly [number, number];
+      readonly line: string;
+      readonly lines: readonly string[];
+      readonly about?: string;
+      readonly strengths?: readonly Strength[];
+      readonly numbers?: readonly (readonly [name: string, value: string])[];
+      readonly hint: string;
+      readonly isTrouble: boolean;
+    }
+  | {
+      readonly as: 'facts';
+      readonly title: string;
+      readonly line: string;
+      readonly about: string;
+      readonly strengths: readonly Strength[];
+      readonly rows: readonly (readonly [name: string, value: string])[];
+      readonly aheadIs: string;
+      readonly ahead: readonly { readonly picture: string; readonly name: string }[];
+    }
   | { readonly as: 'veil' }
   /** An element of the page itself, which stands where the list says. */
   | { readonly as: 'page' };
@@ -94,8 +142,10 @@ export interface Seen {
   readonly coming: readonly { readonly enemy: EnemyKind; readonly count: number }[];
   /** The player let time stand, and looks at the land. */
   readonly isStill: boolean;
+  /** The panel of a tower is open: it takes the place of whatever is not needed to read it. */
+  readonly isBook?: boolean;
   readonly note: string;
-  /** What is done with a chosen cell, or the end of the game, in the page's own panel: how high it is. */
+  /** The end of the game, in the page's own panel: how high it is. */
   readonly panel?: number | undefined;
   readonly view: {
     readonly isWhole: boolean;
@@ -142,7 +192,7 @@ export function foesOf(groups: Seen['coming']): Foes[] {
 }
 
 export function playing(now: Seen, copy: Copy): Thing[] {
-  const { lives, gold, wave, phase, speed, isStill, note, panel, view, danger } = now;
+  const { lives, gold, wave, phase, speed, isStill, isBook = false, note, panel, view, danger } = now;
   const list: Thing[] = [
     {
       id: 'counts',
@@ -169,6 +219,8 @@ export function playing(now: Seen, copy: Copy): Thing[] {
     const says = copy.look.danger;
     list.push({ id: 'danger', place: 'edge', face: { as: 'sign', text: says }, says, press: 'on', at: danger });
   }
+
+  if (isBook) return list.filter(({ place }) => place !== 'waves' && place !== 'note');
 
   const wide = { press: view.isWhole ? 'off' : 'on', isGone: view.isWhole && view.isSettled } as const;
   tile('nearer', 'camera', 'nearer', copy.look.nearer, { press: view.isNearest ? 'off' : 'on' });

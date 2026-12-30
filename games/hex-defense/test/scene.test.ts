@@ -219,7 +219,13 @@ describe('the chosen block', () => {
   function blockOn() {
     const scene = new Scene();
     const material = new MeshBasicMaterial();
-    const ground = { material, reach: new Vector3(), lift: new Vector4(0, 0, 0, 0), ink: new Color() };
+    const ground = {
+      material,
+      reach: new Vector3(),
+      wider: { value: 0 },
+      lift: new Vector4(0, 0, 0, 0),
+      ink: new Color(),
+    };
     const built: string[] = [];
     let changed = 0;
     const build = (hex: Hex) => {

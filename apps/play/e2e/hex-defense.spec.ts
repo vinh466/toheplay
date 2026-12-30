@@ -49,15 +49,19 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
   await board.press('ArrowRight');
   await game.getByRole('button', { name: /^Cung/ }).click();
   await expect.poll(() => towers(page)).toEqual(['arrow 0']);
-  await expect(game.getByText('Cung, cấp 1', { exact: true })).toBeVisible();
-  await game.getByRole('button', { name: /^Nâng cấp/ }).click();
+  // One builds elsewhere next, so its buttons are gone; back on the same cell are those of the tower.
+  await expect(game.getByRole('button', { name: /^Cung/ })).toBeHidden();
+  await board.press('ArrowRight');
+  await expect(game.locator('#card')).toContainText('Cung, cấp 1');
+  await game.getByRole('button', { name: /^Nâng, 60 vàng/ }).click();
   await expect.poll(() => towers(page)).toEqual(['arrow 1']);
   expect((await kept(page))?.game?.gold).toEqual([40]);
 
-  await game.getByRole('button', { name: 'Đóng' }).click();
   await context.setOffline(true);
   await game.getByRole('button', { name: horn(1) }).click();
   await expect(game.getByText('Đợt 1 đang tới.')).toBeVisible();
+  // Or all of the wave would come at the time for reading.
+  await expect(game.getByRole('button', { name: /^Nâng/ }), 'who calls a wave has done reading').toBeHidden();
   await game.getByRole('button', { name: 'Tốc độ 1×' }).click();
   await game.getByRole('button', { name: 'Tốc độ 2×' }).click();
   await expect(game.getByRole('button', { name: horn(2) })).toBeVisible({ timeout: 60_000 });
@@ -101,8 +105,15 @@ test('a finger chooses a cell, builds and sells, and lets go of the cell with a 
   await expect(cannon).toBeEnabled();
   await cannon.click();
   await expect.poll(() => towers(page)).toEqual(['cannon 0']);
-  await expect(game.getByRole('button', { name: /^Nâng cấp/ }), 'not enough gold').toBeDisabled();
-  await game.getByRole('button', { name: /^Bán/ }).click();
+  await board.click({ position: { x: box.width / 2, y: box.height * 0.62 } });
+  await expect(game.getByRole('button', { name: /^Nâng, .*Còn thiếu/ }), 'not enough gold').toBeVisible();
+  // Selling asks, and two touches at once are one that slipped.
+  await game.getByRole('button', { name: /^Bán, được lại/ }).click();
+  const sure = game.getByRole('button', { name: /^Bán thật\?/ });
+  await expect(sure).toBeVisible();
+  expect(await towers(page)).toEqual(['cannon 0']);
+  await page.waitForTimeout(600);
+  await sure.click();
   await expect.poll(() => towers(page)).toEqual([]);
   await board.click({ position: { x: box.width / 2, y: box.height * 0.62 } });
   await expect(cannon).toBeVisible();
@@ -144,7 +155,12 @@ test.describe('on a phone', () => {
     await expect(small).toBeHidden();
     // Back at once to a game that goes on.
     await board.tap({ position: { x: box.width / 2, y: box.height * 0.62 } });
-    await game.getByRole('button', { name: /^Pháo/ }).tap();
+    // With a finger the first touch shows what it would be, the second builds it.
+    const cannon = game.getByRole('button', { name: /^Pháo/ });
+    await cannon.tap();
+    await expect(game.locator('#card')).toContainText('Chạm lần nữa để xây');
+    expect((await towers(page)) ?? []).toEqual([]);
+    await cannon.tap();
     await expect.poll(() => towers(page)).toEqual(['cannon 0']);
   });
 });
@@ -166,7 +182,6 @@ test.describe('the models', () => {
     await game.locator('#board').press('ArrowRight');
     await game.getByRole('button', { name: /^Cung/ }).click();
     await expect.poll(() => towers(page)).toEqual(['arrow 0']);
-    await game.getByRole('button', { name: 'Đóng' }).click();
     await game.getByRole('button', { name: horn(1) }).click();
     await game.getByRole('button', { name: 'Tốc độ 1×' }).click();
     await game.getByRole('button', { name: 'Tốc độ 2×' }).click();
@@ -175,6 +190,9 @@ test.describe('the models', () => {
   });
 
   test('come late, and take the place of the plain shapes in the game under way', async ({ page, backend }) => {
+    // A picture of the land takes a busy machine up to 2.5 s, and it takes several.
+    test.slow();
+    const looking = { timeout: 20_000 };
     const late = Promise.withResolvers<void>();
     await page.route(MODELS, async (route) => {
       await late.promise;
@@ -186,6 +204,7 @@ test.describe('the models', () => {
     await board.press('ArrowRight');
     await frame(page).getByRole('button', { name: /^Cung/ }).click();
     await expect.poll(() => towers(page)).toEqual(['arrow 0']);
+    await board.press('ArrowRight');
     // Between waves the picture stands still once the block is up and the buttons that lead nowhere are gone, so another
     // picture is other shapes.
     await expect(frame(page).getByLabel('Cả bản đồ', { exact: true })).toBeHidden();
@@ -195,11 +214,11 @@ test.describe('the models', () => {
       plain = await board.screenshot();
       return plain.equals(before);
     };
-    await expect.poll(isStill, 'it comes to stand still').toBe(true);
+    await expect.poll(isStill, { ...looking, message: 'it comes to stand still' }).toBe(true);
     late.resolve();
-    await expect.poll(async () => (await board.screenshot()).equals(plain)).toBe(false);
+    await expect.poll(async () => (await board.screenshot()).equals(plain), looking).toBe(false);
     expect(await towers(page)).toEqual(['arrow 0']);
-    await expect(frame(page).getByText('Cung, cấp 1', { exact: true })).toBeVisible();
+    await expect(frame(page).locator('#card'), 'and the cell is still chosen').toContainText('Cung, cấp 1');
   });
 });
 

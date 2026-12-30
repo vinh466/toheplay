@@ -45,7 +45,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `client/scene/` | The picture: camera and what moves it, land, one file for each tower and enemy, what moves, the chosen block, hours | `rules`, `content`, Three.js |
 | `client/settings/` | What a player can set, and which value holds | nothing |
 | `client/hud/` | What is on the screen beside the land, as a list; where each thing stands; its drawing and its real buttons | `rules`, `content`, `client/settings`, `client/ui` for words, Three.js in what draws |
-| `client/ui/` | The panel at a chosen cell, words, letters, fingers and keys on the map, the small map: plain DOM | `rules`, `content`, `client/settings`, the SDK for its types |
+| `client/ui/` | How the game ended, words, letters, fingers and keys on the map, the small map: plain DOM | `rules`, `content`, `client/settings`, the SDK for its types |
 | `client/net/` *(td-coop)* | A seat in a room | `rules` |
 | `client/` | The flow, the clock, the save; the only place that knows all of the above | everything |
 
@@ -152,7 +152,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **Three.js on WebGL.** No other package draws: tried beside Three.js' own ways, the one for instances was three times
   slower.
 - **Layers, from the bottom:** water, land, things that stand on it, enemies and towers, soft light; then [the
-  HUD](#9-the-hud-panels-and-input) on a canvas of its own, and the panel in DOM.
+  HUD](#9-the-hud-panels-and-input) on a canvas of its own.
 - **The land is made of the free pack's pieces,** one for each cell: `tiles.ts` finds it by the sides at which a road, a
   river or the sea goes on, and how it is turned. They are merged in squares of about 45 cells. Each is one mesh with
   near shapes and simpler far ones, of which a picture draws one part. A square off the screen is not drawn. Near shapes
@@ -237,9 +237,9 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   what is taken.
 - **`assets/credits.json`** names each source: page, author, licence, the day it was read, the fingerprint of the file.
   A file without an entry fails a test (REQ-GAMES-012).
-- **The pictures on buttons and in panels are taken from the models themselves** *(td-act)*, by the step that bakes
-  these: every tower, form and enemy by day, in one image. They cannot differ from what stands on the land, and opening
-  the game does no work for them.
+- **The pictures on buttons and in panels are taken from the models themselves,** when they are first shown
+  (`hud/portraits.ts`), and again when better models come. They cannot differ from what stands on the land, and a phone
+  loads nothing for them.
 - **No pictures inside models:** the platform's policy refuses `blob:` addresses, and a corner that names its colour
   needs none.
 - **Loading:** land and towers are one file. The game waits for it at most 1.5 seconds `[A]`, behind the hub's own sign
@@ -284,40 +284,38 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   the pause the game does not take it, so the player leaves
   ([ADR-0018](../decisions/0018-a-game-may-hold-the-whole-screen.md)).
 
-- The panel at a chosen cell is plain DOM, until *td-act*. It is built again only when what it is for changes: WebKit
-  drops a click whose button was replaced under the finger.
-- A button asks `allowed()` and holds its command; keys press the same buttons.
+- A button at a cell holds its command, and whether the rules take it; keys press the same buttons.
 - Words live in one file for each language; no word is in the code of a panel.
 
-**Acting on a cell** *(td-act; what the player gets is [on the game's
-page](../product/games/hex-defense.md#acting-on-a-cell), open in
-[Q-049](../questions.md#q-049-where-do-the-actions-of-a-chosen-cell-stand) to
-[Q-051](../questions.md#q-051-how-does-a-tower-say-what-it-does))*. The screen knows no tower by name. It draws lists,
-and each list answers one question about the state; so a new tower, form or setting is a line of data, and buttons, keys
+**Acting on a cell** (`hud/actions.ts`, `hud/chosen.ts`, `hud/near.ts`; what the player gets is [on the game's
+page](../product/games/hex-defense.md#acting-on-a-cell)). The screen knows no tower by name. It draws lists, and each list answers one question about the state; so a new tower, form or setting is a line of data, and buttons, keys
 and spoken labels never disagree.
 
 | Question | Asked of | Answer |
 | --- | --- | --- |
-| What can be done here? | `actionsOf(state, me, cell)` | A list: which side of the block, name, picture, price or gain, allowed, too dear or not and why; the command it gives, or the panel it opens |
-| What is this tower? | `factsOf(tower)` | A list of name and number, in order, only those that apply |
-| What is it worth here? | the trial table | How many of a crowd, of those with armour, of the large ones |
-| What is there to choose? | one list for each panel: `forms`, `aim`, `facts` | Options with picture, name, line, price and why not; notes; what comes next; the one button |
-| Where does all of it stand? | `placeNear(way, sizes, block, free part of the screen)` | A box for each button and for the card, and how far the map must glide |
+| What can be done here? | `actionsOf(level, state, me, cell)` | A list: which side of the block, name, picture, price or gain, too dear or not and by how much; the command it gives, or none if it opens the panel |
+| What is this tower? | `factsOf(form)` | A list of name and number, in order, only those that apply |
+| What is it worth here? | the trial table, `rules/trial.ts` | How many of a crowd, of those with armour, of the large ones |
+| What is there to choose or read? | one list for each panel: `facts`; `forms` and `aim` *(td-forms)* | Options with picture, name, line, price and why not; notes; what comes next; the one button |
+| Where does all of it stand? | `placeNear(way, parts, block, free part of the screen)` | A box for each button and for the card, and how far the map must glide |
 
 - **One panel draws every such list.** A fourth use is a new list, not a new panel. A sheet at the bottom upright on a
-  phone, a column at the right otherwise; on a low screen the options stand in a row and only the chosen one is
-  explained.
+  phone, a column at the right otherwise. What has no room is left out, the plain numbers last.
 - **The placing is a pure function.** It gets sizes and gives boxes, and touches neither the DOM nor the camera. So the
   page and the test ask the same function: the test asks it about every cell of every level on three screens. The four
-  ways of Q-049 are one word in it.
-- **The buttons follow the block** when the map moves, by moving them, not by making them anew. They are made again only
-  when their list changes, which also keeps WebKit's clicks.
+  ways of Q-049 are one word in it. Where the wished one has no room it takes the next that needs less, and then a card
+  without its sentence; which one is asked of the sizes alone, so it does not change while the land glides.
+- **The land makes room** (`scene.arrange`): the view asks how far all of it is off, flies there, may go a little beyond
+  the land's edge for it, and comes back when the cell is let go. The buttons are placed for where the view goes to.
+- **The buttons follow the block** in the same picture when a player moves the map. Moved so far that they would no
+  longer stand at it, they go, and a tap on the block brings them back.
 - **The trial table** plays the real rules on a few cells: this tower, the towers within four cells, one road, and a
   line of enemies as strong as those of the next wave. Who falls stands up again at once, so a blow larger than what was
   left is not counted. Run to its end twice, with the tower and without, it gives the three numbers of the card. Run for
-  ever it is the film of a last form, drawn by the same scene in pale figures. So what is shown before paying is what
+  ever it is the film of a last form, drawn by the same scene in pale figures *(td-forms)*. So what is shown before paying is what
   one gets, and nobody keeps a second set of numbers. A last form is asked about the last wave, everything else about
-  the next. It lives in `rules/`, which the lab uses too, and each answer is kept until the wave or a neighbour changes.
+  the next. It lives in `rules/`, and each answer is kept until the wave or a neighbour changes. Those of a chosen cell
+  are found one between two pictures, before they are asked; only the first card of one's own tower waits for its own.
 - **A preview is no command.** It stays on one phone, never enters the state, and never goes through the room.
 
 ## 10. Together
@@ -368,8 +366,8 @@ fewer pixels; then smaller lands.
 | Balance | [The lab](#the-lab): each level by three kinds of bot at three strengths, against the targets of the game's page | by hand after a change of `content` or `rules` |
 | What the lab wrote down | It is of these rules and meets the targets; the first level is won as often as it says; what a bot expects of a tower is what the tower does (`test/bots.test.ts`) | every commit |
 | Networks | Two to four phones, simulated Wi-Fi, 4G, poor 4G, one that drops, one that is spoiled *(td-coop)* | a change of `rules` or `net` |
-| Buttons at a cell | Every cell of every level on a phone upright, on its side, and a computer: nothing off the screen, nothing over another, 44 px and more, how much road in reach is hidden *(td-act)* | every commit |
-| What the card promises | The three numbers of each tower, level and form at a few known cells, kept as known values; each last form is worth more than none in at least one row *(td-act, td-forms)* | a change of `content` or `rules` |
+| Buttons at a cell | Every cell of every level on a phone upright, on its side, and a computer: nothing off the screen, nothing over another, 44 px and more, how much road in reach is hidden, every word within its place (`test/near.test.ts`). Built, raised, read about and sold by touch, mouse and keys, and how soon the card is there (`test/acting.ts`, run by `test/looking.ts`) | every commit; every pull request |
+| What the card promises | What is told is what the game then does; more for a higher level, and frost counts for the cannon beside it; asking changes nothing (`test/trial.test.ts`); each last form is worth more than none in at least one row *(td-forms)* | a change of `content` or `rules` |
 | Picture | Each level and hour, on a phone and a computer; touch by real touch events | every pull request, seen by a person |
 | The platform's rules | Conformance and e2e, Chromium and WebKit | every pull request |
 | A real phone | The owner plays; the pictures a second of the last wave go in the log | each stage of the plan |

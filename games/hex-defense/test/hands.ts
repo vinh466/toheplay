@@ -25,6 +25,13 @@ export interface Hand {
   enlarge(page: Page, at: Spot): Promise<void>;
 }
 
+/** Two presses with nothing between them, however slow the machine is: from outside they may come a second apart. */
+export const pressTwice = (page: Page, id: string) =>
+  page.locator(`#${id}`).evaluate((button: HTMLElement) => {
+    button.click();
+    button.click();
+  });
+
 const mouse: Omit<Hand, 'tap'> = {
   async drag(page, [first, ...ways], during) {
     if (!first) return;

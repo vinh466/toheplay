@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { hexKey } from '../rules/hex.ts';
 import type { Trying } from '../tools/trying.ts';
 import { spots } from './bot.ts';
-import { colours, expect, FIRST, type Hand, horn, named, towers, where } from './hands.ts';
+import { colours, expect, FIRST, type Hand, horn, named, pressTwice, towers, where } from './hands.ts';
 
 declare const trying: Trying;
 
@@ -29,7 +29,6 @@ export async function restsAndGoesOn(page: Page, hand: Hand): Promise<void> {
   await hand.tap(page, await where(page, first));
   await named(page, /^Cung/).click();
   await expect.poll(() => towers(page)).toEqual([hexKey(first)]);
-  expect(await back(page), 'back lets go of the cell').toBe(true);
   await press('wave');
   await expect(page.getByText('Đợt 1 đang tới.')).toHaveCount(1);
 
@@ -50,9 +49,12 @@ export async function restsAndGoesOn(page: Page, hand: Hand): Promise<void> {
   await hand.tap(page, await where(page, second));
   await named(page, /^Cung/).click();
   await expect.poll(() => towers(page)).toEqual([hexKey(first), hexKey(second)]);
-  await named(page, 'Đóng').click();
 
-  // The phone's own way back: from the land to the pause, from the settings to the pause, and from there out.
+  // The phone's own way back: from a cell to the land, from there to the pause, from the settings to the pause, and from there out.
+  await hand.tap(page, await where(page, second));
+  await expect(named(page, /^Bán/)).toBeVisible();
+  expect(await back(page)).toBe(true);
+  await expect(named(page, /^Bán/)).toBeHidden();
   expect(await back(page)).toBe(true);
   await press('settings');
   await expect(named(page, /^Tông màu/)).toBeVisible();
@@ -66,9 +68,8 @@ export async function restsAndGoesOn(page: Page, hand: Hand): Promise<void> {
   await press('leave');
   await expect.poll(() => page.evaluate(() => trying.left)).toBe(1);
 
-  await press('again');
+  await pressTwice(page, 'again');
   await expect(named(page, 'Bỏ ván này?')).toBeVisible();
-  await press('again');
   expect(await towers(page), 'neither one touch nor two at once lose anything').toHaveLength(2);
   await page.waitForTimeout(600);
   await press('again');
@@ -99,10 +100,11 @@ export async function takesSettings(page: Page, hand: Hand): Promise<void> {
   expect((await kept(page)).settings.all).toEqual({ palette: 'night' });
 
   await press('scope');
-  const small = await page.locator('#set-size').boundingBox();
+  // A tile, for rows share the height there is.
+  const small = await page.locator('#back').boundingBox();
   await press('set-size');
   await expect(named(page, /^Cỡ nút và chữ: Lớn\. Chỉ cho map này/)).toBeVisible();
-  const large = await page.locator('#set-size').boundingBox();
+  const large = await page.locator('#back').boundingBox();
   expect(large?.height, 'it is larger at once').toBeGreaterThan((small?.height ?? 0) * 1.05);
   expect((await kept(page)).settings.maps).toEqual({ first: { [`size.${await device(page)}`]: 'large' } });
   await press('reset');

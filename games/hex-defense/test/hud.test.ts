@@ -3,27 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { settings } from '../client/hud/screens.ts';
 import { SKINS, type Tone, VEIL } from '../client/hud/skins.ts';
 import { foesOf, pause, playing, type Seen, type Thing } from '../client/hud/what.ts';
-import {
-  type Box,
-  COUNT,
-  FINGER,
-  FOE,
-  FONTS,
-  type Glass,
-  MORE,
-  measureOf,
-  type Placed,
-  ROW_PAD,
-  roomFor,
-  stand,
-  type WidthOf,
-} from '../client/hud/where.ts';
+import { type Glass, MORE, measureOf, roomFor, stand } from '../client/hud/where.ts';
 import { SETTING_IDS, SETTINGS } from '../client/settings/list.ts';
 import { createSettings, readSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
+import { faults, widthOf } from './standing.ts';
 
-/** A little wider than the typeface is, so what fits here fits there. */
-const widthOf: WidthOf = (text, { size, isBold }) => text.length * size * (isBold ? 0.62 : 0.56);
 const copy = copyFor('vi');
 const none = { top: 0, right: 0, bottom: 0, left: 0 };
 const notch = { top: 47, right: 0, bottom: 34, left: 0 };
@@ -97,7 +82,7 @@ const STATES: Readonly<Record<string, Seen>> = {
     view: near,
     danger: { x: 4000, y: 4000 },
   },
-  'a chosen cell': { ...FIRST, panel: 132, view: near, note: copy.slowed },
+  'the end, in the page’s own panel': { ...FIRST, panel: 132, view: near, note: copy.slowed },
   'still, to look': { ...FIRST, isStill: true, note: copy.pause.still, view: near, mapRatio: 0.4 },
 };
 
@@ -111,59 +96,6 @@ const LISTS: Readonly<Record<string, readonly Thing[]>> = {
   'the settings': settings(store, 'all', copy),
   'the settings, each for this map, in English': settings(own, 'map', copyFor('en')),
 };
-
-const apart = (a: Box, b: Box) =>
-  a.x + a.w <= b.x + 0.01 || b.x + b.w <= a.x + 0.01 || a.y + a.h <= b.y + 0.01 || b.y + b.h <= a.y + 0.01;
-const inside = (a: Box, b: Box) =>
-  a.x >= b.x - 0.01 && a.y >= b.y - 0.01 && a.x + a.w <= b.x + b.w + 0.01 && a.y + a.h <= b.y + b.h + 0.01;
-/** Things that lie on another on purpose. */
-const isGround = ({ place, face }: Placed) =>
-  place === 'ground' || place === 'sheet' || place === 'head' || face.as === 'coming';
-
-function faults(placed: readonly Placed[], glass: Glass): string[] {
-  const { width, height, insets, measure } = glass;
-  const safe = {
-    x: insets.left / measure,
-    y: insets.top / measure,
-    w: (width - insets.left - insets.right) / measure,
-    h: (height - insets.top - insets.bottom) / measure,
-  };
-  const found: string[] = [];
-  const things = placed.filter(({ place }) => place !== 'ground');
-  for (const { id, box, hit, press } of things) {
-    if (!inside(box, safe)) found.push(`${id} is off the glass`);
-    if (press && Math.min(hit.w, hit.h) * measure < FINGER - 0.01) found.push(`${id} is too small for a finger`);
-  }
-  const tops = things.filter((thing) => !isGround(thing));
-  tops.forEach((a, i) => {
-    for (const b of tops.slice(i + 1)) {
-      if (a.isHex && b.isHex) continue;
-      if (!apart(a.press ? a.hit : a.box, b.press ? b.hit : b.box)) found.push(`${a.id} lies on ${b.id}`);
-    }
-  });
-  // A row's words end before its value, and before the next row.
-  for (const { id, face, title = [], lines = [], box } of things) {
-    if (face.as !== 'row') continue;
-    const value = widthOf(face.value, FONTS.value) + ROW_PAD.value;
-    const name = Math.max(...title.map((line) => widthOf(line, FONTS.row)));
-    if (name + value + 2 * ROW_PAD.x > box.w) found.push(`${id}: its name runs under its value`);
-    if (title.length * ROW_PAD.name + lines.length * ROW_PAD.line > box.h) found.push(`${id}: more words than room`);
-  }
-  // Those who come next, with their counts, end before the plate does, and before the button beside them.
-  for (const { face, row, box } of things) {
-    if (face.as !== 'coming' || !row) continue;
-    const { x, y, pitch, most } = row;
-    const across = Math.min(face.foes.length, most) - 1;
-    const end =
-      x + across * pitch + COUNT + Math.max(...face.foes.map(({ count }) => widthOf(`×${count}`, FONTS.foes)));
-    const rows = Math.ceil(face.foes.length / most);
-    const who = { x: x - FOE / 2, y: y - FOE / 2, w: end - x + FOE / 2, h: FOE * rows };
-    const button = things.find((thing) => thing.face.as === 'button');
-    if (!inside(who, box)) found.push('those who come do not fit their plate');
-    if (button && !apart(who, button.box)) found.push('those who come are under the button');
-  }
-  return found;
-}
 
 describe('where the HUD stands', () => {
   for (const [name, list] of Object.entries(LISTS))
@@ -334,7 +266,7 @@ describe('the palettes', () => {
         found[tone] = least(ink, [face, low], alpha);
       }
       const { face, low, alpha } = skin.stuffs.plate;
-      for (const ink of ['soft', 'gold', 'bad'] as const) found[ink] = least(skin[ink], [face, low], alpha);
+      for (const ink of ['soft', 'gold', 'bad', 'good'] as const) found[ink] = least(skin[ink], [face, low], alpha);
       for (const [what, ratio] of Object.entries(found))
         expect({ what, isEnough: ratio >= 4.5 }).toEqual({ what, isEnough: true });
     });

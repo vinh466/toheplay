@@ -24,6 +24,8 @@ export interface Skin {
   readonly soft: string;
   readonly gold: string;
   readonly bad: string;
+  /** More than before. */
+  readonly good: string;
   readonly track: string;
   readonly shadow: string;
   readonly dark: number;
@@ -60,6 +62,7 @@ export const SKINS: Readonly<Record<ValueOf<'palette'>, Skin>> = {
     soft: '#6a6190',
     gold: '#9a5600',
     bad: '#c22b4d',
+    good: '#0f7a46',
     track: '#ddd7f0',
     shadow: '#2a1748',
     dark: 0.34,
@@ -75,6 +78,7 @@ export const SKINS: Readonly<Record<ValueOf<'palette'>, Skin>> = {
     soft: '#cfc8ee',
     gold: '#ffd98a',
     bad: '#ffabb8',
+    good: '#86efb6',
     track: '#5a5088',
     shadow: '#120a28',
     dark: 0.4,
@@ -90,6 +94,7 @@ export const SKINS: Readonly<Record<ValueOf<'palette'>, Skin>> = {
     soft: '#e6e1ff',
     gold: '#ffe08f',
     bad: '#ffd0d7',
+    good: '#b6ffd3',
     track: '#3d2fa0',
     shadow: '#1c0f4a',
     dark: 0.38,
@@ -107,6 +112,9 @@ export const BEADS = {
   now: ['#ffffff', '#fff3d6'],
   ring: ['#ffb340', '#ff9f43'],
 } as const;
+/** How much a tower is good for: as it is, and what more there would be. Then the sign on a button that is ready. */
+export const BARS = { now: ['#a49bf5', '#8279e6'], more: ['#4fd796', '#25b36f'] } as const;
+export const READY = { face: '#27b06f', low: '#168a53', ink: '#ffffff' } as const;
 export const HEART = '#ff5d78';
 export const COIN = [
   ['#ffd45e', '#f59a23'],

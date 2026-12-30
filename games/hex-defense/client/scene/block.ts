@@ -15,7 +15,7 @@ const INKS: Readonly<Record<Chosen, Color>> = {
   mine: new Color('#ffffff'),
 };
 /** How far it comes out: about a quarter of a cell's width. */
-const LIFT = 0.46;
+export const LIFT = 0.46;
 const RISE_MS = 190;
 
 export interface Block {

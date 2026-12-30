@@ -6,21 +6,15 @@ import { createHaptics, createSound, prefersReducedMotion } from '@toheplay/game
 import type { WebGLRenderer } from 'three';
 import { FIRST_LEVEL, levelById } from '../content/levels.ts';
 import { TOWERS } from '../content/units.ts';
-import {
-  allowed,
-  type Command,
-  command,
-  type GameEvent,
-  levelOf,
-  newGame,
-  type State,
-  step,
-  towerAt,
-} from '../rules/game.ts';
+import { type Command, command, type GameEvent, levelOf, newGame, type State, step, towerAt } from '../rules/game.ts';
 import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
+import { createTrials } from '../rules/trial.ts';
 import { createClock, MAX_FRAME_MS, READING_PACE } from './clock.ts';
 import { createFrames } from './frames.ts';
+import { type Action, actionsOf, type Form, formsAt } from './hud/actions.ts';
+import { around, facts, type Looking } from './hud/chosen.ts';
+import { createPresses } from './hud/double.ts';
 import { createHud } from './hud/hud.ts';
 import { isPressed, pause, playing, type Thing } from './hud/what.ts';
 import { type Glass, measureOf, roomFor } from './hud/where.ts';
@@ -51,6 +45,8 @@ const PANEL = 132;
 const AFTER_FIRST_MS = 600;
 /** So long after it was asked, a second touch is an answer. */
 const SURE_MS = 500;
+/** Between two such answers there is time for a picture. */
+const FORESEE_MS = 40;
 /** How long a line stays that only tells what is over. */
 const TOLD_MS = 6000;
 
@@ -86,6 +82,14 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   const device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
   const settings = createSettings(saved.settings, level.id, device);
   let chosen: Hex | undefined;
+  /** What was touched first at the chosen cell, and when: the next touch does it. */
+  let touched: { readonly id: string; readonly at: number } | undefined;
+  /** What a mouse is on there. */
+  let pointed: string | undefined;
+  const downs = createPresses();
+  /** The panel with all about the chosen tower is open. */
+  let isBook = false;
+  const trials = createTrials(level);
   /** The hub let the game stand still; nothing is drawn and nothing answers. */
   let paused = false;
   let screen: Screen = 'play';
@@ -155,32 +159,47 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       else scene.view.set(place);
     },
   });
-  const panel = createPanel(copy, level, PLAYER, {
-    order: give,
-    close: () => choose(undefined),
-    again: restart,
-    hint: () => {
-      stale = true;
-    },
-    focusMap: () => canvas.focus(),
-  });
+  const panel = createPanel(copy, restart);
   const hud = createHud({
     copy,
     calm,
     parts: { map: small.element, panel: panel.element },
     press: (id) => {
-      if (!paused) presses[id]?.();
+      if (paused) return;
+      if (id.startsWith('act-')) act(id, downs.isDouble(performance.now()));
+      else presses[id]?.();
     },
+    point,
     lost: () => canvas.focus(),
   });
   hud.wear(settings.get('palette'));
+  hud.dress(pieces);
   // What is said aloud stands beside the land, which sleeps while something lies over it.
   root.replaceChildren(board.element, ...board.voices, hud.element);
-  document.addEventListener('keydown', ({ key }) => {
-    if (key !== 'Escape' || paused) return;
-    if (screen === 'settings') turnTo('pause');
-    else if (screen === 'pause') turnTo('play');
-    else choose(undefined);
+  for (const element of [board.element, hud.element])
+    element.addEventListener(
+      'pointerdown',
+      ({ clientX: x, clientY: y }) => downs.down({ x, y, at: performance.now() }),
+      true,
+    );
+  document.addEventListener('keydown', ({ key, repeat, ctrlKey, metaKey, altKey }) => {
+    if (paused) return;
+    if (key === 'Escape') {
+      if (screen === 'settings') turnTo('pause');
+      else if (screen === 'pause') turnTo('play');
+      else if (!stepBack()) choose(undefined);
+      return;
+    }
+    // The buttons of the chosen cell, in their order.
+    if (screen !== 'play' || isBook || repeat || ctrlKey || metaKey || altKey || !/^[1-9]$/.test(key)) return;
+    const action = actions()[Number(key) - 1];
+    if (!action) return;
+    if (hud.boxOf(action.id)) act(action.id, false);
+    else {
+      // The land was moved away with them. Nobody pays for what they do not see.
+      arrange();
+      render();
+    }
   });
 
   // Not needed for the first picture.
@@ -236,6 +255,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     },
     settings: () => turnTo('settings'),
     back: () => turnTo('pause'),
+    close: () => void stepBack(),
     leave: () => {
       keep();
       session.leave();
@@ -264,6 +284,90 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     ),
   };
 
+  const actions = (): Action[] => (chosen && !over() ? actionsOf(level, state, PLAYER, chosen, copy) : []);
+
+  /** What the player looks at, by a touch or with a mouse. */
+  function looking(): Looking | undefined {
+    if (!chosen || over()) return undefined;
+    const all = actions();
+    const at = all.find(({ id }) => id === (touched?.id ?? pointed));
+    return {
+      ...{ level, state, cell: chosen, trials, actions: all, at: at?.id, says: settings.get('says') },
+      isReady: at?.asks ? touched !== undefined : at !== undefined,
+      isPointed: touched === undefined,
+    };
+  }
+
+  function point(id: string, isOn: boolean): void {
+    if (!id.startsWith('act-')) return;
+    if (isOn) {
+      pointed = id;
+      if (touched?.id !== id) touched = undefined;
+    } else if (pointed === id) pointed = undefined;
+    render();
+  }
+
+  /**
+   * The first touch shows what it would be, the second does it; a mouse has shown it already, unless this is the second
+   * half of a double click. Selling always asks.
+   */
+  function act(id: string, isDouble: boolean): void {
+    const action = actions().find((one) => one.id === id);
+    if (!action) return;
+    if (!action.order) {
+      [isBook, touched, pointed] = [true, undefined, undefined];
+      arrange();
+      render();
+      hud.focus('close');
+      return;
+    }
+    const isAgain = touched?.id === id;
+    const isMeant = action.asks
+      ? isAgain && performance.now() - (touched?.at ?? 0) > SURE_MS
+      : isAgain || (!isDouble && (pointed === id || settings.get('touches') === 'one'));
+    if (isMeant && action.can === 'yes') {
+      give(action.order);
+      return;
+    }
+    if (!isAgain) touched = { id, at: performance.now() };
+    render();
+    board.say(things().find((thing) => thing.id === 'card')?.says ?? '');
+  }
+
+  /** Out of what is open at the chosen cell, one step at a time; false when nothing is. */
+  function stepBack(): boolean {
+    if (!isBook && !touched) return false;
+    const wasBook = isBook;
+    // Who closes it with keys goes on from where it was opened.
+    const hadKeys = document.activeElement?.id === 'close';
+    [isBook, touched] = [false, undefined];
+    if (wasBook) arrange();
+    render();
+    if (wasBook && hadKeys) hud.focus('act-facts');
+    return true;
+  }
+
+  function letGo(): void {
+    [chosen, touched, pointed, isBook] = [undefined, undefined, undefined, false];
+  }
+
+  /** The land glides so far that all that stands around the chosen cell is on the glass, and comes back without one. */
+  function arrange(): void {
+    // Under the pause and the settings there is nothing to make room for; `turnTo` asks again.
+    if (screen !== 'play') return;
+    if (!chosen) {
+      scene.arrange();
+      return;
+    }
+    const list = things();
+    let isNew = true;
+    scene.arrange(chosen, formsAt(level, state, chosen), (block) => {
+      const by = hud.glide(list, block, settings.get('where'), isNew);
+      isNew = false;
+      return by;
+    });
+  }
+
   /** A setting is another one. */
   function adjust(): void {
     scene.setQuality(settings.get('picture'));
@@ -280,6 +384,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     trouble = undefined;
     if (next !== 'play') board.letGo();
     if (next === 'settings') void loadScreens();
+    if (next === 'play' && before !== 'play') arrange();
     render();
     // The keys go on where the eye does.
     if (next === 'pause') hud.focus(before === 'settings' ? 'settings' : 'on');
@@ -308,7 +413,9 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     const { width, height, room } = scene.view;
     // An open panel may hide the keep.
     const lowest = panel.isEmpty ? height : height - room.bottom;
-    if (at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= lowest) return undefined;
+    const book = hud.boxOf('facts');
+    const isUnder = book && at.x > book.x && at.x < book.x + book.w && at.y > book.y && at.y < book.y + book.h;
+    if (!isUnder && at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= lowest) return undefined;
     if (warned !== state.wave) board.say(copy.look.danger);
     warned = state.wave;
     return at;
@@ -328,12 +435,15 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     if (screens && screen === 'settings') return screens.settings(settings, scope, copy);
     if (screen !== 'play')
       return pause({ wave, waves, isMuted: session.muted, isSure: askedAt !== undefined, trouble }, copy);
+    const seen = looking();
+    const near = seen && (isBook ? facts(seen, copy) : around(seen, copy));
     const { isWhole, isNearest, hasHome } = scene.view;
     if (!isWhole) wholeSince = Number.POSITIVE_INFINITY;
     else if (wholeSince === Number.POSITIVE_INFINITY) wholeSince = performance.now();
     wasSettled = isSettled();
-    return playing(
+    const list = playing(
       {
+        isBook,
         lives,
         gold: gold[PLAYER] ?? 0,
         wave,
@@ -351,12 +461,22 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       },
       copy,
     );
+    return near ? [...list, ...near] : list;
   }
 
+  /** The view that the buttons of the chosen cell were placed for. */
+  let placedFrom = scene.view.goal;
   function tell(): void {
     const isOver = screen !== 'play';
     board.element.inert = isOver;
+    placedFrom = scene.view.goal;
+    hud.near(
+      chosen && !isOver ? scene.blockAt(chosen, formsAt(level, state, chosen)) : undefined,
+      settings.get('where'),
+    );
     hud.show(things(), isOver);
+    // A mouse is told that it came to a button, but not that the button went.
+    if (pointed && !hud.boxOf(pointed)) pointed = undefined;
     small.show(state, scene.view);
   }
 
@@ -387,17 +507,21 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     unfound = true;
     // A wave may bring the next hour; without motion it is there at once.
     scene.setHour(hourOf(level.look, state.wave), calm ? undefined : performance.now());
-    panel.show(state, chosen);
+    panel.show(state);
     board.note(line());
   }
 
   function give(order: Command): void {
     if (paused || !command(level, state, order)) return;
     message = '';
-    if (order.type === 'sell') chosen = undefined;
+    // One raises again and again, but builds elsewhere next. And who calls a wave has done reading: with a cell still
+    // chosen all of it would come at the slower time.
+    if (order.type !== 'upgrade') letGo();
+    touched = undefined;
     if (order.type === 'wave') board.say(copy.waveOn(state.wave));
     sound.play(order.type === 'wave' ? 'pop' : 'merge');
     haptics.play('tap');
+    arrange();
     keep();
     render();
   }
@@ -405,7 +529,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function restart(): void {
     if (paused) return;
     state = newGame(level);
-    chosen = undefined;
+    letGo();
     message = '';
     isStill = false;
     scene.view.open(true);
@@ -431,6 +555,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function reveal({ q, r }: Hex): void {
     const { x, z } = toWorld(q, r);
     scene.view.reveal(x, z, surfaceAt(map, { q, r }));
+    arrange();
   }
 
   /** By a key or a button. Going nearer, one does not lose the chosen cell. */
@@ -440,6 +565,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     const isSeen = at && at.x >= 0 && at.x <= view.width && at.y >= 0 && at.y <= view.height;
     view.zoom(by);
     if (chosen && isSeen && by > 1) reveal(chosen);
+    else if (chosen && isSeen) arrange();
   }
 
   function choose(hex: Hex | undefined): void {
@@ -447,13 +573,28 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     const cell = hex && map.byKey.get(hexKey(hex));
     const same = hex && chosen && sameHex(hex, chosen);
     message = '';
+    // The land was moved so far that its buttons went: a tap on it brings them back.
+    const isAway = same && !isBook && !hud.boxOf(actions()[0]?.id ?? '');
     // A tap on the road, on a tree or on the chosen cell lets go of the choice.
-    chosen = cell && !same && cell.ground === 'grass' ? { q: cell.q, r: cell.r } : undefined;
+    letGo();
+    if (cell && (!same || isAway) && cell.ground === 'grass') chosen = { q: cell.q, r: cell.r };
+    arrange();
     if (cell) {
       const tower = towerAt(state, cell);
       board.say(tower ? copy.level(copy.towers[tower.kind], tower.level + 1) : copy.cell[cell.ground]);
     }
     render();
+    if (chosen) foresee(chosen, formsAt(level, state, chosen));
+  }
+
+  /** What each tower is worth here is found before it is asked, one between two pictures, so that a card is there at once. */
+  function foresee(cell: Hex, [form, ...rest]: readonly Form[]): void {
+    if (!form || settings.get('says') !== 'worth') return;
+    setTimeout(() => {
+      if (chosen !== cell) return;
+      trials.worthOf(state, cell, form.kind, form.level);
+      foresee(cell, rest);
+    }, FORESEE_MS);
   }
 
   function hear(events: readonly GameEvent[]): void {
@@ -479,7 +620,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
         haptics.play('success');
       }
       if (event.type === 'won' || event.type === 'lost') {
-        chosen = undefined;
+        letGo();
         scene.view.goHome();
       }
       if (event.type === 'wave-cleared' || event.type === 'won' || event.type === 'lost') keep();
@@ -490,11 +631,16 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function preview(): Preview | undefined {
     if (!chosen) return undefined;
     const tower = towerAt(state, chosen);
-    const { q, r } = chosen;
-    const canBuild = level.towers.some((kind) => allowed(level, state, { type: 'build', player: PLAYER, q, r, kind }));
+    const all = actions();
+    const at = all.find(({ id }) => id === (touched?.id ?? pointed));
+    const form = at?.form;
+    const range = form ? (TOWERS[form.kind][form.level]?.range ?? 0) : 0;
+    const canBuild = at ? at.can === 'yes' : all.some(({ can }) => can === 'yes');
     return {
       hex: chosen,
-      range: (tower ? levelOf(tower) : TOWERS[panel.hinted][0])?.range ?? 0,
+      range: tower ? levelOf(tower).range : range,
+      wider: tower && range,
+      ghost: form,
       as: tower ? 'mine' : canBuild ? 'can' : 'dear',
     };
   }
@@ -506,7 +652,9 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function find(now: number): void {
     const { view } = scene.view;
     const isSame = !unfound && view === foundFrom && wasSettled === isSettled();
-    if (isSame || now - found < FIND_EVERY_MS) return;
+    // What stands around a chosen cell goes with the land.
+    const isMoved = chosen !== undefined && scene.view.goal !== placedFrom;
+    if (!isMoved && (isSame || now - found < FIND_EVERY_MS)) return;
     [unfound, found, foundFrom] = [false, now, view];
     tell();
   }
@@ -546,6 +694,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       isOpen = true;
       scene.view.open(!saved.game);
     }
+    if (chosen) arrange();
     unfound = true;
   }
   /** At once, for a canvas is emptied by its new size and would blink; and while the game is paused no picture follows. */
@@ -567,6 +716,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     const { view, goal } = scene.view;
     scene.dispose();
     scene = open(models);
+    hud.dress(models);
     // The new view knows of no finger, so one that lies on the land would be taken for a tap.
     board.letGo();
     fit();
@@ -574,6 +724,8 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       scene.view.set(view);
       // It may have been on its way to the keep.
       scene.view.fly(goal);
+      // The new view has not made room yet.
+      if (chosen) arrange();
     }
     drawNow();
   });
@@ -603,7 +755,8 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     else if (screen === 'pause' || over()) return false;
     else if (chosen) {
       // Also while the hub has the game stand still, when nothing can be chosen.
-      chosen = undefined;
+      if (!isBook || !stepBack()) letGo();
+      arrange();
       render();
     } else turnTo('pause');
     return true;

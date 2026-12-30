@@ -49,7 +49,7 @@ await Promise.all(
               const { spots: _spots, roads: _roads, ...map } = one;
               return map;
             }),
-            leavings: { 'ten levels': await openAndLeave(10, models), 'ten HUDs': openAndLeaveHud(10) },
+            leavings: { 'ten levels': await openAndLeave(10, models), 'ten HUDs': await openAndLeaveHud(10, models) },
           };
         },
         { drafts: files.map(({ draft }) => draft), models },

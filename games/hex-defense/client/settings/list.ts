@@ -15,6 +15,12 @@ export const SETTINGS = {
   palette: { options: ['milk', 'night', 'candy'], base: 'milk' },
   /** How large the HUD and the land's cells are, against what the glass asks for (client/hud/where.ts). */
   size: { options: ['small', 'auto', 'large'], base: 'auto', byDevice: true },
+  /** Where the buttons of a chosen cell stand (client/hud/near.ts). */
+  where: { options: ['updown', 'below', 'ring', 'dock'], base: 'updown' },
+  /** `two`: the first touch shows what it will be, the second does it. Selling always takes two. */
+  touches: { options: ['two', 'one'], base: 'two' },
+  /** What a tower's card says: how many it is good for here, its plain numbers, or one sentence. */
+  says: { options: ['worth', 'numbers', 'line'], base: 'worth' },
   /** Time runs slower while a cell is chosen during a wave. */
   reading: { options: ['slow', 'same'], base: 'slow' },
   picture: { options: ['fine', 'simple'], base: 'fine', byDevice: true },

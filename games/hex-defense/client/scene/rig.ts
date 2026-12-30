@@ -10,6 +10,7 @@ import {
   NO_ROOM,
   pictured,
   type Room,
+  seenAt,
   TILT,
   type View,
   wholeView,
@@ -90,13 +91,24 @@ export interface Rig {
   showWhole(): void;
   /** Flies just so far that a place is well on the screen, and near enough. */
   reveal(x: number, z: number, height: number): void;
+  /**
+   * Makes room around a place: `ask` is told where any place of the land would be, and answers how far on the screen all
+   * of it should move. The view glides there, beyond the land's edge if need be. Without `ask` it comes back from there.
+   */
+  arrange(ask?: (where: (place: Vector3) => Point) => Point): void;
   /** Lets go of every finger and key: the game stands still. */
   letGo(): void;
   /** Lets time pass. */
   step(elapsed: number): void;
 }
 
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
 interface Flight {
+  /** It only makes room: a touch meanwhile is a touch, and does not stop anything. */
+  readonly isQuiet?: boolean;
   readonly from: View;
   readonly to: View;
   readonly long: number;
@@ -119,6 +131,9 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
   let speed = { x: 0, z: 0 };
   let driven = { x: 0, z: 0 };
   let tapped = true;
+  /** How far beyond what is allowed the view may go, on the ground: for what stands around a chosen cell. */
+  let beyond = { x: 0, z: 0 };
+  const scout = createCamera();
 
   const fingers = new Map<number, { x: number; y: number }>();
   let began = { x: 0, y: 0 };
@@ -138,15 +153,24 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     // half way from the middle of the screen to its side.
     const near = 1 - whole.cell / cell;
     const seen = halfSeen(cell, free.width, free.height);
-    const beyond = (land: number, half: number) =>
+    const past = (land: number, half: number) =>
       near < 1e-3 ? 0 : MathUtils.clamp(land - half * (1 - near / 2), 0, land);
-    const across = beyond((bounds.right - bounds.left) / 2, seen.across);
-    const down = beyond((bounds.bottom - bounds.top) / 2, seen.down);
+    const across = past((bounds.right - bounds.left) / 2, seen.across) + beyond.x;
+    const down = past((bounds.bottom - bounds.top) / 2, seen.down) + beyond.z;
     return {
       x: MathUtils.clamp(x, whole.x - across, whole.x + across),
       z: MathUtils.clamp(z, whole.z - down, whole.z + down),
       cell,
     };
+  }
+
+  /** How far a view is beyond what is allowed without `beyond`. */
+  function excess(of: View): { x: number; z: number } {
+    const kept = beyond;
+    beyond = { x: 0, z: 0 };
+    const held = within(of);
+    beyond = kept;
+    return { x: Math.abs(of.x - held.x), z: Math.abs(of.z - held.z) };
   }
 
   function place(next: View): void {
@@ -207,20 +231,22 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     grab = { at: under(x, y, heightAt(x, y)), spread: spread(), cell: view.cell };
   }
 
-  function fly(to: Partial<View>, wait = 0): void {
+  function fly(to: Partial<View>, wait = 0, isQuiet = false): void {
     stop();
-    dropFingers();
+    if (!isQuiet) dropFingers();
     const goal = within({ ...view, ...to });
     const far = Math.hypot(goal.x - view.x, goal.z - view.z);
     // Less than a point of the screen is nothing to fly for, and a touch would only stop it.
     const isThere = (far * goal.cell) / SQRT3 < 1 && Math.abs(goal.cell / view.cell - 1) < 0.005;
     if (calm || isThere) {
       place(goal);
+      // Whoever flies elsewhere has left the chosen cell's place beyond the edge.
+      if (!isQuiet) beyond = excess(goal);
       return;
     }
     // Slowly enough to understand where one is taken.
     const long = MathUtils.clamp(240 + far * 9 + Math.abs(Math.log2(goal.cell / view.cell)) * 90, 260, 750);
-    flight = { from: view, to: goal, long, gone: -wait };
+    flight = { from: view, to: goal, long, gone: -wait, isQuiet };
   }
 
   return {
@@ -284,7 +310,7 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
       if (grab) regrab();
     },
     down(id, x, y, now) {
-      const stopped = (flight !== undefined && flight.gone >= 0) || isGliding();
+      const stopped = (flight !== undefined && flight.gone >= 0 && !flight.isQuiet) || isGliding();
       stop();
       fingers.set(id, { x, y });
       if (fingers.size === 1) {
@@ -368,6 +394,7 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     open(isNew) {
       stop();
       dropFingers();
+      beyond = { x: 0, z: 0 };
       const goal = homeView();
       if (isNew && !calm && goal !== whole) {
         place(whole);
@@ -392,6 +419,25 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
       const [byX, byZ] = [over(right, -side, side), over(down, -upper, lower)];
       if (byX !== 0 || byZ !== 0) fly({ ...to, x: to.x + byX / dots, z: to.z + byZ / dots / Math.sin(TILT) });
     },
+    arrange(ask) {
+      const start = flight?.to ?? view;
+      beyond = { x: 0, z: 0 };
+      let to = within(start);
+      // The lean of the view makes a move on the screen not quite the same everywhere, so it is asked again from there.
+      for (let i = 0; ask && i < 5; i++) {
+        scout.aspect = free.width / free.height;
+        lookAt(scout, to, free.height, bounds);
+        const { x, y } = ask((place) => seenAt(scout, place, width, height, room));
+        if (Math.hypot(x, y) < 0.5) break;
+        const ground = SQRT3 / to.cell;
+        to = { ...to, x: to.x - x * ground, z: to.z - (y * ground) / Math.sin(TILT) };
+      }
+      // As far as where it goes and where it is ask for; there, only as far as it still is (`step`).
+      const [there, here] = [excess(to), excess(view)];
+      beyond = { x: Math.max(there.x, here.x), z: Math.max(there.z, here.z) };
+      fly(to, 0, true);
+      if (!flight) beyond = there;
+    },
     letGo() {
       dropFingers();
       driven = { x: 0, z: 0 };
@@ -409,7 +455,9 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
           z: MathUtils.lerp(from.z, to.z, eased),
           cell: from.cell * (to.cell / from.cell) ** eased,
         });
-        if (share === 1) flight = undefined;
+        if (share < 1) return;
+        flight = undefined;
+        beyond = excess(view);
         return;
       }
       if (grab) return;

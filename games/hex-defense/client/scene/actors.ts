@@ -12,7 +12,7 @@ import {
 } from 'three';
 import type { EnemyKind, TowerKind } from '../../content/units.ts';
 import type { GameEvent, State } from '../../rules/game.ts';
-import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
+import { type Hex, hexKey, sameHex, UNIT } from '../../rules/hex.ts';
 import { MAX_WAVE } from '../../rules/level.ts';
 import type { GameMap, Road } from '../../rules/map.ts';
 import { TILT } from './camera.ts';
@@ -55,6 +55,8 @@ export function roomOn(map: GameMap): Readonly<Record<'towers' | 'foes' | 'shots
 export interface Eye {
   /** How far a cell is out of the land. */
   liftOf(hex: Hex): number;
+  /** The tower of this cell is not drawn: something else is shown in its place. */
+  readonly without?: Hex | undefined;
   /** Whether a place, or its lamplight, may be on the screen. */
   sees(x: number, z: number): boolean;
 }
@@ -73,7 +75,7 @@ export function createActors(
   scene: Scene,
   map: GameMap,
   pieces: Pieces,
-  materials: Omit<Materials, 'ground'>,
+  materials: Omit<Materials, 'ground' | 'pale'>,
   lamps: Lamps,
 ): Actors {
   const room = roomOn(map);
@@ -129,7 +131,7 @@ export function createActors(
   /** Where each tower last aimed, by cell. */
   const aims = new Map<string, number>();
 
-  function drawTowers(state: State, { liftOf, sees }: Eye): void {
+  function drawTowers(state: State, { liftOf, sees, without }: Eye): void {
     for (const shot of state.shots) {
       const from = toWorld(shot.from.q, shot.from.r);
       const to = at(shot.at);
@@ -139,7 +141,7 @@ export function createActors(
       const look = TOWER_LOOKS[tower.kind];
       const form = look.forms[tower.level];
       const crowd = towers[tower.kind][tower.level];
-      if (!form || !crowd) continue;
+      if (!form || !crowd || (without && sameHex(tower, without))) continue;
       const { x, z } = toWorld(tower.q, tower.r);
       const y = surfaceAt(map, tower) + liftOf(tower);
       // Out of sight too: its shadow is kept for when the view gets there.

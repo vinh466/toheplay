@@ -52,6 +52,17 @@ export async function cutShort(page: Page, hand: Hand): Promise<void> {
       if (count !== 2) return;
       const before = held;
       await expect.poll(async () => (await view(page)).z, 'it is dragged').not.toBe(before.z);
+      // The second move may still be on its way.
+      let last = await view(page);
+      await expect
+        .poll(async () => {
+          await page.waitForTimeout(60);
+          const now = await view(page);
+          const isSame = now.x === last.x && now.z === last.z;
+          last = now;
+          return isSame;
+        })
+        .toBe(true);
       await act();
       await rests(page);
       held = await view(page);
@@ -199,13 +210,13 @@ export async function whatOneCanPay(page: Page, hand: Hand): Promise<void> {
   const choose = async (hex: Hex | undefined) => {
     if (!hex) throw new Error('no cell');
     await hand.tap(page, await where(page, hex));
-    await expect(named(page, 'Đóng')).toBeVisible();
+    await expect(named(page, /^Cung/)).toBeVisible();
   };
   // The first game's gold is three towers of the cheapest kind.
   for (const hex of [free[0], free[8], free[16]]) {
     await choose(hex);
     await named(page, /^Cung/).click();
-    await named(page, 'Đóng').click();
+    await expect(named(page, /^Cung/)).toBeHidden();
   }
   await choose(free[12]);
   await page.locator('#board').focus();
