@@ -90,7 +90,7 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
 
   // Coming back finds the same map, ready for the next wave.
   await page.reload();
-  await expect(game.getByRole('button', { name: horn(2) })).toBeVisible();
+  await expect(game.getByRole('button', { name: horn(2) })).toBeVisible(opening);
   expect(await kept(page)).toEqual(offline);
 });
 
