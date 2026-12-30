@@ -88,6 +88,9 @@ export const standMeter: Stand = (things, { shape, left, from, end, map, mapEnd,
   return isBeside ? end : (isOpen ? y : pill.y - more) - GAP;
 };
 
+/** For who wants a line after each wave: where it has no room beside those who come next, the meter tells the same. */
+const standInstead: Stand = (things, edge) => (edge.isTold ? edge.end : standMeter(things, edge));
+
 interface Sample {
   readonly step: number;
   readonly wave: number;
@@ -177,7 +180,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     return [...order];
   }
 
-  function meter(state: State, isAside: boolean): Thing[] {
+  function meter(state: State, isAside: boolean, stand: Stand): Thing[] {
     const seen = lookAt(state);
     const isFolded = isAside || !isListOpen();
     const isRunning = isOn(state);
@@ -187,7 +190,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     const head: Thing = {
       id: 'meter',
       place: 'meter',
-      face: { as: 'lent', data: text, draw: drawHead(text), stand: standMeter },
+      face: { as: 'lent', data: text, draw: drawHead(text), stand },
       says: `${says}. ${isFolded ? words.open : words.close}`,
       press: 'on',
     };
@@ -215,7 +218,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
     const sheet: Thing = {
       id: 'meter-sheet',
       place: 'meter',
-      face: { as: 'lent', data: title, draw: drawSheet(title), stand: standMeter },
+      face: { as: 'lent', data: title, draw: drawSheet(title), stand },
       says: title,
     };
     return [sheet, ...rows, head];
@@ -272,10 +275,11 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
         return thing.id === 'coming' && how !== 'off' ? past(thing, state) : thing;
       });
       const has = (id: string) => things.some((thing) => thing.id === id);
-      const isWanted = (how === 'small' || how === 'open') && state.wave > 0 && !has('facts') && !has('panel');
-      if (!isWanted || !state.towers.some(({ player }) => player === me)) return list;
+      const isAfter = how === 'after' && !isOn(state);
+      const isWanted = (how === 'small' || how === 'open' || isAfter) && state.wave > 0;
+      if (!isWanted || has('facts') || has('panel') || !state.towers.some(({ player }) => player === me)) return list;
       // At a chosen cell its card has the room.
-      return [...list, ...meter(state, chosen !== undefined)];
+      return [...list, ...meter(state, chosen !== undefined, isAfter ? standInstead : standMeter)];
     },
     press(id) {
       if (id === 'meter') {

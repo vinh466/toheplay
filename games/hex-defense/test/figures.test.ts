@@ -386,25 +386,35 @@ describe('where the figures stand', () => {
     for (const { id } of rowsIn(list)) expect(seen).toContain(id);
   });
 
-  it('tells of the last wave where there is room, and moves nothing where there is none', () => {
-    const { figures } = open();
+  it('tells of the last wave after it: below who comes next, or by the meter where that line has no room', () => {
     const plain = playing(seenOf(resting), copy);
+    const told: Record<string, boolean> = {};
+    for (const [width, height, isTouch, insets] of GLASSES)
+      for (const size of ['small', 'auto', 'large'] as const) {
+        const { figures } = open();
+        const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
+        const at = (things: readonly Thing[]) => stand(things, { glass, widthOf, copy, pages: new Map() });
+        const [before, placed] = [at(plain), at(figures.with(plain, resting, 'after', undefined))];
+        const coming = (list: readonly Placed[]) => list.find(({ id }) => id === 'coming');
+        const isTold = coming(placed)?.row?.past !== undefined;
+        const what = `${width} × ${height} ${size}`;
+        // Without room it moves nothing.
+        if (!isTold) expect({ what, box: coming(placed)?.box }).toEqual({ what, box: coming(before)?.box });
+        const meters = placed.filter(({ id }) => id.startsWith('meter')).map(({ id }) => id);
+        expect({ what, meters, faults: faults(placed, glass) }).toEqual({
+          what,
+          meters: isTold ? [] : ['meter'],
+          faults: [],
+        });
+        told[what] = isTold;
+      }
+    expect(told).toMatchObject({ '412 × 763 auto': true, '844 × 390 auto': false, '1366 × 700 auto': false });
+    const { figures } = open();
     const list = figures.with(plain, resting, 'after', undefined);
-    expect(list.map(({ id }) => id)).not.toContain('meter');
-    expect(the(list, 'coming').says).toMatch(/Đợt 6: tháp đánh [\d ]+, /);
-    const places = GLASSES.map(([width, height, isTouch, insets]) => {
-      const glass = { width, height, insets, measure: measureOf(width, height, isTouch, 'auto') };
-      const coming = (things: readonly Thing[]) =>
-        stand(things, { glass, widthOf, copy, pages: new Map() }).find(({ id }) => id === 'coming');
-      const isTold = coming(list)?.row?.past !== undefined;
-      if (!isTold) expect(coming(list)?.box).toEqual(coming(plain)?.box);
-      return { glass: `${width} × ${height}`, isTold };
-    });
-    expect(places.find(({ glass }) => glass === '412 × 763')?.isTold).toBe(true);
-    expect(
-      places.some(({ isTold }) => !isTold),
-      'somewhere it leaves',
-    ).toBe(true);
+    expect(the(list, 'coming').says).toMatch(/Đợt 6: tháp đánh [\d\s]+, /);
+    expect(countOf(the(list, 'meter'))).toMatch(/^[\d\s]+$/);
+    const ids = figures.with(playing(seenOf(running), copy), running, 'after', undefined).map(({ id }) => id);
+    expect(ids, 'not while a wave runs').not.toContain('meter');
   });
 
   const PHONES = [

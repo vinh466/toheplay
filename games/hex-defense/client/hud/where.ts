@@ -80,6 +80,8 @@ export interface Edge {
   readonly mapEnd: number;
   /** The least a finger needs. */
   readonly finger: number;
+  /** Those who come next stand with the line of the last wave. */
+  readonly isTold: boolean;
   /** Nothing else stands there. */
   isFree(box: Box): boolean;
   put(thing: Thing, box: Box): void;
@@ -463,6 +465,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near }: St
       meter[0].face.stand?.(meter, {
         ...{ shape, left, finger, put, hex, mapEnd, from: peopleFrom, end: peopleEnd },
         map: placed.find(({ place }) => place === 'map')?.box,
+        isTold: placed.some(({ row }) => row?.past !== undefined),
         isFree: (box) => placed.every(({ hit }) => apart(hit, box)),
         fold: (rows, slots) => fold(rows, slots, pages.get(`${MORE}meter`) ?? 0, copy.more),
       }) ?? peopleEnd;
