@@ -2,7 +2,8 @@
 
 - **Milestone:** M9 of the [P3 plan](../plan.md), stage 3; REQ-GAMES-031.
 - **Tier:** T3, for the Game Contract: [ADR-0018](../../../decisions/0018-a-game-may-hold-the-whole-screen.md) is
-  accepted first, and [Q-066](../../../questions.md#q-066-what-does-the-phones-back-do-in-a-game) answered.
+  accepted (owner, 2026-12-30), and so is
+  [Q-066](../../../questions.md#q-066-what-does-the-phones-back-do-in-a-game), option 1.
 - **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
 - **Depends on:** nothing. `td-hud` stands on it.
 - **Asked:** the owner, 2026-12-30: "sau khi vào game từ hub thì toàn bộ flow sẽ do game kiểm soát" (after one enters

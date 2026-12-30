@@ -125,6 +125,6 @@ settings and the result come as a second file, asked for once the first picture 
 
 ## 8. What to choose
 
-[ADR-0018](../decisions/0018-a-game-may-hold-the-whole-screen.md), proposed, and
+[ADR-0018](../decisions/0018-a-game-may-hold-the-whole-screen.md) and
 [Q-066](../questions.md#q-066-what-does-the-phones-back-do-in-a-game) to
 [Q-068](../questions.md#q-068-where-does-each-thing-of-the-hud-stand).

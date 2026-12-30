@@ -585,3 +585,6 @@ Append-only. Newest last.
   - **On the owner's own phone the trial's HUD was a third too small.** It takes its size from the glass now.
   - **Written:** the pages of `whole-screen` and `td-hud`. **Waiting for the owner:** the ADR, Q-066 to Q-068, and one run
     of the trial's page on the phone, for "back" and for what the HUD costs. No product code.
+- **2026-12-30. The owner accepted ADR-0018 and option 1 of Q-066 to Q-068:** "ok duyệt hết theo đề xuất, merge
+  #56 rồi #58 đi" (all approved as proposed; merge #56, then #58). `whole-screen` may be built. Still to come: the
+  trial's page on the owner's phone, for "back" and for what the HUD costs.

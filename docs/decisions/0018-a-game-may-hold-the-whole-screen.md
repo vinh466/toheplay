@@ -1,7 +1,7 @@
 ---
 id: ADR-0018
 title: A game may hold the whole screen, and "back" always finds a way out
-status: proposed
+status: accepted
 date: 2026-12-30
 deciders: owner
 supersedes: none
@@ -37,7 +37,8 @@ sources:
 
 ## Decision
 
-Option 1, inside protocol 1. All of it is `[A]` until the owner accepts.
+Option 1, inside protocol 1. The owner accepted it as proposed on 2026-12-30: "ok duyệt hết theo đề xuất, merge
+#56 rồi #58 đi" (all approved as proposed; merge #56, then #58).
 
 1. **The manifest gains `screen`**, optional: `bar` (the default) or `whole`. A game without it changes in nothing.
 2. **With `whole` the hub's bar goes when the game says `ready`,** and the frame fills the screen, under the notch too.

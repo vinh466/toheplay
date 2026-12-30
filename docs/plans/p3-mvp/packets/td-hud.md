@@ -2,7 +2,7 @@
 
 - **Milestone:** M9 of the [P3 plan](../plan.md), stage 3; REQ-GAMES-031, REQ-GAMES-021.
 - **Tier:** T2. Chosen by the owner: [Q-061](../../../questions.md#q-061-what-is-the-hud-of-thủ-thành-drawn-with) to
-  [Q-065](../../../questions.md#q-065-what-does-the-pause-look-like); open:
+  [Q-065](../../../questions.md#q-065-what-does-the-pause-look-like), and
   [Q-067](../../../questions.md#q-067-how-large-is-the-hud),
   [Q-068](../../../questions.md#q-068-where-does-each-thing-of-the-hud-stand). No new package.
 - **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
