@@ -191,8 +191,8 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
       id: 'meter',
       place: 'meter',
       face: { as: 'lent', data: text, draw: drawHead(text), stand },
-      says: `${says}. ${isFolded ? words.open : words.close}`,
-      press: 'on',
+      says: isAside ? `${says}.` : `${says}. ${isFolded ? words.open : words.close}`,
+      press: isAside ? 'off' : 'on',
     };
     if (isFolded) return [head];
     const keys = rowsOf(state, seen);

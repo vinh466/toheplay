@@ -194,6 +194,10 @@ describe('the list of the towers', () => {
     const ids = (things: Thing[], chosen?: Hex) => figures.with(things, state, 'open', chosen).map(({ id }) => id);
     expect(ids(atTower(state, cell, false), cell)).toContain('meter');
     expect(ids(atTower(state, cell, false), cell)).not.toContain('meter-sheet');
+    // It would open nothing there, so it is no button, and does not say it is one.
+    const meterAt = (chosen?: Hex) => the(figures.with([], state, 'open', chosen), 'meter');
+    expect(meterAt(cell)).toMatchObject({ press: 'off', says: expect.stringMatching(/mỗi giây\.$/) });
+    expect(meterAt()).toMatchObject({ press: 'on', says: expect.stringMatching(/Thu lại$/) });
     expect(ids(atTower(state, cell, true), cell)).toEqual(['facts', 'close']);
     expect(ids(playing({ ...seenOf(state), panel: 132 }, copy))).not.toContain('meter');
   });
