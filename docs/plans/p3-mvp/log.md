@@ -672,10 +672,11 @@ Append-only. Newest last.
     làm tiếp td-feel nhé" (fine, but keep it as it is and turn the background music off; merge #65, then go on with
     td-feel). The three pieces stay.
 - **2026-12-30. `td-feel` is built.** #65 is merged at the owner's word, quoted above. Towers recoil and grow, shots land
-  with a ring of light, slowed enemies wear ice, and 19 sounds go with it. A slow device gets the simple picture by
+  with a ring of light, slowed enemies wear ice, and 21 sounds go with it. A slow device gets the simple picture by
   itself, if that helps it. What was decided is in [the packet](packets/td-feel.md).
   - **The sounds are Kenney's,** from copies on GitHub with their CC0 licence, for Kenney's own site asks programs not to
-    fetch. They were mixed by measurement; the owner has a page to hear each.
+    fetch. They were mixed by measurement. The owner heard them on 2026-12-31
+    ("ok nghe ổn đó", they sound fine) and asked for soft ones under the finger: added.
   - **A phone loads** 0.2 MB more.
   - **What the review found** (a second reader, before the pull request): seven points, all mended; they are in the
     packet.

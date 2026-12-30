@@ -244,7 +244,7 @@ export async function answersInSound(page: Page, hand: Hand): Promise<void> {
     await hand.tap(page, await where(page, cell));
     if (i === 2) break;
     await named(page, /^Cung/).click();
-    await expect.poll(heard, 'building').toEqual(Array(i + 1).fill('build'));
+    await expect.poll(async () => (await heard()).slice(-2), `tower ${i + 1}`).toEqual(['tile', 'build']);
   }
   // What is left of the gold is not enough for a cannon.
   await expect(named(page, /^Pháo/)).toBeVisible();
@@ -259,6 +259,8 @@ export async function answersInSound(page: Page, hand: Hand): Promise<void> {
   await page.waitForTimeout(500);
   expect((await heard()).length, 'nothing while the hub has it stand still').toBe(before);
   await page.evaluate(() => trying.resume());
+  await press('pause');
+  await expect.poll(async () => (await heard()).at(-1), 'a button of the HUD').toBe('press');
 }
 
 /** It is drawn when something in it changes, and not for every picture of the land. */

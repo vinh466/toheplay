@@ -15,6 +15,8 @@ export type EffectName =
   | 'build'
   | 'raise'
   | 'sell'
+  | 'press'
+  | 'tile'
   | 'refused'
   | 'wave'
   | 'cleared'
@@ -41,6 +43,8 @@ const HEARD: Readonly<Record<EffectName, Pick<Recording, 'gain' | 'most' | 'ever
   build: { gain: 0.8 },
   raise: { gain: 0.8 },
   sell: { gain: 0.7 },
+  press: { gain: 0.28 },
+  tile: { gain: 0.4 },
   refused: { gain: 0.6 },
   wave: { gain: 0.6, most: 1 },
   cleared: { gain: 0.6, most: 1 },

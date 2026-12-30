@@ -171,7 +171,11 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     press: (id) => {
       if (paused) return;
       if (id.startsWith('act-')) act(id, downs.isDouble(performance.now()));
-      else presses[id]?.();
+      else {
+        presses[id]?.();
+        // The call of a wave is a sound of its own.
+        if (id !== 'wave') sound?.play('press');
+      }
     },
     point,
     lost: () => canvas.focus(),
@@ -336,6 +340,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     const action = actions().find((one) => one.id === id);
     if (!action) return;
     if (!action.order) {
+      sound?.play('press');
       [isBook, touched, pointed] = [true, undefined, undefined];
       arrange();
       render();
@@ -350,7 +355,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       give(action.order);
       return;
     }
-    if (isMeant) sound?.play('refused');
+    sound?.play(isMeant ? 'refused' : 'press');
     if (!isAgain) touched = { id, at: performance.now() };
     render();
     board.say(things().find((thing) => thing.id === 'card')?.says ?? '');
@@ -632,7 +637,10 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     const isAway = same && !isBook && !hud.boxOf(actions()[0]?.id ?? '');
     // A tap on the road, on a tree or on the chosen cell lets go of the choice.
     letGo();
-    if (cell && (!same || isAway) && cell.ground === 'grass') chosen = { q: cell.q, r: cell.r };
+    if (cell && (!same || isAway) && cell.ground === 'grass') {
+      chosen = { q: cell.q, r: cell.r };
+      sound?.play('tile');
+    }
     arrange();
     if (cell) {
       const tower = towerAt(state, cell);

@@ -104,6 +104,24 @@ export const RECIPES: Readonly<Record<EffectName, Recipe>> = {
     lasts: 0.8,
   },
   sell: { layers: [{ file: rpg('handle_coins') }, { file: impact('wood_heavy'), gain: 0.5 }], lasts: 0.6 },
+  // Under a finger: soft and short, for one hears them all the time.
+  press: {
+    layers: [
+      { file: impact('soft_medium'), rate: 1.7 },
+      { file: impact('wood_light'), rate: 0.9, gain: 0.25 },
+    ],
+    lasts: 0.14,
+    takes: 3,
+  },
+  // Grass and earth that give way.
+  tile: {
+    layers: [
+      { file: 'kenney-impact/footstep_grass_00#.ogg', rate: 1.1 },
+      { file: impact('soft_medium'), rate: 1.1, gain: 0.6 },
+    ],
+    lasts: 0.28,
+    takes: 3,
+  },
   refused: {
     layers: [
       { file: impact('wood_light'), rate: 0.7 },

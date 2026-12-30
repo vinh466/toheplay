@@ -495,6 +495,7 @@ MVP; all of it off with the platform's one switch.
 | Ice breaks, a blow glances off armour | Glass; a small ring of metal |
 | An enemy falls, one gets through | Soft; low and clear |
 | Build, raise, sell, refused | Short, each its own |
+| A button of the HUD, a chosen block of land | Soft, under everything else: a touch of wood, grass that gives way |
 | Wave starts, is cleared; night falls; won, lost | A few notes on one bell |
 | Behind it, for who turns it on | One quiet loop for each hour, later wind and crickets by night; music and effects have their own volume |
 
@@ -559,7 +560,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 | Script before the first picture | 220 kB gz | 219.5 | 209 |
 | Script beside and after it | – | 26: what reads the models, the settings, the sound | – |
 | Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
-| Sound | 1.5 MB | 1.28: three loops of music 1.07, all other sounds 0.21 | – |
+| Sound | 1.5 MB | 1.29: three loops of music 1.07, all other sounds 0.22 | – |
 | Fonts | 70 kB | 46 | 67 |
 | What the HUD hides of 412 × 763 | 20% before a wave, 26% with everything | 20%, and 22% while the first line says what to do; at most 26% | 18%; 25% |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
