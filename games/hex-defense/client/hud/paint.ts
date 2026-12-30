@@ -12,7 +12,7 @@ import type { Motion } from './motion.ts';
 import { createStudio } from './portraits.ts';
 import { BARS, BEADS, COIN, HEART, READY, type Skin, type Stuff, type Tone, VEIL } from './skins.ts';
 import type { Face, Place, Strength } from './what.ts';
-import { BEAD, type Box, CARD, COUNT, FACTS, FOE, FONTS, factColumns, type Placed, ROW_PAD } from './where.ts';
+import { ABOUT, BEAD, type Box, CARD, COUNT, FACTS, FOE, FONTS, factColumns, type Placed, ROW_PAD } from './where.ts';
 
 /** What a finger, a mouse or a key does to a thing. */
 export interface Touch {
@@ -257,9 +257,9 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       brush.text(title, box.x + 18, row.isBeside ? row.y : box.y + 17, FONTS.wave, skin.soft);
       brush.icon(
         'about',
-        box.x + 29 + brush.widthOf(title, FONTS.wave),
+        box.x + 18 + brush.widthOf(title, FONTS.wave) + ABOUT.x,
         row.isBeside ? row.y : box.y + 17,
-        15,
+        ABOUT.size,
         skin.soft,
       );
       foes.forEach(({ kind, count }, i) => {

@@ -150,6 +150,8 @@ export const BEAD = 18;
 export const FOE = 44;
 /** The count begins a little over the picture. */
 export const COUNT = 16;
+/** The sign after the wave's name that there is more to read: its middle after the name's end, and its size. */
+export const ABOUT = { x: 11, size: 15 } as const;
 /** A row of the settings: beside its words, around its value, how high a line of its name and of what it does is, and how low it may be. */
 export const ROW_PAD = { x: 14, value: 34, name: 20, line: 15, least: 44 } as const;
 
@@ -461,7 +463,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     const wide = shape === 'upright' ? Math.min(430, dock.w) : Math.max(column, canWiden ? told : 0);
     const isRow = shape === 'upright' && who + buttonWide(button) + 20 <= wide;
     // Many of them: the button goes below, and the wave's name beside them, or the plate would hide too much.
-    const beside = 26 + widthOf(title, FONTS.wave);
+    const beside = 18 + widthOf(title, FONTS.wave) + ABOUT.x + ABOUT.size / 2 + 2;
     const isNamed = shape === 'upright' && !isRow && beside + who <= wide;
     const most = Math.max(1, Math.floor((wide - 10) / pitch));
     const more = (Math.ceil(foes.length / most) - 1) * FOE;
