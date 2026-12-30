@@ -182,7 +182,7 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 | `type` | Fields | When |
 | --- | --- | --- |
 | `hello` | `protocol` (`1`), `id`, `version` (as in the manifest) | First, then repeated until `init` arrives (§5) |
-| `ready` | none | Once, in answer to `init`. From then on the game takes `saved`, `pause`, `resume` and `settings` |
+| `ready` | none | Once, in answer to `init`. From then on the game takes `saved`, `pause`, `resume`, `settings` and `back` |
 | `save` | `requestId` (string, 1–64 characters, unique among the game's pending saves), `data` (§8) | After `ready`, whenever the game saves |
 | `leave` | none | After `ready`, when the player leaves from inside the game. The hub stores the last save, ends the session and shows the shelf. Any game may send it (ADR-0018) |
 | `sound` | `muted` (boolean) | After `ready`, when the player switches the sound inside the game. The hub keeps it, for every game, and answers with `settings` when that changed something. Any game may send it (ADR-0018) |
@@ -316,7 +316,7 @@ to a game that has the bar above it. The SDK then gives zeros.
   `BACK_TIMEOUT_MS` `[A]`, the hub shows its bar over the game, and the next "back" leaves without asking. A `backed`
   that arrives later is still heard: the bar goes, or the hub leaves. While the hub itself speaks (opening, failed, held
   the wrong way) it does not ask: "back" leaves.
-- **`leave` waits for the saves sent before it**, two seconds at most `[A]`, so a device whose storage hangs holds nobody.
+- **`leave` waits for the saves sent before it**, two seconds at most `[A]`, so storage that hangs holds nobody.
 - Anything but `ready` before `ready`, and anything but `init` before `init`, is out of sequence; a receiver may ignore
   it.
 - The game starts running after `ready`. A hub that needs the game paused before play, for example because the page is
@@ -551,9 +551,9 @@ From v1 PRD §10.2, only what protocol 1 covers. Contrast, layout and the shell 
   `ready` may have passed;
 - keep working, without errors, when the hub covers it for orientation: it gets `pause` and then `resume`;
 - with `screen: "whole"` (ADR-0018), be complete without the hub's bar: offer a way to leave (`session.leave()`) and a
-  sound switch (`session.setMuted()`), keep its buttons out of `session.insets`, start when there are none, answer `back`
-  within a second, also while paused, and let go after at most three "backs" in a row (`session.onBack()`). The
-  conformance kit checks the last three;
+  sound switch (`session.setMuted()`), keep its buttons out of `session.insets`, start when there are none,
+  answer `back` within a second, also while paused, and let go after at most three "backs" in a row
+  (`session.onBack()`). The conformance kit checks the last three;
 - keep each save within its budget;
 - accept or discard a save written by an earlier version of itself: `init.save` is not tied to a version (§8);
 - play offline after one online load: once the hub has framed it online, it starts, finishes the handshake and saves

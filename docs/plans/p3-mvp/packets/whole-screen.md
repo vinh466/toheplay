@@ -54,7 +54,8 @@ tried](../../../research/2026-12-30-a-hud-before-code.md), 2 and 3.
   one without it looks as before, to the dot.
 - `leave` stores the last save before the shelf shows, also when it was sent right after `save`.
 - "Back": stays when the game says so, leaves when it does not; a game that does not answer gets the bar within 1.2
-  seconds; two "backs" in a row never lead past the shelf. In Chromium and WebKit.
+  seconds; two "backs" in a row never lead past the shelf while the game holds the screen. In Chromium and
+  WebKit.
 - Sound switched in the game is kept by the hub, for the next game too.
 - An older game with the new hub, and a new game with the hub of today, both play.
 - On the owner's phone, in the browser and as an installed app: "back" does what Q-066 says. What an iPhone does is

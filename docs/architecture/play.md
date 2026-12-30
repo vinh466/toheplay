@@ -119,9 +119,9 @@ until `ready`, and whenever the hub itself speaks.
 
 - **"Back"** (`src/host/back.ts`) reaches the hub only while going back stays on the page, so the hub keeps one spare
   entry in the history from `ready` on. A "back" uses it up; it is put back at once, and the game is asked. So the next
-  "back" is heard too, and never leads past the shelf, also when the game was opened by its own address. While an answer
-  is on its way, a second "back" does nothing. Leaving steps off the spare entry and puts the shelf in the game's place,
-  so the way back from the shelf is not the game.
+  "back" is heard too and, while the game holds the screen, never leads past the shelf, also when the game was opened by
+  its own address. While an answer is on its way, a second "back" does nothing. Leaving, by the bar as well, steps off
+  the spare entry and puts the shelf in the game's place, so the way back from the shelf is not the game.
 - A browser may pass over a spare entry that was made without a touch since the last one. "Back" then leaves without
   asking, and nothing is lost. What a phone does is not tried yet `[A]`.
 - **No answer within a second:** the bar slides in over the game and takes the keyboard; "Trò chơi không trả lời." is

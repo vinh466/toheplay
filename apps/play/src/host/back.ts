@@ -4,7 +4,8 @@
 // hub decides, never the history.
 //
 // A browser may pass over an entry that was made without a touch since the last one. Then "back" leaves without asking:
-// the game is saved, and nothing is lost.
+// the game is saved, and nothing is lost. The same when the player left and then went forward into the game again: the
+// spare entry is there, but behind it is the shelf.
 
 /** The parts of `window` this uses. */
 export interface BackWindow {

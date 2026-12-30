@@ -32,6 +32,15 @@ async function open(page: Page, id: string, title: string, from: 'shelf' | 'addr
   await expect(hubBar(page)).toHaveCount(0);
 }
 
+interface TestHook {
+  record(gameId: string): Promise<{ version: number } | undefined>;
+  replaceRecord(gameId: string, data: unknown): Promise<void>;
+}
+const version = (page: Page) =>
+  page.evaluate(
+    async () => (await (window as unknown as { __toheTest: TestHook }).__toheTest.record('hello-whole'))?.version,
+  );
+
 const back = (page: Page) => page.evaluate(() => history.back());
 
 test.beforeEach(async ({ page, backend }) => {
@@ -134,12 +143,43 @@ test('a game that does not answer gets the hub\'s bar over it, and the next "bac
   await expect(page).toHaveURL(url(''));
 });
 
-test("the hub's bar over a silent game leads to the shelf too", async ({ page }) => {
+test("the hub's bar over a silent game leads to the shelf too, with no game behind it", async ({ page }) => {
   await open(page, 'quiet', 'Fixture: quiet', 'shelf');
   await back(page);
   await page.getByRole('link', { name: 'Trò chơi', exact: true }).click();
   await expect(page).toHaveURL(url(''));
+  await page.goBack();
+  await expect(page).toHaveURL(url(''));
+  await expect(page.locator('iframe.game-frame')).toHaveCount(0);
 });
+
+// The game's own entry in the history remembers the frame it had; going back to it must not touch the new one.
+for (const how of ['restarted on a newer save', 'loaded again'] as const) {
+  test(`"back" is the game's in a game that was ${how}`, async ({ page }) => {
+    await open(page, 'hello-whole', 'Trọn màn hình', 'shelf');
+    const tap = game(page).locator('#tap');
+    await tap.click();
+    if (how === 'loaded again') await page.reload();
+    else {
+      await expect.poll(() => version(page)).toBe(1);
+      await page.evaluate(() =>
+        (window as unknown as { __toheTest: TestHook }).__toheTest.replaceRecord('hello-whole', {
+          target: 20,
+          taps: 9,
+        }),
+      );
+    }
+    await expect(tap).toHaveText(how === 'loaded again' ? '1' : '9');
+    await expect(hubBar(page)).toHaveCount(0);
+    await back(page);
+    await expect(game(page).locator('#menu')).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.getByText('Trò chơi đã dừng.')).toHaveCount(0);
+    await expect(game(page).locator('#menu')).toBeVisible();
+    await back(page);
+    await expect(page).toHaveURL(url(''));
+  });
+}
 
 test('the sound switched inside the game holds at the hub, for the next game too', async ({ page }) => {
   await open(page, 'hello-whole', 'Trọn màn hình', 'address');

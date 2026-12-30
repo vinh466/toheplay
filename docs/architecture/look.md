@@ -160,8 +160,8 @@ already passes §1. "‹ Trò chơi" is the one label for going back to the shel
 - The bar is not fixed: it is the first row of the full-height column, and the frame fills the rest. The title is one
   line, at most the bar's width less the button; a longer title wraps to a second line and the bar grows.
 - **A game may hold the whole screen** (ADR-0018). Then the bar is there only while the hub itself speaks: until the
-  game is ready, in the messages below, and over a game that does not answer "back", where it slides in within 200 ms, or
-  is there at once with reduced motion. The game itself then offers leaving and sound, in its own look.
+  game is ready, in the messages below, and over a game that does not answer "back". There it slides in within 200 ms,
+  or is there at once with reduced motion. The game itself then offers leaving and sound, in its own look.
 - While the frame starts: "Đang mở…" after 300 ms, centred.
 - Messages (centred over the frame, with **Thử lại** where it helps):
 

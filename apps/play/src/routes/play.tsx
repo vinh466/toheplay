@@ -132,7 +132,8 @@ function Player({ game }: { game: HubGame }) {
     <div className={whole ? 'player player-whole' : 'player'}>
       {holds ? null : (
         <header className={silent ? 'bar bar-over' : 'bar'} ref={bar}>
-          <BackToShelf />
+          {/* As for "back": the game's entry in the history becomes the shelf's. */}
+          <BackToShelf onLeave={whole && controller ? () => void controller.leave() : undefined} />
           <h1 className="bar-title">{game.title.vi}</h1>
           {silent ? (
             <p className="visually-hidden" role="alert">

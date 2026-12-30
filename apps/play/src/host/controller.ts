@@ -146,7 +146,8 @@ export class PlayController {
     this.listeners.clear();
   }
 
-  private async leave(): Promise<void> {
+  /** The player leaves: `onLeave` follows once the saves sent so far are stored, or after `LEAVE_WAIT_MS`. */
+  async leave(): Promise<void> {
     if (this.leaving || this.disposed) return;
     this.leaving = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
