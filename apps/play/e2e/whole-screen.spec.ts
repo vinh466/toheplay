@@ -159,9 +159,10 @@ for (const how of ['restarted on a newer save', 'loaded again'] as const) {
     await open(page, 'hello-whole', 'Trọn màn hình', 'shelf');
     const tap = game(page).locator('#tap');
     await tap.click();
+    // The tap is kept on the device; before that a page loaded again would not know of it.
+    await expect.poll(() => version(page)).toBe(1);
     if (how === 'loaded again') await page.reload();
     else {
-      await expect.poll(() => version(page)).toBe(1);
       await page.evaluate(() =>
         (window as unknown as { __toheTest: TestHook }).__toheTest.replaceRecord('hello-whole', {
           target: 20,
