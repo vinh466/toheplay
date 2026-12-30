@@ -714,3 +714,6 @@ Append-only. Newest last.
   still being mended after their reviews; it touches nothing that phones load. Merged by the master: the owner, before
   going to bed, "ok bạn tự merge khi hoàn thành nhé, tôi đi ngủ đây, mai tôi xem kết quả" (merge by yourself when it is
   complete; I am going to sleep, I will look at the result tomorrow).
+- **2026-12-31. Damage is seen and counted** ([`td-numbers`](packets/td-numbers.md)). A new version of the rules, 4:
+  games under way are dropped with the usual line, though they would play on the same; no player is on them but the
+  owner. Merged by the master under the same word as the Studio.

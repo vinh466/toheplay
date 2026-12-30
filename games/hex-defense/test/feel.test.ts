@@ -192,14 +192,16 @@ describe('the sounds', () => {
 
   it('belong to what happens, and to where', () => {
     const at = { q: 3 * UNIT, r: UNIT / 2 };
-    const hit = { type: 'hit', kind: 'cannon', id: 1, at, brokeIce: false, isBlunted: false } as const;
+    const lost = { took: 5, added: 0, isFall: false };
+    const blow = { from: TOWER, player: 0, brokeIce: false, isBlunted: false, ...lost };
+    const hit = { type: 'hit', kind: 'cannon', id: 1, enemy: 'walker', at, ...blow } as const;
     expect(soundsOf({ type: 'shot', kind: 'frost', from: TOWER })).toEqual([{ name: 'shot-frost', place: TOWER }]);
     expect(soundsOf(hit), 'what landed is heard already').toEqual([]);
     expect(soundsOf({ ...hit, brokeIce: true, isBlunted: true })).toEqual([
       { name: 'breaks-ice', place: { q: 3, r: 0.5 } },
     ]);
     expect(soundsOf({ ...hit, isBlunted: true })[0]?.name).toBe('off-armour');
-    expect(soundsOf({ type: 'leak' })).toEqual([{ name: 'gets-through' }]);
+    expect(soundsOf({ type: 'leak', kind: 'walker' })).toEqual([{ name: 'gets-through' }]);
     for (const type of ['wave-cleared', 'won', 'lost'] as const)
       expect(EFFECT_NAMES).toContain(soundsOf({ type })[0]?.name);
     for (const kind of Object.keys(TOWERS) as TowerKind[])

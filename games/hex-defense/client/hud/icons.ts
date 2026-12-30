@@ -41,6 +41,8 @@ export const ICONS = {
     isWhole: true,
   },
   arrow: { path: 'M4 12h15M13 6l6 6-6 6' },
+  sword: { path: 'M19.5 4.5l-10 10M6.5 11.5l6 6M8.8 15.2l-4 4' },
+  fold: { path: 'M5.5 9l6.5 6.5L18.5 9' },
 } as const satisfies Readonly<Record<string, Drawing>>;
 
 export type Icon = keyof typeof ICONS;

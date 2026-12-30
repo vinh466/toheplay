@@ -76,6 +76,16 @@ export const SETTINGS_WORDS: Readonly<Record<Locale, SettingsWords>> = {
         about: 'Nhẹ: bỏ bóng đổ, cho máy yếu.',
         options: { fine: 'Đẹp', simple: 'Nhẹ' },
       },
+      numbers: {
+        name: 'Số sát thương',
+        about: 'Hiện trên đầu quái.',
+        options: { sum: 'Cộng dồn', each: 'Từng đòn', falls: 'Chỉ khi hạ', off: 'Tắt' },
+      },
+      meter: {
+        name: 'Bảng sức đánh',
+        about: 'Tháp nào đánh được bao nhiêu.',
+        options: { small: 'Nhỏ', open: 'Mở sẵn', after: 'Sau mỗi đợt', off: 'Tắt' },
+      },
     },
   },
   en: {
@@ -128,6 +138,16 @@ export const SETTINGS_WORDS: Readonly<Record<Locale, SettingsWords>> = {
         name: 'Picture',
         about: 'Simple: no shadows, for weak devices.',
         options: { fine: 'Fine', simple: 'Simple' },
+      },
+      numbers: {
+        name: 'Damage numbers',
+        about: 'Over the enemies.',
+        options: { sum: 'Added up', each: 'Every hit', falls: 'Only falls', off: 'Off' },
+      },
+      meter: {
+        name: 'Damage meter',
+        about: 'What each tower deals.',
+        options: { small: 'Small', open: 'Open', after: 'After waves', off: 'Off' },
       },
     },
   },

@@ -4,7 +4,9 @@
 
 import { WebGLRenderer } from 'three';
 import { actionsOf } from '../client/hud/actions.ts';
+import { FAMILY } from '../client/hud/brush.ts';
 import { around, facts, type Looking } from '../client/hud/chosen.ts';
+import { createFigures } from '../client/hud/figures.ts';
 import { createMotion } from '../client/hud/motion.ts';
 import { createPainter } from '../client/hud/paint.ts';
 import { SKINS } from '../client/hud/skins.ts';
@@ -12,6 +14,7 @@ import { pause, playing, type Seen } from '../client/hud/what.ts';
 import { stand } from '../client/hud/where.ts';
 import { createPlay } from '../client/play.ts';
 import { NO_ROOM } from '../client/scene/camera.ts';
+import { createNumbers } from '../client/scene/numbers.ts';
 import { readPieces } from '../client/scene/reader.ts';
 import { createRenderer } from '../client/scene/scene.ts';
 import { createSettings } from '../client/settings/store.ts';
@@ -20,7 +23,7 @@ import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
 import { command, newGame } from '../rules/game.ts';
 import { createTrials } from '../rules/trial.ts';
 import type { Cells } from '../sketch/draw.ts';
-import { spots } from './bot.ts';
+import { inTheThick, spots } from './bot.ts';
 import { everyMonster } from './everyone.ts';
 import { levelOn } from './lands.ts';
 import valley from './sketches/thung-lung.json' with { type: 'json' };
@@ -125,13 +128,19 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
       ...{ give: () => {}, say: () => {}, ring: () => {}, changed: () => {} },
     });
     const { acting } = play;
+    // It lies over the scene, and over the next one when the models come: whoever made it gives it back.
+    const numbers = createNumbers({ family: FAMILY, calm: false });
+    play.scene.lay(numbers);
     play.fit(360, 520, NO_ROOM, 1);
     acting.choose(free);
     acting.act(`act-${level.towers[0]}`, false);
     for (let now = 50; now <= 8000; now += 50) {
-      play.advance(now, 50, 1, () => {});
+      play.advance(now, 50, 1, (events) => numbers.hear(events, 'each', level.map, play.scene.onScreen));
       // The models of a weak network come in the middle of a wave.
-      if (now === 2500) play.dress(pieces);
+      if (now === 2500) {
+        play.dress(pieces);
+        play.scene.lay(numbers);
+      }
       if (now === 4000) play.scene.setHour('night', now);
       // A few pictures are enough: with towers and enemies, shots and bursts, a chosen cell, and the hour turning.
       if (now % 1000 === 0) play.draw(now);
@@ -142,6 +151,7 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
     play.draw(8050, true);
     open = { ...held };
     play.dispose();
+    numbers.dispose();
     left.push({ ...held });
   }
   listening.stop();
@@ -186,6 +196,10 @@ export async function openAndLeaveHud(times: number, models: string): Promise<Le
   chosen.push(around(looking(), copy), facts(looking(), copy));
   const near = { block: { x: 180, top: 300, low: 380, half: 30 }, way: 'updown' } as const;
   lists.push(...chosen.map((list) => [...playing(seen, copy), ...list]));
+  // The meter, and its list with a picture of each tower.
+  const thick = inTheThick(LEVEL, 6, 3, 200);
+  const figures = createFigures({ me: 0, copy, isHeld: () => false });
+  lists.push([...figures.with(playing({ ...seen, wave: 3, phase: 'wave' }, copy), thick, 'open', undefined)]);
   const insets = { top: 0, right: 0, bottom: 0, left: 0 };
   const glass = { width: 360, height: 640, insets, measure: 1 };
   const left: Held[] = [];

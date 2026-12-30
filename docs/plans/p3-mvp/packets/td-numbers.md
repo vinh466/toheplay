@@ -54,4 +54,23 @@ note](../../../research/2026-12-29-numbers-settings-and-growth.md#2-numbers-over
 
 ## Report
 
-The costs beside the trial's; what the owner should look at: whether the numbers please or disturb after ten minutes.
+Built 2026-12-31. **Still to come: the owner, after ten minutes with it: do the numbers please or disturb, above all in a
+crowd with twenty towers?**
+
+| CPU 6 times slower | In the trial | On GitHub's machine | Budget |
+| --- | --- | --- | --- |
+| A picture with 12 new numbers, for them | 0.2 ms | 0.1 ms | 1 ms |
+| The open list, one refresh, twice a second | 8 ms | 7 ms | 10 ms |
+| The rules, with 3 to 16 towers | – | 9 to 17% longer | 20% |
+| Script before the first picture | – | 1.8 kB more | 2 kB |
+
+- **The sums hold:** whole games of every level by the builder; 80 random games of one to three players with 593,000
+  steps, 3,800 sales in the middle of a wave and 821 saves opened again by the reader. No fault in either.
+- **The game is the same,** step for step, with the tally, without it, and as under the rules before.
+- **What the review found** (a second reader): nine points, all mended, each with a test. Each start of the built game
+  stood still for 1.5 s, by a line of the build that the master had asked for ([the lesson](../../../lessons.md)). A
+  tower sold and built anew dealt damage below nothing for some seconds. On many phones "Chi tiết" left out what
+  a tower had done, and the setting "Sau mỗi đợt" showed nothing on a phone on its side.
+- **Settings take two pages** at the largest size on a phone upright, with these two more; the last row turns the page.
+- **Guesses** `[A]`: from a tenth of all damage helping others is praised, from 30 seconds holding enemies.
+- **The charts of the result** are drawn and tested; `td-screens` places them. With the meter off they are not shown.
