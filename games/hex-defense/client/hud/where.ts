@@ -576,13 +576,13 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near }: St
         aheadIs: ahead.length > 0 ? FACTS.about : 0,
         ahead: ahead.length > 0 ? FACTS.ahead : 0,
       };
-      // By how much it is missed: the plain numbers are what one opened it for.
+      // By how much it is missed: the plain numbers are what one opened it for. What comes next, the buttons say too.
       const order: readonly (readonly Part[])[] = [
         ['rows'],
         ['about', 'strengths'],
         ['line'],
-        ['aheadIs', 'ahead'],
         ['did'],
+        ['aheadIs', 'ahead'],
       ];
       const kept = new Set<Part>();
       let sum = tall + GAP;

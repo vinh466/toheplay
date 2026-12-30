@@ -10,7 +10,7 @@ import { FONTS, MORE, measureOf, type Placed, stand } from '../client/hud/where.
 import type { ValueOf } from '../client/settings/list.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { LEVELS } from '../content/levels.ts';
-import { STEPS_PER_SECOND, TOWERS } from '../content/units.ts';
+import { STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
 import { command, newGame, type State, step } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -407,19 +407,38 @@ describe('where the figures stand', () => {
     ).toBe(true);
   });
 
-  it('stands in the panel of a tower on a phone held upright, for every tower', () => {
-    const glass = { width: 412, height: 763, insets: none, measure: 1 };
-    const block = { x: 200, top: 300, low: 360, half: 30 };
-    for (const locale of ['vi', 'en'] as const)
-      for (const tower of running.towers) {
-        const words = copyFor(locale);
-        const list = open(words).figures.with(atTower(running, tower, true, words), running, 'small', tower);
-        const placed = stand(list, { glass, widthOf, copy: words, pages: new Map(), near: { block, way: 'updown' } });
-        const what = `${locale} ${tower.kind} ${tower.level}`;
-        // What closes the panel lies on it on purpose.
-        const alone = placed.filter(({ place }) => place !== 'close');
-        expect({ what, faults: faults(alone, glass) }).toEqual({ what, faults: [] });
-        expect({ what, did: placed[0]?.parts?.did !== undefined }).toEqual({ what, did: true });
-      }
-  });
+  const PHONES = [
+    [360, 640, none],
+    [375, 667, none],
+    [412, 763, none],
+    [844, 390, side],
+    [932, 430, side],
+  ] as const;
+  for (const [width, height, insets] of PHONES)
+    it(`${width} × ${height}: stands in the panel of a tower, for every kind and level`, () => {
+      const glass = { width, height, insets, measure: measureOf(width, height, true, 'auto') };
+      const near = { block: { x: width / 2, top: height / 2, low: height / 2 + 60, half: 30 }, way: 'updown' } as const;
+      const free = spots(LEVEL.map).at(-1) as Hex;
+      for (const locale of ['vi', 'en'] as const)
+        for (const kind of Object.keys(TOWERS) as TowerKind[])
+          TOWERS[kind].forEach((_, level) => {
+            const words = copyFor(locale);
+            const state = structuredClone(running);
+            state.gold[0] = 100_000;
+            command(LEVEL, state, { type: 'build', player: 0, q: free.q, r: free.r, kind });
+            for (let i = 0; i < level; i++) command(LEVEL, state, { type: 'upgrade', player: 0, q: free.q, r: free.r });
+            const above = playing({ ...seenOf(state), isBook: true }, words);
+            const things = [...above, ...atTower(state, free, true, words)];
+            const at = (list: readonly Thing[]) => {
+              const placed = stand(list, { glass, widthOf, copy: words, pages: new Map(), near });
+              // What closes the panel lies on it on purpose.
+              const alone = placed.filter(({ place }) => place !== 'close');
+              const parts = placed.find(({ id }) => id === 'facts')?.parts;
+              return { faults: faults(alone, glass), did: parts?.did !== undefined };
+            };
+            const what = `${locale} ${kind} ${level}`;
+            const counted = at(open(words).figures.with(things, state, 'small', free));
+            expect({ what, ...counted }).toEqual({ what, faults: at(things).faults, did: true });
+          });
+    });
 });
