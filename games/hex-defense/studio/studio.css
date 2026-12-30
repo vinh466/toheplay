@@ -161,6 +161,9 @@ select {
   background-repeat: no-repeat;
   background-size: 12px;
   cursor: pointer;
+  /* No word runs under the arrow. */
+  padding-right: 21px;
+  text-overflow: ellipsis;
 }
 input[aria-invalid],
 select[aria-invalid] {
@@ -422,9 +425,17 @@ input[type="checkbox"] {
   border-radius: 999px;
   display: flex;
   padding: 4px;
-  position: sticky;
-  top: 0;
-  z-index: 1;
+}
+.right {
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+/* With room for the shadows of its cards, as in .side. */
+.below {
+  margin: -4px;
+  overflow-y: auto;
+  padding: 4px;
+  scrollbar-width: thin;
 }
 .tab {
   flex: 1;

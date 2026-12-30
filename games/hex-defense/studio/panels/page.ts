@@ -52,7 +52,10 @@ export function createPage(root: HTMLElement, on: Actions & { clear(): void }, t
     }
   }
   turnTo(waves);
-  right.append(tabs, waves.element, machines.element);
+  // Only this scrolls, so nothing is seen above the tabs or between them and what is below.
+  const below = el('div', 'below');
+  below.append(waves.element, machines.element);
+  right.append(tabs, below);
   root.replaceChildren(bar.element, left, middle, right, talk);
   addEventListener('keydown', (event) => press(event, on));
 

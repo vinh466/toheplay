@@ -1,12 +1,13 @@
 // Works in the Studio as a maker does, in Chromium and in WebKit: node test/studio.ts. A level is drawn from nothing,
 // machines find its strength and play it, the script wins it, and it is written into a game that is a copy in a temporary
 // folder. Then what one would lose: undoing, a draft over a new page, a file with faults, a file that someone else
-// changed. And how long a point takes from the pointer to the picture, on 200 cells and on the largest land there is.
-// What needs no browser is in studio-draft, studio-shelf, studio-view and studio-work.test.ts.
+// changed, a second page, a full storage. And how long a point takes from the pointer to the picture, on 200 cells and on
+// the largest land there is.
+// What needs no browser is in studio-bench, studio-draft, studio-shelf, studio-view and studio-work.test.ts.
 // `pnpm conformance` runs this, on every pull request.
 //
 //   node test/studio.ts WebKit        in that one only
-//   node test/studio.ts Chromium DIR  leaves pictures in a folder: nothing yet, a fault, machines having played, won
+//   node test/studio.ts Chromium DIR  leaves pictures in a folder
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -336,7 +337,7 @@ async function losesNothing({ page, content }: Setting): Promise<void> {
 
 /** A second page, a draft of a newer Studio, a storage that is full: what the browser does then. What the bench makes of
  * it is in studio-bench.test.ts. */
-async function othersInTheWay({ page }: Setting): Promise<void> {
+async function othersInTheWay({ page, shoot }: Setting): Promise<void> {
   const key = (one: Page) => one.evaluate(() => studio.model.key);
   await openFrom(page, 'level:tu-khong');
   const other = await page.context().newPage();
@@ -368,6 +369,7 @@ async function othersInTheWay({ page }: Setting): Promise<void> {
   await expect(page.locator('.levels .why')).toContainText(
     'Bản nháp không đọc được ở đây. Màn này làm cho bản luật mới',
   );
+  await shoot('unreadable');
   const [file] = await Promise.all([page.waitForEvent('download'), named(page, 'Lưu ra file').click()]);
   expect(JSON.parse(readFileSync(await file.path(), 'utf8'))).toEqual(draft);
   await page.locator('[data-key="new:77"]').click();
@@ -398,16 +400,18 @@ async function othersInTheWay({ page }: Setting): Promise<void> {
   await named(page, 'Đợt 1: Chép đợt này').click();
   await expect(page.locator('.talk')).toContainText('Trình duyệt không lưu được bản nháp');
   expect(await mayGo()).toBe(false);
-  page.once('dialog', (dialog) => void dialog.dismiss());
+  const no = page.waitForEvent('dialog').then((dialog) => dialog.dismiss());
   await openFrom(page, 'start:dao-nho');
+  await no;
   expect(await page.evaluate(() => [studio.model.key, studio.model.document.sketch.seed])).toEqual([
     'level:tu-khong',
     123_456,
   ]);
-  page.once('dialog', (dialog) => void dialog.accept());
+  const yes = page.waitForEvent('dialog').then((dialog) => dialog.accept());
   const [saved] = await Promise.all([page.waitForEvent('download'), openFrom(page, 'start:dao-nho')]);
+  await yes;
   expect(JSON.parse(readFileSync(await saved.path(), 'utf8')).draft.seed).toBe(123_456);
-  await expect.poll(() => key(page)).toMatch(/^new:/);
+  expect(await key(page)).toMatch(/^new:/);
   await page.evaluate(() => {
     for (const name of Object.keys(localStorage)) if (name.startsWith('fill-')) localStorage.removeItem(name);
   });
@@ -523,6 +527,40 @@ async function everyTool({ page }: Setting): Promise<void> {
   await expect(page.locator('.talk')).not.toContainText('lỗi');
 }
 
+/** What is written can be read, on a usual screen and on the smallest. */
+async function canBeRead({ page, shoot }: Setting): Promise<void> {
+  await openFrom(page, 'level:first');
+  await page.getByRole('tab', { name: 'Đợt quái' }).click();
+  for (const size of [{ width: 1440, height: 900 }, WINDOW]) {
+    await page.setViewportSize(size);
+    // No word of a choice runs under its arrow, which begins 17 points from the right.
+    const narrow = await page.evaluate(() => {
+      const pen = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+      return [...document.querySelectorAll('select')].flatMap((select) => {
+        if (select.clientWidth === 0) return [];
+        const { font, paddingLeft } = getComputedStyle(select);
+        pen.font = font;
+        const word = select.selectedOptions[0]?.textContent ?? '';
+        const room = select.clientWidth - Number.parseFloat(paddingLeft) - 17;
+        return pen.measureText(word).width > room ? [`${word}: ${Math.round(room)}`] : [];
+      });
+    });
+    expect(narrow, `${size.width} wide`).toEqual([]);
+    // What scrolls at the right ends below the tabs.
+    const last = page.locator('.waves > *').last();
+    await last.scrollIntoViewIfNeeded();
+    const edges = await page.evaluate(() => {
+      const box = (selector: string) => (document.querySelector(selector) as HTMLElement).getBoundingClientRect();
+      const [tabs, below, first] = [box('.tabs'), box('.below'), box('.waves > *')];
+      return { gap: below.top - tabs.bottom, isScrolled: first.top < tabs.top, top: tabs.top - box('.right').top };
+    });
+    expect(edges.isScrolled, 'there is more than fits').toBe(true);
+    expect(edges.gap).toBeGreaterThanOrEqual(0);
+    expect(edges.top, 'the tabs stay').toBeLessThan(10);
+    await shoot(`scrolled-${size.width}`);
+  }
+}
+
 /** A point is dragged over a land; every new picture says how long it took since the pointer moved. */
 async function isQuick({ page }: Setting, engine: string): Promise<void> {
   for (const { land, limit } of QUICK) {
@@ -595,6 +633,7 @@ for (const { name, engine } of [
       'nothing is lost': losesNothing,
       'others are in the way': othersInTheWay,
       'every tool': everyTool,
+      'it can be read': canBeRead,
       'a point is followed': (one: Setting) => isQuick(one, name),
     };
     for (const [what, step] of Object.entries(steps)) {

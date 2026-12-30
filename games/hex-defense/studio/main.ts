@@ -156,9 +156,14 @@ function tell(all: readonly Note[]): void {
     talk.add(text, isTrouble);
   }
 }
+/** How many levels are asked for and not here yet. */
+let coming = 0;
 /** A person asked for another level: shows it, if it could be opened, and says what there is to say. */
 async function go(asked: Promise<Answer>): Promise<void> {
-  const answer = await asked;
+  coming += 1;
+  const answer = await asked.finally(() => {
+    coming -= 1;
+  });
   talk.clear();
   if (answer.isOpened) begin();
   else show();
@@ -327,7 +332,7 @@ tell(notes);
 /** What the page gives to a test. */
 export interface Studio {
   readonly model: Model;
-  /** Nothing is being drawn: what is shown is what is so. */
+  /** Nothing is being opened or drawn: what is shown is what is so. */
   readonly isStill: boolean;
   where(place: Place): { readonly x: number; readonly y: number };
 }
@@ -336,7 +341,7 @@ const forTests: Studio = {
     return modelNow();
   },
   get isStill() {
-    return !drawing.isBusy;
+    return coming === 0 && !drawing.isBusy;
   },
   where: (place) => stage.where(fromOffset(...place)),
 };
