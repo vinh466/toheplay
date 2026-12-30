@@ -62,9 +62,6 @@
     "gold": 260,
     "lives": 20,
     "towers": ["cannon", "arrow", "frost"],
-    "look": {
-      "season": "green",
-      "hours": [{ "from": 0, "hour": "day" }]
-    }
+    "look": { "season": "green", "hours": [{ "from": 0, "hour": "day" }] }
   }
 }

@@ -19,11 +19,6 @@ interface Kept {
 }
 
 const horn = (wave: number) => `Thổi tù và, bắt đầu đợt ${wave}`;
-/**
- * The first 3D picture without a graphics card: on a machine where nothing was drawn before, WebKit stands still for
- * more than five seconds. What a phone may take is measured elsewhere (games/hex-defense/tools/measure.ts).
- */
-const opening = { timeout: 20_000 };
 
 const frame = (page: Page) => page.frameLocator('iframe.game-frame');
 
@@ -35,6 +30,40 @@ async function profileId(page: Page): Promise<string> {
 
 const kept = async (page: Page) => (await deviceRecord(page, await profileId(page), ID))?.data as Kept | undefined;
 const towers = async (page: Page) => (await kept(page))?.game?.towers.map(({ kind, level }) => `${kind} ${level}`);
+
+test('the game says hello as soon as its models are there', async ({ page, backend }) => {
+  // It opens the game three times.
+  test.slow();
+  await page.addInitScript(() => {
+    const seen = window as unknown as { hello?: number };
+    addEventListener('message', ({ data }) => {
+      if (data?.type === 'hello') seen.hello ??= performance.timeOrigin + performance.now();
+    });
+  });
+  await join(page, backend);
+  const board = frame(page).locator('#board');
+  const waits: number[] = [];
+  // A busy machine makes one start slow. What waits for itself is slow every time.
+  for (let i = 0; i < 3; i++) {
+    await page.goto(url(ID));
+    await expect(board).toBeVisible();
+    const hello = await page.evaluate(() => (window as unknown as { hello: number }).hello);
+    const { script, models } = await board.evaluate(() => {
+      const came = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+      const [own] = [...document.scripts].filter(({ src }) => src).map(({ src }) => src);
+      const script = came.find(({ name }) => name === own)?.responseEnd;
+      return {
+        script: script === undefined ? undefined : performance.timeOrigin + script,
+        models: came.filter(({ name }) => name.endsWith('.glb')).length,
+      };
+    });
+    if (script === undefined) throw new Error('no script');
+    expect(models).toBeGreaterThan(1);
+    waits.push(Math.round(hello - script));
+  }
+  // Without them it begins only after 1500 ms (client/main.ts), so before that they were there.
+  expect(Math.min(...waits), `waited ${waits.join(', ')} ms`).toBeLessThan(1000);
+});
 
 test('from the shelf, a tower and a wave, offline and back, with the save synced', async ({
   page,
@@ -49,7 +78,7 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
   await expect(page).toHaveURL(url(ID));
   const game = frame(page);
   const board = game.locator('#board');
-  await expect(board).toBeVisible(opening);
+  await expect(board).toBeVisible();
 
   // The keys: from the gate, the first grass cell to the right.
   await board.press('ArrowRight');
@@ -90,7 +119,7 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
 
   // Coming back finds the same map, ready for the next wave.
   await page.reload();
-  await expect(game.getByRole('button', { name: horn(2) })).toBeVisible(opening);
+  await expect(game.getByRole('button', { name: horn(2) })).toBeVisible();
   expect(await kept(page)).toEqual(offline);
 });
 
@@ -104,7 +133,7 @@ test('a finger chooses a cell, builds and sells, and lets go of the cell with a 
   await page.goto(url(ID));
   const game = frame(page);
   const board = game.locator('#board');
-  await expect(board).toBeVisible(opening);
+  await expect(board).toBeVisible();
   const box = await board.boundingBox();
   if (!box) throw new Error('the map has no box');
   // The map fills its canvas from the middle; below the middle road lies grass.
@@ -139,7 +168,7 @@ test.describe('on a phone', () => {
     const board = game.locator('#board');
     const small = game.locator('.small');
     const call = game.getByText('Chạm một ô cỏ để xây tháp.');
-    await expect(call).toBeVisible(opening);
+    await expect(call).toBeVisible();
     await expect(small, 'all of the first level is on the screen').toBeHidden();
     await game.getByRole('button', { name: 'Lại gần' }).tap();
     await expect(small).toBeVisible();
@@ -171,6 +200,27 @@ test.describe('on a phone', () => {
     await cannon.tap();
     await expect.poll(() => towers(page)).toEqual(['cannon 0']);
   });
+});
+
+test('what counts the damage does not come at first, and is asked for again with the next wave', async ({
+  page,
+  backend,
+}) => {
+  let asked = 0;
+  await page.route('**/counted-*.js', (route) => {
+    asked += 1;
+    return asked === 1 ? route.fulfill({ status: 503 }) : route.continue();
+  });
+  await join(page, backend);
+  await page.goto(url(ID));
+  const game = frame(page);
+  await game.locator('#board').press('ArrowRight');
+  await game.getByRole('button', { name: /^Cung/ }).click();
+  await expect.poll(() => towers(page)).toEqual(['arrow 0']);
+  await expect.poll(() => asked).toBe(1);
+  await game.getByRole('button', { name: horn(1) }).click();
+  await expect(game.locator('#meter')).toHaveText(/^Tháp của bạn đánh \d+ mỗi giây/);
+  expect(asked).toBe(2);
 });
 
 test.describe('the models', () => {
@@ -242,9 +292,7 @@ test('a game from before the rules changed is gone, with a line that says so, an
   await seedSave(backend, profile.id, ID, { version: 1, speed: 2, game });
   await page.goto(url(ID));
   const hub = frame(page);
-  await expect(hub.getByText('Luật chơi vừa đổi nên ván cũ không chơi tiếp được. Đây là ván mới.')).toBeVisible(
-    opening,
-  );
+  await expect(hub.getByText('Luật chơi vừa đổi nên ván cũ không chơi tiếp được. Đây là ván mới.')).toBeVisible();
   await expect(hub.getByRole('button', { name: 'Tốc độ 2×' })).toBeVisible();
   await hub.getByRole('button', { name: horn(1) }).click();
   await expect(hub.getByText('Đợt 1 đang tới.')).toBeVisible();
@@ -261,7 +309,7 @@ test('the game holds the whole screen, "back" rests it, and the player leaves fr
   const enter = async () => {
     await page.goto(url(''));
     await page.getByRole('link', { name: /Thủ Thành/ }).click();
-    await expect(game.getByRole('button', { name: horn(1) })).toBeVisible(opening);
+    await expect(game.getByRole('button', { name: horn(1) })).toBeVisible();
   };
   await enter();
   const box = await page.locator('iframe.game-frame').boundingBox();
@@ -379,7 +427,7 @@ test.describe('the settings', () => {
         }
         return (marks[2] as number) - (marks[1] as number);
       };
-      await expect(board).toBeVisible(opening);
+      await expect(board).toBeVisible();
       await board.press('ArrowRight');
       await expect(note).toBeHidden();
       await board.press('Escape');

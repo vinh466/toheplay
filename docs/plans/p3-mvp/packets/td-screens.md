@@ -57,10 +57,12 @@ Pages under `docs/` are the master's.
 - **A first-time player** is in level 1 without a choice; a returning one reaches the game under way with one touch.
 - **Level to level** ten times, on lands of different size: nothing stays on the graphics card, no listener behind, the
   save right each time; also when one leaves in the middle of a wave.
-- **A save of version 2** from the released game is read: game, settings and speed.
+- **A save of version 2** is read: settings, speed, the lamps of a game that was won, and the game under way where the
+  rules are the same.
 - Every new screen on every glass of the list (`test/hud.test.ts`): nothing on another, nothing off the glass, 44 px,
   4.5 to 1, in both languages and all three palettes.
-- "Back" of the device goes one step out on every screen, and from the title leaves the game.
+- "Back" of the device goes one step out on every screen and leaves the game from the pause and from the title: at most
+  three times from any state ([ADR-0018](../../../decisions/0018-a-game-may-hold-the-whole-screen.md)).
 - Script before the first picture at most 217 kB; draws at most 60 on the title and the islands.
 - By touch, mouse and keys in Chromium and WebKit; conformance and end-to-end tests pass.
 

@@ -6,6 +6,10 @@ import type { Lean } from './player.ts';
 export const EASY = 0.5;
 export const HARD = 1.5;
 
+/** How far from the wish the ordinary player's wins may be, and how often the good one wins at least; of 100 games. */
+export const AS_WISHED = 10;
+export const NEARLY_ALWAYS = 98;
+
 /** For each kind that a level opens. */
 type ByKind = Readonly<Partial<Record<TowerKind, number>>>;
 
@@ -63,12 +67,12 @@ const opened = (all: readonly Measure[]): readonly (readonly [TowerKind, readonl
 
 export const TARGETS: readonly Target[] = [
   {
-    name: 'the ordinary player wins as often as wished, give or take 10',
-    missed: each(({ wins, wish }) => Math.abs(wins.ordinary - wish) > 10 && `${wins.ordinary}, wished ${wish}`),
+    name: `the ordinary player wins as often as wished, give or take ${AS_WISHED}`,
+    missed: each(({ wins, wish }) => Math.abs(wins.ordinary - wish) > AS_WISHED && `${wins.ordinary}, wished ${wish}`),
   },
   {
-    name: 'the good player always wins (98 of 100)',
-    missed: each(({ wins }) => wins.good < 98 && `${wins.good}`),
+    name: `the good player always wins (${NEARLY_ALWAYS} of 100)`,
+    missed: each(({ wins }) => wins.good < NEARLY_ALWAYS && `${wins.good}`),
   },
   {
     name: 'the weak player wins 85 at "Dễ", but for the last chapter',

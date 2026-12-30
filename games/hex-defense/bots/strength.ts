@@ -1,12 +1,16 @@
 // How strong a level's enemies must be for a player to win as often as wished: found, not guessed. The more health they
 // have the fewer games are won, so halving the range finds it.
 import type { Level } from '../rules/level.ts';
+import type { Outcome } from './player.ts';
 
 /** The same level with its enemies made stronger or weaker. */
 export const withStrength = (level: Level, strength: number): Level => ({ ...level, strength });
 
 /** The part of the games that are won at a strength, from 0 to 1. */
 export type Rate = (strength: number) => Promise<number>;
+
+/** The part of these games that was won. */
+export const wonOf = (played: readonly Outcome[]): number => played.filter(({ won }) => won).length / played.length;
 
 const LEAST = 5;
 const MOST = 1000;
@@ -26,6 +30,19 @@ export async function findStrength(rate: Rate, wish: number, within = 0.01): Pro
   }
   return low;
 }
+
+/** How many games tell the search which half to keep, and how near it comes to the strength. */
+const GAMES = 50;
+const WITHIN = 0.02;
+
+/**
+ * The strength at which the ordinary player wins `wish` of 100 games. The lab and the Studio both ask here, so they find
+ * the same number for a level.
+ */
+export const strengthFor = (
+  play: (strength: number, games: number) => Promise<readonly Outcome[]>,
+  wish: number,
+): Promise<number> => findStrength(async (strength) => wonOf(await play(strength, GAMES)), wish / 100, WITHIN);
 
 /** A whole number about as many times larger than one as it is smaller than the other. */
 function between(low: number, high: number): number {

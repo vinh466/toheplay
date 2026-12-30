@@ -9,13 +9,13 @@ import { ENEMIES, type EnemyKind, isShooterKind, TOWERS } from '../content/units
 import { type GameEvent, newGame, type State } from '../rules/game.ts';
 import { UNIT } from '../rules/hex.ts';
 import type { Hour, Level, Season } from '../rules/level.ts';
+import type { Cells } from '../sketch/draw.ts';
 import { spots } from './bot.ts';
 import { everyMonster } from './everyone.ts';
 import { levelOn } from './lands.ts';
-import type { DrawnMap } from './sketches.ts';
 
 export interface Order {
-  readonly map: DrawnMap;
+  readonly map: Cells;
   readonly season: Season;
   readonly hour: Hour;
   readonly width: number;

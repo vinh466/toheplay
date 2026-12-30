@@ -34,7 +34,17 @@ export interface Drawn {
   readonly rivers?: readonly { readonly at: Place; readonly way: string }[];
 }
 
-type Place = readonly [column: number, row: number];
+export type Place = readonly [column: number, row: number];
+
+/** What a level's file has of a drawing. */
+export type Cells = Omit<Drawn, 'spots' | 'roads'>;
+export const cellsOf = ({ spots: _spots, roads: _roads, ...cells }: Drawn): Cells => cells;
+
+/** The `play` of a level's file without its cells: what a person sets and no tool draws. */
+export function withoutCells(play: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const { land: _land, gates: _gates, heights: _heights, slopes: _slopes, rivers: _rivers, ...rest } = play;
+  return rest;
+}
 
 export type Drawing =
   | { readonly drawn: Drawn; readonly faults?: undefined }

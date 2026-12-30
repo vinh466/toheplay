@@ -12,13 +12,13 @@ import { copyFor } from '../client/ui/copy.ts';
 import { button, el } from '../client/ui/dom.ts';
 import { UNIT } from '../rules/hex.ts';
 import { roadPoint } from '../rules/map.ts';
+import type { Cells } from '../sketch/draw.ts';
 import { everyMonster } from '../test/everyone.ts';
 import { levelOn } from '../test/lands.ts';
 import { full } from '../test/picturing.ts';
-import type { DrawnMap } from '../test/sketches.ts';
 
 export interface Tour {
-  readonly lands: readonly { readonly name: string; readonly map: DrawnMap }[];
+  readonly lands: readonly { readonly name: string; readonly map: Cells }[];
   readonly models: string;
   /** Goes on for so long on the largest land, to see what warmth does; 0 for one round of all three. */
   readonly minutes: number;

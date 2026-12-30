@@ -162,10 +162,19 @@ describe('the numbers over the enemies', () => {
     numbers.draw(1000, 1000, 1);
     expect(numbers.mesh.visible).toBe(true);
     hand.now += 1000;
-    expect(numbers.busy).toBe(false);
+    expect(numbers.busy, 'it is over, but still in the last picture').toBe(true);
+    numbers.draw(1000, 1000, 1);
+    expect(numbers.mesh.visible).toBe(false);
+    expect(numbers.busy, 'and now it is not').toBe(false);
     hear([blow({ id: 2 })]);
     numbers.clear();
-    expect(numbers.busy, 'another game').toBe(false);
+    expect(numbers.busy, 'another game, and nothing of the one before was drawn').toBe(false);
+    hear([blow({ id: 3 })]);
+    numbers.draw(1000, 1000, 1);
+    numbers.clear();
+    expect(numbers.busy, 'another game, with a number still in the picture').toBe(true);
+    numbers.draw(1000, 1000, 1);
+    expect(numbers.busy).toBe(false);
   });
 
   it('stand out by 4.5 to 1 from their own edge, so on every land and at every hour', () => {

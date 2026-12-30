@@ -10,6 +10,16 @@
         "trader": 1157556543
       }
     },
+    "nga-ba": {
+      "hash": "04d8f72ea8737be4b079aa033e986c4af109b27b68cfe8f444a24da470b8c3f2",
+      "games": {
+        "mixed": 1045766162,
+        "bows": 1758876477,
+        "cannons": 3658606462,
+        "trader": 563713103,
+        "lights": 754619431
+      }
+    },
     "crossroads": {
       "hash": "a36845b31098bf67c68b3ee76865b8485f5e9a508bb92637a02bc7859fa80c20",
       "games": {

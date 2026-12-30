@@ -106,6 +106,7 @@ export type Face =
       readonly about: string;
       readonly strengths: readonly Strength[];
       readonly rows: readonly (readonly [name: string, value: string])[];
+      /** What the next levels are called, or that there is none. */
       readonly aheadIs: string;
       readonly ahead: readonly { readonly picture: string; readonly name: string }[];
       /** What it did so far. */

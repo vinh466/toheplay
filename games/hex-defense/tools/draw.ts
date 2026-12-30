@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { type Hex, toOffset } from '../rules/hex.ts';
-import { drawSketch } from '../sketch/draw.ts';
+import { cellsOf, drawSketch, withoutCells } from '../sketch/draw.ts';
 
 const drawings = ['../content/levels/', '../test/sketches/'].flatMap((folder) => {
   const path = fileURLToPath(new URL(folder, import.meta.url));
@@ -25,10 +25,9 @@ for (const { name, faults = [] } of drawings) {
 }
 for (const { name, path, file, drawn } of process.exitCode ? [] : drawings) {
   if (!drawn) continue;
-  const { spots: _spots, roads: _roads, ...map } = drawn;
   // What the tool makes comes first; a slope or a river that is gone goes from the file too.
-  const { land: _land, gates: _gates, heights: _heights, slopes: _slopes, rivers: _rivers, ...rest } = file.play ?? {};
-  const play = { ...map, ...rest };
+  const cells = cellsOf(drawn);
+  const play = { ...cells, ...withoutCells(file.play ?? {}) };
   if (isDeepStrictEqual(play, file.play)) {
     console.log(`${name}: unchanged`);
     continue;
@@ -36,5 +35,5 @@ for (const { name, path, file, drawn } of process.exitCode ? [] : drawings) {
   // On one line: the formatter breaks it as it breaks the others.
   writeFileSync(path, `${JSON.stringify({ ...file, play })}\n`);
   // As it lies: every other row half a cell to the right.
-  console.log(`${name}:\n${map.land.map((line, row) => (row % 2 ? ' ' : '') + [...line].join(' ')).join('\n')}`);
+  console.log(`${name}:\n${cells.land.map((line, row) => (row % 2 ? ' ' : '') + [...line].join(' ')).join('\n')}`);
 }

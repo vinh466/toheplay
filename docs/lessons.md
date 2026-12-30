@@ -51,3 +51,12 @@ area; they are not copied here.
   way; the end-to-end tests use the real build, but a shader that does not compile stops nothing and only writes to the
   console, which nobody read. A second reader opened the built game and looked at it. Since then every end-to-end test
   fails when something could not be drawn. Evidence: [`td-apart`](plans/p3-mvp/packets/td-apart.md), 2026-12-31.
+- **2026-12-31. A longer wait in a test hides what it does not explain.** One line of build configuration put everything
+  before the first picture into one file, to save bytes. A module in it waited at its top level for one that imports
+  from that same file, so each start of the built tower defense stood still for 1.5 s, until a time limit let it on. The
+  end-to-end tests in WebKit went over their 5 s on GitHub's machines. The trace showed all files there and nothing
+  happening for seconds; the master called it a cold machine and gave the tests 20 s. A second reader timed the start of
+  the built game against the one before and found it. With the fault mended 5 s are enough, on the same machines. So
+  before a wait is made longer: what happens in that time, and did it happen before the change? And who measures the
+  size of what loads first also measures when the first picture stands, against `main`. Evidence:
+  [`td-numbers`](plans/p3-mvp/packets/td-numbers.md), 2026-12-31.

@@ -1,18 +1,12 @@
 // Every sketch there is, with the cells that came of it: those of the game's levels, and the sixteen lands of the trial
 // for one player (test/sketches/), which have no waves yet and are where the next levels begin.
 import { readdirSync, readFileSync } from 'node:fs';
-import type { Drawn } from '../sketch/draw.ts';
+import type { Cells } from '../sketch/draw.ts';
 
 export interface SketchFile {
   readonly name: string;
   readonly draft: Readonly<Record<string, unknown>>;
-  readonly map: DrawnMap;
-}
-
-/** What the tool writes into a level's file. */
-export type DrawnMap = Omit<Drawn, 'spots' | 'roads'>;
-export function mapOf({ spots: _spots, roads: _roads, ...map }: Drawn): DrawnMap {
-  return map;
+  readonly map: Cells;
 }
 
 export function sketches(): SketchFile[] {

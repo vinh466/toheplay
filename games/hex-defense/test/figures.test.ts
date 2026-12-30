@@ -2,15 +2,16 @@
 // find their place on every glass.
 import { describe, expect, it } from 'vitest';
 import { actionsOf } from '../client/hud/actions.ts';
+import { IS_COUNT } from '../client/hud/brush.ts';
 import { around, facts, type Looking } from '../client/hud/chosen.ts';
 import { createFigures, FRESH_MS, ORDER_MS, secondsOf, told } from '../client/hud/figures.ts';
 import type { Row } from '../client/hud/figures-paint.ts';
 import { playing, type Seen, type Thing } from '../client/hud/what.ts';
-import { FONTS, MORE, measureOf, type Placed, stand } from '../client/hud/where.ts';
+import { broken, FONTS, MORE, measureOf, type Placed, stand } from '../client/hud/where.ts';
 import type { ValueOf } from '../client/settings/list.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { LEVELS } from '../content/levels.ts';
-import { STEPS_PER_SECOND, TOWERS } from '../content/units.ts';
+import { isShooterKind, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
 import { command, newGame, type State, step } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -62,6 +63,22 @@ function go(state: State, steps: number, after: () => void = () => {}): number[]
   });
 }
 const countOf = (thing: Thing) => (thing.face.as === 'lent' ? (thing.face.data as { count: string }).count : '');
+
+describe('a number', () => {
+  it('is one word, however large, and kept letter by letter as the other counts are', () => {
+    expect([0, 7.4, 9999, 14_171, 1_234_567].map(told)).toEqual([
+      '0',
+      '7',
+      '9999',
+      '14\u00a0171',
+      '1\u00a0234\u00a0567',
+    ]);
+    for (const value of [14_171, 1_234_567]) {
+      expect(broken(`Tháp đã đánh ${told(value)}`, 1, FONTS.about, widthOf).at(-1)).toBe(told(value));
+      expect(told(value)).toMatch(IS_COUNT);
+    }
+  });
+});
 
 describe('the meter', () => {
   it('tells what was dealt a second over the last five seconds', () => {
@@ -194,6 +211,10 @@ describe('the list of the towers', () => {
     const ids = (things: Thing[], chosen?: Hex) => figures.with(things, state, 'open', chosen).map(({ id }) => id);
     expect(ids(atTower(state, cell, false), cell)).toContain('meter');
     expect(ids(atTower(state, cell, false), cell)).not.toContain('meter-sheet');
+    // It would open nothing there, so it is no button, and does not say it is one.
+    const meterAt = (chosen?: Hex) => the(figures.with([], state, 'open', chosen), 'meter');
+    expect(meterAt(cell)).toMatchObject({ press: 'off', says: expect.stringMatching(/mỗi giây\.$/) });
+    expect(meterAt()).toMatchObject({ press: 'on', says: expect.stringMatching(/Thu lại$/) });
     expect(ids(atTower(state, cell, true), cell)).toEqual(['facts', 'close']);
     expect(ids(playing({ ...seenOf(state), panel: 132 }, copy))).not.toContain('meter');
   });
@@ -225,6 +246,72 @@ describe('what a tower did', () => {
       thing.face.as === 'card' ? { ...thing, face: { ...thing.face, hint: 'Còn thiếu 5 vàng' } } : thing,
     );
     expect(hintOf(figures.with(said, state, 'off', cell))).toBe('Còn thiếu 5 vàng');
+  });
+
+  it('stands on the card of the highest level too, in place of the words that say so, which its panel has', () => {
+    const [cell] = spots(LEVEL.map).slice(-1) as [Hex];
+    const both = structuredClone(state);
+    both.gold[0] = 100_000;
+    command(LEVEL, both, { type: 'build', player: 0, q: cell.q, r: cell.r, kind: 'frost' });
+    while (command(LEVEL, both, { type: 'upgrade', player: 0, q: cell.q, r: cell.r }));
+    const { figures } = open();
+    const [card, book] = [atTower(both, cell, false), atTower(both, cell, true)];
+    // Until the figures are there, and before the first wave, it says what it always said.
+    expect(the(card, 'card').face).toMatchObject({ hint: copy.highest });
+    expect(the(figures.with(card, both, 'small', cell), 'card').face).toMatchObject({
+      hint: expect.stringMatching(/^Đang đánh \d+\/giây, cả nhờ băng$/),
+    });
+    expect(the(card, 'card').says).toContain(copy.highest);
+    expect(the(figures.with(card, both, 'small', cell), 'card').says).toContain(copy.highest);
+    const glass = { width: 412, height: 763, insets: { top: 0, right: 0, bottom: 0, left: 0 }, measure: 1 };
+    const near = { block: { x: 200, top: 300, low: 360, half: 30 }, way: 'updown' } as const;
+    const placed = stand(figures.with(book, both, 'small', cell), { glass, widthOf, copy, pages: new Map(), near });
+    expect(placed.find(({ id }) => id === 'facts')).toMatchObject({
+      face: { ahead: [], aheadIs: copy.highest },
+      parts: { did: expect.any(Number), aheadIs: expect.any(Number) },
+    });
+  });
+
+  it('begins at nothing for a tower built where another was sold, and in each wave', () => {
+    const running = inTheThick(LEVEL, 9, 6, 0);
+    const { hand, figures } = open();
+    go(running, 20 * STEPS_PER_SECOND, () => figures.hear(running));
+    const works = Object.entries(running.tally?.towers ?? {});
+    const [key] = works.toSorted(([, a], [, b]) => b.wave - a.wave)[0] ?? ['', undefined];
+    const cell = running.towers.find((tower) => hexKey(tower) === key) as Hex;
+    const now = () => {
+      hand.now += FRESH_MS;
+      const { face } = the(figures.with(atTower(running, cell, true), running, 'small', cell), 'facts');
+      return Number((face.as === 'facts' ? face.did?.rows : undefined)?.find(([name]) => name === 'Mỗi giây')?.[1]);
+    };
+    expect(now(), 'the one before it did a lot').toBeGreaterThan(5);
+    command(LEVEL, running, { type: 'sell', player: 0, q: cell.q, r: cell.r });
+    command(LEVEL, running, { type: 'build', player: 0, q: cell.q, r: cell.r, kind: 'arrow' });
+    expect(now()).toBe(0);
+    for (let i = 0; i < 5 && running.phase === 'wave'; i++) {
+      go(running, STEPS_PER_SECOND, () => figures.hear(running));
+      // Over five seconds, or half a second more: it looks twice a second.
+      const all = running.tally?.towers[key]?.wave ?? 0;
+      const said = now();
+      expect(said).toBeGreaterThanOrEqual(Math.floor(all / 5.5));
+      expect(said).toBeLessThanOrEqual(Math.ceil(all / 5));
+    }
+    expect(running.tally?.towers[key]?.wave, 'the new one dealt something').toBeGreaterThan(0);
+  });
+
+  it("does not take what a friend's tower did in the last wave for less than nothing in this one", () => {
+    // Only the friend builds, so one's own sum stands at nothing from wave to wave.
+    const both = newGame(LEVEL, 2);
+    const [cell] = spots(LEVEL.map) as [Hex];
+    const { hand, figures } = open();
+    command(LEVEL, both, { type: 'build', player: 1, q: cell.q, r: cell.r, kind: 'arrow' });
+    command(LEVEL, both, { type: 'wave', player: 0 });
+    while (both.phase === 'wave') go(both, 1, () => figures.hear(both));
+    expect(both.tally?.towers[hexKey(cell)]?.wave).toBeGreaterThan(0);
+    command(LEVEL, both, { type: 'wave', player: 0 });
+    go(both, 1, () => figures.hear(both));
+    hand.now += FRESH_MS;
+    expect(the(figures.with(atTower(both, cell, true), both, 'small', cell), 'facts').says).toContain('Mỗi giây 0,');
   });
 
   it('says of a tower with ice that what it made possible counts for it', () => {
@@ -344,40 +431,69 @@ describe('where the figures stand', () => {
     for (const { id } of rowsIn(list)) expect(seen).toContain(id);
   });
 
-  it('tells of the last wave where there is room, and moves nothing where there is none', () => {
-    const { figures } = open();
+  it('tells of the last wave after it: below who comes next, or by the meter where that line has no room', () => {
     const plain = playing(seenOf(resting), copy);
+    const told: Record<string, boolean> = {};
+    for (const [width, height, isTouch, insets] of GLASSES)
+      for (const size of ['small', 'auto', 'large'] as const) {
+        const { figures } = open();
+        const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
+        const at = (things: readonly Thing[]) => stand(things, { glass, widthOf, copy, pages: new Map() });
+        const [before, placed] = [at(plain), at(figures.with(plain, resting, 'after', undefined))];
+        const coming = (list: readonly Placed[]) => list.find(({ id }) => id === 'coming');
+        const isTold = coming(placed)?.row?.past !== undefined;
+        const what = `${width} × ${height} ${size}`;
+        // Without room it moves nothing.
+        if (!isTold) expect({ what, box: coming(placed)?.box }).toEqual({ what, box: coming(before)?.box });
+        const meters = placed.filter(({ id }) => id.startsWith('meter')).map(({ id }) => id);
+        expect({ what, meters, faults: faults(placed, glass) }).toEqual({
+          what,
+          meters: isTold ? [] : ['meter'],
+          faults: [],
+        });
+        told[what] = isTold;
+      }
+    expect(told).toMatchObject({ '412 × 763 auto': true, '844 × 390 auto': false, '1366 × 700 auto': false });
+    const { figures } = open();
     const list = figures.with(plain, resting, 'after', undefined);
-    expect(list.map(({ id }) => id)).not.toContain('meter');
-    expect(the(list, 'coming').says).toMatch(/Đợt 6: tháp đánh [\d ]+, /);
-    const places = GLASSES.map(([width, height, isTouch, insets]) => {
-      const glass = { width, height, insets, measure: measureOf(width, height, isTouch, 'auto') };
-      const coming = (things: readonly Thing[]) =>
-        stand(things, { glass, widthOf, copy, pages: new Map() }).find(({ id }) => id === 'coming');
-      const isTold = coming(list)?.row?.past !== undefined;
-      if (!isTold) expect(coming(list)?.box).toEqual(coming(plain)?.box);
-      return { glass: `${width} × ${height}`, isTold };
-    });
-    expect(places.find(({ glass }) => glass === '412 × 763')?.isTold).toBe(true);
-    expect(
-      places.some(({ isTold }) => !isTold),
-      'somewhere it leaves',
-    ).toBe(true);
+    expect(the(list, 'coming').says).toMatch(/Đợt 6: tháp đánh [\d\s]+, /);
+    expect(countOf(the(list, 'meter'))).toMatch(/^[\d\s]+$/);
+    const ids = figures.with(playing(seenOf(running), copy), running, 'after', undefined).map(({ id }) => id);
+    expect(ids, 'not while a wave runs').not.toContain('meter');
   });
 
-  it('stands in the panel of a tower on a phone held upright, for every tower', () => {
-    const glass = { width: 412, height: 763, insets: none, measure: 1 };
-    const block = { x: 200, top: 300, low: 360, half: 30 };
-    for (const locale of ['vi', 'en'] as const)
-      for (const tower of running.towers) {
-        const words = copyFor(locale);
-        const list = open(words).figures.with(atTower(running, tower, true, words), running, 'small', tower);
-        const placed = stand(list, { glass, widthOf, copy: words, pages: new Map(), near: { block, way: 'updown' } });
-        const what = `${locale} ${tower.kind} ${tower.level}`;
-        // What closes the panel lies on it on purpose.
-        const alone = placed.filter(({ place }) => place !== 'close');
-        expect({ what, faults: faults(alone, glass) }).toEqual({ what, faults: [] });
-        expect({ what, did: placed[0]?.parts?.did !== undefined }).toEqual({ what, did: true });
-      }
-  });
+  const PHONES = [
+    [360, 640, none],
+    [375, 667, none],
+    [412, 763, none],
+    [844, 390, side],
+    [932, 430, side],
+  ] as const;
+  for (const [width, height, insets] of PHONES)
+    it(`${width} × ${height}: stands in the panel of a tower, for every kind and level`, () => {
+      const glass = { width, height, insets, measure: measureOf(width, height, true, 'auto') };
+      const near = { block: { x: width / 2, top: height / 2, low: height / 2 + 60, half: 30 }, way: 'updown' } as const;
+      const free = spots(LEVEL.map).at(-1) as Hex;
+      for (const locale of ['vi', 'en'] as const)
+        for (const kind of Object.keys(TOWERS) as TowerKind[])
+          TOWERS[kind].forEach((_, level) => {
+            const words = copyFor(locale);
+            const state = structuredClone(running);
+            state.gold[0] = 100_000;
+            command(LEVEL, state, { type: 'build', player: 0, q: free.q, r: free.r, kind });
+            for (let i = 0; i < level; i++) command(LEVEL, state, { type: 'upgrade', player: 0, q: free.q, r: free.r });
+            const above = playing({ ...seenOf(state), isBook: true }, words);
+            const things = [...above, ...atTower(state, free, true, words)];
+            const at = (list: readonly Thing[]) => {
+              const placed = stand(list, { glass, widthOf, copy: words, pages: new Map(), near });
+              // What closes the panel lies on it on purpose.
+              const alone = placed.filter(({ place }) => place !== 'close');
+              const parts = placed.find(({ id }) => id === 'facts')?.parts;
+              return { faults: faults(alone, glass), did: parts?.did !== undefined };
+            };
+            const what = `${locale} ${kind} ${level}`;
+            const counted = at(open(words).figures.with(things, state, 'small', free));
+            expect({ what, ...counted }).toEqual({ what, faults: at(things).faults, did: isShooterKind(kind) });
+          });
+    });
 });
