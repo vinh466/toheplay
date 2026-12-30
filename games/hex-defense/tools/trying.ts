@@ -12,12 +12,12 @@ import { readPieces } from '../client/scene/reader.ts';
 import { button, el } from '../client/ui/dom.ts';
 import type { Hex } from '../rules/hex.ts';
 import { HOURS, type Hour, SEASONS, type Season } from '../rules/level.ts';
+import type { Cells } from '../sketch/draw.ts';
 import { levelOn } from '../test/lands.ts';
-import type { DrawnMap } from '../test/sketches.ts';
 import { measure } from './touring.ts';
 
 interface Data {
-  readonly lands: readonly { readonly name: string; readonly map: DrawnMap }[];
+  readonly lands: readonly { readonly name: string; readonly map: Cells }[];
   readonly models: string;
 }
 const { lands, models }: Data = JSON.parse(document.querySelector('#data')?.textContent ?? '');

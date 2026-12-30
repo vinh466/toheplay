@@ -42,6 +42,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `content/` | Towers, enemies, levels: numbers and text | `rules` for types and hexagons |
 | `sketch/` | The tool that makes a level's cells from a sketch. Not part of what phones load | `rules` |
 | `bots/` | Machines that play whole games: how they judge, three skills, what they are held against. Not part of what phones load | `rules`, `content` |
+| `studio/` | [The page on a developer's machine](packs-and-studio.md#4-the-studio) where levels are drawn. Not part of what phones load | `rules`, `content`, `sketch`, `bots`, the game's own parts |
 | `client/scene/` | The picture: camera and what moves it, land, one file for each tower and enemy, what moves, the chosen block, hours | `rules`, `content`, Three.js |
 | `client/settings/` | What a player can set, and which value holds | nothing |
 | `client/sound/` | What is heard: the music of each hour, how loud | `rules` and `client/settings` for types, the kit |
@@ -147,8 +148,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   cell names its land: one of three, or the common one.
 - **Who is missing** is told to the rules when a game starts, or by an order later: their land reads as common, the
   cells do not change. The enemies' health follows how many play. So one map serves three, two and one.
-- **A level is a pack, and the Studio draws it** *(td-studio)*: [its own page](packs-and-studio.md). Until
-  then `pnpm lab` shows a level as it will look ([Q-042](../questions.md#q-042-how-are-maps-made)).
+- **A level is a pack, and the Studio draws it:** `pnpm lab studio`, on [its own page](packs-and-studio.md)
+  ([Q-042](../questions.md#q-042-how-are-maps-made)).
 
 ## 5. Paths
 

@@ -5,7 +5,8 @@ import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-/** For each part, the parts and packages its files may import; its own files always. `type`: only for its types. */
+/** For each part, the parts, packages and single files that its files may import; its own files always. `type`: only for
+ * its types. */
 const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
   rules: ['content'],
   content: ['rules'],
@@ -27,6 +28,34 @@ const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
     'three',
     '@toheplay',
     'game.json',
+  ],
+  // The page on the developer's machine. What a level is and how it changes knows no page; the game knows none of it.
+  'studio/draft': ['rules', 'content', 'sketch', 'bots'],
+  'studio/bench': ['rules', 'sketch', 'studio/draft'],
+  'studio/work': ['rules', 'content', 'sketch', 'bots', 'studio/draft'],
+  'studio/view': ['rules', 'content', 'sketch', 'studio/draft', 'client/scene', 'client/ui', 'three'],
+  'studio/panels': [
+    'rules',
+    'content',
+    'sketch',
+    'type bots',
+    'type studio/bench',
+    'studio/draft',
+    'studio/work',
+    'client/ui',
+    'client/hud/skins.ts',
+  ],
+  studio: [
+    'rules',
+    'content',
+    'sketch',
+    'studio/bench',
+    'studio/draft',
+    'studio/work',
+    'studio/view',
+    'studio/panels',
+    'client',
+    '@toheplay/game-sdk',
   ],
 };
 /** What every engine computes alike. A sine or a root may differ in its last digit, and then two phones part. */
@@ -79,7 +108,7 @@ function crossings({ path, text }: Source): string[] {
         .at(-1) ?? '';
     const onlyTypes = /^\s*(?:\/\/.*\n)*\s*(?:import|export) type\b/.test(statement);
     const allowed = MAY_IMPORT[part]?.some((one) =>
-      one.startsWith('type ') ? onlyTypes && within(other, one.slice(5)) : within(other, one),
+      one.startsWith('type ') ? onlyTypes && within(other, one.slice(5)) : within(other, one) || target === one,
     );
     return allowed || other === part ? [] : [`${path} imports ${name}`];
   });
@@ -96,7 +125,9 @@ function differences({ path, text }: Source): string[] {
 
 describe('the borders', () => {
   it('are drawn for every folder', () => {
-    expect([...folders, ...foldersIn('client/')].sort()).toEqual(Object.keys(MAY_IMPORT).sort());
+    expect([...folders, ...foldersIn('client/'), ...foldersIn('studio/')].sort()).toEqual(
+      Object.keys(MAY_IMPORT).sort(),
+    );
   });
 
   it('are kept by every import', () => {
@@ -138,7 +169,17 @@ describe('the borders', () => {
     expect(cross('client/game.ts', "import { drawSketch } from '../sketch/draw.ts';")).toBe(1);
     expect(cross('client/game.ts', "import { playerOf } from '../bots/player.ts';")).toBe(1);
     expect(cross('bots/player.ts', "import { readFileSync } from 'node:fs';")).toBe(1);
+    expect(cross('client/game.ts', "import { check } from '../studio/draft/check.ts';")).toBe(1);
+    expect(cross('rules/level.ts', "import type { Tried } from '../studio/draft/finished.ts';")).toBe(1);
+    expect(cross('studio/draft/check.ts', "import { el } from '../../client/ui/dom.ts';")).toBe(1);
+    expect(cross('studio/panels/waves.ts', "import { drawHud } from '../../client/hud/hud.ts';")).toBe(1);
+    expect(cross('studio/shelf.ts', "import { shelfAt } from '../tools/shelf.ts';")).toBe(1);
     expect(cross('client/scene/towers/arrow.ts', "import { UNIT } from '../../../rules/hex.ts';")).toBe(0);
+  });
+
+  it('leave the talk with the server to one file of the Studio', () => {
+    const talks = sources.filter(({ path, text }) => within(path, 'studio') && /\bfetch\(/.test(text));
+    expect(talks.map(({ path }) => path)).toEqual(['studio/shelf.ts']);
   });
 
   it('leave nothing in the rules, the content and the sketches that two machines may count apart', () => {

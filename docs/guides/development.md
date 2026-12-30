@@ -41,6 +41,7 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 | `pnpm test` | Vitest in every package (`turbo run test`). |
 | `pnpm build` | Build every package to its `dist/` (`turbo run build`). |
 | `pnpm check:docs` | The knowledge-base check of ADR-0001 (`node scripts/check-docs.ts`). |
+| `pnpm lab studio` | Where the levels of Thủ Thành are drawn, on `http://localhost:7610/` (`TOHE_STUDIO_PORT`); no Docker; see [the Studio](../architecture/packs-and-studio.md#4-the-studio) |
 | `pnpm lab`, `pnpm lab open`, `pnpm lab shots` | The whole app on a throwaway stack, signed in; the same behind one link, to play in your own browser; and pictures of every screen; see [The agent's loop](#the-agents-loop). |
 | `pnpm e2e` | The Play hub's end-to-end suite; see [End-to-end tests](#end-to-end-tests). Not part of `verify`. |
 | `pnpm conformance` | The browser suite of the Game Contract for every game; see [Conformance](#conformance). Not part of `verify`. |
