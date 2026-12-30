@@ -1,13 +1,14 @@
 name: delivery
 
-# The images and the chart (ADR-0005; packets K9a, D8, and K9b): every pull request builds the three images and runs
-# them once, locked down as the chart runs them; lints and templates the chart; installs the release's chart on a
-# throwaway k3d cluster and runs the Play hub's end-to-end suite against it; and packages the release without pushing
-# it. A tag `v<x.y.z>` (Chart.yaml's version, on a commit of main) publishes the images the cluster ran and the chart
-# (deploy/release.sh; the chart's README, "Releasing").
+# The images and the chart (ADR-0005; packets K9a, D8, and K9b): every pull request that is no draft builds the three
+# images and runs them once, locked down as the chart runs them; lints and templates the chart; installs the release's
+# chart on a throwaway k3d cluster and runs the Play hub's end-to-end suite against it; and packages the release
+# without pushing it. A tag `v<x.y.z>` (Chart.yaml's version, on a commit of main) publishes the images the cluster
+# ran and the chart (deploy/release.sh; the chart's README, "Releasing").
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     # No image and no chart holds a document.
     paths-ignore: ["docs/**", "*.md"]
   push:
@@ -24,6 +25,7 @@ concurrency:
 
 jobs:
   images:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -69,6 +71,7 @@ jobs:
         run: node deploy/smoke.ts --no-build
 
   chart:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -111,6 +114,7 @@ jobs:
   # The chart as a release packages it, and what a release would push, printed; nothing is pushed. On a tag it first
   # checks the tag against Chart.yaml and main, so a wrong tag fails before the cluster runs.
   publish-dry-run:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
