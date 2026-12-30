@@ -113,7 +113,8 @@ Everything else is slate, as the roofs of the towers, with a rim of stone. All o
 
 **One hole to close first:** a game that is ready and then hangs can no longer show a way out. The device's own back
 still works in a browser; in the installed app on an iPhone that was not tried. The packet must find a way before the
-bar goes.
+bar goes. **Tried since:** the bar never was a way out of a hang ([the second
+round](2026-12-30-a-hud-before-code.md#2-a-game-that-hangs)).
 
 ## 7. What to choose
 

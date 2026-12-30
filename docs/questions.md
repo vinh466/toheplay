@@ -1026,3 +1026,37 @@ lists those still open.
 - **Proposal** `[A]`: 1. A thumb reaches all of it, and it is the game's own shape. 2 has room for more than seven
   things; so far there are six.
 - **Resolution:** with [Q-060](#q-060-who-holds-the-screen-while-a-game-is-played), by the same words.
+
+### Q-066: What does the phone's "back" do in a game?
+
+- **Status:** resolved (2026-12-30). Option 1.
+- **Raised:** 2026-12-30, by the master, for [ADR-0018](decisions/0018-a-game-may-hold-the-whole-screen.md): once the hub's
+  bar is gone, "back" is what a hand finds by itself.
+- **Options:** 1. one step at a time: it closes what is open, then shows the pause, and from there leaves; 2. it leaves at
+  once, as today; the game is saved.
+- **Proposal** `[A]`: 1. One "back" too many costs nothing then, and the pause is where "Rời game" (leave) is anyway. If
+  the game does not answer, the hub shows its bar.
+- **Resolution:** the owner, 2026-12-30: "ok duyệt hết theo đề xuất, merge #56 rồi #58 đi" (all approved as
+  proposed; merge #56, then #58).
+
+### Q-067: How large is the HUD?
+
+- **Status:** resolved (2026-12-30). Option 1.
+- **Raised:** 2026-12-30, by the master: on the owner's own phone, set to 640 points across, the trial's buttons were a
+  third smaller than on a usual one ([the note](research/2026-12-30-a-hud-before-code.md#4-how-large)).
+- **Options:** 1. by the glass, by itself, and a setting "Cỡ nút và chữ" (size of buttons and letters): small, by itself,
+  large; the land's cells follow the same measure; 2. always the same number of points, as now.
+- **Proposal** `[A]`: 1.
+- **Resolution:** with [Q-066](#q-066-what-does-the-phones-back-do-in-a-game), by the same words.
+
+### Q-068: Where does each thing of the HUD stand?
+
+- **Status:** resolved (2026-12-30). Option 1.
+- **Raised:** 2026-12-30, by the master, so that bosses, friends and the meter find their place before the first line is
+  written ([tried with all of it at once](research/2026-12-30-a-hud-before-code.md#5-room-for-what-comes)).
+- **Options:** 1. six fixed places: upper left the keep's lives and gold, the waves and the boss; upper right time; left
+  edge friends and the meter; right edge the camera; lower edge what is next; at the chosen cell its buttons; 2. the
+  same with left and right changed, for the left hand, as a setting; 3. the player moves everything.
+- **Proposal** `[A]`: 1 now. 2 costs little once the places are data, and can follow when somebody asks. 3 is much work,
+  and every later packet would have to fit every arrangement.
+- **Resolution:** with [Q-066](#q-066-what-does-the-phones-back-do-in-a-game), by the same words.

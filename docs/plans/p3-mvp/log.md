@@ -572,3 +572,19 @@ Append-only. Newest last.
 - **2026-12-30. The owner accepted the HUD's design,** the first option of each of Q-060 to Q-065: "toi review HUD r cac
   de xuat ok nha" (I have looked through the HUD, the proposals are fine). The two packets are in the plan now, after
   `td-balance` and before `td-act`; the first, `whole-screen`, begins with an ADR for the contract.
+- **2026-12-30. The owner's phone draws the valley at 60 pictures a second for 20 minutes,** and is no slower when warm:
+  658 cells, 40 towers, 150 enemies, by day. So a map for one player may have 700 cells; the 1,150 of a land for friends
+  is still to be measured. Two gaps of seconds were the page standing still, not slow drawing `[A]`
+  ([the numbers](../../research/2026-12-30-a-hud-before-code.md#1-the-phone)).
+- **2026-12-30. The HUD looked into once more before any code,** as the owner asked: "bạn review đi nếu ổn thì chuyển sang
+  research thiết kế HUD trước khi code" (review them; if they are fine, go on to researching and designing the HUD before
+  any code).
+  - **The fear about the bar was wrong:** a game that hangs stops the hub too, so the bar never was a way out of that.
+    "Back" through the hub covers the rest: [ADR-0018](../../decisions/0018-a-game-may-hold-the-whole-screen.md),
+    proposed.
+  - **On the owner's own phone the trial's HUD was a third too small.** It takes its size from the glass now.
+  - **Written:** the pages of `whole-screen` and `td-hud`. **Waiting for the owner:** the ADR, Q-066 to Q-068, and one run
+    of the trial's page on the phone, for "back" and for what the HUD costs. No product code.
+- **2026-12-30. The owner accepted ADR-0018 and option 1 of Q-066 to Q-068:** "ok duyệt hết theo đề xuất, merge
+  #56 rồi #58 đi" (all approved as proposed; merge #56, then #58). `whole-screen` may be built. Still to come: the
+  trial's page on the owner's phone, for "back" and for what the HUD costs.
