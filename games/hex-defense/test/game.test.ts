@@ -199,13 +199,35 @@ describe('a wave', () => {
       until(state, (s) => s.shots.length > 0);
       const aimed = state.shots[0]?.at;
       for (;;) {
-        const hit = step(LEVEL, state).find((event) => event.type === 'hit');
+        const hit = step(LEVEL, state).find((event) => event.type === 'landed');
         if (hit) return { hurt: 1000 - (state.foes[0]?.health ?? 0), stayed: sameHex(hit.at, aimed as Hex) };
       }
     };
     expect(shotAt('cannon', 'runner')).toEqual({ hurt: 0, stayed: true });
     expect(shotAt('cannon', 'walker')).toEqual({ hurt: TOWERS.cannon[0]?.damage, stayed: true });
     expect(shotAt('arrow', 'runner')).toEqual({ hurt: TOWERS.arrow[0]?.damage, stayed: false });
+  });
+
+  it('says who fired, where it landed, and what a blow met', () => {
+    const blow = (kind: 'arrow' | 'cannon', enemy: 'walker' | 'shell', slow: number) => {
+      const state = field([{ kind: enemy, distance: 5 * UNIT }]);
+      for (const foe of state.foes) foe.slow = slow;
+      command(LEVEL, state, build(kind));
+      const events = Array.from({ length: 60 }, () => step(LEVEL, state)).flat();
+      const [tower] = state.towers;
+      expect(events.find(({ type }) => type === 'shot')).toEqual({
+        ...{ type: 'shot', kind },
+        from: { q: tower?.q, r: tower?.r },
+      });
+      const types = events.map(({ type }) => type);
+      expect(types.indexOf('landed'), 'before whom it met').toBe(types.indexOf('hit') - 1);
+      const hit = events.find((event) => event.type === 'hit');
+      return { id: hit?.id === state.foes[0]?.id, brokeIce: hit?.brokeIce, isBlunted: hit?.isBlunted };
+    };
+    expect(blow('arrow', 'walker', 0)).toEqual({ id: true, brokeIce: false, isBlunted: false });
+    expect(blow('arrow', 'walker', 1000), 'an arrow breaks no ice').toMatchObject({ brokeIce: false });
+    expect(blow('arrow', 'shell', 0)).toEqual({ id: true, brokeIce: false, isBlunted: true });
+    expect(blow('cannon', 'shell', 1000)).toEqual({ id: true, brokeIce: true, isBlunted: false });
   });
 
   it("a level's strength is on everyone's health, in whole numbers", () => {

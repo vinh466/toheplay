@@ -22,6 +22,7 @@ import { ENEMY_LOOKS, TOWER_LOOKS } from '../client/scene/looks.ts';
 import { createMaterials } from '../client/scene/materials.ts';
 import { createPalette } from '../client/scene/paints.ts';
 import { alongRoad, RISE, surfaceAt, toHex, toWorld } from '../client/scene/place.ts';
+import { MOST_SPARKS } from '../client/scene/sparks.ts';
 import { LEVELS } from '../content/levels.ts';
 import { ENEMIES, type EnemyKind, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
 import { type Foe, newGame, type State } from '../rules/game.ts';
@@ -125,14 +126,15 @@ describe('the room in the picture', () => {
     const foe = { kind: 'brute', road: 0, maxHealth: 9, health: 5, distance: 900, moved: 9, slow: 5 } as const;
     state.foes = Array.from({ length: MAX_WAVE }, (_, id) => ({ ...foe, id }));
     const kills = state.foes.map(({ id }) => ({ type: 'kill', id, kind: 'brute', at }) as const);
-    const hits = towers.map(() => ({ type: 'hit', kind: 'cannon', at, splash: 900 }) as const);
-    actors.show([...kills, ...hits], 1000);
+    const landed = towers.map(() => ({ type: 'landed', kind: 'cannon', at, splash: 900 }) as const);
+    const shots = towers.map((from) => ({ type: 'shot', kind: 'cannon', from }) as const);
+    actors.show([...kills, ...landed, ...shots], 1000);
     actors.draw(state, 0.5, 1010);
     expect(actors.busy).toBe(true);
     const [n, wave, bursts] = [towers.length, MAX_WAVE, towers.length + MAX_WAVE];
-    // Bases, guns, their lamplight on the ground and their balls; enemies and their shadows; two bars each; bursts; every
-    // light.
-    const expected = [n, n, n, n, wave, wave, 2 * wave, bursts, n + wave + n + bursts];
+    // Bases, guns and their balls; light on the ground; enemies, their shadows and their ice; two bars each; bursts; what
+    // flies; lamps, the cold about enemies, light about balls and where they left.
+    const expected = [n, n, n, n + bursts, wave, wave, wave, 2 * wave, bursts, MOST_SPARKS, 3 * n + wave];
     const drawn = crowds().flatMap((each) => (each.count > 0 ? [each.count] : []));
     expect(drawn.sort((a, b) => a - b)).toEqual(expected.sort((a, b) => a - b));
   });
@@ -190,7 +192,7 @@ describe('on uneven land', () => {
     expect(top).toBeCloseTo(hill.height * RISE, 5);
 
     const all = actorsOn(map, { plain: true });
-    const [stone, smooth, flat, , shade] = all.materials;
+    const [stone, smooth, flat, glowing, shade] = all.materials;
     const state = newGame(LEVEL);
     state.towers = [{ q: hill.q, r: hill.r, kind: 'arrow', level: 0, player: 0, spent: 0, cooldown: 0 }];
     state.foes = [{ id: 0, kind: 'brute', road, maxHealth: 9, health: 9, distance, moved: 0, slow: 0 }];
@@ -236,7 +238,8 @@ describe('on uneven land', () => {
     state.shots = [];
     all.actors.show([{ type: 'kill', id: 1, kind: 'brute', at: inUnits(at) }], 1000);
     all.actors.draw(state, 0, 1010);
-    expect(drawn(all).get(flat)?.[0]?.y, 'burst').toBeCloseTo(ground + 0.1, 4);
+    const lights = drawn(all).get(glowing) ?? [];
+    expect(Math.max(...lights.map(({ y }) => y)), 'burst').toBeCloseTo(ground + 0.08, 4);
   });
 });
 

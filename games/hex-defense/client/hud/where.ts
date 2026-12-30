@@ -437,7 +437,9 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near }: St
     if (thing.face.as !== 'sign' || !thing.at) continue;
     const [wide, tall] = [widthOf(thing.face.text, FONTS.sign) + 58, Math.max(44, finger)];
     const to = { x: thing.at.x / measure, y: thing.at.y / measure };
-    const room = { x: left, y: under, w: right - left, h: bottom - under };
+    // Under all that is above, unless the glass is so low that nothing is left there.
+    const upper = Math.max(top, bottom - under < tall ? top : under);
+    const room = { x: left, y: upper, w: right - left, h: bottom - upper };
     const from = { x: room.x + room.w / 2, y: room.y + room.h / 2 };
     const [goX, goY] = [to.x - from.x, to.y - from.y];
     const share = Math.min(

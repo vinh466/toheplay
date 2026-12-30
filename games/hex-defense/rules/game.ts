@@ -82,8 +82,21 @@ export type Command =
 
 /** What a step did, for the view and the sound. Never part of the state. */
 export type GameEvent =
-  | { readonly type: 'shot'; readonly kind: TowerKind }
-  | { readonly type: 'hit'; readonly kind: TowerKind; readonly at: Hex; readonly splash: number }
+  /** The tower on `from` fired. */
+  | { readonly type: 'shot'; readonly kind: TowerKind; readonly from: Hex }
+  /** A shot came down, on somebody or not. */
+  | { readonly type: 'landed'; readonly kind: TowerKind; readonly at: Hex; readonly splash: number }
+  /** An enemy was struck, one event for each; `kind` is the tower's. */
+  | {
+      readonly type: 'hit';
+      readonly kind: TowerKind;
+      readonly id: number;
+      readonly at: Hex;
+      /** It wore ice, and the blow was the harder for it. */
+      readonly brokeIce: boolean;
+      /** Its armour took more than half. */
+      readonly isBlunted: boolean;
+    }
   | { readonly type: 'kill'; readonly id: number; readonly kind: EnemyKind; readonly at: Hex }
   | { readonly type: 'leak' }
   | { readonly type: 'wave-cleared' | 'won' | 'lost' };
@@ -223,7 +236,7 @@ function land(map: GameMap, state: State, events: GameEvent[]): void {
     const level = TOWERS[shot.kind][shot.level] as TowerLevel;
     if (level.splash === 0 && target && target.health > 0) shot.at = placeOf(map, target);
     if (shot.lands > state.step) continue;
-    events.push({ type: 'hit', kind: shot.kind, at: shot.at, splash: level.splash });
+    events.push({ type: 'landed', kind: shot.kind, at: shot.at, splash: level.splash });
     const hit =
       level.splash > 0
         ? state.foes.filter((foe) => near(placeOf(map, foe), shot.at, level.splash))
@@ -234,11 +247,15 @@ function land(map: GameMap, state: State, events: GameEvent[]): void {
       if (foe.health <= 0) continue;
       // Ice first, then armour: what breaks ice is worth most against those who wear plate.
       const damage = foe.slow > 0 ? Math.floor((level.damage * level.onIce) / 100) : level.damage;
-      foe.health -= Math.max(1, damage - ENEMIES[foe.kind].armour);
+      const { armour } = ENEMIES[foe.kind];
+      const at = placeOf(map, foe);
+      foe.health -= Math.max(1, damage - armour);
+      const [brokeIce, isBlunted] = [damage > level.damage, 2 * armour > damage];
+      events.push({ type: 'hit', kind: shot.kind, id: foe.id, at, brokeIce, isBlunted });
       foe.slow = Math.max(foe.slow, Math.floor((level.slow * ENEMIES[foe.kind].hold) / 100));
       if (foe.health > 0) continue;
       state.gold[shot.player] = (state.gold[shot.player] ?? 0) + ENEMIES[foe.kind].gold;
-      events.push({ type: 'kill', id: foe.id, kind: foe.kind, at: placeOf(map, foe) });
+      events.push({ type: 'kill', id: foe.id, kind: foe.kind, at });
     }
   }
   state.shots = state.shots.filter((shot) => shot.lands > state.step);
@@ -286,7 +303,7 @@ function shoot(map: GameMap, state: State, events: GameEvent[]): void {
       fired: state.step,
       lands: state.step + level.flight,
     });
-    events.push({ type: 'shot', kind: tower.kind });
+    events.push({ type: 'shot', kind: tower.kind, from: { q: tower.q, r: tower.r } });
   }
 }
 

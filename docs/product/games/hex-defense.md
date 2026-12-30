@@ -472,8 +472,9 @@ night with lamps, kept by day and in variants.
   night, and green, autumn and snow, dress the same land; the shapes stay the same. A season comes with its level.
 - **Models** come from one family, whoever makes them, and pass through the hour's one rule of colour, so all stand in
   the same light. Whose they are is [Q-036](../../questions.md#q-036-whose-models-does-thủ-thành-use).
-- **Movement says what happens** (MVP): enemies walk and fall, a bow and a cannon recoil, a slowed enemy wears ice, a
-  tower rises when built. Small, short, and still with reduced motion.
+- **Movement says what happens** (MVP): enemies walk and fall, a cannon recoils and the other towers dip, a slowed enemy
+  wears ice, a tower rises when built. Where a shot lands a ring of light shows how far it hits; who is struck is bright
+  for a moment. Small, short, and still with reduced motion; the ice stays, for it says something.
 - **The chosen block:** the whole block rises and lights up with a bright rim, and what stands on it rises too
   (owner, 2026-12-28: "highlighed cái cục đó luôn", light up the whole block;
   [Q-043](../../questions.md#q-043-how-are-borders-and-the-chosen-block-drawn)). Its colour says what can be done, never
@@ -490,10 +491,12 @@ MVP; all of it off with the platform's one switch.
 
 | When | Sound |
 | --- | --- |
-| A tower shoots, a hit lands | One of three takes for each kind, quiet; many at once are heard as a few |
+| A tower shoots, a shot lands | One of three takes for each kind, quiet; many at once are heard as a few, and what is outside the glass from afar |
+| Ice breaks, a blow glances off armour | Glass; a small ring of metal |
 | An enemy falls, one gets through | Soft; low and clear |
 | Build, raise, sell, refused | Short, each its own |
-| Wave starts, is cleared; night falls; won, lost | A few notes each |
+| A button of the HUD, a chosen block of land | Soft, under everything else: a touch of wood, grass that gives way |
+| Wave starts, is cleared; night falls; won, lost | A few notes on one bell |
 | Behind it, for who turns it on | One quiet loop for each hour, later wind and crickets by night; music and effects have their own volume |
 
 Nothing is said by sound alone.
@@ -554,17 +557,17 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture | 220 kB gz | 217 | 209 |
-| Script beside and after it | – | 25: what reads the models, the settings, the sound | – |
+| Script before the first picture | 220 kB gz | 219.5 | 209 |
+| Script beside and after it | – | 26: what reads the models, the settings, the sound | – |
 | Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
-| Sound | 1.5 MB | 1.07: three loops of music | – |
+| Sound | 1.5 MB | 1.29: three loops of music 1.07, all other sounds 0.22 | – |
 | Fonts | 70 kB | 46 | 67 |
 | What the HUD hides of 412 × 763 | 20% before a wave, 26% with everything | 20%, and 22% while the first line says what to do; at most 26% | 18%; 25% |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
 | To open a map, files there, CPU 6 times slower | 3 s | 0.2 to 0.3 s on that phone, for the land alone | 2.7 s; 3.6 to 4.0 for friends, a sixth to a quarter of it work the game will not do |
-| Draw calls | 60; 70 for the whole of a land for friends | 25 for the first level, 32 to 50 for the sixteen lands, 27 to 33 near; **37 to 86** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
-| Triangles, 150 enemies, shadows included | 350,000 | 111,000 to 218,000 whole, 124,000 to 250,000 near; in the picture that draws the shadows again at most 286,000 whole and 332,000 near. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
-| Script time of a picture, CPU 6 times slower, 95% | 30 ms | 13 to 14 in the middle of 15 pictures, 17 to 23 the slowest | 24 to 51, not tuned |
+| Draw calls | 60; 70 for the whole of a land for friends | 28 for the first level, 35 to 53 for the sixteen lands, 27 to 36 near; **40 to 89** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
+| Triangles, 150 enemies, shadows included | 350,000 | 116,000 to 223,000 whole, 127,000 to 254,000 near; in the picture that draws the shadows again at most 291,000 whole and 335,000 near. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
+| Script time of a picture, CPU 6 times slower, 95% | 30 ms | with 40 towers firing at once 14 to 17 in the middle of 15 pictures, 26 to 31 the slowest | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | 60 for 20 minutes, no slower when warm; without the HUD, sound and effects, which are still to come. Two gaps of seconds, [not from drawing](../../research/2026-12-30-a-hud-before-code.md#1-the-phone) `[A]` | – |
 | Save | 16 of 64 KiB | about 5 kB | – |
 | Cell one builds on, at the start, 360 px phone | 44 px | 44 | 54 |

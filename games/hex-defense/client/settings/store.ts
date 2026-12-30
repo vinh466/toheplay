@@ -1,4 +1,5 @@
-// What the player set, and which value holds: this map's own, else the one for every map, else the base. A value or a
+// What the player set, and which value holds: this map's own, else the one for every map, else what
+// suits this device, else the base. A value or a
 // setting nobody knows any more is passed over, and kept: another device may have a newer game that knows it.
 import { SETTINGS, type Setting, type SettingId, type ValueOf } from './list.ts';
 
@@ -18,6 +19,10 @@ export interface Settings {
   get<Id extends SettingId>(id: Id): ValueOf<Id>;
   /** This map has a value of its own. */
   isOwn(id: SettingId): boolean;
+  /** The player chose a value, for this map or for all. */
+  isChosen(id: SettingId): boolean;
+  /** What suits this device best, as the game found out; it is not kept, for a save travels to others. */
+  suit<Id extends SettingId>(id: Id, value: ValueOf<Id> | undefined): void;
   /** Something is not as it was at first. */
   readonly changed: boolean;
   /** For every map also lets go of this map's own, or the choice would seem to do nothing. */
@@ -53,6 +58,8 @@ export function createSettings(kept: KeptSettings, map: string, device: Device):
   const here = maps.get(map) ?? new Map<string, string>();
   maps.set(map, here);
 
+  const suited = new Map<SettingId, string>();
+
   const settingOf = (id: SettingId): Setting => SETTINGS[id];
   const keyOf = (id: SettingId): string => (settingOf(id).byDevice ? `${id}.${device}` : id);
   const known = (values: ReadonlyMap<string, string>, id: SettingId): string | undefined => {
@@ -61,8 +68,14 @@ export function createSettings(kept: KeptSettings, map: string, device: Device):
   };
 
   return {
-    get: <Id extends SettingId>(id: Id) => (known(here, id) ?? known(all, id) ?? settingOf(id).base) as ValueOf<Id>,
+    get: <Id extends SettingId>(id: Id) =>
+      (known(here, id) ?? known(all, id) ?? suited.get(id) ?? settingOf(id).base) as ValueOf<Id>,
     isOwn: (id) => known(here, id) !== undefined,
+    isChosen: (id) => (known(here, id) ?? known(all, id)) !== undefined,
+    suit(id, value) {
+      if (value === undefined) suited.delete(id);
+      else suited.set(id, value);
+    },
     get changed() {
       return all.size > 0 || [...maps.values()].some((values) => values.size > 0);
     },

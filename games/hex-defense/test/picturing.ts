@@ -6,7 +6,8 @@ import { toWorld } from '../client/scene/place.ts';
 import { readPieces } from '../client/scene/reader.ts';
 import { createRenderer, createScene } from '../client/scene/scene.ts';
 import { ENEMIES, type EnemyKind, TOWERS } from '../content/units.ts';
-import { newGame, type State } from '../rules/game.ts';
+import { type GameEvent, newGame, type State } from '../rules/game.ts';
+import { UNIT } from '../rules/hex.ts';
 import type { Hour, Level, Season } from '../rules/level.ts';
 import { spots } from './bot.ts';
 import { everyMonster } from './everyone.ts';
@@ -101,6 +102,15 @@ export async function picture(order: Order): Promise<Cost> {
     scene.draw(state, 0.5, now, undefined);
     return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
   };
+  // In the thick of it: every tower has just fired and hit.
+  const events = state.towers.flatMap(({ q, r, kind }): GameEvent[] => {
+    const at = { q: q * UNIT, r: r * UNIT };
+    return [
+      { type: 'shot', kind, from: { q, r } },
+      { type: 'landed', kind, at, splash: TOWERS[kind][0]?.splash ?? 0 },
+    ];
+  });
+  scene.show(events, 40);
   const first = draw(50);
   const picture = order.picture ? renderer.domElement.toDataURL('image/png') : undefined;
   const usual = draw(100);

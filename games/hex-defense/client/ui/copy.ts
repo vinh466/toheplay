@@ -79,6 +79,7 @@ const vi = {
   saveFailed: 'Chưa lưu được ván này.',
   dropped: 'Luật chơi vừa đổi nên ván cũ không chơi tiếp được. Đây là ván mới.',
   slowed: 'Đang xem nên giặc đi chậm lại',
+  simpler: 'Hình chuyển sang nhẹ cho mượt, đổi lại trong Cài đặt.',
   more: 'Xem thêm',
   pause: {
     open: 'Tạm dừng',
@@ -104,6 +105,7 @@ const vi = {
     back: 'Về như cũ',
     reach: 'Mọi map, cả điện thoại và máy tính.',
     do: 'Đặt lại',
+    pace: (pictures: number) => `Đợt vừa rồi: ${pictures} hình mỗi giây.`,
     list: {
       palette: {
         name: 'Tông màu',
@@ -223,6 +225,7 @@ const en: Copy = {
   saveFailed: 'This game is not saved yet.',
   dropped: 'The rules have changed, so your last game cannot go on. This is a new one.',
   slowed: 'Enemies slow down while you look',
+  simpler: 'The picture is simple now, to run smoothly. Settings can turn it back.',
   more: 'More',
   pause: {
     open: 'Pause',
@@ -248,6 +251,7 @@ const en: Copy = {
     back: 'Back as it was',
     reach: 'Every map, phones and computers.',
     do: 'Reset',
+    pace: (pictures) => `The last wave: ${pictures} pictures a second.`,
     list: {
       palette: {
         name: 'Colours',

@@ -202,7 +202,13 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **A fall is of the picture alone:** the event says who fell, `scene/actors.ts` keeps the body for about a second. No
   rule waits for it, and a pause does not hold it. With reduced motion there is no step, no fall and no burst.
 - **Two qualities:** the full one; and a simple one without shadows, with far meshes always and a pixel ratio of at most
-  1.5, later with fewer particles. The player chooses; *(td-feel)* the game measures its first seconds and proposes.
+  1.5 and a third of the pieces that fly. The player chooses. Without a choice a
+  device that made fewer than 40 pictures a second in a whole wave (`client/pace.ts`) gets the simple one after it: never
+  in a wave, for the shaders are made anew.
+- **What answers a shot, a blow, an order** is of the picture alone too: `scene/stir.ts` says how far a tower is thrown
+  back and how high it has grown, `scene/sparks.ts` where each piece that flies is. Both reckon it from when it began, so
+  nothing is moved on from picture to picture, and when all is over nothing is drawn. The shadows are drawn again when a
+  tower has grown.
 - **It can go away.** The page has one renderer, since a phone allows few; a scene is made on it for one level, and
   `dispose` gives back everything it made. A test opens and leaves a level ten times and counts at WebGL itself: nothing
   stays but the renderer's own shaders for shadows. Whoever adds something to the scene gives it back there.
@@ -258,7 +264,10 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   is silence.
 - **Sound** is MP3 decoded into memory by the kit (`packages/game-ui`), with a volume each for effects and music and at
   most 12 voices. `client/sound/` says what the game plays. Music is one loop for each hour, and only the one that is
-  heard is in memory. Shots, hits and falls *(td-feel)*.
+  heard is in memory. `soundsOf` says what each event of the rules sounds like; a new tower without sounds does not
+  compile.
+- **All short sounds are one file** with a list of where each lies: one request, one decoding, and Vite does not put
+  small files into the script. `tools/sounds.ts` says what each is mixed of, `tools/bake-sounds.ts` makes it.
 - **A loop's file** holds a round and a little of the next, so it goes over without a gap although browsers put some
   silence before what they decode. `tools/bake-music.ts` cuts it; it needs ffmpeg, so no test makes it again. The pieces
   it is cut from are too large to keep here.
@@ -356,7 +365,7 @@ slowed six times, and writes draw calls, triangles and script time beside the bu
 picture, or the triangles of the one that draws the shadows again, are more than a fifth over. Times are for a quiet
 machine and never fail. It and `test/engines.ts` also fail on whatever the page complains of: a shader that does not
 compile draws nothing and is only written to the console. It takes a picture of each land at each hour too, for a person
-to look at. On a phone, the settings of the game say how many pictures a second the last wave had *(td-feel)*. The hub
+to look at. On a phone, the settings of the game say how many pictures a second the last wave had. The hub
 opens a game in a frame and passes nothing on, so a switch in the address would never reach it.
 
 What to do when a scene is too heavy, in this order: far meshes sooner, simpler enemies, fewer particles, no shadows,
@@ -442,7 +451,7 @@ packet adds its own.
 
 | Whose | Which value holds, the first that is there |
 | --- | --- |
-| A player's | this map → every map → what suits this device *(td-feel)* → the base |
+| A player's | this map → every map → what suits this device, never kept → the base |
 | The game's *(td-forms)* | the map, if it locks it → what whoever opens the game chose → the map's own value → the base |
 
 - **The rules get values, never settings** *(td-forms)*: `start(level, chosen)` puts the game's settings into the state
@@ -454,9 +463,9 @@ packet adds its own.
 - **A value nobody knows any more** falls through to the next in the row, and stays in the save: another device may have
   a newer game that knows it.
 
-**Hits** *(td-numbers)*. One event for each hit: which enemy, how much it lost, by which tower and player, whether it
-fell, how much brittle ice added, whether armour took more than half. Sound, sparks, numbers and tallies all read this
-one event.
+**Hits.** One event for each enemy that is struck: which one, by which kind of tower, whether ice broke, whether armour
+took more than half; sound and sparks read it. With *td-numbers* it also says how much was lost, what brittle ice added,
+by which tower and player, and whether it fell, and numbers and tallies read the same event.
 
 - **Numbers are only picture.** One instanced mesh, digits from one image, room for 96, the oldest gives way. Hits on
   one enemy within 0.35 s add up, 0.6 s for a boss. Reduced motion keeps them still.

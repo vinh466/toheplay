@@ -3,7 +3,7 @@
 // back everything it made.
 import { NeutralToneMapping, PCFShadowMap, Raycaster, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
 import type { TowerKind } from '../../content/units.ts';
-import type { GameEvent, State, Tower } from '../../rules/game.ts';
+import type { Command, GameEvent, State, Tower } from '../../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import type { Hour, Season } from '../../rules/level.ts';
 import type { Cell, GameMap } from '../../rules/map.ts';
@@ -33,7 +33,7 @@ export interface Preview {
   readonly as: Chosen;
 }
 
-/** `simple` is for weak devices: no shadows, and fewer dots. */
+/** `simple` is for weak devices: no shadows, fewer dots, and fewer pieces that fly. */
 export type Quality = 'fine' | 'simple';
 
 export interface LevelScene {
@@ -46,6 +46,8 @@ export interface LevelScene {
   /** Turns the light to an hour, slowly when `now` is given. */
   setHour(hour: Hour, now?: number): void;
   show(events: readonly GameEvent[], now: number): void;
+  /** An order was taken: what it built grows. */
+  answer(order: Command, now: number): void;
   /** Another game begins: nothing of the last one is still falling. */
   clear(): void;
   draw(state: State, between: number, now: number, preview: Preview | undefined): void;
@@ -198,6 +200,7 @@ export function createScene(
     setQuality(next) {
       quality = next;
       sky.setShadows(next === 'fine');
+      actors.setSimple(next === 'simple');
     },
     resize(width, height, room = NO_ROOM, unit = 1) {
       if (width <= 0 || height <= 0) return;
@@ -210,6 +213,7 @@ export function createScene(
     },
     setHour: sky.setHour,
     show: actors.show,
+    answer: actors.answer,
     clear: actors.clear,
     draw(state, between, now, preview) {
       if (now > 0) sky.turn(now);
@@ -223,16 +227,19 @@ export function createScene(
       block.show(preview?.hex, preview?.as ?? 'can', cell, now);
       const place = preview ? toWorld(preview.hex.q, preview.hex.r) : { x: 0, z: 0 };
       const foot = preview ? surfaceAt(map, preview.hex) + block.liftOf(preview.hex) : 0;
-      ghost.show(preview?.ghost, place.x, foot, place.z);
+      // One that is just being raised is not hidden behind what it may be next.
+      const next = preview && !actors.isLow(preview.hex, now) ? preview.ghost : undefined;
+      ghost.show(next, place.x, foot, place.z);
       actors.draw(state, between, now, {
         isNear,
         liftOf: block.liftOf,
-        without: preview?.ghost && preview.hex,
+        without: next && preview?.hex,
         // What stands high is seen from farther down.
         sees: (atX, atZ) =>
           Math.abs(atX - x) < across + AROUND && atZ > z - down - AROUND && atZ < z + down + AROUND + bounds.highest,
       });
-      const standing = state.towers.map(({ q, r, kind, level }) => `${q},${r} ${kind} ${level}`).join();
+      // Once more when they have grown.
+      const standing = `${actors.isGrowing} ${state.towers.map(({ q, r, kind, level }) => `${q},${r} ${kind} ${level}`)}`;
       if (standing !== shaded) sky.castAgain();
       shaded = standing;
       materials.ground.wider.value = ((preview?.wider ?? 0) / UNIT) * SQRT3;

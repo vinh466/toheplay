@@ -33,5 +33,6 @@ const form = (level: number): TowerForm => ({ stands: () => crystals(level), top
 export const frost: TowerLook = {
   forms: [form(0), form(1), form(2)],
   lamp: new Color('#3fbdf5'),
-  shot: { shape: 'ball', size: 1.1, colour: ICE, from: 1.3, arc: 0, halo: 1.3, burst: ICE },
+  kick: { back: 0, dip: 0.06 },
+  shot: { shape: 'ball', size: 1.1, colour: ICE, from: 1.3, arc: 0, halo: 1.3, burst: ICE, chips: 5 },
 };

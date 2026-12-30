@@ -2,4 +2,4 @@
 export { drawSketch } from '../sketch/draw.ts';
 export { playKnown } from './known.ts';
 export { openAndLeave, openAndLeaveHud } from './leaving.ts';
-export { hearLoops } from './listening.ts';
+export { hearEffects, hearLoops } from './listening.ts';
