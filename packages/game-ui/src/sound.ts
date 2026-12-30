@@ -4,7 +4,7 @@
 import { type ClipFile, createClips } from './clips.ts';
 import { createMusic, type Loop } from './music.ts';
 import { playTone, type SoundName, voice } from './tones.ts';
-import { createVoices, type Recording } from './voices.ts';
+import { createVoices, partOf, type Recording, type Take } from './voices.ts';
 
 /** What has a volume of its own. */
 export type SoundGroup = 'effects' | 'music';
@@ -138,24 +138,32 @@ export function createSound<Name extends string = never, LoopName extends string
       if (muted || paused || volumes.effects === 0 || !recording) return;
       const open = ensure();
       if (!open || !voices.mayPlay(open.audio, name, recording)) return;
-      const { files } = recording;
+      const all = recording.takes;
       const last = takes.get(name);
       // Any but the last one. Only a sound: nothing of the game hangs on this chance.
       const take =
-        last === undefined || files.length === 1
-          ? Math.floor(Math.random() * files.length)
-          : (last + 1 + Math.floor(Math.random() * (files.length - 1))) % files.length;
-      const file = files[take] as ClipFile;
+        last === undefined || all.length === 1
+          ? Math.floor(Math.random() * all.length)
+          : (last + 1 + Math.floor(Math.random() * (all.length - 1))) % all.length;
+      const { file, from, lasts } = partOf(all[take] as Take);
       const clip = clips.get(file);
       if (!clip) {
         void clips.ask(open.audio, file);
         return;
       }
       takes.set(name, take);
-      voices.play(open.audio, open.groups.effects, name, clip, gain * (recording.gain ?? 1), rate);
+      voices.play(open.audio, open.groups.effects, name, {
+        clip,
+        from,
+        lasts,
+        gain: gain * (recording.gain ?? 1),
+        rate,
+        isKept: recording.isKept,
+      });
     },
     load(names) {
-      for (const name of names) for (const file of options.recordings?.[name].files ?? []) waiting.add(file);
+      for (const name of names)
+        for (const take of options.recordings?.[name].takes ?? []) waiting.add(partOf(take).file);
       settle();
     },
     setMusic(name) {

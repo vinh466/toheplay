@@ -26,9 +26,9 @@ await Promise.all(
       const page = await browser.newPage();
       const complaints = complaintsOf(page);
       await page.addScriptTag({ content: code });
-      const { played, drawn, leavings, heard } = await page.evaluate(
+      const { played, drawn, leavings, heard, effects } = await page.evaluate(
         async ({ drafts, models }) => {
-          const { playKnown, drawSketch, openAndLeave, openAndLeaveHud, hearLoops } = (
+          const { playKnown, drawSketch, openAndLeave, openAndLeaveHud, hearLoops, hearEffects } = (
             globalThis as unknown as { everywhere: typeof Everywhere }
           ).everywhere;
           const drawings = drafts.map((draft) => drawSketch(draft).drawn);
@@ -40,6 +40,7 @@ await Promise.all(
               return map;
             }),
             heard: await hearLoops(),
+            effects: await hearEffects(),
             leavings: { 'ten levels': await openAndLeave(10, models), 'ten HUDs': await openAndLeaveHud(10, models) },
           };
         },
@@ -70,8 +71,12 @@ await Promise.all(
       const how = heard.map(({ hour, apart }) => `${hour} ${apart.toFixed(2)}`).join(', ');
       console.log(`${name}: ${goesRound ? 'the music goes round' : 'THE MUSIC JUMPS'}, ${how}`);
       if (!goesRound) console.error(JSON.stringify(heard));
+      const isThere = effects.wrong.length === 0 && effects.latest < 0.08;
+      const late = `at most ${Math.round(effects.latest * 1000)} ms late`;
+      console.log(`${name}: ${isThere ? 'every sound is in its place' : 'SOUNDS ARE NOT IN THEIR PLACE'}, ${late}`);
+      if (!isThere) console.error(effects.wrong.join(', '));
       if (complaints.length > 0) console.error(`${name}: the page complains\n${complaints.join('\n')}`);
-      if (same && others.length === 0 && clean && goesRound && complaints.length === 0) return;
+      if (same && others.length === 0 && clean && goesRound && isThere && complaints.length === 0) return;
       if (!same) console.error(JSON.stringify({ known, played }, null, 2));
       if (others.length > 0) console.error(others.map((file) => file.name).join(', '));
       process.exitCode = 1;

@@ -18,6 +18,7 @@ import { createPresses } from './hud/double.ts';
 import { createHud } from './hud/hud.ts';
 import { isPressed, pause, playing, type Thing } from './hud/what.ts';
 import { type Glass, measureOf, roomFor } from './hud/where.ts';
+import { createPace, SLOW } from './pace.ts';
 import { readSave, SPEEDS, type Speed, writeSave } from './save.ts';
 import { hourOf } from './scene/hours.ts';
 import type { Pieces } from './scene/pieces.ts';
@@ -82,6 +83,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   // A finger or a mouse is what tells a phone from a computer; nothing else about the device is asked.
   const device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
   const settings = createSettings(saved.settings, level.id, device);
+  const pace = createPace();
   let chosen: Hex | undefined;
   /** What was touched first at the chosen cell, and when: the next touch does it. */
   let touched: { readonly id: string; readonly at: number } | undefined;
@@ -348,6 +350,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       give(action.order);
       return;
     }
+    if (isMeant) sound?.play('refused');
     if (!isAgain) touched = { id, at: performance.now() };
     render();
     board.say(things().find((thing) => thing.id === 'card')?.says ?? '');
@@ -387,13 +390,28 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     });
   }
 
-  /** A setting is another one. */
-  function adjust(): void {
+  /** What is set takes hold. */
+  function heed(): void {
     scene.setQuality(settings.get('picture'));
     hud.wear(settings.get('palette'));
     size();
-    keep();
     render();
+  }
+  /** The player set something. */
+  function adjust(): void {
+    heed();
+    keep();
+  }
+  /**
+   * A slow device gets the simple picture, unless the player has chosen one. Between two waves, for it takes a moment.
+   * Says whether it is another now.
+   */
+  function suitPicture(): boolean {
+    if (settings.isChosen('picture') || settings.get('picture') === 'simple' || (pace.last ?? SLOW) >= SLOW)
+      return false;
+    settings.suit('picture', 'simple');
+    heed();
+    return true;
   }
 
   function turnTo(next: Screen): void {
@@ -451,7 +469,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function things(): Thing[] {
     const { wave, phase, lives, gold } = state;
     const waves = level.waves.length;
-    if (screens && screen === 'settings') return screens.settings(settings, scope, copy);
+    if (screens && screen === 'settings') return screens.settings(settings, scope, copy, pace.last);
     if (screen !== 'play')
       return pause({ wave, waves, isMuted: session.muted, isSure: askedAt !== undefined, trouble }, copy);
     const seen = looking();
@@ -531,15 +549,30 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     board.note(line());
   }
 
+  /** A line that only tells what is over goes by itself. */
+  function tellAWhile(told: string): void {
+    message = told;
+    setTimeout(() => {
+      if (message !== told) return;
+      message = '';
+      render();
+    }, TOLD_MS);
+  }
+
   function give(order: Command): void {
-    if (paused || !command(level, state, order)) return;
+    if (paused) return;
+    const hour = hourOf(level.look, state.wave);
+    if (!command(level, state, order)) return;
     message = '';
     // One raises again and again, but builds elsewhere next. And who calls a wave has done reading: with a cell still
     // chosen all of it would come at the slower time.
     if (order.type !== 'upgrade') letGo();
     touched = undefined;
     if (order.type === 'wave') board.say(copy.waveOn(state.wave));
-    sound?.play(order.type === 'wave' ? 'pop' : 'merge');
+    if (order.type === 'wave')
+      sound?.play(hourOf(level.look, state.wave) === 'night' && hour !== 'night' ? 'nightfall' : 'wave');
+    else sound?.play(order.type === 'upgrade' ? 'raise' : order.type);
+    if (!calm) scene.answer(order, performance.now());
     haptics.play('tap');
     arrange();
     keep();
@@ -549,6 +582,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function restart(): void {
     if (paused) return;
     state = newGame(level);
+    pace.drop();
     scene.clear();
     letGo();
     message = '';
@@ -618,35 +652,31 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     }, FORESEE_MS);
   }
 
+  const isSeen = (place: Hex): boolean => {
+    const { x, y } = onScreen(place);
+    const { width, height } = scene.view;
+    return x >= 0 && x <= width && y >= 0 && y <= height;
+  };
+
+  /** What a step did, told to ears and hands, and to the flow. */
   function hear(events: readonly GameEvent[]): void {
-    let kills = 0;
+    sound?.hear(events, isSeen);
     for (const event of events) {
-      if (event.type === 'kill') kills += 1;
-      if (event.type === 'leak') {
-        sound?.play('error');
-        haptics.play('error');
-      }
+      if (event.type === 'leak') haptics.play('error');
+      if (event.type === 'wave-cleared' || event.type === 'won' || event.type === 'lost') pace.end();
       if (event.type === 'wave-cleared') {
         const told = copy.cleared(state.wave);
-        message = told;
-        setTimeout(() => {
-          if (message !== told) return;
-          message = '';
-          render();
-        }, TOLD_MS);
-        sound?.play('levelUp');
+        tellAWhile(suitPicture() ? `${told} ${copy.simpler}` : told);
       }
-      if (event.type === 'won') {
-        sound?.play('fanfare');
-        haptics.play('success');
-      }
+      if (event.type === 'won') haptics.play('success');
       if (event.type === 'won' || event.type === 'lost') {
         letGo();
         scene.view.goHome();
       }
-      if (event.type === 'wave-cleared' || event.type === 'won' || event.type === 'lost') keep();
+      if (event.type === 'wave-cleared' || event.type === 'won' || event.type === 'lost') {
+        keep();
+      }
     }
-    if (kills > 0) sound?.play('pop');
   }
 
   function preview(): Preview | undefined {
@@ -682,9 +712,10 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
 
   const frames = createFrames((now, elapsed) => {
     scene.view.step(Math.min(elapsed, MAX_FRAME_MS));
-    const pace = !isRunning() ? 0 : isReading() ? speed * READING_PACE : speed;
-    const { steps, between } = clock.advance(elapsed, pace);
+    const rate = !isRunning() ? 0 : isReading() ? speed * READING_PACE : speed;
+    const { steps, between } = clock.advance(elapsed, rate);
     const moving = state.phase === 'wave' && isRunning();
+    if (moving) pace.saw(elapsed);
     for (let i = 0; i < steps; i++) {
       // Between waves the rules stand still, so a map left open costs nothing and changes nothing.
       if (state.phase !== 'wave') break;

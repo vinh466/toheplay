@@ -24,14 +24,18 @@ export interface ShotLook {
   readonly arc: number;
   /** How wide the light around it is. */
   readonly halo: number;
-  /** The burst where it hits more than one. */
+  /** Of what flies off where it lands, and of the burst where it hits more than one. */
   readonly burst: Color;
+  /** How many pieces fly off. */
+  readonly chips: number;
 }
 
 export interface TowerLook {
   /** One for each level in content/units.ts. */
   readonly forms: readonly TowerForm[];
   readonly lamp: Color;
+  /** What a shot does to it: what turns goes back so far, and all of it dips by this part of its height. */
+  readonly kick: { readonly back: number; readonly dip: number };
   readonly shot: ShotLook;
 }
 

@@ -45,7 +45,11 @@ loop.start();
   ```ts
   const sound = createSound({
     muted: session.muted,
-    recordings: { shot: { files: [new URL('./shot-1.mp3', import.meta.url), new URL('./shot-2.mp3', import.meta.url)] } },
+    recordings: {
+      shot: { takes: [new URL('./shot-1.mp3', import.meta.url), new URL('./shot-2.mp3', import.meta.url)] },
+      // Many short ones in one file are one request. Vite would put a file below 4 kB into the script.
+      hit: { takes: [{ file: new URL('./all.mp3', import.meta.url), from: 0.1, lasts: 0.3 }] },
+    },
     loops: { day: { file: new URL('./day.mp3', import.meta.url), lasts: 44.31 } },
   });
   sound.load(['shot']);

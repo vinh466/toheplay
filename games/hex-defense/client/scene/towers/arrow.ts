@@ -27,5 +27,6 @@ const form = (size: number, level: number): TowerForm => ({
 export const arrow: TowerLook = {
   forms: SIZES.map(form),
   lamp: AMBER,
-  shot: { shape: 'bolt', size: 1, colour: new Color('#ffe2a0'), from: 1.7, arc: 0, halo: 0.9, burst: BLAST },
+  kick: { back: 0, dip: 0.05 },
+  shot: { shape: 'bolt', size: 1, colour: new Color('#ffe2a0'), from: 1.7, arc: 0, halo: 0.9, burst: BLAST, chips: 2 },
 };

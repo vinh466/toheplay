@@ -13,6 +13,8 @@ interface Source {
   loopEnd: number;
   rate: number;
   startedAt: number;
+  /** What `start` was told: when, from where, how long. */
+  played: readonly (number | undefined)[];
   stopsAt: number | undefined;
   level: { gain: Gain } | undefined;
   onended: (() => void) | null;
@@ -60,7 +62,16 @@ function fakeAudio() {
     createBuffer: () => ({ file: 'blank' }),
     createBufferSource: () => {
       const source: Source & Record<string, unknown> = {
-        ...{ buffer: null, loop: false, loopStart: 0, loopEnd: 0, rate: 1, startedAt: 0, stopsAt: undefined },
+        ...{
+          buffer: null,
+          loop: false,
+          loopStart: 0,
+          loopEnd: 0,
+          rate: 1,
+          startedAt: 0,
+          played: [],
+          stopsAt: undefined,
+        },
         ...{ level: undefined, onended: null },
         playbackRate: {
           set value(rate: number) {
@@ -71,7 +82,8 @@ function fakeAudio() {
           source.level = next;
           return next;
         },
-        start() {
+        start(...played: number[]) {
+          source.played = played;
           source.startedAt = audio.currentTime;
           sources.push(source);
         },
@@ -81,7 +93,7 @@ function fakeAudio() {
       };
       return source;
     },
-    decodeAudioData: async (bytes: ArrayBuffer) => ({ file: new TextDecoder().decode(bytes) }),
+    decodeAudioData: async (bytes: ArrayBuffer) => ({ file: new TextDecoder().decode(bytes), duration: 60 }),
   };
   return {
     audio,
@@ -131,8 +143,9 @@ function open({ muted = false } = {}) {
       return fake.audio as unknown as AudioContext;
     },
     recordings: {
-      shot: { files: ['shot-1', 'shot-2', 'shot-3'], most: 2, gain: 0.5, everyMs: 50 },
-      many: { files: ['many'], most: 99, everyMs: 0 },
+      shot: { takes: ['shot-1', 'shot-2', 'shot-3'], most: 2, gain: 0.5, everyMs: 50 },
+      many: { takes: ['many'], most: 99, everyMs: 0 },
+      part: { takes: [{ file: 'many', from: 2, lasts: 0.5 }], most: 1, isKept: true },
     },
     loops: { day: { file: 'day', lasts: 40 }, night: { file: 'night', lasts: 50, gain: 0.8 } },
   });
@@ -198,6 +211,25 @@ describe('recorded sounds', () => {
     const stopped = heard().map(({ stopsAt }) => stopsAt !== undefined);
     expect(stopped).toEqual([true, true, true, ...Array(MOST_VOICES).fill(false)]);
     expect(heard()[0]?.stopsAt).toBeGreaterThan(MOST_VOICES * 0.001);
+  });
+
+  it('are parts of a file too, and one that is kept makes no room', async () => {
+    const { sound, tap, heard, pass } = open();
+    sound.load(['many', 'part']);
+    tap();
+    await settled();
+    expect(asked, 'once for both').toEqual(['many']);
+    sound.playRecorded('part');
+    expect(heard()[0]?.played).toEqual([0, 2, 0.5]);
+    for (let i = 0; i < MOST_VOICES; i++) {
+      sound.playRecorded('many');
+      pass(0.001);
+    }
+    expect(
+      heard()
+        .map(({ stopsAt }) => stopsAt !== undefined)
+        .slice(0, 3),
+    ).toEqual([false, true, false]);
   });
 
   it('are silence when they do not come, and are not asked for at every shot', async () => {

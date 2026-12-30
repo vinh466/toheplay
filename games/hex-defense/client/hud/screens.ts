@@ -5,8 +5,8 @@ import type { Scope, Settings } from '../settings/store.ts';
 import type { Copy } from '../ui/copy.ts';
 import type { Thing } from './what.ts';
 
-/** The settings, each a row that goes on to its next value; then for which maps a choice holds, and the way back. */
-export function settings(store: Settings, scope: Scope, copy: Copy): Thing[] {
+/** `pace`: how many pictures a second the last wave had. The settings, each a row that goes on to its next value; then for which maps a choice holds, and the way back. */
+export function settings(store: Settings, scope: Scope, copy: Copy, pace?: number): Thing[] {
   const words = copy.settings;
   const row = (id: string, name: string, line: string, value: string, isOff = false): Thing => ({
     id,
@@ -28,7 +28,8 @@ export function settings(store: Settings, scope: Scope, copy: Copy): Thing[] {
     ...SETTING_IDS.map((id) => {
       const { name, about, options } = words.list[id];
       const value: string = (options as Readonly<Record<string, string>>)[store.get(id)] ?? '';
-      return row(`set-${id}`, name, store.isOwn(id) ? words.own : about, value);
+      const line = store.isOwn(id) ? words.own : about;
+      return row(`set-${id}`, name, id === 'picture' && pace ? words.pace(pace) : line, value);
     }),
     row('scope', words.scope, words.scopeLine, scope === 'map' ? words.map : words.all),
     row('reset', words.back, words.reach, words.do, !store.changed),

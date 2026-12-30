@@ -36,6 +36,19 @@ describe('which value holds', () => {
     expect(open(undefined).changed).toBe(false);
   });
 
+  it('is what suits this device before the base, is not kept, and gives way to any choice', () => {
+    const settings = open(undefined);
+    settings.suit('picture', 'simple');
+    expect([settings.get('picture'), settings.isChosen('picture'), settings.changed]).toEqual(['simple', false, false]);
+    expect(settings.keep()).toEqual({ all: {}, maps: {} });
+    settings.choose('picture', 'fine', 'all');
+    expect([settings.get('picture'), settings.isChosen('picture')]).toEqual(['fine', true]);
+    settings.reset();
+    expect(settings.get('picture'), 'the device is still what it is').toBe('simple');
+    settings.suit('picture', undefined);
+    expect(settings.get('picture')).toBe('fine');
+  });
+
   it('is the one for every map before the base', () => {
     expect(open({ all }).get('reading')).toBe('same');
     expect(open({ all }).isOwn('reading')).toBe(false);

@@ -1,6 +1,7 @@
 // The HUD in a real browser, run by looking.ts: the pause and the settings, by finger and by keys; that it rests while
 // nothing changes; and that the game goes on when its layer is lost. Where things stand is in hud.test.ts.
 import type { Page } from '@playwright/test';
+import places from '../client/sound/effects.json' with { type: 'json' };
 import { hexKey } from '../rules/hex.ts';
 import type { Trying } from '../tools/trying.ts';
 import { spots } from './bot.ts';
@@ -185,6 +186,79 @@ export async function playsMusic(page: Page, hand: Hand): Promise<void> {
 interface Heard {
   readonly loops: AudioBufferSourceNode[];
   ended: number;
+}
+
+/** A device that draws slowly gets the simple picture after a wave, is told so, and can have the fine one back. */
+export async function suitsSlowOnes(page: Page, hand: Hand): Promise<void> {
+  const press = async (id: string) => hand.tap(page, await middleOf(page, id));
+  // No more than twenty pictures a second, however fast the machine is.
+  await page.evaluate(() => {
+    const ask = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (draw) => setTimeout(() => ask(draw), 50) as unknown as number;
+  });
+  await press('speed');
+  await press('speed');
+  await press('wave');
+  await expect(page.locator('[role=status]')).toHaveText(/^Qua đợt 1\. Hình chuyển sang nhẹ/, { timeout: 60_000 });
+  await press('pause');
+  await press('settings');
+  const row = named(page, /^Hình: Nhẹ\. Đợt vừa rồi: \d+ hình mỗi giây/);
+  await expect(row).toHaveCount(1);
+  expect((await kept(page)).settings.all, 'not kept').toEqual({});
+  await row.evaluate((button: HTMLElement) => button.click());
+  await expect(named(page, /^Hình: Đẹp/)).toHaveCount(1);
+}
+
+/** Where each sound begins in the one file. */
+const PLACES = Object.entries(places).flatMap(([name, takes]) => takes.map(([from = -1]) => ({ name, from })));
+
+/** What the player does is heard, and so is what comes of it, while the hub's sound is on and the game goes on. */
+export async function answersInSound(page: Page, hand: Hand): Promise<void> {
+  const press = async (id: string) => hand.tap(page, await middleOf(page, id));
+  await page.evaluate((places) => {
+    const played: string[] = [];
+    Object.assign(window, { played, decoded: 0 });
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const name = places.find(({ from }) => Math.abs(from - (args[1] ?? -1)) < 0.001)?.name;
+      if (name) played.push(name);
+      return start.apply(this, args);
+    };
+    const { decodeAudioData } = BaseAudioContext.prototype;
+    BaseAudioContext.prototype.decodeAudioData = async function (data) {
+      const clip = await decodeAudioData.call(this, data);
+      Object.assign(window, { decoded: 1 });
+      return clip;
+    };
+  }, PLACES);
+  const heard = () => page.evaluate(() => (window as unknown as { played: string[] }).played);
+  await press('pause');
+  await press('sound');
+  await expect(named(page, 'Tiếng: bật')).toBeVisible();
+  // Whoever is there before the file hears nothing yet.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { decoded: number }).decoded)).toBe(1);
+  await press('on');
+
+  const cells = spots(FIRST).slice(0, 3);
+  for (const [i, cell] of cells.entries()) {
+    await hand.tap(page, await where(page, cell));
+    if (i === 2) break;
+    await named(page, /^Cung/).click();
+    await expect.poll(heard, 'building').toEqual(Array(i + 1).fill('build'));
+  }
+  // What is left of the gold is not enough for a cannon.
+  await expect(named(page, /^Pháo/)).toBeVisible();
+  await pressTwice(page, 'act-cannon');
+  await expect.poll(async () => (await heard()).at(-1), 'it is too dear').toBe('refused');
+  await press('wave');
+  await expect
+    .poll(heard, 'the call, a shot and where it lands')
+    .toEqual(expect.arrayContaining(['wave', 'shot-arrow', 'lands-arrow']));
+  await page.evaluate(() => trying.pause());
+  const before = (await heard()).length;
+  await page.waitForTimeout(500);
+  expect((await heard()).length, 'nothing while the hub has it stand still').toBe(before);
+  await page.evaluate(() => trying.resume());
 }
 
 /** It is drawn when something in it changes, and not for every picture of the land. */

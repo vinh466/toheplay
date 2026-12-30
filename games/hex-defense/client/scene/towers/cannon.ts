@@ -31,5 +31,15 @@ const form = (level: number): TowerForm => ({
 export const cannon: TowerLook = {
   forms: [form(0), form(1), form(2)],
   lamp: AMBER,
-  shot: { shape: 'ball', size: 1.5, colour: new Color('#2a2f4a'), from: 1.4, arc: 1.1, halo: 1.3, burst: BLAST },
+  kick: { back: 0.3, dip: 0.05 },
+  shot: {
+    shape: 'ball',
+    size: 1.5,
+    colour: new Color('#2a2f4a'),
+    from: 1.4,
+    arc: 1.1,
+    halo: 1.3,
+    burst: BLAST,
+    chips: 9,
+  },
 };

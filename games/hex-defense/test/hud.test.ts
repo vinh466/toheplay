@@ -93,8 +93,8 @@ const resting = { wave: 30, waves: 40, isMuted: false, isSure: true };
 const LISTS: Readonly<Record<string, readonly Thing[]>> = {
   ...Object.fromEntries(Object.entries(STATES).map(([name, seen]) => [name, playing(seen, copy)])),
   'the pause': pause(resting, copy),
-  'the settings': settings(store, 'all', copy),
-  'the settings, each for this map, in English': settings(own, 'map', copyFor('en')),
+  'the settings': settings(store, 'all', copy, 60),
+  'the settings, each for this map, in English': settings(own, 'map', copyFor('en'), 60),
 };
 
 describe('where the HUD stands', () => {
@@ -107,6 +107,16 @@ describe('where the HUD stands', () => {
           expect({ size, faults: faults(placed, glass) }).toEqual({ size, faults: [] });
         }
       });
+
+  it('keeps the sign of danger on a glass that is too low for a line and a sign', () => {
+    const glass = { width: 360, height: 286, insets: none, measure: 1 };
+    const seen = { ...FIRST, phase: 'wave', wave: 3, note: copy.simpler, danger: { x: 180, y: 3000 } } as const;
+    const box = stand(playing(seen, copy), { glass, widthOf, copy, pages: new Map() }).find(
+      ({ id }) => id === 'danger',
+    )?.box;
+    expect(box && box.y + box.h).toBeLessThanOrEqual(286);
+    expect(box?.y).toBeGreaterThanOrEqual(0);
+  });
 
   it('shows everything that is on the list, but what is gone and what is folded away', () => {
     for (const list of Object.values(LISTS)) {
