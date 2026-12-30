@@ -15,14 +15,16 @@ export function createLevels({ open, create, forget, exportDraft }: Actions): Pa
 
   const part = (title: string, all: readonly Listed[], now: string, canForget: boolean) => {
     if (all.length === 0) return [];
-    const rows = all.flatMap(({ key, name: called, isChanged, trouble }) => {
+    const rows = all.flatMap(({ key, name: called, isChanged, isUnwon, trouble }) => {
       const row = el('div', 'row');
       const one = button('pick', () => {
         element.open = false;
         open(key);
       });
-      one.append(el('span', '', called), ...(isChanged ? [el('small', '', WORDS.changed)] : []));
+      const marks = [...(isChanged ? [WORDS.changed] : []), ...(isUnwon ? [WORDS.unwon] : [])];
+      one.append(el('span', '', called), ...(marks.length > 0 ? [el('small', '', marks.join(', '))] : []));
       one.dataset.key = key;
+      if (isUnwon) one.title = WORDS.unwonHint;
       if (key === now) one.setAttribute('aria-current', 'true');
       row.append(one);
       if (canForget || isChanged) row.append(button('small', () => forget(key), WORDS.forget));

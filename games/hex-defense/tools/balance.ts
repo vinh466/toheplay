@@ -5,6 +5,9 @@
 //                                test/balance.json; then seal and write down the known games
 //   --try 'shell.armour=16,…'    the same with other numbers, for this run only
 //   --only first,nga-ba          these levels only
+//
+// At the end it names the levels of the game that their maker has not won as they are now: another strength or other
+// rules make another level, and only a person can win it (in the Studio, `pnpm lab studio`).
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +20,7 @@ import type { TowerKind } from '../content/units.ts';
 import { RULES } from '../rules/level.ts';
 import { playedWith, type Try } from '../test/bench.ts';
 import { hire, TRIES } from './crew.ts';
+import { unwonIn } from './unwon.ts';
 
 /** What a target is held against is played this often: 100 games tell 85 from 95. */
 const GAMES = 100;
@@ -153,3 +157,6 @@ if (write) {
     if (status !== 0) throw new Error(`tools/${tool}.ts failed: what the lab found is written, the rest is not`);
   }
 }
+
+const unwon = unwonIn(fileURLToPath(new URL('../content/', import.meta.url)));
+if (unwon.length > 0) console.log(`\nnot won as they are now, under rules ${RULES}: ${unwon.join(', ')}`);

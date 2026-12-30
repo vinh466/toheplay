@@ -588,6 +588,9 @@ describe('the crew', () => {
     await expect(dropped).rejects.toBeInstanceOf(Dropped);
     expect(await crew.play('x', 1, 'good', 7), 'and goes on').toHaveLength(7);
     const broken = crewOf([() => Promise.reject(new Error('gone'))]);
+    expect(broken.isLost()).toBe(false);
     await expect(broken.play('x', 1, 'good', 20)).rejects.toThrow('gone');
+    expect(broken.isLost()).toBe(true);
+    await expect(broken.play('x', 1, 'good', 5), 'nor does one wait who asks later').rejects.toThrow('gone');
   });
 });

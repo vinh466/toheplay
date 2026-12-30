@@ -1,5 +1,6 @@
 // What can be opened: the levels of the game, the drafts of this browser, and lands to begin from.
 import type { Trouble } from '../draft/document.ts';
+import { isWonAsItIs } from '../draft/finished.ts';
 import type { Drafts } from './drafts.ts';
 
 export interface OnShelf {
@@ -25,6 +26,8 @@ export interface Listed {
   readonly name: string;
   /** What is kept in this browser is not what is on the shelf. */
   readonly isChanged?: boolean;
+  /** A level of the game that nobody has won as its file is now, under the rules of now. */
+  readonly isUnwon?: boolean;
   /** Its draft cannot be read by this build, and why. */
   readonly trouble?: Trouble | undefined;
 }
@@ -44,10 +47,11 @@ export function listsOf(shelf: Shelf, drafts: Drafts, now: { readonly key: strin
   );
   others.set(now.key, { key: now.key, name: now.name || now.key });
   return {
-    levels: shelf.levels.map(({ id }) => {
+    levels: shelf.levels.map(({ id, file }) => {
       const key = levelKey(id);
       const trouble = kept.get(key)?.trouble;
-      return { key, name: id, isChanged: kept.has(key), ...(trouble ? { trouble } : {}) };
+      const isUnwon = !isWonAsItIs(file);
+      return { key, name: id, isChanged: kept.has(key), isUnwon, ...(trouble ? { trouble } : {}) };
     }),
     drafts: [...others.values()].filter(({ key }) => !shelved.has(key)),
     starts: shelf.starts.map(({ id }) => ({ key: startKey(id), name: id })),

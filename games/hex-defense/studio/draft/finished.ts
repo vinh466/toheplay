@@ -64,6 +64,12 @@ export function finishedAs(hash: string | undefined, tried: Tried | undefined): 
   const known = hash === undefined ? undefined : triedFor(tried, hash);
   return { isSound: hash !== undefined, isPlayed: known?.wins !== undefined, isWon: known?.won === true };
 }
+/** Whether a level's file says that it was won as it is, under the rules of now. */
+export const isWonAsItIs = (file: unknown): boolean =>
+  isRecord(file) &&
+  isRecord(file.draft) &&
+  typeof file.hash === 'string' &&
+  finishedAs(file.hash, readTried(file.draft.tried)).isWon;
 export const isFinished = ({ isSound, isPlayed, isWon }: Finished): boolean => isSound && isPlayed && isWon;
 
 /** What of the balance is not met (docs/product/games/hex-defense.md, Balance), as far as these games tell. */

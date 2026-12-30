@@ -14,6 +14,8 @@ export const WORDS = {
   drafts: 'Bản nháp trên máy này',
   starts: 'Bắt đầu từ đất có sẵn',
   changed: 'đang sửa',
+  unwon: 'chưa thắng',
+  unwonHint: 'Chưa ai thắng màn này đúng như file trong game bây giờ, theo luật bây giờ.',
   forget: 'Bỏ bản nháp',
   unreadable: 'Bản nháp không đọc được ở đây.',
   exportDraft: 'Lưu ra file',
@@ -24,6 +26,7 @@ export const WORDS = {
   openFile: 'Mở file',
   exportFile: 'Xuất file',
   play: 'Chơi thử',
+  playWaits: 'Máy đang chơi. Chờ máy xong, hoặc bấm “Dừng”, rồi chơi thử.',
   write: 'Ghi vào game',
   checks: { sound: 'Kiểm tra', played: 'Máy chơi', won: 'Bạn thắng' },
   has: 'đã xong',
@@ -124,6 +127,8 @@ export const WORDS = {
   wonNow: 'Bạn đã thắng màn này.',
   written: (id: string) =>
     `Đã ghi content/levels/${id}.json. Trước khi commit: chạy “balance --write”, rồi “pnpm verify”.`,
+  notSearched: (strength: number) =>
+    `Độ khó ${strength} không phải số mà “Dò độ khó” tìm ra cho đúng bản này từ khi mở trang.`,
   exported: 'Đã xuất file.',
   exportedUnfinished: 'Đã xuất bản dở: chỉ mở lại được ở đây, game không nhận.',
   redrawn: 'Công cụ vẽ nay ra đất khác với ô trong file. Ghi lại thì màn sẽ theo đất mới.',

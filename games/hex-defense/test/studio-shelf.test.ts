@@ -11,13 +11,14 @@ import { RULES, readLevel } from '../rules/level.ts';
 import type { Cells } from '../sketch/draw.ts';
 import { check } from '../studio/draft/check.ts';
 import { type Document, fileOf, open, type SketchData, startFrom, unfinishedOf } from '../studio/draft/document.ts';
-import { GAMES, readTried } from '../studio/draft/finished.ts';
+import { GAMES, isWonAsItIs, readTried } from '../studio/draft/finished.ts';
 import { LONGEST_ID } from '../studio/draft/limits.ts';
 import { hashOf } from '../studio/work/seal.ts';
 import { listOf, readOrder } from '../tools/list.ts';
 import { shelfAt } from '../tools/shelf.ts';
 import { type Studio, serveStudio } from '../tools/studio.ts';
 import { tidy } from '../tools/tidy.ts';
+import { unwonIn } from '../tools/unwon.ts';
 import { sketches } from './sketches.ts';
 
 const content = fileURLToPath(new URL('../content/', import.meta.url));
@@ -62,6 +63,39 @@ describe('the levels in the repository', () => {
     }
   });
 
+  it('have a proof that reads, if they have one, on the cells of their sketch', () => {
+    // Not that it is of the level as it is now: a new strength or new rules must not stop everybody until a person has
+    // won all levels again. Those are named by the lab and by the Studio (tools/unwon.ts).
+    for (const { id, file } of shelfAt(content).levels()) {
+      const { draft } = file as { draft?: Record<string, unknown> };
+      if (draft && 'tried' in draft) expect(readTried(draft.tried), id).toBeDefined();
+      const opened = open(file);
+      if ('trouble' in opened) throw new Error(`${id}: ${opened.trouble}`);
+      expect(opened.cells, id).toEqual(check(opened.document).cells);
+    }
+  });
+
+  it('are named when nobody has won them as they are now', async () => {
+    const shelf = shelfAt(folder);
+    const first = FILES.map(({ id }) => id);
+    // The first level is from before the Studio.
+    expect(unwonIn(folder)).toEqual(first);
+    const file = await finished(fresh('ho-moi'));
+    shelf.put('ho-moi', file, undefined);
+    expect(unwonIn(folder)).toEqual(first);
+    const path = join(folder, 'levels', 'ho-moi.json');
+    const { draft, play, ...head } = JSON.parse(read(path));
+    for (const other of [
+      // As `balance --write` leaves it: another strength, and sealed again.
+      { ...head, hash: 'b'.repeat(64), play: { ...play, strength: 7 }, draft },
+      { ...head, play, draft: { ...draft, tried: { ...draft.tried, rules: RULES - 1 } } },
+      { ...head, play, draft: { ...draft, tried: { ...draft.tried, won: false } } },
+    ]) {
+      writeFileSync(path, JSON.stringify(other));
+      expect(unwonIn(folder)).toEqual([...first, 'ho-moi']);
+    }
+  });
+
   it('go through the Studio and back to the shelf without a changed byte', async () => {
     const shelf = shelfAt(folder);
     for (const { id, file, version } of shelf.levels()) {
@@ -72,8 +106,8 @@ describe('the levels in the repository', () => {
       const hash = await hashOf(fileOf(document, cells, undefined));
       const again = { ...fileOf(document, cells, tried), hash };
       const answer = shelf.put(id, again, version);
-      // One that was made before the Studio has no proof yet, so it is not taken; the text is what is asked here.
-      if (!tried) expect(answer).toEqual({ refused: 'not-finished' });
+      // One that was not won as it is now is not taken; the text is what is asked here.
+      if (!isWonAsItIs(file)) expect(answer).toEqual({ refused: 'not-finished' });
       else expect(answer).toEqual({ version });
       expect(tidy(`content/levels/${id}.json`, JSON.stringify(again))).toBe(before);
       expect(read(join(folder, 'levels', `${id}.json`))).toBe(before);

@@ -490,7 +490,11 @@ describe('writing into the game', () => {
     const file = await finished(bench);
     expect(await bench.write(file)).toEqual({ written: 'ho-moi' });
     expect([bench.key, bench.isNamed, browser.kept]).toEqual(['level:ho-moi', true, {}]);
-    expect(bench.lists.levels.map(({ name }) => name)).toEqual(['first', 'ho-moi']);
+    // The first level is from before the Studio: nobody has won it here.
+    expect(bench.lists.levels.map(({ name, isUnwon }) => [name, isUnwon])).toEqual([
+      ['first', true],
+      ['ho-moi', false],
+    ]);
 
     const steps: [string, number][] = [];
     const { piece } = bench;

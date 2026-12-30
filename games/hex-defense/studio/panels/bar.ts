@@ -61,7 +61,7 @@ export function createBar(on: Actions): Panel {
 
   return {
     element,
-    show({ document, isNamed, canUndo, canRedo, finished, isReady, took: last }) {
+    show({ document, isNamed, canUndo, canRedo, finished, isReady, machines, took: last }) {
       if (id !== id.ownerDocument.activeElement) id.value = document.id;
       id.readOnly = isNamed;
       undo.disabled = !canUndo;
@@ -75,7 +75,9 @@ export function createBar(on: Actions): Panel {
         chip.title = `${WORDS.checks[what]}: ${done[what] ? WORDS.has : WORDS.lacks}`;
       }
       write(took, last ? WORDS.took(Math.round(last.handed), Math.round(last.full)) : '');
-      play.disabled = !isReady;
+      // What they find may be another strength than the one that would be won.
+      play.disabled = !isReady || machines.busy !== undefined;
+      play.title = machines.busy ? WORDS.playWaits : '';
       write_.disabled = !isReady || !finished.isPlayed || !finished.isWon;
     },
   };

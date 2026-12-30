@@ -157,7 +157,13 @@ async function fromNothing({ page, content, shoot }: Setting): Promise<void> {
   await fill(page, 'draft.wish', 90);
   await still(page);
   const asked = performance.now();
-  await named(page, 'Dò độ khó').click();
+  // While they play nobody else does: what they find may be another strength than the one that would be won.
+  const during = await named(page, 'Dò độ khó').evaluate((button: HTMLElement) => {
+    button.click();
+    const play = [...document.querySelectorAll('button')].find((one) => one.textContent === 'Chơi thử');
+    return [play?.disabled, play?.title];
+  });
+  expect(during).toEqual([true, expect.stringContaining('Máy đang chơi')]);
   await expect.poll(async () => (await finished(page)).isPlayed, GAMES_ARE_PLAYED).toBe(true);
   console.log(`  strength found and played by machines in ${((performance.now() - asked) / 1000).toFixed(1)} s`);
   const { wins, strength } = await page.evaluate(() => ({
@@ -169,6 +175,8 @@ async function fromNothing({ page, content, shoot }: Setting): Promise<void> {
   expect(Math.abs(wins.ordinary * 2 - 90)).toBeLessThanOrEqual(10);
   await expect(page.locator('.result')).toHaveCount(3);
   await expect(page.locator('input[data-path="play.strength"]')).toHaveValue(String(strength));
+  await expect(named(page, 'Chơi thử')).toBeEnabled();
+  await expect(named(page, 'Chơi thử')).toHaveAttribute('title', '');
   await shoot('played');
   await expect(named(page, 'Ghi vào game'), 'its maker has not won yet').toBeDisabled();
 
@@ -178,6 +186,7 @@ async function fromNothing({ page, content, shoot }: Setting): Promise<void> {
   expect(await finished(page)).toEqual({ isSound: true, isPlayed: true, isWon: true });
   await named(page, 'Ghi vào game').click();
   await expect(page.locator('.talk')).toContainText('Đã ghi content/levels/tu-khong.json');
+  await expect(page.locator('.talk'), 'its strength is the one that was found').not.toContainText('không phải số');
   expect(JSON.parse(readFileSync(join(content, 'order.json'), 'utf8'))).toContain('tu-khong');
   const { level } = readLevel(JSON.parse(readFileSync(join(content, 'levels/tu-khong.json'), 'utf8')));
   expect(level?.strength).toBe(strength);
@@ -299,6 +308,12 @@ async function losesNothing({ page, content }: Setting): Promise<void> {
   await openFrom(page, 'level:tu-khong');
   expect(await finished(page)).toEqual({ isSound: true, isPlayed: true, isWon: true });
   await expect(page.locator('.levels .pick', { hasText: 'đang sửa' })).toHaveCount(0);
+  // The first level is from before the Studio.
+  await expect(page.locator('.levels .pick', { hasText: 'chưa thắng' })).toHaveText(['firstchưa thắng']);
+  // This page has not searched for its strength: that is said, and stops nobody.
+  await named(page, 'Ghi vào game').click();
+  await expect(page.locator('.talk')).toContainText('Đã ghi content/levels/tu-khong.json');
+  await expect(page.locator('.talk')).toContainText('không phải số mà “Dò độ khó” tìm ra');
   const path = join(content, 'levels/tu-khong.json');
   writeFileSync(path, `${readFileSync(path, 'utf8')}\n`);
   await named(page, 'Ghi vào game').click();

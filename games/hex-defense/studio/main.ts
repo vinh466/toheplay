@@ -188,10 +188,14 @@ function exportDraft(key: string): void {
 async function write(): Promise<void> {
   const file = wholeFile();
   if (!file) return;
+  const { document } = piece;
   try {
     const answer = await bench.write(file);
     if ('refused' in answer) trouble(WORDS.refused[answer.refused] ?? WORDS.notWritten);
-    else talk.say(WORDS.written(answer.written));
+    else {
+      talk.say(WORDS.written(answer.written));
+      if (!trial.isFound(document)) talk.add(WORDS.notSearched(document.play.strength));
+    }
   } catch (error) {
     trouble(WORDS.noShelf, error);
   }
@@ -201,8 +205,8 @@ async function write(): Promise<void> {
 // ---- machines play, and the maker
 
 const trial = createTrial({
+  now: () => piece.document,
   level: () => (isReady() ? drawn?.level : undefined),
-  wish: () => wishOf(piece.document),
   setStrength: (strength) => change((document) => withPlay(document, { strength })),
   played: (hash, wins) => nowIsTried(hash, { wins }),
   failed: (error) => trouble(WORDS.noPlaying, error),

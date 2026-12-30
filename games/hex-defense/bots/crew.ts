@@ -22,6 +22,8 @@ export interface Crew {
   play(id: string, strength: number, who: Who, games: number, rules?: Rules): Promise<Outcome[]>;
   /** What nobody has begun is not played: whoever waits for it is told so by a `Dropped`. */
   drop(): void;
+  /** Every machine has failed: nobody plays any more, and another crew is needed. */
+  isLost(): boolean;
 }
 
 export class Dropped extends Error {}
@@ -40,6 +42,8 @@ export function crewOf(hands: readonly Hand[]): Crew {
   let waiting: Waiting[] = [];
   /** How many of them still work. */
   let left = hands.length;
+  /** Why the last one went. */
+  let last: unknown = new Error('a crew of nobody');
 
   async function work(hand: Hand, { job, done, failed }: Waiting): Promise<void> {
     try {
@@ -49,7 +53,7 @@ export function crewOf(hands: readonly Hand[]): Crew {
       // One who failed gets nothing more to do; without anyone left, nobody waits for ever.
       failed(error);
       left -= 1;
-      if (left === 0) giveUp(error);
+      last = error;
     }
     next();
   }
@@ -59,6 +63,7 @@ export function crewOf(hands: readonly Hand[]): Crew {
     for (const { failed } of dropped) failed(why);
   }
   function next(): void {
+    if (left === 0) giveUp(last);
     while (idle.length > 0 && waiting.length > 0) void work(idle.pop() as Hand, waiting.shift() as Waiting);
   }
 
@@ -75,5 +80,6 @@ export function crewOf(hands: readonly Hand[]): Crew {
       return (await Promise.all(parts)).flat();
     },
     drop: () => giveUp(new Dropped('these games are not played')),
+    isLost: () => left === 0,
   };
 }

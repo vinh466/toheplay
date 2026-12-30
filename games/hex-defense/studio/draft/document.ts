@@ -119,6 +119,10 @@ function cellsIn(play: Readonly<Record<string, unknown>>): Cells | undefined {
   return { land, gates, heights, ...(slopes ? { slopes } : {}), ...(rivers ? { rivers } : {}) } as unknown as Cells;
 }
 
+/** Two for which the search finds the same strength have the same name: neither how it is called nor the rules it was
+ * read with matter, for machines play it under those of now. */
+export const nameWithoutStrength = ({ sketch, play }: Document): string =>
+  JSON.stringify([sketch, { ...play, strength: 0 }]);
 /** Two that are the same land have the same name. */
 export const nameOfCells = ({ land, heights, gates, slopes, rivers }: Cells): string =>
   JSON.stringify([land, heights, gates, slopes, rivers]);

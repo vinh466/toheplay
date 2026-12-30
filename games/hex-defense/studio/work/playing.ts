@@ -50,7 +50,11 @@ export function createPlaying(cores = navigator.hardwareConcurrency): Playing {
     return (job) =>
       new Promise((resolve, reject) => {
         worker.onmessage = ({ data }: MessageEvent<Outcome[]>) => resolve(data);
-        worker.onerror = (event) => reject(new Error(event.message || 'a playing worker did not load'));
+        worker.onerror = (event) => {
+          // The crew gives it nothing more to do.
+          worker.terminate();
+          reject(new Error(event.message || 'a playing worker did not load'));
+        };
         const level = now;
         if (!level) throw new Error('nothing to play');
         const order: Order = known === level ? { job } : { job, level };
@@ -65,6 +69,8 @@ export function createPlaying(cores = navigator.hardwareConcurrency): Playing {
   /** Only when someone first asks for games: most of the time one draws. */
   const crewFor = (level: Level): Crew => {
     now = level;
+    // Whatever kept them all from working may be over: the server is there again, or there is memory.
+    if (crew?.isLost()) crew = undefined;
     crew ??= crewOf(Array.from({ length: Math.min(MOST_WORKERS, Math.max(2, cores - LEFT_FREE)) }, hand));
     return crew;
   };
