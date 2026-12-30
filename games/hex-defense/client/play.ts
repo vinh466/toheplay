@@ -1,0 +1,163 @@
+// One game on one level: its state, its picture, its clock, and what is chosen in it. It can go away and gives back what
+// it holds of the graphics card; the page, the HUD and the sound outlive it (game.ts).
+import type { WebGLRenderer } from 'three';
+import { type Command, command, type GameEvent, newGame, type State, step } from '../rules/game.ts';
+import type { Hour, Level } from '../rules/level.ts';
+import { type Acting, type ActingOf, createActing } from './acting.ts';
+import { createClock } from './clock.ts';
+import type { Room } from './scene/camera.ts';
+import { hourOf } from './scene/hours.ts';
+import type { Pieces } from './scene/pieces.ts';
+import { toWorld } from './scene/place.ts';
+import { createScene, type LevelScene } from './scene/scene.ts';
+import { createSeeing, type Seeing } from './seeing.ts';
+import { createSmallMap, type SmallMap } from './ui/smallmap.ts';
+
+export interface Play {
+  readonly level: Level;
+  readonly state: State;
+  readonly scene: LevelScene;
+  readonly seeing: Seeing;
+  readonly acting: Acting;
+  readonly small: SmallMap;
+  readonly hour: Hour;
+  readonly isOver: boolean;
+  /** Carries out an order; false when the rules refuse it. */
+  give(order: Command): boolean;
+  /** The same level from its start. */
+  restart(): void;
+  /** Lets time go on, `rate` times as fast as on the wall, and says how many steps that was. What each did is told. */
+  advance(now: number, elapsed: number, rate: number, tell: (events: readonly GameEvent[]) => void): number;
+  /** Draws the land. `isStanding`: as after the last whole step, with nothing under way. */
+  draw(now: number, isStanding?: boolean): void;
+  fit(width: number, height: number, room: Room, measure: number): void;
+  /** The models have come, and take the place of the plain shapes where one looks now. */
+  dress(pieces: Pieces): void;
+  dispose(): void;
+}
+
+/** What acting on a cell needs and only the page has. */
+type FromPage = Pick<ActingOf, 'copy' | 'settings' | 'hud' | 'all' | 'isOnLand' | 'give' | 'say' | 'ring' | 'changed'>;
+
+export interface PlayOf extends FromPage {
+  readonly renderer: WebGLRenderer;
+  readonly level: Level;
+  readonly me: number;
+  /** A game under way; without one a new one begins. */
+  readonly state: State | undefined;
+  readonly pieces: Pieces;
+  readonly calm: boolean;
+  /** The hub lets the game go on. */
+  isAwake(): boolean;
+}
+
+export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: PlayOf): Play {
+  const { map, look } = level;
+  let state = page.state ?? newGame(level);
+  const clock = createClock();
+  /** How far the picture is between the last step and the next. */
+  let between = 1;
+
+  const open = (from: Pieces): LevelScene => {
+    const opened = createScene(renderer, {
+      map,
+      season: look.season,
+      pieces: from,
+      calm,
+      onSky: (sky) => {
+        document.documentElement.style.setProperty('--sky', sky);
+      },
+    });
+    opened.setQuality(page.settings.get('picture'));
+    opened.setHour(hourOf(look, state.wave));
+    return opened;
+  };
+  let scene = open(pieces);
+  let size: Parameters<LevelScene['resize']> | undefined;
+  /** The view was opened: only when the glass is measured is it known how much of the land there is room for. */
+  let isOpen = false;
+
+  const seeing = createSeeing({ level, scene: () => scene, warn: () => page.say(page.copy.look.danger) });
+  const acting = createActing({ ...page, level, state: () => state, scene: () => scene });
+  const small = createSmallMap(map, look.season, {
+    place: ({ q, r }) => toWorld(q, r),
+    go: (place, isFirst) => {
+      if (!isAwake()) return;
+      if (isFirst) scene.view.fly(place);
+      else scene.view.set(place);
+    },
+  });
+
+  return {
+    level,
+    get state() {
+      return state;
+    },
+    get scene() {
+      return scene;
+    },
+    seeing,
+    acting,
+    small,
+    get hour() {
+      return hourOf(look, state.wave);
+    },
+    get isOver() {
+      return state.phase === 'won' || state.phase === 'lost';
+    },
+    give(order) {
+      if (!command(level, state, order)) return false;
+      if (!calm) scene.answer(order, performance.now());
+      acting.done(order);
+      return true;
+    },
+    restart() {
+      state = newGame(level);
+      scene.clear();
+      acting.letGo();
+      scene.view.open(true);
+    },
+    advance(now, elapsed, rate, tell) {
+      const { steps, between: rest } = clock.advance(elapsed, rate);
+      between = rest;
+      for (let i = 0; i < steps; i++) {
+        // Between waves the rules stand still, so a map left open costs nothing and changes nothing.
+        if (state.phase !== 'wave') break;
+        const events = step(level, state);
+        if (!calm) scene.show(events, now);
+        tell(events);
+      }
+      return steps;
+    },
+    draw(now, isStanding = false) {
+      scene.draw(state, state.phase === 'wave' && !isStanding ? between : 1, calm ? 0 : now, acting.preview());
+    },
+    fit(...next) {
+      size = next;
+      const [width, height] = next;
+      scene.resize(...next);
+      if (!isOpen && width > 0 && height > 0) {
+        isOpen = true;
+        scene.view.open(!page.state);
+      }
+      if (acting.chosen) acting.arrange();
+    },
+    dress(models) {
+      const { view, goal } = scene.view;
+      scene.dispose();
+      scene = open(models);
+      if (!size) return;
+      scene.resize(...size);
+      if (!isOpen) return;
+      scene.view.set(view);
+      // It may have been on its way to the keep.
+      scene.view.fly(goal);
+      // The new view has not made room yet.
+      if (acting.chosen) acting.arrange();
+    },
+    dispose() {
+      acting.letGo();
+      scene.dispose();
+    },
+  };
+}

@@ -1,18 +1,9 @@
-// The game's words (look §1), in Vietnamese and English.
+// The game's words (look §1), in Vietnamese and English. What only one later screen says stands in a file that comes with it.
 import type { Locale } from '@toheplay/game-sdk';
 import type { EnemyKind, TowerKind } from '../../content/units.ts';
-import type { SettingId, ValueOf } from '../settings/list.ts';
-
-/** The words of every setting and of every option it has. */
-type SettingWords = {
-  readonly [Id in SettingId]: {
-    readonly name: string;
-    readonly about: string;
-    readonly options: Readonly<Record<ValueOf<Id>, string>>;
-  };
-};
 
 const vi = {
+  locale: 'vi' as Locale,
   gold: 'Vàng',
   wave: 'Đợt',
   counts: (lives: number, gold: number) => `${lives} mạng, ${gold} vàng`,
@@ -96,58 +87,7 @@ const vi = {
   },
   settings: {
     title: 'Cài đặt',
-    scope: 'Áp dụng cho',
-    scopeLine: 'Những gì bạn đổi từ đây.',
-    all: 'Mọi map',
-    map: 'Map này',
-    own: 'Chỉ cho map này.',
     missing: 'Chưa tải được cài đặt. Có mạng thì thử lại nhé.',
-    back: 'Về như cũ',
-    reach: 'Mọi map, cả điện thoại và máy tính.',
-    do: 'Đặt lại',
-    pace: (pictures: number) => `Đợt vừa rồi: ${pictures} hình mỗi giây.`,
-    list: {
-      palette: {
-        name: 'Tông màu',
-        about: 'Màu của nút và bảng.',
-        options: { milk: 'Sữa', night: 'Kính đêm', candy: 'Kẹo' },
-      },
-      size: {
-        name: 'Cỡ nút và chữ',
-        about: 'Điện thoại và máy tính nhớ riêng.',
-        options: { small: 'Nhỏ', auto: 'Tự động', large: 'Lớn' },
-      },
-      where: {
-        name: 'Nút ở đâu',
-        about: 'Khi chọn một ô.',
-        options: { updown: 'Trên dưới', below: 'Dưới ô', ring: 'Quanh ô', dock: 'Đáy màn' },
-      },
-      touches: {
-        name: 'Xây và nâng',
-        about: 'Bán thì luôn hai chạm.',
-        options: { two: 'Hai chạm', one: 'Một chạm' },
-      },
-      says: {
-        name: 'Thẻ tháp',
-        about: 'Khi xem một tháp.',
-        options: { worth: 'Hạ mấy con', numbers: 'Số liệu', line: 'Một câu' },
-      },
-      reading: {
-        name: 'Đọc thì giặc chậm',
-        about: 'Khi đang chọn một ô giữa đợt.',
-        options: { slow: 'Có', same: 'Không' },
-      },
-      music: {
-        name: 'Nhạc',
-        about: 'Ngày, chạng vạng và đêm mỗi lúc một bài.',
-        options: { off: 'Tắt', quiet: 'Nhỏ', medium: 'Vừa', loud: 'Lớn' },
-      },
-      picture: {
-        name: 'Hình',
-        about: 'Nhẹ: bỏ bóng đổ, cho máy yếu.',
-        options: { fine: 'Đẹp', simple: 'Nhẹ' },
-      },
-    } satisfies SettingWords as SettingWords,
   },
   noGraphics: 'Máy này chưa vẽ được hình 3D. Thử một trình duyệt khác.',
   noHub: 'Hãy mở trò chơi này từ Tò He.',
@@ -158,6 +98,7 @@ const vi = {
 export type Copy = typeof vi;
 
 const en: Copy = {
+  locale: 'en',
   gold: 'Gold',
   wave: 'Wave',
   counts: (lives, gold) => `${lives} lives, ${gold} gold`,
@@ -242,58 +183,7 @@ const en: Copy = {
   },
   settings: {
     title: 'Settings',
-    scope: 'Holds for',
-    scopeLine: 'What you change from here on.',
-    all: 'Every map',
-    map: 'This map',
-    own: 'For this map only.',
     missing: 'The settings did not load. Try again when you are online.',
-    back: 'Back as it was',
-    reach: 'Every map, phones and computers.',
-    do: 'Reset',
-    pace: (pictures) => `The last wave: ${pictures} pictures a second.`,
-    list: {
-      palette: {
-        name: 'Colours',
-        about: 'Of the buttons and plates.',
-        options: { milk: 'Milk', night: 'Night glass', candy: 'Candy' },
-      },
-      size: {
-        name: 'Button size',
-        about: 'Phones and computers keep their own.',
-        options: { small: 'Small', auto: 'Automatic', large: 'Large' },
-      },
-      where: {
-        name: 'Buttons',
-        about: 'At a chosen cell.',
-        options: { updown: 'Both sides', below: 'Below', ring: 'Around', dock: 'At the edge' },
-      },
-      touches: {
-        name: 'To build',
-        about: 'Also to raise. Selling always takes two.',
-        options: { two: 'Two taps', one: 'One tap' },
-      },
-      says: {
-        name: 'Tower card',
-        about: 'While you look at one.',
-        options: { worth: 'How many', numbers: 'Numbers', line: 'A sentence' },
-      },
-      reading: {
-        name: 'Slower as you read',
-        about: 'While a cell is chosen in a wave.',
-        options: { slow: 'Yes', same: 'No' },
-      },
-      music: {
-        name: 'Music',
-        about: 'A piece each for day, dusk and night.',
-        options: { off: 'Off', quiet: 'Quiet', medium: 'Medium', loud: 'Loud' },
-      },
-      picture: {
-        name: 'Picture',
-        about: 'Simple: no shadows, for weak devices.',
-        options: { fine: 'Fine', simple: 'Simple' },
-      },
-    },
   },
   noGraphics: 'This device cannot draw 3D yet. Try another browser.',
   noHub: 'Open this game from Tò He.',

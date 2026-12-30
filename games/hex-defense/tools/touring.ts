@@ -147,7 +147,7 @@ export async function measure({ lands, models, minutes }: Tour): Promise<string>
     if (document.hidden) hidden += 1;
   };
   document.addEventListener('visibilitychange', count);
-  const hud = createHud({ copy: COPY, calm: false, parts: {}, press: () => {}, point: () => {}, lost: () => {} });
+  const hud = createHud({ copy: COPY, calm: false, press: () => {}, point: () => {}, lost: () => {} });
   hud.wear('milk');
   const tours = chosen.map((land) => ({ land, hud: hud as Hud | undefined }));
   const last = chosen.at(-1);

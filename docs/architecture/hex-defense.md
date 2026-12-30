@@ -48,7 +48,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `client/hud/` | What is on the screen beside the land, as a list; where each thing stands; its drawing and its real buttons | `rules`, `content`, `client/settings`, `client/ui` for words, Three.js in what draws |
 | `client/ui/` | How the game ended, words, letters, fingers and keys on the map, the small map: plain DOM | `rules`, `content`, `client/settings`, the SDK for its types |
 | `client/net/` *(td-coop)* | A seat in a room | `rules` |
-| `client/` | The flow, the clock, the save; the only place that knows all of the above | everything |
+| `client/` | [The flow](#2-flow-and-clock), the clock, the save; the only place that knows all of the above | everything |
 
 - **Data goes one way.** A tap becomes a command; the rules take it or refuse it; the scene and the panels read what
   came of it. Nobody but the rules changes the state.
@@ -61,8 +61,19 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 
 ## 2. Flow and clock
 
-- **The flow** is one value: `levels`, `playing`, `over`. Playing holds a level, its state, a scene and its panels, and
-  gives all of it back when it is left *(td-screens; the scene can already go)*.
+- **The flow is one file that joins parts,** `client/game.ts`: page, pictures, the hub's word, the save. Each part is
+  given the few functions it needs, and knows no other part's insides:
+
+| Part of `client/` | What it holds |
+| --- | --- |
+| `play.ts` | One game on one level: state, scene, clock. It goes away and gives back all it held of the graphics card |
+| `acting.ts` | The chosen cell: what was touched there, what the next touch does |
+| `menus.ts` | What lies over the land, and what its buttons do |
+| `showing.ts` | What is on the glass: the list for the HUD, the line of text, when they are told again |
+| `seeing.ts` | Where a cell stands on the glass, and whether the keep is in danger out of sight |
+| `hearing.ts` | Sound, music, the phone's tremble |
+
+- **Another level in the same page** *(td-screens)* is another `play`; HUD, sound and settings stay.
 - **The clock** turns screen time into whole steps, 20 a second. One picture brings at most 100 ms; a longer gap is
   dropped, not caught up. The picture is drawn between the last step and the next.
 - **Speed** is more steps for the same time. **Pause** is none; commands are still taken, so one may look and build
@@ -260,6 +271,11 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   real ones take their place when they come, in the game under way. A monster that has not come three seconds after the
   land stays plain `[A]`: it holds nobody up. The game's sound comes after the
   first picture, its music after the first touch. All of it is kept for playing offline.
+- **The first picture waits for little script.** What a land at rest does not show, and the game can do without if it
+  does not come, is a file of its own, asked for after it: the settings and their words, the sound. Acting on a cell is
+  not such a thing. The shaders of Three.js that only its physical materials use are left out of the build
+  (`vite.config.ts`), 8 kB; a test keeps such materials out of the game, and the build fails if Three.js names them
+  otherwise.
 - **Missing is not broken:** a model that does not load is drawn as a plain shape of its paint; sound that does not load
   is silence.
 - **Sound** is MP3 decoded into memory by the kit (`packages/game-ui`), with a volume each for effects and music and at
@@ -285,7 +301,7 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
 ```
 
 - **One list is drawn, pressed and spoken,** so the three cannot differ. A new thing is a line in `what.ts` and, if it
-  can be pressed, a line by its id in `game.ts`. What says what and where it stands knows no picture and no page: Node
+  can be pressed, a line by its id in the part that answers it. What says what and where it stands knows no picture and no page: Node
   tests it on every glass, in every state.
 - **A place, not a position.** A thing names one of [six
   places](../questions.md#q-068-where-does-each-thing-of-the-hud-stand). Where a place is full, the last ones fold

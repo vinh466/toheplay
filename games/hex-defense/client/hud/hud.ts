@@ -23,6 +23,8 @@ export interface Hud {
   /** How often it was drawn, for the test that it rests. */
   readonly drawn: number;
   wear(palette: ValueOf<'palette'>): void;
+  /** Another element of the page takes this name: another land has another small map. */
+  adopt(id: string, part: HTMLElement): void;
   resize(glass: Glass): void;
   /** What is on the screen from now on. `isOver`: it covers the land, and is all there is. */
   show(things: readonly Thing[], isOver?: boolean): void;
@@ -45,8 +47,6 @@ export interface Hud {
 export interface HudOf {
   readonly copy: Copy;
   readonly calm: boolean;
-  /** The page's own elements that the list may name, by their ids. */
-  readonly parts: Readonly<Record<string, HTMLElement>>;
   press(id: string): void;
   /** A mouse came to a button, or left it. */
   point(id: string, isOn: boolean): void;
@@ -61,11 +61,13 @@ const MOST_DOTS = 2;
 export const loadLetters = (): Promise<unknown> =>
   Promise.all([600, 800].map((weight) => document.fonts.load(`${weight} 16px "${FAMILY}"`, 'aạ')));
 
-export function createHud({ copy, calm, parts, press, point, lost }: HudOf): Hud {
+export function createHud({ copy, calm, press, point, lost }: HudOf): Hud {
   const element = el('div', 'hud');
   const canvas = el('canvas', 'layer');
   canvas.setAttribute('aria-hidden', 'true');
   let glass: Glass = { width: 1, height: 1, insets: { top: 0, right: 0, bottom: 0, left: 0 }, measure: 1 };
+  /** The page's own elements that the list may name. */
+  const parts = new Map<string, HTMLElement>();
   let things: readonly Thing[] = [];
   let placed: readonly Placed[] = [];
   let key = '';
@@ -120,7 +122,7 @@ export function createHud({ copy, calm, parts, press, point, lost }: HudOf): Hud
       place();
     },
   });
-  element.append(...Object.values(parts), hands.element);
+  element.append(hands.element);
   if (painter) element.prepend(canvas);
 
   /** Without the letters' real widths, a little more than they could be. */
@@ -134,7 +136,7 @@ export function createHud({ copy, calm, parts, press, point, lost }: HudOf): Hud
     const { measure } = glass;
     hands.show(placed, measure);
     painter?.show(placed);
-    for (const [id, part] of Object.entries(parts)) {
+    for (const [id, part] of parts) {
       const { box, ratio, isFaint = false } = placed.find((thing) => thing.id === id) ?? {};
       part.hidden = !box;
       if (!box) continue;
@@ -187,6 +189,13 @@ export function createHud({ copy, calm, parts, press, point, lost }: HudOf): Hud
         'on-off': off.ink,
       }))
         style.setProperty(`--${name}`, colour);
+    },
+    adopt(id, part) {
+      parts.get(id)?.remove();
+      parts.set(id, part);
+      part.hidden = true;
+      hands.element.before(part);
+      key = '';
     },
     resize(next) {
       glass = next;
