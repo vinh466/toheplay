@@ -648,5 +648,6 @@ Append-only. Newest last.
   - **What CI found:** a tower stays chosen after it was raised, so a wave called then came at a fifth of the time all
     the way. Calling a wave now lets go of the cell `[A]`. And two checks of "two touches at once" needed a quick
     machine; now both touches come from within the page.
+    The guard against double clicks also held up who pressed quickly elsewhere; now it asks for the same place too.
   - **A check that was not steady is mended:** the test of a drag that is cut short read the view while the finger's last
     move was still on its way.

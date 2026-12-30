@@ -340,8 +340,9 @@ stand, how often one touches and what the card says are [settings](#settings) of
   The card stands above them, below where the land ends or the map would have to go far, beside them on a phone on its
   side. Between the first touch and the second no button moves away from under the finger. Where a glass has no room for
   all of it, the card does without its sentence `[A]`.
-- **Selling takes a moment:** two touches within half a second are one that slipped, and only ask `[A]`. The second half of a double click
-  builds and raises nothing either `[A]`.
+- **Selling takes a moment:** two touches within half a second are one that slipped, and only ask `[A]`. The
+  second half of a double click, soon and at the same place, builds and raises nothing either `[A]`; a quick press
+  elsewhere does what it says.
 - **The card says what a tower does here, not which one is best:** for a whole game the rows are no measure.
 - **After building the buttons close, after raising they stay.** The block itself, a touch elsewhere or Esc lets go. Moved
   far away by the player, the buttons wait: a touch on the block brings them back `[A]`.

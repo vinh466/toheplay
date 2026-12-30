@@ -14,6 +14,7 @@ import { createClock, MAX_FRAME_MS, READING_PACE } from './clock.ts';
 import { createFrames } from './frames.ts';
 import { type Action, actionsOf, type Form, formsAt } from './hud/actions.ts';
 import { around, facts, type Looking } from './hud/chosen.ts';
+import { createPresses } from './hud/double.ts';
 import { createHud } from './hud/hud.ts';
 import { isPressed, pause, playing, type Thing } from './hud/what.ts';
 import { type Glass, measureOf, roomFor } from './hud/where.ts';
@@ -44,8 +45,6 @@ const PANEL = 132;
 const AFTER_FIRST_MS = 600;
 /** So long after it was asked, a second touch is an answer. */
 const SURE_MS = 500;
-/** A second click so soon belongs to the first, and orders nothing by itself: the button came under it meanwhile. */
-const DOUBLE_MS = 350;
 /** Between two such answers there is time for a picture. */
 const FORESEE_MS = 40;
 /** How long a line stays that only tells what is over. */
@@ -87,8 +86,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   let touched: { readonly id: string; readonly at: number } | undefined;
   /** What a mouse is on there. */
   let pointed: string | undefined;
-  /** When a cell was chosen or something was done there. */
-  let actedAt = Number.NEGATIVE_INFINITY;
+  const downs = createPresses();
   /** The panel with all about the chosen tower is open. */
   let isBook = false;
   const trials = createTrials(level);
@@ -168,7 +166,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     parts: { map: small.element, panel: panel.element },
     press: (id) => {
       if (paused) return;
-      if (id.startsWith('act-')) act(id, performance.now() - actedAt < DOUBLE_MS);
+      if (id.startsWith('act-')) act(id, downs.isDouble(performance.now()));
       else presses[id]?.();
     },
     point,
@@ -178,6 +176,12 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   hud.dress(pieces);
   // What is said aloud stands beside the land, which sleeps while something lies over it.
   root.replaceChildren(board.element, ...board.voices, hud.element);
+  for (const element of [board.element, hud.element])
+    element.addEventListener(
+      'pointerdown',
+      ({ clientX: x, clientY: y }) => downs.down({ x, y, at: performance.now() }),
+      true,
+    );
   document.addEventListener('keydown', ({ key, repeat, ctrlKey, metaKey, altKey }) => {
     if (paused) return;
     if (key === 'Escape') {
@@ -514,7 +518,6 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     // chosen all of it would come at the slower time.
     if (order.type !== 'upgrade') letGo();
     touched = undefined;
-    if (order.type !== 'wave') actedAt = performance.now();
     if (order.type === 'wave') board.say(copy.waveOn(state.wave));
     sound.play(order.type === 'wave' ? 'pop' : 'merge');
     haptics.play('tap');
@@ -575,7 +578,6 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     // A tap on the road, on a tree or on the chosen cell lets go of the choice.
     letGo();
     if (cell && (!same || isAway) && cell.ground === 'grass') chosen = { q: cell.q, r: cell.r };
-    actedAt = performance.now();
     arrange();
     if (cell) {
       const tower = towerAt(state, cell);

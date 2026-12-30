@@ -114,9 +114,13 @@ export async function byPointing(page: Page, hand: Hand): Promise<void> {
   await page.mouse.move(5, 300);
   await expect(card(page)).toBeHidden();
   expect(await built(page)).toBe('nothing');
-  await point('arrow');
-  await page.mouse.down();
-  await page.mouse.up();
+  // Who is fast is not held up: the cell and then its button, with nothing between them.
+  const button = middleOf(await boxOf(page, 'arrow'));
+  await page.evaluate(() => trying.back());
+  await rests(page);
+  const at = await where(page, FIRST_CELL);
+  await page.mouse.click(at.x, at.y);
+  await page.mouse.click(button.x, button.y);
   await expect.poll(() => built(page)).toBe('100: arrow 0');
   await choose();
   await point('sell');
@@ -172,7 +176,7 @@ export async function byDoubleClick(page: Page): Promise<void> {
   await page.evaluate(() => {
     const presses: number[] = [];
     Object.assign(globalThis, { presses });
-    addEventListener('pointerup', () => presses.push(performance.now()), true);
+    addEventListener('pointerdown', () => presses.push(performance.now()), true);
   });
   let quick = 0;
   for (const hex of free) {
