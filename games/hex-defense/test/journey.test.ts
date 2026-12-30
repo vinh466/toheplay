@@ -9,6 +9,7 @@ import { PLACE_TITLE, title } from '../client/hud/title.ts';
 import { playing, type Seen, type Thing } from '../client/hud/what.ts';
 import { type Glass, measureOf, type Placed, stand } from '../client/hud/where.ts';
 import { createIslands } from '../client/scene/islands.ts';
+import { ended } from '../client/screens.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
 import { newGame } from '../rules/game.ts';
@@ -150,13 +151,14 @@ const WON: Ended = {
 };
 
 /** What the towers did in twelve waves: a good thing, and a chart of three kinds. */
-const figures = (locale: 'vi' | 'en') => {
+const played = () => {
   const waves = Array.from({ length: 12 }, (_, i) => ({
     through: {},
     players: [{ dealt: { arrow: 900 * i + 9, cannon: 700 * i, frost: 400 * i }, felled: 9, held: 900, added: 90 }],
   }));
-  return chartsOf({ ...newGame(FIRST_LEVEL), tally: { ...newTally(), waves } }, copyFor(locale));
+  return { ...newGame(FIRST_LEVEL), tally: { ...newTally(), waves } };
 };
+const figures = (locale: 'vi' | 'en') => chartsOf(played(), copyFor(locale));
 
 describe('the end of a level', () => {
   for (const [name, ended] of Object.entries({
@@ -209,6 +211,14 @@ describe('the end of a level', () => {
         const seen = ids(on(ending({ ...ended, more: figures('vi') }, copyFor('vi')), glass));
         expect({ width, height, name, seen: seen.includes('chart-0') }).toEqual({ width, height, name, seen: true });
       }
+  });
+
+  it('leaves the figures out for who does not want to see what the towers do', () => {
+    const state = { ...played(), phase: 'lost' as const, lives: 0, wave: 12 };
+    const shown = (isCounted: boolean) =>
+      ended({ levels: [FIRST_LEVEL], level: FIRST_LEVEL, state }, isCounted, copyFor('vi')).map(({ id }) => id);
+    expect(shown(true)).toEqual(expect.arrayContaining(['good-0', 'chart-0']));
+    expect(shown(false)).toEqual(shown(true).filter((id) => id !== 'good-0' && id !== 'chart-0'));
   });
 
   it('shows all of it on a small phone held upright', () => {
