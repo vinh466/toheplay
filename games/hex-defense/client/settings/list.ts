@@ -23,6 +23,8 @@ export const SETTINGS = {
   says: { options: ['worth', 'numbers', 'line'], base: 'worth' },
   /** Time runs slower while a cell is chosen during a wave. */
   reading: { options: ['slow', 'same'], base: 'slow' },
+  /** How loud the music is behind the game; the hub's switch turns it off with all other sound. */
+  music: { options: ['off', 'quiet', 'medium', 'loud'], base: 'medium', byDevice: true },
   picture: { options: ['fine', 'simple'], base: 'fine', byDevice: true },
 } as const satisfies Readonly<Record<string, Setting>>;
 

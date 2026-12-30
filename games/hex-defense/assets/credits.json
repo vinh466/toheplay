@@ -166,5 +166,24 @@
       "green-spiky-blob.glb": "https://poly.pizza/m/IoWG5F9WUc",
       "pink-slime.glb": "https://poly.pizza/m/AyP8sQmDLh"
     }
+  },
+  {
+    "folder": "komiku-music",
+    "name": "Three pieces of music",
+    "author": "Komiku",
+    "page": "https://commons.wikimedia.org/wiki/Category:Komiku",
+    "licence": "CC0-1.0",
+    "read": "2026-12-30",
+    "kept": false,
+    "files": {
+      "childhood-scene.ogg": "52dc4f5adb32342fe01246b20bace2da2107c9022b818fc8c1e587c77e718eef",
+      "la-citadelle.ogg": "4e2729034096b5c74d1cd1dcd7c668ac7350797a3b25a224a59d86a77002c7dd",
+      "le-grand-village.ogg": "961a08991285ff4a0808e17a48119aa2135cd9878464d20e33fc006a4d14c28b"
+    },
+    "stated": {
+      "childhood-scene.ogg": "https://commons.wikimedia.org/wiki/File:Komiku_-_01_-_Childhood_scene.ogg",
+      "la-citadelle.ogg": "https://commons.wikimedia.org/wiki/File:Komiku_-_05_-_La_Citadelle.ogg",
+      "le-grand-village.ogg": "https://commons.wikimedia.org/wiki/File:Komiku_-_02_-_Le_Grand_Village.ogg"
+    }
   }
 ]

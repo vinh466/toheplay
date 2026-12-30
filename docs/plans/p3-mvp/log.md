@@ -661,3 +661,11 @@ Append-only. Newest last.
   - **What the review found** (a second reader, before the pull request): seven points, six mended. One monster that never
     answered kept the whole land plain; the checks in browsers were green even if no monster had loaded; who fell in the
     last game lay in the next; the brute's feet slid. Left as it is, and written down: a pause does not hold a fall.
+- **2026-12-30. `game-sound` is built.** #64 is merged at the owner's word: "ok merge #64 rồi làm tiếp game-sound nhé"
+  (merge #64, then go on with game-sound). The kit plays a game's own recordings and music; Thủ Thành has music for day,
+  dusk and night, and a setting for it. What was decided is in [the packet](packets/game-sound.md).
+  - **Not M4A but MP3,** other than the research proposed: the WebKit our tests run cannot decode M4A.
+  - **A phone loads** 1.07 MB of music, kept for playing offline.
+  - **What the review found** (a second reader, before the pull request): five points, all mended and tested. The touch that
+    turned the sound on did not start the music; in WebKit a pause that ended at once left the game silent.
+  - **Nobody has heard it yet:** the pieces were chosen by numbers. The owner has a page with these three and four others.

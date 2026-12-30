@@ -46,7 +46,7 @@ import {
   view,
   where,
 } from './hands.ts';
-import { isDrawnWhenItChanges, losesItsLayer, restsAndGoesOn, takesSettings } from './shown.ts';
+import { isDrawnWhenItChanges, losesItsLayer, playsMusic, restsAndGoesOn, takesSettings } from './shown.ts';
 import { cutShort, keysAndWheel, lateInAPause, lostWhileDragging, whatOneCanPay } from './wired.ts';
 
 declare const trying: Trying;
@@ -407,6 +407,7 @@ try {
         ['first', 'acts by numbers', {}, byNumbers],
         ['first', 'rests and goes on', {}, async (page: Page) => restsAndGoesOn(page, await hand(page))],
         ['first', 'the settings', {}, async (page: Page) => takesSettings(page, await hand(page))],
+        ['first', 'the music', {}, async (page: Page) => playsMusic(page, await hand(page))],
         ['first', 'the HUD at rest', {}, async (page: Page) => isDrawnWhenItChanges(page, await hand(page))],
         ['first', 'the HUD without its layer', {}, async (page: Page) => losesItsLayer(page, await hand(page))],
         ['first&lives=1', 'lost while dragging', {}, async (page: Page) => lostWhileDragging(page, await hand(page))],

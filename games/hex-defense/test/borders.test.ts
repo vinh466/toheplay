@@ -13,6 +13,7 @@ const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
   bots: ['rules', 'content'],
   'client/scene': ['rules', 'content', 'three'],
   'client/settings': [],
+  'client/sound': ['rules', 'client/settings', '@toheplay'],
   'client/hud': ['rules', 'content', 'client/scene', 'client/settings', 'client/ui', 'three'],
   'client/ui': ['rules', 'content', 'client/settings', 'type @toheplay/game-sdk'],
   client: [
@@ -22,6 +23,7 @@ const MAY_IMPORT: Readonly<Record<string, readonly string[]>> = {
     'client/settings',
     'client/ui',
     'client/hud',
+    'client/sound',
     'three',
     '@toheplay',
     'game.json',

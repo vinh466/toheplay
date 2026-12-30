@@ -92,6 +92,8 @@ test('a finger chooses a cell, builds and sells, and lets go of the cell with a 
   page,
   backend,
 }) => {
+  // As many touches as the others that are slow: 18 to 27 seconds in WebKit on a busy machine.
+  test.slow();
   await join(page, backend);
   await page.goto(url(ID));
   const game = frame(page);

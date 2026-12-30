@@ -50,7 +50,7 @@ describe('which value holds', () => {
   });
 
   it('passes over a value nobody knows any more, and keeps it for a newer game', () => {
-    const kept = { all: { reading: 'same', music: 'loud' }, maps: { here: { reading: 'sometimes' } } };
+    const kept = { all: { reading: 'same', weather: 'rain' }, maps: { here: { reading: 'sometimes' } } };
     const settings = open(kept);
     expect(settings.get('reading')).toBe('same');
     expect(settings.isOwn('reading')).toBe(false);

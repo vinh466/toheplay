@@ -26,9 +26,9 @@ await Promise.all(
       const page = await browser.newPage();
       const complaints = complaintsOf(page);
       await page.addScriptTag({ content: code });
-      const { played, drawn, leavings } = await page.evaluate(
+      const { played, drawn, leavings, heard } = await page.evaluate(
         async ({ drafts, models }) => {
-          const { playKnown, drawSketch, openAndLeave, openAndLeaveHud } = (
+          const { playKnown, drawSketch, openAndLeave, openAndLeaveHud, hearLoops } = (
             globalThis as unknown as { everywhere: typeof Everywhere }
           ).everywhere;
           const drawings = drafts.map((draft) => drawSketch(draft).drawn);
@@ -39,6 +39,7 @@ await Promise.all(
               const { spots: _spots, roads: _roads, ...map } = one;
               return map;
             }),
+            heard: await hearLoops(),
             leavings: { 'ten levels': await openAndLeave(10, models), 'ten HUDs': await openAndLeaveHud(10, models) },
           };
         },
@@ -64,8 +65,13 @@ await Promise.all(
         if (!isClean) console.error(JSON.stringify(leaving, null, 2));
         clean &&= isClean;
       }
+      // A quarter of its loudness for a tenth of a second is what packing does; a jump is as loud as the music itself.
+      const goesRound = heard.every(({ apart, isWhole, loudness }) => isWhole && apart < 0.25 && loudness > 0.02);
+      const how = heard.map(({ hour, apart }) => `${hour} ${apart.toFixed(2)}`).join(', ');
+      console.log(`${name}: ${goesRound ? 'the music goes round' : 'THE MUSIC JUMPS'}, ${how}`);
+      if (!goesRound) console.error(JSON.stringify(heard));
       if (complaints.length > 0) console.error(`${name}: the page complains\n${complaints.join('\n')}`);
-      if (same && others.length === 0 && clean && complaints.length === 0) return;
+      if (same && others.length === 0 && clean && goesRound && complaints.length === 0) return;
       if (!same) console.error(JSON.stringify({ known, played }, null, 2));
       if (others.length > 0) console.error(others.map((file) => file.name).join(', '));
       process.exitCode = 1;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createSound, noteFrequency, type SoundName, voice } from '../src/sound.ts';
+import { createSound } from '../src/sound.ts';
+import { noteFrequency, type SoundName, voice } from '../src/tones.ts';
 
 const NAMES: SoundName[] = ['click', 'pop', 'drop', 'merge', 'combo', 'levelUp', 'error', 'fanfare'];
 

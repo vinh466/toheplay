@@ -2,7 +2,7 @@
 // the player can leave. It is the only one that knows the rules, the scene (scene/), the HUD (hud/) and what of the page
 // lies over the land (ui/) together.
 import type { Session } from '@toheplay/game-sdk';
-import { createHaptics, createSound, prefersReducedMotion } from '@toheplay/game-ui';
+import { createHaptics, prefersReducedMotion } from '@toheplay/game-ui';
 import type { WebGLRenderer } from 'three';
 import { FIRST_LEVEL, levelById } from '../content/levels.ts';
 import { TOWERS } from '../content/units.ts';
@@ -25,6 +25,7 @@ import { surfaceAt, toWorld } from './scene/place.ts';
 import { createRenderer, createScene, type LevelScene, type Preview } from './scene/scene.ts';
 import { SETTING_IDS } from './settings/list.ts';
 import { createSettings, type Scope } from './settings/store.ts';
+import type { GameSound } from './sound/sound.ts';
 import { createBoard, NEARER } from './ui/board.ts';
 import { copyFor } from './ui/copy.ts';
 import { el } from './ui/dom.ts';
@@ -134,7 +135,8 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   let scene = open(pieces);
   const canvas = renderer.domElement;
 
-  const sound = createSound({ muted: session.muted });
+  /** Comes after the first picture. */
+  let sound: GameSound | undefined;
   const haptics = createHaptics({ enabled: !session.muted });
 
   const over = () => state.phase === 'won' || state.phase === 'lost';
@@ -201,6 +203,23 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       render();
     }
   });
+
+  /** The music goes with the hour and the player's setting. */
+  function accompany(): void {
+    sound?.accompany(hourOf(level.look, state.wave), settings.get('music'));
+  }
+  /** Nobody is there to hear it. */
+  const hush = () => sound?.setPaused(paused || document.hidden);
+  async function loadSound(): Promise<void> {
+    try {
+      const { createGameSound } = await import('./sound/sound.ts');
+      sound = createGameSound(session.muted);
+    } catch (error) {
+      console.warn('Thủ Thành is silent:', error);
+    }
+    hush();
+    accompany();
+  }
 
   // Not needed for the first picture.
   let screens: typeof import('./hud/screens.ts') | undefined;
@@ -507,6 +526,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     unfound = true;
     // A wave may bring the next hour; without motion it is there at once.
     scene.setHour(hourOf(level.look, state.wave), calm ? undefined : performance.now());
+    accompany();
     panel.show(state);
     board.note(line());
   }
@@ -519,7 +539,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     if (order.type !== 'upgrade') letGo();
     touched = undefined;
     if (order.type === 'wave') board.say(copy.waveOn(state.wave));
-    sound.play(order.type === 'wave' ? 'pop' : 'merge');
+    sound?.play(order.type === 'wave' ? 'pop' : 'merge');
     haptics.play('tap');
     arrange();
     keep();
@@ -603,7 +623,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     for (const event of events) {
       if (event.type === 'kill') kills += 1;
       if (event.type === 'leak') {
-        sound.play('error');
+        sound?.play('error');
         haptics.play('error');
       }
       if (event.type === 'wave-cleared') {
@@ -614,10 +634,10 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
           message = '';
           render();
         }, TOLD_MS);
-        sound.play('levelUp');
+        sound?.play('levelUp');
       }
       if (event.type === 'won') {
-        sound.play('fanfare');
+        sound?.play('fanfare');
         haptics.play('success');
       }
       if (event.type === 'won' || event.type === 'lost') {
@@ -626,7 +646,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       }
       if (event.type === 'wave-cleared' || event.type === 'won' || event.type === 'lost') keep();
     }
-    if (kills > 0) sound.play('pop');
+    if (kills > 0) sound?.play('pop');
   }
 
   function preview(): Preview | undefined {
@@ -740,13 +760,15 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     askedAt = undefined;
     board.letGo();
     frames.halt();
+    hush();
   });
   session.onResume(() => {
     paused = false;
+    hush();
     run();
   });
   session.onSettings(({ muted, insets }) => {
-    sound.setMuted(muted);
+    sound?.setMuted(muted);
     haptics.setEnabled(!muted);
     if (JSON.stringify(insets) !== JSON.stringify(glass.insets)) size();
     render();
@@ -762,12 +784,16 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     } else turnTo('pause');
     return true;
   });
-  document.addEventListener('visibilitychange', () => (document.hidden ? frames.halt() : run()));
+  document.addEventListener('visibilitychange', () => {
+    hush();
+    if (document.hidden) frames.halt();
+    else run();
+  });
 
   render();
   run();
   // The first picture stands before the rest is asked for.
-  setTimeout(loadScreens, AFTER_FIRST_MS);
+  setTimeout(() => void Promise.all([loadScreens(), loadSound()]), AFTER_FIRST_MS);
   return {
     get scene() {
       return scene;

@@ -122,6 +122,58 @@ export async function takesSettings(page: Page, hand: Hand): Promise<void> {
 }
 const device = (page: Page) => page.evaluate(() => (matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse'));
 
+/** The music begins with the hub's sound and a touch, rests with the game, and goes with the player's setting. */
+export async function playsMusic(page: Page, hand: Hand): Promise<void> {
+  const press = async (id: string) => hand.tap(page, await middleOf(page, id));
+  await page.evaluate(() => {
+    const { start, stop } = AudioBufferSourceNode.prototype;
+    const heard: Heard = { loops: [], ended: 0 };
+    Object.assign(window, { heard });
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop) heard.loops.push(this);
+      return start.apply(this, args);
+    };
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      if (this.loop) heard.ended += 1;
+      return stop.apply(this, args);
+    };
+  });
+  const heard = () =>
+    page.evaluate(() => {
+      const { loops, ended } = (window as unknown as { heard: Heard }).heard;
+      return { begun: loops.length, ended, state: loops.at(-1)?.context.state };
+    });
+  await press('pause');
+  await expect(named(page, 'Tiếng: tắt')).toBeVisible();
+  expect(await heard(), 'silent, as the hub says').toEqual({ begun: 0, ended: 0, state: undefined });
+  await press('sound');
+  await expect(named(page, 'Tiếng: bật')).toBeVisible();
+  await expect.poll(heard, 'it begins, without another touch').toEqual({ begun: 1, ended: 0, state: 'running' });
+  await page.evaluate(() => trying.pause());
+  await expect.poll(async () => (await heard()).state, 'it rests with the game').toBe('suspended');
+  await page.evaluate(() => trying.resume());
+  await expect.poll(async () => (await heard()).state, 'and goes on').toBe('running');
+  await page.evaluate(() => {
+    trying.pause();
+    trying.resume();
+  });
+  await page.waitForTimeout(500);
+  expect((await heard()).state, 'also when it rested for no time').toBe('running');
+  await press('settings');
+
+  await expect(named(page, /^Nhạc: Vừa/)).toHaveCount(1);
+  for (const next of ['Lớn', 'Tắt']) {
+    // It may stand behind the row that turns to the others.
+    await named(page, /^Nhạc/).evaluate((row: HTMLElement) => row.click());
+    await expect(named(page, new RegExp(`^Nhạc: ${next}`))).toHaveCount(1);
+  }
+  expect(await heard()).toMatchObject({ begun: 1, ended: 1 });
+}
+interface Heard {
+  readonly loops: AudioBufferSourceNode[];
+  ended: number;
+}
+
 /** It is drawn when something in it changes, and not for every picture of the land. */
 export async function isDrawnWhenItChanges(page: Page, hand: Hand): Promise<void> {
   const drawn = () => page.evaluate(() => trying.hudDrawn);

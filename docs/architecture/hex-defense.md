@@ -44,6 +44,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `bots/` | Machines that play whole games: how they judge, three skills, what they are held against. Not part of what phones load | `rules`, `content` |
 | `client/scene/` | The picture: camera and what moves it, land, one file for each tower and enemy, what moves, the chosen block, hours | `rules`, `content`, Three.js |
 | `client/settings/` | What a player can set, and which value holds | nothing |
+| `client/sound/` | What is heard: the music of each hour, how loud | `rules` and `client/settings` for types, the kit |
 | `client/hud/` | What is on the screen beside the land, as a list; where each thing stands; its drawing and its real buttons | `rules`, `content`, `client/settings`, `client/ui` for words, Three.js in what draws |
 | `client/ui/` | How the game ended, words, letters, fingers and keys on the map, the small map: plain DOM | `rules`, `content`, `client/settings`, the SDK for its types |
 | `client/net/` *(td-coop)* | A seat in a room | `rules` |
@@ -251,11 +252,16 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
 - **Loading:** land and towers are one file, each kind of enemy another; a level asks for those it has. The game waits
   for them at most 1.5 seconds `[A]`, behind the hub's own sign of loading; then it starts with plain shapes, and the
   real ones take their place when they come, in the game under way. A monster that has not come three seconds after the
-  land stays plain `[A]`: it holds nobody up. Later sound. All of it is kept for playing offline.
+  land stays plain `[A]`: it holds nobody up. The game's sound comes after the
+  first picture, its music after the first touch. All of it is kept for playing offline.
 - **Missing is not broken:** a model that does not load is drawn as a plain shape of its paint; sound that does not load
   is silence.
-- **Sound** is short M4A files decoded into memory, with groups for effects and music and at most 12 voices
-  *(game-sound)*.
+- **Sound** is MP3 decoded into memory by the kit (`packages/game-ui`), with a volume each for effects and music and at
+  most 12 voices. `client/sound/` says what the game plays. Music is one loop for each hour, and only the one that is
+  heard is in memory. Shots, hits and falls *(td-feel)*.
+- **A loop's file** holds a round and a little of the next, so it goes over without a gap although browsers put some
+  silence before what they decode. `tools/bake-music.ts` cuts it; it needs ffmpeg, so no test makes it again. The pieces
+  it is cut from are too large to keep here.
 
 ## 9. The HUD, panels and input
 

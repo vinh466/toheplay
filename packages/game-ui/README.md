@@ -36,10 +36,27 @@ session.onResume(() => loop.start());
 loop.start();
 ```
 
-- **`.`:** `createHud` (stats that count up, score and best), `createSound` (eight synthesised sounds), `createHaptics`,
+- **`.`:** `createHud` (stats that count up, score and best), `createSound` (eight synthesised sounds, and a game's own), `createHaptics`,
   `applyTheme` and `tokenColor`, `prefersReducedMotion`.
 - **`./canvas`:** `createLoop`, `createTweens` and `ease`, `createStage`, `createTextureCache` and `roundedRect`,
   `cellAt` and `onPointer`, `createParticles`, `createShake`, `effectsRandom`.
+- **A game's own sounds** are files it names; the kit fetches them after the first tap, never while muted:
+
+  ```ts
+  const sound = createSound({
+    muted: session.muted,
+    recordings: { shot: { files: [new URL('./shot-1.mp3', import.meta.url), new URL('./shot-2.mp3', import.meta.url)] } },
+    loops: { day: { file: new URL('./day.mp3', import.meta.url), lasts: 44.31 } },
+  });
+  sound.load(['shot']);
+  sound.playRecorded('shot');
+  sound.setMusic('day'); // fades from the last one
+  sound.setVolume('music', 0.6);
+  session.onPause(() => sound.setPaused(true)); // and when the page is hidden
+  ```
+
+  Take MP3: not every browser decodes M4A or Opus. A loop's file must go on after its end with its own beginning for
+  `2 * LEAD_S` seconds, or there is a gap where a browser puts silence first.
 - **Tweens** resolve `true` when they end and `false` when `cancelAll` ends them, so a sequence can stop:
   `if (!(await tweens.add(slide))) return;`.
 - **Pictures** are drawn with `textures.draw(ctx, key, x, y, w, h, paint)`: `paint` runs when the picture is not
