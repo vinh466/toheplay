@@ -64,7 +64,7 @@ function stretchOf({ map }: Level, { q, r }: Hex, range: number): Stretch | unde
 function lost(level: Level, towers: readonly Stand[], { road, from, to }: Stretch, line: Line, health: number): number {
   if (towers.length === 0) return 0;
   const { enemy, count, apart } = LINES[line];
-  const state: State = newGame(level, Math.max(...towers.map(({ player }) => player)) + 1);
+  const state: State = newGame(level, Math.max(...towers.map(({ player }) => player)) + 1, false);
   // Nobody here loses a life, and between waves the rules end nothing.
   state.lives = Number.MAX_SAFE_INTEGER;
   state.towers = towers.map((tower) => ({ ...tower, spent: 0, cooldown: 0 }));
