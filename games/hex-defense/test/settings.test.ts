@@ -3,7 +3,7 @@ import { createClock, READING_PACE } from '../client/clock.ts';
 import { SPEEDS } from '../client/save.ts';
 import { SETTING_IDS, SETTINGS } from '../client/settings/list.ts';
 import { createSettings, type KeptSettings, readSettings } from '../client/settings/store.ts';
-import { copyFor } from '../client/ui/copy.ts';
+import { SETTINGS_WORDS } from '../client/ui/settings-words.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
 import { command, fingerprint, newGame, step } from '../rules/game.ts';
 import { playBot } from './bot.ts';
@@ -18,7 +18,7 @@ describe('the list', () => {
       expect(options, id).toContain(base);
       expect(new Set(options).size, id).toBe(options.length);
       for (const locale of ['vi', 'en'] as const) {
-        const words = copyFor(locale).settings.list[id];
+        const words = SETTINGS_WORDS[locale].list[id];
         expect(Object.keys(words.options).sort(), id).toEqual([...options].sort());
         expect(new Set(Object.values(words.options)).size, id).toBe(options.length);
         // Short enough to stand in one line.

@@ -36,7 +36,8 @@ export interface Mover {
 }
 
 export interface BoardAsks {
-  readonly map: GameMap;
+  /** Another one when the level is another; so is the view. */
+  map(): GameMap;
   /** Another one when the scene is another. */
   view(): Mover;
   /** The cell under a point of the screen. */
@@ -177,7 +178,7 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
     if (!ARROWS.has(event.key) || !asks.open()) return;
     event.preventDefault();
     const from = asks.chosen();
-    const next = from ? walk(asks.map, from, event.key) : asks.middle();
+    const next = from ? walk(asks.map(), from, event.key) : asks.middle();
     if (!next) return;
     asks.choose(next);
     asks.reveal(next);

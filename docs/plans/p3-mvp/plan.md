@@ -229,9 +229,10 @@ settled Q-055 to Q-059 and ADR-0016 and ADR-0017 as proposed, and asked that the
 | [`whole-screen`](packets/whole-screen.md) | T3 for the contract (ADR-0018) | — | A game may ask for the whole screen: the hub's bar goes once it is ready, the game says when the player leaves and when the sound goes off; "back" goes through the hub, which shows its bar when a game does not answer. The ADR first. |
 | [`td-hud`](packets/td-hud.md) | T2 (Q-061 to Q-069) | `td-camera`, `whole-screen` | The kit the HUD is drawn with, over real buttons, built only when something changes; lives, gold, waves, pause and speed in it; what is not needed at once is loaded later. `td-act` and `td-screens` then draw with it. |
 | [`td-act`](packets/td-act.md) | T2 | `td-camera`, `td-settings`, `td-hud` | Acting on a chosen cell: its buttons, the card that says what one gets, the one panel for every choice to come; time that slows while one reads; pictures of the towers from their models. |
-| [`td-numbers`](packets/td-numbers.md) | T2 | `td-settings`, `td-feel`, `td-act` | Damage on enemies, tallies in the state, the meter for towers and players, the charts of the result. |
-| `td-screens` | T2 | `td-act` | Choosing a level; the coming wave, where a touched picture tells the enemy's name and what stops it; the result; the player's own pause; every key; the small map's place beside the buttons; level 1 teaches by doing, with the buttons of `td-act`. |
-| `td-light` | T2 (Q-035) | `td-balance`, `td-world` | The rule of light, the picture of lamplight, the lamp, level 3. |
+| [`td-apart`](packets/td-apart.md) | T2 | `td-feel` | Nothing new to see: the flow in parts of their own, so that several can build at once; room again before the first picture. |
+| [`td-numbers`](packets/td-numbers.md) | T2 | `td-settings`, `td-act`, `td-apart` | Damage on enemies, tallies in the state, the meter for towers and players, the charts of the result. |
+| [`td-screens`](packets/td-screens.md) | T2 | `td-act`, `td-apart` | Choosing a level; the coming wave, where a touched picture tells the enemy's name and what stops it; the result; the player's own pause; every key; the small map's place beside the buttons; level 1 teaches by doing, with the buttons of `td-act`. |
+| [`td-light`](packets/td-light.md) | T2 (Q-035) | `td-numbers`, `td-world` | The rule of light, the picture of lamplight, the lamp, level 3. |
 | [`td-studio`](packets/td-studio.md) | T2 (ADR-0016) | `td-levels`, `td-world`, `td-balance` | The Studio on the developer's machine: draw a level, let machines play it, write the file. Before the thirteen levels that follow. |
 | *Stop* | | | *The owner plays the three levels on a real phone. Frame time goes in the log; the numbers of light are settled; so is whether a thumb hides what it acts on; the rest is ordered again.* |
 | *4. The whole game* | | | |
@@ -259,17 +260,19 @@ carries such a line begins with it, and if the answer is bad the plan changes be
 `reviewer` reads the change; the known games keep their fingerprints or change them on purpose, in the same commit; the
 architecture page says what is true after it.
 
-**What can be built at the same time** `[A]`. After `td-world` and `td-camera` four lanes touch different folders, so
-agents may work on them side by side, each in its own worktree; what changes the lockfile still goes one at a time.
+**What can be built at the same time** `[A]` (owner, 2026-12-31: several agents may, coordinated with care). Each lane
+has folders of its own; [how they work side by side](../../guides/working-with-agents.md#side-by-side).
 
-| Lane | Folder | In order |
+| Lane | Its folders | In order |
 | --- | --- | --- |
-| Picture and sound | `client/scene`, `packages/game-ui` | `game-sound`, `td-art`, `td-feel` |
-| Rules | `rules`, `content`, the lab | `td-balance`, `td-light` |
-| Screens | `client/ui` | `td-act`, `td-screens` |
-| Making | `studio` | `td-studio`, once `td-balance` is in |
+| Flow | `client/` itself | `td-apart`, alone, before the others |
+| Rules and numbers | `rules`, `content`, `bots`, `client/scene`; files of its own in `client/hud` and `client/ui` | `td-numbers`, then `td-light` |
+| Screens | `client/hud`, `client/ui`, `client/` itself | `td-screens` |
+| Making | `studio` | `td-studio`, beside all others |
 
-`td-numbers` crosses three lanes and goes alone, after `td-feel` and `td-act`. The ground, the world, `td-bosses` and
+`td-numbers` and `td-screens` meet at the result: the first gives the figures and their picture, the second the screen
+they stand on. In `hud/what.ts`, `hud/paint.ts` and `client/showing.ts` each adds its own lines and moves none; words
+of a new part go into a file of their own, as `ui/settings-words.ts`. The ground, the world, `td-bosses` and
 `td-forms` go one after the other: each changes what the others stand on.
 
 **Done when:** the owner has played it on a phone and says it is fun; it passes conformance; its frame time there is in

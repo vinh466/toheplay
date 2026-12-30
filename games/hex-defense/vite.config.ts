@@ -70,11 +70,46 @@ export function withoutSketches(): Plugin {
   };
 }
 
+/**
+ * Parts of Three.js's shaders that only its standard and physical materials take in. The game has none of these: its
+ * light is a plain one. `test/shaders.test.ts` looks into the shaders of every material the game does use.
+ */
+export const LEFT_OUT = [
+  'lights_physical_pars_fragment',
+  'lights_physical_fragment',
+  'transmission_pars_fragment',
+  'transmission_fragment',
+  'iridescence_fragment',
+];
+
+/** Leaves them out, 7 kB of what a phone waits for before the first picture. */
+function withoutUnusedShaders(): Plugin {
+  return {
+    name: 'toheplay-without-unused-shaders',
+    apply: 'build',
+    enforce: 'pre',
+    transform: {
+      filter: { id: /\/three\/build\/three\.module\.js$/ },
+      handler(source) {
+        let code = source;
+        for (const name of LEFT_OUT) {
+          const part = new RegExp(`^var ${name} = "(?:[^"\\\\]|\\\\.)*";$`, 'm');
+          // A new Three.js may name them otherwise. Then someone must look.
+          if (!part.test(code))
+            this.error(`three has no shader part "${name}" any more: see LEFT_OUT in vite.config.ts`);
+          code = code.replace(part, `var ${name} = "#error left out of this build, see vite.config.ts";`);
+        }
+        return { code, map: null };
+      },
+    },
+  };
+}
+
 export default defineConfig({
   root: fileURLToPath(new URL('./client', import.meta.url)),
   base: './',
   publicDir: false,
-  plugins: [withoutSketches(), gameManifest(), otherLicences()],
+  plugins: [withoutSketches(), withoutUnusedShaders(), gameManifest(), otherLicences()],
   build: {
     outDir: fileURLToPath(new URL('./dist', import.meta.url)),
     emptyOutDir: true,

@@ -682,3 +682,16 @@ Append-only. Newest last.
     packet.
   - **The script before the first picture is at 219.5 of 220 kB:** the next packet that adds to it must first load
     something later.
+- **2026-12-31. Several build at once, and `td-apart` makes room for it.** #66 is merged at the owner's word: "ok nghe ổn
+  đó, góp ý nhỏ là thêm âm thanh mềm khi tương tác HUD, âm thanh khi chọn tile đất, xong thì merge và tiếp tục các hạn
+  mục đi, bạn có thể orchestrator và giao cho các sub Agent cẩn thận phối hợp làm việc nha" (it sounds fine; a small
+  point: add a soft sound for touching the HUD, and one for choosing a block of land; then merge and go on with the
+  items; you may orchestrate and give work to subagents, coordinating with care).
+  - **The lanes** are in [the plan](plan.md), [how they work side by side](../../guides/working-with-agents.md#side-by-side)
+    in the guide.
+  - **`td-apart`:** the flow is now seven parts instead of one file that every packet would have changed.
+    [The packet](packets/td-apart.md).
+  - **What the review found** (a second reader, before the pull request): the built game had no land and no towers, and
+    every check was green. Mended; the end-to-end tests of all games now fail when something could not be drawn. The
+    rule from it is in [the lessons](../../lessons.md).
+  - **`td-studio` is being built beside it,** from a plan the master approved before any code.

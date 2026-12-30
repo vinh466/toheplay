@@ -3,11 +3,15 @@
 import { SETTING_IDS, SETTINGS } from '../settings/list.ts';
 import type { Scope, Settings } from '../settings/store.ts';
 import type { Copy } from '../ui/copy.ts';
+import { SETTINGS_WORDS } from '../ui/settings-words.ts';
 import type { Thing } from './what.ts';
 
-/** `pace`: how many pictures a second the last wave had. The settings, each a row that goes on to its next value; then for which maps a choice holds, and the way back. */
+/**
+ * The settings, each a row that goes on to its next value; then for which maps a choice holds, and the way back.
+ * `pace`: how many pictures a second the last wave had.
+ */
 export function settings(store: Settings, scope: Scope, copy: Copy, pace?: number): Thing[] {
-  const words = copy.settings;
+  const words = SETTINGS_WORDS[copy.locale];
   const row = (id: string, name: string, line: string, value: string, isOff = false): Thing => ({
     id,
     place: 'row',
@@ -17,7 +21,7 @@ export function settings(store: Settings, scope: Scope, copy: Copy, pace?: numbe
   });
   return [
     { id: 'aside', place: 'ground', face: { as: 'veil' } },
-    { id: 'sheet', place: 'sheet', face: { as: 'sheet', title: words.title }, says: words.title },
+    { id: 'sheet', place: 'sheet', face: { as: 'sheet', title: copy.settings.title }, says: copy.settings.title },
     {
       id: 'back',
       place: 'corner',

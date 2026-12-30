@@ -45,3 +45,9 @@ area; they are not copied here.
   and `rm` ran in a loop, most loads failed. Containers join a network that is already there; only a new or removed
   network changes the host's IPv4 addresses: another project's Compose stack, or this one's `pnpm stack:up` and
   `stack:down`, but no test suite. The lock would have cost every run and helped none. Evidence: [P3 log](plans/p3-mvp/log.md), 2026-12-28.
+- **2026-12-31. A change of how something is built needs a check of what was built.** Parts of Three.js's shaders were
+  left out of the tower defense's build, one of them wrongly: players would have had no land, no towers and no keep.
+  636 unit tests, 58 walks through real pages and 22 end-to-end tests were green. The walks build their pages another
+  way; the end-to-end tests use the real build, but a shader that does not compile stops nothing and only writes to the
+  console, which nobody read. A second reader opened the built game and looked at it. Since then every end-to-end test
+  fails when something could not be drawn. Evidence: [`td-apart`](plans/p3-mvp/packets/td-apart.md), 2026-12-31.

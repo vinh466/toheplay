@@ -19,6 +19,22 @@ Workers never commit, push, deploy or decide design. At most four at a time, nev
 Cheap parallel workers (opencode, headless Claude) run through `pnpm crew`, with briefs, gates, a safety canary and a
 ledger the master learns from: [Crew](crew.md).
 
+## Side by side
+
+When several workers build at once `[A]`:
+
+- **Each has a worktree and files of its own,** named in its packet. Needs it a line elsewhere, it says so in its report;
+  the master writes it.
+- **Shared pages are the master's:** the plan, its log, the architecture and product pages, `questions.md`. A worker
+  returns the sentences it proposes.
+- **The plan before the code.** A worker first returns how it will build and what in the packet does not hold; it builds
+  after the master's word.
+- **Browsers one at a time.** On one machine two suites at once run out of time and look like faults. Every run that
+  opens a browser, and `pnpm verify`, goes through one lock: `flock /tmp/toheplay-browsers.lock <command>`.
+- **The lockfile one at a time,** and only with a packet that allows it.
+- **They come in one after the other.** The master reads the change, brings it up to `main`, runs the checks again and
+  opens its pull request.
+
 ## The loop
 
 sync → classify → research → spec or packet → build → verify → review → PR → merge → log.

@@ -1,6 +1,6 @@
-// Opens a level, plays and draws it, and leaves it, again and again on one renderer, and counts what stays on the
-// graphics card; then the same with what draws the HUD. For engines.ts: it needs a browser. The count is taken at WebGL itself, of what was made less what was
-// deleted, so it also sees what Three.js forgot.
+// Opens one of two levels, plays and draws it, and leaves it, again and again on one renderer, and counts what stays on
+// the graphics card; then the same with what draws the HUD. For engines.ts: it needs a browser. The count is taken at
+// WebGL itself, of what was made less what was deleted, so it also sees what Three.js forgot.
 
 import { WebGLRenderer } from 'three';
 import { actionsOf } from '../client/hud/actions.ts';
@@ -10,14 +10,22 @@ import { createPainter } from '../client/hud/paint.ts';
 import { SKINS } from '../client/hud/skins.ts';
 import { pause, playing, type Seen } from '../client/hud/what.ts';
 import { stand } from '../client/hud/where.ts';
+import { createPlay } from '../client/play.ts';
+import { NO_ROOM } from '../client/scene/camera.ts';
 import { readPieces } from '../client/scene/reader.ts';
-import { createRenderer, createScene } from '../client/scene/scene.ts';
+import { createRenderer } from '../client/scene/scene.ts';
+import { createSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
-import { command, newGame, step } from '../rules/game.ts';
+import { command, newGame } from '../rules/game.ts';
 import { createTrials } from '../rules/trial.ts';
 import { spots } from './bot.ts';
 import { everyMonster } from './everyone.ts';
+import { levelOn } from './lands.ts';
+import valley from './sketches/thung-lung.json' with { type: 'json' };
+import type { DrawnMap } from './sketches.ts';
+
+const OTHER = levelOn(valley.play as unknown as DrawnMap);
 
 const COUNTED = ['Buffer', 'Texture', 'Framebuffer', 'Renderbuffer', 'Program', 'Shader', 'VertexArray'] as const;
 type Held = Record<(typeof COUNTED)[number], number>;
@@ -46,7 +54,35 @@ function count(gl: object): Held {
   return held;
 }
 
+/** What listens on the page itself, which outlives a level. Counts from now on. */
+function listenersOnPage(): { readonly count: number; stop(): void } {
+  const targets = [document, window];
+  let count = 0;
+  const own = targets.map((target) => [target, target.addEventListener, target.removeEventListener] as const);
+  for (const [target, add, remove] of own) {
+    target.addEventListener = (...args: Parameters<typeof add>) => {
+      count += 1;
+      add.apply(target, args);
+    };
+    target.removeEventListener = (...args: Parameters<typeof remove>) => {
+      count -= 1;
+      remove.apply(target, args);
+    };
+  }
+  return {
+    get count() {
+      return count;
+    },
+    stop() {
+      for (const [target, add, remove] of own)
+        Object.assign(target, { addEventListener: add, removeEventListener: remove });
+    },
+  };
+}
+
 export interface Leaving {
+  /** Listeners on the page that were left behind. */
+  readonly listeners?: number;
   /** What the card holds after each time a level was left. */
   readonly left: readonly Held[];
   /** What it held while the last one was open. */
@@ -67,42 +103,51 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
   const bytes = bytesOf(models);
   const left: Held[] = [];
   let open = { ...held };
+  const levels = [LEVEL, OTHER];
+  const settings = createSettings({ all: {}, maps: {} }, LEVEL.id, 'touch');
+  const listening = listenersOnPage();
   for (let i = 0; i < times; i++) {
+    const level = levels[i % levels.length] ?? LEVEL;
     const pieces = { ...(await readPieces(bytes.slice(0))), monsters: await everyMonster() };
-    const scene = createScene(renderer, { map: LEVEL.map, season: 'green', pieces, onSky: () => {} });
-    const state = newGame(LEVEL);
+    const state = newGame(level);
     state.gold = [100_000];
-    for (const [n, { q, r }] of spots(LEVEL.map).slice(0, 9).entries()) {
-      const kind = LEVEL.towers[n % LEVEL.towers.length];
-      if (kind) command(LEVEL, state, { type: 'build', player: 0, q, r, kind });
+    const [free, ...cells] = spots(level.map);
+    for (const [n, { q, r }] of cells.slice(0, 9).entries()) {
+      const kind = level.towers[n % level.towers.length];
+      if (kind) command(level, state, { type: 'build', player: 0, q, r, kind });
     }
-    command(LEVEL, state, { type: 'wave', player: 0 });
-    scene.resize(360, 520);
-    scene.setHour('day');
-    const [cell] = spots(LEVEL.map);
+    command(level, state, { type: 'wave', player: 0 });
+    const play = createPlay({
+      ...{ renderer, level, me: 0, state, pieces, calm: false, copy: copyFor('vi') },
+      settings,
+      hud: { boxOf: () => undefined, focus: () => false, glide: () => ({ x: 0, y: 0 }) },
+      ...{ all: () => [], isOnLand: () => true, isAwake: () => true },
+      ...{ give: () => {}, say: () => {}, ring: () => {}, changed: () => {} },
+    });
+    const { acting } = play;
+    play.fit(360, 520, NO_ROOM, 1);
+    acting.choose(free);
+    acting.act(`act-${level.towers[0]}`, false);
     for (let now = 50; now <= 8000; now += 50) {
-      scene.show(step(LEVEL, state), now);
-      if (now === 4000) scene.setHour('night', now);
+      play.advance(now, 50, 1, () => {});
+      // The models of a weak network come in the middle of a wave.
+      if (now === 2500) play.dress(pieces);
+      if (now === 4000) play.scene.setHour('night', now);
       // A few pictures are enough: with towers and enemies, shots and bursts, a chosen cell, and the hour turning.
-      if (now % 1000 === 0)
-        scene.draw(
-          state,
-          0.5,
-          now,
-          cell && { hex: cell, range: 2048, as: 'can', wider: 2300, ghost: { kind: 'cannon', level: 1 } },
-        );
+      if (now % 1000 === 0) play.draw(now);
     }
     // The far shapes go to the card only when they are seen.
-    scene.setQuality('simple');
-    scene.resize(360, 520);
-    scene.draw(state, 1, 8050, undefined);
+    play.scene.setQuality('simple');
+    play.fit(360, 520, NO_ROOM, 1);
+    play.draw(8050, true);
     open = { ...held };
-    scene.dispose();
+    play.dispose();
     left.push({ ...held });
   }
+  listening.stop();
   const shaders = shadersOf(renderer);
   renderer.dispose();
-  return { left, open, shaders };
+  return { left, open, shaders, listeners: listening.count };
 }
 
 /** The HUD with everyone who comes in its portraits, then the pause over it, then a chosen tower and all about it. */
