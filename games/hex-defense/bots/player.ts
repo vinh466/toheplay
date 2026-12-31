@@ -66,13 +66,13 @@ interface Choice {
   readonly rate: number;
 }
 
-/** For a kind, by how much its worth is multiplied; 1 if it is not named. */
-export type Lean = Readonly<Partial<Record<TowerKind, number>>>;
+/** For a kind or a last form, by how much its worth is multiplied; 1 if it is not named. */
+export type Lean = Readonly<Partial<Record<TowerKind | FormId, number>>>;
 
 export interface Rules {
   /** The kinds it may build; all the level opens, if not given. */
   readonly only?: readonly TowerKind[];
-  /** What it knows of this level from having played it: which kinds do better here than they look, and worse. */
+  /** What it knows of this level from having played it: which kinds and forms do better here than they look, and worse. */
   readonly lean?: Lean;
   /** How strong the enemies are, in place of what the level says. */
   readonly strength?: number;
@@ -105,7 +105,7 @@ function play(field: Field, skill: Skill, draw: () => number, rules: Rules): Out
     .sort((a, b) => a.by - b.by)
     .map(({ kind }) => kind);
   const kinds = [...drawn.filter(isShooterKind).slice(0, skill.kinds), ...drawn.filter((kind) => !isShooterKind(kind))];
-  const likes: Partial<Record<TowerKind, number>> = {};
+  const likes: Partial<Record<TowerKind | FormId, number>> = { ...lean };
   // From as much less to as much more, and as often one as the other.
   for (const kind of kinds) {
     const by = 1 + (skill.taste - 1) * Math.abs(2 * draw() - 1);
@@ -180,26 +180,36 @@ function choose(
     const rate = (worth / price) * (likes[kind] ?? 1) * (1 + skill.blur * draw());
     if (rate > 0) choices.push({ orders, kind, cost, rate });
   };
+  // Who leans to a form raises one tower first that is to take it: the one that is nearest to it, or a new one.
+  const heirOf = (kind: TowerKind): Post | undefined =>
+    posts
+      .filter((post, i) => post.kind === kind && !state.towers[i]?.form)
+      .reduce<Post | undefined>((best, post) => (best && best.level >= post.level ? best : post), undefined);
+  const pushOf = (kind: TowerKind): number =>
+    Math.max(1, ...former.open(state, kind, 0).map((form) => likes[form] ?? 1));
   for (const kind of kinds) {
     const first = TOWERS[kind][0];
     if (!first) continue;
+    const push = heirOf(kind) ? 1 : pushOf(kind);
     const cells = isShooter(first) ? cellsBySight(field, first.range) : cellsBeside(field, first.light, posts);
     for (const at of cellsInMind(cells, skill.places, draw)) {
       if (taken.has(at)) continue;
       const { q, r } = field.free[at] as { q: number; r: number };
-      weigh([{ type: 'build', player: 0, q, r, kind }], kind, first.cost, gain({ at, kind, level: 0 }));
+      weigh([{ type: 'build', player: 0, q, r, kind }], kind, first.cost, push * gain({ at, kind, level: 0 }));
     }
   }
   for (const post of posts) {
     const cost = TOWERS[post.kind][post.level + 1]?.cost;
     if (cost === undefined) continue;
     const { q, r } = field.free[post.at] as { q: number; r: number };
-    weigh([{ type: 'upgrade', player: 0, q, r }], post.kind, cost, gain({ ...post, level: post.level + 1 }, post));
+    const push = post === heirOf(post.kind) ? pushOf(post.kind) : 1;
+    const worth = push * gain({ ...post, level: post.level + 1 }, post);
+    weigh([{ type: 'upgrade', player: 0, q, r }], post.kind, cost, worth);
   }
   for (const [i, tower] of state.towers.entries()) {
     const { q, r, kind } = tower;
     for (const { form, cost, gain } of former.choices(state, tower, posts[i] as Post, thinking))
-      weigh([{ type: 'form', player: 0, q, r, form }], kind, cost, gain);
+      weigh([{ type: 'form', player: 0, q, r, form }], kind, cost, gain * (likes[form] ?? 1));
   }
   // A better kind where another stands, which gives a part of its price back. Weighed by the whole price of the new one,
   // or a swap of two that cost about the same would look like a gift, and be made again and again.

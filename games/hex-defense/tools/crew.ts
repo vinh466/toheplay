@@ -14,9 +14,9 @@ const ROLE = 'balance';
 
 /**
  * Numbers to try without writing them down: `cannon.0.damage`, `rain.wait`, `oil.fire.damage`, `shell.armour`,
- * `light.dark`, `weak.blur`, with its value.
+ * `light.dark`, `weak.blur`, with its value; and the one word there is, `owl.aim`.
  */
-export type Tweak = Readonly<Record<string, number>>;
+export type Tweak = Readonly<Record<string, number | string>>;
 
 /** Puts them into the tables of this thread. A name that is not there is a slip, and stops the run. */
 export function apply(tweak: Tweak): void {
@@ -30,9 +30,10 @@ export function apply(tweak: Tweak): void {
       ...SKILLS,
       light: LIGHT,
     });
-    if (typeof (row as Record<string, unknown> | undefined)?.[last] !== 'number') throw new Error(`no number ${path}`);
-    if (!Number.isFinite(value)) throw new Error(`${path} needs a number`);
-    (row as Record<string, number>)[last] = value;
+    const old = (row as Record<string, unknown> | undefined)?.[last];
+    if (typeof old !== 'number' && typeof old !== 'string') throw new Error(`nothing to try at ${path}`);
+    if (typeof value !== typeof old || Number.isNaN(value)) throw new Error(`${path} needs a ${typeof old}`);
+    (row as Record<string, number | string>)[last] = value;
   }
 }
 
