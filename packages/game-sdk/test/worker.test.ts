@@ -12,6 +12,7 @@ const SCRIPT = 'https://game-hello.example/0.1.0/sw.js';
 const config: GameWorkerConfig = {
   cache: 'tohe-game:0.1.0:aaaa',
   versionPrefix: 'tohe-game:0.1.0:',
+  entry: 'index.html',
   files: ['assets/index-1.js', 'game.json', 'index.html'],
   onDemand: [],
 };
@@ -20,6 +21,8 @@ const config: GameWorkerConfig = {
 class FakeCaches {
   readonly stores = new Map<string, Map<string, string>>();
   readonly fetched: string[] = [];
+  /** Those of them that were fetched past the HTTP cache. */
+  readonly anew: string[] = [];
 
   async open(name: string) {
     const store = this.stores.get(name) ?? new Map<string, string>();
@@ -29,6 +32,7 @@ class FakeCaches {
         for (const request of requests) {
           const url = typeof request === 'string' ? request : request.url;
           this.fetched.push(url);
+          if (typeof request !== 'string' && request.cache === 'no-cache') this.anew.push(url);
           store.set(url, `body of ${url}`);
         }
       },
@@ -112,6 +116,15 @@ describe('the default game worker', () => {
       'https://game-hello.example/0.1.0/game.json',
       'https://game-hello.example/0.1.0/index.html',
     ]);
+  });
+
+  it('fetches the entry past the HTTP cache, which may hold that of another build, and nothing else', async () => {
+    const { caches, lifecycle } = start();
+    await lifecycle('install');
+    expect(caches.anew).toEqual(['https://game-hello.example/0.1.0/index.html']);
+    const nested = start({ ...config, entry: 'play/index.html', files: [...config.files, 'play/index.html'] });
+    await nested.lifecycle('install');
+    expect(nested.caches.anew).toEqual(['https://game-hello.example/0.1.0/play/index.html']);
   });
 
   it('answers a listed file from the cache, the navigation with #hub= included', async () => {
