@@ -2,6 +2,7 @@
 // due. Kept apart from scripts/conformance.ts, which runs when it is loaded. Tests: scripts/conformance-plan.test.ts.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gamesIn } from './games.ts';
 
 /**
  * What the self-test's answer depends on: the kit, what it checks against, and the game it breaks, with what that game
@@ -18,11 +19,9 @@ export const SELF_TEST_PATHS = [
   'pnpm-lock.yaml',
 ];
 
-/** Every game of the repository: a folder of `games/` with a package.json, and whether its build is there. */
+/** Every game of the repository (games.ts), and whether its build is there. */
 export function repositoryGames(root: string): { readonly id: string; readonly built: boolean }[] {
-  return readdirSync(join(root, 'games'))
-    .filter((id) => existsSync(join(root, 'games', id, 'package.json')))
-    .map((id) => ({ id, built: existsSync(join(root, 'games', id, 'dist/game.json')) }));
+  return gamesIn(root).map(({ id }) => ({ id, built: existsSync(join(root, 'games', id, 'dist/game.json')) }));
 }
 
 /** The games to check, the `named` ones or all. A game with no build is an error: skipped, it would look checked. */

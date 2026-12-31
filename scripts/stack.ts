@@ -15,10 +15,9 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { busyPortMessage, type StackPort, stackPorts } from './stack-ports.ts';
+import { busyPortMessage, isBusy, type StackPort, stackPorts } from './stack-ports.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PROJECT = 'toheplay';
@@ -40,15 +39,6 @@ function compose(...args: string[]): number {
     return 1;
   }
   return result.status ?? 1;
-}
-
-/** Whether something listens on 127.0.0.1:`port`. */
-function isBusy(port: number): Promise<boolean> {
-  return new Promise((done) => {
-    const probe = createServer();
-    probe.once('error', (error: NodeJS.ErrnoException) => done(error.code === 'EADDRINUSE'));
-    probe.listen(port, '127.0.0.1', () => probe.close(() => done(false)));
-  });
 }
 
 async function freePortAfter(port: number): Promise<number> {

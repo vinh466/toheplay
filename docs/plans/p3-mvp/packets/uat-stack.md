@@ -45,3 +45,26 @@ chart's test. Not `apps/*/src`, `packages/` or `games/`. Pages under `docs/` are
 ## Report
 
 Commands and what each costs; sizes and memory; departures from the table; what the way to the phone will need.
+
+## As built (2027-01-01)
+
+How it is used is in the [guide](../../../guides/development.md#uat). Tried under a project of its own: from nothing, a
+player by an invite, all three games in Chromium at a phone's size, a save seen in PostgreSQL and found again after a
+second `update` and after `down` and `up`; a build, a migration and an API that fail; a taken port.
+
+- **U1, U5:** a game's folder must have its id as its name. The port cannot change once there are accounts.
+- **U6:** the keys lie in the machine's state folder, not in a checkout: a second set would lose every account.
+- **More than asked:** the way back to an earlier commit, with a copy of the data from before each update; one command
+  at a time; the chart's limits and prod's database role.
+- **The second reader** found six ways in which a failure could lose the keys, leave nothing running or tell something
+  untrue. Each is mended and held by `scripts/uat.test.ts`, which runs the commands on a stand-in for Docker.
+- **Not tried:** WebKit, a phone, a tunnel, a restart of Docker itself.
+
+What the way to the phone will need, for its own packet:
+
+- **What becomes of the accounts.** Another address is another issuer, so today's accounts would not be found: begin
+  anew, or change their key once.
+- **A real sign-in.** The mock provider asks for no password: whoever reaches the address can sign in as anybody.
+  Google, or an address that only the owner's devices reach.
+- **The host and `http://` as settings;** they are fixed in `scripts/uat-plan.ts` and `uat.Caddyfile`.
+- **A certificate** for the host and for all names one level below it, renewed by DNS: a new tool, so T3.

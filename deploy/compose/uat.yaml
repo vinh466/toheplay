@@ -1,0 +1,162 @@
+# uat (ADR-0020; packet uat-stack): what is merged, run the way prod would run it, with data that stays. Run it through
+# `pnpm uat` (scripts/uat.ts), which gives every UAT_ variable; it keeps this file with each release it brings up.
+# The images' tags are the dev stack's (compose.yaml); scripts/uat-plan.test.ts holds them to it.
+name: toheplay-uat
+
+x-stays: &stays # Starts again with Docker, unless `pnpm uat down` stopped it.
+  restart: unless-stopped
+  # A stack that stays must not fill the disk.
+  logging:
+    driver: local
+    options:
+      max-size: 5m
+      max-file: "3"
+
+# As the chart runs its pods (deploy/helm/toheplay, `containerSecurity`; each limit is its values.yaml's).
+x-locked: &locked
+  <<: *stays
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:mode=1777"]
+
+# As the chart: a URL without a password, and the password in PGPASSWORD.
+x-database: &database
+  DATABASE_URL: postgres://tohe@db:5432/tohe?sslmode=disable
+  PGPASSWORD: ${UAT_DATABASE_PASSWORD:?}
+  LOG_LEVEL: info
+
+services:
+  db:
+    <<: *stays
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_PASSWORD: ${UAT_ADMIN_PASSWORD:?}
+      TOHE_PASSWORD: ${UAT_DATABASE_PASSWORD:?}
+    configs:
+      - source: role
+        target: /docker-entrypoint-initdb.d/role.sql
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: while the first start makes the role, the server listens on its socket alone.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 500ms
+
+  # The migration step, as the chart's Job. The script runs it before it touches the API: a migration that fails leaves
+  # the API that runs. The profile keeps `up` from starting it.
+  migrate:
+    <<: *locked
+    image: ${UAT_PROJECT:?}-api:${UAT_COMMIT:?}
+    restart: "no"
+    mem_limit: 384m
+    cpus: 0.5
+    profiles: [migrate]
+    command: [node, dist/migrate.js]
+    environment: *database
+
+  api:
+    <<: *locked
+    image: ${UAT_PROJECT:?}-api:${UAT_COMMIT:?}
+    mem_limit: 384m
+    cpus: 0.5
+    # It gives itself 10 s to finish (apps/api/src/main.ts).
+    stop_grace_period: 15s
+    environment:
+      <<: *database
+      TOHE_API_HOST: 0.0.0.0
+      TOHE_API_PORT: "7100"
+      TOHE_PLAYERS_ORIGIN: ${UAT_PLAYERS_ORIGIN:?}
+      TOHE_IDENTITY_CODE_KEY: ${UAT_CODE_KEY:?}
+      TOHE_KNOWN_GAMES: ${UAT_KNOWN_GAMES:?}
+      TOHE_OIDC_ISSUER: ${UAT_ISSUER:?}
+      TOHE_OIDC_CLIENT_ID: toheplay-uat
+      TOHE_OIDC_CLIENT_SECRET: ${UAT_CLIENT_SECRET:?}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:7100/api/health/ready').then((a) => process.exit(a.ok ? 0: 1), () => process.exit(1))"
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+
+  web:
+    <<: *locked
+    image: ${UAT_PROJECT:?}-web:${UAT_COMMIT:?}
+    mem_limit: 128m
+    cpus: 0.2
+    tmpfs: ["/tmp:mode=1777", "/config:mode=1777", "/data:mode=1777"]
+    environment:
+      TOHE_GAME_ORIGINS: ${UAT_GAME_ORIGINS:?}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/play/"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 500ms
+
+  games:
+    <<: *locked
+    image: ${UAT_PROJECT:?}-games:${UAT_COMMIT:?}
+    mem_limit: 192m
+    cpus: 0.2
+    environment:
+      TOHE_PLAYERS_ORIGIN: ${UAT_PLAYERS_ORIGIN:?}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/healthz').then((a) => process.exit(a.ok ? 0: 1), () => process.exit(1))"
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+
+  # The mock sign-in provider: any username signs in, as its own subject. It keeps nothing.
+  idp:
+    <<: *stays
+    image: ghcr.io/navikt/mock-oauth2-server:8.1.0
+    # Without a limit Java takes its share of the whole machine.
+    mem_limit: 320m
+    environment:
+      JSON_CONFIG: '{"interactiveLogin":true}'
+
+  # The one door, and the only port on this machine.
+  edge:
+    <<: *stays
+    image: caddy:2.11.9-alpine
+    read_only: true
+    cap_drop: [ALL]
+    # The binary carries this capability, and does not start without it.
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/config, /data]
+    environment:
+      UAT_PORT: ${UAT_PORT:?}
+    ports:
+      - "127.0.0.1:${UAT_PORT:?}:${UAT_PORT:?}"
+    volumes:
+      - ./uat.Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      default:
+        # The API finds the provider at the address the browser uses: the provider names itself after the host it is
+        # asked on, and an account belongs to that name.
+        aliases: [idp.uat.toheplay.localhost]
+
+configs:
+  role:
+    # Prod's role: no superuser, at most 10 connections.
+    content: |
+      \getenv password TOHE_PASSWORD
+      create role tohe login connection limit 10 password :'password';
+      create database tohe owner tohe;
+
+volumes:
+  database:

@@ -1,0 +1,36 @@
+# The door of uat (ADR-0020; deploy/compose/uat.yaml): every address on one port, so a tunnel needs one. Plain HTTP:
+# browsers treat *.localhost as secure (ADR-0020 §5). Caddy listens on the port the browser uses, because the API comes
+# through this door too, to the sign-in provider, and must find it at the same address.
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+http://uat.toheplay.localhost:{$UAT_PORT} {
+	@api path /api/* /ws*
+	handle @api {
+		reverse_proxy api:7100
+	}
+	handle {
+		reverse_proxy web:8080
+	}
+}
+
+http://idp.uat.toheplay.localhost:{$UAT_PORT} {
+	reverse_proxy idp:8080
+}
+
+# Each game on its own origin (ADR-0010); the games server answers 404 for a host that names no game.
+http://*.uat.toheplay.localhost:{$UAT_PORT} {
+	reverse_proxy games:8080
+}
+
+# What a forwarded port opens by itself.
+http://localhost:{$UAT_PORT}, http://127.0.0.1:{$UAT_PORT} {
+	redir http://uat.toheplay.localhost:{$UAT_PORT}{uri}
+}
+
+http://:{$UAT_PORT} {
+	respond 404
+}

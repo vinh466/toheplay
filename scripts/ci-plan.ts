@@ -6,10 +6,11 @@
 //   DRAFT=true                       only what the change can break
 //   REPEAT=5                         each end-to-end test so many times
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SELF_TEST_PATHS } from './conformance-plan.ts';
+import { gamesIn } from './games.ts';
 
 export interface Suite {
   readonly name: string;
@@ -91,23 +92,20 @@ export function suitesFor(
   ];
 }
 
-/** The repository's games, by their folders. A check of a game is a script `engines`, or its parts `engines:<name>`. */
+/** The repository's games (games.ts), each with what is its own. A check of a game is a script `engines`, or its parts `engines:<name>`. */
 export function gamesOf(root: string): Game[] {
   const specs = readdirSync(join(root, 'apps/play/e2e')).filter((name) => name.endsWith('.spec.ts'));
-  return readdirSync(join(root, 'games'))
-    .filter((id) => existsSync(join(root, 'games', id, 'package.json')))
-    .sort()
-    .map((id) => {
-      const { scripts = {} } = JSON.parse(readFileSync(join(root, 'games', id, 'package.json'), 'utf8')) as {
-        scripts?: Readonly<Record<string, string>>;
-      };
-      const parts = Object.keys(scripts).filter((name) => name.startsWith('engines:'));
-      return {
-        id,
-        checks: parts.length > 0 ? parts : 'engines' in scripts ? ['engines'] : [],
-        specs: specs.filter((name) => name === `${id}.spec.ts` || name.startsWith(`${id}-`)),
-      };
-    });
+  return gamesIn(root).map(({ id }) => {
+    const { scripts = {} } = JSON.parse(readFileSync(join(root, 'games', id, 'package.json'), 'utf8')) as {
+      scripts?: Readonly<Record<string, string>>;
+    };
+    const parts = Object.keys(scripts).filter((name) => name.startsWith('engines:'));
+    return {
+      id,
+      checks: parts.length > 0 ? parts : 'engines' in scripts ? ['engines'] : [],
+      specs: specs.filter((name) => name === `${id}.spec.ts` || name.startsWith(`${id}-`)),
+    };
+  });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

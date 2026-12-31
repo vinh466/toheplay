@@ -30,6 +30,7 @@
     "stack:ps": "node scripts/stack.ts ps",
     "stack:psql": "node scripts/stack.ts psql",
     "stack:ca": "node scripts/stack.ts ca",
+    "uat": "node scripts/uat.ts",
     "crew": "node tools/crew/src/cli.ts"
   },
   "devDependencies": {

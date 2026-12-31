@@ -10,7 +10,7 @@ function repository(games: Readonly<Record<string, boolean>>): string {
   const root = mkdtempSync(join(tmpdir(), 'toheplay-plan-'));
   for (const [id, built] of Object.entries(games)) {
     mkdirSync(join(root, 'games', id, 'dist'), { recursive: true });
-    writeFileSync(join(root, 'games', id, 'package.json'), '{}');
+    writeFileSync(join(root, 'games', id, 'game.json'), JSON.stringify({ id }));
     if (built) writeFileSync(join(root, 'games', id, 'dist/game.json'), '{}');
   }
   return root;

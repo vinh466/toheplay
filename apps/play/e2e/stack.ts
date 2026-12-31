@@ -9,7 +9,7 @@
 // get, with the entry page at `/`.
 import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { request as httpRequest, type ServerResponse } from 'node:http';
 import { createServer } from 'node:https';
@@ -22,6 +22,7 @@ import { startMockProvider } from '@toheplay/api/test/support/mock-provider.ts';
 import { startPostgres } from '@toheplay/api/test/support/postgres.ts';
 import { manifestSchema } from '@toheplay/contract';
 import { contentType, type StaticServer, startGameServer, type Tls } from '@toheplay/game-kit';
+import { gamesIn } from '../../../scripts/games.ts';
 
 export const appRoot = fileURLToPath(new URL('..', import.meta.url));
 export const repoRoot = resolve(appRoot, '../..');
@@ -158,10 +159,10 @@ function readGame(dist: string): ServedGame {
   return { dist, id: manifest.id, version: manifest.version, saveBytes: manifest.budgets.saveBytes };
 }
 
-/** Every game of the repository that has been built: `games/<id>/dist`. */
+/** Every game of the repository (scripts/games.ts), as built: `games/<id>/dist`. */
 function builtGames(): ServedGame[] {
   const root = join(repoRoot, 'games');
-  const ids = readdirSync(root).filter((id) => existsSync(join(root, id, 'package.json')));
+  const ids = gamesIn(repoRoot).map(({ id }) => id);
   // A game left out in silence would look tested.
   const missing = ids.find((id) => !existsSync(join(root, id, 'dist/game.json')));
   if (missing) throw new Error(`e2e: build games/${missing} first (pnpm build)`);

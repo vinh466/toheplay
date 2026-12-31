@@ -142,9 +142,9 @@ async function stayUp(stack: Stack, backend: Backend, browser: Browser): Promise
   return storageState;
 }
 
-/** One fixed port, so a forwarded one stays the same from run to run. */
+/** One fixed port, so a forwarded one stays the same from run to run. 7600 is uat's (scripts/uat.ts). */
 async function openFront(): Promise<Front> {
-  const port = Number(process.env.TOHE_LAB_PORT ?? 7600);
+  const port = Number(process.env.TOHE_LAB_PORT ?? 7650);
   try {
     return await startFront(port);
   } catch (error) {
