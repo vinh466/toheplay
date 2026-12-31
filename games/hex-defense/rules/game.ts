@@ -201,6 +201,14 @@ export const upgradeCost = (tower: Tower): number | undefined => TOWERS[tower.ki
 export const sellValue = (tower: Tower): number => Math.floor((tower.spent * SELL_PERCENT) / 100);
 
 /** Whether a command would be taken now. The buttons and the rules ask the same question. */
+/** Whether a tower may become this last form now: its player has not one of it where each may be had once, and can pay. */
+export function canTake({ options, towers, gold }: State, tower: Tower, form: FormId): boolean {
+  const { kind, player } = tower;
+  if (upgradeCost(tower) !== undefined || tower.form || !formsFor(kind, options).includes(form)) return false;
+  const isTaken = towers.some((other) => other.player === player && other.form === form);
+  return !(isTaken && options?.each === 'once') && (gold[player] ?? 0) >= formOf(form).cost;
+}
+
 export function allowed(level: Level, state: State, command: Command): boolean {
   const gold = state.gold[command.player];
   if (gold === undefined || state.phase === 'won' || state.phase === 'lost') return false;
@@ -220,12 +228,7 @@ export function allowed(level: Level, state: State, command: Command): boolean {
     const aims = isShooterKind(tower.kind) && !(tower.form && formOf(tower.form).isAround);
     return options?.aims === true && aims && AIMS.includes(aim) && aim !== aimOf(tower);
   }
-  if (command.type === 'form') {
-    const { form, player } = command;
-    if (raised !== undefined || tower.form || !formsFor(tower.kind, options).includes(form)) return false;
-    const isTaken = state.towers.some((other) => other.player === player && other.form === form);
-    return !(isTaken && options?.each === 'once') && gold >= formOf(form).cost;
-  }
+  if (command.type === 'form') return canTake(state, tower, command.form);
   return raised !== undefined && gold >= raised;
 }
 

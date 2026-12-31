@@ -1,21 +1,25 @@
 // What the last forms do on the road, as it is seen: their shots on the way, the fire they leave, snow about a tower, and
-// the ice of who stands still and of who breaks easily. It comes with their looks (forms.ts), so a game without them
+// the ice of who stands still and of who breaks easily; and a golden crown over each tower that may take one. It comes with their looks (forms.ts), so a game without them
 // never loads it. All of it goes by the steps of the game, so a pause holds it.
 import { BoxGeometry, type BufferGeometry, Color, type Material, MathUtils, SphereGeometry } from 'three';
 import { type FormId, formOf } from '../../content/forms.ts';
-import { type Fire, type Foe, type Shot, type State, standsStill } from '../../rules/game.ts';
-import { type Hex, UNIT } from '../../rules/hex.ts';
+import { canTake, type Fire, type Foe, type Shot, type State, standsStill } from '../../rules/game.ts';
+import { type Hex, sameHex, UNIT } from '../../rules/hex.ts';
 import type { GameMap } from '../../rules/map.ts';
+import { formsFor } from '../../rules/options.ts';
+import type { Eye } from './actors.ts';
 import type { Crowd } from './crowd.ts';
 import type { ShotLook } from './look.ts';
+import { TOWER_LOOKS } from './looks.ts';
 import { SQRT3, surfaceAt, toHex, toWorld } from './place.ts';
 import { builder, chance, cone, cylinder } from './shapes.ts';
 
 const WHITE = new Color('#ffffff');
 const SNOW = new Color('#eefaff');
 const EMBER = new Color('#ff8b3d');
+const GOLD = new Color('#ffc65c');
 /** Of each, the most in one picture; past it the rest is left out. */
-const MOST = { flames: 320, flakes: 160, darts: 260, balls: 120 } as const;
+const MOST = { flames: 320, flakes: 160, darts: 260, balls: 120, crowns: 60 } as const;
 /** How many flames one fire has, and in how many steps it comes up and dies down. */
 const [FLAMES, COMES, GOES] = [11, 5, 14] as const;
 /** How many flakes are about a tower that chills all around. */
@@ -76,6 +80,19 @@ function shards(): BufferGeometry {
   return to.build();
 }
 
+/** The sign of the button that opens its last forms, in gold. */
+function crown(): BufferGeometry {
+  const to = builder();
+  to.add(cylinder(0.27, 0.24, 0.13, 10), 'gold', { y: 0.07, glow: 'lit' });
+  for (let i = 0; i < 5; i++) {
+    const turn = (i / 5) * 2 * Math.PI;
+    const [x, z] = [Math.sin(turn) * 0.23, Math.cos(turn) * 0.23];
+    to.add(cone(0.1, 0.28, 4), 'gold', { x, y: 0.24, z, turn: [z * 0.7, 0, -x * 0.7], glow: 'lit' });
+    to.add(new SphereGeometry(0.045, 6, 4), 'gold', { x: x * 1.22, y: 0.4, z: z * 1.22, glow: 'lantern' });
+  }
+  return to.build();
+}
+
 export interface Workshop {
   readonly map: GameMap;
   readonly stone: Material;
@@ -93,7 +110,7 @@ export interface Workshop {
 }
 /** The crowds of light, which are everybody's. */
 type Lights = Readonly<Record<'pools' | 'halos', Crowd>>;
-type Sees = (x: number, z: number) => boolean;
+type Sees = Eye['sees'];
 
 export type Workings = ReturnType<typeof createWorkings>;
 
@@ -104,6 +121,7 @@ export function createWorkings({ map, stone, flat, crowdOf, at, dim, most, calm,
   const flakes = crowdOf(new SphereGeometry(0.07, 6, 4), flat, MOST.flakes);
   const darts = crowdOf(new BoxGeometry(0.05, 0.05, 0.55), flat, MOST.darts);
   const balls = crowdOf(new SphereGeometry(0.13, 8, 6), flat, MOST.balls);
+  const crowns = crowdOf(crown(), stone, MOST.crowns);
   /** The ground at a place that may be beside the road, or off the land. */
   const groundAt = (x: number, z: number) => surfaceAt(map, toHex(x, z));
 
@@ -147,6 +165,21 @@ export function createWorkings({ map, stone, flat, crowdOf, at, dim, most, calm,
     }
   }
 
+  /** One sees which tower may take its last form without touching each. It hangs still between two waves, as all does. */
+  function drawReady(state: State, time: number, { liftOf, sees, without }: Eye, { halos }: Lights): void {
+    for (const tower of state.towers) {
+      const { q, r, kind, level } = tower;
+      const { x, z } = toWorld(q, r);
+      // Not over the one that shows what it would become.
+      if (!sees(x, z) || (without && sameHex(tower, without))) continue;
+      if (!formsFor(kind, state.options).some((form) => canTake(state, tower, form))) continue;
+      const sway = calm ? 0 : Math.sin(time * 0.14 + q + r);
+      const y = surfaceAt(map, tower) + liftOf(tower) + (TOWER_LOOKS[kind].forms[level]?.top ?? 0) + 0.32 + 0.05 * sway;
+      crowns.add(x, y, z, WHITE, 1, 1, 0.3 + 0.4 * sway);
+      halos.add(x, y + 0.2, z, dim(GOLD, 0.32), 1.5);
+    }
+  }
+
   function drawShot(shot: Shot, form: FormId, step: number, { halos }: Lights): void {
     const { shape, size, colour, from: muzzle, arc, halo, burst } = shotOf(form);
     if (size === 0) return;
@@ -175,10 +208,11 @@ export function createWorkings({ map, stone, flat, crowdOf, at, dim, most, calm,
   }
 
   return {
-    draw(state: State, between: number, sees: Sees, lights: Lights): void {
+    draw(state: State, between: number, eye: Eye, lights: Lights): void {
       const time = state.step - 1 + between;
       for (const fire of state.fires ?? []) drawFire(fire, time, lights);
-      if (state.phase === 'wave') drawSnow(state, time, sees);
+      if (state.phase === 'wave') drawSnow(state, time, eye.sees);
+      drawReady(state, time, eye, lights);
       for (const shot of state.shots) if (shot.form) drawShot(shot, shot.form, time, lights);
     },
     /** What a slowed enemy wears, if it is more than the frost of every day; false if it is not. */

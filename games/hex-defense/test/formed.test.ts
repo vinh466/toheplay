@@ -7,8 +7,8 @@ import { TOWER_LOOKS } from '../client/scene/looks.ts';
 import { CALM, FORM_IDS, FORMS, type FormId } from '../content/forms.ts';
 import { levelById } from '../content/levels.ts';
 import { TOWERS, type TowerKind } from '../content/units.ts';
-import { type Foe, newGame, type State } from '../rules/game.ts';
-import { UNIT } from '../rules/hex.ts';
+import { type Foe, newGame, type State, type Tower } from '../rules/game.ts';
+import { type Hex, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { spots } from './bot.ts';
 import { pieces } from './drawing.ts';
@@ -129,7 +129,7 @@ describe('the picture of last forms', () => {
 
 describe('what they do on the road', () => {
   /** How many of each are in the picture, in the order in which they were made. */
-  const drawnOf = async (change: (state: State) => void) => {
+  const drawnOf = async (change: (state: State) => void, without?: Hex) => {
     const file = (await seekForms()) as FormsFile;
     const [stone, flat] = [new MeshBasicMaterial(), new MeshBasicMaterial()];
     const crowd = (add: () => void) => {
@@ -137,7 +137,7 @@ describe('what they do on the road', () => {
       return { mesh, clear() {}, add, commit() {}, dispose() {} };
     };
     const counts = new Map<string, number>();
-    const names = ['flames', 'blocks', 'spikes', 'flakes', 'darts', 'balls'];
+    const names = ['flames', 'blocks', 'spikes', 'flakes', 'darts', 'balls', 'crowns'];
     const workings = file.createWorkings({
       ...{ map: LEVEL.map, stone, flat, most: 9, calm: false },
       crowdOf: () => {
@@ -151,7 +151,8 @@ describe('what they do on the road', () => {
     const state = { ...newGame(LEVEL), phase: 'wave' as const, step: 100 };
     change(state);
     const light = crowd(() => {});
-    workings.draw(state, 1, () => true, { pools: light, halos: light });
+    const eye = { liftOf: () => 0, sees: () => true, isNear: true, without };
+    workings.draw(state, 1, eye, { pools: light, halos: light });
     return { counts: Object.fromEntries(counts), workings };
   };
   const at = { q: 5 * UNIT, r: 5 * UNIT };
@@ -187,6 +188,24 @@ describe('what they do on the road', () => {
       ).counts.flakes ?? 0;
     expect(await snow(4 * UNIT)).toBeGreaterThan(10);
     expect(await snow(20 * UNIT)).toBe(0);
+  });
+
+  it('is a crown over each tower that may take a last form now, but not over one that shows what it would be', async () => {
+    const tower = { kind: 'arrow', level: 2, player: 0, spent: 0, cooldown: 0, q: 4, r: 4 } as const;
+    const crowns = async (change: Partial<Tower>, gold: number, without?: Hex, hasForms = true) =>
+      (
+        await drawnOf((state) => {
+          if (!hasForms) delete (state as { options?: unknown }).options;
+          state.gold = [gold];
+          state.towers = [{ ...tower, ...change }];
+        }, without)
+      ).counts.crowns ?? 0;
+    expect(await crowns({}, 999)).toBe(1);
+    expect(await crowns({}, 1), 'it cannot be paid').toBe(0);
+    expect(await crowns({ level: 1 }, 999), 'it is not at its highest').toBe(0);
+    expect(await crowns({ form: 'owl' }, 999), 'it has one').toBe(0);
+    expect(await crowns({}, 999, tower), 'another is shown in its place').toBe(0);
+    expect(await crowns({}, 999, undefined, false), 'the land has none').toBe(0);
   });
 
   it('is another ice for who stands still and for who breaks easily, and that of every day for all others', async () => {

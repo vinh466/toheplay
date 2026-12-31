@@ -416,7 +416,15 @@ export function createActors(
       const isRaised = order.type === 'upgrade' || order.type === 'form';
       if (order.type !== 'sell') stir.grows(order, isRaised ? 'upgrade' : 'build', now);
       if (isRaised)
-        sparks.throw({ ...place, y: place.y + 0.8, colour: BRASS, count: 9, rim: 0.4, wide: 0.8, size: 0.13 });
+        sparks.throw({
+          ...place,
+          y: place.y + 0.8,
+          colour: BRASS,
+          count: order.type === 'form' ? 24 : 9,
+          rim: 0.4,
+          wide: 0.8,
+          size: 0.13,
+        });
       else sparks.throw({ ...place, colour: DUST, count: 14, rim: 0.7, wide: 0.7, size: 0.2 });
     },
     setSimple: sparks.setFew,
@@ -452,7 +460,7 @@ export function createActors(
       drawFoes(state, between, now, eye);
       drawFallen(seenAt);
       drawShots(state, between);
-      workings?.draw(state, between, eye.sees, { pools, halos });
+      workings?.draw(state, between, eye, { pools, halos });
       drawPuffs(now);
       drawFlashes(seenAt);
       sparks.draw(seenAt, eye.sees);

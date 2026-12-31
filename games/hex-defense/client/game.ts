@@ -43,6 +43,8 @@ const AFTER_FIRST_MS = 600;
 const ISLE = 'isle-';
 /** The end of a level comes by itself, perhaps under a finger that was on its way: so long it takes no touch. */
 const LANDS_MS = 500;
+/** So long after the hammer the bells of a last form begin. */
+const RINGS_MS = 180;
 interface Basics {
   readonly session: Session;
   readonly root: HTMLElement;
@@ -346,6 +348,8 @@ export function startGame(given: GameOf): Roaming | undefined {
     } else {
       const { type } = order;
       hearing.play(type === 'upgrade' || type === 'form' ? 'raise' : type === 'aim' ? 'press' : type);
+      // A last form is won once: it rings on.
+      if (type === 'form') setTimeout(hearing.play, RINGS_MS, 'cleared');
     }
     hearing.tap();
     if (!isWaiting) stranded = undefined;
