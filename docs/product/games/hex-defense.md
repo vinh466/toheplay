@@ -159,7 +159,8 @@ flies: a road that some ignore is harder to read `[A]`.
 MVP `[A]`: one closes each chapter; NEXT: three in a game with friends. Mẹ Nhầy is in the game since level 4; Đá Tảng is
 made and waits for its gorge; the other three come with their levels. The panel names a boss a wave ahead. When it
 comes, red arrows run once along its road, and a wide bar stands below the waves until it falls, with a mark where
-something will happen. The panel says what it does, not what stops it; the end of a lost game keeps to that too.
+something will happen. The panel says what it does, not what stops it; the end of a lost game keeps to that too. Mẹ
+Nhầy's small ones look like her, with knobs and one eye, so that nobody takes them for walkers, who wear no armour.
 
 | Boss | What it does | Asks for | Lives it costs |
 | --- | --- | --- | --- |
@@ -577,16 +578,16 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture, by `gzip -9` | 220 kB gz | 219.4 | 209 |
-| Script beside and after it | – | 53: what reads the models 21, all screens after the first 16, damage and its figures 8, the sound 4, what shows a night 3, the levels after the first 1.5 | – |
-| Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
-| Sound | 1.5 MB | 1.29: all short sounds 0.22, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |
+| Script before the first picture, by `gzip -9` | 220 kB gz | 219.3 | 209 |
+| Script beside and after it | – | 57: what reads the models 21, all screens after the first with the small map and what a tower is worth 19, damage and its figures 8, the sound 4, what shows a night 3, the levels after the first 2 | – |
+| Models | 500 kB gz | 233: land and towers 152, four monsters 58, two bosses 23, near and far; a level asks only for those it has; 407 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
+| Sound | 1.5 MB | 1.33: all short sounds 0.26, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |
 | Fonts | 70 kB | 46 | 67 |
 | What the HUD hides of 412 × 763 | 20% before a wave, 26% with everything | 20%, and 22% while the first line says what to do; at most 26% | 18%; 25% |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
 | To open a map, files there, CPU 6 times slower | 3 s | 0.2 to 0.3 s on that phone, for the land alone | 2.7 s; 3.6 to 4.0 for friends, a sixth to a quarter of it work the game will not do |
-| Draw calls | 60; 70 for the whole of a land for friends | at most 45 on the title, 9 on the islands; 28 for the first level, 35 to 53 for the sixteen lands, 27 to 36 near; **40 to 89** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
-| Triangles, 150 enemies, shadows included | 350,000 | 116,000 to 223,000 whole, 127,000 to 254,000 near; in the picture that draws the shadows again at most 291,000 whole and 335,000 near. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
+| Draw calls | 60; 70 for the whole of a land for friends | at most 45 on the title, 9 on the islands; 28 for the first level, 44 for the fourth with its boss, up to 57 for a land with a boss in the crowd, 27 to 38 near; **40 to 89** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
+| Triangles, 150 enemies, shadows included | 350,000 | 116,000 to 223,000 whole, 127,000 to 254,000 near; in the picture that draws the shadows again at most 291,000 whole and 335,000 near. With bosses in the crowd at most 338,000. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
 | Script time of a picture, CPU 6 times slower, 95% | 30 ms | with 40 towers firing at once 14 to 17 in the middle of 15 pictures, 26 to 31 the slowest | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | 60 for 20 minutes, no slower when warm; without the HUD, sound and effects, which are still to come. Two gaps of seconds, [not from drawing](../../research/2026-12-30-a-hud-before-code.md#1-the-phone) `[A]` | – |
 | Save | 16 of 64 KiB | about 5 kB | – |
