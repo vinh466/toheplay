@@ -150,11 +150,11 @@ export function startGame(given: GameOf): Roaming | undefined {
       goTo: (index) => voyage?.goTo(index),
       dive: (i, done) => voyage?.dive(i, done),
     },
-    learned: ({ PLACE_JOURNEY, journeyFaces, createVoyage }) => {
+    learned: ({ PLACES, lateFaces, createVoyage }) => {
       const { isDouble } = downs;
       voyage = createVoyage({ renderer, calm, isAwake: () => !paused, isDouble, pick: menus.pick });
       hud.adopt('sea', voyage.element);
-      hud.learn(PLACE_JOURNEY, journeyFaces);
+      hud.learn(PLACES, lateFaces);
       // The lesson was waiting for it.
       render();
     },

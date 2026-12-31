@@ -12,7 +12,7 @@ import type { Motion } from './motion.ts';
 import { createStudio } from './portraits.ts';
 import { BARS, BEADS, COIN, HEART, READY, type Skin, type Stuff, type Tone, VEIL } from './skins.ts';
 import type { Face, Place, Strength } from './what.ts';
-import { ABOUT, BEAD, type Box, CARD, COUNT, FACTS, FOE, FONTS, factColumns, type Placed, ROW_PAD } from './where.ts';
+import { ABOUT, BEAD, type Box, CARD, COUNT, FACTS, FOE, FONTS, factColumns, type Placed } from './where.ts';
 
 /** What a finger, a mouse or a key does to a thing. */
 export interface Touch {
@@ -23,9 +23,11 @@ export interface Touch {
 }
 
 type FaceOf<As extends Face['as']> = Extract<Face, { as: As }>;
-type Faces<As extends Face['as']> = { readonly [One in As]: (face: FaceOf<One>, thing: Placed, touch: Touch) => void };
+export type Faces<As extends Face['as']> = {
+  readonly [One in As]: (face: FaceOf<One>, thing: Placed, touch: Touch) => void;
+};
 /** The looks that are not in the first file. */
-export type LateFaces = Faces<JourneyFace['as']>;
+export type LateFaces = Faces<JourneyFace['as'] | 'sheet' | 'row'>;
 export interface Painter {
   /** Takes in the looks that came after the first picture. */
   learn(more: (kit: Kit) => LateFaces): void;
@@ -305,35 +307,6 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       brush.text(text, x, box.y + 16, FONTS.title, VEIL.ink, 'center');
       lines.forEach((line, i) => {
         brush.text(line, x, box.y + 41 + i * 18, FONTS.line, VEIL.soft, 'center');
-      });
-    },
-
-    sheet({ title }, { box }) {
-      slab(plateIn(box, 24), stuffOf('plate'), 8);
-      brush.text(title, box.x + 64, box.y + 32, FONTS.title, stuffOf('plate').ink);
-    },
-
-    row({ name, value }, thing, touch) {
-      const { box, title = [name], lines = [], press } = thing;
-      const { ink } = stuffOf('plate');
-      const lit = motion.ease(`${thing.id}/lit`, press === 'on' && touch.isOver ? 1 : 0, 110, 0);
-      const inner = plateIn({ x: box.x + 2, y: box.y + 2, w: box.w - 4, h: box.h - 4 }, 16);
-      if (touch.isHeld) ring({ ...inner, w: inner.w - 4, h: inner.h - 4 });
-      if (lit > 0) brush.within({ alpha: 0.5 * lit }, () => brush.shape(inner, { face: skin.track }));
-      const y = box.y + box.h / 2;
-      const heads = title.length * ROW_PAD.name;
-      const high = heads + lines.length * ROW_PAD.line;
-      title.forEach((line, i) => {
-        brush.text(line, box.x + ROW_PAD.x, y - high / 2 + 10 + i * ROW_PAD.name, FONTS.row, ink);
-      });
-      lines.forEach((line, i) => {
-        brush.text(line, box.x + ROW_PAD.x, y - high / 2 + heads + 8 + i * ROW_PAD.line, FONTS.about, skin.soft);
-      });
-      const wide = brush.widthOf(value, FONTS.value) + ROW_PAD.value;
-      const at = { x: box.x + box.w - ROW_PAD.x - wide, y: y - 16, w: wide, h: 32 };
-      const own = { ...touch, isHeld: false };
-      pressed({ ...thing, box: at }, barIn(at), 'tile', own, { high: 4, gives: 0.07 }, (tint) => {
-        brush.text(value, at.x + wide / 2, y, FONTS.value, tint, 'center');
       });
     },
 

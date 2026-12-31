@@ -1,7 +1,7 @@
 // How the things of journey.ts look, drawn with the tools of the painter (paint.ts), which takes this in when it comes.
-import type { Known } from './journey.ts';
+import type { JourneyFace, Known } from './journey.ts';
 import { ENDING, HARBOUR, KNOWN, LAMP, SCOUT } from './journey-where.ts';
-import { type Kit, type LateFaces, middleOf, tileAt } from './paint.ts';
+import { type Faces, type Kit, middleOf, tileAt } from './paint.ts';
 import { BEADS } from './skins.ts';
 import { FONTS } from './where.ts';
 
@@ -9,7 +9,7 @@ import { FONTS } from './where.ts';
 const WAIT_MS = 520;
 const LIGHTS_MS = 300;
 
-export function journeyFaces(kit: Kit): LateFaces {
+export function journeyFaces(kit: Kit): Faces<JourneyFace['as']> {
   const { brush, motion, slab, pressed, portrait, plateIn, barIn } = kit;
   const plate = () => kit.skin.stuffs.plate;
 

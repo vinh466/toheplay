@@ -131,9 +131,9 @@ export const FONTS = {
 } as const satisfies Readonly<Record<string, Font>>;
 
 const EDGE = 8;
-const GAP = 6;
+export const GAP = 6;
 /** A tile of the map as a button: from its middle to a corner. Its width is nine tenths of its height. */
-const TILE = 25.5;
+export const TILE = 25.5;
 const WIDE = 0.9;
 /** The least a finger needs, in the page's points. */
 export const FINGER = 44;
@@ -154,8 +154,6 @@ export const FOE = 44;
 export const COUNT = 16;
 /** The sign after the wave's name that there is more to read: its middle after the name's end, and its size. */
 export const ABOUT = { x: 11, size: 15 } as const;
-/** A row of the settings: beside its words, around its value, how high a line of its name and of what it does is, and how low it may be. */
-export const ROW_PAD = { x: 14, value: 34, name: 20, line: 15, least: 44 } as const;
 
 /** A button at a chosen cell, from its middle to a corner: a tile a little larger than the rest, for a thumb. */
 const ACT = 34;
@@ -288,6 +286,9 @@ export interface Kit {
   readonly widthOf: WidthOf;
   /** What stands there already. */
   readonly placed: readonly Placed[];
+  /** How often the tile that shows more was pressed, by its id, and what it says. */
+  readonly pages: StandOf['pages'];
+  readonly more: string;
   of(place: Place): Thing[];
   put(thing: Thing, box: Box, more?: Partial<Placed>): Box;
   hex(x: number, y: number, r: number): Box;
@@ -363,7 +364,8 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const inward = Math.max(TILE * WIDE, finger / 2);
 
   const kit: Kit = {
-    ...{ w, h, shape, measure, left, right, top, bottom, finger, widthOf, placed, of, put, hex },
+    ...{ w, h, shape, measure, left, right, top, bottom, finger, widthOf, placed, of, put, hex, pages },
+    more: copy.more,
     clear: (wish, room) =>
       clear(
         wish,
@@ -374,11 +376,10 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
       placed.splice(0, placed.length, ...placed.filter((thing) => thing.place !== place));
     },
   };
-  if (of('head').length > 0 && placers.some((placer) => placer.whole?.(kit))) return { placed, shift, side: cardSide };
+  if (placers.some((placer) => placer.whole?.(kit))) return { placed, shift, side: cardSide };
   if (of('ground').length > 0) {
     for (const thing of of('ground')) put(thing, { x: 0, y: 0, w, h });
-    if (of('sheet').length > 0) sheet();
-    else comb();
+    comb();
     return { placed, shift, side: cardSide };
   }
 
@@ -714,38 +715,6 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     of('around').forEach((thing, i) => {
       const [byX, byY] = corners[i] ?? [0, 0];
       put(thing, hex(x + byX, y + byY, r * 0.97), named(thing));
-    });
-  }
-
-  /** The settings: rows under a title, side by side where the glass is low. */
-  function sheet(): void {
-    const head = 58;
-    const columns = shape === 'upright' ? 1 : 2;
-    const list = of('row');
-    const slots = columns * Math.max(1, Math.floor((bottom - top - head - GAP) / Math.max(ROW_PAD.least, finger)));
-    const sheets = Math.ceil(list.length / Math.max(1, slots - 1));
-    const page = pages.get(`${MORE}row`) ?? 0;
-    // On a low glass the last ones stand behind a row that turns to them.
-    const turns: Face = { as: 'row', name: copy.more, line: '', value: `${(page % sheets) + 1} / ${sheets}` };
-    const rows = fold(list, slots, page, copy.more, turns);
-    const each = Math.ceil(rows.length / columns);
-    const wide = Math.min(columns * 380, right - left);
-    const tall = Math.min(66, (bottom - top - head - GAP) / each);
-    const all = head + each * tall + GAP;
-    const [x, y] = [(left + right - wide) / 2, Math.max(top, (top + bottom - all) / 2)];
-    for (const thing of of('sheet')) put(thing, { x, y, w: wide, h: all });
-    for (const thing of of('corner')) put(thing, hex(x + 32, y + 32, TILE * 0.94));
-    const cell = (wide - 2 * GAP) / columns;
-    rows.forEach((thing, i) => {
-      if (thing.face.as !== 'row') return;
-      const at = { x: x + GAP + Math.floor(i / each) * cell, y: y + head + (i % each) * tall, w: cell, h: tall };
-      const value = widthOf(thing.face.value, FONTS.value) + ROW_PAD.value;
-      const most = cell - value - 3 * ROW_PAD.x;
-      const title = broken(thing.face.name, most, FONTS.row, widthOf);
-      const lines = broken(thing.face.line, most, FONTS.about, widthOf);
-      // Where not all of it has room, the name is what counts.
-      const isAll = title.length * ROW_PAD.name + lines.length * ROW_PAD.line + 4 <= tall;
-      put(thing, at, { title, lines: isAll ? lines : [] });
     });
   }
 }

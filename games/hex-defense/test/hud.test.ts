@@ -2,6 +2,7 @@ import { contrastRatio } from '@toheplay/ui/contrast';
 import { describe, expect, it } from 'vitest';
 import { createFigures } from '../client/hud/figures.ts';
 import { settings } from '../client/hud/screens.ts';
+import { PLACE_SETTINGS } from '../client/hud/settings-where.ts';
 import { SKINS, type Tone, VEIL } from '../client/hud/skins.ts';
 import { foesOf, pause, playing, type Seen, type Thing } from '../client/hud/what.ts';
 import { type Glass, MORE, measureOf, roomFor, stand } from '../client/hud/where.ts';
@@ -13,6 +14,7 @@ import { inTheThick } from './bot.ts';
 import { faults, GLASSES, none, notch, widthOf } from './standing.ts';
 
 const copy = copyFor('vi');
+const of = (glass: Glass) => ({ glass, widthOf, copy, placers: [PLACE_SETTINGS] });
 const FIRST: Seen = {
   lives: 20,
   gold: 220,
@@ -75,7 +77,7 @@ describe('where the HUD stands', () => {
       it(`${name}, on ${width} × ${height}: nothing on another, nothing off the glass`, () => {
         for (const size of ['small', 'auto', 'large'] as const) {
           const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
-          const placed = stand(list, { glass, widthOf, copy, pages: new Map() });
+          const placed = stand(list, { ...of(glass), pages: new Map() });
           expect({ size, faults: faults(placed, glass) }).toEqual({ size, faults: [] });
         }
       });
@@ -85,7 +87,7 @@ describe('where the HUD stands', () => {
     for (const [width, height, isTouch, insets] of GLASSES)
       for (const size of ['small', 'auto', 'large'] as const) {
         const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
-        const on = (page: number) => stand(list, { glass, widthOf, copy, pages: new Map([[`${MORE}row`, page]]) });
+        const on = (page: number) => stand(list, { ...of(glass), pages: new Map([[`${MORE}row`, page]]) });
         const seen = new Set<string>();
         for (let page = 0; page < list.length; page++) {
           expect({ width, height, size, page, faults: faults(on(page), glass) }).toMatchObject({ faults: [] });
@@ -98,9 +100,7 @@ describe('where the HUD stands', () => {
   it('keeps the sign of danger on a glass that is too low for a line and a sign', () => {
     const glass = { width: 360, height: 286, insets: none, measure: 1 };
     const seen = { ...FIRST, phase: 'wave', wave: 3, note: copy.simpler, danger: { x: 180, y: 3000 } } as const;
-    const box = stand(playing(seen, copy), { glass, widthOf, copy, pages: new Map() }).find(
-      ({ id }) => id === 'danger',
-    )?.box;
+    const box = stand(playing(seen, copy), { ...of(glass), pages: new Map() }).find(({ id }) => id === 'danger')?.box;
     expect(box && box.y + box.h).toBeLessThanOrEqual(286);
     expect(box?.y).toBeGreaterThanOrEqual(0);
   });
@@ -108,7 +108,7 @@ describe('where the HUD stands', () => {
   it('shows everything that is on the list, but what is gone and what is folded away', () => {
     for (const list of Object.values(LISTS)) {
       const glass = { width: 390, height: 844, insets: notch, measure: 1 };
-      const placed = stand(list, { glass, widthOf, copy, pages: new Map() });
+      const placed = stand(list, { ...of(glass), pages: new Map() });
       const seen = list.filter((thing) => !thing.isGone).map(({ id }) => id);
       expect(placed.map(({ id }) => id).sort()).toEqual(seen.sort());
     }
@@ -117,7 +117,7 @@ describe('where the HUD stands', () => {
   it('keeps a button where it is while its neighbours come and go', () => {
     const glass = { width: 390, height: 844, insets: none, measure: 1 };
     const at = (seen: Seen) =>
-      stand(playing(seen, copy), { glass, widthOf, copy, pages: new Map() }).find(({ id }) => id === 'nearer')?.box;
+      stand(playing(seen, copy), { ...of(glass), pages: new Map() }).find(({ id }) => id === 'nearer')?.box;
     const view = { isWhole: true, isNearest: false, hasHome: false, isSettled: false };
     expect(at({ ...FIRST, view })).toEqual(at(FIRST));
     expect(at({ ...FIRST, view: { ...view, isWhole: false } })).toEqual(at(FIRST));
@@ -132,7 +132,7 @@ describe('where the HUD stands', () => {
     }));
     const glass = { width: 360, height: 640, insets: none, measure: 1 };
     const shown = (page: number) =>
-      stand(list, { glass, widthOf, copy, pages: new Map([[`${MORE}people`, page]]) }).map(({ id }) => id);
+      stand(list, { ...of(glass), pages: new Map([[`${MORE}people`, page]]) }).map(({ id }) => id);
     expect(shown(0)[0]).toBe('k0');
     expect(shown(0).at(-1)).toBe(`${MORE}people`);
     const seen = new Set([0, 1, 2, 3].flatMap(shown));
@@ -164,7 +164,7 @@ describe('where the HUD stands', () => {
 
 /** How much of the glass the HUD hides, counted point by point. */
 function hidden(list: readonly Thing[], glass: Glass): number {
-  const boxes = stand(list, { glass, widthOf, copy, pages: new Map() });
+  const boxes = stand(list, { ...of(glass), pages: new Map() });
   const [w, h] = [glass.width / glass.measure, glass.height / glass.measure];
   let count = 0;
   for (let y = 1; y < h; y += 2)
