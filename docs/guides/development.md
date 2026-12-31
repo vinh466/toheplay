@@ -199,6 +199,8 @@ checks.
 | `delivery.yml` | the images, the chart, what a release would push; then the release on a throwaway cluster |
 
 - **Which suites a change needs** is `scripts/ci-plan.ts`; `DRAFT=true node scripts/ci-plan.ts origin/main` prints it.
+- **A job that is not done after 20 minutes** is stopped and counts as failed; the longest takes 9. A machine of GitHub's
+  that hangs would otherwise hold the answer for hours.
 - **A newer commit** of a pull request stops the checks of the older one, and so does marking it ready. Where both came
   at once, a red `matrix.name` stays in the list: the run that was stopped, not a check that failed.
 - **All open pull requests at once:** `gh workflow run ci.yml --ref main -f together=true` joins them and runs what they

@@ -53,3 +53,23 @@ ADR-0020; [the trial](../../../research/2027-01-01-the-agents-dev-loop.md), all 
 
 Commands and what each costs, on a quiet machine and a busy one; departures from the table; which tests are slow and
 why; what a game that is not built with Vite would need.
+
+## As built (2027-01-01)
+
+How it is used is in the [guide](../../../guides/development.md#the-agents-loop). On this machine: ready after 4 s; one
+call with a scene, a tap, five seconds of a wave and a picture 15 s the first time, when the browser starts, and about
+3 s after that; `pnpm check` 15 to 30 s, a minute when nothing is in turbo's cache.
+
+- **V1:** a form runs only if the one at the port in `.dev/dev.json` answers with the pid written there, so a file left
+  behind by one that was killed, or a foreign program with its pid, misleads nobody.
+- **V2:** each database bears its worktree's folder as a comment. One whose folder is gone goes at the next start of any
+  form; two folders of one name get two databases.
+- **V6:** every step has an end, so a loop in the page costs one call. Nothing but the page's own origin may ask
+  `/__dev/`, except a person who follows a link.
+- **V9:** a scene counts as begun only if the hub gave the game that very save. A test asks the game's own reader about
+  the scenes in the repository, so rules that change without new scenes are red in `pnpm check`.
+- **V10:** nothing is left out for being unchanged; turbo's cache answers for it. So turbo must know every file outside a
+  package that its types and tests read: `scripts/check.test.ts` finds one it does not know.
+- **`pnpm lab open` is gone,** and with it the front server of the tests that only it used (ADR-0020).
+- **The second reader** found seven ways in which it could say something untrue or hang; all are mended.
+- **Not tried:** WebKit; a disk that is full; a PostgreSQL that goes away in the middle.

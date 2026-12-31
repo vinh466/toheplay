@@ -27,6 +27,7 @@ jobs:
   images:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       # A builder that can use the GitHub Actions cache.
@@ -73,6 +74,7 @@ jobs:
   chart:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: azure/setup-helm@v5
@@ -116,6 +118,7 @@ jobs:
   publish-dry-run:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -133,6 +136,7 @@ jobs:
   cluster:
     needs: [images, chart]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Release names
@@ -218,6 +222,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [cluster, publish-dry-run]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
