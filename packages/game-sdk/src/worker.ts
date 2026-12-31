@@ -44,8 +44,9 @@ export interface GameWorkerConfig {
  *
  * Files on demand (ADR-0019) are not stored on install. The first time the game asks for one it comes from the network
  * and is kept, if it came whole and well. For that the worker takes over the page that brought it, as soon as it is
- * active: otherwise it would hear nothing of what a player turns on during the first visit. A game without such files
- * is left as it is until its next start.
+ * active: otherwise it would hear nothing of what a player turns on during the first visit. What the page asked for
+ * before that is not kept until the game asks for it again. A game without such files is left as it is until its next
+ * start.
  */
 export function gameWorker(scope: WorkerScope, config: GameWorkerConfig): void {
   const urlOf = (file: string) => new URL(file, scope.location.href).href;
