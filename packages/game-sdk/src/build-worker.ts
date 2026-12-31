@@ -1,5 +1,5 @@
 // The build step `tohe-game-sw <dist>` (packet K5c, O4): writes the default service worker into a built game's folder,
-// as `sw.js`, with the list of the build's files, those fetched only on demand apart (ADR-0019), and a cache named by the
+// as `sw.js`, with the list of the build's files, those fetched on demand apart (ADR-0019), and a cache named by the
 // game's version and the build's hash.
 // It runs on Node, after the game's own build; the SDK's browser entry never imports it.
 import { createHash } from 'node:crypto';
