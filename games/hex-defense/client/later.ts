@@ -1,6 +1,6 @@
-// The levels after the first, one file for all of them. It is asked for at once, beside the models: small as it is, it is
-// there before them, and who left a game on another island finds it as it was. Nobody waits for it: until it is here
-// the game has its first level.
+// The levels after the first, one file for all of them. It is asked for at once, beside the models: small as it is, it
+// is mostly there before those are read, and who left a game on another island finds it as it was. Nobody waits for it:
+// until it is here the game has its first level, and the title says that more is on its way (game.ts, `reach`).
 import type { Level } from '../rules/level.ts';
 
 let asked: Promise<readonly Level[] | undefined> | undefined;
