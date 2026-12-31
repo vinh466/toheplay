@@ -9,11 +9,13 @@ import { type Block, surfaceAt, toWorld } from '../client/scene/place.ts';
 import { SETTINGS } from '../client/settings/list.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
-import { isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
+import { isShooterKind, lightOf, TOWERS, type TowerKind } from '../content/units.ts';
 import { allowed, newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { roadPoint } from '../rules/map.ts';
+import { roadSeen } from '../rules/trial.ts';
+import { spots } from './bot.ts';
 import { sceneOn } from './drawing.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
@@ -118,8 +120,11 @@ function wrong(placed: readonly Placed[], glass: Glass, block: Block, way: Way):
   return found;
 }
 
+/** The first land with all there is to build: one more than fits above a block. */
+const FULL: Level = { ...FIRST_LEVEL, towers: Object.keys(TOWERS) as TowerKind[] };
 const LANDS = [
   { name: 'first', level: FIRST_LEVEL },
+  { name: 'first, with every tower', level: FULL },
   ...sketches()
     .slice(1)
     .map(({ name, map }) => ({ name, level: levelOn(map) })),
@@ -142,7 +147,7 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
             const placed = own(at);
             const where = { screen, way, cell: hexKey(cell), isBuilt };
             expect({ ...where, wrong: wrong(placed, glass, block, way) }).toEqual({ ...where, wrong: [] });
-            expect(placed.filter(isNear), 'all of it').toHaveLength(isBuilt ? 4 : 4);
+            expect(placed.filter(isNear), 'all of it').toHaveLength(isBuilt ? 4 : level.towers.length + 1);
           }
         });
       }
@@ -152,10 +157,10 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
   it('does not move a button between the first touch and the second', () => {
     for (const [width, height, isTouch] of Object.values(SCREENS))
       for (const way of WAYS) {
-        const { choose } = chooser(FIRST_LEVEL, glassOf(width, height, isTouch), way);
-        free(FIRST_LEVEL).forEach((cell, i) => {
+        const { choose } = chooser(FULL, glassOf(width, height, isTouch), way);
+        free(FULL).forEach((cell, i) => {
           for (const isBuilt of [false, true]) {
-            const { own } = choose(stateOf(FIRST_LEVEL, cell, isBuilt), cell, i);
+            const { own } = choose(stateOf(FULL, cell, isBuilt), cell, i);
             const buttons = (at?: string) =>
               own(at).flatMap(({ id, box }) => (id.startsWith('act-') ? [{ id, box }] : []));
             const before = buttons();
@@ -178,11 +183,11 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
       for (const size of SETTINGS.size.options)
         for (const way of WAYS) {
           const glass = glassOf(width, height, isTouch, size);
-          const { choose } = chooser(FIRST_LEVEL, glass, way);
-          free(FIRST_LEVEL).forEach((cell, i) => {
+          const { choose } = chooser(FULL, glass, way);
+          free(FULL).forEach((cell, i) => {
             if (i % 4 !== 0) return;
             for (const isBuilt of [false, true]) {
-              const { own, block } = choose(stateOf(FIRST_LEVEL, cell, isBuilt), cell, i);
+              const { own, block } = choose(stateOf(FULL, cell, isBuilt), cell, i);
               const faults = wrong(own(isBuilt ? 'act-raise' : 'act-cannon'), glass, block, way);
               if (faults.length > 0)
                 found.push(`${width} × ${height} ${size} ${way} ${hexKey(cell)} ${isBuilt}: ${faults.join(', ')}`);
@@ -357,6 +362,33 @@ describe('what can be done at a cell', () => {
           expect(told.length).toBeGreaterThan(isShooterKind(kind) ? 3 : 0);
           for (const [name, value] of told) expect(name && value).not.toMatch(/undefined|NaN/);
         });
+  });
+
+  it('is for one that lights how much of the road it lights, for it fells nobody', () => {
+    const at = spots(FULL.map)[0] as Hex;
+    const plain = stateOf(FULL, at, true);
+    const state = { ...plain, towers: plain.towers.map((one) => ({ ...one, kind: 'lamp', level: 0 }) as const) };
+    const [now, next] = [0, 1].map((level) => roadSeen(FULL, at, lightOf(TOWERS.lamp[level])));
+    expect(now).toBeLessThan(next as number);
+    const faceOf = (list: readonly Thing[], id: string) => list.find((thing) => thing.id === id)?.face;
+    for (const says of ['worth', 'numbers'] as const) {
+      const looking = { ...lookingAt(FULL, state, at, 'act-raise'), says };
+      const list = around(looking, copy);
+      expect(faceOf(list, 'card')).toMatchObject({
+        numbers: [
+          ['Soi đường', `${now} → ${next} ô`],
+          ['Soi xa', '2 → 2,7 ô'],
+        ],
+      });
+      expect(faceOf(list, 'card')).not.toHaveProperty('strengths');
+    }
+    expect(faceOf(facts(lookingAt(FULL, state, at), copy), 'facts')).toMatchObject({
+      ...{ about: '', strengths: [] },
+      rows: [
+        ['Soi xa', '2 ô'],
+        ['Soi đường', `${now} ô`],
+      ],
+    });
   });
 
   it('is spoken as it is seen: old and new, what is missing, and what the next touch does', () => {

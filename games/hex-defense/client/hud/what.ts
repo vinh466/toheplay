@@ -103,6 +103,7 @@ export type Face =
       readonly as: 'facts';
       readonly title: string;
       readonly line: string;
+      /** Both empty for one that fells nobody. */
       readonly about: string;
       readonly strengths: readonly Strength[];
       readonly rows: readonly (readonly [name: string, value: string])[];
