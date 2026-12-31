@@ -51,3 +51,9 @@ export function roadPoint(road: Road, distance: number): Hex {
   const along = Math.min(distance - index * UNIT, UNIT);
   return { q: from.q * UNIT + (to.q - from.q) * along, r: from.r * UNIT + (to.r - from.r) * along };
 }
+
+/** Someone on a road: which one, as a place in the map's `roads`, and how far along it. */
+type Walking = { readonly road: number; readonly distance: number };
+export const roadOf = ({ roads }: GameMap, { road }: Walking): Road => roads[road] as Road;
+/** Where one is, in fixed point. */
+export const placeOf = (map: GameMap, who: Walking): Hex => roadPoint(roadOf(map, who), who.distance);

@@ -5,31 +5,19 @@ import {
   ENEMIES,
   type EnemyKind,
   isBoss,
-  isShooterKind,
   SELL_PERCENT,
-  type Shooter,
   type ShooterKind,
   TOWERS,
   type TowerKind,
   type TowerLevel,
 } from '../content/units.ts';
+import { land } from './blows.ts';
 import { act, paceOf } from './deeds.ts';
-import { type Hex, hexKey, lengthSquared, sameHex, UNIT } from './hex.ts';
+import { type Hex, hexKey, sameHex } from './hex.ts';
 import type { Level } from './level.ts';
-import { cellOn, inTheDark, isNight, litBy } from './light.ts';
-import { type GameMap, type Road, roadPoint } from './map.ts';
-import {
-  newTally,
-  noteBuilt,
-  noteFree,
-  noteHeld,
-  noteHit,
-  noteIce,
-  noteSold,
-  noteThrough,
-  noteWave,
-  type Tally,
-} from './tally.ts';
+import { type GameMap, placeOf, roadOf } from './map.ts';
+import { shoot } from './shooting.ts';
+import { newTally, noteBuilt, noteFree, noteHeld, noteSold, noteThrough, noteWave, type Tally } from './tally.ts';
 
 export type Phase = 'ready' | 'wave' | 'won' | 'lost';
 
@@ -284,58 +272,6 @@ function walk(map: GameMap, state: State, events: GameEvent[]): void {
   });
 }
 
-const roadOf = (map: GameMap, foe: Foe): Road => map.roads[foe.road] as Road;
-/** Where an enemy is, in fixed point. */
-const placeOf = (map: GameMap, foe: Foe): Hex => roadPoint(roadOf(map, foe), foe.distance);
-
-const near = (a: Hex, b: Hex, reach: number): boolean => lengthSquared(a.q - b.q, a.r - b.r) <= reach * reach;
-
-function land({ map, look }: Level, state: State, events: GameEvent[]): void {
-  if (state.shots.length === 0) return;
-  // By day and at dusk all of it is lit.
-  const lit = isNight(look, state.wave) ? litBy(map, state.towers) : undefined;
-  const byId = new Map(state.foes.map((foe) => [foe.id, foe]));
-  for (const shot of state.shots) {
-    const target = byId.get(shot.target);
-    const level = TOWERS[shot.kind][shot.level] as Shooter;
-    if (level.splash === 0 && target && target.health > 0) shot.at = placeOf(map, target);
-    if (shot.lands > state.step) continue;
-    events.push({ type: 'landed', kind: shot.kind, at: shot.at, splash: level.splash });
-    const hit =
-      level.splash > 0
-        ? state.foes.filter((foe) => near(placeOf(map, foe), shot.at, level.splash))
-        : target
-          ? [target]
-          : [];
-    for (const foe of hit) {
-      if (foe.health <= 0) continue;
-      // Where it stands now counts, not where it was aimed at.
-      const isDark = lit !== undefined && !lit.has(hexKey(cellOn(roadOf(map, foe), foe.distance)));
-      const seen = (damage: number) => (isDark ? inTheDark(damage) : damage);
-      // Ice first, then the light, then armour: what breaks ice is worth most against those who wear plate.
-      const plain = seen(level.damage);
-      const damage = foe.slow > 0 ? seen(Math.floor((level.damage * level.onIce) / 100)) : plain;
-      const { armour } = ENEMIES[foe.kind];
-      const at = placeOf(map, foe);
-      const took = Math.min(foe.health, Math.max(1, damage - armour));
-      const added = Math.max(0, took - Math.max(1, plain - armour));
-      foe.health -= Math.max(1, damage - armour);
-      noteHit(state, shot, foe, took, added);
-      const [brokeIce, isBlunted, isFall] = [damage > plain, 2 * armour > damage, foe.health <= 0];
-      const [{ kind, from, player }, { id, kind: enemy }] = [shot, foe];
-      events.push({ type: 'hit', kind, from, player, id, enemy, at, took, added, brokeIce, isBlunted, isDark, isFall });
-      const slow = Math.floor((level.slow * ENEMIES[foe.kind].hold) / 100);
-      if (slow > foe.slow) noteIce(state, shot, foe);
-      foe.slow = Math.max(foe.slow, slow);
-      if (foe.health > 0) continue;
-      noteFree(state, foe);
-      state.gold[shot.player] = (state.gold[shot.player] ?? 0) + ENEMIES[foe.kind].gold;
-      events.push({ type: 'kill', id: foe.id, kind: foe.kind, at });
-    }
-  }
-  state.shots = state.shots.filter((shot) => shot.lands > state.step);
-}
-
 /** Bosses do their deeds: who fell in this step still does its last, and then the fallen go. */
 function bestir(level: Level, state: State, events: GameEvent[]): void {
   const { map } = level;
@@ -348,53 +284,6 @@ function bestir(level: Level, state: State, events: GameEvent[]): void {
     for (let i = 0; i < times; i++) events.push({ type: 'deed', id: foe.id, kind: foe.kind, at: placeOf(map, foe) });
   }
   state.foes = state.foes.filter((foe) => foe.health > 0);
-}
-
-/** Whether frost would change how this one walks. */
-const holds = (foe: Foe): boolean => foe.slow === 0 && ENEMIES[foe.kind].hold > 0;
-
-function shoot(map: GameMap, state: State, events: GameEvent[]): void {
-  if (state.foes.length === 0) {
-    for (const tower of state.towers) if (tower.cooldown > 0) tower.cooldown -= 1;
-    return;
-  }
-  const places = state.foes.map((foe) => ({
-    foe,
-    at: placeOf(map, foe),
-    // Roads differ in length, so who is nearest to the keep is counted from the keep.
-    left: roadOf(map, foe).length - foe.distance,
-  }));
-  for (const tower of state.towers) {
-    if (tower.cooldown > 0) {
-      tower.cooldown -= 1;
-      continue;
-    }
-    const { kind } = tower;
-    if (!isShooterKind(kind)) continue;
-    const level = TOWERS[kind][tower.level] as Shooter;
-    const from = { q: tower.q * UNIT, r: tower.r * UNIT };
-    // The one nearest to the keep; frost first takes one that still walks at full speed and that it can hold.
-    let best: (typeof places)[number] | undefined;
-    for (const place of places) {
-      if (!near(place.at, from, level.range)) continue;
-      const fresh = kind === 'frost' && holds(place.foe);
-      const bestFresh = kind === 'frost' && best !== undefined && holds(best.foe);
-      if (!best || (fresh && !bestFresh) || (fresh === bestFresh && place.left < best.left)) best = place;
-    }
-    if (!best) continue;
-    tower.cooldown = level.wait;
-    state.shots.push({
-      kind,
-      level: tower.level,
-      player: tower.player,
-      from: { q: tower.q, r: tower.r },
-      target: best.foe.id,
-      at: best.at,
-      fired: state.step,
-      lands: state.step + level.flight,
-    });
-    events.push({ type: 'shot', kind, from: { q: tower.q, r: tower.r } });
-  }
 }
 
 function settle(level: Level, state: State, events: GameEvent[]): void {

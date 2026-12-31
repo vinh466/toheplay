@@ -31,6 +31,9 @@ export const sameHex = (a: Hex, b: Hex): boolean => a.q === b.q && a.r === b.r;
 /** The squared length of a step in fixed point, exact while each side stays under 2²⁵. */
 export const lengthSquared = (q: number, r: number): number => q * q + q * r + r * r;
 
+/** Whether two places are no farther from each other than `reach`. */
+export const isNear = (a: Hex, b: Hex, reach: number): boolean => lengthSquared(a.q - b.q, a.r - b.r) <= reach * reach;
+
 /** How many cells lie between two cells. */
 export function hexDistance(a: Hex, b: Hex): number {
   const q = a.q - b.q;
