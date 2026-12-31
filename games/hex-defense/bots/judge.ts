@@ -2,12 +2,14 @@
 // much more it would with one tower more, or one raised. A rough sum on purpose, as a person makes it in the head: it
 // knows how much road a tower sees, how close the enemies walk, armour, ice, and by night who stands in the light. It
 // does not play the game ahead.
+import { type FormId, formOf } from '../content/forms.ts';
 import {
   ENEMIES,
   type EnemyKind,
   isShooter,
   LIGHT,
   lightOf,
+  rangeOf,
   type Shooter,
   TOWERS,
   type TowerKind,
@@ -17,6 +19,7 @@ import { calledBy } from '../rules/deeds.ts';
 import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { inTheDark, isNight } from '../rules/light.ts';
+import type { Line, Worth } from '../rules/worth.ts';
 import { withStrength } from './strength.ts';
 
 export interface Post {
@@ -24,6 +27,8 @@ export interface Post {
   readonly at: number;
   readonly kind: TowerKind;
   readonly level: number;
+  /** Its last form, and how much more health than without it each enemy of a line loses who passes (forms.ts). */
+  readonly form?: { readonly id: FormId; readonly more: Worth };
 }
 
 /**
@@ -99,6 +104,8 @@ interface Column {
   readonly speed: number;
   readonly armour: number;
   readonly hold: number;
+  /** The row of the card they are most like. */
+  readonly line: Line;
   /** Health of one of them in a level of strength 100. */
   readonly health: number;
   /** Lives lost if all of them get through. */
@@ -116,7 +123,7 @@ function columnsOf({ waves, map, look }: Level): Column[][] {
       const { armour, hold, harm, health: own } = ENEMIES[kind];
       const speed = speedOf(kind);
       return {
-        ...{ index: index++, wave, ...at, speed, armour, hold },
+        ...{ index: index++, wave, ...at, speed, armour, hold, line: lineOf(kind) },
         health: (own * health) / 100,
         harm: at.count * harm,
         apart: (at.gap * speed) / UNIT,
@@ -138,6 +145,12 @@ function columnsOf({ waves, map, look }: Level): Column[][] {
     });
   });
 }
+
+/** Whom of the card's three lines a kind is most like: the large by its health, then those in plate, then all others. */
+const lineOf = (kind: EnemyKind): Line => {
+  const { health, armour } = ENEMIES[kind];
+  return health >= ENEMIES.brute.health ? 'large' : armour > ENEMIES.brute.armour ? 'armour' : 'crowd';
+};
 
 /** How fast one of a kind walks its road, over all: who runs at the end of it walks about half of it before. */
 function speedOf(kind: EnemyKind): number {
@@ -261,6 +274,11 @@ export function judge(field: Field, posts: readonly Post[], wave: number, ahead:
     const stats = statsOf(kind, level);
     return isShooter(stats) ? (field.seen(stats.range)[at]?.[road] ?? []) : NOWHERE;
   };
+  /** Which part of what a last form does for the road it sees most of it does for this one. */
+  const partBy = ({ at, form }: Post, road: number): number => {
+    const seen = form ? field.seen(rangeOf(formOf(form.id)))[at] : undefined;
+    return seen ? (seen[road]?.length ?? 0) / Math.max(1, ...seen.map(({ length }) => length)) : 0;
+  };
   /** What these light of a road, and the keep. */
   const litOn = (road: number, all: readonly Post[]): ReadonlySet<number> => {
     const lit = new Set(field.litByKeep[road]);
@@ -323,8 +341,9 @@ export function judge(field: Field, posts: readonly Post[], wave: number, ahead:
   const partOf = (column: Column, post: Post, ice: readonly number[], lit: LitPlaces): number => {
     const stats = statsOf(post.kind, post.level);
     const seen = seenBy(post, column.road);
-    if (!isShooter(stats) || seen.length === 0) return 0;
-    return taken(column, stats, seen, ice, lit, attentionOf(column, post, stats)) / healthOf(column);
+    const more = ((post.form?.more[column.line] ?? 0) * partBy(post, column.road) * column.count) / healthOf(column);
+    if (!isShooter(stats) || seen.length === 0) return more;
+    return more + taken(column, stats, seen, ice, lit, attentionOf(column, post, stats)) / healthOf(column);
   };
   const sumOf = (column: Column, all: readonly Post[], ice: readonly number[], lit: LitPlaces) =>
     all.reduce((sum, post) => sum + partOf(column, post, ice, lit), 0);
@@ -354,7 +373,7 @@ export function judge(field: Field, posts: readonly Post[], wave: number, ahead:
       const litThen = lights ? lightFrom(all) : litNow;
       return now.reduce((gain, { column, ice, lit, sum }) => {
         const relit = lights && column.inNight;
-        if (!relit && seenBy(next, column.road).length === 0) return gain;
+        if (!relit && seenBy(next, column.road).length === 0 && partBy(next, column.road) === 0) return gain;
         const after =
           cools || relit
             ? sumOf(column, all, cools ? iceOn(column, all) : ice, litThen(column))

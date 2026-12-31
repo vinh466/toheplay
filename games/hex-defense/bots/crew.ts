@@ -18,8 +18,8 @@ export interface Job {
 export type Hand = (job: Job) => Promise<Outcome[]>;
 
 export interface Crew {
-  /** Games with the seeds from 0 on. */
-  play(id: string, strength: number, who: Who, games: number, rules?: Rules): Promise<Outcome[]>;
+  /** So many games with seeds that follow one another, from 0 on if nothing else is said. */
+  play(id: string, strength: number, who: Who, games: number, rules?: Rules, first?: number): Promise<Outcome[]>;
   /** What nobody has begun is not played: whoever waits for it is told so by a `Dropped`. */
   drop(): void;
   /** Every machine has failed: nobody plays any more, and another crew is needed. */
@@ -68,11 +68,11 @@ export function crewOf(hands: readonly Hand[]): Crew {
   }
 
   return {
-    async play(id, strength, who, games, rules = {}) {
+    async play(id, strength, who, games, rules = {}, first = 0) {
       const parts = Array.from({ length: Math.ceil(games / AT_ONCE) }, (_, i) => i * AT_ONCE).map(
         (from) =>
           new Promise<Outcome[]>((done, failed) => {
-            const job = { id, strength, who, rules, from, count: Math.min(AT_ONCE, games - from) };
+            const job = { id, strength, who, rules, from: first + from, count: Math.min(AT_ONCE, games - from) };
             waiting.push({ job, done, failed });
           }),
       );

@@ -17,11 +17,17 @@ const MOST = 1000;
 
 /**
  * The largest strength at which at least `wish` of the games are won, to a part of itself. `rate` must play the same
- * games each time it is asked, or luck decides which half is kept.
+ * games each time it is asked, or luck decides which half is kept. `least` and `most`: where to look for it.
  */
-export async function findStrength(rate: Rate, wish: number, within = 0.01): Promise<number> {
-  let low = LEAST;
-  let high = MOST;
+export async function findStrength(
+  rate: Rate,
+  wish: number,
+  within = 0.01,
+  least = LEAST,
+  most = MOST,
+): Promise<number> {
+  let low = least;
+  let high = most;
   while (high - low > Math.max(1, Math.floor(low * within))) {
     // By halves of the ratio, not of the difference: from 10 to 20 is as far as from 100 to 200.
     const middle = Math.min(high - 1, Math.max(low + 1, between(low, high)));

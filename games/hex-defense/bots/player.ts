@@ -1,11 +1,15 @@
 // Machines that play a whole game by the game's own rules. All of them judge alike (judge.ts); what makes one good and
 // one weak is how often they look, how far they misjudge, how far ahead they think and how much gold they let lie.
 // They compare levels and numbers. They do not say what is fun.
+import type { FormId } from '../content/forms.ts';
 import { isBoss, isShooter, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { type Command, command, newGame, type State, sellValue, step } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
+import type { MapOptions } from '../rules/options.ts';
+import { waveAhead } from '../rules/worth.ts';
 import { chance } from './chance.ts';
+import { CHOOSES, type Choosing, type Former, formerOf } from './forms.ts';
 import { type Field, fieldAt, fieldOf, judge, type Post } from './judge.ts';
 
 export interface Skill {
@@ -44,6 +48,8 @@ export interface Outcome {
   readonly spent: Readonly<Partial<Record<TowerKind, number>>>;
   /** A boss reached the keep. */
   readonly isBossThrough: boolean;
+  /** The last forms it took, in their order, and before or in which wave; only if it took any. */
+  readonly forms?: readonly { readonly form: FormId; readonly wave: number }[];
 }
 
 /** Longer than any game that goes forward: whoever gets here is stuck. */
@@ -70,6 +76,11 @@ export interface Rules {
   readonly lean?: Lean;
   /** How strong the enemies are, in place of what the level says. */
   readonly strength?: number;
+  /** What the game allows, in place of what the level says. */
+  readonly options?: MapOptions;
+  /** The last forms it may take, and how it chooses; if not given, all the game allows, and as such a player does. */
+  readonly forms?: readonly FormId[];
+  readonly by?: Choosing;
   /** Told every order as it is given, with the state just before it. */
   readonly tape?: (state: State, order: Command) => void;
 }
@@ -78,12 +89,15 @@ export interface Rules {
 export function playerOf(level: Level) {
   const field = fieldOf(level);
   return (who: Who, seed: number, rules: Rules = {}): Outcome =>
-    play(fieldAt(field, rules.strength ?? level.strength), SKILLS[who], chance(seed), rules);
+    play(fieldAt(field, rules.strength ?? level.strength), SKILLS[who], chance(seed), { by: CHOOSES[who], ...rules });
 }
 
-function play(field: Field, skill: Skill, draw: () => number, { only, lean, tape }: Rules): Outcome {
-  const { level } = field;
+function play(field: Field, skill: Skill, draw: () => number, rules: Rules): Outcome {
+  const { only, lean, tape, options, forms, by = 'never' } = rules;
+  const level = options ? { ...field.level, options } : field.level;
   const state = newGame(level, 1, false);
+  const former = formerOf(level, by, draw, forms);
+  const taken: { form: FormId; wave: number }[] = [];
   const spent: Partial<Record<TowerKind, number>> = {};
   const open = level.towers.filter((kind) => !only || only.includes(kind));
   const drawn = open
@@ -107,19 +121,20 @@ function play(field: Field, skill: Skill, draw: () => number, { only, lean, tape
         const purse = (state.gold[0] as number) * (1 - skill.idle);
         // Nothing it was waiting for is weighed again before it can pay for it.
         if (wish && wish.cost > purse) break;
-        const next = wish ?? choose(field, state, kinds, likes, skill, draw);
+        const next = wish ?? choose(field, state, kinds, likes, skill, draw, former);
         wish = undefined;
         if (!next) break;
         if (next.cost > purse) {
           wish = next;
           break;
         }
-        let taken = true;
+        let isDone = true;
         for (const order of next.orders) {
           tape?.(state, order);
-          taken &&= command(level, state, order);
+          isDone &&= command(level, state, order);
+          if (isDone && order.type === 'form') taken.push({ form: order.form, wave: waveAhead(level, state) });
         }
-        if (!taken) break;
+        if (!isDone) break;
         spent[next.kind] = (spent[next.kind] ?? 0) + next.cost;
         // In a wave there is time for one thing at a look.
         if (state.phase === 'wave') break;
@@ -132,7 +147,8 @@ function play(field: Field, skill: Skill, draw: () => number, { only, lean, tape
     for (const event of step(level, state)) isBossThrough ||= event.type === 'leak' && isBoss(event.kind);
   }
   const { phase, wave, lives, step: steps } = state;
-  return { won: phase === 'won', wave, livesLost: level.lives - lives, steps, spent, isBossThrough };
+  const outcome = { won: phase === 'won', wave, livesLost: level.lives - lives, steps, spent, isBossThrough };
+  return taken.length > 0 ? { ...outcome, forms: taken } : outcome;
 }
 
 /** The best thing to do by this player's judgement, whether it can pay for it now or must wait. */
@@ -143,6 +159,7 @@ function choose(
   likes: Lean,
   skill: Skill,
   draw: () => number,
+  former: Former,
 ): Choice | undefined {
   const posts: Post[] = state.towers.map(({ q, r, kind, level }) => ({
     at: field.placeOf.get(hexKey({ q, r })) as number,
@@ -151,7 +168,13 @@ function choose(
   }));
   const taken = new Set(posts.map(({ at }) => at));
   // Between waves the next one counts, during a wave the one under way.
-  const { gain } = judge(field, posts, state.phase === 'wave' ? state.wave - 1 : state.wave, skill.ahead);
+  const thinking = judge(
+    field,
+    state.towers.flatMap((tower, i) => former.posts(tower, posts[i] as Post)),
+    state.phase === 'wave' ? state.wave - 1 : state.wave,
+    skill.ahead,
+  );
+  const { gain } = thinking;
   const choices: Choice[] = [];
   const weigh = (orders: readonly Command[], kind: TowerKind, cost: number, worth: number, price = cost) => {
     const rate = (worth / price) * (likes[kind] ?? 1) * (1 + skill.blur * draw());
@@ -172,6 +195,11 @@ function choose(
     if (cost === undefined) continue;
     const { q, r } = field.free[post.at] as { q: number; r: number };
     weigh([{ type: 'upgrade', player: 0, q, r }], post.kind, cost, gain({ ...post, level: post.level + 1 }, post));
+  }
+  for (const [i, tower] of state.towers.entries()) {
+    const { q, r, kind } = tower;
+    for (const { form, cost, gain } of former.choices(state, tower, posts[i] as Post, thinking))
+      weigh([{ type: 'form', player: 0, q, r, form }], kind, cost, gain);
   }
   // A better kind where another stands, which gives a part of its price back. Weighed by the whole price of the new one,
   // or a swap of two that cost about the same would look like a gift, and be made again and again.
