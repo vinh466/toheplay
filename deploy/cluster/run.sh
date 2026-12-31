@@ -111,8 +111,15 @@ fetch() {
   echo "$sha256  $file" | sha256sum --check --quiet - || fail "$url does not match its pinned SHA-256"
 }
 
-free_port() {
-  node -e "const s=require('node:net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"
+# So many free ports on one line, no two alike: each is held until the last is found.
+free_ports() {
+  node -e "
+    const { createServer } = require('node:net');
+    const all = Array.from({ length: Number(process.argv[1]) }, () => createServer().listen(0, '127.0.0.1'));
+    Promise.all(all.map((one) => new Promise((resolve) => one.once('listening', resolve)))).then(() => {
+      console.log(all.map((one) => one.address().port).join(' '));
+      for (const one of all) one.close();
+    });" "$1"
 }
 
 # k3d with its scratch files (such as a hosts file it leaves behind) in the run's folder.
@@ -154,8 +161,8 @@ docker image inspect "$idp_image" >/dev/null 2>&1 || docker pull -q "$idp_image"
 docker image inspect "$K3S_IMAGE" >/dev/null 2>&1 || docker pull -q "$K3S_IMAGE" >/dev/null
 
 # The cluster: one server, k3s's Traefik, the API and the load balancer on free loopback ports.
-api_port="$(free_port)"
-edge_port="$(free_port)"
+ports="$(free_ports 2)"
+read -r api_port edge_port <<<"$ports"
 k3d cluster get "$cluster" >/dev/null 2>&1 && fail "a cluster $cluster exists already"
 log "creating the cluster $cluster (API 127.0.0.1:$api_port, HTTPS 127.0.0.1:$edge_port)"
 created=1
@@ -345,7 +352,7 @@ unlisted="$(game_status "game-nope.$host" "$hello_path")"
 log "GET https://game-nope.$host$hello_path, a host no Ingress names: $unlisted"
 
 # The tests' own database connections use the admin role through a port-forward, so the API's 8 stay within tohe's 10.
-postgres_port="$(free_port)"
+postgres_port="$(free_ports 1)"
 kubectl -n data port-forward --address 127.0.0.1 service/postgres-rw "$postgres_port:5432" >"$work/port-forward.log" 2>&1 &
 background+=($!)
 for _ in $(seq 1 50); do
@@ -355,7 +362,7 @@ done
 grep -q 'Forwarding from' "$work/port-forward.log" || fail "the port-forward to PostgreSQL did not start"
 
 # The browser reaches the provider at the address the API uses, through a port-forward (apps/play/e2e/deployed.ts).
-idp_port="$(free_port)"
+idp_port="$(free_ports 1)"
 kubectl -n idp port-forward --address 127.0.0.1 service/mock-idp "$idp_port:8080" >"$work/idp-forward.log" 2>&1 &
 background+=($!)
 for _ in $(seq 1 50); do
