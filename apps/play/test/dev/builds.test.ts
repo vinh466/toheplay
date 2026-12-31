@@ -96,13 +96,13 @@ describe("prod's headers", () => {
 });
 
 it('the games are those with a manifest, and the API learns what each may save', () => {
-  const games = sourceGames(join(repoRoot, 'games'));
+  const games = sourceGames(repoRoot);
   expect(games.map(({ manifest }) => manifest.id)).toEqual(
     expect.arrayContaining(['hello', 'hex-defense', 'tap-merge']),
   );
   expect(knownGames(games)).toMatch(/^[a-z0-9-]+:\d+(,[a-z0-9-]+:\d+)*$/);
   const dir = join(root, 'manifests');
-  mkdirSync(join(dir, 'broken'), { recursive: true });
-  writeFileSync(join(dir, 'broken/game.json'), '{');
+  mkdirSync(join(dir, 'games/broken'), { recursive: true });
+  writeFileSync(join(dir, 'games/broken/game.json'), '{');
   expect(sourceGames(dir)).toEqual([]);
 });

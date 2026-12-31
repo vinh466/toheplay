@@ -139,7 +139,7 @@ export class Player {
   }
 
   private async open(game: string): Promise<void> {
-    const games = sourceGames(join(repoRoot, 'games')).map(({ manifest }) => manifest.id);
+    const games = sourceGames(repoRoot).map(({ manifest }) => manifest.id);
     // The hub says it too, but only the patience with a slow game would end the wait for it.
     if (game !== '' && !games.includes(game)) throw new Error(`no game "${game}"; there are: ${games.join(', ')}`);
     // The same device in a new browser context: a clock that was held once is held for every later page of its context.

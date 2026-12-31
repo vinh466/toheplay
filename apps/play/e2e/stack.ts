@@ -43,12 +43,6 @@ export interface Stack {
   close(): Promise<void>;
 }
 
-/** The addresses a browser uses when it reaches the stack through another server (front.ts). */
-export interface Shown {
-  readonly play: string;
-  game(id: string): string;
-}
-
 function selfSignedCertificate(dir: string): Tls {
   const key = join(dir, 'key.pem');
   const cert = join(dir, 'cert.pem');
@@ -263,11 +257,8 @@ async function startApiOnce(
   }
 }
 
-/**
- * Starts the stack; needs `pnpm build` first. On any failure it stops what it started. With `shown`, the build and the
- * games' headers name those addresses instead of the stack's own.
- */
-export async function startStack(shelf: 'fixtures' | 'players', shown?: Shown): Promise<Stack> {
+/** Starts the stack; needs `pnpm build` first. On any failure it stops what it started. */
+export async function startStack(shelf: 'fixtures' | 'players'): Promise<Stack> {
   const work = mkdtempSync(join(tmpdir(), 'toheplay-play-e2e-'));
   const closers: (() => Promise<void>)[] = [];
   const close = async () => {
@@ -335,7 +326,7 @@ export async function startStack(shelf: 'fixtures' | 'players', shown?: Shown): 
 
     const origins: Record<string, string> = {};
     for (const game of served) {
-      const playersOrigin = shown?.play ?? play.origin;
+      const playersOrigin = play.origin;
       const server = await startGameServer({ root: game.dist, version: game.version, playersOrigin, tls });
       closers.push(server.close);
       origins[game.id] = server.origin;
@@ -354,10 +345,8 @@ export async function startStack(shelf: 'fixtures' | 'players', shown?: Shown): 
         env: {
           ...env,
           ...(shelf === 'fixtures' ? { TOHE_PLAY_E2E: '1' } : {}),
-          VITE_TOHE_GAME_ORIGINS: JSON.stringify(
-            shown ? Object.fromEntries(Object.keys(origins).map((id) => [id, shown.game(id)])) : origins,
-          ),
-          TOHE_PLAYERS_ORIGIN: shown?.play ?? play.origin,
+          VITE_TOHE_GAME_ORIGINS: JSON.stringify(origins),
+          TOHE_PLAYERS_ORIGIN: play.origin,
         },
       },
     );

@@ -11,14 +11,17 @@ export interface Answer {
 }
 
 export interface Asking {
-  /** Sent as JSON, by POST; without one it is a GET. */
+  /** Sent as JSON, by POST; without this or `form` it is a GET. */
   readonly json?: unknown;
+  /** Sent as a page's form. */
+  readonly form?: Readonly<Record<string, string>>;
   readonly cookie?: string;
 }
 
-export function ask(url: string, { json, cookie }: Asking = {}): Promise<Answer> {
+export function ask(url: string, { json, form, cookie }: Asking = {}): Promise<Answer> {
   const { host, port, pathname, search, origin } = new URL(url);
-  const body = json === undefined ? undefined : JSON.stringify(json);
+  const body = json === undefined ? form && new URLSearchParams(form).toString() : JSON.stringify(json);
+  const type = form ? 'application/x-www-form-urlencoded' : 'application/json';
   return new Promise((done, fail) => {
     const asked = request(
       {
@@ -26,7 +29,7 @@ export function ask(url: string, { json, cookie }: Asking = {}): Promise<Answer>
         headers: {
           host,
           // The API takes a change only from its own page (identity §5.3).
-          ...(body && { origin, 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }),
+          ...(body && { origin, 'content-type': type, 'content-length': Buffer.byteLength(body) }),
           ...(cookie && { cookie }),
         },
       },

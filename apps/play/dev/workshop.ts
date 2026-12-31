@@ -15,14 +15,12 @@ export class Workshop {
   readonly api: Part<number>;
   private readonly packages: Part<undefined>;
   private readonly gameParts = new Map<string, Part<Files>>();
-  private readonly gamesDir: string;
   private readonly root: string;
   private readonly tell: (standing: Standing, ms: number) => void;
 
   constructor(root: string, api: Api, tell: (standing: Standing, ms: number) => void) {
     this.root = root;
     this.tell = tell;
-    this.gamesDir = join(root, 'games');
     const packagesDir = join(root, 'packages');
     const stampOfPackages = () => stampOf(packagesDir);
     this.packages = new Part({
@@ -39,7 +37,7 @@ export class Workshop {
     /** With what they stand on. A package that does not build leaves its last build, and they stand on that. */
     const on = (stamp: () => string) => () => `${this.packages.standing.build}\n${stamp()}`;
     // The hub's build reads every manifest, and the API which games there are.
-    const manifests = () => stampOfFiles(manifestFiles(this.gamesDir));
+    const manifests = () => stampOfFiles(manifestFiles(root));
     this.hub = new Part({
       id: 'hub',
       stamp: on(() => `${stampOf(join(root, 'apps/play'), NOT_BUILT)}\n${manifests()}`),
@@ -58,7 +56,7 @@ export class Workshop {
   }
 
   games(): SourceGame[] {
-    return sourceGames(this.gamesDir);
+    return sourceGames(this.root);
   }
 
   game(id: string): Part<Files> | undefined {

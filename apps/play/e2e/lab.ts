@@ -2,7 +2,6 @@
 // open, look at and drive. `pnpm lab` builds first, then runs this.
 //
 //   pnpm lab                  starts the stack with a signed-in player, prints the addresses, stays up until stopped
-//   pnpm lab open             the same behind one link, already signed in, for a person's own browser (front.ts)
 //   pnpm lab shots [name...]  saves a picture of every screen (screens.ts), or of those named, and stops
 //   pnpm lab studio           the Studio of the tower defense, where its levels are drawn; needs no stack, so no Docker
 //
@@ -11,12 +10,14 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { type Browser, chromium } from '@playwright/test';
-import { type Front, type State, startFront } from './front.ts';
+import { type Browser, type BrowserContext, chromium } from '@playwright/test';
 import { CHROMIUM_ARGS, publishStack } from './harness.ts';
 import { type Screen, screens, type Tools } from './screens.ts';
 import { repoRoot, type Stack, startStack } from './stack.ts';
 import { type Backend, join as joinNewPlayer, openBackend } from './support.ts';
+
+/** A browser that is signed in. */
+type State = Awaited<ReturnType<BrowserContext['storageState']>>;
 
 const LAB_FILE = join(repoRoot, '.dev/lab.json');
 const SHOTS = join(repoRoot, '.dev/shots');
@@ -132,26 +133,13 @@ function printAddresses(stack: Stack): void {
   console.log(`lab: signed in as ${PLAYER} in ${LAB_FILE}; stop with Ctrl+C or: kill ${process.pid}`);
 }
 
-async function stayUp(stack: Stack, backend: Backend, browser: Browser): Promise<State> {
+async function stayUp(stack: Stack, backend: Backend, browser: Browser): Promise<void> {
   const storageState = await signIn(browser, backend, PLAYER);
   await browser.close();
   const lab = { pid: process.pid, play: `${stack.play}/play/`, games: stack.games, databaseUrl: stack.databaseUrl };
   mkdirSync(dirname(LAB_FILE), { recursive: true });
   // The player's session is in it: a throwaway stack's, but nobody else's business.
   writeFileSync(LAB_FILE, `${JSON.stringify({ ...lab, storageState }, null, 2)}\n`, { mode: 0o600 });
-  return storageState;
-}
-
-/** One fixed port, so a forwarded one stays the same from run to run. 7600 is uat's (scripts/uat.ts). */
-async function openFront(): Promise<Front> {
-  const port = Number(process.env.TOHE_LAB_PORT ?? 7650);
-  try {
-    return await startFront(port);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
-    console.error(`lab: port ${port} is taken, perhaps by another "pnpm lab open"; stop it, or set TOHE_LAB_PORT`);
-    process.exit(1);
-  }
 }
 
 /** A page and a small server of the game's own (games/hex-defense/tools/studio.ts). Resolves when it has stopped. */
@@ -171,8 +159,8 @@ function runStudio(): Promise<number> {
 }
 
 const [command, ...names] = process.argv.slice(2);
-if (command !== undefined && command !== 'shots' && command !== 'open' && command !== 'studio') {
-  console.error('usage: pnpm lab [open | shots [screen...] | studio]');
+if (command !== undefined && command !== 'shots' && command !== 'studio') {
+  console.error('usage: pnpm lab [shots [screen...] | studio]');
   process.exit(2);
 }
 if (command === 'studio') process.exit(await runStudio());
@@ -187,8 +175,7 @@ let asked: string | undefined;
 void stop.then((why) => {
   asked = why;
 });
-const front = command === 'open' ? await openFront() : undefined;
-const stack = await startStack('players', front?.shown);
+const stack = await startStack('players');
 publishStack(stack);
 const { backend, close } = openBackend();
 let browser: Browser | undefined;
@@ -200,20 +187,13 @@ try {
       const why = await Promise.race([takeShots(stack, backend, browser, names), stop]);
       if (why !== true) process.exitCode = 1;
     } else {
-      const state = await stayUp(stack, backend, browser);
-      if (front) {
-        front.open(stack, state);
-        console.log(`\nlab: open this in Chrome or Edge, signed in as ${PLAYER}:\n\n    ${front.link}\n`);
-        console.log('lab: stop with Ctrl+C');
-      } else {
-        printAddresses(stack);
-      }
+      await stayUp(stack, backend, browser);
+      printAddresses(stack);
       console.log(`lab: stopping (${await stop})`);
     }
   }
 } finally {
   await browser?.close();
-  await front?.close();
   await close();
   await stack.close();
   // Only this run's file: another `pnpm lab` in this checkout may have written its own since.

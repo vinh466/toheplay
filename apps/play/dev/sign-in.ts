@@ -23,12 +23,8 @@ async function begin(play: string, subject: string): Promise<{ query: string; co
   if (started.status !== 200) throw new Error(`the sign-in does not start: ${started.status} ${started.body}`);
   const { url } = JSON.parse(started.body) as { url: string };
   // What the person does there: types the account's name and sends the form.
-  const sent = await fetch(url, {
-    method: 'POST',
-    body: new URLSearchParams({ username: subject, claims: '' }),
-    redirect: 'manual',
-  });
-  const back = sent.headers.get('location');
+  const sent = await ask(url, { form: { username: subject, claims: '' } });
+  const back = sent.location;
   if (sent.status !== 302 || !back) throw new Error(`the sign-in provider answers ${sent.status} without a way back`);
   return { query: new URL(back).search.slice(1), cookies: started.cookies };
 }

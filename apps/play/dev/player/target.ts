@@ -33,12 +33,18 @@ function uatAccount(): Account {
   return { subject: `agent-${ownName()}-${short}`, username: `may.${short}` };
 }
 
-/** The one place that knows how an invite to `uat` is come by: its own command. */
+/**
+ * The one place that knows how an invite to `uat` is come by: its own command, which shows a code to a terminal only.
+ * `script` is that terminal, and writes it nowhere.
+ */
 async function uatInvite(): Promise<string> {
-  const [command = '', ...args] = (process.env.TOHE_UAT_INVITE ?? 'pnpm uat invite').split(' ');
-  const { stdout, stderr, status, error } = spawnSync(command, args, { cwd: repoRoot, encoding: 'utf8' });
-  const code = inviteIn(`${stdout}\n${stderr}`);
-  if (!code) throw new Error(`"${command} ${args.join(' ')}" gave no invite (exit ${status}): ${error ?? stderr}`);
+  const command = process.env.TOHE_UAT_INVITE ?? 'node scripts/uat.ts invite --label agent';
+  const { stdout, stderr, status, error } = spawnSync('script', ['-qec', command, '/dev/null'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  const code = inviteIn(stdout);
+  if (!code) throw new Error(`"${command}" gave no invite (exit ${status}): ${error?.message ?? `${stdout}${stderr}`}`);
   return code;
 }
 
