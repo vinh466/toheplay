@@ -2,17 +2,7 @@
 // speaks of. Pure, like where.ts, and asked by the same test about every glass.
 import type { Known } from './journey.ts';
 import type { Thing } from './what.ts';
-import {
-  type Box,
-  broken,
-  FONTS,
-  type Font,
-  type Glass,
-  type Kit,
-  type Placer,
-  type Sides,
-  standsUpright,
-} from './where.ts';
+import { type Box, broken, FONTS, type Font, type Glass, type Kit, type Placer, type Sides, shapeOf } from './where.ts';
 
 const GAP = 8;
 const WIDE = 0.9;
@@ -28,6 +18,9 @@ export const ENDING = { x: 18, y: 16, title: 29, line: 19, about: 24 } as const;
 export const SCOUT = { head: 48, past: 7, beside: 14, close: 6 } as const;
 export const HARBOUR = { x: 14, y: 14, name: 28, line: 18 } as const;
 
+/** A name goes up so far from under its island where the plate is in the way: farther up it would be another's. */
+const CREEPS = 130;
+
 const apart = (a: Box, b: Box): boolean => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
 const inside = (a: Box, b: Box): boolean =>
   a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
@@ -38,11 +31,12 @@ const plateWide = (w: number, isUpright: boolean): number => (isUpright ? 430 : 
 
 /** What of the glass the sea leaves to the HUD while one sails, in the page's points. */
 export function seaRoom({ width, height, insets, measure }: Glass): Sides {
-  const isUpright = standsUpright(width, height);
+  // On a low glass the plate stands beside the islands, else under them.
+  const isBeside = shapeOf(width / measure, height / measure) === 'low';
   return {
     top: insets.top + 58 * measure,
-    right: insets.right + (isUpright ? 0 : (plateWide(width / measure, false) + 16) * measure),
-    bottom: insets.bottom + (isUpright ? 178 : 12) * measure,
+    right: insets.right + (isBeside ? (plateWide(width / measure, false) + 16) * measure : 0),
+    bottom: insets.bottom + (isBeside ? 12 : 178) * measure,
     left: insets.left,
   };
 }
@@ -199,7 +193,8 @@ function standIslands(kit: Kit, harbour: Thing): void {
   const headHigh = Math.max(words, 2 * TILE);
   const high = 2 * HARBOUR.y + headHigh + 10 + sailHigh;
   const [x, y] = [isUpright ? (w - wide) / 2 : right - wide, bottom - high];
-  put(harbour, { x, y, w: wide, h: high }, { title, lines });
+  const plate = { x, y, w: wide, h: high };
+  put(harbour, plate, { title, lines });
   const lit = corner('sum');
   if (lit?.face.as === 'sum') {
     const long = widthOf(lit.face.text, FONTS.first) + 48;
@@ -231,7 +226,11 @@ function standIslands(kit: Kit, harbour: Thing): void {
     const isIn = middle > left && middle < right;
     const wished = middle - long / 2;
     const x = isIn ? Math.min(Math.max(wished, left), right - long) : wished;
-    const wish = { x, y: at.y / measure, w: long, h: tall };
+    // Where the plate covers the near shore of an island, its name stands over the plate.
+    const isOver = x < plate.x + plate.w && x + long > plate.x;
+    const lowest = plate.y - GAP - tall;
+    const under = at.y / measure;
+    const wish = { x, y: isOver && under < lowest + CREEPS ? Math.min(under, lowest) : under, w: long, h: tall };
     const isFree = (box: Box) => inside(box, free) && taken.every((other) => apart(box, other));
     // Under it, or over the sea beside it when the plate is in the way.
     const box = isFree(wish) || !isPicked(thing) ? wish : kit.clear(wish, free);

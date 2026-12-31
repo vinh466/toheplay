@@ -3,7 +3,8 @@
 import type { WebGLRenderer } from 'three';
 import { seaRoom } from './hud/journey-where.ts';
 import { type Glass, standsUpright } from './hud/where.ts';
-import { createIslands, type Islands, type Shore } from './scene/islands.ts';
+import { createIslands, type Islands, MAKING_MS, type Shore } from './scene/islands.ts';
+import { createStock, type StockOf } from './scene/isle.ts';
 import { el } from './ui/dom.ts';
 
 export interface Voyage {
@@ -12,17 +13,21 @@ export interface Voyage {
   readonly isOpen: boolean;
   /** Another picture is needed. */
   readonly busy: boolean;
+  /** It may be opened soon, at this island: makes a little more of what is seen then. Costs nothing once it is made. */
+  makeReady(road: readonly Shore['land'][], at: number): void;
   open(shores: readonly Shore[], picked: number, glass: Glass): void;
   close(): void;
   fit(glass: Glass): void;
   draw(now: number): void;
+  /** Nothing else moves, but the mist does. */
+  drift(now: number): void;
   /** Draws it as it is, and nothing moves on. */
   show(): void;
   places(): readonly { readonly x: number; readonly y: number }[];
   goTo(index: number): void;
   dive(index: number, done: () => void): void;
 }
-export interface VoyageOf {
+export interface VoyageOf extends Pick<StockOf, 'pieces' | 'isFine'> {
   readonly renderer: WebGLRenderer;
   readonly calm: boolean;
   /** The hub lets the game go on. */
@@ -38,13 +43,19 @@ const TAP = 9;
 /** Its speed is that of the last moments. */
 const SPEED_MS = 90;
 
-export function createVoyage({ renderer, calm, isAwake, isDouble, pick }: VoyageOf): Voyage {
+export function createVoyage({ renderer, calm, pieces, isFine, isAwake, isDouble, pick }: VoyageOf): Voyage {
   const element = el('div', 'sea');
   let islands: Islands | undefined;
   /** The sky of the land, for the page around the picture, while the sea has its own. */
   let sky = '';
   let isDiving = false;
   let stale = false;
+  const stock = createStock({
+    ...{ pieces, isFine },
+    changed: () => {
+      stale = true;
+    },
+  });
   let finger: { readonly id: number; readonly from: Spot; last: Spot; way: Spot[]; isDrag: boolean } | undefined;
 
   const spotOf = ({ clientX, clientY, timeStamp }: MouseEvent): Spot => {
@@ -112,11 +123,12 @@ export function createVoyage({ renderer, calm, isAwake, isDouble, pick }: Voyage
     get busy() {
       return stale || (islands?.busy ?? false);
     },
+    makeReady: (road, at) => void stock.makeReady(road, at, MAKING_MS),
     open(shores, picked, glass) {
       if (islands) return;
       const { style } = document.documentElement;
       sky = style.getPropertyValue('--sky');
-      islands = createIslands(renderer, shores, { calm, onSky: (own) => style.setProperty('--sky', own) });
+      islands = createIslands(renderer, shores, { calm, stock, onSky: (own) => style.setProperty('--sky', own) });
       islands.goTo(picked);
       fit(glass);
     },
@@ -128,9 +140,11 @@ export function createVoyage({ renderer, calm, isAwake, isDouble, pick }: Voyage
     },
     fit,
     draw(now) {
+      const was = stale;
       stale = false;
-      islands?.draw(now);
+      islands?.draw(now, was);
     },
+    drift: (now) => islands?.drift(now),
     show() {
       stale = false;
       islands?.show();

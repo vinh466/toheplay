@@ -191,7 +191,8 @@ export type Shape = 'upright' | 'wide' | 'low';
 const LOW_GLASS = 480;
 /** The glass stands, or is so nearly square that things are laid out as if it did. The sea is told so too. */
 export const standsUpright = (w: number, h: number): boolean => w <= h * 1.15;
-const shapeOf = (w: number, h: number): Shape => (standsUpright(w, h) ? 'upright' : h < LOW_GLASS ? 'low' : 'wide');
+export const shapeOf = (w: number, h: number): Shape =>
+  standsUpright(w, h) ? 'upright' : h < LOW_GLASS ? 'low' : 'wide';
 
 const TIMES: Readonly<Record<ValueOf<'size'>, number>> = { small: 0.85, auto: 1, large: 1.2 };
 

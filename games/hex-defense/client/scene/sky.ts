@@ -47,12 +47,19 @@ interface Part {
   readonly high: number;
 }
 
-export function createSky(scene: Scene, bounds: Bounds, lamps: Lamps, onLight: OnLight): Sky {
+/** `dots`: how fine the picture of the shadows is, each way. */
+export function createSky(
+  scene: Scene,
+  bounds: Bounds,
+  lamps: Lamps,
+  onLight: OnLight,
+  dots = bounds.reach > 20 ? 2048 : 1024,
+): Sky {
   const { middle, reach } = bounds;
   const fill = new HemisphereLight();
   const sun = new DirectionalLight();
   sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(reach > 20 ? 2048 : 1024);
+  sun.shadow.mapSize.setScalar(dots);
   sun.shadow.normalBias = 0.03;
   // Kept from picture to picture: what throws one stands still.
   sun.shadow.autoUpdate = false;

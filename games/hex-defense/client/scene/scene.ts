@@ -29,7 +29,7 @@ import type { Pieces } from './pieces.ts';
 import { type Block, SEA, SQRT3, surfaceAt, toHex, toWorld } from './place.ts';
 import { createRig, FAR, type Rig } from './rig.ts';
 import { createSky } from './sky.ts';
-import { createWater } from './water.ts';
+import { createWater, layShore, shoreOf } from './water.ts';
 
 export interface Preview {
   readonly hex: Hex;
@@ -147,7 +147,7 @@ export function createScene(
   const scenery = withIslets(map);
   const land = buildLand(map, scenery, pieces).map((square) => landMesh(square, materials.ground.material));
   scene.add(...land.map(({ mesh }) => mesh));
-  const water = createWater(scene, scenery, pieces, bounds, light.night);
+  const water = createWater(scene, layShore(shoreOf(scenery, pieces, bounds)), light.night);
   const actors = createActors(scene, map, pieces, materials, lamps, calm, light.night);
   const sky = createSky(scene, bounds, lamps, (hour, from, to, share) => {
     palette.paint(from, to, share, season);

@@ -1,51 +1,31 @@
-// The islands of the campaign in one sea, each a small likeness made of its own cells. It has the renderer to itself while
-// it is open, and `dispose` gives back all it made. Few draws, whatever there is to see: every kind of thing is one mesh
-// for all islands together.
-import {
-  type BufferGeometry,
-  CircleGeometry,
-  Color,
-  ConeGeometry,
-  CylinderGeometry,
-  DirectionalLight,
-  HemisphereLight,
-  InstancedMesh,
-  type Material,
-  MathUtils,
-  Matrix4,
-  MeshBasicMaterial,
-  MeshLambertMaterial,
-  Scene,
-  Vector3,
-  type WebGLRenderer,
-} from 'three';
-import { LAMPS } from '../../content/lamps.ts';
-import { DIRECTIONS, hexKey } from '../../rules/hex.ts';
-import type { Season } from '../../rules/level.ts';
-import type { GameMap } from '../../rules/map.ts';
+// The islands of the campaign in one sea: each is the land itself (isle.ts), as large as another, and the sea around
+// them is one (open-sea.ts). It has the renderer to itself while it is open. Each island is drawn by a camera of its
+// own: the one of the sea, moved to where it would be if that land were not small. So nothing of a land is changed, and
+// going down to one ends where the player begins on it.
+import { MathUtils, Vector3, type WebGLRenderer } from 'three';
+import type { Level } from '../../rules/level.ts';
 import {
   type Bounds,
   boundsOf,
   createCamera,
   leaveRoom,
   lookAt,
+  pictured,
   type Room,
   seenAt,
   TILT,
   type View,
 } from './camera.ts';
-import { LIGHTS } from './hours.ts';
-import { SEA, SQRT3, surfaceAt, toWorld } from './place.ts';
+import { around, type Isle, MADE, mainHour, type Stock, seaAt } from './isle.ts';
+import { BETWEEN, createOpenSea, type OpenSea, type Spot } from './open-sea.ts';
+import { SQRT3 } from './place.ts';
 
 export interface Shore {
-  readonly map: GameMap;
-  readonly season: Season;
+  readonly land: Pick<Level, 'map' | 'look' | 'waves'>;
   readonly isOpen: boolean;
-  /** How many of its lamps are lit. */
-  readonly lit: number;
 }
 export interface Islands {
-  /** It is on its way somewhere: another picture is needed. */
+  /** It is on its way somewhere, or an island is still being made: another picture is needed. */
   readonly busy: boolean;
   /** `isUpright`: the way goes up the glass, else to the right. */
   resize(width: number, height: number, room: Room, unit: number, isUpright: boolean): void;
@@ -61,185 +41,61 @@ export interface Islands {
   dive(index: number, done: () => void): void;
   /** Where each one's name belongs, in the page's points, and then where the way goes on after the last. */
   places(): { readonly x: number; readonly y: number }[];
-  draw(now: number): void;
+  /** `isStale`: something of it looks another way since the last picture. */
+  draw(now: number, isStale?: boolean): void;
+  /** Nothing goes anywhere, and still the mist drifts and the lights of the way wander: a picture now and then. */
+  drift(now: number): void;
   /** Draws it as it is: nothing moves on, and no way comes to its end. */
   show(): void;
   dispose(): void;
 }
 
 /** How wide each island is, whatever its land, so that a small one is no smaller to the finger. */
-const ACROSS = 6.4;
+export const ACROSS = 6.4;
+/** The last of them is still to come, and farther off. */
+const FARTHER = 3.6;
 /** From one to the next: along the way, and to the side in turn. Upright the way goes up, else to the right. */
-const UPRIGHT = { along: 6.3, aside: 2.55 } as const;
-const SIDEWAYS = { along: 6.9, aside: 1.5 } as const;
-/** How much of the free glass one island takes: across and down, upright and lying. Its neighbours are to be seen too. */
-const SHARE = { upright: [0.47, 0.47], lying: [0.36, 0.66] } as const;
+const UPRIGHT = { along: 7.8, aside: 1.55 } as const;
+const SIDEWAYS = { along: 7, aside: 1.3 } as const;
+/** Points for one of the sea's lengths, at most. */
+const LARGEST = 76;
+/** An island and its water reach so far around its middle. */
+const REACH = 4.6;
+/** Making one takes no longer of a picture than this, or than one step. */
+export const MAKING_MS = 6;
 const DIVE_MS = 620;
 /** The view covers this much of what is left in so many milliseconds. */
 const FOLLOWS_MS = 190;
 /** A finger that lets go at speed still carries the sea so far, but never by more than from one island to the next. */
 const CARRY_MS = 220;
-
-const colours = (names: Readonly<Record<string, string>>) =>
-  Object.fromEntries(Object.entries(names).map(([name, value]) => [name, new Color(value)])) as Record<string, Color>;
-/** The seasons as in the land itself, in the few tones that are left at this size. */
-const GRASS: Readonly<Record<Season, readonly Color[]>> = {
-  green: [new Color('#7cc46a'), new Color('#8bd077'), new Color('#70b862')],
-  autumn: [new Color('#dfa24f'), new Color('#e8b15f'), new Color('#cf9145')],
-  snow: [new Color('#e4eef6'), new Color('#f2f8fc'), new Color('#d6e3ee')],
-};
-const TREES: Readonly<Record<Season, Color>> = {
-  green: new Color('#3f8f56'),
-  autumn: new Color('#b8562f'),
-  snow: new Color('#6f97a5'),
-};
-const OWN = colours({
-  road: '#ecd6a4',
-  river: '#57bfe0',
-  rock: '#a49fb4',
-  wall: '#f3ecdf',
-  roof: '#4f6fd0',
-  buoy: '#ffffff',
-  flame: '#ffc53d',
-});
-/** What is closed lies in mist: there is no colour of its own in it, only lighter and darker water. */
-const MIST = [new Color('#2c7288'), new Color('#b9dbe2')] as const;
+/** While only the mist moves, thirty pictures a second are enough; and where one takes longer than this to be seen, a
+ * fifth of the time is. */
+const DRIFT_MS = 32;
+const LONG_MS = 25;
 
 /** Where the islands lie around the way, in the order of the campaign. */
-const placeOf = (index: number, isUpright: boolean) => {
+const placeOf = (index: number, isUpright: boolean): Spot => {
   const { along, aside } = isUpright ? UPRIGHT : SIDEWAYS;
   const side = index % 2 === 0 ? -aside : aside;
   return isUpright ? { x: side, z: -index * along } : { x: index * along, z: side };
 };
+/** How far an island reaches down the picture from its middle, for one as wide as `ACROSS`. */
+const sizeOf = ({ left, right, top, bottom }: Bounds, across: number) =>
+  across / Math.max(right - left, (bottom - top) * 0.92);
 
 export function createIslands(
   renderer: WebGLRenderer,
   shores: readonly Shore[],
-  { calm, onSky }: { readonly calm: boolean; onSky(colour: string): void },
+  { calm, stock, onSky }: { readonly calm: boolean; readonly stock: Stock; onSky(colour: string): void },
 ): Islands {
-  const scene = new Scene();
   const camera = createCamera();
   /** Another one to find places with, which sees only what the HUD leaves free. */
   const scout = createCamera();
-  const light = LIGHTS.day;
-  scene.background = light.sky;
-  onSky(`#${light.sky.getHexString()}`);
-  const sun = new DirectionalLight(light.sun, light.sunPower);
-  sun.position.set(-3, 6, 3.4);
-  scene.add(sun, new HemisphereLight(light.above, light.below, light.fillPower));
-
-  const plain = new MeshLambertMaterial();
-  const bright = new MeshBasicMaterial();
-  const materials: Material[] = [plain, bright];
-  const geometries: BufferGeometry[] = [];
-  const meshes: InstancedMesh[] = [];
-
-  const lands = shores.map(({ map }) => {
-    const { left, right, top, bottom, middle } = boundsOf(map);
-    return { middle, size: ACROSS / Math.max(right - left, (bottom - top) * 0.92) };
-  });
-  /** Things of one kind, on all islands: `put` is told where in the measures of its own land. */
-  interface Kind {
-    readonly mesh: InstancedMesh;
-    readonly at: { island: number; x: number; y: number; z: number; wide: number; high: number }[];
-  }
-  const kinds: Kind[] = [];
-  function kind(
-    geometry: BufferGeometry,
-    material: Material,
-    list: { spot: Kind['at'][number]; colour: Color }[],
-  ): void {
-    geometries.push(geometry);
-    if (list.length === 0) return;
-    const mesh = new InstancedMesh(geometry, material, list.length);
-    list.forEach(({ colour }, i) => {
-      mesh.setColorAt(i, colour);
-    });
-    // The whole way is one mesh, and most of it is in sight or nothing is.
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    meshes.push(mesh);
-    kinds.push({ mesh, at: list.map(({ spot }) => spot) });
-  }
-
-  const misty = (colour: Color, isOpen: boolean): Color => {
-    if (isOpen) return colour;
-    const { r, g, b } = colour;
-    return MIST[0].clone().lerp(MIST[1], Math.sqrt(0.21 * r + 0.72 * g + 0.07 * b) * 0.8);
-  };
-  type Listed = Parameters<typeof kind>[2];
-  const cells: Listed = [];
-  const trees: Listed = [];
-  const walls: Listed = [];
-  const roofs: Listed = [];
-  const shallows: Listed = [];
-  const foams: Listed = [];
-  const flames: Listed = [];
-  shores.forEach(({ map, season, isOpen, lit }, island) => {
-    const tones = GRASS[season];
-    for (const cell of map.cells) {
-      const { x, z } = toWorld(cell.q, cell.r);
-      const y = surfaceAt(map, cell);
-      const { ground } = cell;
-      const own =
-        ground === 'road' ? OWN.road : ground === 'river' ? OWN.river : ground === 'rock' ? OWN.rock : undefined;
-      const grass = tones[(cell.q * 7 + cell.r * 13) % 3 === 0 ? 1 : (cell.q + cell.r) % 2 === 0 ? 0 : 2] as Color;
-      cells.push({ spot: { island, x, y, z, wide: 0.99, high: y - SEA + 0.35 }, colour: misty(own ?? grass, isOpen) });
-      if (ground === 'tree')
-        trees.push({ spot: { island, x, y, z, wide: 0.78, high: 1.5 }, colour: misty(TREES[season], isOpen) });
-      const isCoast = DIRECTIONS.some(({ q, r }) => !map.byKey.has(hexKey({ q: cell.q + q, r: cell.r + r })));
-      if (!isCoast) continue;
-      shallows.push({ spot: { island, x, y: SEA - 0.3, z, wide: 2.5, high: 1 }, colour: misty(light.shallow, isOpen) });
-      foams.push({ spot: { island, x, y: SEA - 0.2, z, wide: 1.4, high: 1 }, colour: misty(light.foam, isOpen) });
-    }
-    const { x, z } = toWorld(map.keep.q, map.keep.r);
-    const y = surfaceAt(map, map.keep);
-    // The keep is as large on every island, for by it one knows them as places to hold.
-    const large = 1 / (lands[island]?.size ?? 1);
-    walls.push({
-      spot: { island, x, y, z, wide: 0.42 * large, high: 0.72 * large },
-      colour: misty(OWN.wall as Color, isOpen),
-    });
-    roofs.push({
-      spot: { island, x, y: y + 0.72 * large, z, wide: 0.56 * large, high: 0.62 * large },
-      colour: misty(OWN.roof as Color, isOpen),
-    });
-    for (let i = 0; i < lit; i++) {
-      const aside = (i - (LAMPS.length - 1) / 2) * 1.6 * large;
-      flames.push({
-        spot: { island, x: x + aside, y: y + 0.35 * large, z: z + 0.3 * large, wide: 0.25 * large, high: 0.62 * large },
-        colour: OWN.flame as Color,
-      });
-    }
-  });
-
-  /** Six sides and a lid, its top at 0 and its foot at -1; nobody sees it from below. */
-  const prism = () => {
-    const made = new CylinderGeometry(1, 1, 1, 6).translate(0, -0.5, 0);
-    made.setDrawRange(0, 12 * 3 + 6 * 3);
-    return made;
-  };
-  // Flat ones, one on the other: the wider the lower.
-  const flat = () => new CircleGeometry(1, 6, Math.PI / 6).rotateX(-Math.PI / 2);
-  kind(flat(), bright, shallows);
-  kind(flat(), bright, foams);
-  kind(prism(), plain, cells);
-  kind(new ConeGeometry(1, 1, 6).translate(0, 0.5, 0), plain, trees);
-  kind(new CylinderGeometry(0.86, 1, 1, 8).translate(0, 0.5, 0), plain, walls);
-  kind(new ConeGeometry(1, 1, 8).translate(0, 0.5, 0), plain, roofs);
-  kind(new ConeGeometry(1, 1, 8).translate(0, 0.5, 0), bright, flames);
-  // The way from one to the next, and a last piece that leads on: stones in the water.
-  const STONES = 5;
-  const stoneGeometry = flat();
-  geometries.push(stoneGeometry);
-  const stones = new InstancedMesh(stoneGeometry, bright, shores.length * STONES);
-  stones.frustumCulled = false;
-  scene.add(stones);
-  meshes.push(stones);
-  shores.forEach((_, i) => {
-    const isOpen = shores[i + 1]?.isOpen === true;
-    for (let n = 0; n < STONES; n++) stones.setColorAt(i * STONES + n, misty(OWN.buoy as Color, isOpen));
-  });
+  /** And one for each island in turn. */
+  const own = createCamera();
+  const colours = [...shores.map(({ land }) => seaAt(mainHour(land))), seaAt('dusk')];
+  let sea: OpenSea | undefined;
+  onSky(`#${BETWEEN.getHexString()}`);
 
   let isUpright = true;
   let [width, height, unit] = [1, 1, 1];
@@ -249,65 +105,109 @@ export function createIslands(
   let view = target;
   let drawn: View | undefined;
   let last = 0;
+  /** How long the last picture took, once the next was asked for. */
+  let took: number | undefined;
+  /** Seconds in which it moved. */
+  let drifted = 0;
   let diving: { readonly index: number; readonly from: View; since: number; readonly done: () => void } | undefined;
+
+  const lands = shores.map(({ land }) => land);
+  const isleAt = (index: number): Isle => {
+    const shore = shores[index];
+    return shore ? stock.of(shore.land) : stock.farther();
+  };
+  const bounds = lands.map(({ map }) => boundsOf(map));
+  /** The island in the middle of the picture. A finger may have gone far from the chosen one. */
+  const here = () => nearestTo(view);
+  /** Those around it; and the one that is still to come, if it is as near. */
+  const near = (): number[] => around(here(), shores.length + 1, MADE);
 
   const freeWidth = () => width - room.left - room.right;
   const freeHeight = () => height - room.top - room.bottom;
-  /** Points of the page for one of the picture's lengths. */
+  /** Points of the page for one of the sea's lengths. */
   const scale = (cell: number) => cell / SQRT3;
+  /** The chosen one whole, and of its neighbours two thirds. */
   const cellFor = () => {
-    const [across, down] = SHARE[isUpright ? 'upright' : 'lying'];
-    const wide = Math.min(freeWidth() * across, freeHeight() * down, 250 * unit);
-    return (wide / ACROSS) * SQRT3;
+    const { along, aside } = isUpright ? UPRIGHT : SIDEWAYS;
+    const both = 2 * along + ACROSS / 3;
+    const whole = ACROSS + 2 * aside + 0.4;
+    const [across, down] = isUpright ? [whole, both] : [both, whole];
+    return Math.min(freeWidth() / across, freeHeight() / (down * Math.sin(TILT)), LARGEST * unit) * SQRT3;
   };
-  /** Where the view rests for an island: the way stays in the middle, for its neighbours are to be seen too. */
+  /**
+   * Where the view rests for an island: on the way, not over the island itself, for its neighbours are to be seen as
+   * well. At the first one more of the way is seen, and less of the empty sea.
+   */
   const restFor = (index: number): View => {
     const { x, z } = placeOf(index, isUpright);
-    return isUpright ? { x: x * 0.3, z: z + 2.5, cell: cellFor() } : { x, z: z * 0.3 + 0.4, cell: cellFor() };
-  };
-  const bounds = (): Bounds => {
-    const long = shores.length * (isUpright ? UPRIGHT.along : SIDEWAYS.along) + 4 * ACROSS;
-    return { ...boundsNone, reach: long };
+    const { along } = isUpright ? UPRIGHT : SIDEWAYS;
+    const inward = index === 0 && shores.length > 1 ? along * 0.14 : 0;
+    // Its name stands under it.
+    return { x: isUpright ? 0 : x + inward, z: 0.5 + (isUpright ? z - inward : 0), cell: cellFor() };
   };
 
-  const matrix = new Matrix4();
   function arrange(): void {
-    for (const { mesh, at } of kinds) {
-      at.forEach(({ island, x, y, z, wide, high }, i) => {
-        const { middle, size } = lands[island] ?? { middle: new Vector3(), size: 1 };
-        const place = placeOf(island, isUpright);
-        matrix.makeScale(wide * size, high * size, wide * size);
-        matrix.setPosition(place.x + (x - middle.x) * size, y * size, place.z + (z - middle.z) * size);
-        mesh.setMatrixAt(i, matrix);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    }
-    shores.forEach((_, i) => {
-      const [from, to] = [placeOf(i, isUpright), placeOf(i + 1, isUpright)];
-      for (let n = 0; n < STONES; n++) {
-        // Only between their shores.
-        const part = 0.36 + (0.28 * (n + 0.5)) / STONES;
-        const bend = Math.sin(part * Math.PI) * 0.5;
-        matrix.makeScale(0.11, 1, 0.11);
-        matrix.setPosition(from.x + (to.x - from.x) * part + bend, SEA, from.z + (to.z - from.z) * part);
-        stones.setMatrixAt(i * STONES + n, matrix);
-      }
-    });
-    stones.instanceMatrix.needsUpdate = true;
+    sea?.dispose();
+    const spots = colours.map((_, index) => placeOf(index, isUpright));
+    sea = createOpenSea(spots, colours, (index) => shores[index]?.isOpen === true);
   }
 
-  const aim = (which: typeof camera, at: View) => lookAt(which, at, freeHeight(), bounds());
+  const aim = (which: typeof camera, at: View) => lookAt(which, at, freeHeight(), FLAT);
   function show(): void {
     aim(camera, view);
-    renderer.render(scene, camera);
+    const seen = pictured(view, width, height, room);
+    const time = calm ? 0 : drifted;
+    sea?.drift(time);
+    // One picture of many: the sea first, then the islands, each over what is behind it.
+    renderer.autoClear = false;
+    if (sea) renderer.render(sea.scene, camera);
+    const inSight = near()
+      .map((index) => ({ index, at: placeOf(index, isUpright), isle: isleAt(index) }))
+      .filter(
+        ({ at, isle }) =>
+          isle.isReady && Math.abs(at.x - seen.x) < seen.across + REACH && Math.abs(at.z - seen.z) < seen.down + REACH,
+      )
+      .toSorted((a, b) => a.at.z - b.at.z);
+    for (const { index, at, isle } of inSight) {
+      const shore = shores[index];
+      isle.wear(!shore?.isOpen, time);
+      stand(isle.bounds, at, shore ? ACROSS : FARTHER);
+      renderer.clearDepth();
+      renderer.render(isle.scene, own);
+    }
+    renderer.autoClear = true;
     drawn = view;
+  }
+  function drift(now: number): void {
+    if (calm) return;
+    // After a rest of the whole game it is neither slow nor far on.
+    took ??= Math.min(200, now - last);
+    if (now - last < (took > LONG_MS ? 5 * took : DRIFT_MS)) return;
+    drifted += Math.min(1000, now - last) / 1000;
+    [last, took] = [now, undefined];
+    show();
+  }
+  /** Puts the camera of an island where it sees it as large and as far as it lies in the sea. */
+  function stand(land: Bounds, at: Spot, across: number): void {
+    const size = sizeOf(land, across);
+    const { middle, reach } = land;
+    own.copy(camera);
+    own.position.set(
+      (camera.position.x - at.x) / size + middle.x,
+      camera.position.y / size,
+      (camera.position.z - at.z) / size + middle.z,
+    );
+    const away = own.position.distanceTo(middle);
+    [own.near, own.far] = [Math.max(1, away - 2 * reach), away + 2 * reach];
+    own.updateProjectionMatrix();
+    own.updateMatrixWorld();
   }
   const seen = (x: number, y: number, z: number) => seenAt(scout, new Vector3(x, y, z), width, height, room);
   const held = (at: View): View => {
-    const end = placeOf(shores.length - 1, isUpright);
+    const end = placeOf(shores.length, isUpright);
     return isUpright
-      ? { ...at, x: MathUtils.clamp(at.x, -2, 2), z: MathUtils.clamp(at.z, end.z - 1.5, 2) }
-      : { ...at, x: MathUtils.clamp(at.x, -2, end.x + 2), z: MathUtils.clamp(at.z, -1, 1.5) };
+      ? { ...at, x: MathUtils.clamp(at.x, -2, 2), z: MathUtils.clamp(at.z, end.z, 2) }
+      : { ...at, x: MathUtils.clamp(at.x, -2, end.x), z: MathUtils.clamp(at.z, -1.5, 1.5) };
   };
   const nearestTo = ({ x, z }: View): number => {
     const far = (index: number) => {
@@ -321,7 +221,9 @@ export function createIslands(
 
   return {
     get busy() {
-      return drawn !== view || view !== target || diving !== undefined;
+      return (
+        drawn !== view || view !== target || diving !== undefined || near().some((index) => !isleAt(index).isReady)
+      );
     },
     resize(nextWidth, nextHeight, nextRoom, nextUnit, nextUpright) {
       [width, height, room, unit] = [nextWidth, nextHeight, nextRoom, nextUnit];
@@ -329,13 +231,15 @@ export function createIslands(
       scout.aspect = freeWidth() / freeHeight();
       const isTurned = nextUpright !== isUpright;
       isUpright = nextUpright;
-      if (drawn === undefined || isTurned) arrange();
+      if (!sea || isTurned) arrange();
       target = restFor(picked);
       view = target;
       drawn = undefined;
     },
     goTo(index) {
       picked = index;
+      // There is always the one that is looked at.
+      isleAt(index).finish();
       target = restFor(index);
       if (calm || drawn === undefined) view = target;
     },
@@ -366,15 +270,24 @@ export function createIslands(
     },
     places() {
       aim(scout, view);
-      return [...shores, undefined].map((shore, i) => {
-        const { x, z } = placeOf(i, isUpright);
-        // Under its near shore; the sea after the last has its words where an island would be.
-        return shore ? seen(x, 0, z + (lands[i]?.size ?? 1) * lowOf(shore.map) + 0.35) : seen(x, 0, z + 1);
+      return colours.map((_, index) => {
+        const { x, z } = placeOf(index, isUpright);
+        const own = bounds[index] ?? stock.farther().bounds;
+        const low = (own.bottom - own.middle.z) * sizeOf(own, bounds[index] ? ACROSS : FARTHER);
+        // Under its near shore.
+        return seen(x, 0, z + low + 0.35);
       });
     },
-    draw(now) {
+    draw(now, isStale = false) {
+      const isMore = !diving && stock.makeReady(lands, here(), MAKING_MS);
+      if (!isMore && !isStale && drawn === view && view === target && !diving) {
+        // One is being made, and there is nothing new to see.
+        drift(now);
+        return;
+      }
       const elapsed = Math.min(50, Math.max(0, now - last));
-      last = now;
+      [last, took] = [now, undefined];
+      drifted += elapsed / 1000;
       if (diving) {
         if (diving.since === 0) diving.since = now;
         const share = Math.min(1, (now - diving.since) / DIVE_MS);
@@ -404,18 +317,14 @@ export function createIslands(
       }
       show();
     },
+    drift,
     show,
     dispose() {
-      for (const mesh of meshes) mesh.dispose();
-      for (const geometry of geometries) geometry.dispose();
-      for (const material of materials) material.dispose();
+      sea?.dispose();
+      stock.rest();
     },
   };
 }
 
-const boundsNone = { left: 0, right: 0, top: 0, bottom: 0, middle: new Vector3(), highest: 1 } as const;
-/** How far its near shore is from its middle, in its own measure. */
-function lowOf(map: GameMap): number {
-  const { middle, bottom } = boundsOf(map);
-  return bottom - middle.z;
-}
+/** The sea is level, and has no edge near by. */
+const FLAT: Bounds = { left: 0, right: 0, top: 0, bottom: 0, middle: new Vector3(), highest: 1, reach: 60 };

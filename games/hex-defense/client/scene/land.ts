@@ -17,6 +17,7 @@ import { dress } from './dress.ts';
 import type { Piece, Pieces } from './pieces.ts';
 import { PACK_SIZE, RISE, SEA, SIXTH, SQRT3, surfaceAt, toWorld } from './place.ts';
 import { type Builder, ball, boulder, builder, chance, cone, cylinder } from './shapes.ts';
+import { atOnce, type Steps } from './steps.ts';
 import { besideOn, tileOf } from './tiles.ts';
 
 /** A square's side. */
@@ -103,9 +104,14 @@ function openWalls(scenery: Scenery, cell: Cell, top = edgeOf(cell)): number {
   return walls;
 }
 
-export function buildLand(map: GameMap, scenery: Scenery, pieces: Pieces): LandSquare[] {
-  const squares = new Map<string, { near: Builder; far: Builder }>();
-  const roads = roadSides(map.roads);
+/** The shapes a cell is laid into. Without near ones the land is only for a view from afar. */
+type Shapes = (hex: Hex) => { readonly near?: Builder; readonly far: Builder };
+/** So many cells are laid at a step. */
+const AT_A_STEP = 16;
+
+/** The ground, and what stands on it by itself. */
+function* layGround(roads: GameMap['roads'], scenery: Scenery, pieces: Pieces, shapesAt: Shapes): Steps {
+  const sides = roadSides(roads);
   const known = new Map<string, Uint8Array>();
   const sided = (name: string, turn: number): Uint8Array => {
     const key = `${name} ${turn}`;
@@ -113,19 +119,13 @@ export function buildLand(map: GameMap, scenery: Scenery, pieces: Pieces): LandS
     known.set(key, sides);
     return sides;
   };
-  const squareOf = (hex: Hex) => {
-    const { x, z } = toWorld(hex.q, hex.r);
-    const key = `${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`;
-    const square = squares.get(key) ?? { near: builder(), far: builder() };
-    squares.set(key, square);
-    return square;
-  };
 
-  for (const cell of scenery.cells) {
-    const { near, far } = squareOf(cell);
-    const both = [near, far];
+  for (const [i, cell] of scenery.cells.entries()) {
+    if (i % AT_A_STEP === AT_A_STEP - 1) yield;
+    const { near, far } = shapesAt(cell);
+    const both = near ? [near, far] : [far];
     const { x, z } = toWorld(cell.q, cell.r);
-    const road = roads.get(hexKey(cell)) ?? 0;
+    const road = sides.get(hexKey(cell)) ?? 0;
     if (cell.bridge) {
       for (const to of both) deck(to, x, z, road);
       continue;
@@ -148,27 +148,51 @@ export function buildLand(map: GameMap, scenery: Scenery, pieces: Pieces): LandS
     if (road && cell.river) {
       const part = { x, y, z, turn: [0, -turn * SIXTH, 0], size: PACK_SIZE } as const;
       const bridge = name.endsWith('A') ? 'bridge_A' : 'bridge_B';
-      near.put(pieces.get(bridge), part);
+      near?.put(pieces.get(bridge), part);
       far.put(pieces.get(bridge, true), part);
     }
     for (const thing of dress(scenery, cell)) {
       const size = thing.size * PACK_SIZE;
       const part = { x: x + thing.x, y, z: z + thing.z, turn: [0, thing.turn, 0], size, roll } as const;
-      near.put(pieces.get(thing.name), part);
+      near?.put(pieces.get(thing.name), part);
       far.put(pieces.get(thing.name, true), part);
     }
-    if (name === 'grass') blades(near, cell, x, y, z);
+    if (near && name === 'grass') blades(near, cell, x, y, z);
   }
+}
 
+/** The gates and the keep. */
+function layPlaces(map: GameMap, pieces: Pieces, shapesAt: Shapes): void {
   for (const place of map.gates) {
     const road = map.roads[place.roads[0] ?? 0];
-    const square = squareOf(place);
-    for (const to of [square.near, square.far]) gate(to, map, place, road?.cells[1] ?? map.keep);
+    const { near, far } = shapesAt(place);
+    for (const to of near ? [near, far] : [far]) gate(to, map, place, road?.cells[1] ?? map.keep);
   }
-  const home = squareOf(map.keep);
-  keep(home.near, map, pieces, false);
+  const home = shapesAt(map.keep);
+  if (home.near) keep(home.near, map, pieces, false);
   keep(home.far, map, pieces, true);
+}
+
+export function buildLand(map: GameMap, scenery: Scenery, pieces: Pieces): LandSquare[] {
+  const squares = new Map<string, { near: Builder; far: Builder }>();
+  const squareOf = (hex: Hex) => {
+    const { x, z } = toWorld(hex.q, hex.r);
+    const key = `${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`;
+    const square = squares.get(key) ?? { near: builder(), far: builder() };
+    squares.set(key, square);
+    return square;
+  };
+  atOnce(layGround(map.roads, scenery, pieces, squareOf));
+  layPlaces(map, pieces, squareOf);
   return [...squares.values()].map(({ near, far }) => ({ near: near.build(), far: far.build() }));
+}
+
+/** A whole land as one shape, for one who sees it from the sea. Without a map it is wild: nobody holds a keep there. */
+export function* landFromAfar(scenery: Scenery, map: GameMap | undefined, pieces: Pieces): Steps<Builder> {
+  const far = builder();
+  yield* layGround(map?.roads ?? [], scenery, pieces, () => ({ far }));
+  if (map) layPlaces(map, pieces, () => ({ far }));
+  return far;
 }
 
 export interface LandMesh {

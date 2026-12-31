@@ -153,7 +153,12 @@ export function startGame(given: GameOf): Roaming | undefined {
     },
     learned: ({ PLACES, lateFaces, createVoyage }) => {
       const { isDouble } = downs;
-      voyage = createVoyage({ renderer, calm, isAwake: () => !paused, isDouble, pick: menus.pick });
+      voyage = createVoyage({
+        ...{ renderer, calm, isDouble, pick: menus.pick },
+        pieces: () => models.pieces,
+        isFine: () => settings.get('picture') === 'fine',
+        isAwake: () => !paused,
+      });
       adoptMap();
       hud.adopt('sea', voyage.element);
       hud.learn(PLACES, lateFaces);
@@ -210,10 +215,7 @@ export function startGame(given: GameOf): Roaming | undefined {
       keep();
     }
     if (menus.screen === 'islands') {
-      const isles = islandsOf(levels, lamps, play.state);
-      const shores = isles.map(({ level: { map, look }, isOpen, lamps: { length: lit } }) => ({
-        ...{ map, season: look.season, isOpen, lit },
-      }));
+      const shores = islandsOf(levels, lamps, play.state).map(({ level: land, isOpen }) => ({ land, isOpen }));
       voyage?.open(shores, menus.picked, glass);
     }
     if (!isOnLand()) board.letGo();
@@ -528,10 +530,12 @@ export function startGame(given: GameOf): Roaming | undefined {
         stale = false;
         voyage.draw(now);
         showing.tell();
-      }
+      } else voyage.drift(now);
       showing.draw(now);
       return;
     }
+    // Over the land there is time to make the islands one may go to next.
+    if (!isOnLand()) voyage?.makeReady(levels, levels.indexOf(play.level));
     play.scene.view.step(Math.min(elapsed, MAX_FRAME_MS));
     const isRunning = isOnLand() && !menus.isStill;
     const moving = play.state.phase === 'wave' && isRunning;
