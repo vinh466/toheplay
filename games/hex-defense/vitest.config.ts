@@ -2,7 +2,7 @@
 import { defineConfig } from 'vitest/config';
 
 /**
- * Whole games played by bots, whole lands built, pictures drawn: two seconds and more each, alone on a quiet machine.
+ * Whole games played by bots, whole lands built, pictures drawn: from about two seconds to more than a minute each.
  * `pnpm check` leaves them out (`--project '!slow'`); `pnpm test`, and with it CI, runs all.
  */
 const SLOW = [
