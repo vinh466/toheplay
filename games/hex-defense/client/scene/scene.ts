@@ -188,6 +188,7 @@ export function createScene(
   let quality: Quality = 'fine';
   let isNear = true;
   let over: Overlay | undefined;
+  let isGone = false;
 
   /** Goes down the ray through a point of the screen until `meets` finds something there, or to the sea. */
   function descend<T>(
@@ -247,7 +248,9 @@ export function createScene(
     setHour: sky.setHour,
     loadLight: light.load,
     async loadForms() {
-      await seekForms();
+      const file = await seekForms();
+      if (!file || isGone) return;
+      actors.learn(file);
       shaded = '';
     },
     show: actors.show,
@@ -333,6 +336,7 @@ export function createScene(
       });
     },
     dispose() {
+      isGone = true;
       for (const { mesh } of land) {
         scene.remove(mesh);
         mesh.geometry.dispose();

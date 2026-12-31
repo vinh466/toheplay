@@ -22,6 +22,7 @@ import { ICE } from './colours.ts';
 import { type Crowd, createCrowd } from './crowd.ts';
 import { frozen } from './enemies/frozen.ts';
 import { PLAIN_TOP, plain } from './enemies/plain.ts';
+import { type FormsFile, shotOf } from './formed.ts';
 import { type Night, noNight } from './lightmap.ts';
 import type { ShotLook } from './look.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from './looks.ts';
@@ -33,6 +34,7 @@ import { createSparks } from './sparks.ts';
 import { createStands } from './stands.ts';
 import { createStir } from './stir.ts';
 import { arrow, arrowAt, LEADS, RIM, WAY, WAY_EDGE } from './way.ts';
+import type { Workings } from './workings.ts';
 
 const WHITE = new Color('#ffffff');
 const HEALTH = new Color('#5be07a');
@@ -132,6 +134,8 @@ export interface Actors {
   answer(order: Command, now: number): void;
   /** For weak devices: fewer pieces fly. */
   setSimple(isSimple: boolean): void;
+  /** What shows the last forms at work has come. */
+  learn(file: FormsFile): void;
   /** Forgets what is left of a game. */
   clear(): void;
   draw(state: State, between: number, now: number, eye?: Eye): void;
@@ -212,6 +216,7 @@ export function createActors(
   const halos = crowd(new PlaneGeometry(1, 1).rotateX(-TILT), materials.glowing, lights);
   for (const { mesh } of [shades, pools, puffs, halos]) mesh.renderOrder = 1;
 
+  let workings: Workings | undefined;
   let alive: Puff[] = [];
   let flashes: Flash[] = [];
   /** When each enemy was last struck. */
@@ -277,7 +282,7 @@ export function createActors(
       const colour = isHurt ? (isCold ? HURT_COLD : HURT) : isCold ? COLD : WHITE;
       foes[foe.kind].add(x, y, z, colour, size, height, turn, pose);
       if (isCold) {
-        ice.add(x, ground, z, WHITE, size, size, turn);
+        if (!workings?.wear(foe, x, ground, z, size, turn)) ice.add(x, ground, z, WHITE, size, size, turn);
         halos.add(x, y + size, z + size, dim(ICE, 0.03), size * 4);
       }
       // The health of a boss stands on the glass, where all of it is seen from afar.
@@ -309,6 +314,7 @@ export function createActors(
 
   function drawShots(state: State, between: number): void {
     for (const shot of state.shots) {
+      if (shot.form && workings) continue;
       const look = TOWER_LOOKS[shot.kind];
       const { shape, size, colour, from: muzzle, arc, halo } = look.shot;
       const from = toWorld(shot.from.q, shot.from.r);
@@ -349,19 +355,22 @@ export function createActors(
     show(events, now) {
       for (const event of events) {
         if (event.type === 'shot') {
-          const { from, kind } = event;
-          const { lamp, shot } = TOWER_LOOKS[kind];
+          const { from, kind, form } = event;
+          const { lamp } = TOWER_LOOKS[kind];
+          const shot = shotOf(kind, form);
+          if (shot.size === 0) continue;
           stir.fired(from, now);
           const y = surfaceAt(map, from) + shot.from;
           flashes = [...flashes, { ...toWorld(from.q, from.r), y, wide: shot.halo * 1.8, colour: lamp, born: now }];
           flashes = flashes.slice(-room.towers);
         } else if (event.type === 'landed' && event.splash > 0) {
-          const { burst, chips } = TOWER_LOOKS[event.kind].shot;
+          const { burst, chips, size } = shotOf(event.kind, event.form);
+          if (size === 0) continue;
           const [place, wide] = [at(event.at), (event.splash / UNIT) * SQRT3 * 0.8];
           alive.push({ ...place, size: wide, colour: burst, born: now });
           sparks.throw({ ...place, colour: burst, count: chips, wide: wide * 0.8, size: 0.16, at: now });
         } else if (event.type === 'hit') {
-          const { shot } = TOWER_LOOKS[event.kind];
+          const shot = shotOf(event.kind, event.form);
           struck.set(event.id, now);
           const place = at(event.at);
           const chest = { ...place, y: place.y + 0.35 };
@@ -411,6 +420,13 @@ export function createActors(
       else sparks.throw({ ...place, colour: DUST, count: 14, rim: 0.7, wide: 0.7, size: 0.2 });
     },
     setSimple: sparks.setFew,
+    learn(file) {
+      workings ??= file.createWorkings({
+        ...{ map, at, dim, calm, most: room.foes, stone: materials.stone, flat: materials.flat },
+        crowdOf: crowd,
+        shotOf: (form) => file.FORM_LOOKS[form].shot,
+      });
+    },
     clear() {
       alive = [];
       fallen = [];
@@ -436,6 +452,7 @@ export function createActors(
       drawFoes(state, between, now, eye);
       drawFallen(seenAt);
       drawShots(state, between);
+      workings?.draw(state, between, eye.sees, { pools, halos });
       drawPuffs(now);
       drawFlashes(seenAt);
       sparks.draw(seenAt, eye.sees);

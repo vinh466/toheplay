@@ -9,11 +9,11 @@ import { TOWER_LOOKS } from './looks.ts';
 /** No tower is higher, at any level or with any form. */
 export const HIGHEST = 3;
 
-type File = typeof import('./forms.ts');
-let file: File | undefined;
+export type FormsFile = typeof import('./forms.ts');
+let file: FormsFile | undefined;
 
 /** Asks for the looks, unless they are here. Whether they are here then; it never fails. */
-export async function seekForms(): Promise<File | undefined> {
+export async function seekForms(): Promise<FormsFile | undefined> {
   try {
     file ??= await import('./forms.ts');
   } catch (error) {

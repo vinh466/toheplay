@@ -21,6 +21,7 @@ export interface TowerForm {
 
 export interface ShotLook {
   readonly shape: 'bolt' | 'ball';
+  /** 0 for none: nothing flies, and nothing bursts. */
   readonly size: number;
   readonly colour: Color;
   /** Where it leaves the tower. */

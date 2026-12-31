@@ -9,6 +9,8 @@ import { cluster, great, oil } from './towers/forms/cannon.ts';
 import { brittle, freeze, storm } from './towers/forms/frost.ts';
 import { BLAST } from './towers/parts.ts';
 
+export { createWorkings } from './workings.ts';
+
 const STRAW = new Color('#ffe2a0');
 const STONE = new Color('#2a2f4a');
 const EMBER = new Color('#ff8b3d');
@@ -33,7 +35,8 @@ const SHOTS: Readonly<Record<FormId, ShotLook>> = {
   oil: { ...SHELL, size: 1.4, colour: EMBER, from: 1.9, halo: 2, burst: EMBER, chips: 11 },
   great: { ...SHELL, size: 2.3, arc: 1.4, halo: 1.8, chips: 16 },
   cluster: { ...SHELL, size: 1.1, halo: 0.9, chips: 5 },
-  storm: { ...FLAKE, size: 0, halo: 0, burst: SNOW, chips: 4 },
+  // It has no shot: snow drifts about it instead (workings.ts).
+  storm: { ...FLAKE, size: 0, halo: 0, burst: SNOW, chips: 0 },
   freeze: { ...FLAKE, size: 1.5, halo: 1.7, chips: 9 },
   brittle: { ...FLAKE, colour: SNOW, from: 1.6, chips: 8 },
 };

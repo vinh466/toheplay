@@ -2,12 +2,13 @@
 import { BufferGeometry, InstancedMesh, Matrix4, MeshBasicMaterial, Scene, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createActors } from '../client/scene/actors.ts';
-import { HIGHEST, hasForms, lookOf, seekForms, shotOf } from '../client/scene/formed.ts';
+import { type FormsFile, HIGHEST, hasForms, lookOf, seekForms, shotOf } from '../client/scene/formed.ts';
 import { TOWER_LOOKS } from '../client/scene/looks.ts';
-import { FORM_IDS, FORMS } from '../content/forms.ts';
+import { CALM, FORM_IDS, FORMS, type FormId } from '../content/forms.ts';
 import { levelById } from '../content/levels.ts';
 import { TOWERS, type TowerKind } from '../content/units.ts';
-import { newGame, type State } from '../rules/game.ts';
+import { type Foe, newGame, type State } from '../rules/game.ts';
+import { UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { spots } from './bot.ts';
 import { pieces } from './drawing.ts';
@@ -123,5 +124,78 @@ describe('the picture of last forms', () => {
     expect(later).not.toBeCloseTo(first ?? 0, 2);
     const [still, same] = wayOf(true);
     expect(same).toBe(still);
+  });
+});
+
+describe('what they do on the road', () => {
+  /** How many of each are in the picture, in the order in which they were made. */
+  const drawnOf = async (change: (state: State) => void) => {
+    const file = (await seekForms()) as FormsFile;
+    const [stone, flat] = [new MeshBasicMaterial(), new MeshBasicMaterial()];
+    const crowd = (add: () => void) => {
+      const mesh = new InstancedMesh(new BufferGeometry(), stone, 1);
+      return { mesh, clear() {}, add, commit() {}, dispose() {} };
+    };
+    const counts = new Map<string, number>();
+    const names = ['flames', 'blocks', 'spikes', 'flakes', 'darts', 'balls'];
+    const workings = file.createWorkings({
+      ...{ map: LEVEL.map, stone, flat, most: 9, calm: false },
+      crowdOf: () => {
+        const name = names.shift() ?? 'more';
+        return crowd(() => counts.set(name, (counts.get(name) ?? 0) + 1));
+      },
+      at: ({ q, r }) => ({ x: q / UNIT, y: 0, z: r / UNIT }),
+      dim: (colour) => colour,
+      shotOf: (form) => file.FORM_LOOKS[form].shot,
+    });
+    const state = { ...newGame(LEVEL), phase: 'wave' as const, step: 100 };
+    change(state);
+    const light = crowd(() => {});
+    workings.draw(state, 1, () => true, { pools: light, halos: light });
+    return { counts: Object.fromEntries(counts), workings };
+  };
+  const at = { q: 5 * UNIT, r: 5 * UNIT };
+  const shotBy = (form: FormId) => ({
+    ...{ kind: FORMS[form].of, form, level: 2, player: 0, target: 1, at },
+    ...{ from: { q: 4, r: 4 }, fired: 98, lands: 102 },
+  });
+
+  it('is a fire while it burns, a volley of three for each it takes, and one shot for all others but the snow', async () => {
+    const fire = { kind: 'cannon' as const, form: 'oil' as const, player: 0, from: { q: 4, r: 4 }, fired: 80, at };
+    const { counts } = await drawnOf((state) => {
+      state.fires = [{ ...fire, until: 130 }];
+    });
+    expect(counts.flames).toBeGreaterThan(5);
+    const of = async (form: FormId) => (await drawnOf((state) => state.shots.push(shotBy(form)))).counts;
+    expect(await of('rain')).toEqual({ darts: 3 });
+    for (const form of ['bolt', 'owl'] as const) expect(await of(form), form).toEqual({ darts: 1 });
+    for (const form of ['oil', 'great', 'cluster', 'freeze', 'brittle'] as const)
+      expect(await of(form), form).toEqual({ balls: 1 });
+    expect(await of('storm')).toEqual({});
+  });
+
+  it('is snow about a tower that chills all around, but only while somebody is in it', async () => {
+    const cell = LEVEL.map.roads[0]?.cells[4] ?? { q: 0, r: 0 };
+    const tower = { kind: 'frost', form: 'storm', level: 2, player: 0, spent: 0, cooldown: 0 } as const;
+    const foe = { road: 0, distance: 4 * UNIT } as Foe;
+    const snow = async (distance: number) =>
+      (
+        await drawnOf((state) => {
+          state.towers = [{ ...tower, q: cell.q, r: cell.r }];
+          state.foes = [{ ...foe, distance }];
+        })
+      ).counts.flakes ?? 0;
+    expect(await snow(4 * UNIT)).toBeGreaterThan(10);
+    expect(await snow(20 * UNIT)).toBe(0);
+  });
+
+  it('is another ice for who stands still and for who breaks easily, and that of every day for all others', async () => {
+    const { workings, counts } = await drawnOf(() => {});
+    expect(counts).toEqual({});
+    const wears = (foe: Partial<Foe>) => workings.wear(foe as Foe, 0, 0, 0, 1, 0);
+    expect(wears({ slow: 9 })).toBe(false);
+    expect(wears({ slow: 9, still: CALM }), 'it may be stopped again soon, and walks').toBe(false);
+    expect(wears({ slow: 9, still: CALM + 1 })).toBe(true);
+    expect(wears({ slow: 9, brittle: 60 })).toBe(true);
   });
 });
