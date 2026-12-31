@@ -1,17 +1,31 @@
 // The light one sees by night (client/scene/lighting.ts) is the light the rules count with (rules/light.ts).
-import { describe, expect, it, vi } from 'vitest';
+import {
+  type BufferGeometry,
+  type Material,
+  type Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  type Object3D,
+  ShaderLib,
+  type WebGLRenderer,
+} from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { boundsOf } from '../client/scene/camera.ts';
 import { createLightMap, DOTS, type LightMap } from '../client/scene/lighting.ts';
 import { createLight, type Night, noNight } from '../client/scene/lightmap.ts';
+import { NIGHT_HERE } from '../client/scene/materials.ts';
 import { toWorld } from '../client/scene/place.ts';
-import type { State } from '../rules/game.ts';
+import { FIRST_LEVEL } from '../content/levels.ts';
+import { newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { litBy } from '../rules/light.ts';
 import type { GameMap } from '../rules/map.ts';
 import { spots } from './bot.ts';
-import { landOf } from './drawing.ts';
+import { landOf, sceneOn } from './drawing.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
+
+afterEach(() => void vi.unstubAllGlobals());
 
 const network = vi.hoisted(() => ({ isGone: false }));
 vi.mock('../client/scene/lighting.ts', async (load) => {
@@ -53,9 +67,9 @@ function read({ night }: { readonly night: Night }, { x, z }: { x: number; z: nu
   return { lit: between(0), warm: between(2) };
 }
 
-const lightOn = (map: GameMap, isLate = false): LightMap & { readonly night: Night } => {
+const lightOn = (map: GameMap): LightMap & { readonly night: Night } => {
   const night = noNight();
-  return Object.assign(createLightMap(map, boundsOf(map), night, isLate), { night });
+  return Object.assign(createLightMap(map, boundsOf(map), night), { night });
 };
 const HOME = landOf('nga-ba');
 
@@ -122,43 +136,81 @@ describe('the light on the ground', () => {
     expect(image.version).toBeGreaterThan(version);
     expect(light.turning).toBe(false);
   });
-
-  it('comes slowly on a land that was seen in the dark before', () => {
-    const light = lightOn(HOME, true);
-    const lamp = spots(HOME)[0] as Hex;
-    light.show([lampAt(lamp)], 1000);
-    expect([read(light, toWorld(lamp.q, lamp.r)).lit, light.turning]).toEqual([0, true]);
-    light.turn(1300);
-    expect([read(light, toWorld(lamp.q, lamp.r)).lit, light.turning]).toEqual([1, false]);
-  });
 });
 
 describe('what paints it', () => {
   const lamps = [lampAt(spots(HOME)[0] as Hex)];
 
-  it('may not come: the night is dark then, and it is asked for again', async () => {
+  it('may not come: the night is the same all over then, and it is asked for again', async () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue();
-    const light = createLight(HOME, boundsOf(HOME));
+    const shows = vi.fn();
+    const light = createLight(HOME, boundsOf(HOME), shows);
     network.isGone = true;
     await light.load();
     light.show(lamps, 1000);
     light.turn(1000);
     expect([light.night.litMap.value, light.turning]).toEqual([null, false]);
     expect(warn).toHaveBeenCalledOnce();
+    expect(shows).not.toHaveBeenCalled();
     network.isGone = false;
     await light.load();
     await light.load();
     light.show(lamps, 2000);
-    expect(light.turning, 'the lamps go on slowly').toBe(true);
     expect(light.night.litMap.value).not.toBeNull();
+    expect(shows).toHaveBeenCalledOnce();
     warn.mockRestore();
   });
 
+  it('is there at once for the next land', async () => {
+    await createLight(HOME, boundsOf(HOME), () => {}).load();
+    const shows = vi.fn();
+    void createLight(HOME, boundsOf(HOME), shows).load();
+    expect(shows, 'before its first picture').toHaveBeenCalledOnce();
+  });
+
   it('makes nothing for a land that was left meanwhile', async () => {
-    const light = createLight(HOME, boundsOf(HOME));
+    const shows = vi.fn();
+    vi.resetModules();
+    const { createLight } = await import('../client/scene/lightmap.ts');
+    const light = createLight(HOME, boundsOf(HOME), shows);
     const coming = light.load();
     light.dispose();
     await coming;
-    expect(light.night.litMap.value).toBeNull();
+    expect([light.night.litMap.value, shows.mock.calls.length]).toEqual([null, 0]);
+  });
+});
+
+describe('the shaders of a night', () => {
+  /** What Three.js would hand to the card for all that is in a scene. */
+  const textsOf = (scene: Object3D) => {
+    const texts: string[] = [];
+    scene.traverse((each) => {
+      const { material } = each as Mesh<BufferGeometry, Material>;
+      const isLambert = material instanceof MeshLambertMaterial;
+      if (!isLambert && !(material instanceof MeshBasicMaterial)) return;
+      const { vertexShader, fragmentShader } = ShaderLib[isLambert ? 'lambert' : 'basic'];
+      const shader = { vertexShader, fragmentShader, uniforms: {} };
+      material.onBeforeCompile(shader as unknown as Parameters<Material['onBeforeCompile']>[0], {} as WebGLRenderer);
+      texts.push(shader.vertexShader + shader.fragmentShader);
+    });
+    return texts;
+  };
+
+  it('are those of the day until it is here, and then land, sea and who walks read where it is light', async () => {
+    const { scene, last } = sceneOn(HOME);
+    scene.draw(newGame(FIRST_LEVEL), 1, 0, undefined);
+    const picture = last.scene;
+    const marked = textsOf(picture).filter((text) => text.includes(NIGHT_HERE)).length;
+    expect(marked, 'the land and the sea').toBeGreaterThan(1);
+    expect(textsOf(picture).join()).not.toContain('litAt');
+    await scene.loadLight();
+    const after = textsOf(picture);
+    expect(after.join()).not.toContain(NIGHT_HERE);
+    expect(after.filter((text) => text.includes('litAt(vSpot'))).toHaveLength(marked);
+    expect(after.some((text) => text.includes('litAt(instanceMatrix'))).toBe(true);
+    for (const text of after.filter((text) => text.includes('byNight('))) {
+      for (const needed of ['vec3 worn =', 'uniform sampler2D byDay', 'uniform float dark'])
+        expect(text).toContain(needed);
+    }
   });
 });

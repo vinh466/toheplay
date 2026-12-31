@@ -50,7 +50,7 @@ function actorsOn(map: GameMap, { plain = false, calm = false } = {}) {
     walks.set(material, moves);
     return material;
   };
-  const materials = { stone, smooth, flat, glowing, shade, walking };
+  const materials = { stone, smooth, flat, glowing, shade, walking, showNight: () => {} };
   const own = plain ? { ...pieces, monsters: {} } : pieces;
   const actors = createActors(scene, map, own, materials, { value: 1 }, calm);
   const crowds = () => scene.children.filter((each) => each instanceof InstancedMesh);

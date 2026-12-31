@@ -68,7 +68,7 @@ export interface LevelScene {
   resize(width: number, height: number, room?: Room, unit?: number): void;
   /** Turns the light to an hour, slowly when `now` is given. */
   setHour(hour: Hour, now?: number): void;
-  /** Asks for what shows the light of lamps by night, unless it is here. Without it a night is dark all over. */
+  /** Asks for what shows where it is light by night, unless it is here. Without it a night is the same all over. */
   loadLight(): Promise<void>;
   show(events: readonly GameEvent[], now: number): void;
   /** An order was taken: what it built grows. */
@@ -138,7 +138,10 @@ export function createScene(
   const bounds = boundsOf(map);
   const lamps: Lamps = { value: 1 };
   const palette = createPalette();
-  const light = createLight(map, bounds);
+  const light = createLight(map, bounds, ({ darken, shine }) => {
+    materials.showNight(darken);
+    water.showNight(shine);
+  });
   const materials = createMaterials(palette, lamps, light.night);
 
   const scenery = withIslets(map);

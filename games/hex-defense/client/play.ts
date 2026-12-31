@@ -1,6 +1,7 @@
 // One game on one level: its state, its picture, its clock, and what is chosen in it. It can go away and gives back what
 // it holds of the graphics card; the page, the HUD and the sound outlive it (game.ts).
 import type { WebGLRenderer } from 'three';
+import { isShooterKind } from '../content/units.ts';
 import { type Command, command, type GameEvent, newGame, type State, step } from '../rules/game.ts';
 import type { Hour, Level } from '../rules/level.ts';
 import { type Acting, type ActingOf, createActing } from './acting.ts';
@@ -60,10 +61,10 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
   /** How far the picture is between the last step and the next. */
   let between = 1;
 
-  // Asked for when the land is opened, so that the lamps burn when the night comes.
-  const hasNight = look.hours.some(({ hour }) => hour === 'night');
+  // Asked for when the land is opened, so that the lamps burn when the night comes, and one sees before what they light.
+  const isLit = look.hours.some(({ hour }) => hour === 'night') || !level.towers.every(isShooterKind);
   const loadLight = (of: LevelScene) => {
-    if (hasNight) void of.loadLight().then(page.changed);
+    if (isLit) void of.loadLight().then(page.changed);
   };
 
   const open = (from: Pieces): LevelScene => {

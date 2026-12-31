@@ -11,6 +11,8 @@ import type { Bounds } from './camera.ts';
 import type { Night } from './lightmap.ts';
 import { SQRT3, toWorld } from './place.ts';
 
+export { darken, shine } from './night.ts';
+
 /** Dots of its side. */
 export const DOTS = 256;
 /** Lamps on the shore light the sea beside it. */
@@ -44,8 +46,8 @@ function soften(from: Float32Array, to: Float32Array, step: number, across: numb
   }
 }
 
-/** It writes what it paints into `night`. `isLate`: the land was seen in the dark before. */
-export function createLightMap(map: GameMap, bounds: Bounds, night: Night, isLate = false): LightMap {
+/** It writes what it paints into `night`. */
+export function createLightMap(map: GameMap, bounds: Bounds, night: Night): LightMap {
   const [left, top] = [bounds.left - BESIDE, bounds.top - BESIDE];
   const [wide, high] = [bounds.right + BESIDE - left, bounds.bottom + BESIDE - top];
   const [across, down] = [DOTS / wide, DOTS / high];
@@ -121,7 +123,7 @@ export function createLightMap(map: GameMap, bounds: Bounds, night: Night, isLat
     show(towers, now) {
       if (towers === shown) return;
       paint(towers);
-      since = shown || isLate ? now : undefined;
+      since = shown && now;
       night.litTurn.value = since === undefined ? 1 : 0;
       shown = towers;
     },
