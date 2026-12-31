@@ -110,14 +110,32 @@ const fixtures: Record<string, { from?: string; breakIt: (dir: string) => void; 
     breakIt: (dir) => editFile(join(dir, 'sw.js'), () => "self.addEventListener('fetch', () => {});\n"),
     fails: ['plays offline after one online load'],
   },
-  // Files on demand (ADR-0019): a game that asks for one as it starts, and one that saves only once it has it. The
-  // second cannot save offline either, for it never had the file.
+  // Files on demand (ADR-0019): a game that asks for one as it starts, one that does so in the moment before `ready`, one
+  // whose own worker fetches it for everybody, and one that saves only once it has it. The last cannot save offline
+  // either, for it never had the file.
   'on-demand-early': {
     breakIt: (dir) => {
       nameOnDemand(dir, 'song.mp3');
       addScript(dir, "fetch('./song.mp3').catch(() => {});\n");
     },
     fails: ['asks for none of its files on demand before ready'],
+  },
+  'on-demand-same-moment': {
+    breakIt: (dir) => {
+      nameOnDemand(dir, 'song.mp3');
+      changeSent(dir, "if (message.type === 'ready') fetch('./song.mp3').catch(() => {});");
+    },
+    fails: ['asks for none of its files on demand before ready'],
+  },
+  'on-demand-by-worker': {
+    breakIt: (dir) => {
+      nameOnDemand(dir, 'song.mp3');
+      writeGameWorker(dir);
+      // Without the SDK's mark it is the game's own, and stays as it is.
+      const fetches = "self.addEventListener('install', () => fetch('./song.mp3').catch(() => {}));\n";
+      editFile(join(dir, WORKER_FILE), (js) => `${js.slice(js.indexOf('\n') + 1)}${fetches}`);
+    },
+    fails: ['its worker fetches none of its files on demand'],
   },
   'on-demand-needed': {
     breakIt: (dir) => {
