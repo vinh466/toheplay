@@ -13,6 +13,7 @@ import { ended } from '../client/screens.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { JOURNEY_WORDS } from '../client/ui/journey-words.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
+import { ENEMIES, type EnemyKind } from '../content/units.ts';
 import { newGame } from '../rules/game.ts';
 import type { Hour } from '../rules/level.ts';
 import { newTally } from '../rules/tally.ts';
@@ -271,6 +272,16 @@ describe('the coming wave, told in full', () => {
     ...playing({ ...SEEN, isLooking: true }, copyFor(locale)),
     ...scouting(coming.slice(2, 3), 30, TOWERS, copyFor(locale)),
   ]);
+  const boss = (locale: 'vi' | 'en', leader: EnemyKind) => {
+    const all = [...coming.slice(0, 3), { enemy: leader, count: 1 }];
+    const of = { hourOf: SEEN.hourOf, leaderOf: () => leader };
+    return [
+      ...playing({ ...SEEN, ...of, coming: all, isLooking: true }, copyFor(locale)),
+      ...scouting(all, 30, TOWERS, copyFor(locale), of),
+    ];
+  };
+  for (const leader of Object.keys(ENEMIES) as EnemyKind[])
+    if (ENEMIES[leader].deed) everywhere(`with the ${leader}`, (locale) => boss(locale, leader));
   const nightfall = (wave: number) => (wave < 30 ? 'dusk' : 'night') as Hour;
   everywhere('with the night', (locale) => [
     ...playing({ ...SEEN, hourOf: nightfall, isLooking: true }, copyFor(locale)),

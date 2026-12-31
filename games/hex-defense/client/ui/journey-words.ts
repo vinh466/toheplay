@@ -37,7 +37,7 @@ const vi = {
     free: () => 'Không sợ băng',
     plain: () => 'Không có gì đặc biệt',
     calls: (harm: number, areArmoured = false) =>
-      `Mất máu là đẻ ra bầy con${areArmoured ? ' có giáp' : ''}. Lọt là mất ${harm} mạng`,
+      `Mất máu là đẻ con${areArmoured ? ' có giáp' : ''}. Lọt là mất ${harm} mạng`,
     runs: (harm: number) => `Giáp dày, mất nửa máu là chạy. Lọt là mất ${harm} mạng`,
   },
   stops: (towers: readonly string[], isPair: boolean) =>

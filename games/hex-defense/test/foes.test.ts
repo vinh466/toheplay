@@ -95,9 +95,7 @@ describe('a boss', () => {
   it('has the armour of those it calls told of beforehand, and what stops them never', () => {
     const { trait, harm, callsArmoured } = natureOf('mother');
     expect(callsArmoured).toBe(true);
-    expect(JOURNEY_WORDS.vi.good[trait](harm, callsArmoured)).toBe(
-      'Mất máu là đẻ ra bầy con có giáp. Lọt là mất 10 mạng',
-    );
+    expect(JOURNEY_WORDS.vi.good[trait](harm, callsArmoured)).toBe('Mất máu là đẻ con có giáp. Lọt là mất 10 mạng');
     expect(JOURNEY_WORDS.vi.good[trait](harm)).not.toContain('giáp');
     expect(called.size).toBeGreaterThan(1);
     for (const kind of called)
