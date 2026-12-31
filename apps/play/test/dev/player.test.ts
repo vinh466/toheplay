@@ -91,7 +91,7 @@ describe('a player', () => {
 describe('the words on the screen', () => {
   const outline = `
 - main:
-  - heading "Thủ Thành" [level=1]
+  - heading "Hex Defense" [level=1]
   - link "Trò chơi":
     - /url: /play/
   - status: "Đợt 1: đang tới"
@@ -103,7 +103,7 @@ describe('the words on the screen', () => {
 
   it('are the outline without what only holds other things', () => {
     expect(linesOf(outline)).toEqual([
-      'heading "Thủ Thành" [level=1]',
+      'heading "Hex Defense" [level=1]',
       'link "Trò chơi"',
       'status: Đợt 1: đang tới',
       '20 mạng',

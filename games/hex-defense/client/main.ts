@@ -1,4 +1,4 @@
-// Thủ Thành's entry: connects to the hub, then starts the game. Spec: docs/product/games/hex-defense.md.
+// Hex Defense's entry: connects to the hub, then starts the game. Spec: docs/product/games/hex-defense.md.
 import { connect, GameSdkError } from '@toheplay/game-sdk';
 import './ui/style.css';
 import { FIRST_LEVEL } from '../content/first.ts';

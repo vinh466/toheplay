@@ -30,7 +30,7 @@ ADR-0020; [the trial](../../../research/2027-01-01-the-agents-dev-loop.md), all 
 | V6 | The tool | `pnpm agent <dev or uat> step…`: many steps in one call. `open`, `scene`, `tap` (a name or a place), `key`, `run <seconds>`, `see`, `shot`, `keep`. After a step that acts it says which words on the screen changed. It ends with what went wrong since the last call: build, console, failed requests, CSP. |
 | V7 | Time | Loads in real time, held once the game is ready, and between calls. `run` moves it in small steps. |
 | V8 | Its browser | Stays between calls, phone-sized, with Mesa's drawing where the machine has it; closes when it was not used for a while. On `uat` it signs in with an account of its own. |
-| V9 | Scenes | `games/<id>/scenes/<name>.json`: the save, no more. A scene the game does not take up is an error. Three for Thủ Thành to begin with: a fresh island, the middle of a wave, the boss coming. |
+| V9 | Scenes | `games/<id>/scenes/<name>.json`: the save, no more. A scene the game does not take up is an error. Three for Hex Defense to begin with: a fresh island, the middle of a wave, the boss coming. |
 | V10 | The quick check | `pnpm check`: types, lint and the quick tests, side by side; what did not change comes from turbo's cache. A slow test file says so in its name or its project; CI runs all. No test is dropped or made weaker. |
 | V11 | Small files | Builds, door, backend, player and commands apart, each tested without a browser where it can be. |
 
@@ -43,7 +43,7 @@ ADR-0020; [the trial](../../../research/2027-01-01-the-agents-dev-loop.md), all 
 ## Done when
 
 - `pnpm dev` is ready in under 10 s with the shared parts up; two worktrees run at once; stopping it leaves no process.
-- A changed word in Thủ Thành is in the answer of one `pnpm agent dev` call, at a scene in the middle of a wave, in
+- A changed word in Hex Defense is in the answer of one `pnpm agent dev` call, at a scene in the middle of a wave, in
   under 10 s on this machine.
 - **The proof:** an agent that has read only the guide plays all three games, and finds and mends a fault planted in
   one.
@@ -68,8 +68,8 @@ call with a scene, a tap, five seconds of a wave and a picture 15 s the first ti
   `/__dev/`, except a person who follows a link.
 - **V9:** a scene counts as begun only if the hub gave the game that very save. A test asks the game's own reader about
   the scenes in the repository, so rules that change without new scenes are red in `pnpm check`.
-- **V10:** nothing is left out for being unchanged; turbo's cache answers for it. So turbo must know every file outside a
-  package that its types and tests read: `scripts/check.test.ts` finds one it does not know.
+- **V10:** nothing is left out for being unchanged; turbo's cache answers for it. So turbo must know every file outside
+  a package that its types and tests read: `scripts/check.test.ts` finds one it does not know.
 - **`pnpm lab open` is gone,** and with it the front server of the tests that only it used (ADR-0020).
 - **The second reader** found seven ways in which it could say something untrue or hang; all are mended.
 - **Not tried:** WebKit; a disk that is full; a PostgreSQL that goes away in the middle.

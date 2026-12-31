@@ -790,3 +790,9 @@ Append-only. Newest last.
   keys, leave nothing running or say something untrue; all were mended before the real one was made.
 - **2027-01-01. The rules of the last forms are in** (`td-forms`, first half): nine records, four aims, options of a
   map, bots that choose, a lab that measures. No level opens them until they can be seen.
+- **2027-01-01. The owner played on `uat`** and asked for: the name Hex Defense in every language, done with `dev-form`;
+  islands that are not rough, a title that lives, soft ways between screens and a loading screen, which are the new
+  packet [`td-soft`](packets/td-soft.md); a review of the picture beside all other work, now a rule of how we work; and
+  the dev form improved further as agents use it ("về dev env bạn cứ cải tiến để có thể hỗ trợ Agent pháy triển hiệu quả
+  nhé"). They accept Temporal and RabbitMQ where the server needs them (Q-075). Merging by the master and trying on `uat`
+  afterwards stays the way: "tự merge xong thì báo tôi check trên UAT".

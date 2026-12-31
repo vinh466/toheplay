@@ -1,4 +1,4 @@
-// The rules of Thủ Thành: a pure, fixed-step machine. It knows no map and no wave by name: it is given a level. The
+// The rules of Hex Defense: a pure, fixed-step machine. It knows no map and no wave by name: it is given a level. The
 // same level and the same commands at the same steps give the same game on every engine; whole numbers only, no time, no randomness, no DOM. A player is an index from the start,
 // so two or three can share a map later with nothing here changed (ADR-0014, decision 7).
 import { AIMS, type Aim, CALM, type FormId, formOf, statsOf } from '../content/forms.ts';

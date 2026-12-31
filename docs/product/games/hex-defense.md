@@ -1,6 +1,6 @@
 ---
 id: GAME-hex-defense
-title: Thủ Thành / Hex Defense
+title: Hex Defense
 status: draft
 date: 2026-12-28
 sources:
@@ -15,9 +15,11 @@ sources:
   - docs/plans/p3-mvp/packets/td-slice.md
 ---
 
-# Thủ Thành / Hex Defense
+# Hex Defense
 
 - **Game id:** `hex-defense`
+- **Name:** Hex Defense in every language (owner, 2027-01-01: "tên game gọi luôn là Hex Defense k cần dịch"). Until then
+  it was Thủ Thành in Vietnamese, and older pages call it so.
 - **Ages:** not set
 - **Themes:** both
 

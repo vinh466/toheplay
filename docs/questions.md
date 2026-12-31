@@ -1134,3 +1134,18 @@ lists those still open.
 - **Proposal** `[A]`: 2, after `uat` stands. It needs from the owner a DNS record and a key that may change DNS.
 - **Resolution:** with [Q-073](#q-073-is-there-a-uat-on-this-machine-after-all), by the same words. The record and the
   key are asked for when `uat` stands.
+
+### Q-075: May the server side stand on Temporal and RabbitMQ?
+
+- **Status:** resolved (2027-01-01). Yes, where a packet needs one.
+- **Raised:** 2027-01-01, by the owner: "về hạ tầng, tôi chấp nhận phụ thuộc sử dụng thêm nền tảng dùng chung Temporal,
+  rabbitmq luôn nha, nên phân server bạn cần thì cứ dựng nó từ nền tảng rồi tận dụng thiết kế từ đầu nếu cần nhé" (for
+  the infrastructure, I accept depending on the shared platforms Temporal and RabbitMQ too; so where you need a server
+  part, build it on the platform and use it in the design from the start, if needed).
+- **Read as** `[A]`: a permission, not an order to use them. A packet that would otherwise build its own queue, retry or
+  timer takes the platform's instead, and says so in its ADR (T3), with what development and `uat` run in its place.
+- **Where they would fit** `[A]`: Temporal for work that is long and must not be lost, such as machines that play a level
+  somebody sent in before it goes on the shelf (`packs`); RabbitMQ for news that several read, such as telemetry. Not for
+  the turns of a room: they are 100 ms apart, and [ADR-0015](decisions/0015-rooms-that-only-order.md) keeps them in the
+  API's memory.
+- **Today** nothing needs either: everything up to the co-op is in the browser or in PostgreSQL.

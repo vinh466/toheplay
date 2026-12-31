@@ -80,5 +80,5 @@ export class Part<T> {
   }
 }
 
-/** Builds that stay. More would only fill the memory: a build of Thủ Thành is 4 MB. */
+/** Builds that stay. More would only fill the memory: a build of Hex Defense is 4 MB. */
 const KEPT = 5;

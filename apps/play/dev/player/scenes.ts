@@ -1,7 +1,7 @@
 // Scenes (packet dev-form, V9): where in a game to begin, as the save of that moment, `games/<id>/scenes/<name>.json`. The
 // platform keeps every game's save, so every game can have them and none has to do anything for it.
 //
-// A game may drop a save, as Thủ Thành does when its rules have changed. Only its own reader knows whether it would, so
+// A game may drop a save, as Hex Defense does when its rules have changed. Only its own reader knows whether it would, so
 // `dev/scenes/<id>.ts` asks that reader, for a game that has such a file.
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

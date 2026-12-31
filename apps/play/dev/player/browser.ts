@@ -3,7 +3,7 @@ import { type Browser, type BrowserContext, type BrowserContextOptions, chromium
 import { SCREEN } from './steps.ts';
 
 /**
- * Has Mesa draw instead of Chromium's own software renderer. On a machine without a graphics card a land of Thủ Thành
+ * Has Mesa draw instead of Chromium's own software renderer. On a machine without a graphics card a land of Hex Defense
  * is then drawn about three times as fast (docs/research/2027-01-01-the-agents-dev-loop.md §4).
  */
 const MESA = ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'];

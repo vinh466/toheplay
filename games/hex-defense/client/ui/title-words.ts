@@ -2,9 +2,9 @@
 import type { Locale } from '@toheplay/game-sdk';
 
 const vi = {
-  /** The name of the game, a row of tiles for each word. */
-  rows: ['THỦ', 'THÀNH'],
-  name: 'Thủ Thành',
+  /** The name of the game, a row of tiles for each word. It is the same in every language (owner, 2027-01-01). */
+  rows: ['HEX', 'DEFENSE'],
+  name: 'Hex Defense',
   on: 'Chơi tiếp',
   play: 'Chơi',
   again: 'Chơi lại',

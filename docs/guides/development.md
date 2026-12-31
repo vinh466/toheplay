@@ -44,7 +44,7 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 | `pnpm test` | Vitest in every package (`turbo run test`). |
 | `pnpm build` | Build every package to its `dist/` (`turbo run build`). |
 | `pnpm check:docs` | The knowledge-base check of ADR-0001 (`node scripts/check-docs.ts`). |
-| `pnpm lab studio` | Where the levels of Thủ Thành are drawn, on `http://localhost:7610/` (`TOHE_STUDIO_PORT`); no Docker; see [the Studio](../architecture/packs-and-studio.md#4-the-studio) |
+| `pnpm lab studio` | Where the levels of Hex Defense are drawn, on `http://localhost:7610/` (`TOHE_STUDIO_PORT`); no Docker; see [the Studio](../architecture/packs-and-studio.md#4-the-studio) |
 | `pnpm lab`, `pnpm lab shots` | The whole app on a throwaway stack, signed in, for a script; and pictures of every screen; see [Pictures and suites](#pictures-and-suites). |
 | `pnpm uat <command>` | What is merged, on a stack that stays, for the owner to play; see [uat](#uat). |
 | `pnpm e2e` | The Play hub's end-to-end suite; see [End-to-end tests](#end-to-end-tests). Not part of `verify`. |
@@ -90,7 +90,7 @@ this machine, one per worktree, and needs Docker and Playwright's Chromium ([End
 | `new`, `close` | Goes on as a player without any save; closes the browser (it closes itself after 15 min) |
 
 **Read the answer.** After `tap`, `key` and `run` it says which words went (`-`) and came (`+`). Often that is the
-answer: in Thủ Thành the first tap on a tower only says "Chạm lần nữa để xây", and the second one builds. A step that
+answer: in Hex Defense the first tap on a tower only says "Chạm lần nữa để xây", and the second one builds. A step that
 fails ends the call and says what there was to tap. The last lines are about the whole app, and the command then exits
 with 1, except for `OLD`:
 
@@ -106,7 +106,7 @@ with 1, except for `OLD`:
 Then it says that something has no end, most likely a loop in your change; the browser is gone, and the next call begins
 anew. Give your shell more time than that for a long `run`.
 
-**Scenes.** Thủ Thành has `dao-moi` (an untouched island), `giua-dot` (the middle of a wave) and `trum-toi` (a boss
+**Scenes.** Hex Defense has `dao-moi` (an untouched island), `giua-dot` (the middle of a wave) and `trum-toi` (a boss
 about to come). A change of its rules makes them useless, and `scene` then fails and says so; they are made anew by
 `node apps/play/dev/scenes/make.ts hex-defense`. To look at a moment nobody kept, play to it and `keep` it.
 
@@ -199,8 +199,8 @@ checks.
 | `delivery.yml` | the images, the chart, what a release would push; then the release on a throwaway cluster |
 
 - **Which suites a change needs** is `scripts/ci-plan.ts`; `DRAFT=true node scripts/ci-plan.ts origin/main` prints it.
-- **A job that is not done after 20 minutes** is stopped and counts as failed; the longest takes 9. A machine of GitHub's
-  that hangs would otherwise hold the answer for hours.
+- **A job that is not done after 20 minutes** is stopped and counts as failed; the longest takes 9. A machine of
+  GitHub's that hangs would otherwise hold the answer for hours.
 - **A newer commit** of a pull request stops the checks of the older one, and so does marking it ready. Where both came
   at once, a red `matrix.name` stays in the list: the run that was stopped, not a check that failed.
 - **All open pull requests at once:** `gh workflow run ci.yml --ref main -f together=true` joins them and runs what they

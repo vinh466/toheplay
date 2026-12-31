@@ -34,7 +34,7 @@ export function createCounted({ settings, calm, copy, me, hud, play, go, changed
       numbers = createNumbers({ family: FAMILY, calm });
       scene?.lay(numbers);
     } catch (error) {
-      console.warn('Thủ Thành shows no damage:', error);
+      console.warn('Hex Defense shows no damage:', error);
     }
   }
 

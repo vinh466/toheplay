@@ -6,7 +6,7 @@ import { isOnScreen } from './steps.ts';
 import { linesOf } from './words.ts';
 
 /**
- * Time moves on by this much at once, with one picture for each. As much as Thủ Thành takes for one picture, so its own
+ * Time moves on by this much at once, with one picture for each. As much as Hex Defense takes for one picture, so its own
  * steps are as many as without us; half of it was as exact and a third slower.
  */
 const STEP_MS = 100;

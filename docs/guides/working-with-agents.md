@@ -49,6 +49,10 @@ When several workers build at once `[A]`:
 - **They come in one after the other.** The master reads the change, joins `main` into it, has a second reader where the
   tier asks for one, and marks it ready: then everything runs. Green, and with the owner's word, it is squashed, and
   `main` is joined into the branches that are left, by a merge and never by a rebase: nothing is pushed over.
+- **A packet a player sees ends with a look around** (owner, 2027-01-01: "bên cạnh việc phát triển thì bạn luôn review
+  vài cải thiện hình ảnh đồ họa trông mềm mại, màu sắc hài hòa, thu hút hơn nhé", beside developing, always review a few
+  improvements of the pictures: softer, in harmony, more attractive). The worker takes pictures of the screens it
+  touched and of those beside them, mends what is small, and names the rest for the plan.
 - **What came in goes to `uat`** ([uat](development.md#uat)): the master brings it there, plays what is new as a player
   would, and tells the owner what to try.
 

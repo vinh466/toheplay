@@ -3,7 +3,7 @@
   "version": "0.6.0",
   "protocol": 1,
   "entry": "index.html",
-  "title": { "vi": "Thủ Thành", "en": "Hex Defense" },
+  "title": { "vi": "Hex Defense", "en": "Hex Defense" },
   "hook": { "vi": "Xây tháp giữ thành, mười đợt quái.", "en": "Build towers, hold the keep for ten waves." },
   "cover": "cover.webp",
   "poster": "poster.webp",
