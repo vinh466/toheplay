@@ -585,7 +585,7 @@ describe('a finished level', () => {
 describe('the crew', () => {
   it('gives every game to someone once, drops what is not begun, and leaves nobody waiting', async () => {
     const seeds: number[] = [];
-    const outcome = { won: true, wave: 1, livesLost: 0, steps: 1, spent: {} };
+    const outcome = { won: true, wave: 1, livesLost: 0, steps: 1, spent: {}, isBossThrough: false };
     const hand = ({ from, count }: { from: number; count: number }) => {
       seeds.push(...Array.from({ length: count }, (_, i) => from + i));
       return new Promise<(typeof outcome)[]>((done) =>

@@ -1,5 +1,5 @@
 // How the settings look, drawn with the tools of the painter (paint.ts), which takes this in when it comes.
-import { type Faces, type Kit, middleOf } from './paint.ts';
+import type { Faces, Kit } from './paint.ts';
 import { ROW_PAD } from './settings-where.ts';
 import { FONTS } from './where.ts';
 

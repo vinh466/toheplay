@@ -36,6 +36,9 @@ export function soundsOf(event: GameEvent): readonly { readonly name: EffectName
       return [{ name: 'falls', place: cellOf(event.at) }];
     case 'leak':
       return [{ name: 'gets-through' }];
+    case 'came':
+    case 'deed':
+      return [];
     case 'wave-cleared':
       return [{ name: 'cleared' }];
     default:

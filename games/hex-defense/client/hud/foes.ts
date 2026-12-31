@@ -20,9 +20,9 @@ export interface Nature {
   readonly harm: number;
   /**
    * Towers that stop it well: one of them, all of them together (`isPair`: the first holds it, the second strikes it on
-   * ice), or none by name, for any will do.
+   * ice), or none by name, for any will do. Of a boss it is not told: to find out is the level's question.
    */
-  readonly stops: readonly TowerKind[];
+  readonly stops: readonly TowerKind[] | undefined;
   readonly isPair: boolean;
 }
 
@@ -30,9 +30,12 @@ export interface Nature {
 const KINDS = (Object.keys(TOWERS) as TowerKind[]).filter(isShooterKind);
 /** A tower is judged by what it can become. */
 const highest = (kind: ShooterKind): Shooter => TOWERS[kind][TOWERS[kind].length - 1] as Shooter;
+/** Of who comes in numbers: a boss is no measure for them. */
 const middleSpeed = Object.values(ENEMIES)
+  .filter(({ deed }) => !deed)
   .map(({ speed }) => speed)
-  .sort((a, b) => a - b)[Math.floor(Object.keys(ENEMIES).length / 2)] as number;
+  .sort((a, b) => a - b)
+  .find((_, i, { length }) => i === length >> 1) as number;
 
 /** Its armour takes more than half of a hit: the test of the rules themselves (`isBlunted` in rules/game.ts). */
 const isBlunt = (enemy: EnemyKind, { damage }: Shooter) => 2 * ENEMIES[enemy].armour > damage;
@@ -43,7 +46,8 @@ const isIdle = (enemy: EnemyKind, { slow }: Shooter) => slow > 0 && ENEMIES[enem
 
 /** `open`: what may be built on this land. Where nothing of that helps, it tells what would. */
 export function natureOf(enemy: EnemyKind, open: readonly TowerKind[] = KINDS): Nature {
-  const { speed, hold, harm } = ENEMIES[enemy];
+  const { speed, hold, harm, deed } = ENEMIES[enemy];
+  if (deed) return { trait: deed.does, harm, stops: undefined, isPair: false };
   const fails = (kind: ShooterKind) => {
     const level = highest(kind);
     return isBlunt(enemy, level) || isLate(enemy, level) || isIdle(enemy, level);

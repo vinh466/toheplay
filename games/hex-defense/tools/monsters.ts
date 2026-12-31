@@ -28,7 +28,8 @@ export interface MonsterSource {
 
 const EYES = { Eye_White: { paint: 'white', glow: 'eye' }, Eye_Black: 'black' } as const;
 
-export const MONSTERS: Readonly<Record<EnemyKind, MonsterSource>> = {
+/** Who has no line here wears another's file (client/scene/looks.ts). */
+export const MONSTERS: Readonly<Partial<Record<EnemyKind, MonsterSource>>> = {
   walker: {
     file: 'pink-slime',
     walk: 'Walk',

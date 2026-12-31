@@ -16,6 +16,7 @@ export interface Known {
   readonly name: string;
   readonly count: number;
   readonly good: string;
+  /** Empty for a boss: what stops one is for the player to find out. */
   readonly stops: string;
 }
 
@@ -183,13 +184,15 @@ function knownOf(kind: EnemyKind, count: number, open: readonly TowerKind[], cop
   return {
     ...{ kind, name: copy.enemies[kind], count },
     good: words.good[trait](harm),
-    stops: words.stops(
-      stops.map((tower) => copy.towers[tower]),
-      isPair,
-    ),
+    stops: stops
+      ? words.stops(
+          stops.map((tower) => copy.towers[tower]),
+          isPair,
+        )
+      : '',
   };
 }
-const tell = ({ name, count, good, stops }: Known) => `${count} ${name}. ${good}. ${stops}.`;
+const tell = ({ name, count, good, stops }: Known) => `${count} ${name}. ${good}.${stops && ` ${stops}.`}`;
 
 /** What the next wave brings, in full. */
 export function scouting(

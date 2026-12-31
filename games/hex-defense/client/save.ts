@@ -85,7 +85,7 @@ export function isState(value: unknown, level: Level): value is State {
         typeof foe.kind === 'string' &&
         Object.hasOwn(ENEMIES, foe.kind) &&
         level.map.roads[foe.road as number] !== undefined &&
-        [foe.id, foe.road, foe.maxHealth, foe.health, foe.distance, foe.moved, foe.slow].every(whole) &&
+        [foe.id, foe.road, foe.maxHealth, foe.health, foe.distance, foe.moved, foe.slow, foe.done ?? 0].every(whole) &&
         (foe.health as number) > 0,
     ) &&
     every(

@@ -7,13 +7,14 @@ import { Box3, type BufferGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import credits from '../assets/credits.json' with { type: 'json' };
 import type { Monster } from '../client/scene/monsters.ts';
-import { ENEMIES, type EnemyKind } from '../content/units.ts';
+import type { EnemyKind } from '../content/units.ts';
 import { BAKED, bake } from '../tools/bake.ts';
 import { bakeMonster, monsterFile } from '../tools/bake-monsters.ts';
-import { MONSTERS } from '../tools/monsters.ts';
+import { MONSTERS, type MonsterSource } from '../tools/monsters.ts';
 import { monsters } from './drawing.ts';
 
-const KINDS = Object.keys(ENEMIES) as EnemyKind[];
+/** Those with a file of their own. */
+const KINDS = Object.keys(MONSTERS) as EnemyKind[];
 
 const SOURCES = fileURLToPath(new URL('../assets/source/', import.meta.url));
 const sha256 = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -85,7 +86,7 @@ describe('the monsters', () => {
 
   it.each(KINDS)('%s is as wide and as high as it says, and stands on the ground at every moment', (kind) => {
     const { near, walk, top } = monsters[kind];
-    const { reach } = MONSTERS[kind];
+    const { reach } = MONSTERS[kind] as MonsterSource;
     const all = { low: 9, high: -9, side: 0 };
     for (let moment = 0; moment < walk.count; moment++) {
       const { min, max } = boxAt(monsters[kind], near, moment);

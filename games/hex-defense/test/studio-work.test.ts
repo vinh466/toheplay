@@ -67,7 +67,14 @@ describe('machines that play in the page', () => {
     }
     terminate(): void {}
     postMessage({ job }: Order): void {
-      const outcome: Outcome = { won: job.strength <= 60, wave: 1, livesLost: 0, steps: 1, spent: {} as never };
+      const outcome: Outcome = {
+        won: job.strength <= 60,
+        wave: 1,
+        livesLost: 0,
+        steps: 1,
+        spent: {} as never,
+        isBossThrough: false,
+      };
       queueMicrotask(() => {
         if (workers.isBroken) this.onerror?.({ message: '' });
         else this.onmessage?.({ data: Array.from({ length: job.count }, () => outcome) });

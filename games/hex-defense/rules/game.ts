@@ -4,6 +4,7 @@
 import {
   ENEMIES,
   type EnemyKind,
+  isBoss,
   isShooterKind,
   SELL_PERCENT,
   type Shooter,
@@ -12,6 +13,7 @@ import {
   type TowerKind,
   type TowerLevel,
 } from '../content/units.ts';
+import { act, paceOf } from './deeds.ts';
 import { type Hex, hexKey, lengthSquared, sameHex, UNIT } from './hex.ts';
 import type { Level } from './level.ts';
 import { cellOn, inTheDark, isNight, litBy } from './light.ts';
@@ -57,6 +59,8 @@ export type Foe = {
   moved: number;
   /** Steps left at half speed. */
   slow: number;
+  /** How often it did its deed. Only a boss has one, and only once it did. */
+  done?: number;
 };
 
 export type Shot = {
@@ -136,6 +140,8 @@ export type GameEvent =
     }
   | { readonly type: 'kill'; readonly id: number; readonly kind: EnemyKind; readonly at: Hex }
   | { readonly type: 'leak'; readonly kind: EnemyKind }
+  /** A boss came through its gate, or did its deed. */
+  | { readonly type: 'came' | 'deed'; readonly id: number; readonly kind: EnemyKind; readonly at: Hex }
   | { readonly type: 'wave-cleared' | 'won' | 'lost' };
 
 export function newGame(level: Level, players = 1, isTallied = true): State {
@@ -217,9 +223,10 @@ export function step(level: Level, state: State): GameEvent[] {
   const { map } = level;
   const events: GameEvent[] = [];
   if (state.phase === 'won' || state.phase === 'lost') return events;
-  if (state.phase === 'wave') spawn(level, state);
+  if (state.phase === 'wave') spawn(level, state, events);
   walk(map, state, events);
   land(level, state, events);
+  bestir(level, state, events);
   shoot(map, state, events);
   state.step += 1;
   settle(level, state, events);
@@ -234,25 +241,33 @@ export const waveLength = (level: Level, wave: number): number =>
 export const healthOf = ({ waves, strength }: Level, wave: number, kind: EnemyKind): number =>
   Math.max(1, Math.floor((ENEMIES[kind].health * (waves[wave - 1]?.health ?? 100) * strength) / 10_000));
 
-function spawn(level: Level, state: State): void {
+/** One more enemy, as it begins: at its gate, or wherever on its road it comes out of another. */
+function join(level: Level, state: State, kind: EnemyKind, road: number, distance = 0): Foe {
+  const health = healthOf(level, state.wave, kind);
+  const foe: Foe = { id: state.nextId, kind, road, maxHealth: health, health, distance, moved: 0, slow: 0 };
+  state.foes.push(foe);
+  state.nextId += 1;
+  return foe;
+}
+
+function spawn(level: Level, state: State, events: GameEvent[]): void {
   const wave = level.waves[state.wave - 1];
   const since = state.step - state.waveStep;
   for (const { enemy, count, gap, after, gate } of wave?.groups ?? []) {
     const passed = since - after;
     if (passed < 0 || passed % gap !== 0 || passed / gap >= count) continue;
-    const health = healthOf(level, state.wave, enemy);
     // Where a gate has several roads, the enemies of a group take them in turn: no chance, so every phone agrees.
     const roads = level.map.gates[gate]?.roads ?? [];
     const road = roads[(passed / gap) % roads.length] as number;
-    state.foes.push({ id: state.nextId, kind: enemy, road, maxHealth: health, health, distance: 0, moved: 0, slow: 0 });
-    state.nextId += 1;
+    const foe = join(level, state, enemy, road);
+    if (isBoss(enemy)) events.push({ type: 'came', id: foe.id, kind: enemy, at: placeOf(level.map, foe) });
   }
 }
 
 function walk(map: GameMap, state: State, events: GameEvent[]): void {
   for (const foe of state.foes) {
-    const { speed } = ENEMIES[foe.kind];
-    foe.moved = foe.slow > 0 ? speed >> 1 : speed;
+    const pace = paceOf(foe);
+    foe.moved = foe.slow > 0 ? pace >> 1 : pace;
     foe.distance += foe.moved;
     if (foe.slow === 0) continue;
     noteHeld(state, foe);
@@ -319,6 +334,19 @@ function land({ map, look }: Level, state: State, events: GameEvent[]): void {
     }
   }
   state.shots = state.shots.filter((shot) => shot.lands > state.step);
+}
+
+/** Bosses do their deeds: who fell in this step still does its last, and then the fallen go. */
+function bestir(level: Level, state: State, events: GameEvent[]): void {
+  const { map } = level;
+  for (const foe of [...state.foes]) {
+    // Nobody comes out before the gate, nor in the keep.
+    const last = roadOf(map, foe).length - 1;
+    const times = act(foe, (kind, road, distance) => {
+      join(level, state, kind, road, Math.min(Math.max(0, distance), last));
+    });
+    for (let i = 0; i < times; i++) events.push({ type: 'deed', id: foe.id, kind: foe.kind, at: placeOf(map, foe) });
+  }
   state.foes = state.foes.filter((foe) => foe.health > 0);
 }
 

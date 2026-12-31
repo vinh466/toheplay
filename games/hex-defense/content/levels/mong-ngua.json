@@ -1,0 +1,185 @@
+{
+  "format": "thu-thanh/level",
+  "version": 1,
+  "rules": 6,
+  "id": "mong-ngua",
+  "hash": "be99ecbc7c4500ebcf22fa7320b8bfb17e21206f76ca683bce3a64dc8986bb65",
+  "text": {
+    "name": { "vi": "Vịnh móng ngựa", "en": "Horseshoe bay" },
+    "hint": { "vi": "Một con đường quanh cả vịnh.", "en": "One road around a bay." }
+  },
+  "play": {
+    "land": [
+      "                    ",
+      "                    ",
+      "         ttt        ",
+      "     . .tttt.       ",
+      "    ....tttt...     ",
+      "  ......tt......    ",
+      " t..####.t.####..   ",
+      " ..#...####...#..   ",
+      " .o#...........#.   ",
+      " .#...o..tt....#..  ",
+      " t.#.oo.   ..o.#..t ",
+      " t.#...    ...#.o.  ",
+      "  ..#..  .  ..#.oot ",
+      " t.#..  ..  .#.oo.  ",
+      " t.#... .tt t.#.o.  ",
+      " .#...  tt  to#..   ",
+      " .#...  ttt  t.#..  ",
+      " .#...      t.#.t   ",
+      "  .#..       .#.    ",
+      "  .#..      t.#.    ",
+      "  .#.o.     ...o    ",
+      "  .. .      .       ",
+      "                    "
+    ],
+    "gates": [{ "at": [3, 20], "ways": ["54445555444555000100050001112222111221"] }],
+    "heights": [
+      "                    ",
+      "                    ",
+      "         000        ",
+      "     0 001200       ",
+      "    00001111100     ",
+      "  00221111111100    ",
+      " 0011100000000000   ",
+      " 0111100000000000   ",
+      " 0111100001000000   ",
+      " 01111000000000000  ",
+      " 0011100   00000000 ",
+      " 001110    0000000  ",
+      "  00100  0  0000000 ",
+      " 00000  00  000000  ",
+      " 000000 000 000000  ",
+      " 00000  00  00000   ",
+      " 00000  000  00000  ",
+      " 00000      00000   ",
+      "  0000       000    ",
+      "  0000      0000    ",
+      "  00000     0000    ",
+      "  00 0      0       ",
+      "                    "
+    ],
+    "slopes": [{ "at": [6, 6], "to": 3, "rise": 1 }, { "at": [3, 13], "to": 5, "rise": 1 }],
+    "waves": [
+      { "groups": [{ "enemy": "walker", "count": 12, "gap": 26, "after": 0, "gate": 0 }], "health": 100, "reward": 30 },
+      { "groups": [{ "enemy": "runner", "count": 10, "gap": 20, "after": 0, "gate": 0 }], "health": 112, "reward": 30 },
+      { "groups": [{ "enemy": "walker", "count": 22, "gap": 13, "after": 0, "gate": 0 }], "health": 128, "reward": 35 },
+      {
+        "groups": [
+          { "enemy": "brute", "count": 3, "gap": 90, "after": 0, "gate": 0 },
+          { "enemy": "runner", "count": 8, "gap": 20, "after": 140, "gate": 0 }
+        ],
+        "health": 150,
+        "reward": 40
+      },
+      {
+        "groups": [
+          { "enemy": "shell", "count": 8, "gap": 34, "after": 0, "gate": 0 },
+          { "enemy": "walker", "count": 14, "gap": 16, "after": 120, "gate": 0 }
+        ],
+        "health": 180,
+        "reward": 45
+      },
+      { "groups": [{ "enemy": "runner", "count": 26, "gap": 11, "after": 0, "gate": 0 }], "health": 215, "reward": 45 },
+      {
+        "groups": [
+          { "enemy": "brute", "count": 5, "gap": 64, "after": 0, "gate": 0 },
+          { "enemy": "walker", "count": 20, "gap": 12, "after": 80, "gate": 0 }
+        ],
+        "health": 260,
+        "reward": 50
+      },
+      {
+        "groups": [
+          { "enemy": "shell", "count": 14, "gap": 24, "after": 0, "gate": 0 },
+          { "enemy": "runner", "count": 12, "gap": 14, "after": 200, "gate": 0 }
+        ],
+        "health": 310,
+        "reward": 55
+      },
+      {
+        "groups": [
+          { "enemy": "walker", "count": 38, "gap": 7, "after": 0, "gate": 0 },
+          { "enemy": "shell", "count": 8, "gap": 30, "after": 120, "gate": 0 }
+        ],
+        "health": 310,
+        "reward": 65
+      },
+      {
+        "groups": [
+          { "enemy": "walker", "count": 20, "gap": 14, "after": 0, "gate": 0 },
+          { "enemy": "mother", "count": 1, "gap": 1, "after": 200, "gate": 0 },
+          { "enemy": "runner", "count": 10, "gap": 16, "after": 420, "gate": 0 }
+        ],
+        "health": 440,
+        "reward": 0
+      }
+    ],
+    "strength": 84,
+    "gold": 220,
+    "lives": 20,
+    "towers": ["arrow", "cannon", "frost"],
+    "look": { "season": "green", "hours": [{ "from": 0, "hour": "dusk" }] }
+  },
+  "draft": {
+    "seed": 52,
+    "land": [
+      "                    ",
+      "                    ",
+      "         122        ",
+      "     1 111211       ",
+      "    22111111111     ",
+      "  22221111111111    ",
+      " 1111110000000001   ",
+      " 1111100000000000   ",
+      " 1111100001000000   ",
+      " 11111000110000001  ",
+      " 0011100   10000001 ",
+      " 001110    0000001  ",
+      "  00000  0  0000000 ",
+      " 00000  00  000000  ",
+      " 000000 000 000000  ",
+      " 00000  00  00000   ",
+      " 00000  000  00000  ",
+      " 00000      00000   ",
+      "  0000       000    ",
+      "  0000      0000    ",
+      "  00000     0000    ",
+      "  00 0      0       ",
+      "                    "
+    ],
+    "cover": [
+      "                    ",
+      "                    ",
+      "                    ",
+      "                    ",
+      "                    ",
+      "                    ",
+      "                    ",
+      "                    ",
+      "                    ",
+      "      o             ",
+      "     oo      o      ",
+      "                o   ",
+      "                oo  ",
+      "               oo   ",
+      "                o   ",
+      "                    ",
+      "                    ",
+      "                    ",
+      "                    ",
+      "                    ",
+      "                    ",
+      "                    ",
+      "                    "
+    ],
+    "keep": [14, 19],
+    "ways": [[[3, 20], [2, 15], [4, 12], [2, 9], [6, 6], [8, 7], [12, 6], [15, 9], [13, 13], [15, 16]]],
+    "woods": 38,
+    "clear": 2,
+    "bends": 55,
+    "bridges": false,
+    "wish": 75
+  }
+}

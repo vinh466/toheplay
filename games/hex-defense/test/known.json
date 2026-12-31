@@ -1,5 +1,5 @@
 {
-  "rules": 5,
+  "rules": 6,
   "levels": {
     "first": {
       "hash": "b2728741f3712dcb8407f5cf111dd4fd9e9f03fac56bc76f3c1e981cc2c25f6c",
@@ -27,6 +27,15 @@
         "cannons": 2292925212,
         "trader": 3808254203,
         "lights": 807803523
+      }
+    },
+    "mong-ngua": {
+      "hash": "be99ecbc7c4500ebcf22fa7320b8bfb17e21206f76ca683bce3a64dc8986bb65",
+      "games": {
+        "mixed": 1660022695,
+        "bows": 396053383,
+        "cannons": 2290427481,
+        "trader": 3682499845
       }
     },
     "crossroads": {
