@@ -52,6 +52,11 @@ function isProfile(value: unknown): value is Profile {
   return typeof p.id === 'string' && (p.server === 'local' || p.server === 'created');
 }
 
+/**
+ * Each transaction below is given an `async` function, also where a plain one that returns the promise would do for
+ * TypeScript: only for such a one does Dexie stay in the transaction over an `await` that comes after another function's.
+ * Otherwise the rest runs outside, each write for itself, and the whole then fails as committed too early.
+ */
 export class DexieStore implements SyncStore {
   readonly db: PlayDatabase;
 
@@ -80,7 +85,7 @@ export class DexieStore implements SyncStore {
 
   writeSave(input: WriteSaveInput): Promise<WriteOutcome> {
     const { db } = this;
-    return db.transaction('rw', db.records, db.setAside, () =>
+    return db.transaction('rw', db.records, db.setAside, async () =>
       writeUnderRule2(
         {
           get: () => db.records.get([input.profileId, input.gameId]),
@@ -94,7 +99,7 @@ export class DexieStore implements SyncStore {
   }
 
   setAside(profileId: string, gameId: string, data: JsonValue, reason: SetAsideReason): Promise<void> {
-    return this.db.transaction('rw', this.db.setAside, () => this.keepAside(profileId, gameId, data, reason));
+    return this.db.transaction('rw', this.db.setAside, async () => this.keepAside(profileId, gameId, data, reason));
   }
 
   setAsideSaves(profileId: string, gameId: string): Promise<SetAsideSave[]> {
@@ -137,7 +142,7 @@ export class DexieStore implements SyncStore {
         else await db.meta.delete('profile');
       },
     };
-    return db.transaction('rw', db.records, db.setAside, db.meta, () => body(tx));
+    return db.transaction('rw', db.records, db.setAside, db.meta, async () => body(tx));
   }
 
   watchUnpushed(listener: (records: SaveRecord[]) => void): () => void {

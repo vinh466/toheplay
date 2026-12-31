@@ -140,7 +140,7 @@ too.
 | What for | Command | Costs about |
 | --- | --- | --- |
 | Every screen in both themes and three sizes | `pnpm lab shots <screen...>`, then open the pictures | 35 s; every screen, 1 min |
-| A test that drives what changed | `pnpm --filter @toheplay/play e2e --project chromium <file>` | 30 s and the tests |
+| A test that drives what changed | `pnpm --filter @toheplay/play e2e <file> --project chromium` | 30 s and the tests |
 | A game against the contract | `pnpm conformance <game>` | 1 min per game |
 | All that CI runs | `pnpm verify`, `pnpm e2e` | 1 to 3 min each |
 
