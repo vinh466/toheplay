@@ -24,38 +24,12 @@ import { command, newGame } from '../rules/game.ts';
 import { createTrials } from '../rules/trial.ts';
 import type { Cells } from '../sketch/draw.ts';
 import { inTheThick, spots } from './bot.ts';
+import { count, type Held } from './counting.ts';
 import { everyMonster } from './everyone.ts';
 import { levelOn } from './lands.ts';
 import valley from './sketches/thung-lung.json' with { type: 'json' };
 
 const OTHER = levelOn(valley.play as unknown as Cells);
-
-const COUNTED = ['Buffer', 'Texture', 'Framebuffer', 'Renderbuffer', 'Program', 'Shader', 'VertexArray'] as const;
-type Held = Record<(typeof COUNTED)[number], number>;
-
-/** Counts from now on. */
-function count(gl: object): Held {
-  const held = Object.fromEntries(COUNTED.map((name) => [name, 0])) as Held;
-  const calls = gl as Record<string, (...args: unknown[]) => unknown>;
-  for (const name of COUNTED) {
-    const make = calls[`create${name}`]?.bind(gl);
-    const remove = calls[`delete${name}`]?.bind(gl);
-    if (!make || !remove) throw new Error(`no create${name}`);
-    const living = new Set<unknown>();
-    calls[`create${name}`] = (...args) => {
-      const made = make(...args);
-      living.add(made);
-      held[name] = living.size;
-      return made;
-    };
-    calls[`delete${name}`] = (it) => {
-      living.delete(it);
-      held[name] = living.size;
-      return remove(it);
-    };
-  }
-  return held;
-}
 
 /** What listens on the page itself, which outlives a level. Counts from now on. */
 function listenersOnPage(): { readonly count: number; stop(): void } {

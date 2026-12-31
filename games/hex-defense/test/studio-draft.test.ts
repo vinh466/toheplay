@@ -82,29 +82,45 @@ describe('a document', () => {
     if (!file) throw new Error('no level');
     const { play, ...head } = file as unknown as Record<string, unknown>;
     const { draft, ...names } = head;
-    const text = { name: { vi: 'Hồ nhỏ' } };
+    const words = { vi: 'Hồ nhỏ' };
     // Between names it knows, as another build would write it, and at the end.
-    const sent = { ...names, text, play, draft, later: [1] };
+    const sent = { ...names, words, play, draft, later: [1] };
     const { document, cells, tried } = opened(sent);
     if (!cells) throw new Error('no cells');
-    expect(strangersIn(document)).toEqual(['text', 'later']);
+    expect(strangersIn(document)).toEqual(['words', 'later']);
     expect(JSON.stringify({ ...fileOf(document, cells, tried), hash: file.hash })).toBe(JSON.stringify(sent));
     // It stays through an edit and in the browser, and other words are another level.
     const again = opened(unfinishedOf(withPlay(document, { gold: 1 }), cells, undefined));
-    expect(fileOf(again.document, cells, undefined)).toHaveProperty('text', text);
+    expect(fileOf(again.document, cells, undefined)).toHaveProperty('words', words);
     expect(canonical(fileOf(document, cells, tried))).toContain('Hồ nhỏ');
     expect(strangersIn(opened(file).document)).toEqual([]);
 
     const { level, faults } = check(document);
     expect(level).toBeUndefined();
     expect(faults).toEqual([
-      { code: 'field', path: 'text' },
+      { code: 'field', path: 'words' },
       { code: 'field', path: 'later' },
     ]);
     expect(faults.map((fault) => say(document, fault).text)).toEqual([
-      expect.stringContaining('“text” mà bản game này không nhận'),
+      expect.stringContaining('“words” mà bản game này không nhận'),
       expect.stringContaining('“later” mà bản game này không nhận'),
     ]);
+  });
+
+  it('keeps what a level is called for its players as it was read, and says nothing of it', () => {
+    const text = { name: { vi: 'Hồ nhỏ', en: 'Little lake' }, hint: { vi: 'Đi vòng', en: 'Go around' } };
+    const file = { ...FILES[0], text };
+    const { document, cells, tried } = opened(file);
+    if (!cells) throw new Error('no cells');
+    expect(strangersIn(document)).toEqual([]);
+    expect(check(document).faults).toEqual([]);
+    expect(check(document).level?.text).toEqual(text);
+    expect(JSON.stringify({ ...fileOf(document, cells, tried), hash: file.hash })).toBe(JSON.stringify(file));
+    const edited = opened(unfinishedOf(withPlay(document, { gold: 1 }), cells, undefined));
+    expect(fileOf(edited.document, cells, undefined)).toHaveProperty('text', text);
+    // One that is not whole is said like any wrong value.
+    const half = opened({ ...file, text: { ...text, name: { vi: 'Hồ nhỏ' } } }).document;
+    expect(check(half).faults.map((fault) => say(half, fault).text)[0]).toContain('“text.name');
   });
 
   it('is not made from what is no level, or has none of its build', () => {

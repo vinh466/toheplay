@@ -1,0 +1,131 @@
+{
+  "version": 2,
+  "rules": 3,
+  "speed": 2,
+  "settings": {
+    "all": {
+      "reading": "same",
+      "palette": "candy",
+      "picture.touch": "simple"
+    },
+    "maps": {
+      "first": {
+        "where": "dock"
+      }
+    }
+  },
+  "hash": "a94b2e2fc9081d0a2edd98b955e7bef1a7e05ff42147e50ae2ad1d68fa88558b",
+  "game": {
+    "level": "first",
+    "step": 6270,
+    "phase": "won",
+    "lives": 20,
+    "gold": [68],
+    "wave": 10,
+    "waveStep": 5247,
+    "nextId": 315,
+    "towers": [
+      {
+        "q": 2,
+        "r": 3,
+        "kind": "arrow",
+        "player": 0,
+        "level": 2,
+        "spent": 220,
+        "cooldown": 3
+      },
+      {
+        "q": 0,
+        "r": 6,
+        "kind": "cannon",
+        "player": 0,
+        "level": 2,
+        "spent": 350,
+        "cooldown": 9
+      },
+      {
+        "q": 2,
+        "r": 4,
+        "kind": "frost",
+        "player": 0,
+        "level": 2,
+        "spent": 250,
+        "cooldown": 19
+      },
+      {
+        "q": -1,
+        "r": 7,
+        "kind": "arrow",
+        "player": 0,
+        "level": 2,
+        "spent": 220,
+        "cooldown": 4
+      },
+      {
+        "q": 0,
+        "r": 7,
+        "kind": "cannon",
+        "player": 0,
+        "level": 2,
+        "spent": 350,
+        "cooldown": 18
+      },
+      {
+        "q": 1,
+        "r": 3,
+        "kind": "frost",
+        "player": 0,
+        "level": 2,
+        "spent": 250,
+        "cooldown": 0
+      },
+      {
+        "q": 3,
+        "r": 3,
+        "kind": "arrow",
+        "player": 0,
+        "level": 2,
+        "spent": 220,
+        "cooldown": 4
+      },
+      {
+        "q": -1,
+        "r": 6,
+        "kind": "cannon",
+        "player": 0,
+        "level": 2,
+        "spent": 350,
+        "cooldown": 0
+      },
+      {
+        "q": 1,
+        "r": 6,
+        "kind": "frost",
+        "player": 0,
+        "level": 2,
+        "spent": 250,
+        "cooldown": 2
+      },
+      {
+        "q": 0,
+        "r": 4,
+        "kind": "arrow",
+        "player": 0,
+        "level": 2,
+        "spent": 220,
+        "cooldown": 2
+      },
+      {
+        "q": 1,
+        "r": 7,
+        "kind": "cannon",
+        "player": 0,
+        "level": 1,
+        "spent": 190,
+        "cooldown": 32
+      }
+    ],
+    "foes": [],
+    "shots": []
+  }
+}

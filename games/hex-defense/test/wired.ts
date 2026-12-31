@@ -247,7 +247,7 @@ export async function lostWhileDragging(page: Page, hand: Hand): Promise<void> {
     count += 1;
     if (count !== 2) return;
     expect(await page.evaluate(() => trying.scene.view.isWhole)).toBe(false);
-    await expect(page.getByText('Thành bị phá.')).toBeVisible(A_WALK);
+    await expect(page.locator('#ending')).toHaveText(/^Thành bị phá/, A_WALK);
     await rests(page);
   });
   await rests(page);

@@ -1,0 +1,127 @@
+{
+  "version": 2,
+  "rules": 3,
+  "speed": 2,
+  "settings": {
+    "all": {
+      "reading": "same",
+      "palette": "candy",
+      "picture.touch": "simple"
+    },
+    "maps": {
+      "first": {
+        "where": "dock"
+      }
+    }
+  },
+  "hash": "a94b2e2fc9081d0a2edd98b955e7bef1a7e05ff42147e50ae2ad1d68fa88558b",
+  "game": {
+    "level": "first",
+    "step": 1307,
+    "phase": "wave",
+    "lives": 20,
+    "gold": [65],
+    "wave": 4,
+    "waveStep": 1147,
+    "nextId": 61,
+    "towers": [
+      {
+        "q": 2,
+        "r": 3,
+        "kind": "arrow",
+        "player": 0,
+        "level": 1,
+        "spent": 110,
+        "cooldown": 4
+      },
+      {
+        "q": 0,
+        "r": 6,
+        "kind": "cannon",
+        "player": 0,
+        "level": 0,
+        "spent": 90,
+        "cooldown": 0
+      },
+      {
+        "q": 2,
+        "r": 4,
+        "kind": "frost",
+        "player": 0,
+        "level": 0,
+        "spent": 70,
+        "cooldown": 0
+      },
+      {
+        "q": -1,
+        "r": 7,
+        "kind": "arrow",
+        "player": 0,
+        "level": 0,
+        "spent": 50,
+        "cooldown": 0
+      },
+      {
+        "q": 0,
+        "r": 7,
+        "kind": "cannon",
+        "player": 0,
+        "level": 0,
+        "spent": 90,
+        "cooldown": 0
+      },
+      {
+        "q": 1,
+        "r": 3,
+        "kind": "frost",
+        "player": 0,
+        "level": 0,
+        "spent": 70,
+        "cooldown": 4
+      }
+    ],
+    "foes": [
+      {
+        "id": 57,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 34,
+        "health": 2,
+        "distance": 1760,
+        "moved": 20,
+        "slow": 10
+      },
+      {
+        "id": 58,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 34,
+        "health": 30,
+        "distance": 1040,
+        "moved": 20,
+        "slow": 10
+      },
+      {
+        "id": 59,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 77,
+        "health": 77,
+        "distance": 720,
+        "moved": 36,
+        "slow": 0
+      },
+      {
+        "id": 60,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 34,
+        "health": 34,
+        "distance": 640,
+        "moved": 40,
+        "slow": 0
+      }
+    ],
+    "shots": []
+  }
+}

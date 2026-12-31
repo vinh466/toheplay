@@ -10,40 +10,9 @@ import { createSettings, readSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
 import { inTheThick } from './bot.ts';
-import { faults, widthOf } from './standing.ts';
+import { faults, GLASSES, none, notch, widthOf } from './standing.ts';
 
 const copy = copyFor('vi');
-const none = { top: 0, right: 0, bottom: 0, left: 0 };
-const notch = { top: 47, right: 0, bottom: 34, left: 0 };
-const side = { top: 0, right: 47, bottom: 21, left: 47 };
-
-/** Glasses that people have: phones, small and set to show much, held both ways; a tablet; computers. */
-const GLASSES = [
-  [320, 568, true, none],
-  [320, 568, true, notch],
-  [360, 640, true, none],
-  [360, 740, true, none],
-  [412, 763, true, none],
-  [412, 763, true, notch],
-  [640, 1186, true, none],
-  [390, 844, true, notch],
-  [484, 1070, true, none],
-  [568, 320, true, none],
-  [667, 300, true, side],
-  [740, 285, true, none],
-  [740, 360, true, none],
-  [844, 390, true, side],
-  [500, 500, false, none],
-  [700, 700, false, none],
-  [768, 1024, true, none],
-  [820, 1180, true, none],
-  [1180, 820, true, none],
-  [1024, 600, false, none],
-  [1280, 760, false, none],
-  [1366, 700, false, none],
-  [1920, 1000, false, none],
-] as const;
-
 const FIRST: Seen = {
   lives: 20,
   gold: 220,
@@ -85,7 +54,7 @@ const STATES: Readonly<Record<string, Seen>> = {
     view: near,
     danger: { x: 4000, y: 4000 },
   },
-  'the end, in the page’s own panel': { ...FIRST, panel: 132, view: near, note: copy.slowed },
+  'the coming wave, told in full': { ...FIRST, isLooking: true, view: near, note: copy.slowed },
   'still, to look': { ...FIRST, isStill: true, note: copy.pause.still, view: near, mapRatio: 0.4 },
 };
 
@@ -152,7 +121,6 @@ describe('where the HUD stands', () => {
     const view = { isWhole: true, isNearest: false, hasHome: false, isSettled: false };
     expect(at({ ...FIRST, view })).toEqual(at(FIRST));
     expect(at({ ...FIRST, view: { ...view, isWhole: false } })).toEqual(at(FIRST));
-    expect(at({ ...FIRST, panel: 120 })).toEqual(at(FIRST));
   });
 
   it('folds what there is no room for behind one tile, which turns to it', () => {

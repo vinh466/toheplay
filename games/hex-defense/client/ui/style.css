@@ -67,7 +67,7 @@ body {
 }
 .hands > *,
 .small,
-.panel {
+.sea {
   left: 0;
   margin: 0;
   position: absolute;
@@ -75,12 +75,16 @@ body {
 }
 .hands button,
 .small,
-.panel {
+.sea {
   pointer-events: auto;
 }
 .small[hidden],
-.panel[hidden] {
+.sea[hidden] {
   display: none;
+}
+/* The sea between the islands: one finger moves over it. */
+.sea {
+  touch-action: none;
 }
 .small {
   cursor: pointer;
@@ -122,68 +126,6 @@ button {
   position: absolute;
   white-space: nowrap;
   width: 1px;
-}
-
-/* How the game ended. */
-.panel {
-  background: linear-gradient(var(--plate), var(--plate-low));
-  border-radius: 1.3em;
-  box-shadow: 0 0.4em 1.2em rgb(42 23 72 / 34%);
-  color: var(--ink);
-  font-size: calc(15px * var(--measure));
-  padding: 0.3em 0.75em 0.75em;
-}
-.panel button {
-  background: linear-gradient(var(--tile), var(--tile-low));
-  border-radius: 999px;
-  box-shadow: 0 0.2em 0.6em rgb(42 23 72 / 24%);
-  color: var(--on-tile);
-  min-height: max(3em, var(--finger));
-  padding: 0 1em;
-  transition: scale 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
-}
-.panel button:active {
-  scale: 0.955;
-  transition-duration: 0.05s;
-}
-.panel button:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-.panel button.go {
-  background: linear-gradient(var(--go), var(--go-low));
-  color: var(--on-go);
-}
-.head {
-  align-items: center;
-  display: flex;
-  gap: 0.6em;
-  margin-bottom: 0.35em;
-  min-height: max(3em, var(--finger));
-}
-.panel p {
-  color: var(--soft);
-  flex: 1;
-  font-size: 0.92em;
-  line-height: 1.25;
-  margin: 0;
-}
-.panel b {
-  font-weight: 800;
-}
-.panel p b {
-  color: var(--ink);
-}
-.panel .wide {
-  font-weight: 800;
-  width: 100%;
-}
-@media (prefers-reduced-motion: reduce) {
-  .panel button,
-  .panel button:active {
-    scale: none;
-    transition: none;
-  }
 }
 
 /* Where the HUD's layer cannot be drawn they show themselves. */

@@ -4,6 +4,10 @@
   "rules": 5,
   "id": "nga-ba",
   "hash": "2c6719e49fad4e0273cd14430b270aef9649c9a39836bb1dd1310581f3d8985d",
+  "text": {
+    "name": { "vi": "Ngã ba đêm", "en": "Fork by night" },
+    "hint": { "vi": "Trước chỗ hai đường nhập một, hay sau?", "en": "Before two roads join, or after?" }
+  },
   "play": {
     "land": [
       "                 ",

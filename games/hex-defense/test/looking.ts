@@ -6,7 +6,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium, type Page, webkit } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { toWorld } from '../client/scene/place.ts';
 import { walk } from '../client/ui/board.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
@@ -25,11 +25,9 @@ import { spots } from './bot.ts';
 import {
   A_WALK,
   apart,
-  byMouse,
-  byMouseAndTap,
-  byTouch,
   CALL,
   colours,
+  ENGINES,
   expect,
   FIRST,
   freeOf,
@@ -357,19 +355,6 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
   expect(sign.y + sign.height).toBeLessThanOrEqual(low.y + low.height);
 }
 
-const PHONE = { viewport: { width: 360, height: 700 }, hasTouch: true, isMobile: true };
-const COMPUTER = { viewport: { width: 1000, height: 700 }, hasTouch: false };
-const RUNS = [
-  { name: 'Chromium by touch', engine: chromium, options: PHONE, hand: byTouch },
-  { name: 'Chromium by mouse', engine: chromium, options: COMPUTER, hand: async () => byMouse },
-  {
-    name: 'WebKit by mouse and tap',
-    engine: webkit,
-    options: { ...PHONE, isMobile: false },
-    hand: async () => byMouseAndTap,
-  },
-] as const;
-
 /** `node test/looking.ts "Chromium by touch" "by keys"` does that one only. */
 const [only = '', onlyWhat = ''] = process.argv.slice(2);
 const folder = mkdtempSync(join(tmpdir(), 'thu-thanh-'));
@@ -377,7 +362,7 @@ const file = join(folder, 'try.html');
 writeFileSync(file, await tryPage());
 try {
   await Promise.all(
-    RUNS.filter(({ name }) => name.includes(only)).map(async ({ name, engine, options, hand }) => {
+    ENGINES.filter(({ name }) => name.includes(only)).map(async ({ name, engine, options, hand }) => {
       const browser = await engine.launch();
       const runs = [
         ['thung-lung', 'across the valley', {}, async (page: Page) => acrossTheValley(page, await hand(page))],

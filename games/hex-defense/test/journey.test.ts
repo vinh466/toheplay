@@ -1,0 +1,371 @@
+// The screens around a game, asked about every glass as the HUD is: the title, the islands, the end of a level, a wave
+// told in full and a step of the lesson. The islands are where the sea really puts them.
+import type { WebGLRenderer } from 'three';
+import { describe, expect, it } from 'vitest';
+import { chartsOf, LEAST } from '../client/hud/charts.ts';
+import { type Ended, ending, type Isle, islands, scouting, tip } from '../client/hud/journey.ts';
+import { PLACE_JOURNEY, seaRoom } from '../client/hud/journey-where.ts';
+import { PLACE_TITLE, title } from '../client/hud/title.ts';
+import { playing, type Seen, type Thing } from '../client/hud/what.ts';
+import { FONTS, type Glass, measureOf, type Placed, stand, standsUpright } from '../client/hud/where.ts';
+import { createIslands } from '../client/scene/islands.ts';
+import { ended } from '../client/screens.ts';
+import { copyFor } from '../client/ui/copy.ts';
+import { JOURNEY_WORDS } from '../client/ui/journey-words.ts';
+import { FIRST_LEVEL } from '../content/levels.ts';
+import { newGame } from '../rules/game.ts';
+import type { Hour } from '../rules/level.ts';
+import { newTally } from '../rules/tally.ts';
+import { campaignOf } from './lands.ts';
+import { sketches } from './sketches.ts';
+import { apart, faults, GLASSES, inside, none, widthOf } from './standing.ts';
+
+const LANGUAGES = ['vi', 'en'] as const;
+const { towers: TOWERS } = FIRST_LEVEL;
+const on = (list: readonly Thing[], glass: Glass, locale: 'vi' | 'en' = 'vi') =>
+  stand(list, { glass, widthOf, copy: copyFor(locale), pages: new Map(), placers: [PLACE_TITLE, PLACE_JOURNEY] });
+
+function everywhere(name: string, listFor: (locale: 'vi' | 'en', glass: Glass) => readonly Thing[], more = checked) {
+  it(`${name}: nothing on another, nothing off the glass, everything large enough`, () => {
+    const found: string[] = [];
+    for (const [width, height, isTouch, insets] of GLASSES)
+      for (const size of ['small', 'auto', 'large'] as const)
+        for (const locale of LANGUAGES) {
+          const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
+          const placed = on(listFor(locale, glass), glass, locale);
+          const where = `${width} × ${height}${insets === none ? '' : ' with a notch'}, ${size}, ${locale}`;
+          for (const fault of [...faults(placed, glass), ...more(placed)]) found.push(`${where}: ${fault}`);
+        }
+    expect(found).toEqual([]);
+  });
+}
+/** What stands on a plate is within it. */
+function checked(placed: readonly Placed[]): string[] {
+  const plate = placed.find(({ face }) => ['ending', 'harbour', 'scout'].includes(face.as));
+  if (!plate) return [];
+  const own =
+    plate.face.as === 'scout' ? ['seen'] : plate.face.as === 'harbour' ? ['sail', 'before', 'after'] : undefined;
+  return placed
+    .filter(({ id, hit, place }) => {
+      if (id === plate.id || place === 'ground') return false;
+      return !own || own.includes(id) ? !inside(hit, plate.box) : !apart(hit, plate.box);
+    })
+    .map(({ id }) => `${id} is not where the plate is, or lies on it`);
+}
+const ids = (placed: readonly Placed[]) => placed.map(({ id }) => id);
+const phone: Glass = { width: 360, height: 640, insets: none, measure: 1 };
+
+describe('the title', () => {
+  const land = 'Sông và ba cầu';
+  for (const [name, does, note] of [
+    ['with a game under way', 'on', false],
+    ['with a game that could not go on', 'play', true],
+    ['when all is won', 'again', false],
+  ] as const)
+    everywhere(name, (locale) =>
+      title({ does, land, wave: 12, waves: 12, note: note ? copyFor(locale).dropped : '' }, copyFor(locale)),
+    );
+
+  it('says in the large button where one goes on', () => {
+    const find = (does: 'on' | 'play') =>
+      title({ does, land, wave: 4, waves: 8, note: '' }, copyFor('vi')).find(({ id }) => id === 'go')?.says;
+    expect(find('on')).toBe('Chơi tiếp. Sông và ba cầu · đợt 4/8');
+    expect(find('play')).toBe('Chơi. Sông và ba cầu');
+  });
+});
+
+describe('the islands', () => {
+  const renderer = { render: () => {} } as unknown as WebGLRenderer;
+  const seaOf = (count: number) => {
+    const levels = campaignOf(count, sketches());
+    const shores = levels.map(({ map, look }, i) => ({ map, season: look.season, isOpen: i < 5, lit: i % 3 }));
+    return { levels, sea: createIslands(renderer, shores, { calm: true, onSky: () => {} }) };
+  };
+  for (const count of [1, 2, 16]) {
+    const { levels, sea } = seaOf(count);
+    const list = (locale: 'vi' | 'en', glass: Glass, picked: number, isAsked: boolean) => {
+      sea.resize(glass.width, glass.height, seaRoom(glass), glass.measure, standsUpright(glass.width, glass.height));
+      sea.goTo(picked);
+      const at = sea.places();
+      const isles = levels.map(
+        ({ text }, i): Isle => ({
+          ...{ name: text?.name[locale], hint: text?.hint[locale] ?? '', isOpen: i < 5, at: at[i] },
+          lamps: i < 5 ? (['held', 'whole'] as const).slice(0, i % 3) : [],
+        }),
+      );
+      const under = isAsked ? { index: (picked + 1) % count, wave: 3, waves: 8 } : undefined;
+      const note = isAsked ? copyFor(locale).saveFailed : '';
+      return islands({ isles, picked, under, isSure: isAsked, beyond: at[count], note }, copyFor(locale));
+    };
+    for (const picked of new Set([0, 1, 7, count - 1].filter((index) => index < count)))
+      for (const isAsked of [false, true])
+        everywhere(`${count} of them, at number ${picked + 1}${isAsked ? ', with a question' : ''}`, (locale, glass) =>
+          list(locale, glass, picked, isAsked),
+        );
+    it(`shows the names of ${count} where they are, and those of the neighbours`, () => {
+      const wide = { width: 1280, height: 760, insets: none, measure: 1 };
+      // On a phone on its side the plate of the chosen one may lie on the name of the next.
+      const low = { ...phone, width: 844, height: 390 };
+      for (const [glass, most] of [
+        [phone, 3],
+        [wide, 3],
+        [low, 2],
+      ] as const) {
+        const seen = ids(on(list('vi', glass, Math.min(1, count - 1), false), glass));
+        expect(seen).toEqual(expect.arrayContaining(levels.slice(0, most).map((_, i) => `isle-${i}`)));
+      }
+    });
+  }
+
+  it('tells what opens an island that is closed, and does not let one in', () => {
+    const isles = ['Đảo nhỏ', 'Hồ giữa làng'].map((name, i) => ({
+      ...{ name, hint: 'x', lamps: [], isOpen: i === 0, at: { x: 0, y: 0 } },
+    }));
+    const list = islands(
+      { isles, picked: 1, under: undefined, isSure: false, beyond: undefined, note: '' },
+      copyFor('vi'),
+    );
+    expect(list.find(({ id }) => id === 'harbour')?.says).toContain('Giữ được Đảo nhỏ thì mở.');
+    expect(list.find(({ id }) => id === 'sail')?.press).toBe('off');
+    expect(list.find(({ id }) => id === 'after')?.press).toBe('off');
+    expect(list.find(({ id }) => id === 'before')?.press).toBe('on');
+  });
+});
+
+const rows = (count: number): Thing[] =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `more-${i}`,
+    place: 'more',
+    face: { as: 'words', text: `Cung ${i}`, line: 'nhiều nhất' },
+    says: 'x',
+  }));
+const LOST: Ended = {
+  ...{ isWon: false, lives: 0, wave: 12, waves: 12, lamps: [], towers: TOWERS, next: undefined },
+  through: [
+    { kind: 'shell', count: 12 },
+    { kind: 'brute', count: 3 },
+    { kind: 'runner', count: 20 },
+  ],
+};
+const WON: Ended = {
+  ...{ isWon: true, lives: 20, wave: 12, waves: 12, lamps: ['held', 'whole'], through: [], towers: TOWERS },
+  next: { name: 'Sông và ba cầu', number: 6 },
+};
+
+/** What the towers did in twelve waves: a good thing, and a chart of three kinds. */
+const played = () => {
+  const waves = Array.from({ length: 12 }, (_, i) => ({
+    through: {},
+    players: [{ dealt: { arrow: 900 * i + 9, cannon: 700 * i, frost: 400 * i }, felled: 9, held: 900, added: 90 }],
+  }));
+  return { ...newGame(FIRST_LEVEL), tally: { ...newTally(), waves } };
+};
+const figures = (locale: 'vi' | 'en') => chartsOf(played(), copyFor(locale));
+
+describe('the end of a level', () => {
+  for (const [name, ended] of Object.entries({
+    won: WON,
+    'won, and it was the last': { ...WON, lamps: ['held'], next: undefined },
+    lost: LOST,
+    'lost, and nobody knows to whom': { ...LOST, through: [] },
+    'lost, with more to tell': { ...LOST, more: rows(4) },
+    'won, with more to tell': { ...WON, more: rows(4) },
+  } satisfies Record<string, Ended>))
+    everywhere(
+      name,
+      (locale) => ending(ended, copyFor(locale)),
+      (placed) => [
+        ...checked(placed),
+        // What there is no room for goes, but never what one can do, nor the one who cost most.
+        ...['again', 'islands', ...(ended.next ? ['next'] : []), ...(ended.through[0] ? ['through-shell'] : [])]
+          .filter((id) => !ids(placed).includes(id))
+          .map((id) => `${id} is missing`),
+      ],
+    );
+
+  for (const [name, ended] of Object.entries({ won: WON, lost: LOST }))
+    everywhere(
+      `${name}, with the figures`,
+      (locale) => ending({ ...ended, more: figures(locale) }, copyFor(locale)),
+      (placed) => [
+        ...checked(placed),
+        ...['again', 'islands', ...(ended.next ? ['next'] : [])]
+          .filter((id) => !ids(placed).includes(id))
+          .map((id) => `${id} is missing`),
+        // Never smaller than one can read it.
+        ...placed.flatMap(({ id, box }) => {
+          const least = id.startsWith('chart-') ? LEAST.chart : id.startsWith('good-') ? LEAST.good : undefined;
+          return least && (box.w < least.w || box.h < least.h) ? [`${id} is ${box.w} × ${box.h}`] : [];
+        }),
+      ],
+    );
+
+  it('shows the figures on the glasses people have, won and lost', () => {
+    for (const [width, height, isTouch] of [
+      [360, 640, true],
+      [360, 780, true],
+      [763, 412, true],
+      [667, 320, true],
+      [1440, 900, false],
+    ] as const)
+      for (const [name, ended] of Object.entries({ won: WON, lost: { ...LOST, through: LOST.through.slice(0, 1) } })) {
+        const glass = { width, height, insets: none, measure: measureOf(width, height, isTouch, 'auto') };
+        const seen = ids(on(ending({ ...ended, more: figures('vi') }, copyFor('vi')), glass));
+        expect({ width, height, name, seen: seen.includes('chart-0') }).toEqual({ width, height, name, seen: true });
+      }
+  });
+
+  it('leaves the figures out for who does not want to see what the towers do', () => {
+    const state = { ...played(), phase: 'lost' as const, lives: 0, wave: 12 };
+    const shown = (isCounted: boolean) =>
+      ended({ levels: [FIRST_LEVEL], level: FIRST_LEVEL, state }, isCounted, copyFor('vi')).map(({ id }) => id);
+    expect(shown(true)).toEqual(expect.arrayContaining(['good-0', 'chart-0']));
+    expect(shown(false)).toEqual(shown(true).filter((id) => id !== 'good-0' && id !== 'chart-0'));
+  });
+
+  it('shows all of it on a small phone held upright', () => {
+    expect(ids(on(ending(LOST, copyFor('vi')), phone))).toEqual(
+      expect.arrayContaining(['through-shell', 'through-brute', 'through-runner', 'again', 'islands']),
+    );
+    expect(ids(on(ending(WON, copyFor('vi')), phone))).toEqual(
+      expect.arrayContaining(['lamp-held', 'lamp-whole', 'next', 'again', 'islands']),
+    );
+  });
+
+  it('gives the lamps their words, lit or not, and leads on only when it was won', () => {
+    const list = ending({ ...WON, lamps: ['held'] }, copyFor('vi'));
+    expect(list.filter(({ place }) => place === 'middle').map(({ says }) => says)).toEqual([
+      'Giữ được thành: đèn sáng',
+      'Không mất mạng nào: đèn chưa sáng',
+    ]);
+    expect(list.find(({ id }) => id === 'next')?.says).toBe('Đảo tiếp theo. Sông và ba cầu');
+    expect(ending(LOST, copyFor('vi')).some(({ id }) => id === 'next')).toBe(false);
+  });
+
+  it('blames nobody and counts no try', () => {
+    for (const locale of LANGUAGES) {
+      const said = ending(LOST, copyFor(locale))
+        .map(({ says }) => says ?? '')
+        .join(' ');
+      expect(said).not.toMatch(/lần thứ|thua rồi|kém|thử lần|attempt|failed|your fault/i);
+    }
+  });
+});
+
+const coming = (['walker', 'runner', 'brute', 'shell'] as const).map((enemy) => ({ enemy, count: 24 }));
+const SEEN: Seen = {
+  ...{ lives: 20, gold: 12_345, wave: 29, waves: 40, phase: 'ready', speed: 1, hourOf: () => 'day' as const },
+  ...{ coming, isStill: false, note: '', mapRatio: 1.4 },
+  view: { isWhole: false, isNearest: false, hasHome: true, isSettled: false },
+};
+
+describe('the coming wave, told in full', () => {
+  const list = (locale: 'vi' | 'en', towers = TOWERS) => [
+    ...playing({ ...SEEN, isLooking: true }, copyFor(locale)),
+    ...scouting(coming, 30, towers, copyFor(locale)),
+  ];
+  everywhere('with everyone', (locale) => list(locale));
+  everywhere('with one kind', (locale) => [
+    ...playing({ ...SEEN, isLooking: true }, copyFor(locale)),
+    ...scouting(coming.slice(2, 3), 30, TOWERS, copyFor(locale)),
+  ]);
+  const nightfall = (wave: number) => (wave < 30 ? 'dusk' : 'night') as Hour;
+  everywhere('with the night', (locale) => [
+    ...playing({ ...SEEN, hourOf: nightfall, isLooking: true }, copyFor(locale)),
+    ...scouting(coming, 30, TOWERS, copyFor(locale), nightfall),
+  ]);
+  it('says so when night falls with it, on both plates, and not of the night that goes on', () => {
+    const titles = (wave: number) =>
+      [
+        ...playing({ ...SEEN, wave: wave - 1, hourOf: nightfall }, copyFor('vi')),
+        ...scouting(coming, wave, TOWERS, copyFor('vi'), nightfall),
+      ].flatMap(({ face }) => (face.as === 'coming' || face.as === 'scout' ? [face.title] : []));
+    expect(titles(29)).toEqual(['Đợt 29', 'Đợt 29']);
+    expect(titles(30)).toEqual(['Đợt 30 · đêm xuống', 'Đợt 30 · đêm xuống']);
+    expect(titles(31)).toEqual(['Đợt 31', 'Đợt 31']);
+  });
+  it('has room for the name of such a wave on the small plate', () => {
+    for (const locale of LANGUAGES)
+      for (const [width, height, isTouch] of [
+        [320, 568, true],
+        [360, 780, true],
+        [844, 390, true],
+        [1440, 900, false],
+      ] as const)
+        for (const many of [1, 4]) {
+          const things = playing({ ...SEEN, coming: coming.slice(0, many), hourOf: nightfall }, copyFor(locale));
+          const glass = { width, height, insets: none, measure: measureOf(width, height, isTouch, 'auto') };
+          const plate = on(things, glass, locale).find(({ id }) => id === 'coming');
+          if (plate?.face.as !== 'coming') throw new Error('no plate');
+          const needs = 18 + widthOf(plate.face.title, FONTS.wave) + 24;
+          expect({ width, many, fits: needs <= plate.box.w }).toEqual({ width, many, fits: true });
+        }
+  });
+  const past = 'Đợt 29: tháp đánh 128k, không con nào lọt';
+  const counted = (locale: 'vi' | 'en') =>
+    list(locale).map((thing) => (thing.face.as === 'scout' ? { ...thing, face: { ...thing.face, past } } : thing));
+  everywhere('with everyone, and what the last wave was', counted, (placed) => [
+    ...checked(placed),
+    ...(placed.find(({ id }) => id === 'scout')?.lines?.length ? [] : ['the last wave is not told']),
+  ]);
+  it('tells of the last wave without taking anything from those who come, on a phone on its side', () => {
+    for (const locale of LANGUAGES)
+      for (const [width, height] of [
+        [740, 285],
+        [667, 320],
+        [763, 412],
+        [844, 390],
+      ] as const) {
+        const glass = { width, height, insets: none, measure: measureOf(width, height, true, 'auto') };
+        const [plain, told] = [list(locale), counted(locale)].map((things) =>
+          on(things, glass, locale).find(({ id }) => id === 'scout'),
+        );
+        expect(told?.lines?.join(' ')).toBe(past);
+        expect([told?.box, told?.cells]).toEqual([plain?.box, plain?.cells]);
+      }
+  });
+  it('has room for that line on the small plate too, on phones held upright and on desks', () => {
+    const line = 'Đợt 3: tháp đánh 360, không con nào lọt';
+    for (const [width, height, isTouch] of [
+      [360, 640, true],
+      [360, 780, true],
+      [1180, 820, true],
+      [1280, 760, false],
+      [1440, 900, false],
+    ] as const) {
+      const things = playing({ ...SEEN, coming: coming.slice(0, 2) }, copyFor('vi')).map((thing) =>
+        thing.face.as === 'coming' ? { ...thing, face: { ...thing.face, past: line } } : thing,
+      );
+      const placed = on(things, { width, height, insets: none, measure: measureOf(width, height, isTouch, 'auto') });
+      const isTold = placed.find(({ id }) => id === 'coming')?.row?.past !== undefined;
+      expect({ width, height, isTold }).toEqual({ width, height, isTold: true });
+    }
+  });
+  it('names each kind with its count, what it is good at and what stops it', () => {
+    const [scout] = scouting(coming.slice(1, 3), 3, TOWERS, copyFor('vi'));
+    expect(scout?.says).toMatchInlineSnapshot(
+      `"Đợt 3. 24 Chạy nhanh. Nhanh, không sợ băng. Sợ Cung. 24 Khổng lồ. Rất trâu, lọt là mất 3 mạng. Sợ Băng đi với Pháo."`,
+    );
+  });
+});
+
+describe('a step of the lesson', () => {
+  const seen = { ...SEEN, view: { ...SEEN.view, isWhole: true, isSettled: true, hasHome: false }, wave: 0 };
+  const words = 'Chọn một tháp. Chạm lần đầu để xem, lần nữa để xây.';
+  for (const by of ['wave', 'coming'])
+    everywhere(`beside ${by}`, (locale) => [...playing(seen, copyFor(locale)), tip(words, { by })]);
+  everywhere('beside the wave that brings the night', (locale) => [
+    ...playing({ ...seen, hourOf: (wave) => (wave > 0 ? 'night' : 'dusk') }, copyFor(locale)),
+    tip(JOURNEY_WORDS[locale].lesson.dark, { by: 'coming' }),
+  ]);
+  for (const [across, down] of [
+    [0.5, 0.45],
+    [0.1, 0.3],
+    [0.9, 0.55],
+    [0.5, 2],
+  ] as const)
+    everywhere(`at ${across} × ${down} of the glass`, (locale, { width, height }) => [
+      ...playing(seen, copyFor(locale)),
+      tip(words, { at: { x: across * width, y: down * height } }),
+    ]);
+});

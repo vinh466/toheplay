@@ -93,9 +93,12 @@ export function tries(): Try[] {
   return [...own, ...bench().filter(({ id }) => !own.some((one) => one.id === id))];
 }
 
-/** A name for all that a result of the lab depends on, but for the code itself: numbers, players, lands, waves, wishes. */
+/**
+ * A name for all that a result of the lab depends on, but for the code itself: numbers, players, lands, waves, wishes. What
+ * a level is called changes nothing in it.
+ */
 export function playedWith(): string {
-  const levels = tries().map(({ level: { hash: _hash, strength: _strength, ...level }, ...rest }) => ({
+  const levels = tries().map(({ level: { hash: _hash, strength: _strength, text: _text, ...level }, ...rest }) => ({
     ...rest,
     level,
   }));

@@ -46,6 +46,19 @@ export interface Level {
   /** What may be built here. */
   readonly towers: readonly TowerKind[];
   readonly look: Look;
+  /** What people call it. A level that is only tried has none yet. */
+  readonly text?: LevelText;
+}
+
+/** One saying in both languages of the game. */
+export interface Said {
+  readonly vi: string;
+  readonly en: string;
+}
+export interface LevelText {
+  readonly name: Said;
+  /** The question the land asks, in a few words. */
+  readonly hint: Said;
 }
 
 export const HOURS = ['day', 'dusk', 'night'] as const;
@@ -69,6 +82,9 @@ export type Read =
 
 /** Nothing larger is even looked at, so a broken file cannot keep a phone busy. */
 const MOST = { waves: 100, groups: 60, hours: 6 } as const;
+/** A name stands on a small plate, a hint on one line under it. Neither begins or ends with a space. */
+const NAME = /^\S(.{0,22}\S)?$/u;
+const HINT = /^\S(.{0,58}\S)?$/u;
 
 /** Reads a level's file. It never throws, whatever it is given. */
 export function readLevel(raw: unknown): Read {
@@ -79,7 +95,7 @@ export function readLevel(raw: unknown): Read {
   if ((raw.version as number) > FORM) return { faults: [{ code: 'newer-form' }] };
   const faults: LandFault[] = [];
   const read = reader((path) => faults.push({ code: 'field', path }));
-  const top = read.record(raw, '', ['format', 'version', 'rules', 'id', 'hash', 'play'], ['draft']);
+  const top = read.record(raw, '', ['format', 'version', 'rules', 'id', 'hash', 'play'], ['draft', 'text']);
   read.whole(top.version, 'version', 1, FORM);
   // Nor are rules this game does not have yet.
   if (read.whole(top.rules, 'rules', 1, 1_000_000) > RULES) {
@@ -100,7 +116,19 @@ export function readLevel(raw: unknown): Read {
     .map((kind, i) => read.oneOf(kind, `play.towers.${i}`, kinds));
   if (new Set(towers).size !== towers.length && faults.length === 0) read.wrong('play.towers');
   const look = readLook(read, play.look);
-  return faults.length > 0 ? { faults } : { level: { id, hash, map, waves, strength, gold, lives, towers, look } };
+  const text = top.text === undefined ? {} : { text: readText(read, top.text) };
+  if (faults.length > 0) return { faults };
+  return { level: { id, hash, map, waves, strength, gold, lives, towers, look, ...text } };
+}
+
+function readText(read: Reader, value: unknown): LevelText {
+  const text = read.record(value, 'text', ['name', 'hint']);
+  const said = (what: 'name' | 'hint', form: RegExp): Said => {
+    const path = `text.${what}`;
+    const { vi, en } = read.record(text[what], path, ['vi', 'en']);
+    return { vi: read.text(vi, `${path}.vi`, form), en: read.text(en, `${path}.en`, form) };
+  };
+  return { name: said('name', NAME), hint: said('hint', HINT) };
 }
 
 function readWave(read: Reader, value: unknown, index: number, gates: readonly Gate[]): Wave {
@@ -139,9 +167,12 @@ function readLook(read: Reader, value: unknown): Look {
   return { season: read.oneOf(look.season, 'play.look.season', SEASONS), hours };
 }
 
-/** What a level's hash is taken of: the whole file but the hash itself and the draft, names in order, no spaces. */
+/**
+ * What a level's hash is taken of: the whole file but the hash itself, the draft and the words, names in order, no
+ * spaces. Another name for a land changes no game on it.
+ */
 export function canonical(file: Readonly<Record<string, unknown>>): string {
-  const { hash: _hash, draft: _draft, ...rest } = file;
+  const { hash: _hash, draft: _draft, text: _text, ...rest } = file;
   return JSON.stringify(rest, (_name, value: unknown) =>
     isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value,
   );

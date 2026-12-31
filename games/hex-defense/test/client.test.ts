@@ -1,5 +1,6 @@
 import { inspectSaveData, manifestSchema } from '@toheplay/contract';
 import { describe, expect, it } from 'vitest';
+import type { Lamps } from '../client/campaign.ts';
 import { createClock, MAX_FRAME_MS, READING_PACE, STEP_MS } from '../client/clock.ts';
 import { isState, readSave, writeSave } from '../client/save.ts';
 import type { KeptSettings } from '../client/settings/store.ts';
@@ -13,6 +14,7 @@ import type { Cell, GameMap } from '../rules/map.ts';
 import { spots } from './bot.ts';
 
 const NONE: KeptSettings = { all: {}, maps: {} };
+const LAMPS: Lamps = { first: ['held'], 'later-level': ['held', 'whole'] };
 /** Settings for every level to come, each with a value of its own. */
 const FULL: KeptSettings = {
   all: { reading: 'same', 'picture.touch': 'simple' },
@@ -37,14 +39,20 @@ describe('the save', () => {
   it('comes back as it was, within the budget at its fullest', () => {
     const game = fullest();
     expect(game.foes.length).toBeGreaterThan(10);
-    const data = writeSave({ speed: 2, settings: FULL, game });
+    const data = writeSave({ speed: 2, settings: FULL, lamps: LAMPS, game });
     expect(inspectSaveData(data, manifestSchema.parse(manifest).budgets.saveBytes)).toBeUndefined();
-    expect(readSave(JSON.parse(JSON.stringify(data)))).toEqual({ speed: 2, settings: FULL, game, dropped: false });
+    expect(readSave(JSON.parse(JSON.stringify(data)))).toEqual({
+      speed: 2,
+      settings: FULL,
+      lamps: LAMPS,
+      game,
+      dropped: false,
+    });
   });
 
   it('drops a game that does not read, and keeps the speed', () => {
     const game = fullest();
-    const good = JSON.parse(JSON.stringify(writeSave({ speed: 3, settings: NONE, game })));
+    const good = JSON.parse(JSON.stringify(writeSave({ speed: 3, settings: NONE, lamps: LAMPS, game })));
     for (const spoil of [
       { level: 'nowhere' },
       { level: 'constructor' },
@@ -71,46 +79,50 @@ describe('the save', () => {
       { tally: { ...game.tally, ice: { 1: ['frost', 1] } } },
       { tally: { ...game.tally, ice: { 1: ['frost', 0, 'constructor'] } } },
     ]) {
-      expect(readSave({ ...good, game: { ...good.game, ...spoil } }), JSON.stringify(spoil)).toEqual({
+      expect(readSave({ ...good, game: { ...good.game, ...spoil } }), JSON.stringify(spoil)).toMatchObject({
         speed: 3,
         settings: NONE,
+        lamps: LAMPS,
         game: null,
         dropped: true,
       });
     }
-    const nothing = { speed: 1, settings: NONE, game: null, dropped: false };
+    const nothing = { speed: 1, settings: NONE, lamps: {}, game: null, dropped: false };
     for (const raw of [null, 7, 'x', [], {}, { version: 2 }, { version: 9, game: 4 }]) {
       expect(readSave(raw)).toEqual(nothing);
     }
   });
 
   it('drops a game of other rules or of a changed level, says so only if it was not over, and keeps the speed', () => {
-    const good = JSON.parse(JSON.stringify(writeSave({ speed: 3, settings: FULL, game: fullest() })));
-    const lost = { speed: 3, settings: FULL, game: null, dropped: true };
-    expect(readSave({ ...good, rules: RULES - 1 })).toEqual(lost);
-    expect(readSave({ ...good, rules: RULES + 1 })).toEqual(lost);
-    expect(readSave({ ...good, hash: '0'.repeat(64) })).toEqual(lost);
+    const good = JSON.parse(JSON.stringify(writeSave({ speed: 3, settings: FULL, lamps: LAMPS, game: fullest() })));
+    const lost = { speed: 3, settings: FULL, lamps: LAMPS, game: null, dropped: true };
+    expect(readSave({ ...good, rules: RULES - 1 })).toMatchObject(lost);
+    expect(readSave({ ...good, rules: RULES + 1 })).toMatchObject(lost);
+    expect(readSave({ ...good, hash: '0'.repeat(64) })).toMatchObject(lost);
     // The save as it was before levels were files, and before there were settings.
     const { level, ...rest } = good.game;
     const old = { version: 1, speed: 3, game: { map: level, ...rest } };
-    expect(readSave(old)).toEqual({ ...lost, settings: NONE });
+    expect(readSave(old)).toMatchObject({ ...lost, settings: NONE, lamps: {} });
     const won = { ...old, game: { ...old.game, phase: 'won' } };
-    expect(readSave(won)).toEqual({ ...lost, settings: NONE, dropped: false });
+    expect(readSave(won)).toEqual({ ...lost, settings: NONE, lamps: {}, dropped: false });
   });
 
   it('keeps the tallies, and takes a game without them', () => {
     const { tally, ...rest } = fullest();
     expect(Object.keys(tally?.ice ?? {}).length, 'somebody is held').toBeGreaterThan(0);
-    const good = JSON.parse(JSON.stringify(writeSave({ speed: 1, settings: NONE, game: { ...rest } })));
+    const good = JSON.parse(JSON.stringify(writeSave({ speed: 1, settings: NONE, lamps: {}, game: { ...rest } })));
     expect(readSave(good).game).toEqual(rest);
     expect(readSave({ ...good, game: { ...rest, tally } }).game?.tally).toEqual(tally);
   });
 
   it('says nothing about a lost game in which nothing was done', () => {
-    const untouched = JSON.parse(JSON.stringify(writeSave({ speed: 2, settings: NONE, game: newGame(LEVEL) })));
+    const untouched = JSON.parse(
+      JSON.stringify(writeSave({ speed: 2, settings: NONE, lamps: {}, game: newGame(LEVEL) })),
+    );
     expect(readSave({ ...untouched, rules: RULES - 1 })).toEqual({
       speed: 2,
       settings: NONE,
+      lamps: {},
       game: null,
       dropped: false,
     });
@@ -122,8 +134,14 @@ describe('the save', () => {
   });
 
   it('keeps the speed and the settings when there is no game', () => {
-    const data = JSON.parse(JSON.stringify(writeSave({ speed: 2, settings: FULL, game: null })));
-    expect(readSave(data)).toEqual({ speed: 2, settings: FULL, game: null, dropped: false });
+    const data = JSON.parse(JSON.stringify(writeSave({ speed: 2, settings: FULL, lamps: LAMPS, game: null })));
+    expect(readSave(data)).toEqual({
+      speed: 2,
+      settings: FULL,
+      lamps: LAMPS,
+      game: null,
+      dropped: false,
+    });
   });
 });
 

@@ -95,7 +95,7 @@ export function chartsOf(
     const face = { icon: good.icon, text };
     return [
       {
-        ...{ id: `good-${player}`, place: 'next', says: text, height: HIGH.good },
+        ...{ id: `good-${player}`, place: 'next', says: text, height: HIGH.good, least: LEAST.good },
         face: { as: 'lent', data: face, draw: drawGood(face) },
       },
     ];
@@ -128,7 +128,13 @@ export function chartsOf(
     );
     return [
       {
-        ...{ id: `chart-${player}`, place: 'next', says: `${chart.title}. ${table.join(' ')}`, height: HIGH.chart },
+        ...{
+          id: `chart-${player}`,
+          place: 'next',
+          says: `${chart.title}. ${table.join(' ')}`,
+          height: HIGH.chart,
+          least: LEAST.chart,
+        },
         face: { as: 'lent', data: chart, draw: drawChart(chart) },
       },
     ];

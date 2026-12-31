@@ -40,8 +40,8 @@ export interface Document {
   readonly rules: number;
   readonly sketch: SketchData;
   readonly play: PlayData;
-  /** What the file has at its top that the Studio does not know, in its place among the names it does, which are empty
-   * here. It is written again as it was read. Not there if there is none. */
+  /** What the file has at its top that the Studio does not know or does not edit, in its place among the names it does,
+   * which are empty here. It is written again as it was read. Not there if there is none. */
   readonly beside?: Readonly<Record<string, unknown>>;
 }
 
@@ -104,6 +104,8 @@ export function openText(text: string): Opened | { readonly trouble: Trouble } {
 }
 
 const KNOWN = ['format', 'version', 'rules', 'id', 'hash', 'play', 'draft'];
+/** Known to the game, and not edited here: what a level is called for its players. */
+const UNEDITED = ['text'];
 function besideIn(raw: Readonly<Record<string, unknown>>): Pick<Document, 'beside'> {
   const all = Object.entries(raw);
   if (all.every(([name]) => KNOWN.includes(name))) return {};
@@ -111,7 +113,7 @@ function besideIn(raw: Readonly<Record<string, unknown>>): Pick<Document, 'besid
 }
 /** The names at the top of its file that the Studio does not know. */
 export const strangersIn = ({ beside = {} }: Pick<Document, 'beside'>): readonly string[] =>
-  Object.keys(beside).filter((name) => !KNOWN.includes(name));
+  Object.keys(beside).filter((name) => !KNOWN.includes(name) && !UNEDITED.includes(name));
 
 function cellsIn(play: Readonly<Record<string, unknown>>): Cells | undefined {
   const { land, gates, heights, slopes, rivers } = play;

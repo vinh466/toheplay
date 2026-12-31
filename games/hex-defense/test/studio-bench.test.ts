@@ -441,10 +441,10 @@ describe('a file from elsewhere', () => {
   it('may have names that nobody here knows: it is said once, and they are in the draft', async () => {
     const browser = browserOf();
     const { bench } = await browser.page();
-    const sent = (id: string) => JSON.stringify({ ...fileAt('first'), id, text: { vi: 'Hồ' } });
-    expect((await bench.openFile(sent('mot'))).notes).toEqual([{ code: 'strangers', names: ['text'] }]);
+    const sent = (id: string) => JSON.stringify({ ...fileAt('first'), id, words: { vi: 'Hồ' } });
+    expect((await bench.openFile(sent('mot'))).notes).toEqual([{ code: 'strangers', names: ['words'] }]);
     expect((await bench.openFile(sent('hai'))).notes).toEqual([]);
-    expect(JSON.parse(browser.kept[bench.key] ?? '').file.text).toEqual({ vi: 'Hồ' });
+    expect(JSON.parse(browser.kept[bench.key] ?? '').file.words).toEqual({ vi: 'Hồ' });
   });
 });
 

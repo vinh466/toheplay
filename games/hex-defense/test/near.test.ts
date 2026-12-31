@@ -129,6 +129,12 @@ const LANDS = [
     .slice(1)
     .map(({ name, map }) => ({ name, level: levelOn(map) })),
 ];
+/** The lands the trial was measured on. By name, for the order changes with each land that becomes a level. */
+const MEASURED = ['first', 'dong-ho-cat.json', 'mong-ngua.json', 'song-cau.json'].map((land) => {
+  const found = LANDS.find(({ name }) => name === land);
+  if (!found) throw new Error(`no land ${land}`);
+  return found;
+});
 const WAYS = SETTINGS.where.options;
 
 // It asks some ten thousand times, which on a busy machine takes longer than a test may.
@@ -284,7 +290,7 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
       for (const way of WAYS) {
         const shares: Record<'free' | 'built', number[]> = { free: [], built: [] };
         const glides: number[] = [];
-        for (const { level } of LANDS.filter((_, i) => i % 5 === 0)) {
+        for (const { level } of MEASURED) {
           const { choose, scene } = chooser(level, glass, way);
           free(level).forEach((cell, i) => {
             if (i % 5 !== 0) return;

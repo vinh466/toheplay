@@ -132,7 +132,8 @@ checks.
 | `delivery.yml` | the images, the chart, what a release would push; then the release on a throwaway cluster |
 
 - **Which suites a change needs** is `scripts/ci-plan.ts`; `DRAFT=true node scripts/ci-plan.ts origin/main` prints it.
-- **A newer commit** of a pull request stops the checks of the older one, and so does marking it ready.
+- **A newer commit** of a pull request stops the checks of the older one, and so does marking it ready. Where both came
+  at once, a red `matrix.name` stays in the list: the run that was stopped, not a check that failed.
 - **All open pull requests at once:** `gh workflow run ci.yml --ref main -f together=true` joins them and runs what they
   can break. What it is for: [Side by side](working-with-agents.md#side-by-side).
 - **A test that is not steady:** `gh workflow run ci.yml --ref <branch> -f repeat=5` runs each end-to-end test five

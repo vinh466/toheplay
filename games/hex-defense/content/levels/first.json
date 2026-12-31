@@ -4,6 +4,10 @@
   "rules": 2,
   "id": "first",
   "hash": "b2728741f3712dcb8407f5cf111dd4fd9e9f03fac56bc76f3c1e981cc2c25f6c",
+  "text": {
+    "name": { "vi": "Đảo nhỏ", "en": "Little island" },
+    "hint": { "vi": "Bắt đầu từ đâu?", "en": "Where to start?" }
+  },
   "play": {
     "land": [
       ".#..t..",

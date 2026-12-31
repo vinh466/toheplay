@@ -4,10 +4,12 @@
 import type { Session } from '@toheplay/game-sdk';
 import { prefersReducedMotion } from '@toheplay/game-ui';
 import type { WebGLRenderer } from 'three';
-import { FIRST_LEVEL, levelById } from '../content/levels.ts';
+import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
 import type { Command, GameEvent } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
+import { stepOut } from './back.ts';
+import { frontier, hasLamp, isFirstTime, islandsOf, lampsOf, withLamps } from './campaign.ts';
 import { MAX_FRAME_MS, READING_PACE } from './clock.ts';
 import { createCounting } from './counting.ts';
 import { createFrames } from './frames.ts';
@@ -15,7 +17,8 @@ import { createHearing } from './hearing.ts';
 import { createPresses } from './hud/double.ts';
 import { createHud } from './hud/hud.ts';
 import { type Glass, measureOf, roomFor } from './hud/where.ts';
-import { createMenus } from './menus.ts';
+import { createMenus, type Menus } from './menus.ts';
+import { createModels } from './models.ts';
 import { createPace, SLOW } from './pace.ts';
 import { createPlay, type Play } from './play.ts';
 import { readSave, SPEEDS, type Speed, writeSave } from './save.ts';
@@ -27,20 +30,24 @@ import { createShowing, type Showing } from './showing.ts';
 import { createBoard, NEARER } from './ui/board.ts';
 import { copyFor } from './ui/copy.ts';
 import { el } from './ui/dom.ts';
-import { createPanel } from './ui/panel.ts';
+import type { Voyage } from './voyage.ts';
 
 const PLAYER = 0;
 /** During a wave the game is kept this often too, so a phone that dies loses seconds. */
 const KEEP_EVERY_MS = 3000;
 /** What the first picture does not need is asked for this long after it. */
 const AFTER_FIRST_MS = 600;
+/** The end of a level comes by itself, perhaps under a finger that was on its way: so long it takes no touch. */
+const LANDS_MS = 500;
 export interface GameOf {
   readonly session: Session;
   readonly root: HTMLElement;
   readonly pieces: Pieces;
   /** The models, if they had not come when the game had to start. */
   readonly later?: Promise<Pieces> | undefined;
-  /** What a new game plays. */
+  /** What is played, in its order: the levels of the game, or others for tests. */
+  readonly levels?: readonly Level[];
+  /** One land alone, for tools that try it. */
   readonly first?: Level;
 }
 
@@ -51,8 +58,22 @@ export interface Playing {
   readonly hudDrawn: number;
 }
 
+/** For tests of the way from level to level. */
+export interface Roaming extends Playing {
+  readonly level: Level;
+  /** Begins a level, as the islands do. */
+  enter(level: Level): void;
+}
+
 /** Without a graphics card there is only a line that says so. */
-export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }: GameOf): Playing | undefined {
+export function startGame({
+  session,
+  root,
+  pieces,
+  later,
+  first,
+  levels = first ? [first] : LEVELS,
+}: GameOf): Roaming | undefined {
   const copy = copyFor(session.locale);
   let renderer: WebGLRenderer;
   try {
@@ -63,8 +84,11 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     root.replaceChildren(line);
     return undefined;
   }
-  const saved = readSave(session.lastSave);
-  const level = saved.game ? (levelById(saved.game.level) ?? first) : first;
+  const saved = readSave(session.lastSave, levels);
+  let { lamps, otherSpeed, stranded } = saved;
+  // Behind the title lies the last land, or else the one where one goes on.
+  const level =
+    levels.find(({ id }) => id === saved.game?.level) ?? frontier(levels, lamps) ?? levels.at(-1) ?? FIRST_LEVEL;
   // A finger or a mouse is what tells a phone from a computer; nothing else about the device is asked.
   const device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
   const settings = createSettings(saved.settings, level.id, device);
@@ -79,6 +103,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   /** The picture is out of date. Between waves nothing moves, so nothing is drawn and the phone rests. */
   let stale = true;
   let kept = 0;
+  let endedAt = Number.NEGATIVE_INFINITY;
 
   // The parts. What they are told to call runs only once all of them are there.
   const board = createBoard(renderer.domElement, copy, {
@@ -93,7 +118,6 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     zoom,
     reveal,
   });
-  const panel = createPanel(copy, restart);
   const hud = createHud({
     copy,
     calm,
@@ -101,22 +125,27 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     point: (id, isOn) => {
       if (id.startsWith('act-')) play.acting.point(id, isOn);
     },
-    lost: () => renderer.domElement.focus(),
+    lost: () => (isOnLand() ? renderer.domElement.focus() : menus.hold()),
   });
   const menus = createMenus({
-    ...{ copy, session, settings, hud, restart, say: board.say, changed: render, adjusted: adjust },
-    now: () => ({
-      wave: play.state.wave,
-      waves: play.level.waves.length,
-      isOver: play.isOver,
-      isWorth: !play.isOver && (play.state.wave > 0 || play.state.towers.length > 0),
-      pace: pace.last,
-    }),
-    turned: (from) => {
-      if (!isOnLand()) board.letGo();
-      else if (from !== 'play') play.acting.arrange();
+    ...{ copy, session, settings, hud, levels, play: enter, say: board.say, changed: render, adjusted: adjust },
+    // Who comes for the first time is in the first level at once; everybody else is asked by the title.
+    first: isFirstTime(saved) ? 'play' : 'title',
+    now: () => ({ level: play.level, state: play.state, lamps, pace: pace.last }),
+    sea: {
+      places: () => voyage?.places() ?? [],
+      goTo: (index) => voyage?.goTo(index),
+      dive: (i, done) => voyage?.dive(i, done),
+    },
+    learned: ({ PLACE_JOURNEY, journeyFaces, createVoyage }) => {
+      const { isDouble } = downs;
+      voyage = createVoyage({ renderer, calm, isAwake: () => !paused, isDouble, pick: menus.pick });
+      hud.adopt('sea', voyage.element);
+      hud.learn(PLACE_JOURNEY, journeyFaces);
+      // The lesson was waiting for it.
       render();
     },
+    turned,
   });
   const counting = createCounting({
     ...{ settings, calm, copy, hud, me: PLAYER, changed: render },
@@ -126,22 +155,25 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       reveal(hex);
     },
   });
-  const play: Play = createPlay({
-    opened: counting.join,
-    ...{ renderer, level, me: PLAYER, state: saved.game ?? undefined, pieces, calm, copy, settings, hud },
-    ...{ isOnLand, give, changed: render, say: board.say, ring: hearing.play },
-    all: () => showing.things(),
-    isAwake: () => !paused,
-  });
+  const openPlay = (on: Level, state?: Play['state']): Play =>
+    createPlay({
+      opened: counting.join,
+      ...{ renderer, level: on, me: PLAYER, state, pieces: models.pieces, calm, copy, settings, hud },
+      ...{ isOnLand, give, changed: render, say: board.say, ring: hearing.play },
+      all: () => showing.things(),
+      isAwake: () => !paused,
+    });
+  const models = createModels({ pieces, later, came: dress });
+  let play = openPlay(level, saved.game ?? undefined);
+  /** The sea between the islands comes after the first picture. */
+  let voyage: Voyage | undefined;
   const showing: Showing = createShowing({
-    ...{ me: PLAYER, copy, settings, menus, hud, panel, board, counting, isReading, changed: render },
+    ...{ me: PLAYER, copy, settings, menus, hud, board, counting, isReading, lesson, changed: render },
     play: () => play,
     speed: () => speed,
-    measure: () => glass.measure,
   });
   if (saved.dropped) showing.say(copy.dropped);
   hud.adopt('map', play.small.element);
-  hud.adopt('panel', panel.element);
   hud.wear(settings.get('palette'));
   hud.dress(pieces);
   // What is said aloud stands beside the land, which sleeps while something lies over it.
@@ -149,6 +181,36 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
 
   function isOnLand(): boolean {
     return menus.screen === 'play';
+  }
+  /** The land is left for a screen, or a screen for the land. Between the islands the sea has the picture. */
+  function turned(from: Menus['screen']): void {
+    if (from === 'islands') voyage?.close();
+    if (from === 'play') {
+      showing.passOn();
+      keep();
+    }
+    if (menus.screen === 'islands') {
+      const isles = islandsOf(levels, lamps, play.state);
+      const shores = isles.map(({ level: { map, look }, isOpen, lamps: { length: lit } }) => ({
+        ...{ map, season: look.season, isOpen, lit },
+      }));
+      voyage?.open(shores, menus.picked, glass);
+    }
+    if (!isOnLand()) board.letGo();
+    else if (from !== 'play') play.acting.arrange();
+    render();
+  }
+  /** A level teaches for as long as its keep was never held; a land that is only tried does not. */
+  function lesson(): ReturnType<Parameters<typeof createShowing>[0]['lesson']> {
+    const { late, isStill, isLooking } = menus;
+    const { level: on, state, acting, seeing } = play;
+    if (!late || first || isStill || isLooking || !levels.includes(on) || hasLamp(lamps, on.id, 'held'))
+      return undefined;
+    // A free cell keeps the room of its card before there is one.
+    const around = () => acting.things().flatMap(({ id, isGone }) => (isGone ? [] : [id]));
+    const isAtOnce = device === 'mouse' || settings.get('touches') === 'one';
+    const learning = { levels, level: on, state, me: PLAYER, chosen: acting.chosen, around };
+    return late.taught(learning, isAtOnce, seeing.placeOf, copy);
   }
   /** Time runs slower while the player looks at a cell during a wave, if they want it so. */
   function isReading(): boolean {
@@ -161,6 +223,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     ...menus.presses,
     speed: () => {
       speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1;
+      otherSpeed = undefined;
       keep();
       render();
     },
@@ -179,12 +242,14 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       session.leave();
     },
   };
-  function press(id: string): void {
-    if (paused) return;
+  function press(id: string, isByHand: boolean): void {
+    if (paused || performance.now() - endedAt < LANDS_MS) return;
     if (id.startsWith('act-')) {
-      play.acting.act(id, downs.isDouble(performance.now()));
+      play.acting.act(id, isByHand && downs.isDouble());
       return;
     }
+    // What came under the finger after the first half of a double tap: nobody has seen it yet, let alone meant it.
+    if (isByHand && downs.isStray(id)) return;
     presses[id]?.();
     counting.press(id);
     // The call of a wave is a sound of its own.
@@ -193,13 +258,25 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   for (const element of [board.element, hud.element])
     element.addEventListener(
       'pointerdown',
-      ({ clientX: x, clientY: y }) => downs.down({ x, y, at: performance.now() }),
+      ({ clientX: x, clientY: y, timeStamp: at, target }) =>
+        downs.down({ x, y, at, seen: performance.now(), on: (target as Element).id }),
       true,
     );
   document.addEventListener('keydown', ({ key, repeat, ctrlKey, metaKey, altKey }) => {
     if (paused) return;
     if (key === 'Escape') {
-      if (!menus.back() && !play.acting.stepBack()) choose(undefined);
+      if (menus.screen === 'pause') menus.begin();
+      else if (!isOnLand()) {
+        // From the title there is no farther out by keys: to leave has a button of its own.
+        if (menus.screen !== 'title') goBack();
+      } else if (menus.isLooking) presses.seen?.();
+      else if (!play.acting.stepBack()) choose(undefined);
+      return;
+    }
+    if (menus.screen === 'islands') {
+      // The way goes up on a glass that stands, and to the right on one that lies.
+      if (key === 'ArrowRight' || key === 'ArrowUp') menus.pickNext(1);
+      else if (key === 'ArrowLeft' || key === 'ArrowDown') menus.pickNext(-1);
       return;
     }
     // The buttons of the chosen cell, in their order.
@@ -210,6 +287,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   function choose(hex: Hex | undefined): void {
     if (paused || play.isOver) return;
     showing.say('');
+    menus.lookAway();
     play.acting.choose(hex);
   }
   function reveal(hex: Hex): void {
@@ -231,20 +309,49 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     if (!play.give(order)) return;
     showing.say('');
     if (order.type === 'wave') {
+      menus.lookAway();
       board.say(copy.waveOn(play.state.wave));
       hearing.play(play.hour === 'night' && before !== 'night' ? 'nightfall' : 'wave');
     } else hearing.play(order.type === 'upgrade' ? 'raise' : order.type);
     hearing.tap();
+    stranded = undefined;
     keep();
     render();
   }
-  function restart(): void {
+  /** A new game on this level. The land that is left gives back all it holds, and the page stays as it is. */
+  function enter(next: Level): void {
     if (paused) return;
     pace.drop();
-    play.restart();
+    voyage?.close();
     showing.say('');
+    if (next === play.level) play.restart();
+    else {
+      board.letGo();
+      play.dispose();
+      settings.turnTo(next.id);
+      menus.renew();
+      play = openPlay(next);
+      hud.adopt('map', play.small.element);
+      models.need(next);
+      heed();
+    }
     keep();
     menus.begin();
+  }
+  /** One step out for the way back of the device; false when the next one is out of the game. */
+  function goBack(): boolean {
+    const { screen, settingsFrom, isLooking } = menus;
+    const next = stepOut({ screen, settingsFrom, isOpen: isLooking || play.acting.chosen !== undefined });
+    if (next === 'leave') return false;
+    if (next !== 'close') menus.turnTo(next);
+    else {
+      // Also while the hub has the game stand still, when nothing can be chosen.
+      menus.lookAway();
+      play.acting.letGo();
+      play.acting.arrange();
+      render();
+    }
+    return true;
   }
 
   /** What is set takes hold. */
@@ -275,7 +382,8 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
 
   function keep(): void {
     kept = performance.now();
-    session.save(writeSave({ speed, settings: settings.keep(), game: play.state })).then(
+    const own = { speed, otherSpeed, settings: settings.keep(), lamps, beside: saved.beside };
+    session.save(writeSave({ ...own, game: play.state, stranded }, levels)).then(
       () => {
         showing.unsay(copy.saveFailed);
         render();
@@ -302,6 +410,11 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
       } else {
         play.acting.letGo();
         play.scene.view.goHome();
+        lamps = withLamps(lamps, play.level.id, lampsOf(play.state, play.level));
+        endedAt = performance.now();
+        // It keeps the game itself.
+        menus.turnTo('end');
+        continue;
       }
       keep();
     }
@@ -323,6 +436,16 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   // Pictures, one after another.
 
   const frames = createFrames((now, elapsed) => {
+    if (voyage?.isOpen) {
+      // Their names go with the islands.
+      if (voyage.busy || stale) {
+        stale = false;
+        voyage.draw(now);
+        showing.tell();
+      }
+      showing.draw(now);
+      return;
+    }
     play.scene.view.step(Math.min(elapsed, MAX_FRAME_MS));
     const isRunning = isOnLand() && !menus.isStill;
     const moving = play.state.phase === 'wave' && isRunning;
@@ -344,29 +467,30 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     glass = { width, height, insets: session.insets, measure };
     hud.resize(glass);
     play.fit(width, height, roomFor(glass), measure);
+    voyage?.fit(glass);
     drawNow();
   }
   /** Also while the hub has the game stand still, when no picture follows. */
   function drawNow(): void {
     showing.mark();
-    play.draw(0, true);
+    if (voyage?.isOpen) voyage.show();
+    else play.draw(0, true);
     showing.tell();
     hud.draw(performance.now());
   }
   // A phone may take the graphics memory back while the game is away; Three.js fills it again, then we draw.
   renderer.domElement.addEventListener('webglcontextrestored', size);
   new ResizeObserver(size).observe(board.element);
-  // It is as high as its words need, and stands on the lower edge.
-  new ResizeObserver(showing.tell).observe(panel.element);
   size();
-  later?.then((models) => {
-    if (!models.real && Object.keys(models.monsters).length === 0) return;
-    hud.dress(models);
-    play.dress(models);
+  /** Better models have come. */
+  function dress(better: Pieces): void {
+    hud.dress(better);
+    play.dress(better);
     // The new view knows of no finger, so one that lies on the land would be taken for a tap.
     board.letGo();
     drawNow();
-  });
+  }
+  models.need(level);
 
   // The hub's word.
 
@@ -392,18 +516,7 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
     if (JSON.stringify(insets) !== JSON.stringify(glass.insets)) size();
     render();
   });
-  session.onBack(() => {
-    const { acting } = play;
-    if (menus.screen === 'pause' || (isOnLand() && play.isOver)) return false;
-    if (menus.back()) return true;
-    if (acting.chosen) {
-      // Also while the hub has the game stand still, when nothing can be chosen.
-      if (!acting.isBook || !acting.stepBack()) acting.letGo();
-      acting.arrange();
-      render();
-    } else menus.turnTo('pause');
-    return true;
-  });
+  session.onBack(goBack);
   document.addEventListener('visibilitychange', () => {
     hush();
     if (document.hidden) frames.halt();
@@ -416,6 +529,10 @@ export function startGame({ session, root, pieces, later, first = FIRST_LEVEL }:
   // The first picture stands before the rest is asked for.
   setTimeout(() => void Promise.all([menus.load(), hearing.load(), counting.load()]), AFTER_FIRST_MS);
   return {
+    get level() {
+      return play.level;
+    },
+    enter,
     get scene() {
       return play.scene;
     },

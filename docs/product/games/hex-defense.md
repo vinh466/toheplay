@@ -260,13 +260,13 @@ none by luck, none that a friend pays for.
 A level goes in when bots of three kinds, weak, ordinary and good, say `[A]`. A machine looks for the enemies' health
 that gives the ordinary one its share of wins.
 
-| | Target | Now, with three towers, on the first level and sixteen trial lands |
+| | Target | Now, with three towers, on the first two levels and fifteen trial lands |
 | --- | --- | --- |
 | The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one; give or take 10 | 98 to 40 |
 | The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 85 on two lands, 73 to 83 on seven, 52 to 67 on four where enemies come by two to four roads |
 | The good bot at "Vừa" | always | 100, but for 3.4: 96 and 3.2: **66** |
-| One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half; at "Khó" none, but for bows on 1.2: 20 |
-| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 32% less, without cannons 39%, without frost 32%; the ordinary one keeps 14, 32 and 62 of 100 wins |
+| One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half; at "Khó" none |
+| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 32% less, without cannons 37%, without frost 31%; the ordinary one keeps 10, 32 and 56 of 100 wins |
 | Wins without losing a life, last chapter | at most 40 of 100 | 0 to 25 |
 | How long a game takes | 5 to 20 minutes at 1× | 5 to 13, but for two small lands: 4.1 and 4.9 |
 | Every last form, if they come | worth its price: a good bot with it alone does better than with none | all nine: 8 to 12% more health of the enemies held. Which one is chosen hardly matters yet |
@@ -380,7 +380,7 @@ What is on each screen stays as below.
 | – the coming wave | Each kind of enemy with its picture, how many, and one line on what it is good at; the button that starts |
 | – a chosen cell | [Acting on a cell](#acting-on-a-cell) `[A]`. With the setting "Đáy màn" (lower edge) the same buttons and the same card stand at the lower edge, far from the block |
 | – the panel | One, for last forms, aim and details `[A]` |
-| Result | Won or lost; lamps; who got through and what stops them; the next step |
+| Result | Won or lost; lamps; at most three kinds of those who got through, the costliest first, and what stops them; what each kind of tower did; the next step |
 | Together | [Below](#together) |
 
 - **On a computer** the panel stands at the right and the map takes the rest.
@@ -559,7 +559,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture | 220 kB gz | 213 | 209 |
+| Script before the first picture | 220 kB gz | 217 | 209 |
 | Script beside and after it | – | 28: what reads the models, the settings, the sound | – |
 | Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.29: three loops of music 1.07, all other sounds 0.22 | – |
@@ -567,7 +567,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 | What the HUD hides of 412 × 763 | 20% before a wave, 26% with everything | 20%, and 22% while the first line says what to do; at most 26% | 18%; 25% |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
 | To open a map, files there, CPU 6 times slower | 3 s | 0.2 to 0.3 s on that phone, for the land alone | 2.7 s; 3.6 to 4.0 for friends, a sixth to a quarter of it work the game will not do |
-| Draw calls | 60; 70 for the whole of a land for friends | 28 for the first level, 35 to 53 for the sixteen lands, 27 to 36 near; **40 to 89** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
+| Draw calls | 60; 70 for the whole of a land for friends | at most 45 on the title, 9 on the islands; 28 for the first level, 35 to 53 for the sixteen lands, 27 to 36 near; **40 to 89** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
 | Triangles, 150 enemies, shadows included | 350,000 | 116,000 to 223,000 whole, 127,000 to 254,000 near; in the picture that draws the shadows again at most 291,000 whole and 335,000 near. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
 | Script time of a picture, CPU 6 times slower, 95% | 30 ms | with 40 towers firing at once 14 to 17 in the middle of 15 pictures, 26 to 31 the slowest | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | 60 for 20 minutes, no slower when warm; without the HUD, sound and effects, which are still to come. Two gaps of seconds, [not from drawing](../../research/2026-12-30-a-hud-before-code.md#1-the-phone) `[A]` | – |

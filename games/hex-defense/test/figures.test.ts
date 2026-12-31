@@ -204,7 +204,7 @@ describe('the list of the towers', () => {
     expect(order()).toEqual([...before.filter((id) => id !== second), `tower-${hexKey(free)}`]);
   });
 
-  it('gives way to a chosen cell, to the panel of a tower and to the end of the game', () => {
+  it('gives way to a chosen cell and to the panel of a tower', () => {
     const state = inTheThick(LEVEL, 5, 4, 200);
     const { figures } = open();
     const cell = state.towers[0] as Hex;
@@ -216,7 +216,6 @@ describe('the list of the towers', () => {
     expect(meterAt(cell)).toMatchObject({ press: 'off', says: expect.stringMatching(/mỗi giây\.$/) });
     expect(meterAt()).toMatchObject({ press: 'on', says: expect.stringMatching(/Thu lại$/) });
     expect(ids(atTower(state, cell, true), cell)).toEqual(['facts', 'close']);
-    expect(ids(playing({ ...seenOf(state), panel: 132 }, copy))).not.toContain('meter');
   });
 });
 
@@ -453,7 +452,7 @@ describe('where the figures stand', () => {
         });
         told[what] = isTold;
       }
-    expect(told).toMatchObject({ '412 × 763 auto': true, '844 × 390 auto': false, '1366 × 700 auto': false });
+    expect(told).toMatchObject({ '412 × 763 auto': true, '844 × 390 auto': false, '1366 × 700 auto': true });
     const { figures } = open();
     const list = figures.with(plain, resting, 'after', undefined);
     expect(the(list, 'coming').says).toMatch(/Đợt 6: tháp đánh [\d\s]+, /);

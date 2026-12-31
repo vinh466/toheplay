@@ -36,7 +36,8 @@ When several workers build at once `[A]`:
   repository is public, and pushes: `git push origin <branch>` works from any worktree.
 - **CI does the long checks.** [A draft](development.md#what-ci-runs) hears back in a few minutes on what its change can
   break; a newer push stops the older run. The worker reads the answer itself: `gh pr checks <n>`,
-  `gh run view <run> --log-failed`, `gh run download <run>` for pictures and traces.
+  `gh run view <run> --log-failed`, `gh run download <run>` for pictures and traces. **A pull request that clashes with
+  its base is not checked at all,** and nothing says so: after each push `gh pr view <n> --json mergeable`.
 - **Here, only what one is working on:** a test file, one walk by name, the built page looked at once. Such a run that
   opens a browser goes through one lock, for two at once run out of time and look like faults:
   `flock /tmp/toheplay-browsers.lock <command>`.

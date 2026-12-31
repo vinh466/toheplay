@@ -10,11 +10,22 @@ import { el } from '../ui/dom.ts';
 import { FAMILY } from './brush.ts';
 import { createMotion } from './motion.ts';
 import type { Side, Way } from './near.ts';
-import { createPainter, type Painter } from './paint.ts';
+import { createPainter, type Kit, type LateFaces, type Painter } from './paint.ts';
 import { createHands } from './press.ts';
 import { SKINS } from './skins.ts';
+import { PLACE_TITLE } from './title.ts';
 import type { Thing } from './what.ts';
-import { type Box, FINGER, type Glass, glideFor, MORE, type Placed, stand, type WidthOf } from './where.ts';
+import {
+  type Box,
+  FINGER,
+  type Glass,
+  glideFor,
+  MORE,
+  type Placed,
+  type Placer,
+  stand,
+  type WidthOf,
+} from './where.ts';
 
 export interface Hud {
   readonly element: HTMLElement;
@@ -23,6 +34,8 @@ export interface Hud {
   /** How often it was drawn, for the test that it rests. */
   readonly drawn: number;
   wear(palette: ValueOf<'palette'>): void;
+  /** Screens in a file of their own came: where their things stand, and how they look. */
+  learn(placer: Placer, faces: (kit: Kit) => LateFaces): void;
   /** Another element of the page takes this name: another land has another small map. */
   adopt(id: string, part: HTMLElement): void;
   resize(glass: Glass): void;
@@ -47,7 +60,8 @@ export interface Hud {
 export interface HudOf {
   readonly copy: Copy;
   readonly calm: boolean;
-  press(id: string): void;
+  /** `isByHand`: by a finger or a mouse, not by a key. */
+  press(id: string, isByHand: boolean): void;
   /** A mouse came to a button, or left it. */
   point(id: string, isOn: boolean): void;
   /** The button that had the keys has gone. */
@@ -80,6 +94,7 @@ export function createHud({ copy, calm, press, point, lost }: HudOf): Hud {
   /** Dots of the layer in a point of the page. */
   let dots = 1;
   const pages = new Map<string, number>();
+  const placers: Placer[] = [PLACE_TITLE];
   const motion = createMotion(calm);
 
   let renderer: WebGLRenderer | undefined;
@@ -113,9 +128,9 @@ export function createHud({ copy, calm, press, point, lost }: HudOf): Hud {
     touched: () => {
       stale = true;
     },
-    press(id) {
+    press(id, isByHand) {
       if (!id.startsWith(MORE)) {
-        press(id);
+        press(id, isByHand);
         return;
       }
       pages.set(id, (pages.get(id) ?? 0) + 1);
@@ -129,7 +144,7 @@ export function createHud({ copy, calm, press, point, lost }: HudOf): Hud {
   const widthOf: WidthOf = painter?.widthOf ?? ((text, { size }) => text.length * size * 0.62);
 
   function place(): void {
-    const next = stand(things, { glass, widthOf, copy, pages, near: block && { block, way, side } });
+    const next = stand(things, { glass, widthOf, copy, pages, placers, near: block && { block, way, side } });
     const nextKey = JSON.stringify([next, glass]);
     if (nextKey === key) return;
     [key, placed, stale] = [nextKey, next, true];
@@ -142,7 +157,6 @@ export function createHud({ copy, calm, press, point, lost }: HudOf): Hud {
       if (!box) continue;
       part.style.translate = `${box.x * measure}px ${box.y * measure}px`;
       part.style.width = `${box.w * measure}px`;
-      // A part without a shape of its own is as high as its words, and says so (`height` in what.ts).
       part.classList.toggle('faint', isFaint);
       part.style.height = ratio ? `${box.h * measure}px` : '';
     }
@@ -190,6 +204,12 @@ export function createHud({ copy, calm, press, point, lost }: HudOf): Hud {
       }))
         style.setProperty(`--${name}`, colour);
     },
+    learn(placer, faces) {
+      placers.push(placer);
+      painter?.learn(faces);
+      key = '';
+      place();
+    },
     adopt(id, part) {
       const old = parts.get(id);
       // In its place, for what comes later lies over what is before it.
@@ -220,7 +240,7 @@ export function createHud({ copy, calm, press, point, lost }: HudOf): Hud {
     },
     glide(list, at, how, isNew) {
       const near = { block: at, way: how, side: isNew ? undefined : side };
-      const found = glideFor(list, { glass, widthOf, copy, pages, near });
+      const found = glideFor(list, { glass, widthOf, copy, pages, placers, near });
       side = found.side;
       return found;
     },
