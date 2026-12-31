@@ -12,6 +12,7 @@ import { createIslands } from '../client/scene/islands.ts';
 import { ended } from '../client/screens.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { JOURNEY_WORDS } from '../client/ui/journey-words.ts';
+import { RULES_WORDS } from '../client/ui/rules-words.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
 import { ENEMIES, type EnemyKind } from '../content/units.ts';
 import { newGame } from '../rules/game.ts';
@@ -167,6 +168,7 @@ describe('the end of a level', () => {
   for (const [name, ended] of Object.entries({
     won: WON,
     'won, and it was the last': { ...WON, lamps: ['held'], isLast: true, next: undefined },
+    'won by other rules than the map has': { ...WON, lamps: [], free: RULES_WORDS.en.now, next: undefined },
     lost: LOST,
     'lost, and nobody knows to whom': { ...LOST, through: [] },
     'lost, with more to tell': { ...LOST, more: rows(4) },

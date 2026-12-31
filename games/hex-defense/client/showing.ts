@@ -1,5 +1,6 @@
 // What is on the glass now, and when it is told again: the HUD's list, made of what the game, the chosen cell and what
 // lies over the land each have to show; the line of text; the small map.
+import { isFree } from '../rules/options.ts';
 import type { Counting } from './counting.ts';
 import { bossOf, leaderOf } from './hud/boss.ts';
 import type { Hud } from './hud/hud.ts';
@@ -78,9 +79,10 @@ export function createShowing(needs: ShowingOf): Showing {
     if (menus.trouble) return menus.trouble;
     if (menus.isStill) return copy.pause.still;
     if (isReading()) return copy.slowed;
-    const { state, acting } = play();
+    const { state, acting, level } = play();
     const isNew = state.wave === 0 && state.towers.length === 0 && !acting.chosen;
-    return isNew && state.phase === 'ready' ? copy.pickCell : '';
+    const free = isFree(state.options, level.options) && menus.late?.RULES_WORDS[copy.locale].now;
+    return isNew && state.phase === 'ready' ? free || copy.pickCell : '';
   }
 
   function things(): readonly Thing[] {

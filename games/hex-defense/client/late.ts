@@ -8,9 +8,11 @@ import { PLACE_SETTINGS } from './hud/settings-where.ts';
 
 export { createTrials } from '../rules/trial.ts';
 export { moreAt, openSheet } from './hud/choices.ts';
+export { rule, rulesRow, ruling } from './hud/rules.ts';
 export { nextOf, settings } from './hud/screens.ts';
 export { ended, sailing, scouted, taught } from './screens.ts';
 export { FORMS_WORDS } from './ui/forms-words.ts';
+export { RULES_WORDS } from './ui/rules-words.ts';
 export { createSmallMap } from './ui/smallmap.ts';
 export { createVoyage } from './voyage.ts';
 

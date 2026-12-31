@@ -1,7 +1,7 @@
 // One game on one level: its state, its picture, its clock, and what is chosen in it. It can go away and gives back what
 // it holds of the graphics card; the page, the HUD and the sound outlive it (game.ts).
 import type { WebGLRenderer } from 'three';
-import { type Command, command, type GameEvent, newGame, type State, step } from '../rules/game.ts';
+import { type Command, command, type GameEvent, type State, start, step } from '../rules/game.ts';
 import type { Hour, Level } from '../rules/level.ts';
 import { type Acting, type ActingLate, type ActingOf, createActing } from './acting.ts';
 import { createClock } from './clock.ts';
@@ -63,7 +63,9 @@ const SMALL_EDGE = 0.34;
 
 export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: PlayOf): Play {
   const { map, look } = level;
-  let state = page.state ?? newGame(level);
+  /** By the rules that were chosen for this map, where it leaves some open. */
+  const begin = () => start(level, page.settings.here);
+  let state = page.state ?? begin();
   const clock = createClock();
   /** How far the picture is between the last step and the next. */
   let between = 1;
@@ -149,7 +151,7 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
       return true;
     },
     restart() {
-      state = newGame(level);
+      state = begin();
       scene.clear();
       acting.letGo();
       scene.view.open(true);

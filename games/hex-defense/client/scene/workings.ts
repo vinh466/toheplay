@@ -169,6 +169,7 @@ export function createWorkings({ stone, flat, at, dim, most, shotOf, ...more }: 
 
   /** One sees which tower may take its last form without touching each. It hangs still between two waves, as all does. */
   function drawReady(state: State, time: number, { liftOf, sees, without }: Eye, { halos }: Lights): void {
+    if (state.phase === 'won' || state.phase === 'lost') return;
     for (const tower of state.towers) {
       const { q, r, kind, level } = tower;
       const { x, z } = toWorld(q, r);

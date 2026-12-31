@@ -138,6 +138,8 @@ export interface Ended {
   /** Who got through, the worst first. */
   readonly through: readonly { readonly kind: EnemyKind; readonly count: number }[];
   readonly towers: readonly TowerKind[];
+  /** What is said where other rules than the map's gave no lamps: in the place of these. */
+  readonly free?: string | undefined;
   /** No island comes after it so far: told to who won it. */
   readonly isLast: boolean;
   /** The next island, if there is one and it was won. */
@@ -147,18 +149,18 @@ export interface Ended {
 }
 
 export function ending(ended: Ended, copy: Copy): Thing[] {
-  const { isWon, lives, wave, waves, lamps, through, towers, isLast, next, more = [] } = ended;
+  const { isWon, lives, wave, waves, lamps, free, through, towers, isLast, next, more = [] } = ended;
   const words = JOURNEY_WORDS[copy.locale];
   const title = isWon ? copy.won : copy.lost;
   const line = isWon ? copy.wonLine(lives, waves) : copy.lostLine(wave);
-  const lines = isWon && isLast ? [line, `${words.soon}.`] : [line];
+  const lines = isWon && free ? [line, free] : isWon && isLast ? [line, `${words.soon}.`] : [line];
   const about = !isWon && through.length > 0 ? words.through : '';
   const again = button('again', 'again', words.again, isWon && next ? { tone: 'tile' } : {});
   const onwards = next && button('next', 'next', words.next, { line: next.name ?? words.land(next.number) });
   return [
     { id: 'ending', place: 'head', face: { as: 'ending', title, lines, about }, says: [title, ...lines].join(' ') },
     ...(isWon
-      ? LAMPS.map((lamp, order): Thing => {
+      ? (free ? [] : LAMPS).map((lamp, order): Thing => {
           const isLit = lamps.includes(lamp);
           const says = `${words.lamp[lamp]}: ${isLit ? words.lit : words.unlit}`;
           return {

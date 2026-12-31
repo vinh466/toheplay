@@ -205,6 +205,9 @@ describe('what they do on the road', () => {
     expect(await crowns({}, 1), 'it cannot be paid').toBe(0);
     expect(await crowns({ level: 1 }, 999), 'it is not at its highest').toBe(0);
     expect(await crowns({ form: 'owl' }, 999), 'it has one').toBe(0);
+    expect(
+      (await drawnOf((state) => Object.assign(state, { gold: [999], towers: [tower], phase: 'won' }))).counts,
+    ).toEqual({});
     expect(await crowns({}, 999, tower), 'another is shown in its place').toBe(0);
     expect(await crowns({}, 999, undefined, false), 'the land has none').toBe(0);
   });

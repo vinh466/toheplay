@@ -200,7 +200,6 @@ export const levelOf = (tower: Tower): TowerLevel => statsOf(tower);
 export const upgradeCost = (tower: Tower): number | undefined => TOWERS[tower.kind][tower.level + 1]?.cost;
 export const sellValue = (tower: Tower): number => Math.floor((tower.spent * SELL_PERCENT) / 100);
 
-/** Whether a command would be taken now. The buttons and the rules ask the same question. */
 /** Whether a tower may become this last form now: its player has not one of it where each may be had once, and can pay. */
 export function canTake({ options, towers, gold }: State, tower: Tower, form: FormId): boolean {
   const { kind, player } = tower;
@@ -209,6 +208,7 @@ export function canTake({ options, towers, gold }: State, tower: Tower, form: Fo
   return !(isTaken && options?.each === 'once') && (gold[player] ?? 0) >= formOf(form).cost;
 }
 
+/** Whether a command would be taken now. The buttons and the rules ask the same question. */
 export function allowed(level: Level, state: State, command: Command): boolean {
   const gold = state.gold[command.player];
   if (gold === undefined || state.phase === 'won' || state.phase === 'lost') return false;
