@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { actionsOf } from '../client/hud/actions.ts';
 import { IS_COUNT } from '../client/hud/brush.ts';
-import { around, facts, type Looking } from '../client/hud/chosen.ts';
+import { around, type Looking } from '../client/hud/chosen.ts';
+import { facts } from '../client/hud/facts.ts';
 import { createFigures, FRESH_MS, ORDER_MS, secondsOf, told } from '../client/hud/figures.ts';
 import type { Row } from '../client/hud/figures-paint.ts';
 import { playing, type Seen, type Thing } from '../client/hud/what.ts';

@@ -135,8 +135,6 @@ export type Face =
       /** Both empty for one that fells nobody. */
       readonly about: string;
       readonly strengths: readonly Strength[];
-      /** Written for each of them while they are not known: their room is kept, so that no button moves. */
-      readonly instead?: string | undefined;
       readonly rows: readonly (readonly [name: string, value: string])[];
       /** What the next levels are called, or that there is none. */
       readonly aheadIs: string;

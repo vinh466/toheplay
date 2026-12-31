@@ -1,7 +1,6 @@
-// What stands at a chosen cell, as things of the HUD (what.ts): a button for each action, a card that says what one would
-// get, and the panel with all there is to know. It is told what the player looks at; it gives no order itself.
-import { type FormId, statsOf } from '../../content/forms.ts';
-import { isShooterKind, lightOf, rangeOf, TOWERS, type TowerKind } from '../../content/units.ts';
+// What stands at a chosen cell, as things of the HUD (what.ts): a button for each action, and a card that says what one
+// would get. The panels that some of them open come later (facts.ts, choices.ts). It is told what the player looks at; it gives no order itself.
+import { isShooterKind, lightOf, TOWERS } from '../../content/units.ts';
 import { type State, towerAt } from '../../rules/game.ts';
 import type { Hex } from '../../rules/hex.ts';
 import type { Level } from '../../rules/level.ts';
@@ -42,7 +41,7 @@ const ICON: Readonly<Record<string, Icon>> = {
 };
 export const pictureOf = ({ kind, level, form }: Form): string => form ?? `${kind}${level}`;
 
-function spoken(strengths: readonly Strength[], copy: Copy): string {
+export function spoken(strengths: readonly Strength[], copy: Copy): string {
   const { from } = copy.act;
   return strengths
     .map(({ kind, now, next }) => {
@@ -88,10 +87,9 @@ function changed(form: Form, before: Form | undefined, copy: Copy): (readonly [s
     });
 }
 
-const levelsOf = (kind: TowerKind): number[] => TOWERS[kind].map((_, level) => level);
 /** There is a level after its own. */
-const canRise = ({ kind, level }: Form): boolean => level < TOWERS[kind].length - 1;
-const aboutOf = ({ kind, form }: Form, copy: Copy, forms: FormsWords | undefined): string =>
+export const canRise = ({ kind, level }: Form): boolean => level < TOWERS[kind].length - 1;
+export const aboutOf = ({ kind, form }: Form, copy: Copy, forms: FormsWords | undefined): string =>
   (form && forms?.about[form]) ?? copy.about[kind];
 
 function card(looking: Looking, copy: Copy): Thing | undefined {
@@ -118,7 +116,7 @@ function card(looking: Looking, copy: Copy): Thing | undefined {
   } else if (says === 'worth' && trials) {
     const worth = (of: Form) => trials.worthOf(state, cell, of.kind, of.level, of.form);
     const others = own
-      ? [own.form ? own : { ...own, level: levelsOf(own.kind).length - 1 }]
+      ? [own.form ? own : { ...own, level: TOWERS[own.kind].length - 1 }]
       : actions.flatMap((one) => one.form ?? []);
     strengths = isGone
       ? strengthsOf(undefined, NOTHING, [])
@@ -198,50 +196,4 @@ export function around(looking: Looking, copy: Copy): Thing[] {
   });
   const own = card(looking, copy);
   return own ? [...buttons, own] : buttons;
-}
-
-/** All there is to know of the tower that stands there. */
-export function facts({ level, state, cell, trials, isMissing = false, forms }: Looking, copy: Copy): Thing[] {
-  const tower = towerAt(state, cell);
-  if (!tower) return [];
-  const words = copy.act;
-  const { kind } = tower;
-  const own = formIn(tower);
-  const levels = levelsOf(kind);
-  const isShooting = isShooterKind(kind);
-  const [now, most] =
-    trials && isShooting
-      ? [tower.level, levels.length - 1].map((at) => trials.worthOf(state, cell, kind, at, own.form))
-      : [];
-  const instead = !isShooting || trials ? undefined : isMissing ? '–' : '…';
-  const strengths = isShooting ? strengthsOf(undefined, now ?? NOTHING, [most ?? NOTHING]) : [];
-  const stats = statsOf(own);
-  const title = calledOf(own, copy, forms);
-  const line = aboutOf(own, copy, forms);
-  const about = !isShooting ? '' : instead === '–' ? words.worthMissing : words.worth(waveAhead(level, state));
-  const [does, far] = isShooting ? (['sees', rangeOf(stats)] as const) : (['lights', lightOf(stats)] as const);
-  const road = words.fact.cells(String(roadSeen(level, cell, far)));
-  const rows = [...factsOf(own, copy, forms), [words.fact[does], road] as const];
-  const ahead = levels
-    .filter((at) => at > tower.level)
-    .map((at) => ({ picture: pictureOf({ kind, level: at }), name: words.levelAt(at + 1) }));
-  // After the last level come its last forms, where there are any.
-  const last = canRise(own) || own.form || !forms ? [] : formsFor(kind, state.options);
-  const lastAhead = last.map((form: FormId) => ({ picture: form, name: forms?.names[form] ?? '' }));
-  const aheadIs = ahead.length > 0 ? words.ahead : last.length > 0 ? (forms?.ahead ?? '') : copy.highest;
-  return [
-    {
-      id: 'facts',
-      place: 'facts',
-      face: { as: 'facts', title, line, about, strengths, instead, rows, ahead: [...ahead, ...lastAhead], aheadIs },
-      says: `${title}. ${line} ${instead === '…' ? '' : `${about} ${now ? `${spoken(strengths, copy)}. ` : ''}`}${rows.map((row) => row.join(' ')).join(', ')}.`,
-    },
-    {
-      id: 'close',
-      place: 'close',
-      face: { as: 'tile', tone: 'tile', icon: 'close' },
-      says: copy.close,
-      press: 'on',
-    },
-  ];
 }

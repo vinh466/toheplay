@@ -7,7 +7,7 @@ import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import type { Trials } from '../rules/trial.ts';
 import { type Action, actionsOf, calledOf, type Form, formIn, formsAt, type Panel } from './hud/actions.ts';
-import { around, facts, type Looking } from './hud/chosen.ts';
+import { around, type Looking } from './hud/chosen.ts';
 import { SURE_MS } from './hud/double.ts';
 import type { Hud } from './hud/hud.ts';
 import type { Thing } from './hud/what.ts';
@@ -121,7 +121,7 @@ export function createActing(needs: ActingOf): Acting {
   function things(): Thing[] {
     const seen = looking();
     if (!seen) return [];
-    return sheet?.things(seen) ?? (open ? facts : around)(seen, copy);
+    return (sheet?.things ?? around)(seen, copy);
   }
   const forms = (): Form[] => (chosen ? formsAt(level, state(), chosen) : []);
 
@@ -158,11 +158,16 @@ export function createActing(needs: ActingOf): Acting {
     const action = actions().find((one) => one.id === id);
     if (!action) return;
     if (action.opens) {
-      if (isDouble) return;
-      ring('press');
-      [open, touched, pointed] = [action.opens, undefined, undefined];
       const tower = chosen && towerAt(state(), chosen);
-      if (tower && open !== 'facts') sheet = late()?.openSheet(open, level, state(), tower, copy);
+      if (isDouble || !tower) return;
+      sheet = late()?.openSheet(action.opens, level, state(), tower, copy);
+      ring(sheet ? 'press' : 'refused');
+      if (!sheet) {
+        // It is asked for again with each chosen cell.
+        say(isMissing() ? copy.act.worthMissing : copy.loading);
+        return;
+      }
+      [open, touched, pointed] = [action.opens, undefined, undefined];
       arrange();
       changed();
       hud.focus('close');

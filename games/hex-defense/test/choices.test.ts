@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { type Acting, createActing } from '../client/acting.ts';
 import { actionsOf } from '../client/hud/actions.ts';
 import { aiming, choicesOf, choosing, moreAt, openSheet, TAKE } from '../client/hud/choices.ts';
-import { around, facts, type Looking } from '../client/hud/chosen.ts';
+import { around, type Looking } from '../client/hud/chosen.ts';
+import { facts } from '../client/hud/facts.ts';
 import { playing, type Thing } from '../client/hud/what.ts';
 import { FONTS, type Glass, measureOf, type Placed, stand } from '../client/hud/where.ts';
 import * as late from '../client/late.ts';
@@ -253,6 +254,7 @@ describe('a touch on it', () => {
     const state = gameWith(ask);
     const orders: Command[] = [];
     const rings: string[] = [];
+    const said: string[] = [];
     const focus = vi.fn(() => true);
     const one: Acting = createActing({
       ...{ level: LEVEL, me: 0, copy: copyFor('vi'), state: () => state, all: () => [], isOnLand: () => false },
@@ -266,12 +268,12 @@ describe('a touch on it', () => {
         orders.push(order);
         if (command(LEVEL, state, order)) one.done(order);
       },
-      ...{ say: () => {}, ring: (sound) => void rings.push(sound), changed: () => {} },
+      ...{ say: (text) => void said.push(text), ring: (sound) => void rings.push(sound), changed: () => {} },
     });
     vi.useFakeTimers();
     one.choose(CELL);
     vi.useRealTimers();
-    return { one, state, orders, rings, focus, shown: () => idsOf(one.things()) };
+    return { one, state, orders, rings, said, focus, shown: () => idsOf(one.things()) };
   }
   const order = { player: 0, q: CELL.q, r: CELL.r };
 
@@ -332,5 +334,12 @@ describe('a touch on it', () => {
     const { shown, one } = acting({}, false);
     expect(shown()).toEqual(['act-sell', 'act-facts', 'card']);
     expect(one.things().at(-1)?.says).toContain('Chưa tải được, thử lại nhé.');
+  });
+
+  it('opens nothing that has not come, and says that too', () => {
+    const { one, shown, rings, said } = acting({}, false);
+    one.act('act-facts', false);
+    expect([one.isBook, shown()]).toEqual([false, ['act-sell', 'act-facts', 'card']]);
+    expect([rings.at(-1), said.at(-1)]).toEqual(['refused', 'Chưa tải được, thử lại nhé.']);
   });
 });

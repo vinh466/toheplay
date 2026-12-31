@@ -5,7 +5,8 @@
 import { WebGLRenderer } from 'three';
 import { actionsOf } from '../client/hud/actions.ts';
 import { FAMILY } from '../client/hud/brush.ts';
-import { around, facts, type Looking } from '../client/hud/chosen.ts';
+import { around, type Looking } from '../client/hud/chosen.ts';
+import { facts } from '../client/hud/facts.ts';
 import { createFigures } from '../client/hud/figures.ts';
 import { createMotion } from '../client/hud/motion.ts';
 import { createPainter } from '../client/hud/paint.ts';

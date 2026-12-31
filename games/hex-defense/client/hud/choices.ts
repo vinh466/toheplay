@@ -15,10 +15,11 @@ import { waveAhead } from '../../rules/worth.ts';
 import { hasForms } from '../scene/formed.ts';
 import type { Copy } from '../ui/copy.ts';
 import { FORMS_WORDS, type FormsWords } from '../ui/forms-words.ts';
-import { type Action, calledOf, formIn, opening, told } from './actions.ts';
+import { type Action, calledOf, formIn, opening, type Panel, told } from './actions.ts';
 import { layAims, layForms } from './choices-lay.ts';
 import { drawAim, drawForm, drawSheet, drawTake } from './choices-paint.ts';
 import { type Looking, pictureOf, strengthsOf } from './chosen.ts';
+import { closing, facts } from './facts.ts';
 import type { Thing } from './what.ts';
 
 /** A last form that a tower of the highest level may take, and what is in the way. */
@@ -71,14 +72,6 @@ export function firstOf(level: Level, state: State, tower: Tower): FormId | unde
   const choices = choicesOf(level, state, tower);
   return (choices.find(({ can }) => can) ?? choices.find(({ isTaken }) => !isTaken) ?? choices[0])?.form;
 }
-
-const closing = (copy: Copy): Thing => ({
-  id: 'close',
-  place: 'close',
-  face: { as: 'tile', tone: 'tile', icon: 'close' },
-  says: copy.close,
-  press: 'on',
-});
 
 /** `hasLooks`: their pictures are here. */
 export function choosing(
@@ -196,17 +189,19 @@ export interface Sheet {
   /** What that would do. Between two waves only: in one nobody should count who is there. */
   filmOf(trials: Trials | undefined, state: State, cell: Hex): Film | undefined;
 }
-export function openSheet(as: 'form' | 'aim', level: Level, state: State, tower: Tower, copy: Copy): Sheet {
+export function openSheet(as: Panel, level: Level, state: State, tower: Tower, copy: Copy): Sheet {
   const words = FORMS_WORDS[copy.locale];
   let form = as === 'form' ? firstOf(level, state, tower) : undefined;
   return {
-    things: (looking) =>
-      as === 'aim' ? aiming(looking, words, copy) : choosing(looking, form, hasForms(), words, copy),
+    things(looking) {
+      if (as === 'facts') return facts(looking, copy);
+      return as === 'aim' ? aiming(looking, words, copy) : choosing(looking, form, hasForms(), words, copy);
+    },
     press(id, { player, q, r, ...held }) {
       const aim = AIMS.find((one) => id === AIM + one);
       if (aim) return aim === aimOf(held) ? undefined : { type: 'aim', player, q, r, aim };
       if (id === TAKE) return form && { type: 'form', player, q, r, form };
-      form = id.slice(FORM.length) as FormId;
+      if (id.startsWith(FORM)) form = id.slice(FORM.length) as FormId;
       return undefined;
     },
     get form() {

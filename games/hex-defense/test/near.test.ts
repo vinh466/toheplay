@@ -1,7 +1,8 @@
 // What stands at a chosen cell, asked about every cell of every land: the page asks the same functions (client/game.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actionsOf, formsAt } from '../client/hud/actions.ts';
-import { around, facts, type Looking } from '../client/hud/chosen.ts';
+import { around, type Looking } from '../client/hud/chosen.ts';
+import { facts } from '../client/hud/facts.ts';
 import type { Way } from '../client/hud/near.ts';
 import { playing, type Seen, type Thing } from '../client/hud/what.ts';
 import { FACTS, FONTS, type Glass, glideFor, measureOf, type Placed, roomFor, stand } from '../client/hud/where.ts';
@@ -335,29 +336,6 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
       const faceOf = (looking: Looking) => around(looking, copy).find(({ id }) => id === 'card')?.face;
       expect(faceOf(seen)).toMatchObject({ strengths: [{}, {}, {}] });
       expect(faceOf(early)).toEqual(faceOf({ ...seen, says: 'numbers' }));
-    }
-  });
-
-  it('keeps the room of the worth on the panel until then, so that its button to close stays', () => {
-    const cell = free(FIRST_LEVEL)[12] as Hex;
-    const seen = lookingAt(FIRST_LEVEL, stateOf(FIRST_LEVEL, cell, true), cell);
-    const early = facts({ ...seen, trials: undefined }, copy);
-    expect(early[0]).toMatchObject({ face: { instead: '…', strengths: [{}, {}, {}] } });
-    expect(early[0]?.says).not.toContain(copy.enemies.walker);
-    // What did not come is not waited for: it says so, and is asked for again when the panel is opened once more.
-    const missing = facts({ ...seen, trials: undefined, isMissing: true }, copy);
-    expect(missing[0]).toMatchObject({ face: { instead: '–', about: 'Chưa tải được, thử lại nhé.' } });
-    expect(missing[0]?.says).toContain('Chưa tải được, thử lại nhé.');
-    expect(facts({ ...seen, isMissing: true }, copy)).toEqual(facts(seen, copy));
-    for (const [width, height, isTouch] of PAGES) {
-      const glass = glassOf(width, height, isTouch);
-      const block = { x: width / 2, top: height / 2 - 40, low: height / 2 + 40, half: 40 };
-      const at = (things: readonly Thing[]) =>
-        stand([...others(FIRST_LEVEL, { isBook: true }), ...things], {
-          ...{ glass, widthOf, copy, pages: new Map(), near: { block, way: 'updown' } },
-        }).map(({ id, box, parts }) => ({ id, box, parts }));
-      expect(at(early), `${width} × ${height}`).toEqual(at(facts(seen, copy)));
-      expect(at(missing), `${width} × ${height}`).toEqual(at(facts(seen, copy)));
     }
   });
 
