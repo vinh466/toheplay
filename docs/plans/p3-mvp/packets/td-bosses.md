@@ -39,6 +39,7 @@ numbers](../../../research/2026-12-28-borders-campaign-and-bosses.md#7-bosses-an
 | B9 | The look | From the free pack the others are from (CC0), about twice as large as a brute, its own way to walk and fall. Told apart from the slime by shape, not size alone. A file of its own, asked for with its level. |
 | B10 | Sound | One sound when it comes, one for the deed, one when it falls, from the packs already credited. |
 | B11 | The level | The land of the trial, ten waves, dusk, Mẹ Nhầy in the last. Its strength from the lab, wish 75; its name and question; its lamps as for the others. |
+| B12 | Raising a lamp costs more | 30, then 50 and 80 instead of 30 and 50. The owner found raising lamps "khá dễ" (rather easy), read here as cheap: to the third level it costs 80, a bow 170, a cannon 260. In this packet, since it changes the rules' version anyway; one commit of its own, so it is easily taken back. |
 
 ## Paths you may change
 

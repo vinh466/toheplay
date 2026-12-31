@@ -733,7 +733,11 @@ Append-only. Newest last.
   picture 219.4 of 220 kB: the next packet that adds to it has to make room first.
 - **2026-12-31. The owner has played the three islands:** "tôi choi thu r, trai nghiem tot, bat tay theo huong đó đi" (I
   have played it, the experience is good, set to work in that direction). With it Q-070 (damage numbers stay on) and
-  Q-071 (music only for who wants it, ADR-0019) are settled as proposed. The dark, the price of lamps and the word "Đèn"
-  for two things were not spoken of; they stay as they are and stay open. Stage 4 begins with two packets side by side:
-  [`on-demand`](packets/on-demand.md) and [`td-bosses`](packets/td-bosses.md). Of five bosses two are built now, with
+  Q-071 (music only for who wants it, ADR-0019) are settled as proposed. The word "Đèn" for two things
+  was not spoken of and stays open. Stage 4 begins with two packets side by side: [`on-demand`](packets/on-demand.md) and [`td-bosses`](packets/td-bosses.md). Of five bosses two are built now, with
   the level that closes chapter 1; the others wait for the levels that need them `[A]`.
+- **2026-12-31. The owner on lamps:** "à cơ chế đền tốt, tôi thấy nâng cấp đèn khá dễ" (the lamps work well; I find
+  raising them rather easy). The rule stays. Dearer raises were tried on level 3 by the machines, 100 games each: at 30
+  and 50 gold the ordinary bot wins 79, at 50 and 80 it wins 78, at 60 and 110 also 78; the weak one at "Dễ" 78, 76, 75;
+  without lamps 65. So a raise can cost more without making the level harder, for bots at least, who may raise lamps
+  less often than people. Proposed: 50 and 80, with `td-bosses` `[A]`.
