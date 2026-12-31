@@ -1,6 +1,6 @@
 {
   "rules": 6,
-  "with": "33adc9f57b307d7e970e5d343414663fc053591d9541abc43486784eb43a54cf",
+  "with": "fef5f0efd81a9269b29864710a5b7e927f208d17be90ca8c38d9080e3fb9eaa7",
   "levels": [
     {
       "id": "first",
@@ -155,6 +155,48 @@
       "minutes": 8.6
     },
     {
+      "id": "duong-tach",
+      "place": "2.3",
+      "wish": 70,
+      "strength": 39,
+      "wins": {
+        "weakAtEasy": 81,
+        "weak": 32,
+        "ordinary": 79,
+        "ordinaryAtHard": 20,
+        "good": 100
+      },
+      "clean": 9,
+      "toBoss": 0,
+      "alone": {
+        "arrow": 30,
+        "cannon": 32,
+        "frost": 46
+      },
+      "lacking": {
+        "arrow": 50,
+        "cannon": 68,
+        "frost": 64
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 35,
+        "frost": 20
+      },
+      "without": {
+        "arrow": 0.54,
+        "cannon": 0.76,
+        "frost": 0.64
+      },
+      "lean": {
+        "cannon": 0.3333333333333333
+      },
+      "hurry": {
+        "arrow": 1.5
+      },
+      "minutes": 6.8
+    },
+    {
       "id": "dao-nho",
       "place": "1.1",
       "wish": 95,
@@ -264,45 +306,6 @@
       },
       "lean": {},
       "minutes": 6.7
-    },
-    {
-      "id": "duong-tach",
-      "place": "2.3",
-      "wish": 70,
-      "strength": 43,
-      "wins": {
-        "weakAtEasy": 67,
-        "weak": 6,
-        "ordinary": 73,
-        "ordinaryAtHard": 8,
-        "good": 100
-      },
-      "clean": 10,
-      "toBoss": 0,
-      "alone": {
-        "arrow": 34,
-        "cannon": 0,
-        "frost": 0
-      },
-      "lacking": {
-        "arrow": 0,
-        "cannon": 42,
-        "frost": 50
-      },
-      "aloneAtHard": {
-        "arrow": 0,
-        "cannon": 0,
-        "frost": 0
-      },
-      "without": {
-        "arrow": 0.53,
-        "cannon": 0.69,
-        "frost": 0.66
-      },
-      "lean": {
-        "cannon": 0.3333333333333333
-      },
-      "minutes": 7.2
     },
     {
       "id": "hem-nui",

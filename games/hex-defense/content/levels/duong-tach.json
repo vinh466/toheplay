@@ -3,7 +3,7 @@
   "version": 1,
   "rules": 6,
   "id": "duong-tach",
-  "hash": "1e7def86e2a1f5258a1a1cefce0aa0faa14c7c7bceb17ef019149cc816dae88f",
+  "hash": "1a751aeaefecd86c4be37586864da97c4743b11ab2068466ef290e205e1a9031",
   "text": {
     "name": { "vi": "Đường tách đôi", "en": "The road that splits" },
     "hint": { "vi": "Chỗ thắt, hay cả hai nhánh?", "en": "The neck, or both arms?" }
@@ -101,49 +101,47 @@
       },
       {
         "groups": [
-          { "enemy": "shell", "count": 14, "gap": 26, "after": 0, "gate": 0 },
-          { "enemy": "runner", "count": 16, "gap": 12, "after": 200, "gate": 0 }
+          { "enemy": "shell", "count": 24, "gap": 12, "after": 0, "gate": 0 },
+          { "enemy": "runner", "count": 12, "gap": 12, "after": 240, "gate": 0 }
         ],
         "health": 306,
         "reward": 45
       },
       {
         "groups": [
-          { "enemy": "walker", "count": 17, "gap": 20, "after": 0, "gate": 0 },
-          { "enemy": "shell", "count": 8, "gap": 40, "after": 10, "gate": 0 },
-          { "enemy": "runner", "count": 14, "gap": 14, "after": 240, "gate": 0 }
+          { "enemy": "shell", "count": 26, "gap": 10, "after": 0, "gate": 0 },
+          { "enemy": "walker", "count": 14, "gap": 12, "after": 180, "gate": 0 }
         ],
         "health": 399,
         "reward": 50
       },
       {
         "groups": [
-          { "enemy": "brute", "count": 7, "gap": 64, "after": 0, "gate": 0 },
-          { "enemy": "shell", "count": 14, "gap": 24, "after": 80, "gate": 0 }
+          { "enemy": "brute", "count": 10, "gap": 26, "after": 0, "gate": 0 },
+          { "enemy": "shell", "count": 20, "gap": 10, "after": 40, "gate": 0 }
         ],
         "health": 498,
         "reward": 55
       },
       {
         "groups": [
-          { "enemy": "runner", "count": 40, "gap": 8, "after": 0, "gate": 0 },
-          { "enemy": "shell", "count": 16, "gap": 20, "after": 140, "gate": 0 }
+          { "enemy": "shell", "count": 34, "gap": 8, "after": 0, "gate": 0 },
+          { "enemy": "runner", "count": 34, "gap": 8, "after": 160, "gate": 0 }
         ],
         "health": 627,
         "reward": 60
       },
       {
         "groups": [
-          { "enemy": "walker", "count": 16, "gap": 22, "after": 0, "gate": 0 },
-          { "enemy": "shell", "count": 8, "gap": 44, "after": 11, "gate": 0 },
-          { "enemy": "brute", "count": 11, "gap": 46, "after": 60, "gate": 0 },
-          { "enemy": "runner", "count": 22, "gap": 10, "after": 420, "gate": 0 }
+          { "enemy": "shell", "count": 36, "gap": 8, "after": 0, "gate": 0 },
+          { "enemy": "brute", "count": 11, "gap": 24, "after": 60, "gate": 0 },
+          { "enemy": "runner", "count": 18, "gap": 10, "after": 400, "gate": 0 }
         ],
         "health": 776,
         "reward": 0
       }
     ],
-    "strength": 43,
+    "strength": 39,
     "gold": 220,
     "lives": 20,
     "towers": ["arrow", "cannon", "frost"],

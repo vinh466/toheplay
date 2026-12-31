@@ -39,13 +39,13 @@
       }
     },
     "duong-tach": {
-      "hash": "1e7def86e2a1f5258a1a1cefce0aa0faa14c7c7bceb17ef019149cc816dae88f",
+      "hash": "1a751aeaefecd86c4be37586864da97c4743b11ab2068466ef290e205e1a9031",
       "games": {
-        "mixed": 742413393,
-        "bows": 2446499619,
-        "cannons": 1585540457,
-        "trader": 3173406051,
-        "forms": 4076871112
+        "mixed": 2734023991,
+        "bows": 2393506046,
+        "cannons": 1229500871,
+        "trader": 2346569397,
+        "forms": 3706703283
       }
     },
     "crossroads": {

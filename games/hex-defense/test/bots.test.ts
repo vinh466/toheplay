@@ -332,9 +332,9 @@ const MISSED = {
   'the weak player wins 85 at "Dễ", but for the last chapter': [
     '1.1 first: 79',
     '1.3 nga-ba: 78',
+    '2.3 duong-tach: 81',
     '2.1 doi-bac-thang: 83',
     '2.2 song-cau: 63',
-    '2.3 duong-tach: 67',
     '2.4 hem-nui: 73',
     '3.1 quan-dao: 77',
     '3.2 bon-cua: 52',
@@ -342,6 +342,12 @@ const MISSED = {
     '3.4 hai-cang: 58',
   ],
   'good wins at least as often as ordinary, and ordinary as weak': ['3.2 bon-cua: 66, 70, 4'],
+  // The waves of the first level with last forms are for a third time what bows alone hold in fewer than half of the games;
+  // now frost alone does in more, and cannons alone hold it at "Khó", which comes with the level's neighbours.
+  'from the second level on, one kind alone wins at most half as often for the ordinary player as all do': [
+    '2.3 duong-tach: frost 46',
+  ],
+  'from the second level on, one kind alone never wins at "Khó"': ['2.3 duong-tach: cannon 35, frost 20'],
   'a game takes 5 to 20 minutes': ['1.1 dao-nho: 4.1', '3.2 bon-cua: 4.9'],
 };
 

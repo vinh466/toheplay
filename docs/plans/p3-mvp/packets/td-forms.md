@@ -44,14 +44,29 @@ Measured on the levels before it and on the thirteen lands of the trial (2027-01
 
 - **It is the only land where every form is worth something:** all nine were taken in every game of the good bot, and
   each let it hold 5.7 to 12.9% stronger enemies. Elsewhere two or three forms of a tower lie idle.
-- **Its strength does not move:** 43 without forms and 43 with them, at the wish of 70. On 1.2, 1.4 and 2.1 forms let
-  the enemies be 3, 11 and 5 points stronger, so an old level would become another one, and its games under way be lost.
-- **They come early enough to be played with:** the ordinary bot takes its first in wave 5 of ten, and one at least in 78
-  games of a hundred. The weak bot wins 42 instead of 7.
+- **It is a new level.** On 1.2, 1.4 and 2.1 forms let the enemies be 3, 11 and 5 points stronger, so an old level would
+  become another one, and its games under way be lost. This one stood at 43 with forms and without, with the trial's waves.
+- **They come early enough to be played with:** the ordinary bot takes its first in wave 5 of ten, and one at least in 89
+  games of a hundred. The weak bot takes one in 56, not in the 75 one would wish, and wins 32.
 - **What it costs:** the level brings two new things, a road that splits and last forms, where the plan asks for one. A
   road that splits needs no lesson `[A]`: it is seen on the land.
 
-Its waves are those of the trial for this land. The three levels of chapter 2 that belong before it come with
+**Its waves are its own from the sixth on** (master, 2027-01-01): with the trial's, bows alone won 64 of 100, nearly as
+often as all kinds together (75), and there was nothing to choose. Each of three tries put more shells close together:
+
+| Waves | Strength | All kinds | Bows alone | Cannons alone | Frost alone |
+| --- | --- | --- | --- | --- | --- |
+| Of the trial | 43 | 75 | 64 | 16 | 6 |
+| 1: more shells and giants | 40 | 77 | 47 | 24 | 46 |
+| 2: mostly shells | 39 | 73 | 23 | 38 | 46 |
+| **3: shells close together, then runners** | **39** | **79** | **30** | **32** | **46** |
+
+- **Missed, and in the list of known ones** (`test/bots.test.ts`): frost alone wins 46 where 40 is the most; at "Khó",
+  which no level has yet, the good bot wins 35 of 100 with cannons alone and 20 with frost alone. `td-content` searches
+  this level again with its neighbours.
+- **No number of a tower or a form was changed for it:** those hold on seventeen lands.
+
+The three levels of chapter 2 that belong before it come with
 `td-content`; an island that was held or is being played stays open when they are put in.
 
 ## Paths you may change
