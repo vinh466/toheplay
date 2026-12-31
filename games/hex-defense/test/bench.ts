@@ -1,6 +1,6 @@
-// The bench of the balance: the campaign as the game's page draws it, on the sixteen lands of the trial. They are no
-// levels of the game yet (td-content), but numbers that hold on one small island only are worth little. Bosses, lamps
-// and last forms join with their packets.
+// The bench of the balance: the campaign as the game's page draws it, on the sixteen lands of the trial. Most of them
+// are no levels of the game yet (td-content), but numbers that hold on one small island only are worth little. One that
+// has become a level is played as that, and no more here. Bosses, lamps and last forms join with their packets.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { SKILLS } from '../bots/player.ts';
@@ -81,13 +81,15 @@ function waves(count: number, gates: number, chapter: number): Wave[] {
 
 /** Every level the lab plays: the game's own, each with what its maker wishes, and then the bench. */
 export function tries(): Try[] {
-  const own = LEVELS.map((level, i): Try => {
+  const own = LEVELS.map((level): Try => {
     const file = JSON.parse(readFileSync(new URL(`../content/levels/${level.id}.json`, import.meta.url), 'utf8'));
     const wish = file.draft?.wish;
     if (!Number.isInteger(wish)) throw new Error(`${level.id}: how often should an ordinary player win (draft.wish)?`);
-    return { id: level.id, place: `1.${i + 1}`, wish, level };
+    const place = level.id === FIRST_LEVEL.id ? '1.1' : CAMPAIGN.find(([, land]) => land === level.id)?.[0];
+    if (!place) throw new Error(`${level.id} has no place in the campaign`);
+    return { id: level.id, place, wish, level };
   });
-  return [...own, ...bench()];
+  return [...own, ...bench().filter(({ id }) => !own.some((one) => one.id === id))];
 }
 
 /**

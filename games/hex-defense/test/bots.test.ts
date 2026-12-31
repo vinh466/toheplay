@@ -249,7 +249,6 @@ const MISSED = {
     '3.4 hai-cang: 58',
   ],
   'good wins at least as often as ordinary, and ordinary as weak': ['3.2 bon-cua: 66, 70, 4'],
-  'from the second level on, one kind alone never wins at "Khó"': ['1.2 ho-giua-lang: arrow 20'],
   'a game takes 5 to 20 minutes': ['1.1 dao-nho: 4.1', '3.2 bon-cua: 4.9'],
 };
 
