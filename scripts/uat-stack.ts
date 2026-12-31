@@ -29,9 +29,15 @@ function readJson<T>(file: string): T | undefined {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as T) : undefined;
 }
 
+/** Nothing of the caller's shell or folder may name another compose file, or turn a profile on. */
+const APART = {
+  cwd: '/',
+  env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('COMPOSE_'))),
+};
+
 /** What docker prints. Its complaint is the error's message. */
 function docker(...args: string[]): string {
-  const { status, stdout, stderr, error } = spawnSync('docker', args, { encoding: 'utf8' });
+  const { status, stdout, stderr, error } = spawnSync('docker', args, { ...APART, encoding: 'utf8' });
   if (error) throw new Error(`cannot run docker: ${error.message}`);
   if (status !== 0) throw new Error(stderr.trim() || `docker ${args[0]} failed`);
   return stdout.trim();
@@ -143,12 +149,11 @@ export class UatStack {
   /** `docker compose` with a release's file and variables. */
   #compose(release: Release, keys: Keys, ...args: string[]): void {
     const { project } = this.#settings;
-    // Nothing of the caller's shell may turn a profile on or name another file.
-    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('COMPOSE_')));
     const file = join(this.#releaseFolder(release.commit), 'uat.yaml');
     const { status, stdout, stderr, error } = spawnSync('docker', ['compose', '-p', project, '-f', file, ...args], {
+      ...APART,
       encoding: 'utf8',
-      env: { ...env, ...composeVariables(project, release, keys) },
+      env: { ...APART.env, ...composeVariables(project, release, keys) },
     });
     if (error) throw new Error(`cannot run docker: ${error.message}`);
     if (status !== 0) throw new Error(`${stdout}${stderr}`.trim());
@@ -189,7 +194,7 @@ export class UatStack {
     const ill = this.services().filter(({ status }) => !/^Up(?!.*(unhealthy|starting))/.test(status));
     return ill.flatMap(({ name }) => {
       const args = ['compose', '-p', this.#settings.project, 'logs', '--no-color', '--tail', '12', name];
-      return lines(spawnSync('docker', args, { encoding: 'utf8' }).stdout ?? '');
+      return lines(spawnSync('docker', args, { ...APART, encoding: 'utf8' }).stdout ?? '');
     });
   }
 
@@ -213,6 +218,6 @@ export class UatStack {
   /** `docker compose` on what runs, on the caller's terminal. */
   attach(...args: string[]): number {
     const all = ['compose', '-p', this.#settings.project, ...args];
-    return spawnSync('docker', all, { stdio: 'inherit' }).status ?? 1;
+    return spawnSync('docker', all, { ...APART, stdio: 'inherit' }).status ?? 1;
   }
 }
