@@ -54,9 +54,10 @@ export function shoot(map: GameMap, state: State, events: GameEvent[]): void {
     const taken: Place[] = [];
     for (let n = 0; n < targets; n++) {
       let best: Place | undefined;
-      let [bestRank, bestFresh] = [0, false];
+      let bestRank = 0;
+      let bestFresh = false;
       for (const place of places) {
-        if (!isNear(place.at, middle, stats.range) || taken.includes(place)) continue;
+        if (!isNear(place.at, middle, stats.range) || (n > 0 && taken.includes(place))) continue;
         // Frost first takes those who still walk at full speed and that it can hold, whatever its aim.
         const fresh = stats.slow > 0 && holds(place.foe);
         const rank = rankOf(place, middle);
@@ -64,7 +65,9 @@ export function shoot(map: GameMap, state: State, events: GameEvent[]): void {
           if (fresh !== bestFresh ? bestFresh : rank > bestRank) continue;
           if (fresh === bestFresh && rank === bestRank && place.left >= best.left) continue;
         }
-        [best, bestRank, bestFresh] = [place, rank, fresh];
+        best = place;
+        bestRank = rank;
+        bestFresh = fresh;
       }
       if (!best) break;
       taken.push(best);

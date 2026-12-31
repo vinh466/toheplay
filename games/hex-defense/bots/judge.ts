@@ -2,7 +2,7 @@
 // much more it would with one tower more, or one raised. A rough sum on purpose, as a person makes it in the head: it
 // knows how much road a tower sees, how close the enemies walk, armour, ice, and by night who stands in the light. It
 // does not play the game ahead.
-import { FORM_IDS, type FormId, type LastForm, statsOf } from '../content/forms.ts';
+import { FORM_IDS, type FormId, formOf, type LastForm } from '../content/forms.ts';
 import {
   ENEMIES,
   type EnemyKind,
@@ -12,6 +12,7 @@ import {
   type Shooter,
   TOWERS,
   type TowerKind,
+  type TowerLevel,
 } from '../content/units.ts';
 import { calledBy } from '../rules/deeds.ts';
 import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
@@ -278,7 +279,8 @@ function taken(
 }
 
 /** The numbers of a post: those of its form, if it has one. */
-const numbersOf = ({ kind, level, form }: Post) => statsOf({ kind, level, ...(form && { form: form.id }) });
+const numbersOf = ({ kind, level, form }: Post): TowerLevel =>
+  form ? formOf(form.id) : (TOWERS[kind][level] as TowerLevel);
 
 /** A defence, and what one more tower or a raised one would add to it. */
 export interface Judge {
@@ -386,6 +388,7 @@ export function judge(field: Field, posts: readonly Post[], wave: number, ahead:
     all.reduce((sum, post) => sum + partOf(column, post, ice, lit), 0);
   const sumOf = (column: Column, all: readonly Post[], ice: readonly number[], lit: LitPlaces) => {
     const plain = byNumbers(column, all, ice, lit);
+    if (!all.some(({ form }) => form)) return plain;
     // What a form of frost does more it does through the others as well: they strike those who stand, or are brittle.
     return all.reduce((sum, post) => {
       const times = post.form?.times?.[column.line] ?? 1;
