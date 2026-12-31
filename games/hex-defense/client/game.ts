@@ -4,12 +4,12 @@
 import type { Session } from '@toheplay/game-sdk';
 import { prefersReducedMotion } from '@toheplay/game-ui';
 import type { WebGLRenderer } from 'three';
-import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
+import { FIRST_LEVEL } from '../content/first.ts';
 import type { Command, GameEvent } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { stepOut } from './back.ts';
-import { frontier, hasLamp, isFirstTime, islandsOf, lampsOf, withLamps } from './campaign.ts';
+import { frontier, hasLamp, isFirstTime, islandsOf, isTouched, isUnderWay, lampsOf, withLamps } from './campaign.ts';
 import { MAX_FRAME_MS, READING_PACE } from './clock.ts';
 import { createCounting } from './counting.ts';
 import { createFrames } from './frames.ts';
@@ -37,19 +37,30 @@ const PLAYER = 0;
 const KEEP_EVERY_MS = 3000;
 /** What the first picture does not need is asked for this long after it. */
 const AFTER_FIRST_MS = 600;
+/** An island's name on the sea is a button with its place in the order. */
+const ISLE = 'isle-';
 /** The end of a level comes by itself, perhaps under a finger that was on its way: so long it takes no touch. */
 const LANDS_MS = 500;
-export interface GameOf {
+interface Basics {
   readonly session: Session;
   readonly root: HTMLElement;
   readonly pieces: Pieces;
   /** The models, if they had not come when the game had to start. */
   readonly later?: Promise<Pieces> | undefined;
-  /** What is played, in its order: the levels of the game, or others for tests. */
-  readonly levels?: readonly Level[];
-  /** One land alone, for tools that try it. */
-  readonly first?: Level;
 }
+/** What is played, in its order: `all` asks for the rest, if it had not come when the game had to start. */
+interface Campaign {
+  readonly levels: readonly Level[];
+  readonly all?: (() => Promise<readonly Level[] | undefined>) | undefined;
+  readonly first?: undefined;
+}
+/** One land alone, for tools that try it. */
+interface Trial {
+  readonly first: Level;
+  readonly levels?: undefined;
+  readonly all?: undefined;
+}
+export type GameOf = Basics & (Campaign | Trial);
 
 /** For tools and tests. */
 export interface Playing {
@@ -66,14 +77,8 @@ export interface Roaming extends Playing {
 }
 
 /** Without a graphics card there is only a line that says so. */
-export function startGame({
-  session,
-  root,
-  pieces,
-  later,
-  first,
-  levels = first ? [first] : LEVELS,
-}: GameOf): Roaming | undefined {
+export function startGame(given: GameOf): Roaming | undefined {
+  const { session, root, pieces, later, first, all } = given;
   const copy = copyFor(session.locale);
   let renderer: WebGLRenderer;
   try {
@@ -84,11 +89,17 @@ export function startGame({
     root.replaceChildren(line);
     return undefined;
   }
+  let levels = given.levels ?? [given.first];
+  let isAll = !all;
   const saved = readSave(session.lastSave, levels);
   let { lamps, otherSpeed, stranded } = saved;
+  /**
+   * The stranded game is on a level that has not come yet. It stays in the save whatever is played meanwhile, and takes
+   * its place again once its level is here and nothing else is under way.
+   */
+  let isWaiting = !isAll && stranded !== undefined && levels.every(({ id }) => id !== stranded?.game.level);
   // Behind the title lies the last land, or else the one where one goes on.
-  const level =
-    levels.find(({ id }) => id === saved.game?.level) ?? frontier(levels, lamps) ?? levels.at(-1) ?? FIRST_LEVEL;
+  const level = levels.find(({ id }) => id === saved.game?.level) ?? landAhead();
   // A finger or a mouse is what tells a phone from a computer; nothing else about the device is asked.
   const device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
   const settings = createSettings(saved.settings, level.id, device);
@@ -128,10 +139,11 @@ export function startGame({
     lost: () => (isOnLand() ? renderer.domElement.focus() : menus.hold()),
   });
   const menus = createMenus({
-    ...{ copy, session, settings, hud, levels, play: enter, say: board.say, changed: render, adjusted: adjust },
+    ...{ copy, session, settings, hud, play: enter, say: board.say, changed: render, adjusted: adjust },
+    ...{ more: reach, settle },
     // Who comes for the first time is in the first level at once; everybody else is asked by the title.
     first: isFirstTime(saved) ? 'play' : 'title',
-    now: () => ({ level: play.level, state: play.state, lamps, pace: pace.last }),
+    now: () => ({ level: play.level, state: play.state, lamps, pace: pace.last, levels, isAll, isShort: isShort() }),
     sea: {
       places: () => voyage?.places() ?? [],
       goTo: (index) => voyage?.goTo(index),
@@ -172,7 +184,7 @@ export function startGame({
     play: () => play,
     speed: () => speed,
   });
-  if (saved.dropped) showing.say(copy.dropped);
+  if (saved.dropped && !isWaiting) showing.say(copy.dropped);
   hud.adopt('map', play.small.element);
   hud.wear(settings.get('palette'));
   hud.dress(pieces);
@@ -249,7 +261,8 @@ export function startGame({
     }
     // What came under the finger after the first half of a double tap: nobody has seen it yet, let alone meant it.
     if (isByHand && downs.isStray(id)) return;
-    presses[id]?.();
+    if (id.startsWith(ISLE)) menus.pick(Number(id.slice(ISLE.length)));
+    else presses[id]?.();
     counting.press(id);
     // The call of a wave is a sound of its own.
     if (id !== 'wave') hearing.play('press');
@@ -313,7 +326,7 @@ export function startGame({
       hearing.play(play.hour === 'night' && before !== 'night' ? 'nightfall' : 'wave');
     } else hearing.play(order.type === 'upgrade' ? 'raise' : order.type);
     hearing.tap();
-    stranded = undefined;
+    if (!isWaiting) stranded = undefined;
     keep();
     render();
   }
@@ -324,18 +337,56 @@ export function startGame({
     voyage?.close();
     showing.say('');
     if (next === play.level) play.restart();
-    else {
-      board.letGo();
-      play.dispose();
-      settings.turnTo(next.id);
-      menus.renew();
-      play = openPlay(next);
-      hud.adopt('map', play.small.element);
-      models.need(next);
-      heed();
-    }
+    else open(next);
     keep();
     menus.begin();
+  }
+  /** Another land in the place of this one, with the game that was left on it, or a new one. */
+  function open(next: Level, state?: Play['state']): void {
+    board.letGo();
+    play.dispose();
+    settings.turnTo(next.id);
+    menus.renew();
+    play = openPlay(next, state);
+    hud.adopt('map', play.small.element);
+    models.need(next);
+    heed();
+  }
+
+  // The levels that come after the first picture.
+
+  /** What the title should speak of is not here yet: the game under way, or where one goes on. */
+  function isShort(): boolean {
+    return !isAll && !isUnderWay(play.state) && (isWaiting || !frontier(levels, lamps));
+  }
+  /** All levels are asked for. With them it shows which game goes on, and what the title offers. */
+  async function reach(): Promise<void> {
+    const came = isAll ? undefined : await all?.();
+    // Somebody else may have asked for them too.
+    if (!came || isAll) return;
+    [levels, isAll] = [came, true];
+    if (isWaiting && !readSave(stranded, levels).game) {
+      isWaiting = false;
+      showing.say(copy.dropped);
+    }
+    if (menus.screen === 'title') {
+      settle();
+      // Behind the title lies the land where one goes on, as if it had been here from the start.
+      const next = landAhead();
+      if (next !== play.level && !isTouched(play.state)) open(next);
+    }
+    render();
+  }
+  /** The game that waited for its level takes its place again, unless another is under way. */
+  function settle(): void {
+    if (!isWaiting || !isAll || isUnderWay(play.state)) return;
+    const { game } = readSave(stranded, levels);
+    [stranded, isWaiting] = [undefined, false];
+    if (game) open(levels.find(({ id }) => id === game.level) ?? FIRST_LEVEL, game);
+  }
+  /** Where one goes on, or the last there is. */
+  function landAhead(): Level {
+    return frontier(levels, lamps) ?? levels.at(-1) ?? FIRST_LEVEL;
   }
   /** One step out for the way back of the device; false when the next one is out of the game. */
   function goBack(): boolean {
@@ -384,7 +435,9 @@ export function startGame({
     const own = { speed, otherSpeed, settings: settings.keep(), lamps, beside: saved.beside };
     session.save(writeSave({ ...own, game: play.state, stranded }, levels)).then(
       () => {
-        showing.unsay(copy.saveFailed);
+        // While another game waits for its level, this one is not kept.
+        if (isWaiting && isUnderWay(play.state)) showing.say(copy.saveFailed);
+        else showing.unsay(copy.saveFailed);
         render();
       },
       () => {
@@ -525,6 +578,7 @@ export function startGame({
   hush();
   render();
   run();
+  if (menus.screen === 'title') menus.seek();
   // The first picture stands before the rest is asked for.
   setTimeout(() => void Promise.all([menus.load(), hearing.load(), counting.load()]), AFTER_FIRST_MS);
   return {

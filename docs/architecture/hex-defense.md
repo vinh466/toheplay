@@ -74,6 +74,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `seeing.ts` | Where a cell stands on the glass, and whether the keep is in danger out of sight |
 | `hearing.ts` | Sound, music, the phone's tremble |
 | `campaign.ts` | Which levels are open, and what was won in each |
+| `later.ts` | The levels after the first, when they come |
 | `back.ts` | The way out: what "back" closes in each state |
 | `voyage.ts` | The sea between the islands under a finger |
 | `lesson.ts` | Which line helps now |
@@ -122,6 +123,9 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   or from a changed level is dropped with one line on the title; the speed, the settings and the lamps won are kept
   (save version 3). It stays in the save until something is done in a new game, so a phone with an older version of the
   game does not take it away; what a newer version adds beside comes back as it was (`client/save.ts`).
+- **A game whose level is not here yet** stays in the save too, whatever is played meanwhile, and takes its place again
+  once its level is here and nothing else is under way. Until then the game being played is not saved, only its lamps;
+  a line says so.
 
 ## 4. Grid, maps, levels
 
@@ -285,6 +289,9 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   cell is not such a thing. Parts of Three.js's shaders that no material of the game takes in are left out of the build
   (`vite.config.ts`), 7 kB; `test/shaders.test.ts` looks into the shader of each material the game makes, and the
   build fails if Three.js names a part otherwise.
+- **The levels after the first are one file of their own,** asked for at once beside the models; nobody waits for it, and
+  a new level adds nothing to the first script. The first is in it (`content/first.ts`), so a first-time player needs no
+  other. A test follows the imports of the first script and fails if another level gets in.
 - **Missing is not broken:** a model that does not load is drawn as a plain shape of its paint; sound that does not load
   is silence.
 - **Sound** is MP3 decoded into memory by the kit (`packages/game-ui`), with a volume each for effects and music and at

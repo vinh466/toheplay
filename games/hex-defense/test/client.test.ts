@@ -2,10 +2,10 @@ import { inspectSaveData, manifestSchema } from '@toheplay/contract';
 import { describe, expect, it } from 'vitest';
 import type { Lamps } from '../client/campaign.ts';
 import { createClock, MAX_FRAME_MS, READING_PACE, STEP_MS } from '../client/clock.ts';
-import { isState, readSave, writeSave } from '../client/save.ts';
+import { isState, readSave as read, type Save, writeSave as write } from '../client/save.ts';
 import type { KeptSettings } from '../client/settings/store.ts';
 import { walk } from '../client/ui/board.ts';
-import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
+import { FIRST_LEVEL as LEVEL, LEVELS } from '../content/levels.ts';
 import manifest from '../game.json' with { type: 'json' };
 import { command, newGame, type State, step } from '../rules/game.ts';
 import { fromOffset, hexKey } from '../rules/hex.ts';
@@ -14,6 +14,8 @@ import type { Cell, GameMap } from '../rules/map.ts';
 import { spots } from './bot.ts';
 
 const NONE: KeptSettings = { all: {}, maps: {} };
+const readSave = (raw: unknown) => read(raw, LEVELS);
+const writeSave = (save: Save) => write(save, LEVELS);
 const LAMPS: Lamps = { first: ['held'], 'later-level': ['held', 'whole'] };
 /** Settings for every level to come, each with a value of its own. */
 const FULL: KeptSettings = {

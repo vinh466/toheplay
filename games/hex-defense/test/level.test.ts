@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { FILES } from '../content/files.ts';
+import { FIRST_LEVEL } from '../content/first.ts';
 import { LEVELS, levelById } from '../content/levels.ts';
 import { DIRECTIONS, fromOffset, type Hex, hexKey, toOffset } from '../rules/hex.ts';
 import { MAX_CELLS, roadSides } from '../rules/land.ts';
@@ -36,6 +38,11 @@ describe("the game's levels", () => {
     expect(LEVELS.map((level) => `${level.id}.json`).sort()).toEqual(files.map(([name]) => name).sort());
     for (const level of LEVELS) expect(levelById(level.id)).toBe(level);
     expect(levelById('nowhere')).toBeUndefined();
+  });
+
+  it('begin with the one that is in the first script, and it is there once', () => {
+    expect(FILES[0]?.id, 'content/first.ts holds the first level of order.json').toBe(FIRST_LEVEL.id);
+    expect(LEVELS[0]).toBe(FIRST_LEVEL);
   });
 
   it('read, and carry the name of what is in them', () => {

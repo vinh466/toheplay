@@ -7,11 +7,15 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Browser, Page } from '@playwright/test';
 import type { JsonValue } from '@toheplay/game-sdk';
+import { command, newGame } from '../rules/game.ts';
 import { RULES } from '../rules/level.ts';
+import { spots } from './bot.ts';
 import { A_WALK, byMouse, ENGINES, expect, type Hand, type Spot } from './hands.ts';
+import { campaignOf } from './lands.ts';
 import { complaintsOf } from './page.ts';
 import type { Given, Roaming } from './roaming.ts';
 import { roamingPage } from './roaming-page.ts';
+import { sketches } from './sketches.ts';
 
 declare const roaming: Roaming;
 
@@ -405,6 +409,125 @@ const NEWER = {
   best: { first: 17 },
 };
 
+/** The levels after the first come, or do not. */
+const answer = (page: Page, how: 'come' | 'fail') => page.evaluate((own) => roaming.answer(own), how);
+const LOADING = 'Đang tải…';
+const NO_ISLANDS = 'Chưa tải được các đảo. Có mạng thì thử lại nhé.';
+/** What is said aloud, and what the HUD's line says. */
+const told = (page: Page) => page.locator('[aria-live], [role=status]').allTextContents();
+const levelOf = (page: Page) => page.evaluate(() => roaming.game.level.id);
+
+/** The first three islands held, and a game under way on the fourth: a tower stands. */
+function farOut(): JsonValue {
+  const level = campaignOf(16, sketches())[3];
+  if (!level) throw new Error('no fourth level');
+  const game = newGame(level);
+  const { q, r } = spots(level.map)[0] ?? { q: 0, r: 0 };
+  command(level, game, { type: 'build', player: 0, q, r, kind: 'arrow' });
+  return { ...(held(IDS.slice(0, 3)) as object), hash: level.hash, game } as unknown as JsonValue;
+}
+const FAR = farOut();
+
+/** Who left a game on another island sees it on the title as soon as its land is here. */
+async function comesLate(page: Page): Promise<void> {
+  await expect(page.locator('#go')).toHaveText(/^Chơi lại\. Đảo nhỏ$/);
+  await expect.poll(() => told(page)).toContain(LOADING);
+  expect(await answer(page, 'come')).toBeGreaterThan(0);
+  await expect(page.locator('#go')).toHaveText(/^Chơi tiếp\. Vịnh móng ngựa · đợt 1\/\d+$/);
+  expect(await levelOf(page)).toBe('mong-ngua');
+  await expect.poll(() => told(page)).toContainEqual(expect.stringMatching(/^Chơi tiếp\. Vịnh/));
+  await press(page, 'leave');
+  expect(await kept(page)).toEqual(FAR);
+  await press(page, 'go');
+  await has(page, 'wave');
+  await press(page, 'wave');
+  await expect.poll(async () => (await kept(page)).game.wave).toBe(1);
+  expect((await kept(page)).game).toMatchObject({ level: 'mong-ngua', towers: [{ kind: 'arrow' }] });
+}
+
+/** The others do not come. The first level can be played, and the game on the fourth is still there afterwards. */
+async function neverComes(page: Page, hand: Hand): Promise<void> {
+  await answer(page, 'fail');
+  await expect.poll(() => told(page)).toContain(NO_ISLANDS);
+  await press(page, 'go');
+  await has(page, 'pause');
+  await rests(page);
+  const at = await page.evaluate(() => roaming.free().map(roaming.where)[0]);
+  await hand.tap(page, at as Spot);
+  await has(page, 'act-arrow');
+  await press(page, 'act-arrow');
+  await expect
+    .poll(async () => {
+      if ((await told(page)).includes('Chưa lưu được ván này.')) return true;
+      if ((await page.locator('#act-arrow').count()) > 0) await press(page, 'act-arrow');
+      return false;
+    })
+    .toBe(true);
+  await press(page, 'wave');
+  await press(page, 'pause');
+  expect(await kept(page)).toEqual(FAR);
+  // Asked for again, and again it does not come; then it does.
+  await press(page, 'islands');
+  await expect.poll(() => told(page)).toContain(LOADING);
+  expect(await answer(page, 'fail')).toBeGreaterThan(0);
+  await expect.poll(() => told(page)).toContain(NO_ISLANDS);
+  await has(page, 'aside');
+  await press(page, 'islands');
+  await expect.poll(() => answer(page, 'come')).toBeGreaterThan(0);
+  // The game on the first island is under way, and who gives it up for another is asked.
+  await expect(page.locator('#harbour')).toHaveText(/^Đảo 1 trên 16/);
+  await press(page, 'after');
+  await press(page, 'sail');
+  await expect.poll(() => says(page, 'sail')).toMatch(/^Bỏ ván dở\?/);
+  await page.waitForTimeout(700);
+  await press(page, 'sail');
+  await has(page, 'pause');
+  expect(await kept(page)).toEqual(FAR);
+  // Nothing was done here yet, so the one that waited is under way again.
+  await press(page, 'pause');
+  await press(page, 'islands');
+  await expect(page.locator('#harbour')).toHaveText(/^Đảo 4 trên 16/);
+  await expect(page.locator('#sail')).toHaveText(/^Chơi tiếp/);
+  await press(page, 'sail');
+  await expect.poll(() => levelOf(page)).toBe('mong-ngua');
+  await has(page, 'wave');
+  expect(await kept(page)).toEqual(FAR);
+}
+
+/** Who comes for the first time needs no other level until the first is won. */
+async function firstAlone(page: Page, hand: Hand): Promise<void> {
+  expect(await levelOf(page)).toBe('first');
+  await has(page, 'wave');
+  expect(await told(page)).not.toContain(LOADING);
+  await answer(page, 'fail');
+  await build(page, hand);
+  await build(page, hand);
+  await press(page, 'wave');
+  await expect(page.locator('#ending')).toHaveText(/^Giữ được thành! Còn \d+ mạng sau 1 đợt\.$/, A_WALK);
+  await expect(page.locator('#next')).toHaveCount(0);
+  expect((await kept(page)).lamps).toEqual({ first: ['held', 'whole'] });
+  // The end has asked for them again.
+  expect(await answer(page, 'come')).toBeGreaterThan(0);
+  await expect(page.locator('#next')).toHaveText(/Hồ giữa làng$/);
+  await page.waitForTimeout(600);
+  await press(page, 'next');
+  await expect.poll(() => levelOf(page)).toBe('ho-giua-lang');
+  await expect.poll(async () => (await kept(page)).game.level).toBe('ho-giua-lang');
+}
+
+/** A game on a level that nobody here knows: that is told only when all levels are here. */
+async function knownToNobody(page: Page): Promise<void> {
+  const dropped = expect.stringMatching(/^Luật chơi vừa đổi/);
+  await expect.poll(() => told(page)).toContain(LOADING);
+  expect(await told(page)).not.toContainEqual(dropped);
+  await answer(page, 'come');
+  await expect(page.locator('#go')).toHaveText(/^Chơi\. Hồ giữa làng$/);
+  await expect.poll(() => told(page)).toContainEqual(dropped);
+  expect(await levelOf(page)).toBe('ho-giua-lang');
+  await press(page, 'leave');
+  expect(await kept(page)).toEqual(NEWER);
+}
+
 type Walk = readonly [what: string, given: Given, more: object, run: (page: Page, hand: Hand) => Promise<void>];
 const OPEN = held(IDS);
 const TRAVELS: readonly Walk[] = [
@@ -418,6 +541,10 @@ const TRAVELS: readonly Walk[] = [
   ['two taps at once', { levels: 16, save: held(IDS.slice(0, 8)) }, {}, twiceAtOnce],
   ['stopped on the way', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, stoppedOnTheWay],
   ['a game that cannot go on', { levels: 16, save: NEWER }, {}, strandedOne],
+  ['a land that comes late', { levels: 16, save: FAR, isLate: true }, {}, comesLate],
+  ['lands that do not come', { levels: 16, save: FAR, isLate: true }, {}, neverComes],
+  ['the first level alone', { levels: 16, waves: 1, isLate: true }, {}, firstAlone],
+  ['a land nobody knows', { levels: 16, save: NEWER, isLate: true }, {}, knownToNobody],
 ];
 
 /** `node test/travelling.ts "WebKit" "ten levels"` does that one only. */
