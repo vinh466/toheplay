@@ -10,9 +10,10 @@ import { gotThrough, type Tally, type Work } from '../rules/tally.ts';
 import { tries } from './bench.ts';
 import { type Habits, playBot, spots } from './bot.ts';
 import { CROSSROADS } from './known.ts';
+import { sketches } from './sketches.ts';
 
 const LEVEL = LEVELS[0] as Level;
-/** The game's levels, the one with roads that join and split, and the sixteen lands of the bench. */
+/** The game's levels, the one with roads that join and split, and the lands of the bench that are no level yet. */
 const ALL = [...LEVELS, CROSSROADS, ...tries().flatMap(({ level }) => (LEVELS.includes(level) ? [] : [level]))];
 const PLANS: Readonly<Record<string, readonly [plan: readonly TowerKind[], width: number, habits?: Habits]>> = {
   mixed: [['arrow', 'cannon', 'frost'], 6],
@@ -81,7 +82,8 @@ function createScale(level: Level) {
 
 describe('the sums', () => {
   it('are what the enemies lost, over whole games on every land', { timeout: 60_000 }, () => {
-    expect(ALL).toHaveLength(LEVELS.length + 17);
+    const lands = sketches().map(({ name }) => name.replace('.json', ''));
+    expect(ALL.map(({ id }) => id).sort(), 'every land, and each once').toEqual([...lands, CROSSROADS.id].sort());
     let added = 0;
     for (const level of ALL) {
       for (const [name, [plan, width, habits]] of Object.entries(PLANS)) {

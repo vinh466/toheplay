@@ -260,13 +260,13 @@ none by luck, none that a friend pays for.
 A level goes in when bots of three kinds, weak, ordinary and good, say `[A]`. A machine looks for the enemies' health
 that gives the ordinary one its share of wins.
 
-| | Target | Now, with three towers, on the first level and sixteen trial lands |
+| | Target | Now, with three towers, on the first two levels and fifteen trial lands |
 | --- | --- | --- |
 | The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one; give or take 10 | 98 to 40 |
 | The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 85 on two lands, 73 to 83 on seven, 52 to 67 on four where enemies come by two to four roads |
 | The good bot at "Vừa" | always | 100, but for 3.4: 96 and 3.2: **66** |
-| One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half; at "Khó" none, but for bows on 1.2: 20 |
-| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 32% less, without cannons 39%, without frost 32%; the ordinary one keeps 14, 32 and 62 of 100 wins |
+| One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half; at "Khó" none |
+| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 32% less, without cannons 37%, without frost 31%; the ordinary one keeps 10, 32 and 56 of 100 wins |
 | Wins without losing a life, last chapter | at most 40 of 100 | 0 to 25 |
 | How long a game takes | 5 to 20 minutes at 1× | 5 to 13, but for two small lands: 4.1 and 4.9 |
 | Every last form, if they come | worth its price: a good bot with it alone does better than with none | all nine: 8 to 12% more health of the enemies held. Which one is chosen hardly matters yet |
