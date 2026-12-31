@@ -183,9 +183,11 @@ MVP; in the game since level 3. All numbers `[A]`, tried with bots; the owner's 
 - **The hour belongs to the level**, not to the hub's theme: the dark theme changes the frame, no longer the map. The
   wave that brings the night is called so ("Đợt 3 · đêm xuống"), and the first level with a night says once what the
   dark does.
-- **Open** `[A]`: whether the dark is a pleasure or a nuisance; whether lamps matter to people as much as to the bots;
-  in snow a lit road alone is only 1.48 times as bright as a dark one (elsewhere 1.7), so look again before the first
-  night in snow; the small map stays by day.
+- **The owner on it,** 2026-12-31, after playing: "cơ chế đền tốt, tôi thấy nâng cấp đèn khá dễ" (the lamps work well;
+  I find raising them rather easy).
+- **Open** `[A]`: whether raising a lamp should cost more; whether lamps matter to people as much as to the bots; in
+  snow a lit road alone is only 1.48 times as bright as a dark one (elsewhere 1.7), so look again before the first night
+  in snow; the small map stays by day.
 
 ### Maps
 
