@@ -1,6 +1,6 @@
 // Acting on a chosen cell: which one it is, what was touched there, and what the next touch does. It gives no order to
 // the rules itself, and draws nothing: it says what stands around the cell (`things`) and on it (`preview`).
-import { TOWERS } from '../content/units.ts';
+import { lightOf, rangeOf, TOWERS } from '../content/units.ts';
 import { type Command, levelOf, type State, towerAt } from '../rules/game.ts';
 import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -228,12 +228,15 @@ export function createActing(needs: ActingOf): Acting {
       const list = actions();
       const at = lookedAt(list);
       const form = at?.form;
-      const range = form ? (TOWERS[form.kind][form.level]?.range ?? 0) : 0;
+      const next = form && TOWERS[form.kind][form.level];
+      const now = tower ? levelOf(tower) : next;
       const canBuild = at ? at.can === 'yes' : list.some(({ can }) => can === 'yes');
       return {
         hex: chosen,
-        range: tower ? levelOf(tower).range : range,
-        wider: tower && range,
+        range: rangeOf(now),
+        wider: tower && rangeOf(next),
+        lights: lightOf(now),
+        lightsWider: tower && lightOf(next),
         ghost: form,
         as: tower ? 'mine' : canBuild ? 'can' : 'dear',
       };

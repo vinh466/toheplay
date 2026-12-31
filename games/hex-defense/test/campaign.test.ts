@@ -151,8 +151,9 @@ describe('a save of the released version 2', () => {
   });
 
   it('goes on where the rules are the same', () => {
-    // The released one's twin: no such file was ever written, for the rules changed together with the save.
-    const raw: Record<string, unknown> = { ...file('version-2'), rules: RULES };
+    // The released one's twin, by the rules and on the level of today: no such file was ever written, for the rules
+    // changed together with the save.
+    const raw: Record<string, unknown> = { ...file('version-2'), rules: RULES, hash: FIRST_LEVEL.hash };
     const { game, dropped, ...rest } = readSave(raw);
     expect(game).toEqual(raw.game);
     expect({ ...rest, dropped }).toEqual({ speed: 2, settings, lamps: {}, dropped: false });

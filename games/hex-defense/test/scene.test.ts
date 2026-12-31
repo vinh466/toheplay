@@ -24,7 +24,7 @@ import { createPalette } from '../client/scene/paints.ts';
 import { alongRoad, RISE, surfaceAt, toHex, toWorld } from '../client/scene/place.ts';
 import { MOST_SPARKS } from '../client/scene/sparks.ts';
 import { LEVELS } from '../content/levels.ts';
-import { ENEMIES, type EnemyKind, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
+import { ENEMIES, type EnemyKind, isShooter, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
 import { type Foe, newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../rules/hex.ts';
 import { MAX_CELLS } from '../rules/land.ts';
@@ -50,7 +50,7 @@ function actorsOn(map: GameMap, { plain = false, calm = false } = {}) {
     walks.set(material, moves);
     return material;
   };
-  const materials = { stone, smooth, flat, glowing, shade, walking };
+  const materials = { stone, smooth, flat, glowing, shade, walking, showNight: () => {} };
   const own = plain ? { ...pieces, monsters: {} } : pieces;
   const actors = createActors(scene, map, own, materials, { value: 1 }, calm);
   const crowds = () => scene.children.filter((each) => each instanceof InstancedMesh);
@@ -142,7 +142,7 @@ describe('the room in the picture', () => {
   it('counts on a tower that rests longer than its shot flies and than its burst is seen, at any speed', () => {
     const seen = (PUFF_MS / 1000) * STEPS_PER_SECOND * Math.max(...SPEEDS);
     for (const kind of KINDS) {
-      for (const { wait, flight, splash } of TOWERS[kind]) {
+      for (const { wait, flight, splash } of TOWERS[kind].filter(isShooter)) {
         expect(flight, kind).toBeLessThanOrEqual(wait);
         if (splash > 0) expect(wait + 1, kind).toBeGreaterThan(seen);
       }
@@ -384,6 +384,7 @@ describe('the chosen block', () => {
       material,
       reach: new Vector3(),
       wider: { value: 0 },
+      lights: new Vector4(0, 0, 0, 0),
       lift: new Vector4(0, 0, 0, 0),
       ink: new Color(),
     };

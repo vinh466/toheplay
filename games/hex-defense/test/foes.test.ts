@@ -6,7 +6,7 @@ import { natureOf, worstOf } from '../client/hud/foes.ts';
 import { ENEMIES, type EnemyKind, TOWERS, type TowerKind } from '../content/units.ts';
 
 const page = readFileSync(new URL('../../../docs/product/games/hex-defense.md', import.meta.url), 'utf8');
-/** The page's names of the towers there are; poison and lamps are still to come. */
+/** The page's names of the towers there are; poison is still to come. A lamp stops nobody by itself. */
 const NAMES: Readonly<Record<string, TowerKind>> = { bows: 'arrow', cannons: 'cannon', frost: 'frost' };
 const rows = [...page.matchAll(/^\| (\w+) \| ([^|]+) \| ([^|]+) \| MVP \|$/gm)].map(
   ([, name = '', does = '', asks = '']) => ({

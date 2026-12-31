@@ -1,9 +1,20 @@
 // The rules of Thủ Thành: a pure, fixed-step machine. It knows no map and no wave by name: it is given a level. The
 // same level and the same commands at the same steps give the same game on every engine; whole numbers only, no time, no randomness, no DOM. A player is an index from the start,
 // so two or three can share a map later with nothing here changed (ADR-0014, decision 7).
-import { ENEMIES, type EnemyKind, SELL_PERCENT, TOWERS, type TowerKind, type TowerLevel } from '../content/units.ts';
+import {
+  ENEMIES,
+  type EnemyKind,
+  isShooterKind,
+  SELL_PERCENT,
+  type Shooter,
+  type ShooterKind,
+  TOWERS,
+  type TowerKind,
+  type TowerLevel,
+} from '../content/units.ts';
 import { type Hex, hexKey, lengthSquared, sameHex, UNIT } from './hex.ts';
 import type { Level } from './level.ts';
+import { cellOn, inTheDark, isNight, litBy } from './light.ts';
 import { type GameMap, type Road, roadPoint } from './map.ts';
 import {
   newTally,
@@ -29,7 +40,7 @@ export type Tower = {
   level: number;
   /** Everything paid for it. */
   spent: number;
-  /** Steps until it may shoot. */
+  /** Steps until it may shoot; 0 for one that never does. */
   cooldown: number;
 };
 
@@ -49,7 +60,7 @@ export type Foe = {
 };
 
 export type Shot = {
-  readonly kind: TowerKind;
+  readonly kind: ShooterKind;
   readonly level: number;
   readonly player: number;
   readonly from: Hex;
@@ -76,6 +87,7 @@ export type State = {
   /** The step the wave under way started. */
   waveStep: number;
   nextId: number;
+  /** Another list whenever one is built, raised or sold, and only then: what they light is kept by it (light.ts). */
   towers: Tower[];
   foes: Foe[];
   shots: Shot[];
@@ -97,13 +109,13 @@ export type Command =
 /** What a step did, for the view and the sound. Never part of the state. */
 export type GameEvent =
   /** The tower on `from` fired. */
-  | { readonly type: 'shot'; readonly kind: TowerKind; readonly from: Hex }
+  | { readonly type: 'shot'; readonly kind: ShooterKind; readonly from: Hex }
   /** A shot came down, on somebody or not. */
-  | { readonly type: 'landed'; readonly kind: TowerKind; readonly at: Hex; readonly splash: number }
+  | { readonly type: 'landed'; readonly kind: ShooterKind; readonly at: Hex; readonly splash: number }
   /** An enemy was struck, one event for each; `kind`, `from` and `player` are the tower's. */
   | {
       readonly type: 'hit';
-      readonly kind: TowerKind;
+      readonly kind: ShooterKind;
       readonly from: Hex;
       readonly player: number;
       readonly id: number;
@@ -119,6 +131,8 @@ export type GameEvent =
       readonly brokeIce: boolean;
       /** Its armour took more than half. */
       readonly isBlunted: boolean;
+      /** It stood in the dark, which took its part. */
+      readonly isDark: boolean;
     }
   | { readonly type: 'kill'; readonly id: number; readonly kind: EnemyKind; readonly at: Hex }
   | { readonly type: 'leak'; readonly kind: EnemyKind }
@@ -179,7 +193,7 @@ export function command(level: Level, state: State, order: Command): boolean {
     const cost = (TOWERS[order.kind][0] as TowerLevel).cost;
     pay(cost);
     const { q, r, kind, player } = order;
-    state.towers.push({ q, r, kind, player, level: 0, spent: cost, cooldown: 0 });
+    state.towers = [...state.towers, { q, r, kind, player, level: 0, spent: cost, cooldown: 0 }];
     noteBuilt(state, order);
     return true;
   }
@@ -194,6 +208,7 @@ export function command(level: Level, state: State, order: Command): boolean {
   pay(cost);
   tower.level += 1;
   tower.spent += cost;
+  state.towers = [...state.towers];
   return true;
 }
 
@@ -204,7 +219,7 @@ export function step(level: Level, state: State): GameEvent[] {
   if (state.phase === 'won' || state.phase === 'lost') return events;
   if (state.phase === 'wave') spawn(level, state);
   walk(map, state, events);
-  land(map, state, events);
+  land(level, state, events);
   shoot(map, state, events);
   state.step += 1;
   settle(level, state, events);
@@ -260,12 +275,14 @@ const placeOf = (map: GameMap, foe: Foe): Hex => roadPoint(roadOf(map, foe), foe
 
 const near = (a: Hex, b: Hex, reach: number): boolean => lengthSquared(a.q - b.q, a.r - b.r) <= reach * reach;
 
-function land(map: GameMap, state: State, events: GameEvent[]): void {
+function land({ map, look }: Level, state: State, events: GameEvent[]): void {
   if (state.shots.length === 0) return;
+  // By day and at dusk all of it is lit.
+  const lit = isNight(look, state.wave) ? litBy(map, state.towers) : undefined;
   const byId = new Map(state.foes.map((foe) => [foe.id, foe]));
   for (const shot of state.shots) {
     const target = byId.get(shot.target);
-    const level = TOWERS[shot.kind][shot.level] as TowerLevel;
+    const level = TOWERS[shot.kind][shot.level] as Shooter;
     if (level.splash === 0 && target && target.health > 0) shot.at = placeOf(map, target);
     if (shot.lands > state.step) continue;
     events.push({ type: 'landed', kind: shot.kind, at: shot.at, splash: level.splash });
@@ -277,17 +294,21 @@ function land(map: GameMap, state: State, events: GameEvent[]): void {
           : [];
     for (const foe of hit) {
       if (foe.health <= 0) continue;
-      // Ice first, then armour: what breaks ice is worth most against those who wear plate.
-      const damage = foe.slow > 0 ? Math.floor((level.damage * level.onIce) / 100) : level.damage;
+      // Where it stands now counts, not where it was aimed at.
+      const isDark = lit !== undefined && !lit.has(hexKey(cellOn(roadOf(map, foe), foe.distance)));
+      const seen = (damage: number) => (isDark ? inTheDark(damage) : damage);
+      // Ice first, then the light, then armour: what breaks ice is worth most against those who wear plate.
+      const plain = seen(level.damage);
+      const damage = foe.slow > 0 ? seen(Math.floor((level.damage * level.onIce) / 100)) : plain;
       const { armour } = ENEMIES[foe.kind];
       const at = placeOf(map, foe);
       const took = Math.min(foe.health, Math.max(1, damage - armour));
-      const added = Math.max(0, took - Math.max(1, level.damage - armour));
+      const added = Math.max(0, took - Math.max(1, plain - armour));
       foe.health -= Math.max(1, damage - armour);
       noteHit(state, shot, foe, took, added);
-      const [brokeIce, isBlunted, isFall] = [damage > level.damage, 2 * armour > damage, foe.health <= 0];
+      const [brokeIce, isBlunted, isFall] = [damage > plain, 2 * armour > damage, foe.health <= 0];
       const [{ kind, from, player }, { id, kind: enemy }] = [shot, foe];
-      events.push({ type: 'hit', kind, from, player, id, enemy, at, took, added, brokeIce, isBlunted, isFall });
+      events.push({ type: 'hit', kind, from, player, id, enemy, at, took, added, brokeIce, isBlunted, isDark, isFall });
       const slow = Math.floor((level.slow * ENEMIES[foe.kind].hold) / 100);
       if (slow > foe.slow) noteIce(state, shot, foe);
       foe.slow = Math.max(foe.slow, slow);
@@ -320,20 +341,22 @@ function shoot(map: GameMap, state: State, events: GameEvent[]): void {
       tower.cooldown -= 1;
       continue;
     }
-    const level = levelOf(tower);
+    const { kind } = tower;
+    if (!isShooterKind(kind)) continue;
+    const level = TOWERS[kind][tower.level] as Shooter;
     const from = { q: tower.q * UNIT, r: tower.r * UNIT };
     // The one nearest to the keep; frost first takes one that still walks at full speed and that it can hold.
     let best: (typeof places)[number] | undefined;
     for (const place of places) {
       if (!near(place.at, from, level.range)) continue;
-      const fresh = tower.kind === 'frost' && holds(place.foe);
-      const bestFresh = tower.kind === 'frost' && best !== undefined && holds(best.foe);
+      const fresh = kind === 'frost' && holds(place.foe);
+      const bestFresh = kind === 'frost' && best !== undefined && holds(best.foe);
       if (!best || (fresh && !bestFresh) || (fresh === bestFresh && place.left < best.left)) best = place;
     }
     if (!best) continue;
     tower.cooldown = level.wait;
     state.shots.push({
-      kind: tower.kind,
+      kind,
       level: tower.level,
       player: tower.player,
       from: { q: tower.q, r: tower.r },
@@ -342,7 +365,7 @@ function shoot(map: GameMap, state: State, events: GameEvent[]): void {
       fired: state.step,
       lands: state.step + level.flight,
     });
-    events.push({ type: 'shot', kind: tower.kind, from: { q: tower.q, r: tower.r } });
+    events.push({ type: 'shot', kind, from: { q: tower.q, r: tower.r } });
   }
 }
 

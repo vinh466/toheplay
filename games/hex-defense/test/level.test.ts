@@ -27,6 +27,10 @@ function spoiled(path: string, value: unknown): Raw {
   else holder[last] = value;
   return file;
 }
+const nameOf = (file: object) =>
+  createHash('sha256')
+    .update(canonical(file as Raw))
+    .digest('hex');
 const faults = (path: string, value: unknown): readonly Fault[] => readLevel(spoiled(path, value)).faults ?? [];
 const land = (JSON.parse(crossroads) as { play: { land: string[] } }).play.land;
 /** The land with one cell changed. */
@@ -49,8 +53,7 @@ describe("the game's levels", () => {
     for (const [name, text] of [...files, ...filesIn(new URL('./levels/', import.meta.url))]) {
       const file = JSON.parse(text) as Raw;
       expect(readLevel(file).faults, name).toBeUndefined();
-      const hash = createHash('sha256').update(canonical(file)).digest('hex');
-      expect(file.hash, `${name}: run node tools/seal.ts`).toBe(hash);
+      expect(file.hash, `${name}: run node tools/seal.ts`).toBe(nameOf(file));
     }
   });
 
@@ -62,9 +65,15 @@ describe("the game's levels", () => {
     }
   });
 
-  it('keep the name by content that saved games know, whatever they are called', () => {
+  it('are what saved games know, whatever they are called: the first but for its night, since the dark counts', () => {
     const released = JSON.parse(readFileSync(new URL('./saves/version-2.json', import.meta.url), 'utf8')) as Raw;
-    expect(levelById('first')?.hash).toBe(released.hash);
+    const first = JSON.parse(files.find(([name]) => name === 'first.json')?.[1] ?? '') as { play: { look: Raw } };
+    first.play.look.hours = [
+      { from: 0, hour: 'day' },
+      { from: 5, hour: 'dusk' },
+      { from: 8, hour: 'night' },
+    ];
+    expect(nameOf(first)).toBe(released.hash);
   });
 });
 
@@ -295,7 +304,8 @@ describe('a file with one fault', () => {
     expect(faults('play.look.hours.0.from', 1), 'the first holds from the start').toEqual([
       field('play.look.hours.0.from'),
     ]);
-    expect(faults('play.look.hours.2.from', 5), 'not after the one before').toEqual([field('play.look.hours.2.from')]);
+    const twice = [0, 5, 5].map((from) => ({ from, hour: 'dusk' }));
+    expect(faults('play.look.hours', twice), 'not after the one before').toEqual([field('play.look.hours.2.from')]);
   });
 
   it('has too little room for towers, or too much land', () => {

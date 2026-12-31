@@ -1,7 +1,7 @@
 // The frost tower: crystals on a stone foot, with a cold light of their own.
 import { type BufferGeometry, Color, Euler, Vector3 } from 'three';
 import { ICE } from '../colours.ts';
-import type { TowerForm, TowerLook } from '../look.ts';
+import type { ShooterLook, TowerForm } from '../look.ts';
 import { builder, cone, cylinder, FLAT, ring } from '../shapes.ts';
 import { foot, studs } from './parts.ts';
 
@@ -30,7 +30,7 @@ function crystals(level: number): BufferGeometry {
 
 const form = (level: number): TowerForm => ({ stands: () => crystals(level), top: 1.75 + level * 0.15, lampAt: 1 });
 
-export const frost: TowerLook = {
+export const frost: ShooterLook = {
   forms: [form(0), form(1), form(2)],
   lamp: new Color('#3fbdf5'),
   kick: { back: 0, dip: 0.06 },

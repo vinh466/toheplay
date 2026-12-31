@@ -1,7 +1,7 @@
 // What can be done at a chosen cell, and what a tower is, as plain lists. Buttons, keys, the card and what is spoken
 // read the same ones, and none of them knows a tower by name: a new tower, or another thing to do, is a line here or in
 // content/units.ts.
-import { STEPS_PER_SECOND, TOWERS, type TowerKind } from '../../content/units.ts';
+import { isShooter, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../../content/units.ts';
 import { allowed, type Command, type State, sellValue, towerAt, upgradeCost } from '../../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import type { Level } from '../../rules/level.ts';
@@ -15,7 +15,7 @@ export interface Form {
 
 export interface Action {
   readonly id: `act-${string}`;
-  /** What builds or raises is above the block, the rest below it. */
+  /** What builds or raises is above the block, as many as have room there, and the rest below it. */
   readonly side: 'above' | 'below';
   readonly name: string;
   /** What it takes, or gives back. */
@@ -33,6 +33,9 @@ export interface Action {
   readonly asks?: true;
 }
 
+/** So many stand above a block, in a line or in a ring, and leave the land beside it free. */
+const MOST_ABOVE = 3;
+
 export function actionsOf(level: Level, state: State, me: number, { q, r }: Hex, copy: Copy): Action[] {
   const words = copy.act;
   const gold = state.gold[me] ?? 0;
@@ -46,9 +49,9 @@ export function actionsOf(level: Level, state: State, me: number, { q, r }: Hex,
   const tower = towerAt(state, { q, r });
   if (!tower) {
     if (level.map.byKey.get(hexKey({ q, r }))?.ground !== 'grass') return [];
-    return level.towers.map((kind) => ({
+    return level.towers.map((kind, i) => ({
       id: `act-${kind}`,
-      side: 'above',
+      side: i < MOST_ABOVE ? 'above' : 'below',
       name: copy.towers[kind],
       form: { kind, level: 0 },
       ...priced({ type: 'build', ...at, kind }, TOWERS[kind][0]?.cost ?? 0),
@@ -96,6 +99,7 @@ export function factsOf({ kind, level }: Form, copy: Copy): (readonly [name: str
   const words = copy.act.fact;
   const cells = (length: number) => words.cells(told(length / UNIT, copy));
   const seconds = (steps: number) => words.seconds(told(steps / STEPS_PER_SECOND, copy));
+  if (!isShooter(data)) return [[words.light, cells(data.light)]];
   return [
     [words.damage, String(data.damage)],
     // It rests so many steps, and shoots at the one after them.

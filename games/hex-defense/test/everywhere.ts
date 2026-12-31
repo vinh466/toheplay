@@ -3,3 +3,4 @@ export { drawSketch } from '../sketch/draw.ts';
 export { playKnown } from './known.ts';
 export { openAndLeave, openAndLeaveHud } from './leaving.ts';
 export { hearEffects, hearLoops } from './listening.ts';
+export { lookAtNight } from './nightly.ts';

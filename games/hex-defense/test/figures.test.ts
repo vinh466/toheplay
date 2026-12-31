@@ -11,7 +11,7 @@ import { broken, FONTS, MORE, measureOf, type Placed, stand } from '../client/hu
 import type { ValueOf } from '../client/settings/list.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { LEVELS } from '../content/levels.ts';
-import { STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
+import { isShooterKind, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
 import { command, newGame, type State, step } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -127,6 +127,10 @@ describe('the meter', () => {
     command(LEVEL, bare, { type: 'wave', player: 0 });
     go(bare, 30);
     expect(ids(bare, 'open'), 'without a tower').toEqual([]);
+    const { towers } = thick;
+    const lit = { ...thick, towers: towers.map((tower) => ({ ...tower, kind: 'lamp' as const })) };
+    for (const how of ['small', 'open'] as const) expect(ids(lit, how), 'with nothing that shoots').toEqual([]);
+    expect(ids({ ...lit, towers: [...lit.towers, ...towers.slice(0, 1)] }, 'small')).toEqual(['meter']);
   });
 
   it('opens and folds by a touch, and begins as the setting says', () => {
@@ -224,7 +228,7 @@ describe('what a tower did', () => {
   /** One that can still be raised, with ice or without. */
   const towerOf = (isHelping: boolean): Hex => {
     const found = state.towers.find(
-      ({ kind, level }) => (TOWERS[kind][level]?.slow ?? 0) > 0 === isHelping && level + 1 < TOWERS[kind].length,
+      ({ kind, level }) => (kind === 'frost') === isHelping && level + 1 < TOWERS[kind].length,
     );
     if (!found) throw new Error('no such tower');
     return found;
@@ -492,7 +496,7 @@ describe('where the figures stand', () => {
             };
             const what = `${locale} ${kind} ${level}`;
             const counted = at(open(words).figures.with(things, state, 'small', free));
-            expect({ what, ...counted }).toEqual({ what, faults: at(things).faults, did: true });
+            expect({ what, ...counted }).toEqual({ what, faults: at(things).faults, did: isShooterKind(kind) });
           });
     });
 });

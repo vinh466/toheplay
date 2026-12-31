@@ -4,6 +4,7 @@ import {
   type Color,
   DataTexture,
   LinearFilter,
+  type Material,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
@@ -14,6 +15,8 @@ import {
 import type { Bounds } from './camera.ts';
 import type { Light } from './hours.ts';
 import type { Scenery } from './land.ts';
+import type { Night } from './lightmap.ts';
+import { NIGHT_HERE } from './materials.ts';
 import type { Piece, Pieces } from './pieces.ts';
 import { PACK_SIZE, SEA, SIXTH, toWorld } from './place.ts';
 import { besideOn, tileOf } from './tiles.ts';
@@ -90,10 +93,13 @@ export function shoreOf(scenery: Scenery, pieces: Pieces, { left: from, right, t
 
 export interface Water {
   paint(light: Light): void;
+  /** What lays lamplight on the sea is here (night.ts). */
+  showNight(shine: Shine): void;
   dispose(): void;
 }
+type Shine = (shader: Parameters<Material['onBeforeCompile']>[0]) => void;
 
-export function createWater(scene: Scene, scenery: Scenery, pieces: Pieces, bounds: Bounds): Water {
+export function createWater(scene: Scene, scenery: Scenery, pieces: Pieces, bounds: Bounds, night: Night): Water {
   const { dots, wide, high, left, top } = shoreOf(scenery, pieces, bounds);
   const shore = new DataTexture(dots, wide, high, RedFormat);
   shore.minFilter = shore.magFilter = LinearFilter;
@@ -108,8 +114,9 @@ export function createWater(scene: Scene, scenery: Scenery, pieces: Pieces, boun
   };
   const area = new Vector4(left, top, DOTS / wide, DOTS / high);
   const material = new MeshBasicMaterial({ toneMapped: false });
+  let shine: Shine | undefined;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, colours, { shore: { value: shore }, area: { value: area } });
+    Object.assign(shader.uniforms, colours, night, { shore: { value: shore }, area: { value: area } });
     shader.vertexShader = `varying vec2 vSpot;\n${shader.vertexShader}`.replace(
       '#include <project_vertex>',
       '#include <project_vertex>\nvSpot = (modelMatrix * vec4(transformed, 1.0)).xz;',
@@ -135,8 +142,10 @@ float ripple = soft(vSpot * 0.9) * 0.6 + soft(vSpot * 2.1) * 0.4;
 float out_ = smoothstep(0.0, 3.4, away + (ripple - 0.5) * 0.5 * smoothstep(0.0, 0.5, ${DEEP}.0 - away));
 float edge = 1.0 - smoothstep(0.06, 0.2, away - ripple * 0.1);
 float line = 1.0 - smoothstep(0.05, 0.12, abs(away - 0.62 - ripple * 0.35));
-diffuseColor.rgb = mix(mix(shallow, deep, out_), foam, clamp(edge * 0.75 + line * 0.4, 0.0, 1.0));`,
+diffuseColor.rgb = mix(mix(shallow, deep, out_), foam, clamp(edge * 0.75 + line * 0.4, 0.0, 1.0));
+${NIGHT_HERE}`,
     );
+    shine?.(shader);
   };
   const plane = new Mesh(new PlaneGeometry(wide / DOTS, high / DOTS).rotateX(-Math.PI / 2), material);
   plane.position.set(left + wide / DOTS / 2, SEA, top + high / DOTS / 2);
@@ -146,6 +155,11 @@ diffuseColor.rgb = mix(mix(shallow, deep, out_), foam, clamp(edge * 0.75 + line 
       colours.deep.value = light.sky;
       colours.shallow.value = light.shallow;
       colours.foam.value = light.foam;
+    },
+    showNight(next) {
+      shine = next;
+      material.defines = { NIGHT: '' };
+      material.needsUpdate = true;
     },
     dispose() {
       scene.remove(plane);

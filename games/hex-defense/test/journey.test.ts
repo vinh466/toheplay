@@ -7,12 +7,14 @@ import { type Ended, ending, type Isle, islands, scouting, tip } from '../client
 import { PLACE_JOURNEY, seaRoom } from '../client/hud/journey-where.ts';
 import { PLACE_TITLE, title } from '../client/hud/title.ts';
 import { playing, type Seen, type Thing } from '../client/hud/what.ts';
-import { type Glass, measureOf, type Placed, stand, standsUpright } from '../client/hud/where.ts';
+import { FONTS, type Glass, measureOf, type Placed, stand, standsUpright } from '../client/hud/where.ts';
 import { createIslands } from '../client/scene/islands.ts';
 import { ended } from '../client/screens.ts';
 import { copyFor } from '../client/ui/copy.ts';
+import { JOURNEY_WORDS } from '../client/ui/journey-words.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
 import { newGame } from '../rules/game.ts';
+import type { Hour } from '../rules/level.ts';
 import { newTally } from '../rules/tally.ts';
 import { campaignOf } from './lands.ts';
 import { sketches } from './sketches.ts';
@@ -269,6 +271,38 @@ describe('the coming wave, told in full', () => {
     ...playing({ ...SEEN, isLooking: true }, copyFor(locale)),
     ...scouting(coming.slice(2, 3), 30, TOWERS, copyFor(locale)),
   ]);
+  const nightfall = (wave: number) => (wave < 30 ? 'dusk' : 'night') as Hour;
+  everywhere('with the night', (locale) => [
+    ...playing({ ...SEEN, hourOf: nightfall, isLooking: true }, copyFor(locale)),
+    ...scouting(coming, 30, TOWERS, copyFor(locale), nightfall),
+  ]);
+  it('says so when night falls with it, on both plates, and not of the night that goes on', () => {
+    const titles = (wave: number) =>
+      [
+        ...playing({ ...SEEN, wave: wave - 1, hourOf: nightfall }, copyFor('vi')),
+        ...scouting(coming, wave, TOWERS, copyFor('vi'), nightfall),
+      ].flatMap(({ face }) => (face.as === 'coming' || face.as === 'scout' ? [face.title] : []));
+    expect(titles(29)).toEqual(['Đợt 29', 'Đợt 29']);
+    expect(titles(30)).toEqual(['Đợt 30 · đêm xuống', 'Đợt 30 · đêm xuống']);
+    expect(titles(31)).toEqual(['Đợt 31', 'Đợt 31']);
+  });
+  it('has room for the name of such a wave on the small plate', () => {
+    for (const locale of LANGUAGES)
+      for (const [width, height, isTouch] of [
+        [320, 568, true],
+        [360, 780, true],
+        [844, 390, true],
+        [1440, 900, false],
+      ] as const)
+        for (const many of [1, 4]) {
+          const things = playing({ ...SEEN, coming: coming.slice(0, many), hourOf: nightfall }, copyFor(locale));
+          const glass = { width, height, insets: none, measure: measureOf(width, height, isTouch, 'auto') };
+          const plate = on(things, glass, locale).find(({ id }) => id === 'coming');
+          if (plate?.face.as !== 'coming') throw new Error('no plate');
+          const needs = 18 + widthOf(plate.face.title, FONTS.wave) + 24;
+          expect({ width, many, fits: needs <= plate.box.w }).toEqual({ width, many, fits: true });
+        }
+  });
   const past = 'Đợt 29: tháp đánh 128k, không con nào lọt';
   const counted = (locale: 'vi' | 'en') =>
     list(locale).map((thing) => (thing.face.as === 'scout' ? { ...thing, face: { ...thing.face, past } } : thing));
@@ -322,6 +356,10 @@ describe('a step of the lesson', () => {
   const words = 'Chọn một tháp. Chạm lần đầu để xem, lần nữa để xây.';
   for (const by of ['wave', 'coming'])
     everywhere(`beside ${by}`, (locale) => [...playing(seen, copyFor(locale)), tip(words, { by })]);
+  everywhere('beside the wave that brings the night', (locale) => [
+    ...playing({ ...seen, hourOf: (wave) => (wave > 0 ? 'night' : 'dusk') }, copyFor(locale)),
+    tip(JOURNEY_WORDS[locale].lesson.dark, { by: 'coming' }),
+  ]);
   for (const [across, down] of [
     [0.5, 0.45],
     [0.1, 0.3],

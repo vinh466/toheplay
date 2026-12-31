@@ -19,7 +19,11 @@ const PLANS: Readonly<Record<string, readonly [plan: readonly TowerKind[], width
   bows: [['arrow'], 99],
   cannons: [['cannon', 'frost'], 4],
   trader: [['arrow', 'frost', 'cannon'], 5, { sells: true }],
+  lights: [['arrow', 'cannon', 'lamp', 'frost'], 8],
 };
+/** A plan is played where all of its kinds may be built. */
+const plansOf = ({ towers }: Level) =>
+  Object.entries(PLANS).filter(([, [plan]]) => plan.every((kind) => towers.includes(kind)));
 
 /** The whole game in one number. */
 function trace(level: Level, plan: readonly TowerKind[], width: number, habits?: Habits): number {
@@ -58,7 +62,7 @@ export const playKnown = (): Known => ({
       {
         hash: level.hash,
         games: Object.fromEntries(
-          Object.entries(PLANS).map(([name, [plan, width, habits]]) => [name, trace(level, plan, width, habits)]),
+          plansOf(level).map(([name, [plan, width, habits]]) => [name, trace(level, plan, width, habits)]),
         ),
       },
     ]),

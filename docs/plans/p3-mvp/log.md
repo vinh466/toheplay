@@ -727,3 +727,7 @@ Append-only. Newest last.
 - **2026-12-31. The levels after the first left the first script.** With the night and level 3 it would have come to 221
   of 220 kB, and each level costs half a kB with fourteen still to come. What it takes to wait for them costs as much as
   one level, so it pays from the third on.
+- **2026-12-31. The night is a rule, and level 3 is in the game** ([`td-light`](packets/td-light.md)): an enemy in the
+  dark takes 70% of a hit, lamps are towers, "Ngã ba đêm" is the first level where that decides. All three levels of the
+  stop are there; what is still missing before it is the owner on a phone. Rules version 5. Script before the first
+  picture 219.4 of 220 kB: the next packet that adds to it has to make room first.

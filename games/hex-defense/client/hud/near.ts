@@ -53,17 +53,22 @@ const MOST_IN_LINE = 4;
 
 const clamp = (value: number, least: number, most: number) => Math.min(Math.max(value, least), Math.max(least, most));
 const tallest = (list: readonly Size[]) => Math.max(0, ...list.map(({ h }) => h));
-const widthOf = (list: readonly Size[]) => list.reduce((sum, { w }) => sum + w, 0) + GAP * (list.length - 1);
+const widthOf = (list: readonly Size[], gap = GAP) => list.reduce((sum, { w }) => sum + w, 0) + gap * (list.length - 1);
 
 type Boxes = (block: Block) => Box[];
 
-/** Side by side about x. At the edge of the glass a line slides along it, so that only its height ever moves the land. */
-function line(list: readonly Size[], x: number, y: number, frame: Frame): Box[] {
-  const wide = widthOf(list);
+/**
+ * Side by side about x. At the edge of the glass a line slides along it, so that only its height ever moves the land. On
+ * a very narrow glass they move together: the corners of hexagons leave room enough between them.
+ */
+function line(list: readonly Size[], x: number, y: number, frame: Frame, most = GAP): Box[] {
+  const spare = frame.right - frame.left - widthOf(list, 0);
+  const gap = clamp(spare / Math.max(1, list.length - 1), 0, most);
+  const wide = widthOf(list, gap);
   let at = clamp(x - wide / 2, frame.left, frame.right - wide);
   return list.map(({ w, h }) => {
     const box = { x: at, y, w, h };
-    at += w + GAP;
+    at += w + gap;
     return box;
   });
 }
@@ -136,14 +141,14 @@ function docked({ above, below, cards }: Parts, block: Block, frame: Frame): Nea
 
 /** The buttons in lines over and under the block. */
 const lined =
-  (above: readonly Size[], below: readonly Size[], frame: Frame): Boxes =>
+  (above: readonly Size[], below: readonly Size[], frame: Frame, gap = GAP): Boxes =>
   (block) => {
     const lines = [below.slice(0, MOST_IN_LINE), below.slice(MOST_IN_LINE)].filter((list) => list.length > 0);
     let y = block.low + AWAY;
     return [
-      ...line(above, block.x, block.top - AWAY - tallest(above), frame),
+      ...line(above, block.x, block.top - AWAY - tallest(above), frame, gap),
       ...lines.flatMap((list) => {
-        const placed = line(list, block.x, y, frame);
+        const placed = line(list, block.x, y, frame, gap);
         y += tallest(list) + GAP;
         return placed;
       }),
@@ -153,11 +158,11 @@ const lined =
 /** The ways to put the buttons, the wished one first and then those that need less of the glass. */
 function waysFor(way: Way, { above, below }: Parts, frame: Frame): Boxes[] {
   const all = [...above, ...below];
-  const over = lined(all, [], frame);
-  if (way === 'below') return [lined([], all, frame), over];
+  const over = [lined(all, [], frame), lined(all, [], frame, 0)];
+  if (way === 'below') return [lined([], all, frame), ...over];
   const apart = lined(above, below, frame);
-  if (way === 'ring') return [(block) => [...ring(above, block, true), ...ring(below, block, false)], apart, over];
-  return [apart, over];
+  if (way === 'ring') return [(block) => [...ring(above, block, true), ...ring(below, block, false)], apart, ...over];
+  return [apart, ...over];
 }
 
 function cardAt(side: Side, { w, h }: Size, block: Block, boxes: readonly Box[], frame: Frame): Box {

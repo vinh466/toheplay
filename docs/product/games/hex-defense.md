@@ -85,8 +85,8 @@ MVP, unless a line says otherwise.
   hold. A player may choose the aim of a tower where the map allows it
   ([Q-054](../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at)) `[A]`: among nearest the
   keep, the strongest, nearest the tower and the last of the line.
-- **A hit** does its damage, times what the pair adds, times the light, less the armour, and never less than 1. In whole
-  numbers.
+- **A hit** does its damage, times what the pair adds, times the light, each to a whole number, less the armour, and
+  never less than 1.
 - **A cannonball falls where it was aimed** `[A]`; whoever is quick has left by then. An arrow follows its enemy.
 - **Frost cannot hold a runner** `[A]`. Held, runners would be easy for cannons, and nobody would need a bow.
 - Every number is in `games/hex-defense/content/`. The lab below decides them, not this page.
@@ -98,7 +98,7 @@ MVP, unless a line says otherwise.
 | **Cung** (bow) | Fast, one enemy | runners | MVP |
 | **Pháo** (cannon) | Slow, a group; 60% more on an enemy slowed by frost `[A]` | crowds; brutes, with frost | MVP |
 | **Băng** (frost) | Slows a group to half its speed | crowds and what is strong, with cannons | MVP |
-| **Đèn** (lamp) | Does not shoot; lights two cells around it, almost three at level 2 `[A]` | the dark, ghosts | MVP |
+| **Đèn** (lamp) | Does not shoot; lights the cells up to 2 around it, 2.7 at level 2, 3 at level 3; 30, 30 and 50 gold `[A]` | the dark, ghosts | MVP |
 | **Độc** (poison) | One enemy loses health for a while; armour does not help it `[A]` | shells, brutes | MVP |
 | **Chuông** (bell) | Does not shoot; the towers beside it shoot faster `[A]` | – | NEXT |
 | A last form after level 3, one of three `[A]` | [below](#last-forms) | | [Q-052](../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) |
@@ -172,15 +172,20 @@ for is the talk among friends; no line tells them what to do.
 
 ### Light
 
-MVP. All numbers `[A]`, tried with bots; level 3 settles them.
+MVP; in the game since level 3. All numbers `[A]`, tried with bots; the owner's game of level 3 settles them.
 
-- **Only at night.** An enemy outside the light takes 70% of each hit. By day and at dusk everything is lit.
-- **Light comes from** lamps and the keep. A tower lights its own cell and no more.
+- **Only at night.** An enemy outside the light takes 70% of each hit. By day and at dusk everything is lit. Where it
+  stands when it is struck counts, not where it was aimed at.
+- **Light comes from** lamps and the keep, which lights two cells around it. A tower lights its own cell and no more.
 - **The picture tells the truth:** the ground is dark exactly where the rule says so. Choosing a lamp shows the cells it
-  will light before it is paid for. An enemy in the dark keeps its eyes and its bar, and the bar is hollow, so colour is
-  not the only sign.
-- **The hour belongs to the level**, not to the hub's theme: the dark theme changes the frame, no longer the map. A wave
-  before night falls, the panel says so.
+  will light before it is paid for, and how much road that is dark without it: beside the keep it may be none. An enemy
+  in the dark keeps its eyes and its bar, and the bar is hollow, so colour is not the only sign.
+- **The hour belongs to the level**, not to the hub's theme: the dark theme changes the frame, no longer the map. The
+  wave that brings the night is called so ("Đợt 3 · đêm xuống"), and the first level with a night says once what the
+  dark does.
+- **Open** `[A]`: whether the dark is a pleasure or a nuisance; whether lamps matter to people as much as to the bots;
+  in snow a lit road alone is only 1.48 times as bright as a dark one (elsewhere 1.7), so look again before the first
+  night in snow; the small map stays by day.
 
 ### Maps
 
@@ -207,9 +212,9 @@ order are `[A]`.
 
 | # | Level | Its question | Hour, season | The one new thing |
 | --- | --- | --- | --- | --- |
-| 1.1 | Đảo nhỏ | where do I start | day | build, raise, sell; bows and cannons |
+| 1.1 | Đảo nhỏ | where do I start | day, dusk from wave 5 | build, raise, sell; bows and cannons |
 | 1.2 | Hồ giữa làng | the shore, or the inside of the turn | day | runners; frost, and cannons that break ice |
-| 1.3 | Ngã ba đêm | before two roads join, or after | night | lamps |
+| 1.3 | Ngã ba đêm | before two roads join, or after | dusk, night from wave 3 | lamps |
 | 1.4 | Vịnh móng ngựa | one road around a bay | dusk | *Mẹ Nhầy* |
 | 2.1 | Đồi bậc thang | the inside or the outside of the spiral | dusk, autumn | a land larger than the screen |
 | 2.2 | Sông và ba cầu | which bridge first | day, autumn | several gates; shells, and poison |
@@ -260,13 +265,13 @@ none by luck, none that a friend pays for.
 A level goes in when bots of three kinds, weak, ordinary and good, say `[A]`. A machine looks for the enemies' health
 that gives the ordinary one its share of wins.
 
-| | Target | Now, with three towers, on the first two levels and fifteen trial lands |
+| | Target | Now, on the three levels, the third with night and lamps, and on fourteen trial lands by day |
 | --- | --- | --- |
 | The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one; give or take 10 | 98 to 40 |
 | The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 85 on two lands, 73 to 83 on seven, 52 to 67 on four where enemies come by two to four roads |
 | The good bot at "Vừa" | always | 100, but for 3.4: 96 and 3.2: **66** |
 | One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half; at "Khó" none |
-| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 32% less, without cannons 37%, without frost 31%; the ordinary one keeps 10, 32 and 56 of 100 wins |
+| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 33% less, without cannons 36%, without frost 30%; the ordinary one keeps 8, 34 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less |
 | Wins without losing a life, last chapter | at most 40 of 100 | 0 to 25 |
 | How long a game takes | 5 to 20 minutes at 1× | 5 to 13, but for two small lands: 4.1 and 4.9 |
 | Every last form, if they come | worth its price: a good bot with it alone does better than with none | all nine: 8 to 12% more health of the enemies held. Which one is chosen hardly matters yet |
@@ -560,8 +565,8 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture, by `gzip -9` | 220 kB gz | 217.2 | 209 |
-| Script beside and after it | – | 49: what reads the models 21, all screens after the first 16, damage and its figures 8, the sound 4, the levels after the first 1 | – |
+| Script before the first picture, by `gzip -9` | 220 kB gz | 219.4 | 209 |
+| Script beside and after it | – | 53: what reads the models 21, all screens after the first 16, damage and its figures 8, the sound 4, what shows a night 3, the levels after the first 1.5 | – |
 | Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.29: three loops of music 1.07, all other sounds 0.22 | – |
 | Fonts | 70 kB | 46 | 67 |

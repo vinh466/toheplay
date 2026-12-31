@@ -7,7 +7,7 @@ import type { GameMap, Gate } from './map.ts';
 import { isRecord, type Reader, reader } from './read.ts';
 
 /** Raised whenever a rule or a number changes a game: test/known.json holds the games it stands for. */
-export const RULES = 4;
+export const RULES = 5;
 export const FORMAT = 'thu-thanh/level';
 /** The version of the file's form. */
 export const FORM = 1;
@@ -66,7 +66,7 @@ export type Hour = (typeof HOURS)[number];
 export const SEASONS = ['green', 'autumn', 'snow'] as const;
 export type Season = (typeof SEASONS)[number];
 
-/** How the land is lit and dressed. For the picture only, until light counts (td-light). */
+/** How the land is dressed, which is for the picture only, and how it is lit, which counts by night (light.ts). */
 export interface Look {
   readonly season: Season;
   /** From which wave on it is which hour; the first from 0. */

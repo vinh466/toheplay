@@ -22,6 +22,7 @@ import { createModels } from './models.ts';
 import { createPace, SLOW } from './pace.ts';
 import { createPlay, type Play } from './play.ts';
 import { readSave, SPEEDS, type Speed, writeSave } from './save.ts';
+import { needsLight, seekLight } from './scene/lightmap.ts';
 import type { Pieces } from './scene/pieces.ts';
 import { toWorld } from './scene/place.ts';
 import { createRenderer, type LevelScene } from './scene/scene.ts';
@@ -212,15 +213,16 @@ export function startGame(given: GameOf): Roaming | undefined {
     else if (from !== 'play') play.acting.arrange();
     render();
   }
-  /** The first level teaches, for as long as its keep was never held; a land that is only tried does not. */
+  /** A level teaches for as long as its keep was never held; a land that is only tried does not. */
   function lesson(): ReturnType<Parameters<typeof createShowing>[0]['lesson']> {
     const { late, isStill, isLooking } = menus;
     const { level: on, state, acting, seeing } = play;
-    if (!late || first || isStill || isLooking || on !== levels[0] || hasLamp(lamps, on.id, 'held')) return undefined;
+    if (!late || first || isStill || isLooking || !levels.includes(on) || hasLamp(lamps, on.id, 'held'))
+      return undefined;
     // A free cell keeps the room of its card before there is one.
     const around = () => acting.things().flatMap(({ id, isGone }) => (isGone ? [] : [id]));
     const isAtOnce = device === 'mouse' || settings.get('touches') === 'one';
-    const learning = { level: on, state, me: PLAYER, chosen: acting.chosen, around };
+    const learning = { levels, level: on, state, me: PLAYER, chosen: acting.chosen, around };
     return late.taught(learning, isAtOnce, seeing.placeOf, copy);
   }
   /** Time runs slower while the player looks at a cell during a wave, if they want it so. */
@@ -365,6 +367,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     // Somebody else may have asked for them too.
     if (!came || isAll) return;
     [levels, isAll] = [came, true];
+    setTimeout(seekNight, AFTER_FIRST_MS);
     if (isWaiting && !readSave(stranded, levels).game) {
       isWaiting = false;
       showing.say(copy.dropped);
@@ -376,6 +379,10 @@ export function startGame(given: GameOf): Roaming | undefined {
       if (next !== play.level && !isTouched(play.state)) open(next);
     }
     render();
+  }
+  /** What shows a night is here before one gets to a land that has one, but never before the first picture. */
+  function seekNight(): void {
+    if (levels.some(needsLight)) void seekLight();
   }
   /** The game that waited for its level takes its place again, unless another is under way. */
   function settle(): void {
@@ -458,7 +465,8 @@ export function startGame(given: GameOf): Roaming | undefined {
       pace.end();
       if (type === 'wave-cleared') {
         const told = copy.cleared(play.state.wave);
-        showing.sayAWhile(suitPicture() ? `${told} ${copy.simpler}` : told);
+        const isSimpler = suitPicture();
+        showing.sayAWhile(isSimpler ? `${told} ${copy.simpler}` : told, !isSimpler);
       } else {
         play.acting.letGo();
         play.scene.view.goHome();
@@ -580,7 +588,10 @@ export function startGame(given: GameOf): Roaming | undefined {
   run();
   if (menus.screen === 'title') menus.seek();
   // The first picture stands before the rest is asked for.
-  setTimeout(() => void Promise.all([menus.load(), hearing.load(), counting.load()]), AFTER_FIRST_MS);
+  setTimeout(() => {
+    seekNight();
+    void Promise.all([menus.load(), hearing.load(), counting.load()]);
+  }, AFTER_FIRST_MS);
   return {
     get level() {
       return play.level;

@@ -120,6 +120,7 @@ export type Face =
       readonly as: 'facts';
       readonly title: string;
       readonly line: string;
+      /** Both empty for one that fells nobody. */
       readonly about: string;
       readonly strengths: readonly Strength[];
       readonly rows: readonly (readonly [name: string, value: string])[];
@@ -224,6 +225,12 @@ export function foesOf(groups: Seen['coming']): Foes[] {
   return [...counts].map(([kind, count]) => ({ kind, count }));
 }
 
+/** What a wave that comes is called. Nothing on the land tells beforehand that it will be dark, so its name does. */
+export function nameOf(wave: number, hourOf: Seen['hourOf'], copy: Copy): string {
+  const isNightfall = hourOf(wave) === 'night' && hourOf(wave - 1) !== 'night';
+  return `${copy.wave} ${wave}${isNightfall ? ` · ${copy.nightfall}` : ''}`;
+}
+
 const hornOf = (wave: number, copy: Copy): Thing => ({
   id: 'wave',
   place: 'next',
@@ -279,7 +286,7 @@ export function playing(now: Seen, copy: Copy): Thing[] {
     list.push({ id: 'on', place: 'next', face: { as: 'button', icon: 'play', text }, says: text, press: 'on' });
   } else if (phase === 'ready') {
     const foes = foesOf(now.coming);
-    const title = `${copy.wave} ${wave + 1}`;
+    const title = nameOf(wave + 1, now.hourOf, copy);
     const who = foes.map(({ kind, count }) => `${count} ${copy.enemies[kind]}`).join(', ');
     list.push(
       { id: 'coming', place: 'next', face: { as: 'coming', title, foes }, says: `${title}: ${who}`, press: 'on' },

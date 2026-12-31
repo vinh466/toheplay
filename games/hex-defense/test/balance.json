@@ -1,6 +1,6 @@
 {
-  "rules": 4,
-  "with": "982bbbcb6157c86dd779e7aeb19229bcb3d2bbbdb2dc1d7f86f958f0381dbddc",
+  "rules": 5,
+  "with": "c19310703b716f670799cec12e33d07f9aa736fcb3366e41c00362a5243c99f3",
   "levels": [
     {
       "id": "first",
@@ -75,6 +75,46 @@
       "minutes": 6.2
     },
     {
+      "id": "nga-ba",
+      "place": "1.3",
+      "wish": 85,
+      "strength": 71,
+      "wins": {
+        "weakAtEasy": 78,
+        "weak": 8,
+        "ordinary": 79,
+        "ordinaryAtHard": 20,
+        "good": 100
+      },
+      "clean": 33,
+      "alone": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0,
+        "lamp": 0
+      },
+      "lacking": {
+        "arrow": 2,
+        "cannon": 28,
+        "frost": 22,
+        "lamp": 65
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0,
+        "lamp": 0
+      },
+      "without": {
+        "arrow": 0.54,
+        "cannon": 0.69,
+        "frost": 0.66,
+        "lamp": 0.88
+      },
+      "lean": {},
+      "minutes": 7.1
+    },
+    {
       "id": "dao-nho",
       "place": "1.1",
       "wish": 95,
@@ -109,42 +149,6 @@
       },
       "lean": {},
       "minutes": 4.1
-    },
-    {
-      "id": "nga-ba",
-      "place": "1.3",
-      "wish": 85,
-      "strength": 51,
-      "wins": {
-        "weakAtEasy": 79,
-        "weak": 10,
-        "ordinary": 82,
-        "ordinaryAtHard": 18,
-        "good": 100
-      },
-      "clean": 18,
-      "alone": {
-        "arrow": 6,
-        "cannon": 0,
-        "frost": 0
-      },
-      "lacking": {
-        "arrow": 24,
-        "cannon": 8,
-        "frost": 30
-      },
-      "aloneAtHard": {
-        "arrow": 0,
-        "cannon": 0,
-        "frost": 0
-      },
-      "without": {
-        "arrow": 0.72,
-        "cannon": 0.48,
-        "frost": 0.58
-      },
-      "lean": {},
-      "minutes": 5.2
     },
     {
       "id": "mong-ngua",

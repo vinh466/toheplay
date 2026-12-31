@@ -11,7 +11,7 @@ import { EFFECT_NAMES, EFFECTS } from '../client/sound/effects.ts';
 import { LOOPS } from '../client/sound/loops.ts';
 import { soundsOf } from '../client/sound/sound.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
-import { TOWERS, type TowerKind } from '../content/units.ts';
+import { isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { newGame, type State } from '../rules/game.ts';
 import { UNIT } from '../rules/hex.ts';
 import { HOURS } from '../rules/level.ts';
@@ -193,7 +193,7 @@ describe('the sounds', () => {
   it('belong to what happens, and to where', () => {
     const at = { q: 3 * UNIT, r: UNIT / 2 };
     const lost = { took: 5, added: 0, isFall: false };
-    const blow = { from: TOWER, player: 0, brokeIce: false, isBlunted: false, ...lost };
+    const blow = { from: TOWER, player: 0, brokeIce: false, isBlunted: false, isDark: false, ...lost };
     const hit = { type: 'hit', kind: 'cannon', id: 1, enemy: 'walker', at, ...blow } as const;
     expect(soundsOf({ type: 'shot', kind: 'frost', from: TOWER })).toEqual([{ name: 'shot-frost', place: TOWER }]);
     expect(soundsOf(hit), 'what landed is heard already').toEqual([]);
@@ -204,7 +204,7 @@ describe('the sounds', () => {
     expect(soundsOf({ type: 'leak', kind: 'walker' })).toEqual([{ name: 'gets-through' }]);
     for (const type of ['wave-cleared', 'won', 'lost'] as const)
       expect(EFFECT_NAMES).toContain(soundsOf({ type })[0]?.name);
-    for (const kind of Object.keys(TOWERS) as TowerKind[])
+    for (const kind of (Object.keys(TOWERS) as TowerKind[]).filter(isShooterKind))
       for (const what of ['shot', 'lands'] as const) expect(EFFECT_NAMES).toContain(`${what}-${kind}`);
   });
 });

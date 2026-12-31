@@ -168,7 +168,8 @@ export const CARD = {
   line: 17,
   about: 19,
   strengths: 42,
-  numbers: 58,
+  /** As high as the strengths with the line over them: one kind has these where others have those. */
+  numbers: 61,
   hint: 20,
 } as const;
 /** The panel of a tower. */
@@ -461,13 +462,13 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     const told = past === '' ? 0 : widthOf(past, FONTS.about) + PAST.beside;
     // On its side it is as wide as what it tells, and for the line a little wider than its column. Not on a low glass
     // where the towers' numbers stand beside it.
-    const column = Math.min(Math.max(PLATE, who + 8), dock.w);
+    const beside = 18 + widthOf(title, FONTS.wave) + ABOUT.x + ABOUT.size / 2 + 2;
+    const column = Math.min(Math.max(PLATE, who + 8, beside + 10), dock.w);
     const isShared = shape === 'low' && of('meter').length > 0;
     const canWiden = told <= (isShared ? dock.w : Math.min(PAST.most, right - left));
     const wide = shape === 'upright' ? Math.min(430, dock.w) : Math.max(column, canWiden ? told : 0);
     const isRow = shape === 'upright' && who + buttonWide(button) + 20 <= wide;
     // Many of them: the button goes below, and the wave's name beside them, or the plate would hide too much.
-    const beside = 18 + widthOf(title, FONTS.wave) + ABOUT.x + ABOUT.size / 2 + 2;
     const isNamed = shape === 'upright' && !isRow && beside + who <= wide;
     const most = Math.max(1, Math.floor((wide - 10) / pitch));
     const more = (Math.ceil(foes.length / most) - 1) * FOE;
@@ -595,8 +596,8 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
       return;
     }
     const [above, below, [card]] = [of('above'), of('below'), of('card')];
-    // On a very low glass two lines of them and the block need every point there is.
-    const r = Math.max(shape === 'low' ? ACT * 0.88 : ACT, finger / 2 / WIDE);
+    // On a very low glass two lines of them and the block need every point there is, or four in a line and the card.
+    const r = Math.max(shape === 'low' ? ACT * 0.86 : ACT, finger / 2 / WIDE);
     const size = () => ({ w: 2 * r * WIDE, h: 2 * r });
     const cards = card?.face.as === 'card' ? sizesOf(card.face, widthOf) : [];
     const found = placeNear(way, { above: above.map(size), below: below.map(size), cards, side }, block, frame);
@@ -643,11 +644,11 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     let tall: number = FACTS.head;
     let lines: string[] = [];
     if (thing.face.as === 'facts') {
-      const { line, strengths, rows, ahead, aheadIs, did } = thing.face;
+      const { line, about, strengths, rows, ahead, aheadIs, did } = thing.face;
       lines = broken(line, wide - 2 * FACTS.x, FONTS.line, widthOf);
       const high: Readonly<Record<Part, number>> = {
         line: lines.length * FACTS.line + 4,
-        about: FACTS.about,
+        about: about ? FACTS.about : 0,
         strengths: strengths.length * FACTS.strength,
         rows: Math.ceil(rows.length / factColumns(wide)) * FACTS.row + 8,
         did: did ? FACTS.about + Math.ceil(did.rows.length / factColumns(wide)) * FACTS.row + 2 : 0,

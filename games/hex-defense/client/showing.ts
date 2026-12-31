@@ -28,8 +28,8 @@ export interface Showing {
   draw(now: number): void;
   /** A line of text, until something else happens. Without one it is what the game stands at. */
   say(line: string): void;
-  /** A line that only tells what is over: it goes by itself. */
-  sayAWhile(line: string): void;
+  /** A line that goes by itself. `isMinor`: a step of the lesson takes its place at once, for that is worth more. */
+  sayAWhile(line: string, isMinor: boolean): void;
   /** A line that would go by itself goes at once. */
   passOn(): void;
   /** Takes back a line, if it is still there. */
@@ -49,7 +49,7 @@ export interface ShowingOf {
   speed(): Speed;
   /** Time runs slower, for the player reads. */
   isReading(): boolean;
-  /** The step of the lesson that holds now, with its words: the first level teaches as long as it was never won. */
+  /** The step of the lesson that holds now, with its words: a level teaches as long as it was never won. */
   lesson(): { readonly text: string; readonly thing: Thing } | undefined;
   /** A line went by itself. */
   changed(): void;
@@ -60,6 +60,7 @@ export function createShowing(needs: ShowingOf): Showing {
   let message = '';
   /** Until when a line stays that goes by itself. */
   let goes: ReturnType<typeof setTimeout> | undefined;
+  let isMinor = false;
   /** A step of the lesson stands on the glass. */
   let isTaught = false;
   let isMarked = true;
@@ -67,6 +68,9 @@ export function createShowing(needs: ShowingOf): Showing {
   let foundFrom: LevelScene['view']['view'] | undefined;
   /** The view that the buttons of the chosen cell were placed for. */
   let placedFrom: LevelScene['view']['goal'] | undefined;
+
+  /** Whoever plays on at once would never see a step that waits for the line before it. */
+  const taughtNow = () => ((message && !isMinor) || menus.trouble ? undefined : lesson());
 
   function line(): string {
     if (message) return message;
@@ -81,7 +85,7 @@ export function createShowing(needs: ShowingOf): Showing {
   function things(): readonly Thing[] {
     const over = menus.things(message);
     if (over) return over;
-    const taught = message || menus.trouble ? undefined : lesson();
+    const taught = taughtNow();
     isTaught = taught !== undefined;
     const { level, state, scene, seeing, acting, small } = play();
     const { waves, look } = level;
@@ -120,7 +124,7 @@ export function createShowing(needs: ShowingOf): Showing {
     tell,
     mark() {
       isMarked = true;
-      board.note(menus.screen === 'play' ? (message ? '' : lesson()?.text) || line() : message);
+      board.note(menus.screen === 'play' ? taughtNow()?.text || line() : message);
     },
     draw(now) {
       const { scene, seeing, acting } = play();
@@ -138,11 +142,11 @@ export function createShowing(needs: ShowingOf): Showing {
     },
     say(next) {
       clearTimeout(goes);
-      [message, goes] = [next, undefined];
+      [message, isMinor, goes] = [next, false, undefined];
     },
-    sayAWhile(next) {
+    sayAWhile(next, minor) {
       clearTimeout(goes);
-      message = next;
+      [message, isMinor] = [next, minor];
       // Another line lets go of the clock, or it would take that one away.
       goes = setTimeout(() => {
         [message, goes] = ['', undefined];

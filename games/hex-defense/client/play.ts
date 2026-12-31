@@ -7,6 +7,7 @@ import { type Acting, type ActingOf, createActing } from './acting.ts';
 import { createClock } from './clock.ts';
 import type { Room } from './scene/camera.ts';
 import { hourOf } from './scene/hours.ts';
+import { needsLight } from './scene/lightmap.ts';
 import type { Pieces } from './scene/pieces.ts';
 import { toWorld } from './scene/place.ts';
 import { createScene, type LevelScene } from './scene/scene.ts';
@@ -60,6 +61,11 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
   /** How far the picture is between the last step and the next. */
   let between = 1;
 
+  // Asked for when the land is opened, so that the lamps burn when the night comes, and one sees before what they light.
+  const loadLight = (of: LevelScene) => {
+    if (needsLight(level)) void of.loadLight().then(page.changed);
+  };
+
   const open = (from: Pieces): LevelScene => {
     const opened = createScene(renderer, {
       map,
@@ -72,6 +78,7 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
     });
     opened.setQuality(page.settings.get('picture'));
     opened.setHour(hourOf(look, state.wave));
+    loadLight(opened);
     page.opened?.(opened, state);
     return opened;
   };
@@ -112,6 +119,8 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
       if (!command(level, state, order)) return false;
       if (!calm) scene.answer(order, performance.now());
       acting.done(order);
+      // Once with each wave, for a network that was gone only for a moment.
+      if (order.type === 'wave') loadLight(scene);
       return true;
     },
     restart() {

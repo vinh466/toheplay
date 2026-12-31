@@ -1,9 +1,9 @@
 // Machines that play a whole game by the game's own rules. All of them judge alike (judge.ts); what makes one good and
 // one weak is how often they look, how far they misjudge, how far ahead they think and how much gold they let lie.
 // They compare levels and numbers. They do not say what is fun.
-import { TOWERS, type TowerKind } from '../content/units.ts';
+import { isShooter, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { type Command, command, newGame, type State, sellValue, step } from '../rules/game.ts';
-import { hexKey } from '../rules/hex.ts';
+import { type Hex, hexKey, lengthSquared } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { chance } from './chance.ts';
 import { type Field, fieldAt, fieldOf, judge, type Post } from './judge.ts';
@@ -21,7 +21,7 @@ export interface Skill {
   readonly idle: number;
   /** Whether it sells a tower to build a better one in its place. */
   readonly swaps: boolean;
-  /** How many kinds of tower it cares to use. */
+  /** How many kinds of tower that shoot it cares to use. One that lights is no weapon, and comes on top. */
   readonly kinds: number;
   /** How many times more than it is worth it may think of a kind it likes, and less of one it does not. */
   readonly taste: number;
@@ -84,11 +84,11 @@ function play(field: Field, skill: Skill, draw: () => number, { only, lean, tape
   const state = newGame(level, 1, false);
   const spent: Partial<Record<TowerKind, number>> = {};
   const open = level.towers.filter((kind) => !only || only.includes(kind));
-  const kinds = open
+  const drawn = open
     .map((kind) => ({ kind, by: draw() }))
     .sort((a, b) => a.by - b.by)
-    .slice(0, skill.kinds)
     .map(({ kind }) => kind);
+  const kinds = [...drawn.filter(isShooterKind).slice(0, skill.kinds), ...drawn.filter((kind) => !isShooterKind(kind))];
   const likes: Partial<Record<TowerKind, number>> = {};
   // From as much less to as much more, and as often one as the other.
   for (const kind of kinds) {
@@ -157,7 +157,8 @@ function choose(
   for (const kind of kinds) {
     const first = TOWERS[kind][0];
     if (!first) continue;
-    for (const at of cellsInMind(field, first.range, skill.places, draw)) {
+    const cells = isShooter(first) ? cellsBySight(field, first.range) : cellsBeside(field, first.light, posts);
+    for (const at of cellsInMind(cells, skill.places, draw)) {
       if (taken.has(at)) continue;
       const { q, r } = field.free[at] as { q: number; r: number };
       weigh([{ type: 'build', player: 0, q, r, kind }], kind, first.cost, gain({ at, kind, level: 0 }));
@@ -195,11 +196,21 @@ function choose(
 }
 
 /** The best cells for who sees all; for others some that chance brings to mind. */
-function cellsInMind(field: Field, range: number, places: number, draw: () => number): readonly number[] {
-  const cells = cellsBySight(field, range);
-  if (places >= SEES_ALL) return cells.slice(0, places);
+function cellsInMind(cells: readonly number[], places: number, draw: () => number): readonly number[] {
+  if (places >= SEES_ALL || cells.length === 0) return cells.slice(0, places);
   return Array.from({ length: places }, () => cells[Math.floor(draw() * cells.length)] as number);
 }
+
+/** Whoever wants a light wants it for the towers there are: of the cells that see a road, those near one that shoots. */
+const cellsBeside = (field: Field, light: number, posts: readonly Post[]): readonly number[] => {
+  const shooters = posts.filter(({ kind }) => isShooterKind(kind)).map(({ at }) => field.free[at] as Hex);
+  return cellsBySight(field, light).filter((at) => {
+    const { q, r } = field.free[at] as Hex;
+    return shooters.some((one) => lengthSquared(one.q - q, one.r - r) <= BESIDE * BESIDE);
+  });
+};
+/** In cells. */
+const BESIDE = 3;
 
 const cellsKept = new WeakMap<Field['free'], Map<number, readonly number[]>>();
 /** The free cells that see a road at this reach, those that see most of all roads first. */

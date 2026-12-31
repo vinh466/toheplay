@@ -3,7 +3,7 @@ import { availableParallelism, loadavg } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { type Crew, crewOf, type Hand, type Job } from '../bots/crew.ts';
 import { type Outcome, playerOf, SKILLS } from '../bots/player.ts';
-import { ENEMIES, TOWERS } from '../content/units.ts';
+import { ENEMIES, LIGHT, TOWERS } from '../content/units.ts';
 import type { Level } from '../rules/level.ts';
 import { tries } from '../test/bench.ts';
 
@@ -11,7 +11,7 @@ export const TRIES = tries();
 
 const ROLE = 'balance';
 
-/** Numbers to try without writing them down: `cannon.0.damage`, `shell.armour`, `weak.blur`, each with its value. */
+/** Numbers to try without writing them down: `cannon.0.damage`, `shell.armour`, `light.dark`, `weak.blur`, with its value. */
 export type Tweak = Readonly<Record<string, number>>;
 
 /** Puts them into the tables of this thread. A name that is not there is a slip, and stops the run. */
@@ -23,6 +23,7 @@ export function apply(tweak: Tweak): void {
       ...TOWERS,
       ...ENEMIES,
       ...SKILLS,
+      light: LIGHT,
     });
     if (typeof (row as Record<string, unknown> | undefined)?.[last] !== 'number') throw new Error(`no number ${path}`);
     if (!Number.isFinite(value)) throw new Error(`${path} needs a number`);

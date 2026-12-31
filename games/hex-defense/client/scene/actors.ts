@@ -15,12 +15,14 @@ import type { EnemyKind, TowerKind } from '../../content/units.ts';
 import type { Command, Foe, GameEvent, State } from '../../rules/game.ts';
 import { type Hex, hexKey, sameHex, UNIT } from '../../rules/hex.ts';
 import { MAX_WAVE } from '../../rules/level.ts';
+import { cellOn, litBy } from '../../rules/light.ts';
 import type { GameMap, Road } from '../../rules/map.ts';
 import { TILT } from './camera.ts';
 import { ICE } from './colours.ts';
 import { type Crowd, createCrowd } from './crowd.ts';
 import { frozen } from './enemies/frozen.ts';
 import { PLAIN_TOP, plain } from './enemies/plain.ts';
+import { type Night, noNight } from './lightmap.ts';
 import type { ShotLook } from './look.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from './looks.ts';
 import type { Lamps, Materials } from './materials.ts';
@@ -45,6 +47,9 @@ const HURT_MS = 110;
 const DUST = new Color('#b9a78c');
 const STEEL = new Color('#e8eef7');
 const BRASS = new Color('#ffc65c');
+const STILL = { back: 0, dip: 0 };
+/** How wide the pool of light under a tower is; by night no wider than its own cell, for beyond that it is dark. */
+const [POOL, POOL_BY_NIGHT] = [4.4, 2.3];
 /** How long the light of a shot is seen where it leaves. */
 const FLASH_MS = 120;
 /** How long a burst is seen. */
@@ -145,6 +150,7 @@ export function createActors(
   materials: Omit<Materials, 'ground' | 'pale'>,
   lamps: Lamps,
   calm = false,
+  night: Night = noNight(),
 ): Actors {
   const room = roomOn(map);
   const crowds: Crowd[] = [];
@@ -187,7 +193,7 @@ export function createActors(
   const nearShapes = Object.entries(pieces.monsters) as [EnemyKind, Monster][];
   const shades = crowd(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), materials.shade, room.foes + FALLEN);
   // The bars and halos face the camera; the pools lie on the ground.
-  const bars = crowd(new PlaneGeometry(1, 0.13).rotateX(-TILT), materials.flat, 2 * room.foes);
+  const bars = crowd(new PlaneGeometry(1, 0.13).rotateX(-TILT), materials.flat, 3 * room.foes);
   const shots: Record<ShotLook['shape'], Crowd> = {
     ball: crowd(new SphereGeometry(0.13, 8, 6), materials.flat, room.shots),
     bolt: crowd(new BoxGeometry(0.05, 0.05, 0.55), materials.flat, room.shots),
@@ -235,18 +241,20 @@ export function createActors(
       const { x, z } = toWorld(tower.q, tower.r);
       const y = surfaceAt(map, tower) + liftOf(tower);
       const { kick, tall } = stir.stanceOf(tower, now);
-      const high = tall * (1 - look.kick.dip * kick);
+      // One that never shoots is never kicked.
+      const { back, dip } = 'kick' in look ? look.kick : STILL;
+      const high = tall * (1 - dip * kick);
       // Out of sight too: its shadow is kept for when the view gets there.
       crowd.stands.add(x, y, z, WHITE, 1, high);
       if (!sees(x, z)) continue;
       if (form.turns) {
         const aim = aims.get(hexKey(tower)) ?? 0;
-        const back = look.kick.back * kick;
-        const [atX, atZ] = [x - Math.sin(aim) * back, z - Math.cos(aim) * back];
+        const [atX, atZ] = [x - Math.sin(aim) * back * kick, z - Math.cos(aim) * back * kick];
         crowd.turns?.add(atX, y + form.turns.at * high, atZ, WHITE, 1, tall, aim);
       }
-      pools.add(x, y + 0.03, z + 0.15, dim(look.lamp, 0.17), 4.4);
-      halos.add(x, y + form.lampAt, z + 0.5, dim(look.lamp, 0.2), 2.2 + tower.level * 0.3);
+      pools.add(x, y + 0.03, z + 0.15, dim(look.lamp, 0.17), MathUtils.lerp(POOL, POOL_BY_NIGHT, night.dark.value));
+      const glow = look.glow ?? 1;
+      halos.add(x, y + form.lampAt, z + 0.5, dim(look.lamp, 0.2 * glow), (2.2 + tower.level * 0.3) * glow);
     }
   }
 
@@ -271,6 +279,7 @@ export function createActors(
 
   function drawFoes(state: State, between: number, now: number, { sees }: Eye): void {
     looked.clear();
+    const lit = night.dark.value > 0.5 ? litBy(map, state.towers) : undefined;
     for (const foe of state.foes) {
       const { size } = ENEMY_LOOKS[foe.kind];
       const road = map.roads[foe.road] as Road;
@@ -296,8 +305,12 @@ export function createActors(
       const left = Math.max(0.06, foe.health / foe.maxHealth);
       const wide = 0.5 + size;
       const top = y + size * high + 0.38;
-      bars.add(x, top, z, HEALTH_BACK, wide + 0.06, 1.5);
-      bars.add(x - (wide * (1 - left)) / 2, top + 0.02, z + 0.02, left > 0.4 ? HEALTH : HEALTH_LOW, wide * left, 1);
+      // In the dark it is hollow, and a little higher so that it is seen: whoever has it loses less.
+      const isHollow = lit !== undefined && !lit.has(hexKey(cellOn(road, foe.distance)));
+      const [middle, long] = [x - (wide * (1 - left)) / 2, wide * left];
+      bars.add(x, top, z, HEALTH_BACK, wide + 0.06, isHollow ? 2.4 : 1.5);
+      bars.add(middle, top + 0.02, z + 0.02, left > 0.4 ? HEALTH : HEALTH_LOW, long, isHollow ? 1.9 : 1);
+      if (isHollow) bars.add(middle, top + 0.04, z + 0.04, HEALTH_BACK, Math.max(0, long - 0.13), 0.9);
     }
   }
 

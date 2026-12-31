@@ -1,17 +1,22 @@
 // The first level teaches by being played: one line at a time, beside what it speaks of, gone as soon as that is done.
-// It is read off the game as it stands, so nothing of it is in the save, no step can hold anybody up, and whoever knows
-// the game already never sees more than what they have not done yet. After the first lamp the flow no longer asks (game.ts).
+// So does the first one with a night, before it falls. It is read off the game as it stands, so nothing of it is in the
+// save, no step can hold anybody up, and whoever knows the game already never sees more than what they have not done yet.
+// After the first lamp the flow no longer asks (game.ts).
+import { isShooterKind, type TowerKind } from '../content/units.ts';
 import { allowed, type State } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
+import { isNight } from '../rules/light.ts';
 
 export interface Lesson {
-  readonly step: 'grass' | 'tower' | 'horn' | 'raise';
+  readonly step: 'grass' | 'tower' | 'horn' | 'raise' | 'dark';
   /** The cell it speaks of, or else the thing of the HUD by its id. */
   readonly at?: Hex;
   readonly by?: string;
 }
 export interface Learning {
+  /** All there are, in the order they are played. */
+  readonly levels: readonly Level[];
   readonly level: Level;
   readonly state: State;
   readonly me: number;
@@ -38,8 +43,13 @@ export function goodCell({ map }: Level): Hex | undefined {
   return best?.hex;
 }
 
-export function lessonOf({ level, state, me, chosen, around }: Learning): Lesson | undefined {
+export function lessonOf(learning: Learning): Lesson | undefined {
+  const { levels, level, state } = learning;
   if (state.phase !== 'ready') return undefined;
+  return (level === levels[0] ? ofBuilding(learning) : undefined) ?? ofNight(learning);
+}
+
+function ofBuilding({ level, state, me, chosen, around }: Learning): Lesson | undefined {
   const { towers, wave } = state;
   if (towers.length === 0 && wave === 0) {
     if (!chosen) {
@@ -56,4 +66,15 @@ export function lessonOf({ level, state, me, chosen, around }: Learning): Lesson
   if (wave >= LAST_WAVE || towers.some((tower) => tower.level > 0)) return undefined;
   const raised = towers.find(({ q, r }) => allowed(level, state, { type: 'upgrade', player: me, q, r }));
   return raised && { step: 'raise', at: { q: raised.q, r: raised.r } };
+}
+
+const lights = (kind: TowerKind) => !isShooterKind(kind);
+
+/** Just before the first night there is. Whoever has built a light already knows. */
+function ofNight({ levels, level, state, chosen }: Learning): Lesson | undefined {
+  const { look, towers } = level;
+  const isFirst = level === levels.find(({ look: { hours } }) => hours.some(({ hour }) => hour === 'night'));
+  if (chosen || !isFirst || !isNight(look, state.wave + 1) || isNight(look, state.wave)) return undefined;
+  if (!towers.some(lights) || state.towers.some(({ kind }) => lights(kind))) return undefined;
+  return { step: 'dark', by: 'coming' };
 }

@@ -11,6 +11,7 @@ import {
   Vector3,
   Vector4,
 } from 'three';
+import { type Night, noNight } from './lightmap.ts';
 import { COLUMNS, columnOf, isGround, type Palette, ROAD, ROWS } from './paints.ts';
 import { GLOW_COLOURS } from './shapes.ts';
 
@@ -26,6 +27,8 @@ export interface Ground {
   readonly reach: Vector3;
   /** How far it would be with what one looks at; 0 for nothing. A line of dashes, for it is not so yet. */
   readonly wider: { value: number };
+  /** The cells one that lights would light: the middle one, and the squares of two reaches in cells, as above. */
+  readonly lights: Vector4;
   /** The chosen block: the middle of its top, and 1; 0 for none. */
   readonly lift: Vector4;
   readonly ink: Color;
@@ -37,7 +40,7 @@ export interface Materials {
   readonly stone: Material;
   /** The same, for what is not there yet. */
   readonly pale: Material;
-  /** The same for round bodies. */
+  /** The same for round bodies. All of one is as dark as the ground it stands on. */
   readonly smooth: Material;
   /** The same for one that moves by its table (monsters.ts), as each of a crowd says by its `pose`. */
   walking(moves: Texture): Material;
@@ -47,7 +50,15 @@ export interface Materials {
   readonly glowing: Material;
   /** The same shape, as a shadow on the ground. */
   readonly shade: Material;
+  /** What makes a night of the shaders is here (night.ts). Until then a night is dark and blue, and the same all over. */
+  showNight(darken: Darken): void;
 }
+
+type Shader = Parameters<Material['onBeforeCompile']>[0];
+/** Makes a night of a finished shader: of the land, or else of who walks on it. */
+export type Darken = (shader: Shader, isLand: boolean) => void;
+/** Where that has its place in the land's shader: before what is shown on it, which is not darkened. */
+export const NIGHT_HERE = '//night';
 
 /** A soft round light, for halos and for the pools of lamplight on the ground. */
 function glowTexture(): CanvasTexture {
@@ -72,14 +83,23 @@ const LIT = new Color('#ffd98a');
 const LINE = new Color('#ffffff');
 
 const either = (columns: readonly number[]): string => columns.map((column) => `column == ${column}.0`).join(' || ');
-const GROUND = either([...Array(COLUMNS).keys()].filter(isGround));
-/** For the land alone: where a dot is, and what is shown there. What stands on the ground shows nothing. */
-const SHOWN = `#ifdef LAND
+/** Whether a dot is of the road, and whether it is of the ground: for a shader's text. */
+export const WAY = either([ROAD, columnOf('deck')]);
+export const GROUND = either([...Array(COLUMNS).keys()].filter(isGround));
+// What is said of a shader stands before it: inside, it would travel to every player.
+
+/**
+ * For the land alone: where a dot is, and what is shown there. What stands on the ground shows nothing.
+ *
+ * `lift`: how fast a value changes from dot to dot is only known where all neighbours ask, so `dot_` is no further in.
+ * Only the block is as high as it asks, and only what is within its cell.
+ */
+const SHOWN = `float column = floor(vTone.x * ${COLUMNS}.0);
+${NIGHT_HERE}
 if (reach.z > 0.0) {
   float away = distance(vSpot.xz, reach.xy);
   float dot_ = fwidth(away);
-  float column = floor(vTone.x * ${COLUMNS}.0);
-  if (${either([ROAD, columnOf('deck')])}) outgoingLight = mix(outgoingLight, outgoingLight * 0.5 + lit * 0.6, 1.0 - smoothstep(reach.z - dot_, reach.z, away));
+  if (${WAY}) outgoingLight = mix(outgoingLight, outgoingLight * 0.5 + lit * 0.6, 1.0 - smoothstep(reach.z - dot_, reach.z, away));
   if (${GROUND}) outgoingLight = mix(outgoingLight, line, 0.7 * (1.0 - smoothstep(dot_ * 0.7, dot_ * 1.7, abs(away - reach.z))));
   if (wider > 0.0 && ${GROUND}) {
     float along = fract(atan(vSpot.z - reach.y, vSpot.x - reach.x) * 6.3662);
@@ -90,17 +110,14 @@ if (reach.z > 0.0) {
 if (lift.w > 0.0) {
   vec2 off = vSpot.xz - lift.xz;
   float side = max(abs(off.x), max(abs(off.x * 0.5 + off.y * 0.8660254), abs(off.x * 0.5 - off.y * 0.8660254)));
-  // Not further in: how fast a value changes from dot to dot is only known where all neighbours ask.
   float dot_ = fwidth(side);
-  // Only the block is as high as this, and only what is within its cell.
   if (side < 0.9 && vSpot.y > lift.y - 0.9) {
     float isTop = step(lift.y - 0.06, vSpot.y) * step(vSpot.y, lift.y + 0.06);
     outgoingLight = outgoingLight * 1.3 + ink * mix(0.22 * smoothstep(-0.6, 0.0, vSpot.y - lift.y), 0.12, isTop);
     outgoingLight = mix(outgoingLight, ink, isTop * smoothstep(0.815 - dot_, 0.815, side));
   }
 }
-#endif
-#include <opaque_fragment>`;
+`;
 
 /**
  * A corner that follows its bones: two of them, each between two moments. A line of a bone's matrix is a dot of the
@@ -133,17 +150,19 @@ transformed = vec3(dot(lineX, vec4(position, 1.0)), dot(lineY, vec4(position, 1.
 
 /**
  * Colours a shape from the picture of colours, by the column and the shade each corner names. `LAND`: with what the land
- * shows on itself; `WALKS`: moved by its bones. `more` is what that needs.
+ * shows on itself; `WALKS`: moved by its bones. `more` is what that needs, and `late` what makes a night of it.
  */
 function paintedBy(
   palette: Palette,
   lamps: Lamps,
   flatShading: boolean,
-  as?: 'LAND' | 'WALKS',
+  as: readonly ('LAND' | 'WALKS')[] = [],
   more?: object,
+  late: { readonly darken?: Darken } = {},
 ): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ flatShading });
-  if (as) material.defines = { [as]: '' };
+  if (as.length > 0) material.defines = Object.fromEntries(as.map((name) => [name, '']));
+  const isLand = as.includes('LAND');
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { palette: { value: palette.image }, lamps, glows: { value: GLOW_COLOURS } }, more);
     const across = `(tone.x + 0.5) / ${COLUMNS}.0`;
@@ -164,7 +183,8 @@ vTone = vec2(${across}, ${down});
 vGlow = glows[int(tone.z + 0.5)];
 #ifdef LAND
 vSpot = (modelMatrix * vec4(transformed, 1.0)).xyz;
-#endif`,
+#endif
+`,
       );
     shader.fragmentShader = `uniform sampler2D palette;
 uniform float lamps;
@@ -188,31 +208,61 @@ ${shader.fragmentShader}`
         '#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * lamps;',
       )
-      .replace('#include <opaque_fragment>', SHOWN);
+      .replace('#include <opaque_fragment>', `${isLand ? SHOWN : ''}#include <opaque_fragment>`);
+    late.darken?.(shader, isLand);
   };
   return material;
 }
 
-export function createMaterials(palette: Palette, lamps: Lamps): Materials & { dispose(): void } {
+export function createMaterials(
+  palette: Palette,
+  lamps: Lamps,
+  night: Night = noNight(),
+): Materials & { dispose(): void } {
   const map = glowTexture();
   const soft = { map, transparent: true, depthWrite: false, toneMapped: false };
   // Not `new Vector4()`, whose last number is 1: a cell would be lit from the start.
   const [reach, lift, ink] = [new Vector3(), new Vector4(0, 0, 0, 0), new Color()];
+  const lights = new Vector4(0, 0, 0, 0);
   const wider = { value: 0 };
-  const shown = { reach: { value: reach }, wider, lift: { value: lift }, ink: { value: ink } };
-  const land = paintedBy(palette, lamps, true, 'LAND', { ...shown, lit: { value: LIT }, line: { value: LINE } });
+  const shown = {
+    reach: { value: reach },
+    wider,
+    lights: { value: lights },
+    lift: { value: lift },
+    ink: { value: ink },
+  };
+  const inks = { lit: { value: LIT }, line: { value: LINE } };
+  const late: { darken?: Darken } = {};
+  const dimmed: MeshLambertMaterial[] = [];
+  /** One that can be dark. `NIGHT` tells its shader from the one before. */
+  function dims(flatShading: boolean, as: readonly ('LAND' | 'WALKS')[], more?: object): MeshLambertMaterial {
+    const dark = { ...night, byDay: { value: palette.byDay } };
+    const material = paintedBy(palette, lamps, flatShading, as, { ...dark, ...more }, late);
+    if (late.darken) material.defines = { ...material.defines, NIGHT: '' };
+    dimmed.push(material);
+    return material;
+  }
+  const land = dims(true, ['LAND'], { ...shown, ...inks });
   const materials = {
     stone: paintedBy(palette, lamps, true),
     pale: Object.assign(paintedBy(palette, lamps, true), { transparent: true, opacity: 0.62 }),
-    smooth: paintedBy(palette, lamps, false),
+    smooth: dims(false, []),
     flat: new MeshBasicMaterial({ toneMapped: false }),
     glowing: new MeshBasicMaterial({ ...soft, blending: AdditiveBlending }),
     shade: new MeshBasicMaterial({ alphaMap: map, transparent: true, depthWrite: false, opacity: 0.45 }),
   };
   return {
     ...materials,
-    walking: (moves) => paintedBy(palette, lamps, false, 'WALKS', { moves: { value: moves } }),
-    ground: { material: land, reach, wider, lift, ink },
+    walking: (moves) => dims(false, ['WALKS'], { moves: { value: moves } }),
+    showNight(darken) {
+      late.darken = darken;
+      for (const material of dimmed) {
+        material.defines = { ...material.defines, NIGHT: '' };
+        material.needsUpdate = true;
+      }
+    },
+    ground: { material: land, reach, wider, lights, lift, ink },
     dispose() {
       for (const each of [...Object.values(materials), land, map]) each.dispose();
     },

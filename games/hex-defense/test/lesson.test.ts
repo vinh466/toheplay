@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { goodCell, type Learning, lessonOf } from '../client/lesson.ts';
 import { taught } from '../client/screens.ts';
 import { copyFor } from '../client/ui/copy.ts';
-import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
+import { FIRST_LEVEL as LEVEL, LEVELS } from '../content/levels.ts';
 import { command, newGame, type State, step } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
+import type { Level } from '../rules/level.ts';
+import { spots } from './bot.ts';
 
 const at = (state: State, chosen?: Hex, around: readonly string[] = []): Learning => ({
-  ...{ level: LEVEL, state, me: 0, chosen, around: () => around },
+  ...{ levels: LEVELS, level: LEVEL, state, me: 0, chosen, around: () => around },
 });
 const cell = goodCell(LEVEL) as Hex;
 const towers = ['act-arrow', 'act-cannon', 'act-frost'];
@@ -67,5 +69,38 @@ describe('the lesson', () => {
       taught(at(newGame(LEVEL), cell, towers), isAtOnce, () => ({ x: 0, y: 0 }), copyFor('vi'))?.text;
     expect(say(true)).toBe('Chọn một tháp để xây.');
     expect(say(false)).toContain('Chạm lần đầu để xem');
+  });
+});
+
+describe('before the first night', () => {
+  const dark = LEVELS.find(({ look: { hours } }) => hours.some(({ hour }) => hour === 'night')) as Level;
+  const falls = (dark.look.hours.find(({ hour }) => hour === 'night')?.from ?? 0) - 1;
+  const at = (state: State, level = dark, levels: readonly Level[] = LEVELS, chosen?: Hex): Learning => ({
+    ...{ levels, level, state, me: 0, chosen, around: () => [] },
+  });
+  const after = (wave: number): State => ({ ...newGame(dark), wave, gold: [500] });
+
+  it('it is said what the dark does, beside the wave that brings it, and only then', () => {
+    expect(lessonOf(at(after(falls)))).toEqual({ step: 'dark', by: 'coming' });
+    for (const wave of [0, falls - 1, falls + 1]) expect(lessonOf(at(after(wave))), `after ${wave}`).toBeUndefined();
+    expect(lessonOf(at({ ...after(falls), phase: 'wave' })), 'the wave has begun').toBeUndefined();
+    expect(lessonOf(at(after(falls), dark, LEVELS, cell)), 'nothing over what one looks at').toBeUndefined();
+  });
+
+  it('but not to who has a lamp, nor where there is none, nor again on a later land', () => {
+    const lit = after(falls);
+    const [free] = spots(dark.map);
+    expect(command(dark, lit, { type: 'build', player: 0, q: free?.q ?? 0, r: free?.r ?? 0, kind: 'lamp' })).toBe(true);
+    expect(lessonOf(at(lit))).toBeUndefined();
+    const bare: Level = { ...dark, towers: ['arrow'] };
+    expect(lessonOf(at(after(falls), bare, [LEVEL, bare]))).toBeUndefined();
+    const later: Level = { ...dark, id: 'later' };
+    expect(lessonOf(at(after(falls), later, [LEVEL, dark, later]))).toBeUndefined();
+  });
+
+  it('in the numbers of the rules', () => {
+    const say = (locale: 'vi' | 'en') => taught(at(after(falls)), false, () => ({ x: 0, y: 0 }), copyFor(locale))?.text;
+    expect(say('vi')).toBe('Đêm xuống. Trong tối quái chỉ mất 7 phần 10 mỗi đòn: xây Đèn cạnh đường.');
+    expect(say('en')).toBe('Night falls. In the dark a hit takes only 7 parts of 10: build a Lamp by the road.');
   });
 });

@@ -1,6 +1,6 @@
 // The cannon: the pack's siege engine on our foot; its upper part turns to where it fires.
 import { BoxGeometry, type BufferGeometry, Color } from 'three';
-import type { TowerForm, TowerLook } from '../look.ts';
+import type { ShooterLook, TowerForm } from '../look.ts';
 import type { Pieces } from '../pieces.ts';
 import { builder } from '../shapes.ts';
 import { AMBER, BLAST, FOOT, foot, studs } from './parts.ts';
@@ -28,7 +28,7 @@ const form = (level: number): TowerForm => ({
   lampAt: 0.78,
 });
 
-export const cannon: TowerLook = {
+export const cannon: ShooterLook = {
   forms: [form(0), form(1), form(2)],
   lamp: AMBER,
   kick: { back: 0.3, dip: 0.05 },

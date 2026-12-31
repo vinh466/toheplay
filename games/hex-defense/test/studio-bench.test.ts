@@ -153,7 +153,7 @@ describe('two pages', () => {
     const browser = browserOf();
     const [a, b] = [await browser.page(), await browser.page()];
     expect([a.bench.key, b.bench.key], 'nothing is kept yet').toEqual(['new:1', 'new:2']);
-    await a.bench.open('start:nga-ba');
+    await a.bench.open('start:mong-ngua');
     a.bench.piece.edit(gold(111));
     a.bench.keep();
     await b.bench.open('start:dao-nho');
@@ -166,7 +166,7 @@ describe('two pages', () => {
     const c = await browser.page();
     await c.bench.create();
     expect(Object.keys(browser.kept)).not.toContain(c.bench.key);
-    expect(c.bench.lists.drafts.map(({ name }) => name)).toContain('nga-ba');
+    expect(c.bench.lists.drafts.map(({ name }) => name)).toContain('mong-ngua');
   });
 
   it('do not have one level open at once', async () => {
@@ -250,7 +250,7 @@ describe('a draft that this build cannot read', () => {
   async function withDraft(key: 'level:first' | 'new:1', change: (file: Record<string, unknown>) => void) {
     const browser = browserOf();
     const { bench, close } = await browser.page();
-    await bench.open(key === 'new:1' ? 'start:nga-ba' : key);
+    await bench.open(key === 'new:1' ? 'start:mong-ngua' : key);
     bench.piece.edit((document) => ({ ...gold(777)(document), ...(key === 'new:1' ? { id: 'ho-cua-toi' } : {}) }));
     close();
     const [[at, text] = ['', '']] = Object.entries(browser.kept);
@@ -374,7 +374,7 @@ describe('a storage that is full', () => {
     const browser = browserOf();
     const says = { leaves: false };
     const { bench, asked } = await browser.page(says);
-    await bench.open('start:nga-ba');
+    await bench.open('start:mong-ngua');
     bench.piece.edit(gold(100));
     expect(bench.keep()).toBe(true);
     const { key } = bench;

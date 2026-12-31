@@ -8,7 +8,7 @@ import { JOURNEY_WORDS } from '../ui/journey-words.ts';
 import { natureOf } from './foes.ts';
 import type { Icon } from './icons.ts';
 import type { Tone } from './skins.ts';
-import { foesOf, type Seen, type Thing } from './what.ts';
+import { foesOf, nameOf, type Seen, type Thing } from './what.ts';
 
 /** Someone who comes, or who got through: the picture, how many, what it is good at and what stops it. */
 export interface Known {
@@ -192,9 +192,15 @@ function knownOf(kind: EnemyKind, count: number, open: readonly TowerKind[], cop
 const tell = ({ name, count, good, stops }: Known) => `${count} ${name}. ${good}. ${stops}.`;
 
 /** What the next wave brings, in full. */
-export function scouting(groups: Seen['coming'], wave: number, towers: readonly TowerKind[], copy: Copy): Thing[] {
+export function scouting(
+  groups: Seen['coming'],
+  wave: number,
+  towers: readonly TowerKind[],
+  copy: Copy,
+  hourOf: Seen['hourOf'] = () => 'day',
+): Thing[] {
   const foes = foesOf(groups).map(({ kind, count }) => knownOf(kind, count, towers, copy));
-  const title = `${copy.wave} ${wave}`;
+  const title = nameOf(wave, hourOf, copy);
   const says = `${title}. ${foes.map(tell).join(' ')}`;
   return [
     { id: 'scout', place: 'scout', face: { as: 'scout', title, foes }, says },

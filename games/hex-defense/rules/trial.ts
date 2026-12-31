@@ -3,10 +3,11 @@
 // and once without, beside those that stand near; what they lose more, divided by the health of one, is the number. So a
 // bend of the road, armour, and what frost does for its neighbours all count, and no number of a tower is written twice.
 // It says what a tower does here, not which one is best for a whole game.
-import { ENEMIES, type EnemyKind, TOWERS, type TowerKind } from '../content/units.ts';
+import { ENEMIES, type EnemyKind, lightOf, rangeOf, TOWERS, type TowerKind } from '../content/units.ts';
 import { healthOf, newGame, type State, step } from './game.ts';
-import { type Hex, lengthSquared, UNIT } from './hex.ts';
+import { type Hex, hexKey, lengthSquared, UNIT } from './hex.ts';
 import type { Level } from './level.ts';
+import type { Lit } from './light.ts';
 import { type Road, roadPoint } from './map.ts';
 
 /** Who walks past: of which kind, how many, and how far apart. */
@@ -22,7 +23,12 @@ export type Worth = Readonly<Record<Line, number>>;
 /** Towers this near have a part in what one is worth, in cells. */
 const NEIGHBOURS = 4;
 /** The stretch of road on which a line is watched: what the farthest tower of all reaches from the cell. */
-const WATCHED = Math.max(...Object.values(TOWERS).flatMap((levels) => levels.map(({ range }) => range)));
+const WATCHED = Math.max(...Object.values(TOWERS).flat().map(rangeOf));
+/** How far off a tower may have a part in it: one that lights has, as soon as its light may fall on that road. */
+const partFrom = ({ kind, level }: Pick<Stand, 'kind' | 'level'>): number => {
+  const light = lightOf(TOWERS[kind][level]);
+  return Math.max(NEIGHBOURS * UNIT, light > 0 ? WATCHED + light : 0);
+};
 /** How finely a road is looked at. */
 const PACE = UNIT / 8;
 /** They walk a little before and after it, for shots that are still in the air. */
@@ -61,12 +67,21 @@ function stretchOf({ map }: Level, { q, r }: Hex, range: number): Stretch | unde
 }
 
 /** What a line loses on its way past these towers. Who falls stands up again at once: a blow counts for what it took. */
-function lost(level: Level, towers: readonly Stand[], { road, from, to }: Stretch, line: Line, health: number): number {
+function lost(
+  level: Level,
+  wave: number,
+  towers: readonly Stand[],
+  { road, from, to }: Stretch,
+  line: Line,
+  health: number,
+): number {
   if (towers.length === 0) return 0;
   const { enemy, count, apart } = LINES[line];
   const state: State = newGame(level, Math.max(...towers.map(({ player }) => player)) + 1, false);
   // Nobody here loses a life, and between waves the rules end nothing.
   state.lives = Number.MAX_SAFE_INTEGER;
+  // Its hour: by night they take less in the dark.
+  state.wave = wave;
   state.towers = towers.map((tower) => ({ ...tower, spent: 0, cooldown: 0 }));
   const start = Math.max(0, from - BEFORE);
   const end = Math.min(to + AFTER, (level.map.roads[road] as Road).length - ENEMIES[enemy].speed);
@@ -114,16 +129,18 @@ export function createTrials(level: Level): Trials {
       keptFor = wave;
       const others: Stand[] = state.towers
         .filter(
-          ({ q, r }) => (q !== hex.q || r !== hex.r) && lengthSquared(q - hex.q, r - hex.r) <= NEIGHBOURS * NEIGHBOURS,
+          (tower) =>
+            (tower.q !== hex.q || tower.r !== hex.r) &&
+            lengthSquared(tower.q - hex.q, tower.r - hex.r) * UNIT * UNIT <= partFrom(tower) * partFrom(tower),
         )
         .map(({ q, r, kind, level, player }) => ({ q, r, kind, level, player }));
       const mine: Stand = { q: hex.q, r: hex.r, kind, level: towerLevel, player: 0 };
-      const stretch = stretchOf(level, hex, TOWERS[kind][towerLevel]?.range ?? 0);
+      const stretch = stretchOf(level, hex, rangeOf(TOWERS[kind][towerLevel]));
       const past = (towers: readonly Stand[], line: Line, on: Stretch, health: number) => {
         const key = JSON.stringify([line, on, towers]);
         const known = kept.get(key);
         if (known !== undefined) return known;
-        const loss = lost(level, towers, on, line, health);
+        const loss = lost(level, wave, towers, on, line, health);
         kept.set(key, loss);
         return loss;
       };
@@ -139,8 +156,11 @@ export function createTrials(level: Level): Trials {
   };
 }
 
-/** How many cells of road are in reach, each counted once however many roads share it. */
-export const roadSeen = ({ map }: Level, hex: Hex, range: number): number =>
+/** How many cells of road are in reach, each counted once however many roads share it; without those of `lit`. */
+export const roadSeen = ({ map }: Level, hex: Hex, range: number, lit?: Lit): number =>
   map.cells.filter(
-    ({ ground, q, r }) => ground === 'road' && lengthSquared(q - hex.q, r - hex.r) * UNIT * UNIT <= range * range,
+    (cell) =>
+      cell.ground === 'road' &&
+      lengthSquared(cell.q - hex.q, cell.r - hex.r) * UNIT * UNIT <= range * range &&
+      !lit?.has(hexKey(cell)),
   ).length;

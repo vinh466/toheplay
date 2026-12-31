@@ -3,6 +3,7 @@
 // got through and what stops them, never how often one has tried.
 import type { Locale } from '@toheplay/game-sdk';
 import type { Lamp } from '../../content/lamps.ts';
+import { LIGHT } from '../../content/units.ts';
 
 const vi = {
   /** A land without a name: one that is only tried. */
@@ -45,6 +46,7 @@ const vi = {
     towerAtOnce: 'Chọn một tháp để xây.',
     horn: 'Xây thêm, hoặc thổi tù và gọi đợt đầu.',
     raise: 'Đủ vàng rồi: chạm vào tháp để nâng.',
+    dark: `Đêm xuống. Trong tối quái chỉ mất ${LIGHT.dark / 10} phần 10 mỗi đòn: xây Đèn cạnh đường.`,
   },
 };
 export type JourneyWords = typeof vi;
@@ -87,6 +89,7 @@ const en: JourneyWords = {
     towerAtOnce: 'Choose a tower to build.',
     horn: 'Build more, or blow the horn for the first wave.',
     raise: 'Gold enough: tap a tower to raise it.',
+    dark: `Night falls. In the dark a hit takes only ${LIGHT.dark / 10} parts of 10: build a Lamp by the road.`,
   },
 };
 

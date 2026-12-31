@@ -29,7 +29,7 @@ const GAMES_ARE_PLAYED = { timeout: 180_000 };
 /** What the packet asks for from the pointer to the picture handed to the card, and how much a busy machine may add. */
 const QUICK = [
   { land: 'level:tu-khong', limit: 200 },
-  { land: 'start:nga-ba', limit: 200 },
+  { land: 'level:nga-ba', limit: 200 },
   { land: 'start:thung-lung', limit: 1000 },
 ] as const;
 const SLACK = 3;
@@ -269,12 +269,12 @@ async function exported(page: Page): Promise<{ readonly name: string; readonly t
 
 /** Nothing one did is lost: not by a new page, not by a fault, and nobody else's work either. */
 async function losesNothing({ page, content }: Setting): Promise<void> {
-  await openFrom(page, 'start:nga-ba');
+  await openFrom(page, 'start:dao-nho');
   expect(await faults(page)).toEqual([]);
   await tool(page, 'land');
   await radio(page, 'Độ cao', 'Biển');
   await radio(page, 'Cỡ cọ', '3');
-  await press(page, [8, 13]);
+  await press(page, [7, 11]);
   await still(page);
   const wrong = await faults(page);
   expect(wrong).toContain('point-at-sea');
@@ -282,7 +282,7 @@ async function losesNothing({ page, content }: Setting): Promise<void> {
 
   // A file with faults goes out and comes back whole; the game takes it for no level.
   const { name, text } = await exported(page);
-  expect(name).toBe('nga-ba.unfinished.json');
+  expect(name).toBe('dao-nho.unfinished.json');
   expect(readLevel(JSON.parse(text)).faults).toEqual([{ code: 'not-a-level' }]);
 
   // The page is opened anew: the draft is there, with its fault and its last good land.
@@ -300,7 +300,7 @@ async function losesNothing({ page, content }: Setting): Promise<void> {
   await page
     .locator('.bar input[type=file]')
     .setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(text) });
-  await expect.poll(() => page.evaluate(() => studio.model.document.id)).toBe('nga-ba');
+  await expect.poll(() => page.evaluate(() => studio.model.document.id)).toBe('dao-nho');
   await still(page);
   expect(await page.evaluate(() => studio.model.document)).toEqual(cut);
   expect(await faults(page)).toEqual(wrong);

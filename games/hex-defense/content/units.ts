@@ -6,10 +6,15 @@ import { UNIT } from '../rules/hex.ts';
 
 export const STEPS_PER_SECOND = 20;
 
-export type TowerKind = 'arrow' | 'cannon' | 'frost';
+/** What strikes an enemy. */
+export type ShooterKind = 'arrow' | 'cannon' | 'frost';
+/** What never shoots: it lights the ground, so that others strike there with full force by night. */
+export type LighterKind = 'lamp';
+export type TowerKind = ShooterKind | LighterKind;
 export type EnemyKind = 'walker' | 'runner' | 'brute' | 'shell';
 
-export interface TowerLevel {
+/** One level of a tower that shoots. */
+export interface Shooter {
   readonly cost: number;
   readonly range: number;
   /** Steps a tower rests after a shot: the next one comes at the step after them. */
@@ -25,9 +30,23 @@ export interface TowerLevel {
   readonly flight: number;
 }
 
+/** One level of a tower that lights: whole cells whose middle is this close. */
+export interface Lighter {
+  readonly cost: number;
+  readonly light: number;
+}
+
+export type TowerLevel = Shooter | Lighter;
+/** Asked of a tower's numbers and never of its name, so another one that lights is only another line below. */
+export const isShooter = (level: TowerLevel): level is Shooter => 'damage' in level;
+export const isShooterKind = (kind: TowerKind): kind is ShooterKind => isShooter(TOWERS[kind][0] as TowerLevel);
+/** How far one shoots, and how far one lights; 0 for one that does not. */
+export const rangeOf = (level: TowerLevel | undefined): number => (level && isShooter(level) ? level.range : 0);
+export const lightOf = (level: TowerLevel | undefined): number => (level && !isShooter(level) ? level.light : 0);
+
 const cells = (n: number) => Math.round(n * UNIT);
 
-export const TOWERS: Readonly<Record<TowerKind, readonly TowerLevel[]>> = {
+export const TOWERS: Readonly<Record<ShooterKind, readonly Shooter[]> & Record<LighterKind, readonly Lighter[]>> = {
   arrow: [
     { cost: 50, range: cells(2.2), wait: 8, damage: 8, onIce: 100, splash: 0, slow: 0, flight: 3 },
     { cost: 60, range: cells(2.5), wait: 7, damage: 14, onIce: 100, splash: 0, slow: 0, flight: 3 },
@@ -43,7 +62,20 @@ export const TOWERS: Readonly<Record<TowerKind, readonly TowerLevel[]>> = {
     { cost: 70, range: cells(2), wait: 22, damage: 8, onIce: 100, splash: cells(0.9), slow: 34, flight: 4 },
     { cost: 110, range: cells(2.3), wait: 20, damage: 14, onIce: 100, splash: cells(1.1), slow: 44, flight: 4 },
   ],
+  lamp: [
+    { cost: 30, light: cells(2) },
+    { cost: 30, light: cells(2.7) },
+    { cost: 50, light: cells(3) },
+  ],
 };
+
+/** The rule of light (rules/light.ts), which holds by night. */
+export const LIGHT = {
+  /** What an enemy in the dark takes of a hit, in percent. */
+  dark: 70,
+  /** How far the keep lights, as a lamp's `light`. */
+  keep: cells(2),
+} as const satisfies Readonly<Record<string, number>>;
 
 export interface Enemy {
   readonly health: number;

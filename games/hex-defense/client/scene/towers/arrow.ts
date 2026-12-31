@@ -1,6 +1,6 @@
 // The arrow tower: the pack's slim watchtower on our foot, with a lantern under its roof; the last level is a larger one.
 import { BoxGeometry, type BufferGeometry, Color } from 'three';
-import type { TowerForm, TowerLook } from '../look.ts';
+import type { ShooterLook, TowerForm } from '../look.ts';
 import type { Pieces } from '../pieces.ts';
 import { ball, builder, flag } from '../shapes.ts';
 import { AMBER, BLAST, FOOT, foot, studs } from './parts.ts';
@@ -24,7 +24,7 @@ const form = (size: number, level: number): TowerForm => ({
   lampAt: FOOT + 1.62 * size,
 });
 
-export const arrow: TowerLook = {
+export const arrow: ShooterLook = {
   forms: SIZES.map(form),
   lamp: AMBER,
   kick: { back: 0, dip: 0.05 },

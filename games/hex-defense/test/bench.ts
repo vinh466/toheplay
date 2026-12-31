@@ -1,11 +1,12 @@
 // The bench of the balance: the campaign as the game's page draws it, on the sixteen lands of the trial. Most of them
 // are no levels of the game yet (td-content), but numbers that hold on one small island only are worth little. One that
-// has become a level is played as that, and no more here. Bosses, lamps and last forms join with their packets.
+// has become a level is played as that, and no more here. All of the bench is by day: a night is made for its level.
+// Bosses and last forms join with their packets.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { SKILLS } from '../bots/player.ts';
 import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
-import { ENEMIES, type EnemyKind, TOWERS } from '../content/units.ts';
+import { ENEMIES, type EnemyKind, LIGHT, TOWERS } from '../content/units.ts';
 import type { Group, Level, Wave } from '../rules/level.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
@@ -101,7 +102,7 @@ export function playedWith(): string {
     ...rest,
     level,
   }));
-  return createHash('sha256').update(JSON.stringify({ TOWERS, ENEMIES, SKILLS, levels })).digest('hex');
+  return createHash('sha256').update(JSON.stringify({ TOWERS, LIGHT, ENEMIES, SKILLS, levels })).digest('hex');
 }
 
 function bench(): Try[] {

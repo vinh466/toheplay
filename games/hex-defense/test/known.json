@@ -1,8 +1,8 @@
 {
-  "rules": 4,
+  "rules": 5,
   "levels": {
     "first": {
-      "hash": "a94b2e2fc9081d0a2edd98b955e7bef1a7e05ff42147e50ae2ad1d68fa88558b",
+      "hash": "b2728741f3712dcb8407f5cf111dd4fd9e9f03fac56bc76f3c1e981cc2c25f6c",
       "games": {
         "mixed": 1886712442,
         "bows": 687116747,
@@ -19,8 +19,18 @@
         "trader": 1205165528
       }
     },
+    "nga-ba": {
+      "hash": "2c6719e49fad4e0273cd14430b270aef9649c9a39836bb1dd1310581f3d8985d",
+      "games": {
+        "mixed": 3426250703,
+        "bows": 1375341596,
+        "cannons": 2292925212,
+        "trader": 3808254203,
+        "lights": 807803523
+      }
+    },
     "crossroads": {
-      "hash": "207dba90bde5d7322a9c7495fc3b1937095600d10a926b134ffd1264cd38127a",
+      "hash": "a36845b31098bf67c68b3ee76865b8485f5e9a508bb92637a02bc7859fa80c20",
       "games": {
         "mixed": 3188340518,
         "bows": 1180752123,
