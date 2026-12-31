@@ -2,12 +2,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { buildGame, readable } from '../../dev/build.ts';
 import { knownGames, sourceGames } from '../../dev/games.ts';
 import { repoRoot } from '../../dev/place.ts';
 import { playersHeaders, readPlayersHeaders } from '../../dev/prod-headers.ts';
 import { freeFrom, publishedPorts } from '../../dev/shared.ts';
+
+// Real builds, some of them processes, which take their time on a machine with much to do.
+vi.setConfig({ testTimeout: 60_000 });
 
 const root = mkdtempSync(join(tmpdir(), 'toheplay-dev-test-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));

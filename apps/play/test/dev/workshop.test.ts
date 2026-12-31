@@ -8,6 +8,10 @@ import { Api } from '../../dev/api.ts';
 import { ask } from '../../dev/ask.ts';
 import { Workshop } from '../../dev/workshop.ts';
 
+// Processes are started here one after the other, which takes its time on a machine with much to do.
+vi.setConfig({ testTimeout: 60_000 });
+const SOON = { timeout: 30_000 };
+
 const root = mkdtempSync(join(tmpdir(), 'toheplay-dev-test-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const write = (path: string, text: string) => {
@@ -42,7 +46,7 @@ describe('the API', () => {
       expect(first).toMatchObject({ error: undefined });
       expect(first).not.toHaveProperty('died');
       await kill();
-      await expect.poll(() => api.deaths).toBe(1);
+      await expect.poll(() => api.deaths, SOON).toBe(1);
       const second = await standing();
       expect(second?.build).not.toBe(first?.build);
       expect(second?.died).toContain('Error: the pool is empty');

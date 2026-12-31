@@ -70,7 +70,7 @@ describe('a player', () => {
     const player = on(() => (calls++ === 0 ? new Promise(() => {}) : Promise.resolve([])), 0.05);
     const answer = await player.do([step, readStep('see')]);
     expect(answer).toMatchObject({ isStuck: true, isWell: false });
-    expect(answer.text).toMatch(/^> open hello {2}\[0\.\d s\] {2}FAILED\n {2}it has no end/);
+    expect(answer.text).toMatch(/^> open hello {2}\[\d+\.\d s\] {2}FAILED\n {2}it has no end/);
     expect(answer.text).not.toContain('> see');
   });
 
