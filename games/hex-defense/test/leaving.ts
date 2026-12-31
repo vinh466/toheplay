@@ -141,7 +141,10 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
         play.dress(pieces);
         play.scene.lay(numbers);
       }
-      if (now === 4000) play.scene.setHour('night', now);
+      if (now === 4000) {
+        play.scene.setHour('night', now);
+        await play.scene.loadLight();
+      }
       // A few pictures are enough: with towers and enemies, shots and bursts, a chosen cell, and the hour turning.
       if (now % 1000 === 0) play.draw(now);
     }

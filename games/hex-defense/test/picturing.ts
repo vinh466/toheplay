@@ -90,6 +90,7 @@ export async function picture(order: Order): Promise<Cost> {
   const scene = createScene(renderer, { map: level.map, season, pieces, onSky: () => {} });
   const open = performance.now() - began;
   scene.setHour(hour);
+  if (hour === 'night') await scene.loadLight();
   scene.resize(width, height);
   if (order.cell) {
     const [longest] = level.map.roads.toSorted((a, b) => b.length - a.length);

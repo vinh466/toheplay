@@ -135,6 +135,14 @@ export function createStage(on: StageOf): Stage {
   function ask(): void {
     if (asked === 0) asked = requestAnimationFrame(draw);
   }
+  /** By night one sees what the keep lights. What shows it is here by the next picture or a little later. */
+  function light(of: LevelScene | undefined): void {
+    if (hour !== 'night') return;
+    void of?.loadLight().then(() => {
+      isOld = true;
+      ask();
+    });
+  }
   function draw(): void {
     cancelAnimationFrame(asked);
     asked = 0;
@@ -266,6 +274,7 @@ export function createStage(on: StageOf): Stage {
         onSky: (colour) => element.style.setProperty('--sky', colour),
       });
       next.setHour(hour);
+      light(next);
       next.resize(size.width, size.height);
       if (old) next.view.set(old.view.view);
       // A land comes when it is drawn, also in the middle of a press: that goes on in the new scene, or it would be lost.
@@ -288,6 +297,7 @@ export function createStage(on: StageOf): Stage {
     setHour(next) {
       hour = next;
       scene?.setHour(next);
+      light(scene);
       isOld = true;
       ask();
     },

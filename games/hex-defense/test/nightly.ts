@@ -36,12 +36,14 @@ export async function lookAtNight(models: string): Promise<Seen[]> {
     return { q, r, kind: 'lamp', level: raised, player: 0, spent: 0, cooldown: 0 };
   });
   const isLit = litBy(map, state.towers);
-  return SEASONS.map((season) => {
+  const seen: Seen[] = [];
+  for (const season of SEASONS) {
     const renderer = createRenderer();
     const scene = createScene(renderer, { map, season, pieces, calm: true, onSky: () => {} });
     // Without shadows: they fall on lit cells and on dark ones.
     scene.setQuality('simple');
     scene.setHour('night');
+    await scene.loadLight();
     scene.resize(SIZE.width, SIZE.height);
     scene.draw(state, 0, 0, undefined);
     const glass = new OffscreenCanvas(renderer.domElement.width, renderer.domElement.height);
@@ -71,6 +73,7 @@ export async function lookAtNight(models: string): Promise<Seen[]> {
     scene.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
-    return { season, lit, dark };
-  });
+    seen.push({ season, lit, dark });
+  }
+  return seen;
 }

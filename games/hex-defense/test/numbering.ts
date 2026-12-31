@@ -54,6 +54,7 @@ export async function openLand(order: Scenery) {
   document.body.replaceChildren(renderer.domElement);
   const scene = createScene(renderer, { map: level.map, season, pieces, calm, onSky: () => {} });
   scene.setHour(hour);
+  if (hour === 'night') await scene.loadLight();
   scene.resize(width, height);
   const state = inTheThick(level, order.towers, order.wave, order.after);
   let now = 1000;

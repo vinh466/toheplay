@@ -1,7 +1,8 @@
-// The light one sees by night (client/scene/lightmap.ts) is the light the rules count with (rules/light.ts).
-import { describe, expect, it } from 'vitest';
+// The light one sees by night (client/scene/lighting.ts) is the light the rules count with (rules/light.ts).
+import { describe, expect, it, vi } from 'vitest';
 import { boundsOf } from '../client/scene/camera.ts';
-import { createLightMap, DOTS, type LightMap } from '../client/scene/lightmap.ts';
+import { createLightMap, DOTS, type LightMap } from '../client/scene/lighting.ts';
+import { createLight, type Night, noNight } from '../client/scene/lightmap.ts';
 import { toWorld } from '../client/scene/place.ts';
 import type { State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
@@ -11,6 +12,18 @@ import { spots } from './bot.ts';
 import { landOf } from './drawing.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
+
+const network = vi.hoisted(() => ({ isGone: false }));
+vi.mock('../client/scene/lighting.ts', async (load) => {
+  const real = await load<typeof import('../client/scene/lighting.ts')>();
+  return {
+    ...real,
+    createLightMap: (...of: Parameters<typeof real.createLightMap>) => {
+      if (network.isGone) throw new Error('gone');
+      return real.createLightMap(...of);
+    },
+  };
+});
 
 type Towers = State['towers'];
 const lampAt = ({ q, r }: Hex, level = 0): Towers[number] => ({
@@ -23,7 +36,7 @@ const towersOn = (map: GameMap): Towers => {
 };
 
 /** What a shader reads there: how lit and how warm, 0 to 1. */
-function read({ night }: LightMap, { x, z }: { x: number; z: number }): { lit: number; warm: number } {
+function read({ night }: { readonly night: Night }, { x, z }: { x: number; z: number }): { lit: number; warm: number } {
   const { x: left, y: top, z: across, w: down } = night.litArea.value;
   const dots = night.litMap.value?.image.data as Uint8Array;
   const [column, row] = [(x - left) * across * DOTS - 0.5, (z - top) * down * DOTS - 0.5];
@@ -40,7 +53,10 @@ function read({ night }: LightMap, { x, z }: { x: number; z: number }): { lit: n
   return { lit: between(0), warm: between(2) };
 }
 
-const lightOn = (map: GameMap) => createLightMap(map, boundsOf(map));
+const lightOn = (map: GameMap, isLate = false): LightMap & { readonly night: Night } => {
+  const night = noNight();
+  return Object.assign(createLightMap(map, boundsOf(map), night, isLate), { night });
+};
 const HOME = landOf('nga-ba');
 
 describe('the light on the ground', () => {
@@ -97,7 +113,7 @@ describe('the light on the ground', () => {
   it('is painted only when an order changed something, and at once where nothing shall move', () => {
     const light = lightOn(HOME);
     const towers = towersOn(HOME);
-    const image = light.night.litMap.value as NonNullable<LightMap['night']['litMap']['value']>;
+    const image = light.night.litMap.value as NonNullable<Night['litMap']['value']>;
     light.show(towers);
     const { version } = image;
     light.show(towers);
@@ -105,5 +121,44 @@ describe('the light on the ground', () => {
     light.show([...towers]);
     expect(image.version).toBeGreaterThan(version);
     expect(light.turning).toBe(false);
+  });
+
+  it('comes slowly on a land that was seen in the dark before', () => {
+    const light = lightOn(HOME, true);
+    const lamp = spots(HOME)[0] as Hex;
+    light.show([lampAt(lamp)], 1000);
+    expect([read(light, toWorld(lamp.q, lamp.r)).lit, light.turning]).toEqual([0, true]);
+    light.turn(1300);
+    expect([read(light, toWorld(lamp.q, lamp.r)).lit, light.turning]).toEqual([1, false]);
+  });
+});
+
+describe('what paints it', () => {
+  const lamps = [lampAt(spots(HOME)[0] as Hex)];
+
+  it('may not come: the night is dark then, and it is asked for again', async () => {
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    const light = createLight(HOME, boundsOf(HOME));
+    network.isGone = true;
+    await light.load();
+    light.show(lamps, 1000);
+    light.turn(1000);
+    expect([light.night.litMap.value, light.turning]).toEqual([null, false]);
+    expect(warn).toHaveBeenCalledOnce();
+    network.isGone = false;
+    await light.load();
+    await light.load();
+    light.show(lamps, 2000);
+    expect(light.turning, 'the lamps go on slowly').toBe(true);
+    expect(light.night.litMap.value).not.toBeNull();
+    warn.mockRestore();
+  });
+
+  it('makes nothing for a land that was left meanwhile', async () => {
+    const light = createLight(HOME, boundsOf(HOME));
+    const coming = light.load();
+    light.dispose();
+    await coming;
+    expect(light.night.litMap.value).toBeNull();
   });
 });

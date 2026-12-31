@@ -21,7 +21,7 @@ import { type Chosen, createBlock, LIFT } from './block.ts';
 import { boundsOf, createCamera, leaveRoom, lookAt, NO_ROOM, type Room, seenAt, type View } from './camera.ts';
 import { createGhost, type Ghost } from './ghost.ts';
 import { buildBlock, buildLand, landMesh, withIslets } from './land.ts';
-import { createLightMap } from './lightmap.ts';
+import { createLight } from './lightmap.ts';
 import { TOWER_LOOKS } from './looks.ts';
 import { createMaterials, type Lamps } from './materials.ts';
 import { createPalette } from './paints.ts';
@@ -68,6 +68,8 @@ export interface LevelScene {
   resize(width: number, height: number, room?: Room, unit?: number): void;
   /** Turns the light to an hour, slowly when `now` is given. */
   setHour(hour: Hour, now?: number): void;
+  /** Asks for what shows the light of lamps by night, unless it is here. Without it a night is dark all over. */
+  loadLight(): Promise<void>;
   show(events: readonly GameEvent[], now: number): void;
   /** An order was taken: what it built grows. */
   answer(order: Command, now: number): void;
@@ -136,7 +138,7 @@ export function createScene(
   const bounds = boundsOf(map);
   const lamps: Lamps = { value: 1 };
   const palette = createPalette();
-  const light = createLightMap(map, bounds);
+  const light = createLight(map, bounds);
   const materials = createMaterials(palette, lamps, light.night);
 
   const scenery = withIslets(map);
@@ -240,6 +242,7 @@ export function createScene(
       sky.castAgain();
     },
     setHour: sky.setHour,
+    loadLight: light.load,
     show: actors.show,
     answer: actors.answer,
     clear() {
