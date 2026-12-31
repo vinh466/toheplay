@@ -11,13 +11,13 @@
       }
     },
     "nga-ba": {
-      "hash": "04d8f72ea8737be4b079aa033e986c4af109b27b68cfe8f444a24da470b8c3f2",
+      "hash": "2c6719e49fad4e0273cd14430b270aef9649c9a39836bb1dd1310581f3d8985d",
       "games": {
-        "mixed": 1045766162,
-        "bows": 1758876477,
-        "cannons": 3658606462,
-        "trader": 563713103,
-        "lights": 754619431
+        "mixed": 3426250703,
+        "bows": 1375341596,
+        "cannons": 2292925212,
+        "trader": 3808254203,
+        "lights": 807803523
       }
     },
     "crossroads": {

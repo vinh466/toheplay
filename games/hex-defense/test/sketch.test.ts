@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { build, type Rolldown } from 'vite';
 import { describe, expect, it } from 'vitest';
+import { FILES } from '../content/files.ts';
 import first from '../content/levels/first.json' with { type: 'json' };
 import { fromOffset, type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import { FORMAT, type Level, RULES, readLevel } from '../rules/level.ts';
@@ -137,8 +138,11 @@ const plain = (change: Readonly<Record<string, unknown>> = {}) => ({
 });
 
 describe('every sketch there is', () => {
-  it('counts the first level and the sixteen lands of the trial, whether they are levels by now or not', () => {
-    expect(files).toHaveLength(17);
+  it('counts the levels and the lands of the trial, and each once', () => {
+    const names = files.map(({ name }) => name.replace('.json', ''));
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toEqual(expect.arrayContaining(FILES.map(({ id }) => id)));
+    expect(names.length, 'lands that are no level yet').toBeGreaterThan(FILES.length);
   });
 
   it.each(files)('$name gives the cells in its file, and they are as they must be', ({ draft, map }) => {

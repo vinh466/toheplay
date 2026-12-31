@@ -374,7 +374,7 @@ describe('a storage that is full', () => {
     const browser = browserOf();
     const says = { leaves: false };
     const { bench, asked } = await browser.page(says);
-    await bench.open('start:nga-ba');
+    await bench.open('start:mong-ngua');
     bench.piece.edit(gold(100));
     expect(bench.keep()).toBe(true);
     const { key } = bench;

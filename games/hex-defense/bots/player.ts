@@ -3,7 +3,7 @@
 // They compare levels and numbers. They do not say what is fun.
 import { isShooter, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { type Command, command, newGame, type State, sellValue, step } from '../rules/game.ts';
-import { hexKey } from '../rules/hex.ts';
+import { type Hex, hexKey, lengthSquared } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { chance } from './chance.ts';
 import { type Field, fieldAt, fieldOf, judge, type Post } from './judge.ts';
@@ -157,7 +157,8 @@ function choose(
   for (const kind of kinds) {
     const first = TOWERS[kind][0];
     if (!first) continue;
-    for (const at of cellsInMind(field, isShooter(first) ? first.range : first.light, skill.places, draw)) {
+    const cells = isShooter(first) ? cellsBySight(field, first.range) : cellsBeside(field, first.light, posts);
+    for (const at of cellsInMind(cells, skill.places, draw)) {
       if (taken.has(at)) continue;
       const { q, r } = field.free[at] as { q: number; r: number };
       weigh([{ type: 'build', player: 0, q, r, kind }], kind, first.cost, gain({ at, kind, level: 0 }));
@@ -195,11 +196,21 @@ function choose(
 }
 
 /** The best cells for who sees all; for others some that chance brings to mind. */
-function cellsInMind(field: Field, range: number, places: number, draw: () => number): readonly number[] {
-  const cells = cellsBySight(field, range);
-  if (places >= SEES_ALL) return cells.slice(0, places);
+function cellsInMind(cells: readonly number[], places: number, draw: () => number): readonly number[] {
+  if (places >= SEES_ALL || cells.length === 0) return cells.slice(0, places);
   return Array.from({ length: places }, () => cells[Math.floor(draw() * cells.length)] as number);
 }
+
+/** Whoever wants a light wants it for the towers there are: of the cells that see a road, those near one that shoots. */
+const cellsBeside = (field: Field, light: number, posts: readonly Post[]): readonly number[] => {
+  const shooters = posts.filter(({ kind }) => isShooterKind(kind)).map(({ at }) => field.free[at] as Hex);
+  return cellsBySight(field, light).filter((at) => {
+    const { q, r } = field.free[at] as Hex;
+    return shooters.some((one) => lengthSquared(one.q - q, one.r - r) <= BESIDE * BESIDE);
+  });
+};
+/** In cells. */
+const BESIDE = 3;
 
 const cellsKept = new WeakMap<Field['free'], Map<number, readonly number[]>>();
 /** The free cells that see a road at this reach, those that see most of all roads first. */

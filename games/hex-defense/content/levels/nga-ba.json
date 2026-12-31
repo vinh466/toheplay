@@ -3,7 +3,7 @@
   "version": 1,
   "rules": 5,
   "id": "nga-ba",
-  "hash": "04d8f72ea8737be4b079aa033e986c4af109b27b68cfe8f444a24da470b8c3f2",
+  "hash": "2c6719e49fad4e0273cd14430b270aef9649c9a39836bb1dd1310581f3d8985d",
   "play": {
     "land": [
       "                 ",
@@ -74,8 +74,8 @@
       },
       {
         "groups": [
-          { "enemy": "walker", "count": 11, "gap": 24, "after": 0, "gate": 0 },
-          { "enemy": "walker", "count": 11, "gap": 24, "after": 60, "gate": 1 }
+          { "enemy": "walker", "count": 12, "gap": 22, "after": 0, "gate": 0 },
+          { "enemy": "walker", "count": 12, "gap": 22, "after": 60, "gate": 1 }
         ],
         "health": 140,
         "reward": 35
@@ -91,9 +91,9 @@
       {
         "groups": [
           { "enemy": "brute", "count": 3, "gap": 90, "after": 0, "gate": 0 },
-          { "enemy": "walker", "count": 16, "gap": 18, "after": 60, "gate": 1 }
+          { "enemy": "brute", "count": 3, "gap": 90, "after": 40, "gate": 1 }
         ],
-        "health": 200,
+        "health": 195,
         "reward": 40
       },
       {
@@ -101,46 +101,46 @@
           { "enemy": "walker", "count": 20, "gap": 16, "after": 0, "gate": 0 },
           { "enemy": "shell", "count": 6, "gap": 34, "after": 80, "gate": 1 }
         ],
-        "health": 240,
+        "health": 235,
         "reward": 45
       },
       {
         "groups": [
-          { "enemy": "brute", "count": 4, "gap": 80, "after": 0, "gate": 1 },
+          { "enemy": "brute", "count": 5, "gap": 70, "after": 0, "gate": 1 },
           { "enemy": "runner", "count": 22, "gap": 12, "after": 160, "gate": 0 }
         ],
-        "health": 290,
+        "health": 280,
         "reward": 50
       },
       {
         "groups": [
           { "enemy": "walker", "count": 24, "gap": 14, "after": 0, "gate": 0 },
-          { "enemy": "walker", "count": 24, "gap": 14, "after": 100, "gate": 1 }
+          { "enemy": "brute", "count": 5, "gap": 70, "after": 60, "gate": 1 }
         ],
-        "health": 350,
+        "health": 335,
         "reward": 55
       },
       {
         "groups": [
-          { "enemy": "brute", "count": 5, "gap": 70, "after": 0, "gate": 0 },
+          { "enemy": "brute", "count": 6, "gap": 64, "after": 0, "gate": 0 },
           { "enemy": "shell", "count": 8, "gap": 30, "after": 60, "gate": 1 },
           { "enemy": "runner", "count": 14, "gap": 14, "after": 260, "gate": 1 }
         ],
-        "health": 420,
+        "health": 400,
         "reward": 60
       },
       {
         "groups": [
           { "enemy": "walker", "count": 24, "gap": 14, "after": 0, "gate": 1 },
-          { "enemy": "brute", "count": 5, "gap": 60, "after": 60, "gate": 0 },
-          { "enemy": "brute", "count": 4, "gap": 60, "after": 120, "gate": 1 },
+          { "enemy": "brute", "count": 7, "gap": 54, "after": 60, "gate": 0 },
+          { "enemy": "brute", "count": 5, "gap": 60, "after": 120, "gate": 1 },
           { "enemy": "runner", "count": 24, "gap": 10, "after": 400, "gate": 0 }
         ],
-        "health": 500,
+        "health": 480,
         "reward": 0
       }
     ],
-    "strength": 50,
+    "strength": 71,
     "gold": 220,
     "lives": 20,
     "towers": ["arrow", "cannon", "frost", "lamp"],

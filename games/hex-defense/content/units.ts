@@ -63,9 +63,9 @@ export const TOWERS: Readonly<Record<ShooterKind, readonly Shooter[]> & Record<L
     { cost: 110, range: cells(2.3), wait: 20, damage: 14, onIce: 100, splash: cells(1.1), slow: 44, flight: 4 },
   ],
   lamp: [
-    { cost: 60, light: cells(2) },
-    { cost: 50, light: cells(2.7) },
-    { cost: 80, light: cells(3) },
+    { cost: 30, light: cells(2) },
+    { cost: 30, light: cells(2.7) },
+    { cost: 50, light: cells(3) },
   ],
 };
 

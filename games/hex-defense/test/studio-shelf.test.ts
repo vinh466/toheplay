@@ -239,8 +239,8 @@ describe('the server', () => {
     expect((await send('GET', '/')).text).toBe('<p>');
     const { levels, starts } = JSON.parse((await send('GET', '/shelf')).text);
     expect(levels.map(({ id }: { id: string }) => id)).toEqual(FILES.map(({ id }) => id));
-    // The first level was never a sketch of the trial; the others begin as one, and are no start any more.
-    expect(starts).toHaveLength(17 - FILES.length);
+    // What is a level by now is no start any more.
+    expect(starts).toHaveLength(sketches().filter(({ name }) => !FILES.some(({ id }) => `${id}.json` === name)).length);
     for (const path of ['/../package.json', '/%2e%2e/package.json', '/levels/first', '/levels']) {
       expect((await send('GET', path)).status, path).toBe(404);
     }

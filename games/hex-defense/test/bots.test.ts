@@ -276,7 +276,7 @@ const MISSED = {
   'the good player always wins (98 of 100)': ['3.2 bon-cua: 66', '3.4 hai-cang: 96'],
   'the weak player wins 85 at "Dễ", but for the last chapter': [
     '1.1 first: 79',
-    '1.3 nga-ba: 79',
+    '1.3 nga-ba: 78',
     '1.4 mong-ngua: 80',
     '2.1 doi-bac-thang: 83',
     '2.2 song-cau: 63',
