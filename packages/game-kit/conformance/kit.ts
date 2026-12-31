@@ -89,6 +89,8 @@ export interface FrameRecord {
    * private file system) is recorded as a fact only: the contract does not name it yet.
    */
   storage: StorageCall[];
+  /** When the document sent `ready`, as `Date.now()`: earlier than the hub's `readyAt`, which is when it was heard. */
+  readyAt: number | null;
 }
 
 /** One call the recorder saw. */
@@ -107,7 +109,7 @@ export interface StorageCall {
  * Init scripts do not run in a service worker: `listStorage` covers what a worker writes.
  */
 export function instrument(): void {
-  const record: FrameRecord = { violations: [], errors: [], received: [], storage: [] };
+  const record: FrameRecord = { violations: [], errors: [], received: [], storage: [], readyAt: null };
   Object.defineProperty(globalThis, '__toheConformance', { value: record });
   const note = (api: string, detail: unknown, urls?: string[]) => {
     record.storage.push({ api, detail: String(detail).slice(0, 300), ...(urls ? { urls } : {}) });
@@ -163,6 +165,11 @@ export function instrument(): void {
   wrap(scope.Cache?.prototype, 'addAll', 'Cache.addAll', (args) => all(args).join(' '), all);
   // The origin private file system: any use fails the storage check (contract §11, Q-025).
   wrap(scope.StorageManager?.prototype, 'getDirectory', 'navigator.storage.getDirectory', () => '');
+  const post = MessagePort.prototype.postMessage as (this: MessagePort, ...args: unknown[]) => void;
+  MessagePort.prototype.postMessage = function (this: MessagePort, ...args: unknown[]) {
+    if ((args[0] as { type?: unknown } | null)?.type === 'ready') record.readyAt ??= Date.now();
+    post.apply(this, args);
+  };
   addEventListener('securitypolicyviolation', (event) => {
     record.violations.push({ directive: event.violatedDirective, blocked: event.blockedURI, sample: event.sample });
   });
