@@ -195,9 +195,12 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   the picture is sent to the graphics card. Nothing is made or thrown away while playing.
 - **One small picture holds every colour,** 128 × 32: a corner names its column and how far down; the hour, the season
   and, in *td-coop*, the player's colour change the picture, not the corners.
-- **Lamplight is a picture of its own** *(td-light)*, 256 × 256, seen from above, drawn in one call however many lamps
-  burn; land, water and towers read it. No lamp is a real light. The rule of light reads the same list of lamps, and a
-  test holds the two together, cell by cell.
+- **Lamplight is a picture of its own,** 256 × 256, seen from above (`lighting.ts`). A script paints it, only when an
+  order changed what is lit, so lamps cost it no draw, however many burn. Land, water and enemies read it; towers do
+  not, for each stands on its own lit cell. No lamp is a real light. `rules/light.ts` alone says which cells are lit:
+  the rules, the picture, the lamp's card and the bots ask it, and a test holds the picture to it on every land.
+- **What a lamp would light** is lit road and an outline, worked out by the land's shader from the same distance in
+  cells as the rule.
 - **Whose land** *(td-coop)* is a picture too: one dot for each cell with its land, its sides that are borders, and
   whether it is free. The ground reads it and draws the line, the glow, the dimming and the lit road by itself, so
   borders cost no draw; only the flags are things.
@@ -337,6 +340,10 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   coming wave in full, the lesson. Without it the title, the land and the pause still work, and whoever asks for more is
   told. **Loaded beside the first picture:** what reads the models (`scene/reader.ts`), for the game can begin with
   plain shapes.
+- **What shows a night is a late file too** (`scene/lighting.ts` with `scene/night.ts`): it paints the light and writes
+  the night into the finished shaders, so a land by day keeps the lighter ones. It is asked for after the first picture
+  if a level that is here has a night or a lamp, and at once by a land that does. Without it a night is moonlit, the
+  same all over; the rules count on, the bars tell who is in the dark, and it is asked for again with each wave.
 - **"Back"** goes one step out at a time, at most three until the player is out (`client/back.ts`): what is open at a
   cell closes, the land goes to the pause, the settings to where they were opened, the islands and the end to the title.
   The pause and the title do not take it, so the player leaves

@@ -51,5 +51,30 @@ asks for its words, look and sound, `test/`. Pages under `docs/` are the master'
 
 ## Report
 
-The table of the lab with and without lamps, at 60, 70 and 80 percent; what the owner should look at: whether the dark
-is a pleasure or a nuisance after one game.
+Built 2026-12-31. **Still to come: the owner's game of level 3:** is the dark a pleasure or a nuisance; do lamps matter
+as much to a person as to the bots, for a part of what they are worth comes from how a bot places them; does it confuse
+that "Đèn" is both the tower and what one wins on an island.
+
+An enemy in the dark takes 70%. The two others were played too, each at the strength the lab finds for it:
+
+| In the dark | Strength of level 3 | Ordinary bot, with and without lamps | Weak at "Dễ" | The good one without lamps holds |
+| --- | --- | --- | --- | --- |
+| 60% | 70 | 86, 68 of 100 | 72 | 25% less |
+| **70%** | 71 | 79, 65 | 78 | 12% less |
+| 80% | 74 | 75, 64 | 75 | 15% less |
+
+- **A lamp is worth choosing:** 14 of 100 games more with lamps than without; asked were 10. More shells in the waves
+  gave them no more worth.
+- **Below its target:** the weak bot at "Dễ" wins 78 of 85 `[A]`. It is in the list of what is missed
+  (`test/bots.test.ts`), with level 1 (79) and nine trial lands.
+- **Lamps cost three draws,** not the one asked for: one for the shape of each level, as for every tower. By night with
+  ten lamps 43 calls whole and 38 near; 67 and 61 in the picture that draws the shadows again; most triangles 268,659.
+- **Script before the first picture** grew by 2.2 kB, to 219.4 of 220. What shows a night is a file of its own, 2.5 kB.
+  Next, if room is needed: what plays the worth of a tower for its card (0.9), or the small map (1.0).
+- **A step** with 120 towers and 400 enemies takes as long as before, under 1 ms. The script time of a picture showed no
+  difference, on a busy machine `[A]`.
+- **By night one reads:** grey numbers at 4.8 to 10.3 to 1, bars at 5.4 and more, worked out from the colours. A lit
+  road is 1.72 to 1.76 times as bright as a dark one in both browsers; in snow, alone, 1.48.
+- **The rules are version 5,** so a game under way is dropped once; lamps won and settings stay. Level 1 has no night
+  any more: at its end one could not have built a lamp.
+- **Not tried:** a real phone; a person winning any of the three levels by these rules.
