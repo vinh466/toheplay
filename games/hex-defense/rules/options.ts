@@ -39,7 +39,7 @@ export function readOptions(read: Reader, value: unknown): MapOptions {
   const given = read.record(value, path, [...OPTION_IDS, 'open']);
   const listed = given.open === undefined ? [] : read.list(given.open, `${path}.open`, OPTION_IDS.length);
   const open = listed.map((id, i) => read.oneOf(id, `${path}.open.${i}`, OPTION_IDS));
-  if (new Set(open).size !== open.length) read.wrong(`${path}.open`);
+  if (new Set(listed).size !== listed.length) read.wrong(`${path}.open`);
   const own = eachOf((id) =>
     given[id] === undefined ? OPTIONS[id][0] : read.oneOf(given[id], `${path}.${id}`, OPTIONS[id]),
   );
