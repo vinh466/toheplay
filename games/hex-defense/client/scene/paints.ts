@@ -114,7 +114,7 @@ const GRADES: Readonly<Record<Hour, readonly number[]>> = {
 /** White shows the light's own colour, and the lights are coloured: what snow covers gives a part of it back. */
 const SNOW: Readonly<Record<Hour, readonly [number, number, number]>> = {
   day: [1, 1, 1],
-  dusk: [0.8, 0.98, 0.95],
+  dusk: [0.8, 0.83, 0.86],
   night: [1.2, 1.08, 0.62],
 };
 const PLACE: Readonly<Record<Hour, 0 | 1 | 2>> = { day: 0, dusk: 1, night: 2 };

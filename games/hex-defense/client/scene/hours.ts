@@ -39,7 +39,7 @@ const light = (
 /** The skies are dark enough for white words on them (4.5 to 1): the numbers above the map stand on the sky. */
 export const LIGHTS: Readonly<Record<Hour, Light>> = {
   day: light(['#1f6f8c', '#6fd0cf', '#eafaf4'], ['#ffe6c4', '#cfe0ff', '#8a7090'], [2.7, 1.3, 0.35, 0]),
-  dusk: light(['#35608f', '#8fa9b8', '#ffe2c2'], ['#ffbd94', '#d0b4ec', '#7c5478'], [2.3, 1.5, 0.7, 0]),
+  dusk: light(['#35608f', '#8fa9b8', '#ffe2c2'], ['#ffd2a0', '#c9c4f0', '#7c5478'], [2.3, 1.6, 0.7, 0]),
   night: light(['#12234a', '#2c5480', '#7fa6cc'], ['#bccbff', '#8e9fdc', '#5a4f80'], [2.1, 1.6, 1, 1]),
 };
 
