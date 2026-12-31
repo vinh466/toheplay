@@ -23,15 +23,15 @@ describe('a step', () => {
     expect(readStep('key ArrowLeft')).toEqual({ verb: 'key', key: 'ArrowLeft' });
     expect(readStep('run 2.5')).toEqual({ verb: 'run', seconds: 2.5 });
     expect(readStep('shot')).toEqual({ verb: 'shot', name: '' });
+    expect(readStep('size 844x390')).toEqual({ verb: 'size', width: 844, height: 390 });
     expect(readStep('keep trum')).toEqual({ verb: 'keep', scene: 'trum' });
   });
 
   it('that cannot be done says why and how it is written', () => {
     for (const text of ['', 'jump', 'tap', 'key', 'run', 'run 0', 'run -1', 'run 999', 'see all', 'keep', 'scene a'])
       expect(() => readStep(text), text).toThrow('usage: pnpm agent');
-    // The screen is 390 by 780: such a tap would touch nothing, and say nothing.
-    for (const text of ['tap 390,10', 'tap 10,780']) expect(() => readStep(text), text).toThrow('390 wide');
-    expect(readStep('tap 389,779')).toMatchObject({ verb: 'tap-at' });
+    for (const text of ['size', 'size 844', 'size 844x', 'size 100x390', 'size 390x9000'])
+      expect(() => readStep(text), text).toThrow('<width>x<height>');
   });
 
   it('never leaves its folder', () => {

@@ -15,7 +15,7 @@ import { type Account, beginSignIn, ensurePlayer } from '../sign-in.ts';
 import { openDevice, type State } from './browser.ts';
 import { giveSave, readScene, sceneFile, whyNotGiven, whyNotTaken, writeScene } from './scenes.ts';
 import { Screen, SETTLE_MS } from './screen.ts';
-import { limitOf, type Step } from './steps.ts';
+import { limitOf, SCREEN, type Size, type Step } from './steps.ts';
 import type { Target } from './target.ts';
 import { Trouble } from './trouble.ts';
 import { changesOf } from './words.ts';
@@ -58,6 +58,7 @@ export class Player {
   /** The builds the open page is made of, by part. */
   private readonly builds = new Map<string, string>();
 
+  private size: Size = SCREEN;
   /** Pictures nobody gave a name are counted on, so that a call does not write over those of the one before. */
   private shots = 0;
   private readonly limit: (step: Step) => number;
@@ -145,6 +146,12 @@ export class Player {
         await this.here.page.screenshot({ path });
         return [path];
       }
+      case 'size': {
+        const { width, height } = step;
+        this.size = { width, height };
+        // Before anything is open it is the size of what comes.
+        return this.screen ? this.changed(() => this.here.page.setViewportSize(this.size)) : [];
+      }
       case 'keep':
         return this.keep(step.scene);
       case 'close':
@@ -178,7 +185,7 @@ export class Player {
     const device = (await this.context?.storageState({ indexedDB: true })) ?? this.state;
     await this.leave();
     this.context = await openDevice(this.browser, device);
-    this.screen = await Screen.open(this.context, this.target.play, game, {
+    this.screen = await Screen.open(this.context, this.target.play, game, this.size, {
       trouble: (line) => this.trouble.note(line),
       document: (url, headers) => {
         const { host } = new URL(url);
