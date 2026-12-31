@@ -95,15 +95,17 @@ async function readyKeys(): Promise<Keys> {
   throw new Error(takenPort(keys.port, stack.holderOf(keys.port), !kept));
 }
 
-/** Builds a commit and keeps what it runs with: its compose file, its door, and what release.json says. */
+/** Keeps what a commit runs with, its compose file, its door and what release.json says, and builds its images. */
 async function prepare(commit: string, keys: Keys): Promise<Release> {
   const sources = unpack(root, commit);
-  await buildImages(sources, settings.project, commit, settings.folder);
   const headers = pathToFileURL(join(sources, 'packages/game-kit/src/headers.ts')).href;
   const kit = (await import(headers)) as typeof import('../packages/game-kit/src/headers.ts');
   const gameHeaders = kit.gameFileHeaders(playersOrigin(keys.port));
   const release = { commit, games: gamesIn(sources), gameHeaders };
+  // First what fails in a second, then what takes a minute.
   stack.keepRelease(release, join(sources, 'deploy/compose'));
+  stack.check(release, keys);
+  await buildImages(sources, settings.project, commit, settings.folder);
   return release;
 }
 
@@ -133,7 +135,6 @@ async function update(): Promise<void> {
   let isSwapped = false;
   try {
     const release = stack.built(commit) ?? (await prepare(commit, keys));
-    stack.check(release, keys);
     stack.keepKeys(keys);
     stack.migrate(release, keys);
     isSwapped = true;
