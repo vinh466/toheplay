@@ -2,7 +2,7 @@
 // cannons together are worth more than each looks; it finds out by trying, and leans towards what did best.
 import type { TowerKind } from '../content/units.ts';
 import type { Level } from '../rules/level.ts';
-import type { Lean, Outcome } from './player.ts';
+import type { Hurry, Lean, Outcome } from './player.ts';
 
 /** How much more or less it tries to think of one kind. */
 const MORE = 3;
@@ -11,6 +11,11 @@ const MORE = 3;
 export const leaningsFor = (kinds: readonly TowerKind[]): Lean[] => [
   {},
   ...kinds.flatMap((kind) => [{ [kind]: MORE }, { [kind]: 1 / MORE }, { [kind]: 0 }]),
+];
+/** How it tries to finish one tower before others: none, and one of each kind, a little or as soon as it can. */
+export const hurriesFor = (kinds: readonly TowerKind[]): Hurry[] => [
+  {},
+  ...kinds.flatMap((kind) => [1.5, 2, 3].map((by) => ({ [kind]: by }))),
 ];
 
 /** How far games went: the waves held, and of those that were won the lives left, both as parts of a whole. */
@@ -21,14 +26,18 @@ export const howFar = (level: Level, played: readonly Outcome[]): number =>
     0,
   ) / played.length;
 
-/** The leaning that goes farthest. `play` must play the same games each time. */
-export async function practise(
+/** The way of these that goes farthest. `play` must play the same games each time. */
+export async function bestOf<Way>(
+  level: Level,
+  ways: readonly Way[],
+  play: (way: Way) => Promise<readonly Outcome[]>,
+): Promise<Way> {
+  const tried = await Promise.all(ways.map(async (way) => ({ way, far: howFar(level, await play(way)) })));
+  return tried.reduce((best, one) => (one.far > best.far ? one : best)).way;
+}
+/** How it leans on a level where these kinds may be built. */
+export const practise = (
   level: Level,
   kinds: readonly TowerKind[],
   play: (lean: Lean) => Promise<readonly Outcome[]>,
-): Promise<Lean> {
-  const tried = await Promise.all(
-    leaningsFor(kinds).map(async (lean) => ({ lean, far: howFar(level, await play(lean)) })),
-  );
-  return tried.reduce((best, one) => (one.far > best.far ? one : best)).lean;
-}
+): Promise<Lean> => bestOf(level, leaningsFor(kinds), play);

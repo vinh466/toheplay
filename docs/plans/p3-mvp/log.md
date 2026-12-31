@@ -785,3 +785,8 @@ Append-only. Newest last.
   0.6 s instead of 1.8), ready after 5 s instead of 20, one call from a changed file to a picture in the middle of a
   wave in 6 s, time held between calls without losing any of the game's. Two packets:
   [`uat-stack`](packets/uat-stack.md) and [`dev-form`](packets/dev-form.md), side by side with `td-forms`.
+- **2027-01-01. `uat` stands** (`uat-stack`, #82), on `main`, for the owner: brought up in 38 s, and an agent came in by
+  an invite and opened all three games. The second reader had found six ways in which a failed update could lose the
+  keys, leave nothing running or say something untrue; all were mended before the real one was made.
+- **2027-01-01. The rules of the last forms are in** (`td-forms`, first half): nine records, four aims, options of a
+  map, bots that choose, a lab that measures. No level opens them until they can be seen.

@@ -51,7 +51,8 @@ Parts not in the code name the packet that brings them, in *italics*.
 | `waves` | Groups (which enemy, how many, how far apart, when, from which gate), health in percent, reward |
 | `strength` | Percent on the health of all its enemies, over what each wave says. [The lab](hex-defense.md#the-lab) finds it |
 | `gold`, `lives`, `towers` | What one starts with, and what may be built |
-| Later | Whose land *(td-coop)*; the map's rules and which are open *(td-forms)* |
+| `options` | If given, there are last forms: `forms` 3, 2 or 0 to choose from, `each` `once` or `any`, `aims` true or false, and `open`, the names of those that whoever starts the game may choose. What is left out is the first of these; `open` is then empty |
+| Later | Whose land *(td-coop)* |
 
 - **The cells are the truth, not the sketch:** a newer tool may draw the same sketch otherwise. Every sketch in the
   repository is drawn again on each commit and must give the cells beside it; the Studio says so when it opens a pack

@@ -3,8 +3,14 @@
 import type { Level } from '../rules/level.ts';
 import type { Outcome } from './player.ts';
 
-/** The same level with its enemies made stronger or weaker. */
-export const withStrength = (level: Level, strength: number): Level => ({ ...level, strength });
+/** The same level with its enemies made stronger or weaker; those of the first `spared` waves stay as they are. */
+export const withStrength = (level: Level, strength: number, spared = 0): Level => ({
+  ...level,
+  strength,
+  waves: level.waves.map((wave, i) =>
+    i < spared ? { ...wave, health: Math.max(1, Math.round((wave.health * level.strength) / strength)) } : wave,
+  ),
+});
 
 /** The part of the games that are won at a strength, from 0 to 1. */
 export type Rate = (strength: number) => Promise<number>;
@@ -17,11 +23,17 @@ const MOST = 1000;
 
 /**
  * The largest strength at which at least `wish` of the games are won, to a part of itself. `rate` must play the same
- * games each time it is asked, or luck decides which half is kept.
+ * games each time it is asked, or luck decides which half is kept. `least` and `most`: where to look for it.
  */
-export async function findStrength(rate: Rate, wish: number, within = 0.01): Promise<number> {
-  let low = LEAST;
-  let high = MOST;
+export async function findStrength(
+  rate: Rate,
+  wish: number,
+  within = 0.01,
+  least = LEAST,
+  most = MOST,
+): Promise<number> {
+  let low = least;
+  let high = most;
   while (high - low > Math.max(1, Math.floor(low * within))) {
     // By halves of the ratio, not of the difference: from 10 to 20 is as far as from 100 to 200.
     const middle = Math.min(high - 1, Math.max(low + 1, between(low, high)));

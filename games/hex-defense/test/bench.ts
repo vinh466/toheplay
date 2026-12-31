@@ -1,10 +1,12 @@
 // The bench of the balance: the campaign as the game's page draws it, on the sixteen lands of the trial. Most of them
 // are no levels of the game yet (td-content), but numbers that hold on one small island only are worth little. One that
 // has become a level is played as that, and no more here. All of the bench is by day: a night is made for its level.
-// Last forms join with their packet; bosses where the table names one, the others with the packets that bring them.
+// No land opens last forms (tools/forms.ts asks what those are worth); bosses where the table names one, the others with the packets that bring them.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { CHOOSES } from '../bots/forms.ts';
 import { SKILLS } from '../bots/player.ts';
+import { FORMS } from '../content/forms.ts';
 import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
 import { ENEMIES, type EnemyKind, LIGHT, TOWERS } from '../content/units.ts';
 import type { Group, Level, Wave } from '../rules/level.ts';
@@ -110,7 +112,10 @@ export function playedWith(): string {
     ...rest,
     level,
   }));
-  return createHash('sha256').update(JSON.stringify({ TOWERS, LIGHT, ENEMIES, SKILLS, levels })).digest('hex');
+  // The last forms, and how each player chooses one, only count where a level allows any.
+  const forms = levels.some(({ level }) => level.options) ? { FORMS, CHOOSES } : {};
+  const all = { TOWERS, LIGHT, ENEMIES, SKILLS, levels, ...forms };
+  return createHash('sha256').update(JSON.stringify(all)).digest('hex');
 }
 
 function bench(): Try[] {

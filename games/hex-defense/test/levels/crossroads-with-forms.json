@@ -1,0 +1,67 @@
+{
+  "format": "thu-thanh/level",
+  "version": 1,
+  "rules": 6,
+  "id": "crossroads-with-forms",
+  "hash": "c66a1f2df3994352331919f7b2f58a93d5e8a313ac04648316e78feb176fc5ac",
+  "play": {
+    "land": [
+      ".#..  ..#..",
+      "t#......#..",
+      "..#.....#.o",
+      ".#.....##..",
+      "..#....#.#.",
+      "t.#####..##",
+      ".....#....#",
+      "....#...##o",
+      ".....#...#.",
+      "t....#..#..",
+      " .....#.#..",
+      " ....###..."
+    ],
+    "gates": [
+      { "at": [1, 0], "ways": ["1121100121112"] },
+      { "at": [8, 0], "ways": ["1222233121112", "121110223122233"] }
+    ],
+    "waves": [
+      {
+        "groups": [
+          { "enemy": "walker", "count": 12, "gap": 20, "after": 0, "gate": 0 },
+          { "enemy": "shell", "count": 12, "gap": 24, "after": 10, "gate": 1 }
+        ],
+        "health": 300,
+        "reward": 30
+      },
+      {
+        "groups": [
+          { "enemy": "runner", "count": 14, "gap": 12, "after": 0, "gate": 1 },
+          { "enemy": "brute", "count": 6, "gap": 50, "after": 60, "gate": 0 }
+        ],
+        "health": 400,
+        "reward": 35
+      },
+      {
+        "groups": [
+          { "enemy": "walker", "count": 30, "gap": 9, "after": 0, "gate": 1 },
+          { "enemy": "mother", "count": 1, "gap": 1, "after": 60, "gate": 0 }
+        ],
+        "health": 500,
+        "reward": 40
+      },
+      {
+        "groups": [
+          { "enemy": "shell", "count": 16, "gap": 18, "after": 0, "gate": 0 },
+          { "enemy": "boulder", "count": 2, "gap": 200, "after": 30, "gate": 1 }
+        ],
+        "health": 600,
+        "reward": 0
+      }
+    ],
+    "strength": 300,
+    "gold": 5000,
+    "lives": 200,
+    "towers": ["cannon", "arrow", "frost"],
+    "look": { "season": "green", "hours": [{ "from": 0, "hour": "day" }, { "from": 3, "hour": "night" }] },
+    "options": { "forms": 3, "each": "once", "aims": true, "open": ["forms", "each"] }
+  }
+}

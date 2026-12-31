@@ -66,6 +66,8 @@ const isPlay = isRecordOf({
   lives: isNumber,
   towers: isListOf(isText, MANY),
   look: isRecordOf({ season: isText, hours: isListOf(isRecordOf({ from: isNumber, hour: isText }), MANY) }),
+  // Not edited here yet; what is wrong in it is a fault like any other.
+  'options?': isRecord,
 });
 
 export function isLikeALevel(sketch: unknown, play: unknown): boolean {

@@ -38,7 +38,7 @@ export function reader(report: (path: string) => void) {
       wrong(path);
       return '';
     },
-    oneOf<T extends string>(value: unknown, path: string, names: readonly T[]): T {
+    oneOf<T extends string | number | boolean>(value: unknown, path: string, names: readonly T[]): T {
       const found = names.find((name) => name === value);
       if (found === undefined) wrong(path);
       return found ?? (names[0] as T);
