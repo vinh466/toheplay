@@ -3,8 +3,14 @@
 import type { Level } from '../rules/level.ts';
 import type { Outcome } from './player.ts';
 
-/** The same level with its enemies made stronger or weaker. */
-export const withStrength = (level: Level, strength: number): Level => ({ ...level, strength });
+/** The same level with its enemies made stronger or weaker; those of the first `spared` waves stay as they are. */
+export const withStrength = (level: Level, strength: number, spared = 0): Level => ({
+  ...level,
+  strength,
+  waves: level.waves.map((wave, i) =>
+    i < spared ? { ...wave, health: Math.max(1, Math.round((wave.health * level.strength) / strength)) } : wave,
+  ),
+});
 
 /** The part of the games that are won at a strength, from 0 to 1. */
 export type Rate = (strength: number) => Promise<number>;

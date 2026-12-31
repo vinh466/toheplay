@@ -40,7 +40,7 @@ const PLAIN = { onIce: 100, splash: 0, slow: 0 } as const;
 
 export const FORMS = {
   /** Mưa Tên. */
-  rain: { ...PLAIN, of: 'arrow', cost: 200, range: cells(2.9), wait: 9, damage: 33, flight: 3, targets: 3 },
+  rain: { ...PLAIN, of: 'arrow', cost: 200, range: cells(2.9), wait: 9, damage: 25, flight: 3, targets: 3 },
   /** Nỏ Thần. */
   bolt: {
     ...{ ...PLAIN, of: 'arrow', cost: 200, range: cells(3.1), wait: 27, damage: 95, flight: 3 },
@@ -48,7 +48,7 @@ export const FORMS = {
   },
   /** Mắt Cú. */
   owl: {
-    ...{ ...PLAIN, of: 'arrow', cost: 200, range: cells(4.6), wait: 19, damage: 125, flight: 4 },
+    ...{ ...PLAIN, of: 'arrow', cost: 200, range: cells(4.6), wait: 19, damage: 115, flight: 4 },
     ...{ aim: 'strongest', pierces: true },
   },
   /** Dầu Lửa. */

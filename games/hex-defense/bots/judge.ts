@@ -52,10 +52,15 @@ export interface Field {
   readonly attentions: Map<number, Attention>;
 }
 
-/** The same field with its enemies made stronger or weaker. */
-export const fieldAt = (field: Field, strength: number): Field => ({
+/** The same field with its enemies made stronger or weaker; those of the first `spared` waves stay as they are. */
+export const fieldAt = (field: Field, strength: number, spared = 0): Field => ({
   ...field,
-  level: withStrength(field.level, strength),
+  level: withStrength(field.level, strength, spared),
+  columns: field.columns.map((wave, i) =>
+    i < spared
+      ? wave.map((column) => ({ ...column, health: (column.health * field.level.strength) / strength }))
+      : wave,
+  ),
 });
 
 export function fieldOf(level: Level): Field {

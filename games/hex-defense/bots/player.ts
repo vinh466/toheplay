@@ -80,6 +80,8 @@ export interface Rules {
   readonly hurry?: Hurry;
   /** How strong the enemies are, in place of what the level says. */
   readonly strength?: number;
+  /** The enemies of so many waves at the start are as strong as the level says all the same. */
+  readonly spared?: number;
   /** What the game allows, in place of what the level says. */
   readonly options?: MapOptions;
   /** The last forms it may take, and how it chooses; if not given, all the game allows, and as such a player does. */
@@ -93,7 +95,10 @@ export interface Rules {
 export function playerOf(level: Level) {
   const field = fieldOf(level);
   return (who: Who, seed: number, rules: Rules = {}): Outcome =>
-    play(fieldAt(field, rules.strength ?? level.strength), SKILLS[who], chance(seed), { by: CHOOSES[who], ...rules });
+    play(fieldAt(field, rules.strength ?? level.strength, rules.spared), SKILLS[who], chance(seed), {
+      by: CHOOSES[who],
+      ...rules,
+    });
 }
 
 function play(field: Field, skill: Skill, draw: () => number, rules: Rules): Outcome {

@@ -99,7 +99,7 @@ export type State = {
   /** The step the wave under way started. */
   waveStep: number;
   nextId: number;
-  /** Another list whenever one is built, raised or sold, and only then: what they light is kept by it (light.ts). */
+  /** Another list whenever one is built, raised, given its last form or sold: what they light is kept by it (light.ts). */
   towers: Tower[];
   foes: Foe[];
   shots: Shot[];

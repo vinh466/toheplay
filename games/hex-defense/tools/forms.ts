@@ -5,6 +5,8 @@
 //   --try 'rain.damage=30,…'     with other numbers, for this run only
 //   --only first,nga-ba          these levels only
 //   --forms rain,bolt            these forms only, and not all of them together
+//   --late                       only the waves from the seventh on are made stronger. Most games are lost in the fifth or
+//                                the sixth, where a form of a dear tower has hardly come; this tells what it does later
 //   --any                        any number of towers may take the same form, and not one for each player
 //   --games 40                   so many games for each number, and not 24
 import type { Crew } from '../bots/crew.ts';
@@ -22,6 +24,8 @@ const option = (name: string): string | undefined => {
 };
 const GAMES = Number(option('--games') ?? 24);
 const WITHIN = 0.02;
+/** So many waves at the start are as strong as the level says, whatever the others are. */
+const SPARED = process.argv.includes('--late') ? 6 : 0;
 /** So many games it practises with each way to think of a form. */
 const PRACTICE = 14;
 /** The first game that counts: it has not practised with that one or those after it. */
@@ -53,18 +57,20 @@ interface Found {
   readonly waves: Readonly<Record<string, readonly (readonly number[])[]>>;
 }
 
-async function measure({ play }: Crew, { id, place, level }: (typeof TRIES)[number]): Promise<Found> {
+async function measure(crew: Crew, { id, place, level }: (typeof TRIES)[number]): Promise<Found> {
+  const play = (at: number, games: number, rules: Rules, first = 0) =>
+    crew.play(id, at, 'good', games, { ...rules, spared: SPARED }, first);
   const half = async (rules: Rules, within: number) =>
-    findStrength(async (at) => wonOf(await play(id, at, 'good', 10, rules)), 0.5, within);
+    findStrength(async (at) => wonOf(await play(at, 10, rules)), 0.5, within);
   // It has practised where it wins every other game, as in balance.ts, and does so once: what it learnt of the towers is
   // the same for every form, or chance in the practice would be taken for the worth of a form.
   const match = await half({}, 0.1);
-  const own = await practise(level, level.towers, (lean) => play(id, match, 'good', 10, { lean }));
+  const own = await practise(level, level.towers, (lean) => play(match, 10, { lean }));
   const middle = await half({ lean: own }, 0.05);
   const [least, most] = [Math.round(middle * 0.6), Math.round(middle * 2.5)];
   /** The same game, stronger and weaker, until it is known where it is lost. */
   const holds = (rules: Rules, seed: number) =>
-    findStrength(async (at) => wonOf(await play(id, at, 'good', 1, rules, seed)), 1, WITHIN, least, most);
+    findStrength(async (at) => wonOf(await play(at, 1, rules, seed)), 1, WITHIN, least, most);
   /**
    * Whether it pays here to finish one tower before others, and of which kind, it has practised as well, with the forms
    * and without. Or what is good of that habit would be taken for the worth of a form.
@@ -72,7 +78,7 @@ async function measure({ play }: Crew, { id, place, level }: (typeof TRIES)[numb
   const learnt = async ({ forms, ...rules }: Rules, also: readonly Rules[] = []): Promise<Rules> => {
     const kinds = forms ? [...new Set(forms.map((form) => formOf(form).of))] : level.towers.filter(isShooterKind);
     const ways = hurriesFor(kinds).map((hurry): Rules => ({ ...rules, ...(forms && { forms }), hurry, lean: own }));
-    return bestOf(level, [...ways, ...also], (way) => play(id, middle, 'good', PRACTICE, way));
+    return bestOf(level, [...ways, ...also], (way) => play(middle, PRACTICE, way));
   };
   const without = await learnt({});
   const all = await Promise.all(
@@ -80,7 +86,7 @@ async function measure({ play }: Crew, { id, place, level }: (typeof TRIES)[numb
       const way = WAYS[name] as Rules;
       // Whoever has the form may still do as without it.
       const rules = way.options ? await learnt(way, [without, { ...way, ...without }]) : without;
-      const played = await play(id, middle, 'good', GAMES, rules, UNSEEN);
+      const played = await play(middle, GAMES, rules, UNSEEN);
       return {
         name,
         waves: played.map(({ forms = [] }) => forms.map(({ wave }) => wave)),
