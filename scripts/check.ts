@@ -2,8 +2,8 @@
 // side, for before a commit. Nothing is left out for not having changed: turbo knows what every package's types and
 // tests read (turbo.json, and scripts/check.test.ts holds it to that) and answers from its cache where that is as it was.
 //
-// The slow test files are those named `*.int.test.ts`, which start a database, and those of a project called `slow` in a
-// package's vitest.config.ts. `pnpm verify` runs them all, and so does CI.
+// The slow test files are those named `*.int.test.ts`, which start a database or many programs, and those of a project
+// called `slow` in a package's vitest.config.ts. `pnpm verify` runs them all, and so does CI.
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 
@@ -31,7 +31,7 @@ export const CHECKS: readonly Check[] = [
     ...(['tests', 'test', SHARE.packages, '--'] as const),
     ...['--project', '!slow', '--exclude', '**/*.int.test.ts', '--passWithNoTests', SHARE.files],
   ),
-  { name: 'scripts', command: 'node', args: ['--test', 'scripts/*.test.ts'] },
+  { name: 'scripts', command: 'node', args: ['--test', 'scripts/!(*.int).test.ts'] },
   { name: 'boundaries', command: 'node', args: ['scripts/check-boundaries.ts'] },
   { name: 'docs', command: 'node', args: ['scripts/check-docs.ts'] },
 ];

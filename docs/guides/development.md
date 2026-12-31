@@ -73,7 +73,8 @@ this machine, one per worktree, and needs Docker and Playwright's Chromium ([End
 
    `pnpm agent dev …` is the same and a second or two slower. The first call starts a browser: 5 to 10 s more.
 3. **Change the code and give the same call again.** `open` and `scene` build what changed and load it: about 3 s.
-4. **Before you commit:** `pnpm check`. It takes 15 to 20 s, a minute the first time. CI runs the rest.
+4. **Before you commit:** `pnpm check`. It takes 6 s and the tests of what you changed; a minute the first time. CI runs
+   the rest.
 5. **After the merge** the master runs `pnpm uat update`, plays what is new there, and tells the owner what to try
    ([uat](#uat)).
 

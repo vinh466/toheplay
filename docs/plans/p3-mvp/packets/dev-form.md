@@ -58,7 +58,7 @@ why; what a game that is not built with Vite would need.
 
 How it is used is in the [guide](../../../guides/development.md#the-agents-loop). On this machine: ready after 4 s; one
 call with a scene, a tap, five seconds of a wave and a picture 15 s the first time, when the browser starts, and about
-3 s after that; `pnpm check` 15 to 30 s, a minute when nothing is in turbo's cache.
+3 s after that; `pnpm check` 6 s and the tests of what changed, a minute when nothing is in turbo's cache.
 
 - **V1:** a form runs only if the one at the port in `.dev/dev.json` answers with the pid written there, so a file left
   behind by one that was killed, or a foreign program with its pid, misleads nobody.
