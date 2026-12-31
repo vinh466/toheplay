@@ -82,6 +82,29 @@ describe('what a tower is worth at a cell', () => {
     expect(Math.abs((health - least) / health - told) * health).toBeLessThanOrEqual(TOWERS.cannon[0]?.damage ?? 0);
   });
 
+  it('watches the road as far as a bolt flies: what it is worth is what a wave loses to it', () => {
+    // One long line, too strong to fall, and one tower that has the form.
+    const group = { enemy: 'walker', count: 9, gap: 16, after: 0, gate: 0 } as const;
+    const level: Level = {
+      ...LEVEL,
+      strength: 100_000,
+      waves: [{ ...(LEVEL.waves[0] as Level['waves'][number]), groups: [group] }],
+    };
+    let [told, took] = [0, 0];
+    for (const { q, r } of spots(level.map).slice(0, 12)) {
+      const state = rich(level);
+      const tower = { q, r, kind: 'arrow', level: 2, player: 0, form: 'bolt', spent: 0, cooldown: 0 } as const;
+      told += createTrials(level).worthOf(state, tower, 'arrow', 2, 'bolt').crowd;
+      state.towers = [{ ...tower }];
+      command(level, state, { type: 'wave', player: 0 });
+      for (let i = 0; i < 20_000 && state.phase === 'wave'; i++)
+        for (const event of step(level, state))
+          if (event.type === 'hit') took += event.took / healthOf(level, 1, 'walker');
+    }
+    expect(told / took).toBeGreaterThan(0.93);
+    expect(told / took).toBeLessThan(1.07);
+  });
+
   it('changes nothing in the game', () => {
     const state = rich();
     command(LEVEL, state, { type: 'build', player: 0, kind: 'frost', q: best.q, r: best.r });
