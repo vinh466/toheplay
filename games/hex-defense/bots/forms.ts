@@ -1,7 +1,7 @@
 // How a machine player chooses a last form for a tower. By the card: it weighs a form like any other tower, by its
-// numbers (judge.ts), and corrects that by the card (rules/trial.ts), which knows what its deeds do at this cell. Blindly: it takes one that chance names, and thinks of it as of
-// one more such tower on the same cell. The lab holds the two against each other: what the card tells is worth what the
-// first does better.
+// numbers (judge.ts), and corrects that by the card (rules/trial.ts), which knows what the form's deeds do at this cell.
+// Blindly: it takes one that chance names, and thinks of it as of one more such tower on the same cell. The lab holds the
+// two against each other (tools/forms.ts): what the card tells is worth what the first does better.
 import { type FormId, formOf } from '../content/forms.ts';
 import type { TowerKind } from '../content/units.ts';
 import { allowed, type State, type Tower } from '../rules/game.ts';

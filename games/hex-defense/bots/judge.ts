@@ -282,8 +282,10 @@ const numbersOf = ({ kind, level, form }: Post) => statsOf({ kind, level, ...(fo
 
 /** A defence, and what one more tower or a raised one would add to it. */
 export interface Judge {
-  /** The health a defence takes from all that come, or from those of a line, by this sum; for the tests, which hold it
-   * against the game. */
+  /**
+   * The health a defence takes from all that come, or from those of a line, by this sum; for the tests, which hold it
+   * against the game.
+   */
   readonly harm: (all: readonly Post[], line?: Line) => number;
   readonly gain: (next: Post, instead?: Post) => number;
   /** The health that the card's line of these enemies loses more, by this sum, if one stands there and not another. */
