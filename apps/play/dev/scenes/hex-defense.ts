@@ -1,14 +1,21 @@
 // The moments a person or an agent wants to begin at, as saves (packet dev-form, V9). A bot plays up to them by the
 // game's own rules, so a change of the rules or of a level, which drops every game under way, costs one command:
 //
-//   node games/hex-defense/scenes/make.ts
-import { playerOf } from '../bots/player.ts';
-import type { Lamps } from '../client/campaign.ts';
-import { readSave, writeSave } from '../client/save.ts';
-import { LEVELS } from '../content/levels.ts';
-import { isBoss } from '../content/units.ts';
-import { type Command, command, type GameEvent, newGame, type State, step } from '../rules/game.ts';
-import type { Level } from '../rules/level.ts';
+//   node apps/play/dev/scenes/make.ts hex-defense
+import { playerOf } from '../../../../games/hex-defense/bots/player.ts';
+import type { Lamps } from '../../../../games/hex-defense/client/campaign.ts';
+import { readSave, writeSave } from '../../../../games/hex-defense/client/save.ts';
+import { LEVELS } from '../../../../games/hex-defense/content/levels.ts';
+import { isBoss } from '../../../../games/hex-defense/content/units.ts';
+import {
+  type Command,
+  command,
+  type GameEvent,
+  newGame,
+  type State,
+  step,
+} from '../../../../games/hex-defense/rules/game.ts';
+import type { Level } from '../../../../games/hex-defense/rules/level.ts';
 
 /** Steps in a second. */
 const SECOND = 20;
@@ -76,3 +83,9 @@ export const MOMENTS: Readonly<Record<string, () => unknown>> = {
       ),
     ),
 };
+
+/** Why the game would not go on from this save, by the very reader it has; `undefined` when it does. */
+export const whyNot = (save: unknown): string | undefined =>
+  readSave(save, LEVELS).game
+    ? undefined
+    : 'it has no game under way, or one of other rules or of a level that changed';

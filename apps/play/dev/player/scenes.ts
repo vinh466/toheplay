@@ -1,14 +1,14 @@
 // Scenes (packet dev-form, V9): where in a game to begin, as the save of that moment, `games/<id>/scenes/<name>.json`. The
 // platform keeps every game's save, so every game can have them and none has to do anything for it.
 //
-// A game may drop a save, as Thủ Thành does when its rules have changed. Whether it would is something only the game
-// knows, so one that has scenes may say it: `games/<id>/scenes/taken.ts <file>` prints why the save is not taken up, or
-// nothing.
+// A game may drop a save, as Thủ Thành does when its rules have changed. Only its own reader knows whether it would, so
+// `dev/scenes/<id>.ts` asks that reader, for a game that has such a file.
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ask } from '../ask.ts';
 import { readable, run } from '../build.ts';
+import { isKnown } from '../scenes/of.ts';
 
 export interface SceneAt {
   readonly root: string;
@@ -39,18 +39,24 @@ export async function writeScene(at: SceneAt, save: unknown): Promise<string> {
   return file;
 }
 
+const JUDGE = join(import.meta.dirname, '../scenes/taken.ts');
+
 /** Why the game would not go on from this scene; `undefined` when it does, and a remark when nobody can tell. */
 export function whyNotTaken(at: SceneAt): Promise<{ why?: string; remark?: string }> {
-  const judge = join(dirname(sceneFile(at)), 'taken.ts');
-  if (!existsSync(judge)) return Promise.resolve({ remark: 'whether the game took it up is not known: see' });
+  if (!isKnown(at.game)) return Promise.resolve({ remark: 'whether the game took it up is not known: see' });
   return new Promise((done) => {
-    execFile(process.execPath, [judge, sceneFile(at)], { cwd: at.root, encoding: 'utf8' }, (error, stdout, stderr) => {
-      const said = stdout.trim();
-      if (said) done({ why: said });
-      else if (error)
-        done({ remark: `whether the game took it up could not be found out: ${readable(stderr, at.root)}` });
-      else done({});
-    });
+    execFile(
+      process.execPath,
+      [JUDGE, at.game, sceneFile(at)],
+      { cwd: at.root, encoding: 'utf8' },
+      (error, stdout, stderr) => {
+        const said = stdout.trim();
+        if (said) done({ why: said });
+        else if (error)
+          done({ remark: `whether the game took it up could not be found out: ${readable(stderr, at.root)}` });
+        else done({});
+      },
+    );
   });
 }
 

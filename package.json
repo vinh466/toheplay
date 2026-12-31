@@ -24,6 +24,7 @@
     "build": "turbo run build",
     "dev": "turbo run build --filter='./packages/*' --output-logs=errors-only && node apps/play/dev/main.ts",
     "agent": "node apps/play/dev/agent.ts",
+    "check": "node scripts/check.ts",
     "stack:up": "node scripts/stack.ts up",
     "stack:down": "node scripts/stack.ts down",
     "stack:reset": "node scripts/stack.ts reset",
