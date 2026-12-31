@@ -754,3 +754,14 @@ Append-only. Newest last.
   gorge. What a boss does is a record and one function, so the other three need no new rules of their own kind. Rules
   version 6, the game is 0.6.0: a game under way is dropped once, lamps won and settings stay. Next is `td-forms`, which
   has to make room in the first script before anything else; what a raised lamp should give (Q-072) waits for the owner.
+- **2026-12-31. The owner played level 4** and answered the three things asked about it, how the boss feels, how hard
+  the level is, and whether one sees her come on a phone: "3 điểm đều ổn nha" (all three points are fine). They ask
+  where we are, whether the platform can grow now, and whether games can be developed, tested and tried on it by
+  themselves.
+- **2026-12-31. A game from outside, tried for that answer:** 13 lines of script in an empty folder, with the SDK packed
+  by hand, no tool of ours. It passed conformance (38 checks, 22 s), stood on the shelf of the lab, was played, and its
+  save was in the database; the hub was not changed. In the way: the lab counts games by `package.json` and the hub by
+  `game.json`, so the lab failed until the folder had both; the SDK is not published, and needs `@toheplay/contract`
+  beside it; no `pnpm new-game`, no guide, no quick look without Docker and a build; a release names each game by hand
+  in `deploy/cluster/values.yaml`, `deploy/helm/toheplay/ci/values.yaml`, `apps/play/e2e/harness.ts` and
+  `scripts/conformance.ts`. All of it belongs to `game-frame` (M8), which is not built. The game was removed again.
