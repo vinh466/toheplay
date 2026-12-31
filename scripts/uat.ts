@@ -148,10 +148,19 @@ async function update(): Promise<void> {
       `${(error as Error).message}\n\n${commit} is not up; ${state}. Mend it on main, then: pnpm uat update`,
     );
   } finally {
-    const now = stack.installed();
-    stack.forgetAllBut([now?.current, now?.previous]);
+    tidy();
   }
   tell(commit, last?.current, keys);
+}
+
+/** Keeps what runs and the way back. Docker refuses to remove what a container still uses, which must hide no error. */
+function tidy(): void {
+  const now = stack.installed();
+  try {
+    stack.forgetAllBut([now?.current, now?.previous]);
+  } catch (error) {
+    console.error(`uat: some old images stay until the next update: ${(error as Error).message}`);
+  }
 }
 
 /** What the owner is told after an update. */

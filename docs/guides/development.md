@@ -43,6 +43,7 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 | `pnpm check:docs` | The knowledge-base check of ADR-0001 (`node scripts/check-docs.ts`). |
 | `pnpm lab studio` | Where the levels of Thủ Thành are drawn, on `http://localhost:7610/` (`TOHE_STUDIO_PORT`); no Docker; see [the Studio](../architecture/packs-and-studio.md#4-the-studio) |
 | `pnpm lab`, `pnpm lab open`, `pnpm lab shots` | The whole app on a throwaway stack, signed in; the same behind one link, to play in your own browser; and pictures of every screen; see [The agent's loop](#the-agents-loop). |
+| `pnpm uat <command>` | What is merged, on a stack that stays, for the owner to play; see [uat](#uat). |
 | `pnpm e2e` | The Play hub's end-to-end suite; see [End-to-end tests](#end-to-end-tests). Not part of `verify`. |
 | `pnpm conformance` | The browser suite of the Game Contract for every game; see [Conformance](#conformance). Not part of `verify`. |
 | `pnpm check:scripts` | The tests of `scripts/` (`node --test`). |
@@ -80,9 +81,9 @@ with free ports, so it works beside the dev stack and in several worktrees at on
   await (await context.newPage()).goto(lab.play);
   ```
 
-  `pnpm lab open` is for a person: it prints one link, `http://localhost:7600/` (`TOHE_LAB_PORT`), that opens the hub in
+  `pnpm lab open` is for a person: it prints one link, `http://localhost:7650/` (`TOHE_LAB_PORT`), that opens the hub in
   Chrome or Edge with that player signed in. It works from another machine through a tunnel: VS Code Remote SSH forwards
-  the port by itself, else `ssh -L 7600:127.0.0.1:7600 <host>`; the number must be the same on both sides. Signing out
+  the port by itself, else `ssh -L 7650:127.0.0.1:7650 <host>`; the number must be the same on both sides. Signing out
   and in again does not work there: run it again for a new player.
 
   Stop it with Ctrl+C or `kill <pid>` (the `pid` in the file). Killed outright, it still leaves no container and no
@@ -120,7 +121,7 @@ checks.
 
 | | A draft | Ready, and `main` |
 | --- | --- | --- |
-| `verify`, the compose file and the Caddyfile | always | always |
+| `verify`, the compose files and the Caddyfiles | always | always |
 | Only one game changed | the contract's suite for it, its own checks, its end-to-end tests | everything |
 | Anything else changed | all games, the whole end-to-end suite; the kit's self-test if the kit or what it stands on changed | everything |
 | Images, chart, the cluster | – | always |
@@ -128,7 +129,7 @@ checks.
 
 | Workflow | Side by side |
 | --- | --- |
-| `ci.yml` | `verify`; the compose file and the Caddyfile; conformance: the games, the self-test in each browser; each game's own checks, a machine for each of its scripts `engines:<name>`; the hub's end-to-end suite in four: each browser in two halves |
+| `ci.yml` | `verify`; the compose file and both Caddyfiles; conformance: the games, the self-test in each browser; each game's own checks, a machine for each of its scripts `engines:<name>`; the hub's end-to-end suite in four: each browser in two halves |
 | `delivery.yml` | the images, the chart, what a release would push; then the release on a throwaway cluster |
 
 - **Which suites a change needs** is `scripts/ci-plan.ts`; `DRAFT=true node scripts/ci-plan.ts origin/main` prints it.
@@ -250,6 +251,48 @@ Dev and tests run prod's version: PostgreSQL 18.7, `postgres:18.7-trixie`, pinne
 it). The image is Debian (glibc), like prod's CloudNativePG image, so text sorts the same. The API's integration tests
 read the image tag from that file, so both always run the same one. When prod moves to a new minor or major, change
 the tag there.
+
+## uat
+
+What is merged on `main`, run on this machine the way prod would run it, with accounts and saves that stay
+([ADR-0020](../decisions/0020-uat-and-dev-on-this-machine.md)). It is the owner's to play on; an agent brings each
+merge there and says what to try. `scripts/uat.ts` wraps `deploy/compose/uat.yaml` and `uat.Caddyfile`. Compose project
+`toheplay-uat`; it needs Docker, `git` and `tar`, and no Node modules.
+
+| Command | What it does | Costs about |
+| --- | --- | --- |
+| `pnpm uat update` | Fetch `main`, build its three images, migrate, swap them in, prove the pages. It ends with the address and what is new. | 1 to 2 min; away for 4 s |
+| `pnpm uat up`, `down` | Start what is there; remove the containers. Accounts and saves stay. | 16 s, 4 s |
+| `pnpm uat status` | The commit that runs, how each service does, and what `main` has more. | seconds |
+| `pnpm uat invite` | An invite for a new player, `--label <text>` for a note; also `list` and `revoke <id>`. | seconds |
+| `pnpm uat logs` | Follow the logs; a service's name for one. | |
+| `pnpm uat reset` | Remove every account and save, with keys and images. It asks for the project's name first. | 5 s |
+
+- **Its address** is `http://uat.toheplay.localhost:7600/play/`, and `http://localhost:7600` leads there. Everything
+  goes through that one port, the sign-in provider too, so a tunnel needs one: `ssh -L 7600:127.0.0.1:7600 <host>`, or
+  the port that VS Code forwards. The number must be the same on both sides.
+- **The port is chosen once**, at the first `update` (`TOHE_UAT_PORT`). The provider's address is part of every account,
+  so on another port nobody would be found; another port is refused.
+- **Its keys, releases and build logs** are in `~/.local/state/toheplay-uat/`, one place for the machine and not one for
+  each worktree. Without `keys.json` nobody can sign in: when the data is there and the file is not, every command that
+  starts something says so and makes no other.
+- **When an update fails,** what ran before runs on or comes back, and the command says which. A migration that went
+  through is not undone.
+- **The way back** is `TOHE_UAT_REF=<commit> pnpm uat update`; the commit before is kept built. It is refused when a
+  migration came between.
+- **The first visit after an update** still plays a game's old build, the second the new one (Game Contract §11).
+- **An invite needs a terminal,** for the code is never written into a log. A script gives it one:
+  `script -qec "pnpm uat invite" /dev/null`.
+- **To try the script itself,** give it a stack of its own: `TOHE_UAT_PROJECT=toheplay-uat-<name>` with a port, and
+  `pnpm uat reset` with the same name at the end.
+- **It takes** about 280 MB of memory, and 0.9 GB of disk for each of the two commits it keeps. Building side by side
+  loads every core: run it under the browsers' lock when suites run here (`flock /tmp/toheplay-browsers.lock`).
+
+### A new game
+
+A folder of `games/` with a `game.json` is a game, and the folder has the game's id as its name (`scripts/games.ts`).
+The hub, `uat`, the lab, conformance and CI find it by themselves. What still names games by hand is the chart's values,
+the dev settings and two lists of the suites: `pnpm check:scripts` fails and names the file and the game it lacks.
 
 ## API
 
