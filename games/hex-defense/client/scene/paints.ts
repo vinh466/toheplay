@@ -162,12 +162,14 @@ function graded(out: Color, colour: string, hour: Hour, [red, green, blue]: read
 
 export interface Palette {
   readonly image: DataTexture;
+  /** The same by day, whatever the hour: what lamplight brings back by night. */
+  readonly byDay: DataTexture;
   /** Paints the image for a moment between two hours. */
   paint(from: Hour, to: Hour, share: number, season: Season): void;
   dispose(): void;
 }
 
-export function createPalette(): Palette {
+function createImage() {
   const dots = new Uint8Array(COLUMNS * ROWS * 4).fill(255);
   const image = new DataTexture(dots, COLUMNS, ROWS);
   image.colorSpace = SRGBColorSpace;
@@ -181,7 +183,7 @@ export function createPalette(): Palette {
   };
   return {
     image,
-    paint(from, to, share, season) {
+    paint(from: Hour, to: Hour, share: number, season: Season) {
       for (const [column, usual] of Object.entries(PACK)) {
         const dressed = SEASONS[season][Number(column)];
         const [light, dark] = dressed ?? usual;
@@ -197,6 +199,23 @@ export function createPalette(): Palette {
       }
       image.needsUpdate = true;
     },
-    dispose: () => image.dispose(),
+  };
+}
+
+export function createPalette(): Palette {
+  const [now, day] = [createImage(), createImage()];
+  let dressed: Season | undefined;
+  return {
+    image: now.image,
+    byDay: day.image,
+    paint(from, to, share, season) {
+      now.paint(from, to, share, season);
+      if (season !== dressed) day.paint('day', 'day', 0, season);
+      dressed = season;
+    },
+    dispose() {
+      now.image.dispose();
+      day.image.dispose();
+    },
   };
 }

@@ -78,14 +78,16 @@ const LINE = new Color('#ffffff');
 const either = (columns: readonly number[]): string => columns.map((column) => `column == ${column}.0`).join(' || ');
 const GROUND = either([...Array(COLUMNS).keys()].filter(isGround));
 /**
- * How the night looks, for what is lit so much and so warm: the dark is deep and blue but never black, and lamplight is
- * gold on whatever it falls. What glows by itself, an enemy's eyes too, is not dimmed; eyes even stand out.
+ * How the night looks, for what is lit so much and so warm. The dark is moonlight: blue, deep and never black. Lamplight
+ * brings back the colours of the day (`own`) and lays gold on them, most beside the lamp. `falls` is how much light falls
+ * on the face, so hills and trees keep their shape in both. What glows by itself, an enemy's eyes too, is not dimmed;
+ * eyes even stand out.
  */
 const BY_NIGHT = `
-vec3 byNight(vec3 colour, vec2 seen) {
+vec3 byNight(vec3 colour, vec3 own, float falls, vec2 seen) {
   float grey = dot(colour, vec3(0.3, 0.59, 0.11));
-  vec3 inDark = mix(vec3(grey), colour, 0.62) * vec3(0.34, 0.42, 0.64);
-  vec3 inLight = colour * (1.0 + 0.35 * seen.y) + (grey + 0.02) * vec3(1.35, 0.72, 0.2) * seen.y;
+  vec3 inDark = mix(vec3(grey), colour, 0.55) * vec3(0.5, 0.66, 1.0);
+  vec3 inLight = own * falls * mix(vec3(0.34, 0.33, 0.42), vec3(1.15, 0.8, 0.46), seen.y);
   return mix(colour, mix(inDark, inLight, seen.x), dark);
 }
 `;
@@ -98,7 +100,9 @@ if (dark > 0.0) {
   vec2 seen = vSeen;
   vec3 glow = totalEmissiveRadiance * (1.0 + 1.2 * dark * (1.0 - seen.x));
 #endif
-  outgoingLight = byNight(outgoingLight - totalEmissiveRadiance, seen) + glow;
+  vec3 here = outgoingLight - totalEmissiveRadiance;
+  float falls = dot(here, vec3(1.0)) / max(dot(diffuseColor.rgb, vec3(1.0)), 0.01);
+  outgoingLight = byNight(here, worn * texture2D(byDay, vTone).rgb, falls, seen) + glow;
 }
 #endif
 `;
@@ -204,7 +208,11 @@ function paintedBy(
   const material = new MeshLambertMaterial({ flatShading });
   if (as.length > 0) material.defines = Object.fromEntries(as.map((name) => [name, '']));
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { palette: { value: palette.image }, lamps, glows: { value: GLOW_COLOURS } }, more);
+    Object.assign(
+      shader.uniforms,
+      { palette: { value: palette.image }, byDay: { value: palette.byDay }, lamps, glows: { value: GLOW_COLOURS } },
+      more,
+    );
     const across = `(tone.x + 0.5) / ${COLUMNS}.0`;
     const down = `(tone.y + 0.5) / ${ROWS}.0`;
     shader.vertexShader = `attribute vec4 tone;
@@ -255,12 +263,13 @@ uniform float dark;
 varying vec2 vSeen;
 #endif
 #if defined(LAND) || defined(DIMS)
+uniform sampler2D byDay;
 ${BY_NIGHT}
 #endif
 ${shader.fragmentShader}`
       .replace(
         '#include <color_fragment>',
-        '#include <color_fragment>\ndiffuseColor.rgb *= texture2D(palette, vTone).rgb;',
+        '#include <color_fragment>\nvec3 worn = diffuseColor.rgb;\ndiffuseColor.rgb *= texture2D(palette, vTone).rgb;',
       )
       .replace(
         '#include <emissivemap_fragment>',
