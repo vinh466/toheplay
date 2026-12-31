@@ -11,9 +11,9 @@ import {
   type Scene,
   SphereGeometry,
 } from 'three';
-import { type EnemyKind, isBoss, type TowerKind } from '../../content/units.ts';
+import { type EnemyKind, isBoss } from '../../content/units.ts';
 import type { Command, Foe, GameEvent, State } from '../../rules/game.ts';
-import { type Hex, hexKey, sameHex, UNIT } from '../../rules/hex.ts';
+import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import { MAX_WAVE } from '../../rules/level.ts';
 import { cellOn, litBy } from '../../rules/light.ts';
 import type { GameMap, Road } from '../../rules/map.ts';
@@ -30,6 +30,7 @@ import type { Clip, Monster } from './monsters.ts';
 import type { Pieces } from './pieces.ts';
 import { alongRoad, SQRT3, surfaceAt, toWorld } from './place.ts';
 import { createSparks } from './sparks.ts';
+import { createStands } from './stands.ts';
 import { createStir } from './stir.ts';
 import { arrow, arrowAt, LEADS, RIM, WAY, WAY_EDGE } from './way.ts';
 
@@ -50,9 +51,6 @@ const HURT_MS = 110;
 const DUST = new Color('#b9a78c');
 const STEEL = new Color('#e8eef7');
 const BRASS = new Color('#ffc65c');
-const STILL = { back: 0, dip: 0 };
-/** How wide the pool of light under a tower is; by night no wider than its own cell, for beyond that it is dark. */
-const [POOL, POOL_BY_NIGHT] = [4.4, 2.3];
 /** How long the light of a shot is seen where it leaves. */
 const FLASH_MS = 120;
 /** How long a burst is seen. */
@@ -167,20 +165,20 @@ export function createActors(
     made.mesh.receiveShadow = true;
     return made;
   };
-  const eachLook = <K extends string, L, R>(looks: Readonly<Record<K, L>>, make: (look: L) => R) =>
-    Object.fromEntries(Object.entries<L>(looks).map(([kind, look]) => [kind, make(look)])) as Record<K, R>;
+  const tint = new Color();
+  const dim = (colour: Color, power: number) => tint.copy(colour).multiplyScalar(power * lamps.value);
+  /** Where a point in the rules' fixed point is, on the ground there. */
+  const at = (point: Hex) => {
+    const here = { q: point.q / UNIT, r: point.r / UNIT };
+    return { ...toWorld(here.q, here.r), y: surfaceAt(map, here) };
+  };
 
-  const towers: Record<TowerKind, { stands: Crowd; turns: Crowd | undefined }[]> = eachLook(TOWER_LOOKS, ({ forms }) =>
-    forms.map(({ stands, turns }) => {
-      const made = {
-        stands: standing(stands(pieces), materials.stone, room.towers),
-        turns: turns && standing(turns.model(pieces), materials.stone, room.towers),
-      };
-      // Shadows are kept from picture to picture (sky.ts), so what turns throws none. That a tower dips is not seen in one.
-      made.stands.mesh.castShadow = true;
-      return made;
-    }),
-  );
+  const stir = createStir();
+  const stands = createStands({
+    ...{ map, pieces, stir, night, at, dim },
+    material: materials.stone,
+    crowdOf: (shape, material) => standing(shape, material, room.towers),
+  });
   /** What only those who walk need, to be given back. */
   const owned: { dispose(): void }[] = [];
   const foes = Object.fromEntries(
@@ -210,18 +208,10 @@ export function createActors(
   const pools = crowd(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), materials.glowing, room.towers + room.puffs);
   const ice = standing(frozen(), materials.stone, room.foes);
   const sparks = createSparks(scene, materials.flat);
-  const stir = createStir();
   const lights = 2 * room.towers + room.foes + room.shots;
   const halos = crowd(new PlaneGeometry(1, 1).rotateX(-TILT), materials.glowing, lights);
   for (const { mesh } of [shades, pools, puffs, halos]) mesh.renderOrder = 1;
 
-  const tint = new Color();
-  const dim = (colour: Color, power: number) => tint.copy(colour).multiplyScalar(power * lamps.value);
-  /** Where a point in the rules' fixed point is, on the ground there. */
-  const at = (point: Hex) => {
-    const here = { q: point.q / UNIT, r: point.r / UNIT };
-    return { ...toWorld(here.q, here.r), y: surfaceAt(map, here) };
-  };
   let alive: Puff[] = [];
   let flashes: Flash[] = [];
   /** When each enemy was last struck. */
@@ -231,40 +221,6 @@ export function createActors(
   let seenAt = 0;
   /** Which way each enemy looked in the last picture, and whether it was cold. */
   const looked = new Map<number, { turn: number; colour: Color }>();
-  /** Where each tower last aimed, by cell. */
-  const aims = new Map<string, number>();
-
-  function drawTowers(state: State, now: number, { liftOf, sees, without }: Eye): void {
-    for (const shot of state.shots) {
-      const from = toWorld(shot.from.q, shot.from.r);
-      const to = at(shot.at);
-      aims.set(hexKey(shot.from), Math.atan2(to.x - from.x, to.z - from.z));
-    }
-    for (const tower of state.towers) {
-      const look = TOWER_LOOKS[tower.kind];
-      const form = look.forms[tower.level];
-      const crowd = towers[tower.kind][tower.level];
-      if (!form || !crowd || (without && sameHex(tower, without))) continue;
-      const { x, z } = toWorld(tower.q, tower.r);
-      const y = surfaceAt(map, tower) + liftOf(tower);
-      const { kick, tall } = stir.stanceOf(tower, now);
-      // One that never shoots is never kicked.
-      const { back, dip } = 'kick' in look ? look.kick : STILL;
-      const high = tall * (1 - dip * kick);
-      // Out of sight too: its shadow is kept for when the view gets there.
-      crowd.stands.add(x, y, z, WHITE, 1, high);
-      if (!sees(x, z)) continue;
-      if (form.turns) {
-        const aim = aims.get(hexKey(tower)) ?? 0;
-        const [atX, atZ] = [x - Math.sin(aim) * back * kick, z - Math.cos(aim) * back * kick];
-        crowd.turns?.add(atX, y + form.turns.at * high, atZ, WHITE, 1, tall, aim);
-      }
-      pools.add(x, y + 0.03, z + 0.15, dim(look.lamp, 0.17), MathUtils.lerp(POOL, POOL_BY_NIGHT, night.dark.value));
-      const glow = look.glow ?? 1;
-      halos.add(x, y + form.lampAt, z + 0.5, dim(look.lamp, 0.2 * glow), (2.2 + tower.level * 0.3) * glow);
-    }
-  }
-
   /** How it stands on its way: a monster walks as far as it has come, so its feet hold the ground, and frost slows them. */
   function stanceOf({ kind, id }: Foe, distance: number, now: number) {
     const { size } = ENEMY_LOOKS[kind];
@@ -463,7 +419,7 @@ export function createActors(
       sparks.clear();
       stir.clear();
       looked.clear();
-      aims.clear();
+      stands.clear();
     },
     draw(state, between, now, eye = ALL) {
       // Drawn without a time (a new size, a pause), all is as in the last picture, but for the rings, which are left out.
@@ -471,7 +427,7 @@ export function createActors(
       stir.rest(seenAt);
       for (const [id, since] of struck) if (seenAt - since >= HURT_MS) struck.delete(id);
       for (const each of crowds) each.clear();
-      drawTowers(state, seenAt, eye);
+      stands.draw(state, seenAt, eye, { pools, halos });
       for (const [kind, { near }] of nearShapes) {
         const { geometry } = foes[kind].mesh;
         if (eye.isNear) geometry.setDrawRange(0, near);
