@@ -61,6 +61,8 @@ export interface ActingOf {
   isOnLand(): boolean;
   /** What came after the first picture, once it did. */
   late(): Pick<Late, 'createTrials'> | undefined;
+  /** That did not come, and nobody waits for it. */
+  isMissing(): boolean;
   give(order: Command): void;
   say(text: string): void;
   ring(sound: 'press' | 'refused' | 'tile'): void;
@@ -69,7 +71,8 @@ export interface ActingOf {
 }
 
 export function createActing(needs: ActingOf): Acting {
-  const { level, me, copy, settings, hud, state, scene, all, isOnLand, late, give, say, ring, changed } = needs;
+  const { level, me, copy, settings, hud, state, scene, all, isOnLand, late, isMissing } = needs;
+  const { give, say, ring, changed } = needs;
   let chosen: Hex | undefined;
   /** What was touched first, and when: the next touch does it. */
   let touched: { readonly id: string; readonly at: number } | undefined;
@@ -96,6 +99,7 @@ export function createActing(needs: ActingOf): Acting {
         state: state(),
         cell: chosen,
         trials: trials(),
+        isMissing: isMissing(),
         actions: list,
         at: at?.id,
         says: settings.get('says'),

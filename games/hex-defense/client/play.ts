@@ -41,12 +41,11 @@ export interface Play {
 }
 
 /** What acting on a cell needs and only the page has. */
-type FromPage = Pick<ActingOf, 'copy' | 'settings' | 'hud' | 'all' | 'isOnLand' | 'give' | 'say' | 'ring' | 'changed'>;
+type FromPage = Omit<ActingOf, 'level' | 'state' | 'scene' | 'late'>;
 
-export interface PlayOf extends Omit<FromPage, 'late'> {
+export interface PlayOf extends FromPage {
   readonly renderer: WebGLRenderer;
   readonly level: Level;
-  readonly me: number;
   /** A game under way; without one a new one begins. */
   readonly state: State | undefined;
   readonly pieces: Pieces;

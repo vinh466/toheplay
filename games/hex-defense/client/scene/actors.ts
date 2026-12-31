@@ -31,7 +31,7 @@ import type { Pieces } from './pieces.ts';
 import { alongRoad, SQRT3, surfaceAt, toWorld } from './place.ts';
 import { createSparks } from './sparks.ts';
 import { createStir } from './stir.ts';
-import { arrow, arrowsOn, RIM, WAY, WAY_EDGE } from './way.ts';
+import { arrow, arrowAt, LEADS, RIM, WAY, WAY_EDGE } from './way.ts';
 
 const WHITE = new Color('#ffffff');
 const HEALTH = new Color('#5be07a');
@@ -286,7 +286,10 @@ export function createActors(
 
   /** Once along the road of a boss that comes in. */
   function drawWay(road: Road, distance: number): void {
-    for (const { at, size } of arrowsOn(road.length, distance, calm)) {
+    for (let cell = 1; cell * UNIT < road.length; cell++) {
+      const size = arrowAt(cell, road.length, distance, calm);
+      if (size === 0) continue;
+      const at = cell * UNIT;
       const { x, y, z } = alongRoad(map, road, at);
       // From half a cell before it to half a cell after: at a bend it points between the two ways.
       const [before, after] = [alongRoad(map, road, at - UNIT / 2), alongRoad(map, road, at + UNIT / 2)];
@@ -303,7 +306,7 @@ export function createActors(
       const { size } = ENEMY_LOOKS[foe.kind];
       const road = map.roads[foe.road] as Road;
       const distance = Math.max(0, foe.distance - foe.moved * (1 - between));
-      if (isBoss(foe.kind)) drawWay(road, distance);
+      if (isBoss(foe.kind) && distance < LEADS) drawWay(road, distance);
       const { x, y: ground, z } = alongRoad(map, road, distance);
       if (!sees(x, z)) continue;
       // It looks a little ahead, so it turns before the corner; and never fully away, so its face shows.

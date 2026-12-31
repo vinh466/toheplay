@@ -27,6 +27,8 @@ export interface Looking {
   readonly says: ValueOf<'says'>;
   /** What plays the worth of a tower. Until it comes, and without it, its plain numbers are told. */
   readonly trials: Trials | undefined;
+  /** It did not come, so nobody waits for it. */
+  readonly isMissing?: boolean;
 }
 
 const ICON: Readonly<Record<string, Icon>> = { 'act-raise': 'raise', 'act-sell': 'sell', 'act-facts': 'facts' };
@@ -179,7 +181,7 @@ export function around(looking: Looking, copy: Copy): Thing[] {
 }
 
 /** All there is to know of the tower that stands there. */
-export function facts({ level, state, cell, trials }: Looking, copy: Copy): Thing[] {
+export function facts({ level, state, cell, trials, isMissing = false }: Looking, copy: Copy): Thing[] {
   const tower = towerAt(state, cell);
   if (!tower) return [];
   const words = copy.act;
@@ -188,17 +190,14 @@ export function facts({ level, state, cell, trials }: Looking, copy: Copy): Thin
   const isShooting = isShooterKind(kind);
   const [now, most] =
     trials && isShooting ? [tower.level, levels.length - 1].map((at) => trials.worthOf(state, cell, kind, at)) : [];
-  const isWaiting = isShooting && !trials;
+  const instead = !isShooting || trials ? undefined : isMissing ? '–' : '…';
   const strengths = isShooting ? strengthsOf(undefined, now ?? NOTHING, [most ?? NOTHING]) : [];
   const stats = TOWERS[kind][tower.level];
   const title = copy.level(copy.towers[kind], tower.level + 1);
-  const about = isShooting ? words.worth(waveAhead(level, state)) : '';
-  const rows = [
-    ...factsOf(tower, copy),
-    isShooting
-      ? ([words.fact.sees, words.fact.cells(String(roadSeen(level, cell, rangeOf(stats))))] as const)
-      : ([words.fact.lights, words.fact.cells(String(roadSeen(level, cell, lightOf(stats))))] as const),
-  ];
+  const about = !isShooting ? '' : instead === '–' ? words.worthMissing : words.worth(waveAhead(level, state));
+  const [does, far] = isShooting ? (['sees', rangeOf(stats)] as const) : (['lights', lightOf(stats)] as const);
+  const road = words.fact.cells(String(roadSeen(level, cell, far)));
+  const rows = [...factsOf(tower, copy), [words.fact[does], road] as const];
   const ahead = levels
     .filter((at) => at > tower.level)
     .map((at) => ({ picture: pictureOf({ kind, level: at }), name: words.levelAt(at + 1) }));
@@ -207,8 +206,8 @@ export function facts({ level, state, cell, trials }: Looking, copy: Copy): Thin
     {
       id: 'facts',
       place: 'facts',
-      face: { as: 'facts', title, line: copy.about[kind], about, strengths, isWaiting, rows, ahead, aheadIs },
-      says: `${title}. ${copy.about[kind]} ${now ? `${about} ${spoken(strengths, copy)}. ` : ''}${rows.map((row) => row.join(' ')).join(', ')}.`,
+      face: { as: 'facts', title, line: copy.about[kind], about, strengths, instead, rows, ahead, aheadIs },
+      says: `${title}. ${copy.about[kind]} ${instead === '…' ? '' : `${about} ${now ? `${spoken(strengths, copy)}. ` : ''}`}${rows.map((row) => row.join(' ')).join(', ')}.`,
     },
     {
       id: 'close',

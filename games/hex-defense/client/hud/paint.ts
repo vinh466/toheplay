@@ -12,7 +12,7 @@ import type { Motion } from './motion.ts';
 import { createStudio } from './portraits.ts';
 import { BARS, BEADS, COIN, HEART, LEFT, READY, type Skin, type Stuff, type Tone, VEIL } from './skins.ts';
 import type { Face, Place, Strength } from './what.ts';
-import { ABOUT, BEAD, type Box, CARD, COUNT, FACTS, FOE, FONTS, factColumns, type Placed } from './where.ts';
+import { ABOUT, BEAD, type Box, CARD, COUNT, FACTS, FOE, FONTS, factColumns, type Placed, WIDER } from './where.ts';
 
 /** What a finger, a mouse or a key does to a thing. */
 export interface Touch {
@@ -279,11 +279,11 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
         ABOUT.size,
         skin.soft,
       );
-      foes.forEach(({ kind, count }, i) => {
+      foes.forEach(({ kind, count, leads }, i) => {
         const x = row.x + (i % row.most) * row.pitch;
         const y = row.y + Math.floor(i / row.most) * FOE;
         portrait(kind, x, y, FOE);
-        brush.text(`×${count}`, x + COUNT, y + 4, FONTS.foes, ink);
+        brush.text(`×${count}`, x + COUNT + (leads ? WIDER : 0), y + 4, FONTS.foes, ink);
       });
       if (past && row.past) brush.text(past, box.x + 18, row.past, FONTS.about, skin.soft);
     },
@@ -390,7 +390,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       brush.text(hint, left, y + 10, FONTS.hint, isTrouble ? skin.bad : skin.gold);
     },
 
-    facts({ title, about, strengths, isWaiting, rows, aheadIs, ahead, did }, { box, lines = [], parts = {} }) {
+    facts({ title, about, strengths, instead, rows, aheadIs, ahead, did }, { box, lines = [], parts = {} }) {
       const { ink } = stuffOf('plate');
       slab(plateIn(box, 24), stuffOf('plate'), 8);
       const [left, right] = [box.x + FACTS.x, box.x + box.w - FACTS.x];
@@ -410,7 +410,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
           const middle = y + i * FACTS.strength + 12;
           portrait(strength.kind, left + 11, middle, 26);
           strengthBar(strength, left + 32, middle - 3, right - left - 78);
-          brush.text(isWaiting ? '…' : told(strength.next, copy), right, middle, FONTS.strength, ink, 'right');
+          brush.text(instead ?? told(strength.next, copy), right, middle, FONTS.strength, ink, 'right');
         });
       });
       const table = (list: typeof rows, y: number) => {

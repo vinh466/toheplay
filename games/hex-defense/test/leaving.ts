@@ -27,10 +27,10 @@ import type { Cells } from '../sketch/draw.ts';
 import { inTheThick, spots } from './bot.ts';
 import { count, type Held } from './counting.ts';
 import { everyMonster } from './everyone.ts';
-import { levelOn } from './lands.ts';
+import { ledBy, levelOn } from './lands.ts';
 import valley from './sketches/thung-lung.json' with { type: 'json' };
 
-const OTHER = levelOn(valley.play as unknown as Cells);
+const OTHER = ledBy(levelOn(valley.play as unknown as Cells), 'mother');
 
 /** What listens on the page itself, which outlives a level. Counts from now on. */
 function listenersOnPage(): { readonly count: number; stop(): void } {
@@ -100,6 +100,7 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
       settings,
       hud: { boxOf: () => undefined, focus: () => false, glide: () => ({ x: 0, y: 0 }) },
       ...{ all: () => [], isOnLand: () => true, isAwake: () => true, late: () => ({ createTrials, createSmallMap }) },
+      isMissing: () => false,
       ...{ give: () => {}, say: () => {}, ring: () => {}, changed: () => {} },
     });
     const { acting } = play;
@@ -109,8 +110,12 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
     play.fit(360, 520, NO_ROOM, 1);
     acting.choose(free);
     acting.act(`act-${level.towers[0]}`, false);
+    let isMet = level !== OTHER;
     for (let now = 50; now <= 8000; now += 50) {
-      play.advance(now, 50, 1, (events) => numbers.hear(events, 'each', level.map, play.scene.onScreen));
+      play.advance(now, 50, 1, (events) => {
+        numbers.hear(events, 'each', level.map, play.scene.onScreen);
+        isMet ||= events.some(({ type }) => type === 'came');
+      });
       // The models of a weak network come in the middle of a wave.
       if (now === 2500) {
         play.dress(pieces);
@@ -123,6 +128,7 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
       // A few pictures are enough: with towers and enemies, shots and bursts, a chosen cell, and the hour turning.
       if (now % 1000 === 0) play.draw(now);
     }
+    if (!isMet) throw new Error('the boss did not come');
     // The far shapes go to the card only when they are seen.
     play.scene.setQuality('simple');
     play.fit(360, 520, NO_ROOM, 1);
@@ -157,7 +163,8 @@ export async function openAndLeaveHud(times: number, models: string): Promise<Le
       note: copy.pickCell,
     } as const),
     hourOf: () => 'day',
-    coming: (['walker', 'runner', 'brute', 'shell'] as const).map((enemy) => ({ enemy, count: 9 })),
+    coming: (['walker', 'runner', 'brute', 'shell', 'mother'] as const).map((enemy) => ({ enemy, count: 9 })),
+    leaderOf: () => 'mother',
     view: { isWhole: false, isNearest: false, hasHome: true, isSettled: true },
     mapRatio: 1,
   };
@@ -174,6 +181,10 @@ export async function openAndLeaveHud(times: number, models: string): Promise<Le
   chosen.push(around(looking(), copy), facts(looking(), copy));
   const near = { block: { x: 180, top: 300, low: 380, half: 30 }, way: 'updown' } as const;
   lists.push(...chosen.map((list) => [...playing(seen, copy), ...list]));
+  // The bar of a boss, alone and beside the panel.
+  const boss = { kind: 'mother', left: 0.6, marks: [0.25, 0.5, 0.75] } as const;
+  const withBoss = { ...seen, wave: 3, phase: 'wave', boss } as const;
+  lists.push(playing(withBoss, copy), [...playing({ ...withBoss, isBook: true }, copy), ...facts(looking(), copy)]);
   // The meter, and its list with a picture of each tower.
   const thick = inTheThick(LEVEL, 6, 3, 200);
   const figures = createFigures({ me: 0, copy, isHeld: () => false });

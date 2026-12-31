@@ -3,8 +3,11 @@
 import type { JsonValue, Locale, Session } from '@toheplay/game-sdk';
 import '../client/ui/style.css';
 import { type Roaming as Game, startGame } from '../client/game.ts';
+import { ENEMY_LOOKS } from '../client/scene/looks.ts';
+import type { Monsters } from '../client/scene/monsters.ts';
 import { surfaceAt, toWorld } from '../client/scene/place.ts';
 import { readPieces } from '../client/scene/reader.ts';
+import type { EnemyKind } from '../content/units.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import type { Cells } from '../sketch/draw.ts';
@@ -24,6 +27,8 @@ export interface Given {
   readonly lives?: number;
   /** Only the first level is here at the start. The others come, or do not, when the test says so. */
   readonly isLate?: boolean;
+  /** Whose model is not here at the start, and does not come the first times it is asked for. */
+  readonly lacks?: { readonly kind: EnemyKind; readonly times: number };
 }
 interface Data {
   readonly drawings: readonly { readonly name: string; readonly map: Cells }[];
@@ -120,12 +125,29 @@ export interface Roaming {
   enter(index: number): void;
   /** The levels after the first come, or do not; says how many had asked for them. */
   answer(how: 'come' | 'fail'): number;
+  /** How often the model that is lacking was asked for. */
+  readonly asked: number;
+}
+
+let asked = 0;
+/** The network without the model of one kind, for as long as the test says. */
+function lose(monsters: Monsters): Monsters {
+  const { lacks } = given;
+  if (!lacks) return monsters;
+  const { fetch } = window;
+  window.fetch = (file, ...more) => {
+    if (file !== ENEMY_LOOKS[lacks.kind].file) return fetch(file, ...more);
+    asked += 1;
+    return asked > lacks.times ? fetch(file, ...more) : Promise.reject(new Error('lost on the way'));
+  };
+  const { [lacks.kind]: _lost, ...others } = monsters;
+  return others;
 }
 
 const bytes = Uint8Array.from(atob(models), (letter) => letter.charCodeAt(0)).buffer;
 Promise.all([readPieces(bytes), everyMonster()]).then(([world, monsters]) => {
   const here = given.isLate ? { levels: levels.slice(0, 1), all } : { levels };
-  const game = startGame({ session, root, pieces: { ...world, monsters }, ...here });
+  const game = startGame({ session, root, pieces: { ...world, monsters: lose(monsters) }, ...here });
   if (!game) return;
   const roaming: Roaming = {
     game,
@@ -157,6 +179,9 @@ Promise.all([readPieces(bytes), everyMonster()]).then(([world, monsters]) => {
       if (level) game.enter(level);
     },
     answer,
+    get asked() {
+      return asked;
+    },
   };
   Object.assign(window, { roaming });
 });

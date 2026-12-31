@@ -5,6 +5,7 @@ import type { Session } from '@toheplay/game-sdk';
 import { prefersReducedMotion } from '@toheplay/game-ui';
 import type { WebGLRenderer } from 'three';
 import { FIRST_LEVEL } from '../content/first.ts';
+import { isBoss } from '../content/units.ts';
 import type { Command, GameEvent } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -177,6 +178,7 @@ export function startGame(given: GameOf): Roaming | undefined {
       all: () => showing.things(),
       isAwake: () => !paused,
       late: () => menus.late,
+      isMissing: () => menus.isMissing,
     });
   const models = createModels({ pieces, later, came: dress });
   let play = openPlay(level, saved.game ?? undefined);
@@ -216,6 +218,11 @@ export function startGame(given: GameOf): Roaming | undefined {
     }
     if (!isOnLand()) board.letGo();
     else if (from !== 'play') play.acting.arrange();
+    // Who goes on with a game hears who is on the road. After a pause one knows it.
+    if (isOnLand() && (from === 'title' || from === 'islands')) {
+      const boss = showing.things().find(({ id, isGone }) => id === 'boss' && !isGone);
+      if (boss?.says) board.say(boss.says);
+    }
     render();
   }
   /** A level teaches for as long as its keep was never held; a land that is only tried does not. */
@@ -307,6 +314,8 @@ export function startGame(given: GameOf): Roaming | undefined {
     if (paused || play.isOver) return;
     showing.say('');
     menus.lookAway();
+    // What tells how much a tower is worth is asked for again, if it did not come.
+    void menus.load();
     play.acting.choose(hex);
   }
   function reveal(hex: Hex): void {
@@ -329,7 +338,8 @@ export function startGame(given: GameOf): Roaming | undefined {
     showing.say('');
     if (order.type === 'wave') {
       // Once with each wave, for a network that was gone only for a moment.
-      if (!menus.late) void menus.load();
+      void menus.load();
+      models.need(play.level);
       menus.lookAway();
       board.say(copy.waveOn(play.state.wave));
       hearing.play(play.hour === 'night' && before !== 'night' ? 'nightfall' : 'wave');
@@ -345,8 +355,11 @@ export function startGame(given: GameOf): Roaming | undefined {
     pace.drop();
     voyage?.close();
     showing.say('');
-    if (next === play.level) play.restart();
-    else open(next);
+    if (next === play.level) {
+      play.restart();
+      // Who had no model yet may have one this time.
+      models.need(next);
+    } else open(next);
     keep();
     menus.begin();
   }
@@ -470,6 +483,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     for (const event of events) {
       const { type } = event;
       if (type === 'came') board.say(copy.bossComes(copy.enemies[event.kind]));
+      if (type === 'kill' && isBoss(event.kind)) board.say(copy.bossFalls(copy.enemies[event.kind]));
       if (type !== 'wave-cleared' && type !== 'won' && type !== 'lost') continue;
       pace.end();
       if (type === 'wave-cleared') {

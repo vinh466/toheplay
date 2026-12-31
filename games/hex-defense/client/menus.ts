@@ -27,6 +27,8 @@ export interface Menus {
   readonly isLooking: boolean;
   /** What came after the first picture, once it did. */
   readonly late: Late | undefined;
+  /** Nobody waits for that: it did not come, or was never asked for. */
+  readonly isMissing: boolean;
   /** The island whose plate is open. */
   readonly picked: number;
   /** What is still to come, or did not. */
@@ -128,6 +130,7 @@ export function createMenus(needs: MenusOf): Menus {
       },
       (error) => {
         loading = undefined;
+        changed();
         console.warn('Thủ Thành has only its land so far:', error);
       },
     );
@@ -370,6 +373,9 @@ export function createMenus(needs: MenusOf): Menus {
     },
     get picked() {
       return picked;
+    },
+    get isMissing() {
+      return !loading;
     },
     get trouble() {
       return trouble;

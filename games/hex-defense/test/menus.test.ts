@@ -54,11 +54,17 @@ describe('the screens without what comes later', () => {
   it('stay where they are and say so, and ask again the next time', async () => {
     const { menus, said, ids, note } = open('title');
     menus.presses.islands?.();
+    expect(menus.isMissing).toBe(false);
     expect(note()).toEqual({ as: 'note', text: 'Đang tải…' });
     await vi.waitFor(() => expect(said).toHaveLength(2));
     expect(menus.screen).toBe('title');
     expect(note()).toEqual({ as: 'note', text: 'Chưa tải được các đảo. Có mạng thì thử lại nhé.' });
     expect(ids()).toEqual(expect.arrayContaining(['go', 'islands', 'settings', 'leave']));
+    expect(menus.isMissing).toBe(true);
+    const again = menus.load();
+    expect(menus.isMissing, 'it is on its way once more').toBe(false);
+    await again;
+    expect(menus.isMissing).toBe(true);
   });
 
   it('tell on the land that who comes is still to come, and that it did not', async () => {

@@ -4,7 +4,7 @@ import { Color, type InstancedMesh, Matrix4, MeshBasicMaterial, Scene, type Text
 import { describe, expect, it } from 'vitest';
 import { createActors } from '../client/scene/actors.ts';
 import { alongRoad, surfaceAt, toHex } from '../client/scene/place.ts';
-import { arrow, arrowsOn, LEADS, RIM, WAY, WAY_EDGE } from '../client/scene/way.ts';
+import { arrow, arrowAt, LEADS, RIM, WAY, WAY_EDGE } from '../client/scene/way.ts';
 import { levelById } from '../content/levels.ts';
 import { type Foe, newGame, type State } from '../rules/game.ts';
 import { UNIT } from '../rules/hex.ts';
@@ -15,6 +15,12 @@ import { pieces } from './drawing.ts';
 const LEVEL = levelById('mong-ngua') as Level;
 const [ROAD] = LEVEL.map.roads as [Road];
 const LONG = ROAD.length;
+/** Those that are seen, and how large each is. */
+const arrowsOn = (length: number, distance: number, calm: boolean) =>
+  Array.from({ length: length / UNIT + 3 }, (_, i) => ({
+    at: (i - 1) * UNIT,
+    size: arrowAt(i - 1, length, distance, calm),
+  })).filter(({ size }) => size > 0);
 /** The middle of those seen, by their size. */
 const middleOf = (arrows: ReturnType<typeof arrowsOn>) =>
   arrows.reduce((sum, { at, size }) => sum + at * size, 0) / arrows.reduce((sum, { size }) => sum + size, 0);

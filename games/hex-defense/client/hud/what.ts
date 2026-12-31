@@ -57,6 +57,8 @@ export interface Bead {
 export interface Foes {
   readonly kind: EnemyKind;
   readonly count: number;
+  /** The boss that leads them fills more of its picture. */
+  readonly leads?: boolean;
 }
 
 /** How many of a kind a tower is good for: now, with what is looked at, and at most with what there is here. */
@@ -132,8 +134,8 @@ export type Face =
       /** Both empty for one that fells nobody. */
       readonly about: string;
       readonly strengths: readonly Strength[];
-      /** What tells them is still to come: their room is kept, so that no button moves. */
-      readonly isWaiting?: boolean;
+      /** Written for each of them while they are not known: their room is kept, so that no button moves. */
+      readonly instead?: string | undefined;
       readonly rows: readonly (readonly [name: string, value: string])[];
       /** What the next levels are called, or that there is none. */
       readonly aheadIs: string;
@@ -271,7 +273,8 @@ export function playing(now: Seen, copy: Copy): Thing[] {
       says: copy.counts(lives, gold),
       alarm: lives,
     },
-    wavesOf(now, copy),
+    // The panel of a tower takes their place, and what stands under them stays where it is.
+    { ...wavesOf(now, copy), isGone: isBook },
   ];
   const tile = (id: string, place: Place, icon: Icon, says: string, more: Partial<Thing> = {}) =>
     list.push({ id, place, face: { as: 'tile', tone: 'tile', icon }, says, press: 'on', ...more });
@@ -299,11 +302,8 @@ export function playing(now: Seen, copy: Copy): Thing[] {
     list.push({ id: 'danger', place: 'edge', face: { as: 'sign', text: says }, says, press: 'on', at: danger });
   }
 
-  if (isBook) return list.filter(({ place }) => place !== 'waves' && place !== 'note');
-  if (isLooking) {
-    list.push(hornOf(wave + 1, copy));
-    return list.filter(({ place }) => place !== 'note');
-  }
+  if (isLooking) list.push(hornOf(wave + 1, copy));
+  if (isBook || isLooking) return list.filter(({ place }) => place !== 'note');
 
   const wide = { press: view.isWhole ? 'off' : 'on', isGone: view.isWhole && view.isSettled } as const;
   tile('nearer', 'camera', 'nearer', copy.look.nearer, { press: view.isNearest ? 'off' : 'on' });
@@ -317,7 +317,8 @@ export function playing(now: Seen, copy: Copy): Thing[] {
     const text = copy.pause.on;
     list.push({ id: 'on', place: 'next', face: { as: 'button', icon: 'play', text }, says: text, press: 'on' });
   } else if (phase === 'ready') {
-    const foes = foesOf(now.coming);
+    const leader = now.leaderOf?.(wave + 1);
+    const foes = foesOf(now.coming).map((one) => ({ ...one, leads: one.kind === leader }));
     const title = nameOf(wave + 1, now, copy);
     const who = foes.map(({ kind, count }) => `${count} ${copy.enemies[kind]}`).join(', ');
     list.push(

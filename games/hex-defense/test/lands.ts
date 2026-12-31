@@ -3,6 +3,7 @@
 
 import first from '../content/levels/first.json' with { type: 'json' };
 import { FIRST_LEVEL } from '../content/levels.ts';
+import type { EnemyKind } from '../content/units.ts';
 import { type Level, type LevelText, type Look, readLevel, SEASONS } from '../rules/level.ts';
 import type { Cells } from '../sketch/draw.ts';
 
@@ -52,6 +53,16 @@ const NAMES: readonly (readonly [land: string, vi: string, en: string, hint: str
 
 type Drawing = { readonly name: string; readonly map: Cells };
 
+/** The same level with somebody at the head of its first wave: for walks that are to meet a boss soon. */
+export const ledBy = (level: Level, enemy: EnemyKind): Level => ({
+  ...level,
+  waves: level.waves.map((wave, i) =>
+    i > 0 ? wave : { ...wave, groups: [{ enemy, count: 1, gap: 1, after: 0, gate: 0 }, ...wave.groups] },
+  ),
+});
+/** The one of the lands to come that a boss is met on, as in the game. */
+const LED = 'mong-ngua';
+
 /** The first level of the game, then so many lands more, each with an id, a name and a content of its own. */
 export function campaignOf(count: number, drawings: readonly Drawing[]): Level[] {
   const more = NAMES.slice(0, count - 1).map(([land, vi, en, hint, hintEn], i): Level => {
@@ -61,7 +72,8 @@ export function campaignOf(count: number, drawings: readonly Drawing[]): Level[]
     const season = SEASONS[Math.floor((i + 1) / 4) % SEASONS.length] ?? 'green';
     // Another land has another name by content, or a save would take one for the other.
     const hash = (i + 2).toString(16).padStart(64, '0');
-    return { ...levelOn(map, { ...FIRST_LEVEL.look, season }), id: land, hash, text };
+    const level = levelOn(map, { ...FIRST_LEVEL.look, season });
+    return { ...(land === LED ? ledBy(level, 'mother') : level), id: land, hash, text };
   });
   return [FIRST_LEVEL, ...more].slice(0, count);
 }
