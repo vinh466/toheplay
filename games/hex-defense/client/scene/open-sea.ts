@@ -43,13 +43,17 @@ function seaShape(spots: readonly Spot[], colours: readonly Color[]): BufferGeom
   shape.rotateX(-Math.PI / 2).translate(left + wide / 2, SEA, top + high / 2);
   const places = shape.getAttribute('position');
   const seen = new Float32Array(places.count * 3);
+  /** Farther from an island than this nothing is seen of its own sea. */
+  const most = (WIDE * 4) ** 2;
   const here = new Color();
   for (let i = 0; i < places.count; i++) {
     let all = BESIDE;
     here.copy(BETWEEN).multiplyScalar(BESIDE);
     spots.forEach(({ x, z }, n) => {
-      const away = Math.hypot(places.getX(i) - x, places.getZ(i) - z) / WIDE;
-      const weight = 1 / (1 + away ** 5);
+      const square = (places.getX(i) - x) ** 2 + (places.getZ(i) - z) ** 2;
+      if (square > most) return;
+      const away = square / WIDE ** 2;
+      const weight = 1 / (1 + away * away * Math.sqrt(away));
       const { r, g, b } = colours[n] ?? BETWEEN;
       here.r += r * weight;
       here.g += g * weight;

@@ -88,7 +88,8 @@ export interface Rig {
   /** The first view of a game: from home, and in a new one the whole land for a moment before. */
   open(isNew: boolean): void;
   goHome(): void;
-  showWhole(): void;
+  /** `isAtOnce`: it is seen from there from the start. */
+  showWhole(isAtOnce?: boolean): void;
   /** Flies just so far that a place is well on the screen, and near enough. */
   reveal(x: number, z: number, height: number): void;
   /**
@@ -402,7 +403,10 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
       } else place(goal);
     },
     goHome: () => fly(homeView()),
-    showWhole: () => fly(whole),
+    showWhole(isAtOnce = false) {
+      if (isAtOnce) this.set(whole);
+      else fly(whole);
+    },
     reveal(x, z, above) {
       const to = flight?.to ?? view;
       if (to.cell < FAR * unit) {

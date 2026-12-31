@@ -282,6 +282,8 @@ function makeIsle(of: Made, pieces: Pieces, isFine: () => boolean, changed: () =
     land.castShadow = land.receiveShadow = true;
     scene.add(land);
     yield;
+    land.geometry.computeBoundingSphere();
+    yield;
     const shore = yield* findShore(scenery, pieces, bounds, AFAR);
     laid = layShore(shore);
     water = createWater(scene, laid, night, true);
@@ -356,6 +358,8 @@ export interface Stock {
   /** Makes ready those around one of a road of islands, the nearest first, for so long or for one step; says whether one
    * more is ready now. Those far from it go. */
   makeReady(road: readonly Land[], at: number, forMs: number): boolean;
+  /** Those around one of a road of islands, the nearest first, are made: nothing until all of them are. */
+  ready(road: readonly Land[], at: number): readonly Isle[] | undefined;
   /** The sea closes: the graphics card is another's. */
   rest(): void;
 }
@@ -389,20 +393,26 @@ export function createStock({ pieces, isFine, changed }: StockOf): Stock {
   }
   const of = (land: Land) => find(land, (from) => createIsle(land, from, isFine, changed));
   const farther = () => find('farther', (from) => createFartherIsle(from, isFine, changed));
+  const nearTo = (road: readonly Land[], at: number): Isle[] =>
+    around(at, road.length + 1, MADE).map((index) => {
+      const land = road[index];
+      return land ? of(land) : farther();
+    });
   return {
     ...{ of, farther },
+    ready(road, at) {
+      const near = nearTo(road, at);
+      return near.every((isle) => isle.isReady) ? near : undefined;
+    },
     makeReady(road, at, forMs) {
-      const near = around(at, road.length + 1, MADE).map((index) => {
-        const land = road[index];
-        return land ? of(land) : farther();
-      });
-      if (near.every(({ isReady }) => isReady)) return false;
+      const near = nearTo(road, at);
+      if (near.every((isle) => isle.isReady)) return false;
       const kept = new Set<Land | 'farther'>(['farther', ...road.slice(Math.max(0, at - KEPT), at + KEPT + 1)]);
       letGo((one) => !kept.has(one));
       const until = performance.now() + forMs;
       let isMore = false;
       do {
-        const next = near.find(({ isReady }) => !isReady);
+        const next = near.find((isle) => !isle.isReady);
         if (!next) break;
         next.step();
         isMore ||= next.isReady;

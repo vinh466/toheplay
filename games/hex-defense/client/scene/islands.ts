@@ -37,8 +37,8 @@ export interface Islands {
   nearest(speedRight: number, speedDown: number): number;
   /** The island under a point of the picture. */
   under(x: number, y: number): number | undefined;
-  /** The view goes down to an island; `done` is told once, when it is there. */
-  dive(index: number, done: () => void): void;
+  /** Where the middle of an island is on the glass once the view rests, in the page's points. */
+  middleOf(index: number): { readonly x: number; readonly y: number };
   /** Where each one's name belongs, in the page's points, and then where the way goes on after the last. */
   places(): { readonly x: number; readonly y: number }[];
   /** `isStale`: something of it looks another way since the last picture. */
@@ -66,7 +66,6 @@ const HALF_HIGH = 3;
 const NARROW = 470;
 /** Making one takes no longer of a picture than this, or than one step. */
 export const MAKING_MS = 6;
-const DIVE_MS = 620;
 /** The view covers this much of what is left in so many milliseconds. */
 const FOLLOWS_MS = 190;
 /** A finger that lets go at speed still carries the sea so far, but never by more than from one island to the next. */
@@ -112,7 +111,6 @@ export function createIslands(
   let took: number | undefined;
   /** Seconds in which it moved. */
   let drifted = 0;
-  let diving: { readonly index: number; readonly from: View; since: number; readonly done: () => void } | undefined;
 
   const lands = shores.map(({ land }) => land);
   const isleAt = (index: number): Isle => {
@@ -228,9 +226,7 @@ export function createIslands(
 
   return {
     get busy() {
-      return (
-        drawn !== view || view !== target || diving !== undefined || near().some((index) => !isleAt(index).isReady)
-      );
+      return drawn !== view || view !== target || near().some((index) => !isleAt(index).isReady);
     },
     resize(nextWidth, nextHeight, nextRoom, nextUnit, nextUpright) {
       [width, height, room, unit] = [nextWidth, nextHeight, nextRoom, nextUnit];
@@ -270,10 +266,10 @@ export function createIslands(
       });
       return best?.index;
     },
-    dive(index, done) {
-      if (diving) return;
-      if (calm) done();
-      else diving = { index, from: view, since: 0, done };
+    middleOf(index) {
+      aim(scout, view);
+      const { x, z } = placeOf(index, isUpright);
+      return seen(x, 0.2, z);
     },
     places() {
       aim(scout, view);
@@ -286,8 +282,8 @@ export function createIslands(
       });
     },
     draw(now, isStale = false) {
-      const isMore = !diving && stock.makeReady(lands, here(), MAKING_MS);
-      if (!isMore && !isStale && drawn === view && view === target && !diving) {
+      const isMore = stock.makeReady(lands, here(), MAKING_MS);
+      if (!isMore && !isStale && drawn === view && view === target) {
         // One is being made, and there is nothing new to see.
         drift(now);
         return;
@@ -295,24 +291,7 @@ export function createIslands(
       const elapsed = Math.min(50, Math.max(0, now - last));
       [last, took] = [now, undefined];
       drifted += elapsed / 1000;
-      if (diving) {
-        if (diving.since === 0) diving.since = now;
-        const share = Math.min(1, (now - diving.since) / DIVE_MS);
-        const soft = share * share * (3 - 2 * share);
-        const to = placeOf(diving.index, isUpright);
-        const { from, done } = diving;
-        view = {
-          x: from.x + (to.x - from.x) * soft,
-          z: from.z + (to.z - from.z) * soft,
-          cell: from.cell * (1 + 2.4 * share * share),
-        };
-        target = view;
-        if (share >= 1) {
-          diving = undefined;
-          done();
-          return;
-        }
-      } else if (view !== target) {
+      if (view !== target) {
         const part = 1 - Math.exp((-3 * elapsed) / FOLLOWS_MS);
         const [x, z, cell] = (['x', 'z', 'cell'] as const).map((of) => view[of] + (target[of] - view[of]) * part) as [
           number,

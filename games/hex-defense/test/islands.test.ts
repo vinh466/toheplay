@@ -126,35 +126,11 @@ describe('the sea of islands', () => {
     }
   });
 
-  it('goes down to an island in its time, and at once for who wants no motion', () => {
-    const slow = sail(3, PHONE, false).islands;
-    let isThere = false;
-    slow.dive(1, () => {
-      isThere = true;
-    });
-    slow.draw(100);
-    expect(isThere).toBe(false);
-    expect(slow.busy).toBe(true);
-    slow.draw(400);
-    slow.draw(2000);
-    expect(isThere).toBe(true);
-    // While the hub has the game stand still, only what is there is drawn: no way comes to its end behind its back.
-    const held = sail(3, PHONE, false).islands;
-    let ends = 0;
-    held.dive(1, () => {
-      ends += 1;
-    });
-    held.draw(100);
-    held.resize(SIDE.width, SIDE.height, seaRoom(SIDE), 1, false);
-    held.show();
-    expect([ends, held.busy]).toEqual([0, true]);
-    held.draw(5000);
-    expect([ends, held.busy]).toEqual([1, true]);
-
-    let isAtOnce = false;
-    sail(3).islands.dive(1, () => {
-      isAtOnce = true;
-    });
-    expect(isAtOnce).toBe(true);
+  it('knows where the middle of an island is, for the way down to it', () => {
+    const { islands } = sail(16);
+    islands.goTo(5);
+    const { x, y } = islands.middleOf(5);
+    expect(islands.under(x, y)).toBe(5);
+    expect((islands.places()[5]?.y ?? 0) > y).toBe(true);
   });
 });

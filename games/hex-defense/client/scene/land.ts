@@ -173,8 +173,9 @@ function layPlaces(map: GameMap, pieces: Pieces, shapesAt: Shapes): void {
   keep(home.far, map, pieces, true);
 }
 
-export function buildLand(map: GameMap, scenery: Scenery, pieces: Pieces): LandSquare[] {
-  const squares = new Map<string, { near: Builder; far: Builder }>();
+type Laid = { readonly near: Builder; readonly far: Builder };
+function* laySquares(map: GameMap, scenery: Scenery, pieces: Pieces): Steps<Laid[]> {
+  const squares = new Map<string, Laid>();
   const squareOf = (hex: Hex) => {
     const { x, z } = toWorld(hex.q, hex.r);
     const key = `${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`;
@@ -182,9 +183,23 @@ export function buildLand(map: GameMap, scenery: Scenery, pieces: Pieces): LandS
     squares.set(key, square);
     return square;
   };
-  atOnce(layGround(map.roads, scenery, pieces, squareOf));
+  yield* layGround(map.roads, scenery, pieces, squareOf);
   layPlaces(map, pieces, squareOf);
-  return [...squares.values()].map(({ near, far }) => ({ near: near.build(), far: far.build() }));
+  return [...squares.values()];
+}
+const built = ({ near, far }: Laid): LandSquare => ({ near: near.build(), far: far.build() });
+
+export const buildLand = (map: GameMap, scenery: Scenery, pieces: Pieces): LandSquare[] =>
+  atOnce(laySquares(map, scenery, pieces)).map(built);
+
+/** The same in parts, and each square as the one shape that is drawn. */
+export function* landShapes(map: GameMap, scenery: Scenery, pieces: Pieces): Steps<LandShape[]> {
+  const shapes: LandShape[] = [];
+  for (const square of yield* laySquares(map, scenery, pieces)) {
+    yield;
+    shapes.push(joined(built(square)));
+  }
+  return shapes;
 }
 
 /** A whole land as one shape, for one who sees it from the sea. Without a map it is wild: nobody holds a keep there. */
@@ -201,11 +216,15 @@ export interface LandMesh {
   show(isNear: boolean): void;
 }
 
-/**
- * A square of the land as one mesh with both its shapes, one after the other, of which a picture draws a part. Its
- * shadows are always those of the far shapes: nobody sees the difference, and they are half the work.
- */
-export function landMesh({ near, far }: LandSquare, material: Material): LandMesh {
+export interface LandShape {
+  /** The near one, and after it the far one: a picture draws a part. */
+  readonly geometry: BufferGeometry;
+  /** Corners of each. */
+  readonly detailed: number;
+  readonly simple: number;
+}
+
+function joined({ near, far }: LandSquare): LandShape {
   const geometry = new BufferGeometry();
   for (const name of ['position', 'tone']) {
     const [one, other] = [near.getAttribute(name), far.getAttribute(name)];
@@ -221,12 +240,20 @@ export function landMesh({ near, far }: LandSquare, material: Material): LandMes
   corners.set(detailed);
   for (let i = 0; i < simple.length; i++) corners[detailed.length + i] = first + (simple[i] as number);
   geometry.setIndex(new BufferAttribute(corners, 1));
+  // Else its first picture would.
+  geometry.computeBoundingSphere();
+  return { geometry, detailed: detailed.length, simple: simple.length };
+}
 
+/**
+ * A square of the land as one mesh with both its shapes. Its shadows are always those of the far shapes: nobody sees the
+ * difference, and they are half the work.
+ */
+export function landMesh({ geometry, detailed, simple }: LandShape, material: Material): LandMesh {
   const mesh = new Mesh(geometry, material);
   mesh.castShadow = mesh.receiveShadow = true;
   let isNear = true;
-  const draw = (detail: boolean) =>
-    geometry.setDrawRange(detail ? 0 : detailed.length, detail ? detailed.length : simple.length);
+  const draw = (detail: boolean) => geometry.setDrawRange(detail ? 0 : detailed, detail ? detailed : simple);
   draw(true);
   mesh.onBeforeShadow = () => draw(false);
   mesh.onAfterShadow = () => draw(isNear);

@@ -3,6 +3,7 @@
 // at any size. Letters are written by the browser into one sheet, at the size the glass shows them. It knows no HUD:
 // what is drawn where is said by paint.ts.
 import {
+  type Box2,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -15,6 +16,7 @@ import {
   OrthographicCamera,
   Scene,
   ShaderMaterial,
+  type Vector2,
   type WebGLRenderer,
 } from 'three';
 import { ICONS, type Icon } from './icons.ts';
@@ -162,6 +164,10 @@ export const mixed = (from: string, to: string, share: number): string =>
 /** Letters that change often are kept one by one, or every sum of gold would take a place in the sheet. */
 export const IS_COUNT = /^[\d×/+−. \u00a0]+$/;
 
+interface Spot {
+  readonly x: number;
+  readonly y: number;
+}
 interface Cell {
   readonly x: number;
   readonly y: number;
@@ -193,6 +199,13 @@ export function createBrush(renderer: WebGLRenderer): Brush {
   texture.generateMipmaps = false;
   texture.minFilter = texture.magFilter = LinearFilter;
   texture.premultiplyAlpha = true;
+  // The first row of the canvas is the first of the picture, so that a part of it is the same part of both.
+  texture.flipY = false;
+  /** The same canvas for Three, which copies a part only from a picture that the graphics card does not have. */
+  const source = new CanvasTexture(sheet);
+  /** The part that was drawn on since the last picture; the whole goes over when it was wiped. */
+  let fresh: { readonly min: Spot; readonly max: Spot } | undefined;
+  let sent = 0;
   const sharp = { value: 1 };
   const material = new ShaderMaterial({
     vertexShader: VERTEX,
@@ -223,7 +236,16 @@ export function createBrush(renderer: WebGLRenderer): Brush {
     shelf = { x: 0, y: 0, high: 0 };
     pen.clearRect(0, 0, SHEET.width, SHEET.height);
     isShort = false;
+    fresh = undefined;
     texture.needsUpdate = true;
+  }
+  /** All of it is eight million numbers, and one new word is no reason to send them. */
+  function send(): void {
+    // Three asks of a part no more than its corners.
+    if (fresh && sent === texture.version)
+      renderer.copyTextureToTexture(source, texture, fresh as Box2, fresh.min as Vector2);
+    sent = texture.version;
+    fresh = undefined;
   }
 
   function square(box: Cell, at: readonly [number, number, number, number], rest: readonly (readonly number[])[]) {
@@ -281,7 +303,11 @@ export function createBrush(renderer: WebGLRenderer): Brush {
     draw();
     pen.restore();
     cells.set(key, cell);
-    texture.needsUpdate = true;
+    const { min, max } = fresh ?? { min: cell, max: cell };
+    fresh = {
+      min: { x: Math.min(min.x, cell.x), y: Math.min(min.y, cell.y) },
+      max: { x: Math.max(max.x, cell.x + wide), y: Math.max(max.y, cell.y + high) },
+    };
     return cell;
   }
 
@@ -300,12 +326,7 @@ export function createBrush(renderer: WebGLRenderer): Brush {
     const none = [0, 0, 0, 0];
     square(
       box,
-      [
-        cell.x / SHEET.width,
-        1 - cell.y / SHEET.height,
-        (cell.x + cell.w) / SHEET.width,
-        1 - (cell.y + cell.h) / SHEET.height,
-      ],
+      [cell.x / SHEET.width, cell.y / SHEET.height, (cell.x + cell.w) / SHEET.width, (cell.y + cell.h) / SHEET.height],
       [[1, 1, 0, kind], [...inkOf(colour), now.alpha], none, none],
     );
   }
@@ -351,6 +372,7 @@ export function createBrush(renderer: WebGLRenderer): Brush {
         attribute.needsUpdate = true;
       }
       geometry.setDrawRange(0, count * 6);
+      send();
       renderer.render(scene, camera);
     },
     within({ x = 0, y = 0, size = 1, about = { x: 0, y: 0 }, alpha = 1 }, draw) {

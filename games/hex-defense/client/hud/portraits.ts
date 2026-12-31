@@ -32,6 +32,7 @@ export interface Studio {
    * a plain shape for an enemy.
    */
   of(key: string): HTMLCanvasElement | undefined;
+  has(key: string): boolean;
   /** The models to take towers from. */
   dress(pieces: Pieces): void;
   /** What was taken is lost. */
@@ -132,6 +133,7 @@ export function createStudio(renderer: WebGLRenderer): Studio {
       pictures.set(key, picture);
       return picture;
     },
+    has: (key) => pictures.has(key),
     dress(next) {
       pieces = next;
       pictures.clear();

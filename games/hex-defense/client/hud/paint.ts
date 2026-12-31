@@ -37,6 +37,8 @@ export interface Painter {
   wear(skin: Skin): void;
   /** The models to take the pictures of the towers from. */
   dress(pieces: Pieces): void;
+  /** Takes the picture of one of these that has none yet; false if all have. The layer must be drawn anew then. */
+  meet(keys: readonly string[]): boolean;
   /** What there is from now on; what is no longer there goes softly. */
   show(placed: readonly Placed[]): void;
   /** `width` and `height` in the HUD's points; `dots` of the glass in one of them. */
@@ -68,10 +70,13 @@ export interface Kit {
 export type Lent = (kit: Kit, thing: Placed, touch: Touch) => void;
 
 const COMES_MS = 170;
+/** What was there is out of the way before what comes is all there. */
+const GOES_MS = 90;
 /** How long bad news is red. */
 const ALARM_MS = 600;
 /** Where a thing comes from: so many points to the right and down. */
 const FROM: Readonly<Partial<Record<Place, readonly [number, number]>>> = {
+  head: [0, -40],
   keep: [0, -30],
   time: [0, -30],
   waves: [0, -30],
@@ -521,6 +526,10 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       // Also what was copied from the pictures.
       brush.forget();
     },
+    meet(keys) {
+      const next = keys.find((key) => !studio.has(key));
+      return next !== undefined && studio.of(next) !== undefined;
+    },
     show(placed) {
       const ids = new Set(placed.map(({ id }) => id));
       for (const thing of here) if (!ids.has(thing.id)) going.set(thing.id, thing);
@@ -539,7 +548,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       motion.begin(at);
       brush.begin(width, height, dots);
       for (const [id, thing] of going) {
-        const share = motion.ease(`${id}/here`, 0, COMES_MS);
+        const share = motion.ease(`${id}/here`, 0, GOES_MS);
         if (share > 0) paint(thing, share, untouched);
         else {
           going.delete(id);

@@ -10,7 +10,7 @@ export { createTrials } from '../rules/trial.ts';
 export { nextOf, settings } from './hud/screens.ts';
 export { ended, sailing, scouted, taught } from './screens.ts';
 export { createSmallMap } from './ui/smallmap.ts';
-export { createVoyage } from './voyage.ts';
+export { createWays } from './ways.ts';
 
 /** What the HUD learns of it: where these things stand, and how they look. */
 export const PLACES = [PLACE_SETTINGS, PLACE_JOURNEY];

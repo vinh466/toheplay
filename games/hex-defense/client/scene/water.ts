@@ -26,7 +26,7 @@ import { besideOn, tileOf } from './tiles.ts';
 export const DEEP = 4;
 /** Room around the map for its islets, and for the last of them to have deep water around it; and dots for each unit of
  * length. */
-const NEAR = { pad: 22, each: 3 } as const;
+export const NEAR = { pad: 22, each: 3 } as const;
 /** The same for a land in the common sea, seen from afar. */
 export const AFAR = { pad: 6, each: 2 } as const;
 
