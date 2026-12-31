@@ -136,11 +136,15 @@ describe('the borders', () => {
   });
 
   it('keep the picture and the page out of what is on the screen and where it stands', () => {
-    // A test in Node asks both about every screen (hud.test.ts).
+    // A test in Node asks both about every screen (hud.test.ts, journey.test.ts).
     const needs: Readonly<Record<string, readonly string[]>> = {
       'client/hud/what.ts': ['../../rules/hex.ts'],
       'client/hud/where.ts': ['./near.ts'],
       'client/hud/near.ts': [],
+      'client/hud/foes.ts': ['../../content/units.ts'],
+      'client/hud/title.ts': ['../ui/title-words.ts', './where.ts'],
+      'client/hud/journey.ts': ['../../content/lamps.ts', '../ui/journey-words.ts', './foes.ts', './what.ts'],
+      'client/hud/journey-where.ts': ['./where.ts'],
     };
     const pure = sources.filter(({ path }) => path in needs);
     expect(pure).toHaveLength(Object.keys(needs).length);

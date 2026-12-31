@@ -18,6 +18,7 @@
     "engines:touch": "node test/looking.ts 'Chromium by touch'",
     "engines:mouse": "node test/looking.ts 'Chromium by mouse'",
     "engines:webkit": "node test/looking.ts WebKit",
+    "engines:journey": "node test/travelling.ts",
     "engines:cost-of-numbers": "node test/costing.ts",
     "engines:studio": "node test/studio.ts",
     "measure": "node tools/measure.ts",

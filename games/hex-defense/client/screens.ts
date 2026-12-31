@@ -1,0 +1,79 @@
+// What the screens that come after the first picture show of the open game and of the way so far: it joins the campaign,
+// the rules and the words into the lists of hud/journey.ts. Pure. In the late file (late.ts).
+import type { State } from '../rules/game.ts';
+import type { Hex } from '../rules/hex.ts';
+import type { Level } from '../rules/level.ts';
+import { gotThrough } from '../rules/tally.ts';
+import { islandsOf, isUnderWay, type Lamps, lampsOf, nextAfter, waveAt } from './campaign.ts';
+import { chartsOf } from './hud/charts.ts';
+import { worstOf } from './hud/foes.ts';
+import { ending, islands, scouting, tip } from './hud/journey.ts';
+import type { Thing } from './hud/what.ts';
+import { type Learning, lessonOf } from './lesson.ts';
+import type { Copy } from './ui/copy.ts';
+import { JOURNEY_WORDS } from './ui/journey-words.ts';
+
+/** So many kinds of those who got through are named at the end. */
+const MOST_THROUGH = 3;
+
+/** The open game, and the way it is a part of. */
+export interface Way {
+  readonly levels: readonly Level[];
+  readonly lamps: Lamps;
+  readonly level: Level;
+  readonly state: State;
+}
+
+export interface Sailed extends Way {
+  readonly picked: number;
+  /** To leave the game under way was asked for, and asked back. */
+  readonly isSure: boolean;
+  /** Where each name belongs on the glass, and where the sea goes on. */
+  readonly places: readonly Thing['at'][];
+  readonly note: string;
+}
+export function sailing({ levels, lamps, level, state, picked, isSure, places, note }: Sailed, copy: Copy): Thing[] {
+  const { locale } = copy;
+  const isles = islandsOf(levels, lamps, state).map(({ level: { text }, isOpen, lamps: own }, i) => ({
+    ...{ name: text?.name[locale], hint: text?.hint[locale] ?? '', isOpen, lamps: own, at: places[i] },
+  }));
+  const wave = { wave: waveAt(level, state), waves: level.waves.length };
+  const under = isUnderWay(state) ? { index: levels.indexOf(level), ...wave } : undefined;
+  return islands({ isles, picked, under, isSure, beyond: places[isles.length], note }, copy);
+}
+
+/** `isCounted`: the player wants to see what the towers did. */
+export function ended({ levels, level, state }: Omit<Way, 'lamps'>, isCounted: boolean, copy: Copy): Thing[] {
+  const { lives, wave, phase, tally } = state;
+  const isWon = phase === 'won';
+  const next = isWon ? nextAfter(levels, level.id) : undefined;
+  return ending(
+    {
+      ...{ isWon, lives, wave, waves: level.waves.length, towers: level.towers, lamps: lampsOf(state, level) },
+      // A game without a tally does not know who it was.
+      through: tally ? worstOf(gotThrough(tally), MOST_THROUGH) : [],
+      // The first is the last to go where there is no room for all.
+      more: isCounted ? chartsOf(state, copy) : [],
+      next: next && { name: next.text?.name[copy.locale], number: levels.indexOf(next) + 1 },
+    },
+    copy,
+  );
+}
+
+/** What the next wave brings, in full. */
+export const scouted = ({ waves, towers }: Level, { wave }: State, copy: Copy): Thing[] =>
+  scouting(waves[wave]?.groups ?? [], wave + 1, towers, copy);
+
+/** The line of the lesson that holds now, and where it stands. `isAtOnce`: one touch builds. */
+export function taught(
+  learning: Learning,
+  isAtOnce: boolean,
+  placeOf: (hex: Hex) => { readonly x: number; readonly y: number },
+  copy: Copy,
+): { readonly text: string; readonly thing: Thing } | undefined {
+  const lesson = lessonOf(learning);
+  if (!lesson) return undefined;
+  const { step, at, by } = lesson;
+  const text = JOURNEY_WORDS[copy.locale].lesson[isAtOnce && step === 'tower' ? 'towerAtOnce' : step];
+  return { text, thing: tip(text, at ? { at: placeOf(at) } : by ? { by } : {}) };
+}

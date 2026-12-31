@@ -6,11 +6,13 @@ import type { Pieces } from '../scene/pieces.ts';
 import type { Copy } from '../ui/copy.ts';
 import { told } from './actions.ts';
 import { type Brush, createBrush, type Fill, mixed, type Shape } from './brush.ts';
+import type { Icon } from './icons.ts';
+import type { JourneyFace } from './journey.ts';
 import type { Motion } from './motion.ts';
 import { createStudio } from './portraits.ts';
 import { BARS, BEADS, COIN, HEART, READY, type Skin, type Stuff, type Tone, VEIL } from './skins.ts';
 import type { Face, Place, Strength } from './what.ts';
-import { BEAD, type Box, CARD, COUNT, FACTS, FOE, FONTS, factColumns, type Placed, ROW_PAD } from './where.ts';
+import { ABOUT, BEAD, type Box, CARD, COUNT, FACTS, FOE, FONTS, factColumns, type Placed, ROW_PAD } from './where.ts';
 
 /** What a finger, a mouse or a key does to a thing. */
 export interface Touch {
@@ -20,7 +22,13 @@ export interface Touch {
   readonly isHeld: boolean;
 }
 
+type FaceOf<As extends Face['as']> = Extract<Face, { as: As }>;
+type Faces<As extends Face['as']> = { readonly [One in As]: (face: FaceOf<One>, thing: Placed, touch: Touch) => void };
+/** The looks that are not in the first file. */
+export type LateFaces = Faces<JourneyFace['as']>;
 export interface Painter {
+  /** Takes in the looks that came after the first picture. */
+  learn(more: (kit: Kit) => LateFaces): void;
   readonly widthOf: Brush['widthOf'];
   /** Something is still on its way. */
   readonly moving: boolean;
@@ -36,7 +44,7 @@ export interface Painter {
   dispose(): void;
 }
 
-/** What the painter lends to who draws a thing of its own (`lent` in what.ts). */
+/** What the painter lends to who draws a thing of its own (`lent` in what.ts), or a look in a file of its own. */
 export interface Kit {
   readonly brush: Brush;
   readonly motion: Motion;
@@ -78,15 +86,18 @@ const FROM: Readonly<Partial<Record<Place, readonly [number, number]>>> = {
   card: [0, 12],
   facts: [0, 50],
   close: [0, 50],
+  scout: [0, 50],
+  tip: [0, 10],
+  isle: [0, 10],
   meter: [-40, 0],
 };
 /** What steps back is still seen, but not in the way. */
 const FAINT = 0.25;
 const ASIDE = 0.45;
 
-const middleOf = ({ x, y, w, h }: Box) => ({ x: x + w / 2, y: y + h / 2 });
+export const middleOf = ({ x, y, w, h }: Box) => ({ x: x + w / 2, y: y + h / 2 });
 /** A tile of the map, its corners worn round. */
-const tileAt = (x: number, y: number, radius: number): Shape => ({
+export const tileAt = (x: number, y: number, radius: number): Shape => ({
   x,
   y,
   w: radius * 0.9,
@@ -94,15 +105,13 @@ const tileAt = (x: number, y: number, radius: number): Shape => ({
   round: radius * 0.34,
   isHex: true,
 });
-const plateIn = (box: Box, round: number): Shape => ({
+export const plateIn = (box: Box, round: number): Shape => ({
   ...middleOf(box),
   w: box.w / 2,
   h: box.h / 2,
   round: Math.min(round, box.w / 2, box.h / 2),
 });
-const barIn = (box: Box): Shape => plateIn(box, box.h);
-
-type FaceOf<As extends Face['as']> = Extract<Face, { as: As }>;
+export const barIn = (box: Box): Shape => plateIn(box, box.h);
 
 export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pick<Copy, 'point'>): Painter {
   const brush = createBrush(renderer);
@@ -194,7 +203,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
     },
   };
 
-  const faces: { readonly [As in Face['as']]: (face: FaceOf<As>, thing: Placed, touch: Touch) => void } = {
+  const faces: Faces<Exclude<Face['as'], keyof LateFaces>> = {
     tile(face, thing, touch) {
       const { x, y } = middleOf(thing.box);
       const radius = thing.box.h / 2;
@@ -246,6 +255,13 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       const { ink } = stuffOf('plate');
       slab(plateIn(box, 21), stuffOf('plate'), 5);
       brush.text(title, box.x + 18, row.isBeside ? row.y : box.y + 17, FONTS.wave, skin.soft);
+      brush.icon(
+        'about',
+        box.x + 18 + brush.widthOf(title, FONTS.wave) + ABOUT.x,
+        row.isBeside ? row.y : box.y + 17,
+        ABOUT.size,
+        skin.soft,
+      );
       foes.forEach(({ kind, count }, i) => {
         const x = row.x + (i % row.most) * row.pitch;
         const y = row.y + Math.floor(i / row.most) * FOE;
@@ -255,10 +271,14 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       if (past && row.past) brush.text(past, box.x + 18, row.past, FONTS.about, skin.soft);
     },
 
-    button({ icon, text }, thing, touch) {
+    button({ icon, text, line, tone = 'next' }, thing, touch) {
       const { x, y } = middleOf(thing.box);
+      if (line !== undefined) {
+        large(icon, text, tone, thing, touch);
+        return;
+      }
       const wide = 33 + brush.widthOf(text, FONTS.button);
-      pressed(thing, barIn(thing.box), 'next', touch, { high: 6, gives: 0.045 }, (ink) => {
+      pressed(thing, barIn(thing.box), tone, touch, { high: tone === 'next' ? 6 : 4, gives: 0.045 }, (ink) => {
         brush.icon(icon, x - wide / 2 + 12, y, 24, ink);
         brush.text(text, x - wide / 2 + 33, y, FONTS.button, ink);
       });
@@ -438,22 +458,68 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
 
     // The page shows it.
     page() {},
+
+    letters({ rows }, { box }) {
+      const radius = box.h / (2 + 1.62 * (rows.length - 1));
+      const pitch = radius * 0.9 * 2.06;
+      const { ink, ...stuff } = stuffOf('tile');
+      const font = { ...FONTS.letter, size: Math.round(radius * 1.16) };
+      rows.forEach((row, i) => {
+        const letters = [...row];
+        // Each row stands half a tile beside the one above, as cells do.
+        const middle = box.x + box.w / 2 + (i % 2 === 0 ? -pitch / 4 : pitch / 4);
+        letters.forEach((letter, n) => {
+          const [x, y] = [middle + (n - (letters.length - 1) / 2) * pitch, box.y + radius + i * 1.62 * radius];
+          slab(tileAt(x, y, radius), stuff, 7);
+          brush.text(letter, x, y, font, ink, 'center');
+        });
+      });
+    },
   };
+  /** The large button of a screen: what it does, and under it where. */
+  function large(icon: Icon, text: string, tone: Tone, thing: Placed, touch: Touch): void {
+    const { x, y } = middleOf(thing.box);
+    const lines = (thing.lines ?? []).filter(Boolean);
+    const wide =
+      38 + Math.max(...[brush.widthOf(text, FONTS.go), ...lines.map((line) => brush.widthOf(line, FONTS.about))]);
+    const from = x - wide / 2;
+    pressed(thing, barIn(thing.box), tone, touch, { high: 7, gives: 0.045 }, (ink) => {
+      brush.icon(icon, from + 13, y, 28, ink);
+      const up = lines.length * 7.5;
+      brush.text(text, from + 38, y - up, FONTS.go, ink);
+      lines.forEach((line, i) => {
+        brush.text(line, from + 38, y - up + 21 + i * 15, FONTS.about, ink);
+      });
+    });
+  }
+  let late: LateFaces | undefined;
   let isAlarmed = false;
 
   function paint(thing: Placed, share: number, touch: Touch): void {
     const [x, y] = FROM[thing.place] ?? [0, 0];
     const gone = 1 - share;
     const faint = motion.ease(`${thing.id}/faint`, thing.isFaint ? FAINT : 1, 140, 1);
-    brush.within({ x: x * gone, y: y * gone, alpha: share * faint }, () => {
+    const draws = thing.face.as in faces ? faces : late;
+    // The plate of the coming wave is pressed as a whole, and holds a button of its own.
+    const isPlate = thing.face.as === 'coming' && thing.press === 'on';
+    const down = isPlate && !motion.calm ? 0.02 * motion.spring(`${thing.id}/down`, touch.isDown ? 1 : 0) : 0;
+    const size = { size: 1 - down, about: middleOf(thing.box) };
+    brush.within({ x: x * gone, y: y * gone, alpha: share * faint, ...(down > 0 && size) }, () => {
+      if (isPlate && touch.isHeld) ring(plateIn(thing.box, 21));
       // Each face is drawn by the function of its name.
-      (faces[thing.face.as] as (face: Face, thing: Placed, touch: Touch) => void)(thing.face, thing, touch);
+      const draw = draws?.[thing.face.as as keyof typeof draws] as
+        | ((face: Face, thing: Placed, touch: Touch) => void)
+        | undefined;
+      draw?.(thing.face, thing, touch);
     });
   }
 
   const untouched: Touch = { isDown: false, isOver: false, isHeld: false };
 
   return {
+    learn(more) {
+      late = more(kit);
+    },
     widthOf: brush.widthOf,
     get moving() {
       return motion.moving || isAlarmed || brush.isShort;
@@ -488,7 +554,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
         if (share > 0) paint(thing, share, untouched);
         else {
           going.delete(id);
-          for (const what of ['here', 'down', 'over', 'lit', 'aside', 'faint']) motion.forget(`${id}/${what}`);
+          for (const what of ['here', 'down', 'over', 'lit', 'aside', 'faint', 'wait']) motion.forget(`${id}/${what}`);
         }
       }
       for (const thing of here) paint(thing, motion.ease(`${thing.id}/here`, 1, COMES_MS, 0), touchOf(thing.id));

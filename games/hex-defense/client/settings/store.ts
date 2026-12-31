@@ -16,6 +16,8 @@ export type Device = 'touch' | 'mouse';
 export type Scope = 'all' | 'map';
 
 export interface Settings {
+  /** Another map is played: from now on "this map" is that one. */
+  turnTo(map: string): void;
   get<Id extends SettingId>(id: Id): ValueOf<Id>;
   /** This map has a value of its own. */
   isOwn(id: SettingId): boolean;
@@ -55,8 +57,13 @@ export function readSettings(raw: unknown): KeptSettings {
 export function createSettings(kept: KeptSettings, map: string, device: Device): Settings {
   const all = new Map(Object.entries(kept.all));
   const maps = new Map(Object.entries(kept.maps).map(([id, values]) => [id, new Map(Object.entries(values))]));
-  const here = maps.get(map) ?? new Map<string, string>();
-  maps.set(map, here);
+  /** What a map has of its own; a map without anything is not kept. */
+  const ownOf = (id: string): Map<string, string> => {
+    const own = maps.get(id) ?? new Map<string, string>();
+    maps.set(id, own);
+    return own;
+  };
+  let here = ownOf(map);
 
   const suited = new Map<SettingId, string>();
 
@@ -68,6 +75,9 @@ export function createSettings(kept: KeptSettings, map: string, device: Device):
   };
 
   return {
+    turnTo(next) {
+      here = ownOf(next);
+    },
     get: <Id extends SettingId>(id: Id) =>
       (known(here, id) ?? known(all, id) ?? suited.get(id) ?? settingOf(id).base) as ValueOf<Id>,
     isOwn: (id) => known(here, id) !== undefined,

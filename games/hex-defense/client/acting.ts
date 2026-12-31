@@ -124,6 +124,8 @@ export function createActing(needs: ActingOf): Acting {
     const action = actions().find((one) => one.id === id);
     if (!action) return;
     if (!action.order) {
+      // It came under a finger that was still at what was there before.
+      if (isDouble) return;
       ring('press');
       [isBook, touched, pointed] = [true, undefined, undefined];
       arrange();

@@ -257,7 +257,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
   function past(thing: Thing, { tally, wave }: State): Thing {
     const book = tally?.waves[wave - 1];
     const deeds = book?.players[me];
-    if (thing.face.as !== 'coming' || !deeds) return thing;
+    if ((thing.face.as !== 'coming' && thing.face.as !== 'scout') || !deeds) return thing;
     const through = Object.values(book.through).reduce((sum, count) => sum + count, 0);
     const line = words.past(wave, told(dealtBy(deeds)), through);
     return { ...thing, face: { ...thing.face, past: line }, says: `${thing.says}. ${line}` };
@@ -273,12 +273,13 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
       was = how;
       const list = things.map((thing) => {
         if (chosen && (thing.id === 'card' || thing.id === 'facts')) return about(thing, state, chosen);
-        return thing.id === 'coming' && how !== 'off' ? past(thing, state) : thing;
+        // The wave that comes, small or told in full.
+        return how !== 'off' ? past(thing, state) : thing;
       });
       const has = (id: string) => things.some((thing) => thing.id === id);
       const isAfter = how === 'after' && !isOn(state);
       const isWanted = (how === 'small' || how === 'open' || isAfter) && state.wave > 0;
-      if (!isWanted || has('facts') || has('panel') || !state.towers.some(({ player }) => player === me)) return list;
+      if (!isWanted || has('facts') || has('scout') || !state.towers.some(({ player }) => player === me)) return list;
       // At a chosen cell its card has the room.
       return [...list, ...meter(state, chosen !== undefined, isAfter ? standInstead : standMeter)];
     },

@@ -14,7 +14,8 @@ export interface Hands {
   focus(id: string): boolean;
 }
 export interface HandsAsk {
-  press(id: string): void;
+  /** `isByHand`: by a finger or a mouse, not by a key. */
+  press(id: string, isByHand: boolean): void;
   /** A mouse came to a button, or left it. */
   point(id: string, isOn: boolean): void;
   /** Another picture is needed: a finger came or went. */
@@ -76,8 +77,9 @@ export function createHands({ press, point, touched, lost }: HandsAsk): Hands {
     });
     one.addEventListener('focus', () => turn({ isHeld: one.matches(':focus-visible') }));
     one.addEventListener('blur', () => turn({ isHeld: false }));
-    one.addEventListener('click', () => {
-      if (one.getAttribute('aria-disabled') !== 'true') press(id);
+    // Without a pointer a click counts no presses: from a key, or from what reads the page aloud.
+    one.addEventListener('click', ({ detail }) => {
+      if (one.getAttribute('aria-disabled') !== 'true') press(id, detail > 0);
     });
     return hand;
   }

@@ -1,7 +1,7 @@
-// What the browser tests of looking around (looking.ts, wired.ts) have in common: fingers and mice, and questions to the
+// What the browser tests of looking around (looking.ts, wired.ts, travelling.ts) have in common: fingers and mice, and questions to the
 // page of tools/try.ts.
 import { pathToFileURL } from 'node:url';
-import { expect as anyExpect, type Browser, type Page } from '@playwright/test';
+import { expect as anyExpect, type Browser, chromium, type Page, webkit } from '@playwright/test';
 import type { Hex } from '../rules/hex.ts';
 import type { Trying } from '../tools/trying.ts';
 import { levelOn } from './lands.ts';
@@ -162,3 +162,17 @@ export async function colours(page: Page, points: readonly Spot[]): Promise<(rea
     { picture, points },
   );
 }
+
+const PHONE = { viewport: { width: 360, height: 700 }, hasTouch: true, isMobile: true };
+const COMPUTER = { viewport: { width: 1000, height: 700 }, hasTouch: false };
+/** Every browser the walks are taken in, and with what hand. */
+export const ENGINES = [
+  { name: 'Chromium by touch', engine: chromium, options: PHONE, hand: byTouch },
+  { name: 'Chromium by mouse', engine: chromium, options: COMPUTER, hand: async () => byMouse },
+  {
+    name: 'WebKit by mouse and tap',
+    engine: webkit,
+    options: { ...PHONE, isMobile: false },
+    hand: async () => byMouseAndTap,
+  },
+] as const;
