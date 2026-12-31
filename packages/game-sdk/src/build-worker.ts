@@ -82,6 +82,7 @@ export function gameWorkerConfig(dist: string): GameWorkerConfig {
   return {
     cache: `${versionPrefix}${buildHash(dist, all)}`,
     versionPrefix,
+    entry: parsed.data.entry,
     files: all.filter((file) => !onDemand.includes(file)),
     onDemand,
   };

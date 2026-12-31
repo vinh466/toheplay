@@ -279,21 +279,57 @@ for (const game of gamesFromEnv()) {
     // Only a game that names files on demand is asked for these (ADR-0019, decision 5).
     if (manifest.onDemand) {
       const onDemand = () => filesOnDemand(listBuildFiles(game.dist), manifest).map((file) => resolve(game.dist, file));
+      /** Those of `urls` that are files on demand, each once. */
+      const wanted = (urls: readonly string[]) => {
+        const files = onDemand();
+        const found = urls.map((url) => builtFile(url, `${servers.games.origin}${prefix}`, game.dist));
+        return [...new Set(found)].filter((file) => file !== undefined && files.includes(file));
+      };
+      /** What the server was asked for from one moment to another. */
+      const served = (from: number, to = Number.POSITIVE_INFINITY) =>
+        servers.games.requests
+          .filter(({ at }) => at >= from && at < to)
+          .map(({ path }) => `${servers.games.origin}${path}`);
 
       test('asks for none of its files on demand before ready', async ({ page }) => {
-        const files = onDemand();
         const from = Date.now();
         const hub = await open(page);
         expect(await hub.waitForReady(), 'no ready within the handshake limit').toBe(true);
         // One it asked for just before may still be under way.
         await page.waitForTimeout(QUIET_MS);
-        const readyAt = (await hub.frameRecord()).readyAt ?? Number.POSITIVE_INFINITY;
-        const { origin, requests } = servers.games;
-        const early = requests
-          .filter(({ at }) => at >= from && at < readyAt)
-          .map(({ path }) => builtFile(`${origin}${path}`, `${origin}${prefix}`, game.dist))
-          .filter((file) => file !== undefined && files.includes(file));
+        const { readyAt, fetchedBefore } = await hub.frameRecord();
+        // Each knows what the others do not: `fetch` what it was told in the moment before `ready`, the page what its
+        // elements asked for, the server what a worker did.
+        const byPage = await (await hub.gameFrame()).evaluate(
+          (at) =>
+            performance
+              .getEntriesByType('resource')
+              .filter(({ startTime }) => startTime < at)
+              .map(({ name }) => name),
+          readyAt?.own ?? Number.POSITIVE_INFINITY,
+        );
+        const early = wanted([...fetchedBefore, ...byPage, ...served(from, readyAt?.clock)]);
         expect(early, 'files on demand asked for before ready').toEqual([]);
+      });
+
+      test('its worker fetches none of its files on demand by itself', async ({ page }) => {
+        const from = Date.now();
+        const hub = await open(page);
+        expect(await hub.waitForReady(), 'no ready within the handshake limit').toBe(true);
+        const worker = await (await hub.gameFrame()).evaluate(waitForWorker, WORKER_WAIT_MS);
+        expect(worker, "the game's service worker").toBe('activated');
+        await page.waitForTimeout(QUIET_MS);
+        const fetched = wanted(served(from));
+        // What the page asks for is the game's own affair, and the kit may hear of it a little later than the server.
+        const byWorker = await until(
+          async () => {
+            const byPage = wanted(hub.requests.map(({ url }) => url));
+            return fetched.filter((file) => !byPage.includes(file));
+          },
+          (files) => files.length === 0,
+          QUIET_MS,
+        );
+        expect(byWorker, 'files on demand that the page did not ask for').toEqual([]);
       });
 
       test('starts, saves and is kept for offline without its files on demand', async ({ page }) => {

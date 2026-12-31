@@ -30,6 +30,8 @@ export interface GameWorkerConfig {
   readonly cache: string;
   /** The start of the name of every cache of this version, `tohe-game:<version>:`. */
   readonly versionPrefix: string;
+  /** The page of the game, one of `files`. */
+  readonly entry: string;
   /** The files of the build that are stored at install, relative to the worker's folder. */
   readonly files: readonly string[];
   /** The other files of the build, fetched only when the game asks for them (ADR-0019). Mostly none. */
@@ -42,6 +44,9 @@ export interface GameWorkerConfig {
  * request goes to the network untouched. On activate it deletes the caches of its own version that another build of
  * that version left. Caches of other versions stay (O6).
  *
+ * The entry is fetched past the HTTP cache, which may still hold that of another build of this version for a year: it
+ * would name scripts that are in no cache and on no server any more. Every other file comes from there if it can.
+ *
  * Files on demand (ADR-0019) are not stored on install. The first time the game asks for one it comes from the network
  * and is kept, if it came whole and well. For that the worker takes over the page that brought it, as soon as it is
  * active: otherwise it would hear nothing of what a player turns on during the first visit. What the page asked for
@@ -50,12 +55,14 @@ export interface GameWorkerConfig {
  */
 export function gameWorker(scope: WorkerScope, config: GameWorkerConfig): void {
   const urlOf = (file: string) => new URL(file, scope.location.href).href;
+  const entry = urlOf(config.entry);
   const urls = config.files.map(urlOf);
   const onDemand = new Set(config.onDemand.map(urlOf));
   const listed = new Set([...urls, ...onDemand]);
 
   scope.addEventListener('install', (event) => {
-    event.waitUntil(scope.caches.open(config.cache).then((cache) => cache.addAll(urls)));
+    const requests = urls.map((url) => new Request(url, { cache: url === entry ? 'no-cache' : 'default' }));
+    event.waitUntil(scope.caches.open(config.cache).then((cache) => cache.addAll(requests)));
   });
 
   scope.addEventListener('activate', (event) => {

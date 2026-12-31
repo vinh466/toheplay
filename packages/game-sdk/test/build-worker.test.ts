@@ -138,6 +138,7 @@ describe('tohe-game-sw', () => {
     expect(source.startsWith(`${WORKER_MARK}\n`)).toBe(true);
     expect(readGameWorkerConfig(source)).toEqual(config);
     expect(config.files).toEqual(['assets/index-1.js', 'game.json', 'index.html']);
+    expect(config.entry).toBe('index.html');
     expect(writeGameWorker(dir)).toEqual(config);
   });
 
