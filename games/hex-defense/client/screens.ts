@@ -43,8 +43,12 @@ export function sailing({ levels, lamps, level, state, picked, isSure, places, n
   return islands({ isles, picked, under, isSure, beyond: places[isles.length], note }, copy);
 }
 
+export interface Over extends Omit<Way, 'lamps'> {
+  /** Without them the way may go on where it seems to end. */
+  readonly isAll: boolean;
+}
 /** `isCounted`: the player wants to see what the towers did. */
-export function ended({ levels, level, state }: Omit<Way, 'lamps'>, isCounted: boolean, copy: Copy): Thing[] {
+export function ended({ levels, isAll, level, state }: Over, isCounted: boolean, copy: Copy): Thing[] {
   const { lives, wave, phase, tally } = state;
   const isWon = phase === 'won';
   const next = isWon ? nextAfter(levels, level.id) : undefined;
@@ -55,6 +59,7 @@ export function ended({ levels, level, state }: Omit<Way, 'lamps'>, isCounted: b
       through: tally ? worstOf(gotThrough(tally), MOST_THROUGH) : [],
       // The first is the last to go where there is no room for all.
       more: isCounted ? chartsOf(state, copy) : [],
+      isLast: isAll && !next,
       next: next && { name: next.text?.name[copy.locale], number: levels.indexOf(next) + 1 },
     },
     copy,

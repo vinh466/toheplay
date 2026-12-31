@@ -13,14 +13,18 @@ import {
   offerOf,
   withLamps,
 } from '../client/campaign.ts';
-import { readSave, type Save, writeSave } from '../client/save.ts';
-import { FIRST_LEVEL } from '../content/levels.ts';
+import { readSave as read, type Save, writeSave as write } from '../client/save.ts';
+import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
 import manifest from '../game.json' with { type: 'json' };
 import { command, newGame, type State, step } from '../rules/game.ts';
 import { RULES } from '../rules/level.ts';
 import { spots } from './bot.ts';
 import { campaignOf } from './lands.ts';
 import { sketches } from './sketches.ts';
+
+/** With the levels of the game, unless a test has others. */
+const readSave = (raw: unknown, levels = LEVELS) => read(raw, levels);
+const writeSave = (save: Save, levels = LEVELS) => write(save, levels);
 
 const drawings = sketches();
 const ONE = campaignOf(1, drawings);
@@ -207,6 +211,31 @@ describe('a save of this version', () => {
     const data = writeSave({ speed: 1, settings, lamps, game: begun() }, ALL);
     expect(inspectSaveData(data, manifestSchema.parse(manifest).budgets.saveBytes)).toBeUndefined();
     expect(JSON.stringify(lamps).length).toBeLessThan(1000);
+  });
+});
+
+describe('a save whose level is not here yet', () => {
+  const [, , , fourth] = ALL;
+  if (!fourth) throw new Error('no fourth level');
+  const save: Save = { speed: 2, settings: { all: {}, maps: {} }, lamps: held('first', 'nga-ba'), game: begun(fourth) };
+  const raw = again(writeSave(save, ALL));
+
+  it('loses neither its game nor a lamp while only the first level is here', () => {
+    const { dropped, ...read } = readSave(raw, ONE);
+    expect([read.game, dropped, read.lamps]).toEqual([null, true, save.lamps]);
+    // Level 1 is played meanwhile, and won.
+    const lamps = withLamps(read.lamps, 'first', ['held', 'whole']);
+    const written = again(writeSave({ ...read, lamps, game: begun() }, ONE));
+    expect(written).toEqual({ ...(raw as object), lamps });
+    // Whether the level comes at once, or the next time the game is opened.
+    expect(readSave(written, ALL)).toMatchObject({ game: save.game, dropped: false, lamps });
+    expect(readSave(read.stranded, ALL).game).toEqual(save.game);
+  });
+
+  it('is of a game that is lost only if no level that is here has it, or its rules are others', () => {
+    expect(readSave(readSave(raw, ONE).stranded, TWO)).toMatchObject({ game: null, dropped: true });
+    const old = { ...(raw as object), rules: RULES - 1 };
+    expect(readSave(readSave(old, ONE).stranded, ALL)).toMatchObject({ game: null, dropped: true });
   });
 });
 

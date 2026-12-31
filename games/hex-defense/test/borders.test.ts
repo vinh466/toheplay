@@ -155,6 +155,27 @@ describe('the borders', () => {
     }
   });
 
+  it('keep every level but the first out of the script a phone waits for', () => {
+    // From the page's own script along every import that is made at once. What only gives types is gone in the build.
+    const reached = new Set<string>();
+    const asked: string[] = [];
+    const follow = (path: string): void => {
+      if (reached.has(path)) return;
+      reached.add(path);
+      const { text = '' } = sources.find((source) => source.path === path) ?? {};
+      const at = (name = '') => posix.join(posix.dirname(path), name);
+      for (const [statement, name] of text.matchAll(/^(?:import|export)\b[^;]*?from\s+'(\.[^']+)'/gm))
+        if (!/^\w+ type\b/.test(statement)) follow(at(name));
+      for (const [, name] of text.matchAll(/\bimport\(\s*'(\.[^']+)'/g)) asked.push(`${path} asks for ${at(name)}`);
+    };
+    follow('client/main.ts');
+    expect(reached.size, 'the imports are found').toBeGreaterThan(60);
+    const levels = [...reached].filter((path) => within(path, 'content') && /level|file|first/.test(path));
+    expect(levels.sort()).toEqual(['content/first.ts', 'content/levels/first.json']);
+    // And all the others are in one file, which one place asks for.
+    expect(asked.filter((one) => one.includes('content/'))).toEqual(['client/later.ts asks for content/levels.ts']);
+  });
+
   it('are seen when they are crossed', () => {
     const cross = (path: string, text: string) => crossings({ path, text }).length;
     expect(cross('rules/game.ts', "import { Color } from 'three';")).toBe(1);

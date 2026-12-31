@@ -140,7 +140,7 @@ const rows = (count: number): Thing[] =>
     says: 'x',
   }));
 const LOST: Ended = {
-  ...{ isWon: false, lives: 0, wave: 12, waves: 12, lamps: [], towers: TOWERS, next: undefined },
+  ...{ isWon: false, lives: 0, wave: 12, waves: 12, lamps: [], towers: TOWERS, isLast: true, next: undefined },
   through: [
     { kind: 'shell', count: 12 },
     { kind: 'brute', count: 3 },
@@ -149,7 +149,7 @@ const LOST: Ended = {
 };
 const WON: Ended = {
   ...{ isWon: true, lives: 20, wave: 12, waves: 12, lamps: ['held', 'whole'], through: [], towers: TOWERS },
-  next: { name: 'Sông và ba cầu', number: 6 },
+  ...{ isLast: false, next: { name: 'Sông và ba cầu', number: 6 } },
 };
 
 /** What the towers did in twelve waves: a good thing, and a chart of three kinds. */
@@ -165,7 +165,7 @@ const figures = (locale: 'vi' | 'en') => chartsOf(played(), copyFor(locale));
 describe('the end of a level', () => {
   for (const [name, ended] of Object.entries({
     won: WON,
-    'won, and it was the last': { ...WON, lamps: ['held'], next: undefined },
+    'won, and it was the last': { ...WON, lamps: ['held'], isLast: true, next: undefined },
     lost: LOST,
     'lost, and nobody knows to whom': { ...LOST, through: [] },
     'lost, with more to tell': { ...LOST, more: rows(4) },
@@ -218,7 +218,9 @@ describe('the end of a level', () => {
   it('leaves the figures out for who does not want to see what the towers do', () => {
     const state = { ...played(), phase: 'lost' as const, lives: 0, wave: 12 };
     const shown = (isCounted: boolean) =>
-      ended({ levels: [FIRST_LEVEL], level: FIRST_LEVEL, state }, isCounted, copyFor('vi')).map(({ id }) => id);
+      ended({ levels: [FIRST_LEVEL], isAll: true, level: FIRST_LEVEL, state }, isCounted, copyFor('vi')).map(
+        ({ id }) => id,
+      );
     expect(shown(true)).toEqual(expect.arrayContaining(['good-0', 'chart-0']));
     expect(shown(false)).toEqual(shown(true).filter((id) => id !== 'good-0' && id !== 'chart-0'));
   });

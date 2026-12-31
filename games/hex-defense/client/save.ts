@@ -6,12 +6,11 @@
 // A phone with an older game takes nothing away from one with a newer. For that, this holds in every version:
 // - Speed, settings and lamps are the player's own and always mean the same. They are read from any version, and what
 //   this game does not know in them is written back as it was.
-// - A newer version may add fields beside those of `Save`, and they too come back as they were: whole numbers, words, yes
-//   and no, and lists and records of these. What belongs to the game under way goes into the game, not beside it.
+// - A newer version may add fields beside those of `Save`, and they too come back as they were: whole numbers, words,
+//   yes and no, and lists and records of these. What belongs to the game under way goes into the game, not beside it.
 // - A game that was dropped stays in the save, with what says which game it is, until something is done in a new one.
 // - All of it is at most `MOST_SAVED` letters. Of a longer save, only what is known here is kept.
 import type { JsonValue } from '@toheplay/game-sdk';
-import { LEVELS } from '../content/levels.ts';
 import { ENEMIES, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import type { State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
@@ -21,6 +20,11 @@ import { type KeptSettings, readSettings } from './settings/store.ts';
 
 export const SPEEDS = [1, 2, 3] as const;
 export type Speed = (typeof SPEEDS)[number];
+
+/** A game that cannot go on here, with what says which one it is. */
+export interface Stranded extends Raw {
+  readonly game: Raw;
+}
 
 export interface Save {
   readonly speed: Speed;
@@ -32,7 +36,7 @@ export interface Save {
   /** What a newer game added, by its name in the save. */
   readonly beside?: Raw | undefined;
   /** The game that cannot go on here, as it lay in the save. While there is one, it is what is kept. */
-  readonly stranded?: Raw | undefined;
+  readonly stranded?: Stranded | undefined;
 }
 
 export interface Kept extends Save {
@@ -160,7 +164,8 @@ function readLamps(raw: unknown): Lamps {
   return Object.fromEntries(lists.filter(([, names]) => names.length > 0));
 }
 
-export function readSave(raw: unknown, levels: readonly Level[] = LEVELS): Kept {
+/** `levels`: those that are here. A game on another one is dropped, and stays in the save (`stranded`). */
+export function readSave(raw: unknown, levels: readonly Level[]): Kept {
   if (!isRecord(raw)) return { speed: 1, settings: readSettings(undefined), lamps: {}, game: null, dropped: false };
   const speed = SPEEDS.find((times) => times === raw.speed);
   const settings = readSettings(raw.settings);
@@ -192,7 +197,7 @@ export function readSave(raw: unknown, levels: readonly Level[] = LEVELS): Kept 
   };
 }
 
-export function writeSave(save: Save, levels: readonly Level[] = LEVELS): JsonValue {
+export function writeSave(save: Save, levels: readonly Level[]): JsonValue {
   const { speed, otherSpeed, settings, lamps, game, beside, stranded } = save;
   const hash = game && levels.find(({ id }) => id === game.level)?.hash;
   return {

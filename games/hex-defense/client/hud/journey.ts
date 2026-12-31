@@ -137,18 +137,20 @@ export interface Ended {
   /** Who got through, the worst first. */
   readonly through: readonly { readonly kind: EnemyKind; readonly count: number }[];
   readonly towers: readonly TowerKind[];
-  /** The next island; without one, this was the last there is. */
+  /** No island comes after it so far: told to who won it. */
+  readonly isLast: boolean;
+  /** The next island, if there is one and it was won. */
   readonly next: { readonly name: string | undefined; readonly number: number } | undefined;
   /** A list that stands under what happened, for whoever counts more of a game than this. */
   readonly more?: readonly Thing[];
 }
 
 export function ending(ended: Ended, copy: Copy): Thing[] {
-  const { isWon, lives, wave, waves, lamps, through, towers, next, more = [] } = ended;
+  const { isWon, lives, wave, waves, lamps, through, towers, isLast, next, more = [] } = ended;
   const words = JOURNEY_WORDS[copy.locale];
   const title = isWon ? copy.won : copy.lost;
   const line = isWon ? copy.wonLine(lives, waves) : copy.lostLine(wave);
-  const lines = isWon && !next ? [line, `${words.soon}.`] : [line];
+  const lines = isWon && isLast ? [line, `${words.soon}.`] : [line];
   const about = !isWon && through.length > 0 ? words.through : '';
   const again = button('again', 'again', words.again, isWon && next ? { tone: 'tile' } : {});
   const onwards = next && button('next', 'next', words.next, { line: next.name ?? words.land(next.number) });
