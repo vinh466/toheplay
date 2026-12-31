@@ -68,7 +68,7 @@ export function keysFor(kept: Keys | undefined, asked: number | undefined, hasDa
   if (kept) {
     if (asked === undefined || asked === kept.port) return kept;
     throw new Error(
-      `uat stands on port ${kept.port}, and an account belongs to the address it was made on: on ${asked} nobody would ` +
+      `this stack stands on port ${kept.port}, and an account belongs to the address it was made on: on ${asked} nobody would ` +
         'be found.\nLeave TOHE_UAT_PORT out, or give every account up first with: pnpm uat reset',
     );
   }
@@ -131,7 +131,7 @@ export function takenPort(port: number, holder: string | undefined, isNew: boole
     `127.0.0.1:${port} is taken by ${holder ? `the container ${holder}` : 'another program'}; nothing was started.`,
     ...(holder ? [] : [`To see which: ss -ltnp 'sport = :${port}'`]),
     isNew
-      ? `Stop it and run this again, or give uat another port for good: TOHE_UAT_PORT=${port + 50} pnpm uat update`
+      ? `Stop it and run this again, or give uat another port for good: TOHE_UAT_PORT=${port + 1} pnpm uat update`
       : 'Stop it and run this again. uat cannot move: its accounts belong to this address.',
   ].join('\n');
 }

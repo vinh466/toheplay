@@ -61,7 +61,6 @@ export class UatStack {
     this.keysFile = join(settings.folder, 'keys.json');
     this.#installedFile = join(settings.folder, 'installed.json');
     this.#volume = `${settings.project}_database`;
-    mkdirSync(join(settings.folder, 'releases'), { recursive: true, mode: 0o700 });
   }
 
   keys(): Keys | undefined {

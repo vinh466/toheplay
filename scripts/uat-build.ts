@@ -42,6 +42,7 @@ function buildImage(name: string, image: string, sources: string, log: string, s
 /** The three images side by side: their first steps are the same, and Docker does them once. The first fault ends all. */
 export async function buildImages(sources: string, project: string, commit: string, logs: string): Promise<void> {
   const rest = new AbortController();
+  process.once('exit', () => rest.abort());
   try {
     await Promise.all(
       IMAGES.map((name) =>

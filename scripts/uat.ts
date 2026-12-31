@@ -16,7 +16,7 @@
 // Keys and releases are in ~/.local/state/<project>/. The decisions are in uat-plan.ts, the build in uat-build.ts,
 // the containers in uat-stack.ts, the proof in uat-proof.ts.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -53,6 +53,8 @@ const stack = new UatStack(settings);
 
 /** One command at a time: two would swap each other's containers. */
 function lock(): void {
+  // It will hold the keys: nobody else looks in.
+  mkdirSync(join(settings.folder, 'releases'), { recursive: true, mode: 0o700 });
   const file = join(settings.folder, 'lock');
   try {
     writeFileSync(file, String(process.pid), { flag: 'wx' });

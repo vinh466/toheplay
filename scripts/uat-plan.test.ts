@@ -1,7 +1,9 @@
 // node --test scripts/uat-plan.test.ts
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   composeVariables,
   imagesToForget,
@@ -83,16 +85,51 @@ test('the addresses are those of the door', () => {
   assert.ok(read('uat.yaml').includes(`aliases: [${new URL(issuer(7600)).hostname}]`));
 });
 
-test("the images are the dev stack's, by the tag", () => {
-  const pins = (path: string) => [...read(path).matchAll(/^ {4}image: ([^$\s]+)$/gm)].map((match) => match[1]).sort();
-  assert.deepEqual(pins('uat.yaml'), pins('compose.yaml'));
-});
+interface Service {
+  readonly image: string;
+  readonly user?: string;
+  readonly read_only?: boolean;
+  readonly cap_drop?: readonly string[];
+  readonly security_opt?: readonly string[];
+  readonly ports?: readonly { host_ip: string; published: string; target: number }[];
+}
 
-test('only the door has a port, on this machine alone', () => {
-  const services = read('uat.yaml').split(/^ {2}(?=[a-z]+:$)/m);
-  const open = services.filter((service) => /^ {4}ports:/m.test(service));
+/** A compose file as Docker reads it, which also says whether it can. No daemon is asked. */
+function services(path: string, variables: Readonly<Record<string, string>> = {}): Record<string, Service> {
+  const file = fileURLToPath(new URL(`../deploy/compose/${path}`, import.meta.url));
+  const args = ['compose', '-f', file, '--profile', 'migrate', 'config', '--format', 'json'];
+  const { status, stdout, stderr } = spawnSync('docker', args, {
+    encoding: 'utf8',
+    env: { ...process.env, ...variables },
+  });
+  assert.equal(status, 0, stderr);
+  return (JSON.parse(stdout) as { services: Record<string, Service> }).services;
+}
+
+test('Docker reads the compose file, and finds the release locked down and one port on this machine alone', () => {
+  const uat = services('uat.yaml', composeVariables('toheplay-uat', release, makeKeys(7600)));
+  for (const name of ['api', 'web', 'games', 'migrate']) {
+    const { image, user, read_only, cap_drop, security_opt } = uat[name] as Service;
+    assert.equal(image, `toheplay-uat-${name === 'migrate' ? 'api' : name}:abc123abc123`);
+    assert.deepEqual(
+      { user, read_only, cap_drop, security_opt },
+      { user: '1000:1000', read_only: true, cap_drop: ['ALL'], security_opt: ['no-new-privileges:true'] },
+      name,
+    );
+  }
+  const open = Object.entries(uat).flatMap(([name, { ports = [] }]) => ports.map((port) => [name, port] as const));
   assert.equal(open.length, 1);
-  assert.match(open[0] ?? '', /^edge:[\s\S]*- "127\.0\.0\.1:/);
+  const [name, port] = open[0] ?? [];
+  assert.deepEqual([name, port?.host_ip, port?.published, port?.target], ['edge', '127.0.0.1', '7600', 7600]);
+  // One pin for each: a new version goes into both files.
+  const dev = services('compose.yaml');
+  const pins = (all: Record<string, Service>) => Object.values(all).map(({ image }) => image);
+  assert.deepEqual(
+    pins(uat)
+      .filter((image) => !image.startsWith('toheplay-uat-'))
+      .sort(),
+    pins(dev).sort(),
+  );
 });
 
 test('the commit that ran before is kept for the way back, older ones go', () => {
@@ -109,7 +146,7 @@ test('the commit that ran before is kept for the way back, older ones go', () =>
 test('a taken port: who has it, and what to do', () => {
   const fresh = takenPort(7600, undefined, true);
   assert.match(fresh, /127\.0\.0\.1:7600 is taken by another program; nothing was started/);
-  assert.match(fresh, /TOHE_UAT_PORT=7650 pnpm uat update/);
+  assert.match(fresh, /TOHE_UAT_PORT=7601 pnpm uat update/);
   const settled = takenPort(7600, 'other-web-1', false);
   assert.match(settled, /the container other-web-1/);
   assert.doesNotMatch(settled, /TOHE_UAT_PORT/);
