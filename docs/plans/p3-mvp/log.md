@@ -742,7 +742,15 @@ Append-only. Newest last.
   and 50 gold the ordinary bot wins 79, at 50 and 80 it wins 78, at 60 and 110 also 78; the weak one at "Dễ" 78, 76, 75;
   without lamps 65. So a raise can cost more without making the level harder, for bots at least, who may raise lamps
   less often than people. Proposed: 50 and 80, with `td-bosses` `[A]`.
+- **2026-12-31. Raising a lamp stays at 30 and 50 for now.** The machines hardly ever raise one, so the trial of dearer
+  raises said nothing; a trial that builds the wide light at once says that a raise is the worse buy already
+  ([Q-072](../../questions.md#q-072-what-does-a-raised-lamp-give), open).
 - **2026-12-31. `on-demand` is built** ([report](packets/on-demand.md#report)): a game may name files that are fetched
   only when wanted, and the music of Thủ Thành is the first. A first visit with the music off fetches 1,788 kB instead
   of 2,858 in Chromium. On the way: a new build under an old version could keep the old entry, so the worker fetches it
   anew and the games have new versions (Thủ Thành 0.5.0, Chạm Ghép 0.13.0, `hello` 0.5.0).
+- **2026-12-31. Chapter 1 is whole:** `td-bosses` is built ([report](packets/td-bosses.md#report)). Level 4, "Vịnh móng
+  ngựa", ends with Mẹ Nhầy, who calls five small ones at each quarter of her health; Đá Tảng is made and waits for his
+  gorge. What a boss does is a record and one function, so the other three need no new rules of their own kind. Rules
+  version 6, the game is 0.6.0: a game under way is dropped once, lamps won and settings stay. Next is `td-forms`, which
+  has to make room in the first script before anything else; what a raised lamp should give (Q-072) waits for the owner.

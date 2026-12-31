@@ -35,7 +35,7 @@ export interface Hud {
   readonly drawn: number;
   wear(palette: ValueOf<'palette'>): void;
   /** Screens in a file of their own came: where their things stand, and how they look. */
-  learn(placer: Placer, faces: (kit: Kit) => LateFaces): void;
+  learn(placers: readonly Placer[], faces: (kit: Kit) => LateFaces): void;
   /** Another element of the page takes this name: another land has another small map. */
   adopt(id: string, part: HTMLElement): void;
   resize(glass: Glass): void;
@@ -204,8 +204,8 @@ export function createHud({ copy, calm, press, point, lost }: HudOf): Hud {
       }))
         style.setProperty(`--${name}`, colour);
     },
-    learn(placer, faces) {
-      placers.push(placer);
+    learn(more, faces) {
+      placers.push(...more);
       painter?.learn(faces);
       key = '';
       place();

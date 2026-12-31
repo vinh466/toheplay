@@ -355,6 +355,47 @@ async function onTheFirstLevel(page: Page, hand: Hand): Promise<void> {
   expect(sign.y + sign.height).toBeLessThanOrEqual(low.y + low.height);
 }
 
+/** A boss is named before its wave; when it comes that is said, and its bar stands beside all that stands at a cell. */
+async function aBossComes(page: Page, hand: Hand): Promise<void> {
+  await expect(page.locator('#coming')).toContainText('Đợt 1 · Mẹ Nhầy');
+  await page.evaluate(() => {
+    const spoken = document.querySelector('[aria-live]') as HTMLElement;
+    new MutationObserver(() => {
+      spoken.dataset.told = `${spoken.dataset.told ?? ''}|${spoken.textContent}`;
+    }).observe(spoken, { childList: true });
+  });
+  // On the first land one row of cells lies where the bar will be.
+  const [upper] = spots(FIRST).toSorted((a, b) => a.r - b.r);
+  if (!upper) throw new Error('no cell');
+  await page.locator('#wave').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#boss')).toHaveText('Mẹ Nhầy, còn 100 phần trăm máu');
+  await expect(page.locator('[aria-live]')).toHaveAttribute('data-told', /\|Mẹ Nhầy đang tới\./);
+  await hand.tap(page, await where(page, upper));
+  await expect(named(page, /^Cung/)).toBeVisible();
+  await rests(page);
+  await named(page, /^Cung/).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#card')).toBeVisible();
+  await rests(page);
+  await page.waitForTimeout(400);
+  const boxOf = async (id: string) => {
+    const box = await page.locator(`#${id}`).boundingBox();
+    if (!box) throw new Error(`no ${id}`);
+    return box;
+  };
+  const bar = await boxOf('boss');
+  for (const id of ['counts', 'waves', 'pause', 'speed', 'act-arrow', 'act-cannon', 'act-frost', 'card', 'nearer']) {
+    const box = await boxOf(id);
+    const isBeside =
+      bar.x + bar.width <= box.x + 1 ||
+      box.x + box.width <= bar.x + 1 ||
+      bar.y + bar.height <= box.y + 1 ||
+      box.y + box.height <= bar.y + 1;
+    expect(isBeside, `the bar beside ${id}`).toBe(true);
+  }
+}
+
 /** `node test/looking.ts "Chromium by touch" "by keys"` does that one only. */
 const [only = '', onlyWhat = ''] = process.argv.slice(2);
 const folder = mkdtempSync(join(tmpdir(), 'thu-thanh-'));
@@ -374,6 +415,7 @@ try {
           { reducedMotion: 'reduce' },
           async (page: Page) => onTheFirstLevel(page, await hand(page)),
         ],
+        ['first&alone=mother', 'a boss comes', {}, async (page: Page) => aBossComes(page, await hand(page))],
         ['first&late=1', 'a drag cut short', {}, async (page: Page) => cutShort(page, await hand(page))],
         ['first&late=1', 'models late in a pause', { reducedMotion: 'reduce' }, lateInAPause],
         ['first&late=1', 'keys and the wheel', {}, keysAndWheel],

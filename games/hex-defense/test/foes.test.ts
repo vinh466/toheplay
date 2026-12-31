@@ -3,9 +3,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { natureOf, worstOf } from '../client/hud/foes.ts';
-import { ENEMIES, type EnemyKind, TOWERS, type TowerKind } from '../content/units.ts';
+import { copyFor } from '../client/ui/copy.ts';
+import { JOURNEY_WORDS } from '../client/ui/journey-words.ts';
+import { ENEMIES, type EnemyKind, isBoss, TOWERS, type TowerKind } from '../content/units.ts';
+import { calledBy } from '../rules/deeds.ts';
 
 const page = readFileSync(new URL('../../../docs/product/games/hex-defense.md', import.meta.url), 'utf8');
+/** The page's table of bosses: what one does, what it asks for, and the lives it costs. */
+const bosses = [...page.matchAll(/^\| \*\*([^*]+)\*\* \| ([^|]+) \| ([^|]+) \| (\d+) \|$/gm)].map(
+  ([, name = '', does = '', , harm]) => ({ name, does, harm: Number(harm) }),
+);
+const ALL = Object.keys(ENEMIES) as EnemyKind[];
+const called = new Set(ALL.map((kind) => calledBy(kind)?.kind));
 /** The page's names of the towers there are; poison is still to come. A lamp stops nobody by itself. */
 const NAMES: Readonly<Record<string, TowerKind>> = { bows: 'arrow', cannons: 'cannon', frost: 'frost' };
 const rows = [...page.matchAll(/^\| (\w+) \| ([^|]+) \| ([^|]+) \| MVP \|$/gm)].map(
@@ -19,10 +28,11 @@ const rows = [...page.matchAll(/^\| (\w+) \| ([^|]+) \| ([^|]+) \| MVP \|$/gm)].
 describe('what stops an enemy', () => {
   it('is what the page says of each', () => {
     const seen = rows.filter(({ kind }) => Object.hasOwn(ENEMIES, kind));
-    expect(seen.map(({ kind }) => kind).sort(), 'every enemy is on the page').toEqual(Object.keys(ENEMIES).sort());
+    const alone = ALL.filter((kind) => !isBoss(kind) && !called.has(kind));
+    expect(seen.map(({ kind }) => kind).sort(), 'every enemy is on the page').toEqual(alone.sort());
     for (const { kind, asks } of seen) {
       const named = Object.entries(NAMES).flatMap(([name, tower]) => (asks.includes(name) ? [tower] : []));
-      const { stops, isPair } = natureOf(kind);
+      const { stops = [], isPair } = natureOf(kind);
       expect({ kind, stops: [...stops].sort(), isPair }).toEqual({
         ...{ kind, stops: named.sort(), isPair: asks.includes(' with ') },
       });
@@ -43,10 +53,10 @@ describe('what stops an enemy', () => {
   });
 
   it('is among the towers of the land where any of them helps', () => {
-    for (const kind of Object.keys(ENEMIES) as EnemyKind[])
+    for (const kind of ALL.filter((one) => !isBoss(one) && !called.has(one)))
       for (const open of [['arrow'], ['arrow', 'frost'], Object.keys(TOWERS)] as TowerKind[][]) {
-        const { stops } = natureOf(kind, open);
-        const all = natureOf(kind).stops;
+        const { stops = [] } = natureOf(kind, open);
+        const { stops: all = [] } = natureOf(kind);
         const helps = all.some((tower) => open.includes(tower));
         if (helps)
           expect(
@@ -56,6 +66,40 @@ describe('what stops an enemy', () => {
         // Nothing of the land does: then the land asks for what it does not have, and that is said.
         else expect(stops).toEqual(all);
       }
+  });
+});
+
+describe('a boss', () => {
+  const kinds = ALL.filter(isBoss);
+
+  it('does what the page says of it, and costs what it says', () => {
+    for (const kind of kinds) {
+      const found = bosses.find(({ name }) => name === copyFor('vi').enemies[kind]);
+      expect(found?.harm, kind).toBe(ENEMIES[kind].harm);
+      const { trait } = natureOf(kind);
+      if (trait === 'calls') expect(found?.does).toMatch(/^Calls five small ones at each quarter of its health lost/);
+      else expect(found?.does).toMatch(/^Thick armour; runs once half its health is gone/);
+    }
+    expect(kinds).toHaveLength(2);
+  });
+
+  it('is told of by what it does, and never by what stops it', () => {
+    for (const kind of kinds)
+      for (const words of Object.values(JOURNEY_WORDS)) {
+        const { trait, stops, harm } = natureOf(kind, ['arrow']);
+        expect(stops).toBeUndefined();
+        expect(words.good[trait](harm)).toContain(String(harm));
+      }
+  });
+
+  it('has the armour of those it calls told of beforehand, and what stops them never', () => {
+    const { trait, harm, callsArmoured } = natureOf('mother');
+    expect(callsArmoured).toBe(true);
+    expect(JOURNEY_WORDS.vi.good[trait](harm, callsArmoured)).toBe('Mất máu là đẻ con có giáp. Lọt là mất 10 mạng');
+    expect(JOURNEY_WORDS.vi.good[trait](harm)).not.toContain('giáp');
+    expect(called.size).toBeGreaterThan(1);
+    for (const kind of called)
+      if (kind) expect(natureOf(kind), kind).toMatchObject({ trait: 'armoured', stops: undefined });
   });
 });
 

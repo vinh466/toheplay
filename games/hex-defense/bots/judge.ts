@@ -4,6 +4,7 @@
 // does not play the game ahead.
 import {
   ENEMIES,
+  type EnemyKind,
   isShooter,
   LIGHT,
   lightOf,
@@ -12,6 +13,7 @@ import {
   type TowerKind,
   type TowerLevel,
 } from '../content/units.ts';
+import { calledBy } from '../rules/deeds.ts';
 import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { inTheDark, isNight } from '../rules/light.ts';
@@ -109,28 +111,38 @@ interface Column {
 
 function columnsOf({ waves, map, look }: Level): Column[][] {
   let index = 0;
-  return waves.map(({ groups, health }, wave) =>
-    groups.flatMap(({ enemy, count, gap, after, gate }) => {
-      const roads = map.gates[gate]?.roads ?? [];
-      const { speed, armour, hold, harm, health: own } = ENEMIES[enemy];
-      const share = count / roads.length;
-      return roads.map((road) => ({
-        index: index++,
-        wave,
-        road,
-        after,
-        count: share,
-        gap: gap * roads.length,
-        speed,
-        armour,
-        hold,
+  return waves.map(({ groups, health }, wave) => {
+    const columnOf = (kind: EnemyKind, at: Pick<Column, 'road' | 'after' | 'count' | 'gap'>): Column => {
+      const { armour, hold, harm, health: own } = ENEMIES[kind];
+      const speed = speedOf(kind);
+      return {
+        ...{ index: index++, wave, ...at, speed, armour, hold },
         health: (own * health) / 100,
-        harm: share * harm,
-        apart: (gap * roads.length * speed) / UNIT,
+        harm: at.count * harm,
+        apart: (at.gap * speed) / UNIT,
         inNight: isNight(look, wave + 1),
-      }));
-    }),
-  );
+      };
+    };
+    return groups.flatMap(({ enemy, count, gap, after, gate }) => {
+      const roads = map.gates[gate]?.roads ?? [];
+      const share = count / roads.length;
+      const called = calledBy(enemy);
+      return roads.flatMap((road) => {
+        const one = columnOf(enemy, { road, after, count: share, gap: gap * roads.length });
+        if (!called) return [one];
+        // Nobody knows where it will be struck: half way, all of them in one row.
+        const half = ((map.roads[road]?.length ?? 0) / 2 / speedOf(enemy)) | 0;
+        const [each, apart] = [share * called.count, called.apart / speedOf(called.kind)];
+        return [one, columnOf(called.kind, { road, after: after + half, count: each, gap: apart })];
+      });
+    });
+  });
+}
+
+/** How fast one of a kind walks its road, over all: who runs at the end of it walks about half of it before. */
+function speedOf(kind: EnemyKind): number {
+  const { speed, deed } = ENEMIES[kind];
+  return deed?.does === 'runs' ? (2 * speed * deed.pace) / (100 + deed.pace) : speed;
 }
 
 /**

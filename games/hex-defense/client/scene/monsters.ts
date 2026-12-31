@@ -2,8 +2,9 @@
 // One that does not come is a plain shape of its paint: missing is not broken.
 import type { BufferGeometry, DataTexture } from 'three';
 import type { EnemyKind } from '../../content/units.ts';
+import { calledBy } from '../../rules/deeds.ts';
 import type { Level } from '../../rules/level.ts';
-import { LINE_IDS, LINES } from '../../rules/trial.ts';
+import { LINE_IDS, LINES } from '../../rules/worth.ts';
 import { ENEMY_LOOKS } from './looks.ts';
 
 /** A part of the table of moves: its first moment and how many follow. */
@@ -28,9 +29,9 @@ export interface Monster {
   readonly top: number;
 }
 
-/** Who comes in a level, and whom the card of a tower counts (rules/trial.ts). */
+/** Who comes in a level, whom they call, and whom the card of a tower counts (rules/worth.ts). */
 export function enemiesOf({ waves }: Pick<Level, 'waves'>): EnemyKind[] {
-  const all = waves.flatMap(({ groups }) => groups.map(({ enemy }) => enemy));
+  const all = waves.flatMap(({ groups }) => groups.flatMap(({ enemy }) => [enemy, calledBy(enemy)?.kind ?? enemy]));
   return [...new Set([...all, ...LINE_IDS.map((line) => LINES[line].enemy)])];
 }
 

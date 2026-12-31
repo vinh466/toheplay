@@ -2,17 +2,18 @@
 // this reads it, and says what is wrong and where instead of throwing. The words for a fault are not here: they belong
 // to whoever shows them. The form is explained in docs/architecture/packs-and-studio.md §2.
 import { ENEMIES, type EnemyKind, TOWERS, type TowerKind } from '../content/units.ts';
+import { calledBy } from './deeds.ts';
 import { type LandFault, readMap } from './land.ts';
 import type { GameMap, Gate } from './map.ts';
 import { isRecord, type Reader, reader } from './read.ts';
 
 /** Raised whenever a rule or a number changes a game: test/known.json holds the games it stands for. */
-export const RULES = 5;
+export const RULES = 6;
 export const FORMAT = 'thu-thanh/level';
 /** The version of the file's form. */
 export const FORM = 1;
 
-/** The most enemies in one wave: as many of one kind as the picture draws, and a save with all of them fits. */
+/** The most enemies in one wave, with those they call: as many of one kind as the picture draws, and a save with all of them fits. */
 export const MAX_WAVE = 200;
 
 /** A group of a wave: `count` enemies, one each `gap` steps, the first after `after` steps. */
@@ -146,7 +147,8 @@ function readWave(read: Reader, value: unknown, index: number, gates: readonly G
       gate: read.whole(group.gate, `${at}.gate`, 0, Math.max(0, gates.length - 1)),
     };
   });
-  if (groups.reduce((sum, { count }) => sum + count, 0) > MAX_WAVE) read.wrong(`${path}.groups`);
+  const all = groups.reduce((sum, { enemy, count }) => sum + count * (1 + (calledBy(enemy)?.count ?? 0)), 0);
+  if (all > MAX_WAVE) read.wrong(`${path}.groups`);
   return {
     groups,
     health: read.whole(wave.health, `${path}.health`, 1, 1_000_000),

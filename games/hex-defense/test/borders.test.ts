@@ -139,6 +139,7 @@ describe('the borders', () => {
     // A test in Node asks both about every screen (hud.test.ts, journey.test.ts).
     const needs: Readonly<Record<string, readonly string[]>> = {
       'client/hud/what.ts': ['../../rules/hex.ts'],
+      'client/hud/boss.ts': ['../../content/units.ts', '../../rules/deeds.ts'],
       'client/hud/where.ts': ['./near.ts'],
       'client/hud/near.ts': [],
       'client/hud/foes.ts': ['../../content/units.ts'],

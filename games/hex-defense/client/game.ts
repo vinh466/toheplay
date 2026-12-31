@@ -5,6 +5,7 @@ import type { Session } from '@toheplay/game-sdk';
 import { prefersReducedMotion } from '@toheplay/game-ui';
 import type { WebGLRenderer } from 'three';
 import { FIRST_LEVEL } from '../content/first.ts';
+import { isBoss } from '../content/units.ts';
 import type { Command, GameEvent } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -150,11 +151,12 @@ export function startGame(given: GameOf): Roaming | undefined {
       goTo: (index) => voyage?.goTo(index),
       dive: (i, done) => voyage?.dive(i, done),
     },
-    learned: ({ PLACE_JOURNEY, journeyFaces, createVoyage }) => {
+    learned: ({ PLACES, lateFaces, createVoyage }) => {
       const { isDouble } = downs;
       voyage = createVoyage({ renderer, calm, isAwake: () => !paused, isDouble, pick: menus.pick });
+      adoptMap();
       hud.adopt('sea', voyage.element);
-      hud.learn(PLACE_JOURNEY, journeyFaces);
+      hud.learn(PLACES, lateFaces);
       // The lesson was waiting for it.
       render();
     },
@@ -175,6 +177,8 @@ export function startGame(given: GameOf): Roaming | undefined {
       ...{ isOnLand, give, changed: render, say: board.say, ring: hearing.play },
       all: () => showing.things(),
       isAwake: () => !paused,
+      late: () => menus.late,
+      isMissing: () => menus.isMissing,
     });
   const models = createModels({ pieces, later, came: dress });
   let play = openPlay(level, saved.game ?? undefined);
@@ -186,12 +190,15 @@ export function startGame(given: GameOf): Roaming | undefined {
     speed: () => speed,
   });
   if (saved.dropped && !isWaiting) showing.say(copy.dropped);
-  hud.adopt('map', play.small.element);
   hud.wear(settings.get('palette'));
   hud.dress(pieces);
   // What is said aloud stands beside the land, which sleeps while something lies over it.
   root.replaceChildren(board.element, ...board.voices, hud.element);
 
+  /** The small map of this land takes its corner, once it is there. */
+  function adoptMap(): void {
+    if (play.small) hud.adopt('map', play.small.element);
+  }
   function isOnLand(): boolean {
     return menus.screen === 'play';
   }
@@ -211,6 +218,11 @@ export function startGame(given: GameOf): Roaming | undefined {
     }
     if (!isOnLand()) board.letGo();
     else if (from !== 'play') play.acting.arrange();
+    // Who goes on with a game hears who is on the road. After a pause one knows it.
+    if (isOnLand() && (from === 'title' || from === 'islands')) {
+      const boss = showing.things().find(({ id, isGone }) => id === 'boss' && !isGone);
+      if (boss?.says) board.say(boss.says);
+    }
     render();
   }
   /** A level teaches for as long as its keep was never held; a land that is only tried does not. */
@@ -302,6 +314,8 @@ export function startGame(given: GameOf): Roaming | undefined {
     if (paused || play.isOver) return;
     showing.say('');
     menus.lookAway();
+    // What tells how much a tower is worth is asked for again, if it did not come.
+    void menus.load();
     play.acting.choose(hex);
   }
   function reveal(hex: Hex): void {
@@ -323,6 +337,9 @@ export function startGame(given: GameOf): Roaming | undefined {
     if (!play.give(order)) return;
     showing.say('');
     if (order.type === 'wave') {
+      // Once with each wave, for a network that was gone only for a moment.
+      void menus.load();
+      models.need(play.level);
       menus.lookAway();
       board.say(copy.waveOn(play.state.wave));
       hearing.play(play.hour === 'night' && before !== 'night' ? 'nightfall' : 'wave');
@@ -338,8 +355,11 @@ export function startGame(given: GameOf): Roaming | undefined {
     pace.drop();
     voyage?.close();
     showing.say('');
-    if (next === play.level) play.restart();
-    else open(next);
+    if (next === play.level) {
+      play.restart();
+      // Who had no model yet may have one this time.
+      models.need(next);
+    } else open(next);
     keep();
     menus.begin();
   }
@@ -350,7 +370,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     settings.turnTo(next.id);
     menus.renew();
     play = openPlay(next, state);
-    hud.adopt('map', play.small.element);
+    adoptMap();
     models.need(next);
     heed();
   }
@@ -460,7 +480,10 @@ export function startGame(given: GameOf): Roaming | undefined {
   function hear(events: readonly GameEvent[]): void {
     hearing.hear(events, play.seeing.isSeen);
     counting.hear(events);
-    for (const { type } of events) {
+    for (const event of events) {
+      const { type } = event;
+      if (type === 'came') board.say(copy.bossComes(copy.enemies[event.kind]));
+      if (type === 'kill' && isBoss(event.kind)) board.say(copy.bossFalls(copy.enemies[event.kind]));
       if (type !== 'wave-cleared' && type !== 'won' && type !== 'lost') continue;
       pace.end();
       if (type === 'wave-cleared') {

@@ -156,13 +156,16 @@ flies: a road that some ignore is harder to read `[A]`.
 
 ### Bosses
 
-MVP `[A]`: one closes each chapter; NEXT: three in a game with friends. The panel names it a wave ahead, and red arrows
-show its road.
+MVP `[A]`: one closes each chapter; NEXT: three in a game with friends. Mẹ Nhầy is in the game since level 4; Đá Tảng is
+made and waits for its gorge; the other three come with their levels. The panel names a boss a wave ahead. When it
+comes, red arrows run once along its road, and a wide bar stands below the waves until it falls, with a mark where
+something will happen. The panel says what it does, not what stops it; the end of a lost game keeps to that too. Mẹ
+Nhầy's small ones look like her, with knobs and one eye, so that nobody takes them for walkers, who wear no armour.
 
 | Boss | What it does | Asks for | Lives it costs |
 | --- | --- | --- | --- |
-| **Mẹ Nhầy** | Calls five small ones at each quarter of its health lost, and when it falls | cannons where it will fall | 15 |
-| **Đá Tảng** | Thick armour; runs once half its health is gone | frost with cannons | 15 |
+| **Mẹ Nhầy** | Calls five small ones at each quarter of its health lost, and when it falls; they wear armour and come close together | cannons where it will fall | 10 |
+| **Đá Tảng** | Thick armour; runs once half its health is gone | frost with cannons | 10 |
 | **Song Sinh** | Two, on two roads; one that falls alone stands up again after 8 seconds | the same moment in two places | 10 each |
 | **Dạ Chúa** | Puts out the lamps near it and stops the towers there for 3.5 seconds | towers farther off, not all in one place | 15 |
 | **Vua Gai** | Calls runners, stops towers, then hurries | everything | 20 |
@@ -267,16 +270,24 @@ none by luck, none that a friend pays for.
 A level goes in when bots of three kinds, weak, ordinary and good, say `[A]`. A machine looks for the enemies' health
 that gives the ordinary one its share of wins.
 
-| | Target | Now, on the three levels, the third with night and lamps, and on fourteen trial lands by day |
+| | Target | Now, on the four levels, the third with night and lamps, the fourth with a boss, and on thirteen trial lands by day, the gorge with a boss |
 | --- | --- | --- |
 | The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one; give or take 10 | 98 to 40 |
-| The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 85 on two lands, 73 to 83 on seven, 52 to 67 on four where enemies come by two to four roads |
+| The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 86 to 94 on three lands, 73 to 83 on six, 52 to 67 on four where enemies come by two to four roads |
 | The good bot at "Vừa" | always | 100, but for 3.4: 96 and 3.2: **66** |
 | One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half; at "Khó" none |
-| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 33% less, without cannons 36%, without frost 30%; the ordinary one keeps 8, 34 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less |
+| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 33% less, without cannons 36%, without frost 30%; the ordinary one keeps 8, 34 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less. **Cannons on 1.4:** without them 44 instead of 72, with bows alone 2; the good one with bows alone 17 |
 | Wins without losing a life, last chapter | at most 40 of 100 | 0 to 25 |
 | How long a game takes | 5 to 20 minutes at 1× | 5 to 13, but for two small lands: 4.1 and 4.9 |
 | Every last form, if they come | worth its price: a good bot with it alone does better than with none | all nine: 8 to 12% more health of the enemies held. Which one is chosen hardly matters yet |
+
+**A boss costs lives, not the game** `[A]`: of 300 games of the ordinary bot she got through in 45 on 1.4 and 8 of those
+were still won; Đá Tảng in 85 on his gorge, 34 of them won.
+
+**"Khó" is not balanced yet** `[A]`: nothing in the game lets one choose a strength so far. In the lab, at one and a
+half times the health, the ordinary bot wins 20 of 100 on 1.3, 2 on 1.2 and none on 1.4, where the good one wins 38 of
+50. Fourteen small changes to 1.4 did not bring it near 15 without breaking another target. The packet that brings the
+choice (`td-content`) looks at it again, perhaps with less than 1.5.
 
 Bots compare; people decide. A level is done when someone has lost it once and wanted to try again. If last forms come,
 every level's number is found again with them.
@@ -568,16 +579,16 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
 | Script before the first picture, by `gzip -9` | 220 kB gz | 219.4 | 209 |
-| Script beside and after it | – | 53: what reads the models 21, all screens after the first 16, damage and its figures 8, the sound 4, what shows a night 3, the levels after the first 1.5 | – |
-| Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
-| Sound | 1.5 MB | 1.29: all short sounds 0.22, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |
+| Script beside and after it | – | 57: what reads the models 21, all screens after the first with the small map and what a tower is worth 19, damage and its figures 8, the sound 4, what shows a night 3, the levels after the first 2 | – |
+| Models | 500 kB gz | 233: land and towers 152, four monsters 58, two bosses 23, near and far; a level asks only for those it has; 407 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
+| Sound | 1.5 MB | 1.33: all short sounds 0.26, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |
 | Fonts | 70 kB | 46 | 67 |
 | What the HUD hides of 412 × 763 | 20% before a wave, 26% with everything | 20%, and 22% while the first line says what to do; at most 26% | 18%; 25% |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
 | To open a map, files there, CPU 6 times slower | 3 s | 0.2 to 0.3 s on that phone, for the land alone | 2.7 s; 3.6 to 4.0 for friends, a sixth to a quarter of it work the game will not do |
-| Draw calls | 60; 70 for the whole of a land for friends | at most 45 on the title, 9 on the islands; 28 for the first level, 35 to 53 for the sixteen lands, 27 to 36 near; **40 to 89** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
-| Triangles, 150 enemies, shadows included | 350,000 | 116,000 to 223,000 whole, 127,000 to 254,000 near; in the picture that draws the shadows again at most 291,000 whole and 335,000 near. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
-| Script time of a picture, CPU 6 times slower, 95% | 30 ms | with 40 towers firing at once 14 to 17 in the middle of 15 pictures, 26 to 31 the slowest | 24 to 51, not tuned |
+| Draw calls | 60; 70 for the whole of a land for friends | at most 45 on the title, 9 on the islands; 28 for the first level, 44 for the fourth with its boss, up to 57 for a land with a boss in the crowd, 27 to 38 near; **40 to 89** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
+| Triangles, 150 enemies, shadows included | 350,000 | 116,000 to 223,000 whole, 127,000 to 254,000 near; in the picture that draws the shadows again at most 291,000 whole and 335,000 near. With bosses in the crowd at most 338,000. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
+| Script time of a picture, CPU 6 times slower, 95% | 30 ms | with 40 towers firing at once 14 to 17 in the middle of 15 pictures, 26 to 31 the slowest. In the last wave of level 4, with its boss, 46 enemies and 14 towers on the whole land and the HUD, 23, as on level 3 with as many (24); **not counted:** a word new to the HUD sends its whole sheet of letters to the graphics card, 122 to 135 where that is done in software | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | 60 for 20 minutes, no slower when warm; without the HUD, sound and effects, which are still to come. Two gaps of seconds, [not from drawing](../../research/2026-12-30-a-hud-before-code.md#1-the-phone) `[A]` | – |
 | Save | 16 of 64 KiB | about 5 kB | – |
 | Cell one builds on, at the start, 360 px phone | 44 px | 44 | 54 |

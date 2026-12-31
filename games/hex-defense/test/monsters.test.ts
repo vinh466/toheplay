@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { enemiesOf, loadMonsters } from '../client/scene/monsters.ts';
 import { loadPieces } from '../client/scene/pieces.ts';
 import { LEVELS } from '../content/levels.ts';
-import { LINE_IDS, LINES } from '../rules/trial.ts';
+import { LINE_IDS, LINES } from '../rules/worth.ts';
 
 afterEach(() => {
   vi.useRealTimers();

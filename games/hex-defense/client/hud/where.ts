@@ -131,9 +131,9 @@ export const FONTS = {
 } as const satisfies Readonly<Record<string, Font>>;
 
 const EDGE = 8;
-const GAP = 6;
+export const GAP = 6;
 /** A tile of the map as a button: from its middle to a corner. Its width is nine tenths of its height. */
-const TILE = 25.5;
+export const TILE = 25.5;
 const WIDE = 0.9;
 /** The least a finger needs, in the page's points. */
 export const FINGER = 44;
@@ -152,10 +152,10 @@ export const BEAD = 18;
 export const FOE = 44;
 /** The count begins a little over the picture. */
 export const COUNT = 16;
+/** So much further from the picture of a boss, which is wider. */
+export const WIDER = 5;
 /** The sign after the wave's name that there is more to read: its middle after the name's end, and its size. */
 export const ABOUT = { x: 11, size: 15 } as const;
-/** A row of the settings: beside its words, around its value, how high a line of its name and of what it does is, and how low it may be. */
-export const ROW_PAD = { x: 14, value: 34, name: 20, line: 15, least: 44 } as const;
 
 /** A button at a chosen cell, from its middle to a corner: a tile a little larger than the rest, for a thumb. */
 const ACT = 34;
@@ -174,6 +174,11 @@ export const CARD = {
 } as const;
 /** The panel of a tower. */
 export const FACTS = { w: 330, x: 16, head: 50, line: 18, strength: 25, row: 23, about: 22, ahead: 76 } as const;
+/**
+ * The bar of a boss: on a phone held upright, or beside a tower's panel, it is no wider than one can read, for the land is
+ * what one looks at. `beside`: what it needs beside its name.
+ */
+const BOSS = { upright: 240, wide: 380, h: 34, beside: 56 } as const;
 /** Narrower than this its words do not fit. */
 const LEAST_BOOK = 240;
 /** The plain numbers on it stand side by side, but on a very narrow glass. */
@@ -182,9 +187,11 @@ export const factColumns = (wide: number): number => (wide < 325 ? 1 : 2);
 const MOST_OFF = 40;
 
 export type Shape = 'upright' | 'wide' | 'low';
+/** Lower than this, what stands above leaves too little for the rest. */
+const LOW_GLASS = 480;
 /** The glass stands, or is so nearly square that things are laid out as if it did. The sea is told so too. */
 export const standsUpright = (w: number, h: number): boolean => w <= h * 1.15;
-const shapeOf = (w: number, h: number): Shape => (standsUpright(w, h) ? 'upright' : h < 480 ? 'low' : 'wide');
+const shapeOf = (w: number, h: number): Shape => (standsUpright(w, h) ? 'upright' : h < LOW_GLASS ? 'low' : 'wide');
 
 const TIMES: Readonly<Record<ValueOf<'size'>, number>> = { small: 0.85, auto: 1, large: 1.2 };
 
@@ -288,6 +295,9 @@ export interface Kit {
   readonly widthOf: WidthOf;
   /** What stands there already. */
   readonly placed: readonly Placed[];
+  /** How often the tile that shows more was pressed, by its id, and what it says. */
+  readonly pages: StandOf['pages'];
+  readonly more: string;
   of(place: Place): Thing[];
   put(thing: Thing, box: Box, more?: Partial<Placed>): Box;
   hex(x: number, y: number, r: number): Box;
@@ -351,8 +361,12 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const placed: Placed[] = [];
   const of = (place: Place) => things.filter((thing) => thing.place === place);
 
-  /** Puts a thing there. A box smaller than a finger takes touches beyond what one sees. */
+  /**
+   * Puts a thing there. A box smaller than a finger takes touches beyond what one sees. What is gone, or still to come,
+   * only has its room.
+   */
   function put(thing: Thing, box: Box, more: Partial<Placed> = {}): Box {
+    if (thing.isGone) return box;
     const [wide, high] = thing.press ? [Math.max(box.w, finger), Math.max(box.h, finger)] : [box.w, box.h];
     const hit = { x: box.x - (wide - box.w) / 2, y: box.y - (high - box.h) / 2, w: wide, h: high };
     placed.push({ ...thing, box, hit, ...more });
@@ -363,7 +377,8 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const inward = Math.max(TILE * WIDE, finger / 2);
 
   const kit: Kit = {
-    ...{ w, h, shape, measure, left, right, top, bottom, finger, widthOf, placed, of, put, hex },
+    ...{ w, h, shape, measure, left, right, top, bottom, finger, widthOf, placed, of, put, hex, pages },
+    more: copy.more,
     clear: (wish, room) =>
       clear(
         wish,
@@ -374,11 +389,10 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
       placed.splice(0, placed.length, ...placed.filter((thing) => thing.place !== place));
     },
   };
-  if (of('head').length > 0 && placers.some((placer) => placer.whole?.(kit))) return { placed, shift, side: cardSide };
+  if (placers.some((placer) => placer.whole?.(kit))) return { placed, shift, side: cardSide };
   if (of('ground').length > 0) {
     for (const thing of of('ground')) put(thing, { x: 0, y: 0, w, h });
-    if (of('sheet').length > 0) sheet();
-    else comb();
+    comb();
     return { placed, shift, side: cardSide };
   }
 
@@ -407,7 +421,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     const slots = Math.floor((timeFrom - keep - GAP) / pitch);
     const shown = fold(of('camera'), slots, pages.get(`${MORE}camera`) ?? 0, copy.more);
     shown.forEach((thing, i) => {
-      if (!thing.isGone) put(thing, hex(timeFrom - pitch + inward - i * pitch, top + TILE, TILE));
+      put(thing, hex(timeFrom - pitch + inward - i * pitch, top + TILE, TILE));
     });
     timeFrom -= shown.length * pitch;
   }
@@ -415,9 +429,23 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   // What tells of the game stands in the middle: below the keep's and time, or between them on a low glass. Where that is
   // too narrow, it stands at the left under the waves.
   const wavesEnd = top + 42 + GAP + 26 + GAP;
+  const [boss] = of('boss');
+  /** What its bar needs at least. */
+  const least = boss?.face.as === 'boss' ? BOSS.beside + widthOf(boss.face.name, FONTS.small) : 0;
+  /** The panel of a tower where it is no sheet: a column at the right, on a low glass beside the bar of a boss. */
+  let column: Omit<Box, 'h'> | undefined;
+  if (of('facts').length > 0 && shape !== 'upright') {
+    // Beside time's tiles where the glass is too low for one below the other, if there is room between them and the counts.
+    const room = timeFrom - 2 * GAP - keep;
+    const isBetween = shape === 'low' && room >= LEAST_BOOK;
+    const end = isBetween ? timeFrom - GAP : right;
+    const wide = Math.min(FACTS.w, isBetween ? room : right - left, end - left - GAP - least);
+    column = { x: end - wide, y: isBetween ? top : timeEnd + GAP, w: wide };
+  }
   const between = { from: Math.max(keep, left + 200), to: timeFrom };
   const isBetween = shape === 'low' && between.to - between.from > 212;
-  const middle = isBetween ? between : { from: left, to: shape === 'low' ? right - COLUMN - GAP : right };
+  const beside = { from: left, to: shape === 'low' ? right - COLUMN - GAP : right };
+  let middle = isBetween ? between : beside;
   let under = isBetween ? top : shape === 'low' ? wavesEnd : top + 42 + GAP;
   const centred = (wide: number, high: number): Box => {
     const x = (middle.from + middle.to - wide) / 2;
@@ -438,11 +466,33 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     put(thing, { x: left, y, w: wide, h: 26 });
     if (shape === 'upright') under = Math.max(y + 26, isStacked ? timeEnd : 0) + GAP;
   }
-  const most = Math.min(430, middle.to - middle.from - (isBetween ? 2 * GAP : 0));
-  for (const thing of of('boss')) put(thing, centred(shape === 'upright' ? most : Math.min(380, most), 34));
+  const most = () => Math.min(430, middle.to - middle.from - (middle === between ? 2 * GAP : 0));
+  let bossEnd = 0;
+  if (boss) {
+    // Being no higher than the counts, it needs less room between them and time than what is told does. Each line that
+    // is spared on such a glass is needed by the card of a tower.
+    const slot = timeFrom - keep - 2 * GAP;
+    let box: Box = { x: keep + GAP, y: top, w: Math.min(BOSS.wide, slot), h: BOSS.h };
+    // Beside the panel it is under the counts, where the waves were.
+    if (column && shape === 'low')
+      box = { ...box, x: left, y: top + 42 + GAP, w: Math.min(BOSS.upright, column.x - GAP - left) };
+    else if (h >= LOW_GLASS || isBetween || slot < least) {
+      const isUpright = shape === 'upright';
+      box = centred(Math.min(isUpright ? BOSS.upright : BOSS.wide, most()), BOSS.h);
+      if (isUpright) box = { ...box, x: left };
+    }
+    bossEnd = box.y + box.h + GAP;
+    // Where there is height enough the panel begins below it, as the cards do.
+    if (column && box.x + box.w + GAP > column.x) column = { ...column, y: Math.max(column.y, bossEnd) };
+    // Its place is free before it comes, and when it has gone.
+    put(boss, box);
+    // On a low glass there is no room for a second one between the keep's and time.
+    if (isBetween) [middle, under] = [beside, wavesEnd];
+    if (box.x === left) under = bossEnd;
+  }
   for (const thing of of('note')) {
     if (thing.face.as !== 'note') continue;
-    const lines = broken(thing.face.text, most - 28, FONTS.note, widthOf);
+    const lines = broken(thing.face.text, most() - 28, FONTS.note, widthOf);
     const wide = Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28;
     put(thing, centred(wide, lines.length * 18 + 10), { lines });
   }
@@ -457,7 +507,8 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const coming = next.find(({ face }) => face.as === 'coming');
   if (coming?.face.as === 'coming' && button) {
     const { foes, title, past = '' } = coming.face;
-    const pitch = Math.max(...foes.map(({ count }) => widthOf(`×${count}`, FONTS.foes))) + FOE / 2 + COUNT + 4;
+    const led = foes.some(({ leads }) => leads) ? WIDER : 0;
+    const pitch = Math.max(...foes.map(({ count }) => widthOf(`×${count}`, FONTS.foes))) + FOE / 2 + COUNT + led + 4;
     const who = 10 + foes.length * pitch;
     const told = past === '' ? 0 : widthOf(past, FONTS.about) + PAST.beside;
     // On its side it is as wide as what it tells, and for the line a little wider than its column. Not on a low glass
@@ -516,7 +567,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
       const across = isRight ? columns - 1 - (i % columns) : i % columns;
       const x = isRight ? right - inward - across * pitch : left + inward + across * pitch;
       const y = end - pitch / 2 - (used - 1 - Math.floor(i / columns)) * pitch;
-      if (!thing.isGone) put(thing, hex(x, y, TILE));
+      put(thing, hex(x, y, TILE));
     });
   }
   // Room for two at least, if need be from what is kept free for what is next and it does not use.
@@ -524,22 +575,26 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const cameraEnd = Math.max(bottom - DOCK, Math.min(free + (shape === 'low' ? 1 : 2) * pitch, nextFrom));
   if (!isBeside) stack('camera', cameraEnd, free, true, shape === 'low');
   const mapEnd = shape === 'upright' ? bottom - DOCK : bottom;
-  const peopleFrom = isBetween || shape === 'wide' ? wavesEnd : under;
+  const peopleFrom = shape === 'wide' ? wavesEnd : isBetween ? Math.max(wavesEnd, under) : under;
   let peopleEnd = mapEnd;
+  let map: Box | undefined;
   for (const thing of of('map')) {
     const ratio = thing.ratio ?? 1;
     const tall = Math.min(120, h * 0.3, mapEnd - peopleFrom);
     // Smaller than that it tells nothing.
     if (tall < 40) continue;
     const wide = Math.min(108, w * 0.3, tall * ratio);
-    peopleEnd = put(thing, { x: left, y: mapEnd - wide / ratio, w: wide, h: wide / ratio }).y - GAP;
+    map = { x: left, y: mapEnd - wide / ratio, w: wide, h: wide / ratio };
+    // Before it has come its corner is kept, so that nothing moves when it does.
+    put(thing, map);
+    peopleEnd = map.y - GAP;
   }
   const meter = of('meter');
   if (meter[0]?.face.as === 'lent')
     peopleEnd =
       meter[0].face.stand?.(meter, {
         ...{ shape, left, finger, put, hex, mapEnd, from: peopleFrom, end: peopleEnd },
-        map: placed.find(({ place }) => place === 'map')?.box,
+        map,
         isTold: placed.some(({ row }) => row?.past !== undefined),
         isFree: (box) => placed.every(({ hit }) => apart(hit, box)),
         fold: (rows, slots) => fold(rows, slots, pages.get(`${MORE}meter`) ?? 0, copy.more),
@@ -586,7 +641,11 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
       low: seen.low / measure,
       half: seen.half / measure,
     };
-    const upper = shape === 'wide' ? top + 42 + GAP : Math.max(timeEnd + GAP, shape === 'upright' ? wavesEnd : 0);
+    const upper = Math.max(
+      shape === 'wide' ? top + 42 + GAP : timeEnd + GAP,
+      shape === 'upright' ? wavesEnd : 0,
+      bossEnd,
+    );
     const frame: Frame = { left, top: upper, right, bottom };
     const [panel] = of('facts');
     if (panel) {
@@ -632,13 +691,8 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   /** The panel of a tower: a sheet at the lower edge, or a column at the right. What has no room is left out. */
   function book(thing: Thing): Box {
     const isUpright = shape === 'upright';
-    const between = timeFrom - 2 * GAP - keep;
-    // Beside time's tiles where the glass is too low for one below the other, if there is room between them and the counts.
-    const isBetween = shape === 'low' && between >= LEAST_BOOK;
-    const room = isBetween ? between : right - left;
-    const wide = Math.min(isUpright ? 430 : FACTS.w, room);
-    const from = isBetween ? top : timeEnd + GAP;
-    const x = isUpright ? (w - wide) / 2 : isBetween ? timeFrom - GAP - wide : right - wide;
+    const sheet = Math.min(430, right - left);
+    const { x, y: from, w: wide } = column ?? { x: (w - sheet) / 2, y: timeEnd + GAP, w: sheet };
     const most = isUpright ? (bottom - top) * 0.62 : bottom - from;
     const parts: Partial<Record<Part, number>> = {};
     let tall: number = FACTS.head;
@@ -714,38 +768,6 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     of('around').forEach((thing, i) => {
       const [byX, byY] = corners[i] ?? [0, 0];
       put(thing, hex(x + byX, y + byY, r * 0.97), named(thing));
-    });
-  }
-
-  /** The settings: rows under a title, side by side where the glass is low. */
-  function sheet(): void {
-    const head = 58;
-    const columns = shape === 'upright' ? 1 : 2;
-    const list = of('row');
-    const slots = columns * Math.max(1, Math.floor((bottom - top - head - GAP) / Math.max(ROW_PAD.least, finger)));
-    const sheets = Math.ceil(list.length / Math.max(1, slots - 1));
-    const page = pages.get(`${MORE}row`) ?? 0;
-    // On a low glass the last ones stand behind a row that turns to them.
-    const turns: Face = { as: 'row', name: copy.more, line: '', value: `${(page % sheets) + 1} / ${sheets}` };
-    const rows = fold(list, slots, page, copy.more, turns);
-    const each = Math.ceil(rows.length / columns);
-    const wide = Math.min(columns * 380, right - left);
-    const tall = Math.min(66, (bottom - top - head - GAP) / each);
-    const all = head + each * tall + GAP;
-    const [x, y] = [(left + right - wide) / 2, Math.max(top, (top + bottom - all) / 2)];
-    for (const thing of of('sheet')) put(thing, { x, y, w: wide, h: all });
-    for (const thing of of('corner')) put(thing, hex(x + 32, y + 32, TILE * 0.94));
-    const cell = (wide - 2 * GAP) / columns;
-    rows.forEach((thing, i) => {
-      if (thing.face.as !== 'row') return;
-      const at = { x: x + GAP + Math.floor(i / each) * cell, y: y + head + (i % each) * tall, w: cell, h: tall };
-      const value = widthOf(thing.face.value, FONTS.value) + ROW_PAD.value;
-      const most = cell - value - 3 * ROW_PAD.x;
-      const title = broken(thing.face.name, most, FONTS.row, widthOf);
-      const lines = broken(thing.face.line, most, FONTS.about, widthOf);
-      // Where not all of it has room, the name is what counts.
-      const isAll = title.length * ROW_PAD.name + lines.length * ROW_PAD.line + 4 <= tall;
-      put(thing, at, { title, lines: isAll ? lines : [] });
     });
   }
 }

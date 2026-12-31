@@ -2,9 +2,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { ENEMIES, type EnemyKind } from '../content/units.ts';
+import type { EnemyKind } from '../content/units.ts';
 import { BAKED, bake } from './bake.ts';
 import { bakeMonster, monsterFile } from './bake-monsters.ts';
+import { MONSTERS } from './monsters.ts';
 
 function write(path: string, file: Uint8Array): string {
   mkdirSync(dirname(path), { recursive: true });
@@ -19,7 +20,7 @@ const sum = (which: 0 | 1 | 2) => all.reduce((total, each) => total + each[which
 console.log(`${all.length} pieces: ${sum(0)} triangles in the pack, ${sum(1)} near, ${sum(2)} far`);
 console.log(write(BAKED, file));
 
-for (const kind of Object.keys(ENEMIES) as EnemyKind[]) {
+for (const kind of Object.keys(MONSTERS) as EnemyKind[]) {
   const { file, triangles, bones, off } = await bakeMonster(kind);
   const [pack, near, far] = triangles;
   console.log(`${kind}: ${pack} triangles in the pack, ${near} near, ${far} far; ${bones[1]} of ${bones[0]} bones`);

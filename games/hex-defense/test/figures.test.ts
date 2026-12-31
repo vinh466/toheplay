@@ -423,6 +423,20 @@ describe('where the figures stand', () => {
             }
     });
 
+  it('leaves the corner of the small map free until that comes, so that nothing moves then', () => {
+    for (const [width, height, isTouch, insets] of GLASSES)
+      for (const how of ['small', 'open'] as const) {
+        const { figures } = open();
+        const glass = { width, height, insets, measure: measureOf(width, height, isTouch, 'auto') };
+        const at = (isMapLate: boolean) => {
+          const list = figures.with(playing({ ...seenOf(running), isMapLate }, copy), running, how, undefined);
+          return stand(list, { glass, widthOf, copy, pages: new Map() }).map(({ id, box }) => ({ id, box }));
+        };
+        const what = `${width} × ${height} ${how}`;
+        expect({ what, placed: at(true) }).toEqual({ what, placed: at(false).filter(({ id }) => id !== 'map') });
+      }
+  });
+
   it('turns to the towers there is no room for', () => {
     const { figures } = open();
     const glass = { width: 412, height: 763, insets: none, measure: 1 };

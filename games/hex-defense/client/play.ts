@@ -5,14 +5,15 @@ import { type Command, command, type GameEvent, newGame, type State, step } from
 import type { Hour, Level } from '../rules/level.ts';
 import { type Acting, type ActingOf, createActing } from './acting.ts';
 import { createClock } from './clock.ts';
-import type { Room } from './scene/camera.ts';
+import type { Late } from './menus.ts';
+import { boundsOf, type Room } from './scene/camera.ts';
 import { hourOf } from './scene/hours.ts';
 import { needsLight } from './scene/lightmap.ts';
 import type { Pieces } from './scene/pieces.ts';
 import { toWorld } from './scene/place.ts';
 import { createScene, type LevelScene } from './scene/scene.ts';
 import { createSeeing, type Seeing } from './seeing.ts';
-import { createSmallMap, type SmallMap } from './ui/smallmap.ts';
+import type { SmallMap } from './ui/smallmap.ts';
 
 export interface Play {
   readonly level: Level;
@@ -20,7 +21,9 @@ export interface Play {
   readonly scene: LevelScene;
   readonly seeing: Seeing;
   readonly acting: Acting;
-  readonly small: SmallMap;
+  /** It comes after the first picture. Its corner is kept for it: how wide it is for its height is known before. */
+  readonly small: SmallMap | undefined;
+  readonly smallRatio: number;
   readonly hour: Hour;
   readonly isOver: boolean;
   /** Carries out an order; false when the rules refuse it. */
@@ -38,21 +41,25 @@ export interface Play {
 }
 
 /** What acting on a cell needs and only the page has. */
-type FromPage = Pick<ActingOf, 'copy' | 'settings' | 'hud' | 'all' | 'isOnLand' | 'give' | 'say' | 'ring' | 'changed'>;
+type FromPage = Omit<ActingOf, 'level' | 'state' | 'scene' | 'late'>;
 
 export interface PlayOf extends FromPage {
   readonly renderer: WebGLRenderer;
   readonly level: Level;
-  readonly me: number;
   /** A game under way; without one a new one begins. */
   readonly state: State | undefined;
   readonly pieces: Pieces;
   readonly calm: boolean;
   /** The hub lets the game go on. */
   isAwake(): boolean;
+  /** What came after the first picture, once it did. */
+  late(): Pick<Late, 'createTrials' | 'createSmallMap'> | undefined;
   /** Told of each scene of this game: the first, and the one with the models that came late. The game is not here yet. */
   opened?(scene: LevelScene, state: State): void;
 }
+
+/** How far the small map goes beyond the land. */
+const SMALL_EDGE = 0.34;
 
 export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: PlayOf): Play {
   const { map, look } = level;
@@ -89,14 +96,20 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
 
   const seeing = createSeeing({ level, scene: () => scene, warn: () => page.say(page.copy.look.danger) });
   const acting = createActing({ ...page, level, state: () => state, scene: () => scene });
-  const small = createSmallMap(map, look.season, {
-    place: ({ q, r }) => toWorld(q, r),
-    go: (place, isFirst) => {
-      if (!isAwake()) return;
-      if (isFirst) scene.view.fly(place);
-      else scene.view.set(place);
-    },
-  });
+  const { left, right, top, bottom } = boundsOf(map);
+  const wide = right - left + 2 * SMALL_EDGE;
+  const high = bottom - top + 2 * SMALL_EDGE;
+  let small: SmallMap | undefined;
+  const createSmall = () =>
+    page.late()?.createSmallMap(map, look.season, {
+      ...{ left: left - SMALL_EDGE, top: top - SMALL_EDGE, wide, high },
+      place: ({ q, r }) => toWorld(q, r),
+      go: (place, isFirst) => {
+        if (!isAwake()) return;
+        if (isFirst) scene.view.fly(place);
+        else scene.view.set(place);
+      },
+    });
 
   return {
     level,
@@ -108,7 +121,11 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
     },
     seeing,
     acting,
-    small,
+    get small() {
+      small ??= createSmall();
+      return small;
+    },
+    smallRatio: wide / high,
     get hour() {
       return hourOf(look, state.wave);
     },

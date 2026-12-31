@@ -87,6 +87,38 @@ export const RECIPES: Readonly<Record<EffectName, Recipe>> = {
     takes: 3,
   },
   'gets-through': { layers: bells(0.5, [1], 0), lasts: 1.6 },
+  // Two heavy steps far down, and a bell under them.
+  'boss-comes': {
+    layers: [
+      { file: 'kenney-impact/impact_punch_heavy_001.ogg', rate: 0.5 },
+      { file: 'kenney-impact/impact_soft_heavy_001.ogg', rate: 0.5, gain: 0.8 },
+      { file: 'kenney-impact/impact_punch_heavy_002.ogg', rate: 0.45, at: 0.55 },
+      { file: 'kenney-impact/impact_soft_heavy_002.ogg', rate: 0.45, gain: 0.8, at: 0.55 },
+      { file: 'kenney-impact/impact_bell_heavy_001.ogg', rate: 0.4, gain: 0.35, at: 0.55 },
+    ],
+    lasts: 1.9,
+  },
+  // Something large tears, and drops of it fall.
+  'boss-acts': {
+    layers: [
+      { file: 'kenney-impact/impact_soft_heavy_003.ogg', rate: 0.6 },
+      { file: 'kenney-rpg/cloth_2.ogg', rate: 0.8, gain: 0.9 },
+      { file: 'kenney-impact/impact_soft_medium_001.ogg', rate: 1.2, gain: 0.6, at: 0.16 },
+      { file: 'kenney-impact/impact_soft_medium_002.ogg', rate: 1.35, gain: 0.5, at: 0.25 },
+      { file: 'kenney-impact/impact_soft_medium_003.ogg', rate: 1.5, gain: 0.4, at: 0.33 },
+    ],
+    lasts: 0.7,
+  },
+  'boss-falls': {
+    layers: [
+      { file: 'kenney-impact/impact_soft_heavy_001.ogg', rate: 0.55 },
+      { file: 'kenney-impact/impact_punch_heavy_003.ogg', rate: 0.5, gain: 0.9, at: 0.12 },
+      { file: 'kenney-impact/impact_mining_002.ogg', rate: 0.55, gain: 0.7, at: 0.3 },
+      { file: 'kenney-impact/impact_bell_heavy_001.ogg', rate: 1, gain: 0.3, at: 0.45 },
+      { file: 'kenney-impact/impact_bell_heavy_001.ogg', rate: 1.5, gain: 0.3, at: 0.6 },
+    ],
+    lasts: 1.7,
+  },
   build: {
     layers: [
       { file: impact('plank_medium') },

@@ -1,7 +1,9 @@
 // A scene without a graphics card, and what its last picture had: for the tests of the scene and of the camera.
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Camera, DirectionalLight, InstancedMesh, Mesh, Scene, type WebGLRenderer } from 'three';
 import { vi } from 'vitest';
+import { ENEMY_LOOKS } from '../client/scene/looks.ts';
 import type { Monster } from '../client/scene/monsters.ts';
 import type { Pieces } from '../client/scene/pieces.ts';
 import { readMonster, readPieces } from '../client/scene/reader.ts';
@@ -9,14 +11,15 @@ import { createScene } from '../client/scene/scene.ts';
 import { ENEMIES, type EnemyKind } from '../content/units.ts';
 import type { GameMap } from '../rules/map.ts';
 import { BAKED } from '../tools/bake.ts';
-import { monsterFile } from '../tools/bake-monsters.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
 
 const bytesOf = (path: string): ArrayBuffer => Uint8Array.from(readFileSync(path)).buffer;
 const KINDS = Object.keys(ENEMIES) as EnemyKind[];
 export const monsters = Object.fromEntries(
-  await Promise.all(KINDS.map(async (kind) => [kind, await readMonster(bytesOf(monsterFile(kind)))] as const)),
+  await Promise.all(
+    KINDS.map(async (kind) => [kind, await readMonster(bytesOf(fileURLToPath(ENEMY_LOOKS[kind].file)))] as const),
+  ),
 ) as Readonly<Record<EnemyKind, Monster>>;
 export const pieces: Pieces = { ...(await readPieces(bytesOf(BAKED))), monsters };
 

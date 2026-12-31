@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Browser, Page } from '@playwright/test';
 import type { JsonValue } from '@toheplay/game-sdk';
-import { command, newGame } from '../rules/game.ts';
+import { command, newGame, step } from '../rules/game.ts';
 import { RULES } from '../rules/level.ts';
 import { spots } from './bot.ts';
 import { A_WALK, byMouse, ENGINES, expect, type Hand, type Spot } from './hands.ts';
@@ -137,6 +137,11 @@ async function tenLevels(page: Page, hand: Hand): Promise<void> {
     if (change % 2 === 1) {
       await press(page, 'wave');
       await expect.poll(async () => (await kept(page)).game.step, A_WALK).toBeGreaterThan(0);
+      // On one of them it is left with a boss on its road.
+      if (level.id === 'mong-ngua') {
+        await expect(page.locator('#boss')).toHaveText(/^Mẹ Nhầy, còn \d+ phần trăm máu$/, A_WALK);
+        expect(await told(page)).toContain('Mẹ Nhầy đang tới.');
+      }
     }
     await press(page, 'pause');
     const left = await kept(page);
@@ -528,6 +533,51 @@ async function knownToNobody(page: Page): Promise<void> {
   expect(await kept(page)).toEqual(NEWER);
 }
 
+/** The game is left when a boss is nearly down, with towers enough at its road. */
+function nearlyDown(): JsonValue {
+  const level = campaignOf(16, sketches())[3];
+  if (!level) throw new Error('no fourth level');
+  const game = { ...newGame(level), gold: [2000] };
+  for (const { q, r } of spots(level.map).slice(0, 12))
+    command(level, game, { type: 'build', player: 0, q, r, kind: 'arrow' });
+  command(level, game, { type: 'wave', player: 0 });
+  const boss = () => game.foes.find(({ kind }) => kind === 'mother');
+  for (let i = 0; i < 5000 && (boss()?.health ?? 1) > (boss()?.maxHealth ?? 1) * 0.3; i++) step(level, game);
+  if (!boss()) throw new Error('the boss is not on its road');
+  return { ...(held(IDS.slice(0, 3)) as object), hash: level.hash, game } as unknown as JsonValue;
+}
+
+/** Who only hears it is told of a boss: once that it is here, when the game goes on, and when it falls. */
+async function hearsOfIt(page: Page): Promise<void> {
+  await expect(page.locator('#go')).toHaveText(/^Chơi tiếp\. Vịnh móng ngựa · đợt 1\/\d+$/);
+  // Its model did not come. It is played as a plain shape, and asked for again below.
+  const asked = () => page.evaluate(() => roaming.asked);
+  await expect.poll(asked).toBe(1);
+  const heard = await page.evaluateHandle(() => {
+    const lines: string[] = [];
+    const voice = document.querySelector('[aria-live]');
+    if (voice) new MutationObserver(() => lines.push(voice.textContent ?? '')).observe(voice, { childList: true });
+    return lines;
+  });
+  const ofIt = async () => (await heard.jsonValue()).filter((line) => line.startsWith('Mẹ Nhầy'));
+  const [here, down] = [expect.stringMatching(/^Mẹ Nhầy, còn (5|10|15|20|25|30) phần trăm máu$/), 'Mẹ Nhầy đã gục.'];
+  await press(page, 'go');
+  await expect.poll(ofIt).toEqual([here]);
+  await press(page, 'pause');
+  await press(page, 'on');
+  await expect.poll(async () => (await ofIt()).at(-1), A_WALK).toBe(down);
+  expect(await ofIt(), 'it is not said again after a pause').toEqual([here, down]);
+  await press(page, 'pause');
+  await press(page, 'again');
+  await page.waitForTimeout(700);
+  await press(page, 'again');
+  await has(page, 'wave');
+  expect(await asked(), 'the level began again').toBe(2);
+  await press(page, 'wave');
+  await expect.poll(asked, 'a wave was called').toBe(3);
+  await expect.poll(ofIt, A_WALK).toEqual([here, down, 'Mẹ Nhầy đang tới.']);
+}
+
 type Walk = readonly [what: string, given: Given, more: object, run: (page: Page, hand: Hand) => Promise<void>];
 const OPEN = held(IDS);
 const TRAVELS: readonly Walk[] = [
@@ -544,6 +594,7 @@ const TRAVELS: readonly Walk[] = [
   ['a land that comes late', { levels: 16, save: FAR, isLate: true }, {}, comesLate],
   ['lands that do not come', { levels: 16, save: FAR, isLate: true }, {}, neverComes],
   ['the first level alone', { levels: 16, waves: 1, isLate: true }, {}, firstAlone],
+  ['a boss that is heard', { levels: 16, save: nearlyDown(), lacks: { kind: 'mother', times: 2 } }, {}, hearsOfIt],
   ['a land nobody knows', { levels: 16, save: NEWER, isLate: true }, {}, knownToNobody],
 ];
 

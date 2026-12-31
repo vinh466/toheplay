@@ -3,22 +3,12 @@
 // and once without, beside those that stand near; what they lose more, divided by the health of one, is the number. So a
 // bend of the road, armour, and what frost does for its neighbours all count, and no number of a tower is written twice.
 // It says what a tower does here, not which one is best for a whole game.
-import { ENEMIES, type EnemyKind, lightOf, rangeOf, TOWERS, type TowerKind } from '../content/units.ts';
+import { ENEMIES, lightOf, rangeOf, TOWERS, type TowerKind } from '../content/units.ts';
 import { healthOf, newGame, type State, step } from './game.ts';
-import { type Hex, hexKey, lengthSquared, UNIT } from './hex.ts';
+import { type Hex, lengthSquared, UNIT } from './hex.ts';
 import type { Level } from './level.ts';
-import type { Lit } from './light.ts';
 import { type Road, roadPoint } from './map.ts';
-
-/** Who walks past: of which kind, how many, and how far apart. */
-export const LINES = {
-  crowd: { enemy: 'walker', count: 9, apart: 620 },
-  armour: { enemy: 'shell', count: 4, apart: 1100 },
-  large: { enemy: 'brute', count: 1, apart: 0 },
-} as const satisfies Readonly<Record<string, { enemy: EnemyKind; count: number; apart: number }>>;
-export type Line = keyof typeof LINES;
-export const LINE_IDS = Object.keys(LINES) as Line[];
-export type Worth = Readonly<Record<Line, number>>;
+import { LINES, type Line, type Worth, waveAhead } from './worth.ts';
 
 /** Towers this near have a part in what one is worth, in cells. */
 const NEIGHBOURS = 4;
@@ -109,10 +99,6 @@ function lost(
   return sum;
 }
 
-/** The wave a tower would meet: the one under way, or the next. */
-export const waveAhead = (level: Level, { phase, wave }: Pick<State, 'phase' | 'wave'>): number =>
-  Math.min(level.waves.length, phase === 'wave' ? wave : wave + 1);
-
 export interface Trials {
   /** How many a tower of this kind and level (from 0) would be good for at a cell, in place of whatever stands there. */
   worthOf(state: State, hex: Hex, kind: TowerKind, towerLevel: number): Worth;
@@ -155,12 +141,3 @@ export function createTrials(level: Level): Trials {
     },
   };
 }
-
-/** How many cells of road are in reach, each counted once however many roads share it; without those of `lit`. */
-export const roadSeen = ({ map }: Level, hex: Hex, range: number, lit?: Lit): number =>
-  map.cells.filter(
-    (cell) =>
-      cell.ground === 'road' &&
-      lengthSquared(cell.q - hex.q, cell.r - hex.r) * UNIT * UNIT <= range * range &&
-      !lit?.has(hexKey(cell)),
-  ).length;

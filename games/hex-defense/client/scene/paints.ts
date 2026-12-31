@@ -34,13 +34,16 @@ const OWN = {
   blade: ['#3f9a63', '#5b8a3c', '#24506a'],
   petal2: ['#fff1b8', '#ffd9a0', '#b6b0dc'],
   window: ['#5a5580', '#ffb65a', '#ffb04a'],
+  mother: ['#a457e8', '#a955ea', '#9450d8'],
+  boulder: ['#8f8698', '#8d8399', '#6d7296'],
+  boulderLight: ['#d8d0d6', '#d9cdd6', '#a3a8c4'],
 } as const;
 export type Paint = keyof typeof OWN;
 
 type Two = readonly [light: string, dark: string];
 /**
- * The 32 squares of the free pack's picture in our colours, by day; and four greens for its grass and three for its
- * leaves, so that neighbours differ a little.
+ * The squares of the free pack's picture in our colours, by day: those of its 32 that a piece of ours has (a test asks
+ * each). In the place of its grass there are four greens and of its leaves three, so that neighbours differ a little.
  */
 const PACK: Readonly<Record<number, Two>> = {
   0: ['#2a3050', '#181c34'],
@@ -50,31 +53,15 @@ const PACK: Readonly<Record<number, Two>> = {
   4: ['#413f60', '#24223f'],
   5: ['#a56c55', '#633e4a'],
   6: ['#8d5a4e', '#573848'],
-  7: ['#f59a45', '#ab4e38'],
   8: ['#9bdcf2', '#4c7bcb'],
-  9: ['#38a5e2', '#26307c'],
   10: ['#94665c', '#5b3e50'],
-  11: ['#ffd473', '#cc8747'],
-  12: ['#97c66b', '#4f8c52'],
   13: ['#ecd0a4', '#bd8e66'],
   14: ['#b6a6a4', '#6f5d69'],
-  15: ['#76645f', '#493d4a'],
-  16: ['#7cbd70', '#64495a'],
-  17: ['#3f9a72', '#1d5f58'],
   18: ['#bdb9cd', '#67658a'],
   19: ['#dcbba4', '#a77e7a'],
   20: ['#f1d8ac', '#b98d76'],
-  21: ['#f1d8ac', '#b98d76'],
-  22: ['#f0695e', '#a8364e'],
-  23: ['#f2857a', '#b84a52'],
   24: ['#5a80f0', '#2d3c9c'],
-  25: ['#ea5470', '#932b58'],
   26: ['#f0955a', '#b04b3f'],
-  27: ['#44c78e', '#1f7068'],
-  28: ['#ffb858', '#e2562c'],
-  29: ['#e4d6c4', '#a5907a'],
-  30: ['#c0b0a0', '#6b5a50'],
-  31: ['#9c8a7c', '#463a36'],
   32: ['#7cbd6f', '#64495a'],
   33: ['#70b169', '#5e4557'],
   34: ['#89c874', '#694e5e'],
@@ -91,30 +78,25 @@ const OWN_FIRST = 40;
 const SEASONS: Readonly<Record<Season, Readonly<Record<number, Two>>>> = {
   green: {},
   autumn: {
-    16: ['#b3a45c', '#5c4152'],
     32: ['#b3a45c', '#57404f'],
     33: ['#a89a56', '#523d4c'],
     34: ['#c0ac62', '#5c4452'],
     35: ['#9d9355', '#4e3a4a'],
-    17: ['#e58b3d', '#8c3a34'],
     36: ['#e58b3d', '#8c3a34'],
     37: ['#efb046', '#a3552f'],
     38: ['#d35f3c', '#7c2f36'],
   },
   snow: {
-    16: ['#eef3fb', '#77729c'],
     32: ['#eef3fb', '#77729c'],
     33: ['#e3eaf6', '#6f6a94'],
     34: ['#f6f9fd', '#7d78a2'],
     35: ['#dae3f1', '#68638d'],
-    17: ['#dfeaf2', '#3f7f7c'],
     36: ['#dfeaf2', '#3f7f7c'],
     37: ['#eaf2f7', '#4b8c86'],
     38: ['#cfdfe9', '#367270'],
     19: ['#a67f66', '#6b5264'],
     20: ['#e6e2ea', '#a69cb8'],
     10: ['#8d7f98', '#5b4d6c'],
-    11: ['#f3ead0', '#c2ab8e'],
     26: ['#e9eef6', '#a8504a'],
     24: ['#dfe8fa', '#3547a4'],
   },
@@ -140,8 +122,7 @@ export const columnOf = (paint: Paint): number => OWN_FIRST + names.indexOf(pain
 /** The columns of the pack's roads, and of all that is ground: grass, sand and roads. */
 export const ROAD = 19;
 export const isGround = (column: number): boolean =>
-  [GRASS.square, ROAD, 20, 21, columnOf('deck')].includes(column) ||
-  (column >= GRASS.first && column < GRASS.first + GRASS.count);
+  [ROAD, 20, columnOf('deck')].includes(column) || (column >= GRASS.first && column < GRASS.first + GRASS.count);
 /** The column of one of the pack's squares on one cell; `roll`, 0 to 1, says which green. */
 export function packColumn(square: number, roll: number): number {
   for (const { square: one, first, count } of [GRASS, LEAVES])

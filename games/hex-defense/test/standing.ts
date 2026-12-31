@@ -1,6 +1,9 @@
 // What must be true of everything the HUD puts on a glass, whoever asks: hud.test.ts for its lists, near.test.ts for what
 // stands at a chosen cell.
+
 import { KNOWN, SCOUT } from '../client/hud/journey-where.ts';
+import { ROW_PAD } from '../client/hud/settings-where.ts';
+import type { Foes } from '../client/hud/what.ts';
 import {
   ABOUT,
   type Box,
@@ -14,7 +17,7 @@ import {
   factColumns,
   type Glass,
   type Placed,
-  ROW_PAD,
+  WIDER,
   type WidthOf,
 } from '../client/hud/where.ts';
 
@@ -199,8 +202,8 @@ export function faults(placed: readonly Placed[], glass: Glass): string[] {
     if (face.as !== 'coming' || !row) continue;
     const { x, y, pitch, most } = row;
     const across = Math.min(face.foes.length, most) - 1;
-    const end =
-      x + across * pitch + COUNT + Math.max(...face.foes.map(({ count }) => widthOf(`×${count}`, FONTS.foes)));
+    const wide = ({ count, leads }: Foes) => (leads ? WIDER : 0) + widthOf(`×${count}`, FONTS.foes);
+    const end = x + across * pitch + COUNT + Math.max(...face.foes.map(wide));
     const rows = Math.ceil(face.foes.length / most);
     const who = { x: x - FOE / 2, y: y - FOE / 2, w: end - x + FOE / 2, h: FOE * rows };
     const button = things.find((thing) => thing.face.as === 'button');

@@ -11,7 +11,7 @@ import {
   type Scene,
   SphereGeometry,
 } from 'three';
-import type { EnemyKind, TowerKind } from '../../content/units.ts';
+import { type EnemyKind, isBoss, type TowerKind } from '../../content/units.ts';
 import type { Command, Foe, GameEvent, State } from '../../rules/game.ts';
 import { type Hex, hexKey, sameHex, UNIT } from '../../rules/hex.ts';
 import { MAX_WAVE } from '../../rules/level.ts';
@@ -31,12 +31,15 @@ import type { Pieces } from './pieces.ts';
 import { alongRoad, SQRT3, surfaceAt, toWorld } from './place.ts';
 import { createSparks } from './sparks.ts';
 import { createStir } from './stir.ts';
+import { arrow, arrowAt, LEADS, RIM, WAY, WAY_EDGE } from './way.ts';
 
 const WHITE = new Color('#ffffff');
 const HEALTH = new Color('#5be07a');
 const HEALTH_LOW = new Color('#ff6a50');
 const SHADE = new Color('#0b1024');
 const HEALTH_BACK = new Color('#141a30');
+/** Who is smaller than this comes close behind another, so its health is shown small, or it would hide the next one. */
+const TINY = 0.3;
 /** A slowed enemy: more than white in blue, so it turns cold and keeps something of its own colour. */
 const COLD = new Color(0.75, 1.25, 1.9);
 /** One who was just struck: brighter than it is. */
@@ -194,6 +197,10 @@ export function createActors(
   const shades = crowd(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), materials.shade, room.foes + FALLEN);
   // The bars and halos face the camera; the pools lie on the ground.
   const bars = crowd(new PlaneGeometry(1, 0.13).rotateX(-TILT), materials.flat, 3 * room.foes);
+  // In the Studio a land may have no road yet.
+  const longest = Math.max(0, ...map.roads.map(({ cells }) => cells.length));
+  const wayEdge = crowd(arrow(RIM), materials.flat, longest);
+  const way = crowd(arrow(), materials.flat, longest);
   const shots: Record<ShotLook['shape'], Crowd> = {
     ball: crowd(new SphereGeometry(0.13, 8, 6), materials.flat, room.shots),
     bolt: crowd(new BoxGeometry(0.05, 0.05, 0.55), materials.flat, room.shots),
@@ -277,6 +284,21 @@ export function createActors(
     return { rise: 0, height: size, pose, top: monster.top };
   }
 
+  /** Once along the road of a boss that comes in. */
+  function drawWay(road: Road, distance: number): void {
+    for (let cell = 1; cell * UNIT < road.length; cell++) {
+      const size = arrowAt(cell, road.length, distance, calm);
+      if (size === 0) continue;
+      const at = cell * UNIT;
+      const { x, y, z } = alongRoad(map, road, at);
+      // From half a cell before it to half a cell after: at a bend it points between the two ways.
+      const [before, after] = [alongRoad(map, road, at - UNIT / 2), alongRoad(map, road, at + UNIT / 2)];
+      const turn = Math.atan2(after.x - before.x, after.z - before.z);
+      wayEdge.add(x, y + 0.08, z, WAY_EDGE, size, size, turn);
+      way.add(x, y + 0.1, z, WAY, size, size, turn);
+    }
+  }
+
   function drawFoes(state: State, between: number, now: number, { sees }: Eye): void {
     looked.clear();
     const lit = night.dark.value > 0.5 ? litBy(map, state.towers) : undefined;
@@ -284,6 +306,7 @@ export function createActors(
       const { size } = ENEMY_LOOKS[foe.kind];
       const road = map.roads[foe.road] as Road;
       const distance = Math.max(0, foe.distance - foe.moved * (1 - between));
+      if (isBoss(foe.kind) && distance < LEADS) drawWay(road, distance);
       const { x, y: ground, z } = alongRoad(map, road, distance);
       if (!sees(x, z)) continue;
       // It looks a little ahead, so it turns before the corner; and never fully away, so its face shows.
@@ -301,16 +324,17 @@ export function createActors(
         ice.add(x, ground, z, WHITE, size, size, turn);
         halos.add(x, y + size, z + size, dim(ICE, 0.03), size * 4);
       }
-      if (foe.health >= foe.maxHealth) continue;
+      // The health of a boss stands on the glass, where all of it is seen from afar.
+      if (foe.health >= foe.maxHealth || isBoss(foe.kind)) continue;
       const left = Math.max(0.06, foe.health / foe.maxHealth);
-      const wide = 0.5 + size;
-      const top = y + size * high + 0.38;
+      const [wide, thick] = size < TINY ? [2 * size, 0.7] : [0.5 + size, 1];
+      const top = y + size * high + (size < TINY ? 0.2 : 0.38);
       // In the dark it is hollow, and a little higher so that it is seen: whoever has it loses less.
       const isHollow = lit !== undefined && !lit.has(hexKey(cellOn(road, foe.distance)));
       const [middle, long] = [x - (wide * (1 - left)) / 2, wide * left];
-      bars.add(x, top, z, HEALTH_BACK, wide + 0.06, isHollow ? 2.4 : 1.5);
-      bars.add(middle, top + 0.02, z + 0.02, left > 0.4 ? HEALTH : HEALTH_LOW, long, isHollow ? 1.9 : 1);
-      if (isHollow) bars.add(middle, top + 0.04, z + 0.04, HEALTH_BACK, Math.max(0, long - 0.13), 0.9);
+      bars.add(x, top, z, HEALTH_BACK, wide + 0.06, (isHollow ? 2.4 : 1.5) * thick);
+      bars.add(middle, top + 0.02, z + 0.02, left > 0.4 ? HEALTH : HEALTH_LOW, long, (isHollow ? 1.9 : 1) * thick);
+      if (isHollow) bars.add(middle, top + 0.04, z + 0.04, HEALTH_BACK, Math.max(0, long - 0.13), 0.9 * thick);
     }
   }
 

@@ -241,6 +241,7 @@ function inOrder(shapes: readonly Uint32Array[]): [list: number[], numbers: Map<
 export async function bakeMonster(kind: EnemyKind): Promise<BakedMonster> {
   await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
   const source = MONSTERS[kind];
+  if (!source) throw new Error(`${kind} has no file of its own`);
   const {
     corners: raw,
     order,

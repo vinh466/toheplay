@@ -1,6 +1,7 @@
 // The sound of the game: what is heard when something happens, and the music behind each hour. A file of its own, asked
 // for once the first picture stands, for nobody hears anything before the first touch.
 import { createSound, type Sound } from '@toheplay/game-ui';
+import { isBoss } from '../../content/units.ts';
 import type { GameEvent } from '../../rules/game.ts';
 import { type Hex, UNIT } from '../../rules/hex.ts';
 import type { Hour } from '../../rules/level.ts';
@@ -33,9 +34,13 @@ export function soundsOf(event: GameEvent): readonly { readonly name: EffectName
       if (event.brokeIce) return [{ name: 'breaks-ice', place: cellOf(event.at) }];
       return event.isBlunted ? [{ name: 'off-armour', place: cellOf(event.at) }] : [];
     case 'kill':
-      return [{ name: 'falls', place: cellOf(event.at) }];
+      return [{ name: isBoss(event.kind) ? 'boss-falls' : 'falls', place: cellOf(event.at) }];
     case 'leak':
       return [{ name: 'gets-through' }];
+    case 'came':
+      return [{ name: 'boss-comes' }];
+    case 'deed':
+      return [{ name: 'boss-acts', place: cellOf(event.at) }];
     case 'wave-cleared':
       return [{ name: 'cleared' }];
     default:

@@ -12,6 +12,9 @@ export type EffectName =
   | 'off-armour'
   | 'falls'
   | 'gets-through'
+  | 'boss-comes'
+  | 'boss-acts'
+  | 'boss-falls'
   | 'build'
   | 'raise'
   | 'sell'
@@ -40,6 +43,9 @@ const HEARD: Readonly<Record<EffectName, Pick<Recording, 'gain' | 'most' | 'ever
   'off-armour': { gain: 0.16, most: 2, everyMs: 130 },
   falls: { gain: 0.45, everyMs: 90 },
   'gets-through': { gain: 1, most: 2, everyMs: 300, isKept: true },
+  'boss-comes': { gain: 0.9, most: 1, isKept: true },
+  'boss-acts': { gain: 0.8, most: 2, everyMs: 200, isKept: true },
+  'boss-falls': { gain: 0.9, most: 1, isKept: true },
   build: { gain: 0.8 },
   raise: { gain: 0.8 },
   sell: { gain: 0.7 },
