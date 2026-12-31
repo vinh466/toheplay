@@ -45,9 +45,8 @@ interface Found {
   readonly place: string;
   /** For each way, how strong the enemies may be in each game before it is lost. */
   readonly holds: Readonly<Record<string, readonly number[]>>;
-  /** Of the games with all forms at the strength at which none wins half: how many forms, and when the first one came. */
-  readonly forms: readonly number[];
-  readonly firstWaves: readonly number[];
+  /** For each way, the wave of each form taken in each game, where the enemies are as strong as they may be without. */
+  readonly waves: Readonly<Record<string, readonly (readonly number[])[]>>;
 }
 
 async function measure({ play }: Crew, { id, place, level }: (typeof TRIES)[number]): Promise<Found> {
@@ -66,14 +65,15 @@ async function measure({ play }: Crew, { id, place, level }: (typeof TRIES)[numb
   const all = await Promise.all(
     NAMES.map(async (name) => {
       const rules = WAYS[name] as Rules;
-      return [name, await Promise.all(seeds.map((seed) => holds(rules, seed)))] as const;
+      const played = await play(id, middle, 'good', GAMES, { ...rules, lean });
+      const waves = played.map(({ forms = [] }) => forms.map(({ wave }) => wave));
+      return { name, waves, holds: await Promise.all(seeds.map((seed) => holds(rules, seed))) };
     }),
   );
-  const games = asked ? [] : await play(id, middle, 'good', GAMES, { ...WAYS.card, lean });
   return {
-    ...{ id, place, holds: Object.fromEntries(all) },
-    forms: games.map(({ forms = [] }) => forms.length),
-    firstWaves: games.flatMap(({ forms = [] }) => forms[0]?.wave ?? []),
+    ...{ id, place },
+    holds: Object.fromEntries(all.map((one) => [one.name, one.holds])),
+    waves: Object.fromEntries(all.map((one) => [one.name, one.waves])),
   };
 }
 
@@ -103,18 +103,46 @@ for (const one of found)
 row(['', 'mean', '', ...ways.map((name) => percent(mean(found.map((one) => gainOn(one, name)))))]);
 row(['', 'give or take', '', ...ways.map((name) => (100 * doubt(found.map((one) => gainOn(one, name)))).toFixed(1))]);
 
+/** How often a form was taken, of a hundred games, and in which wave on average. */
+const taken = (all: readonly (readonly number[])[]): string => {
+  const first = all.flatMap(([wave]) => wave ?? []);
+  return first.length === 0 ? '0' : `${Math.round((100 * first.length) / all.length)} @${mean(first).toFixed(1)}`;
+};
+console.log('\nTaken in so many of 100 games, the first in this wave:');
+row(['', 'Level', ...ways]);
+row(['', '', ...ways].map(() => '---'));
+for (const one of found) row([one.place, one.id, ...ways.map((name) => taken(one.waves[name] ?? []))]);
+row(['', 'all', ...ways.map((name) => taken(found.flatMap(({ waves }) => waves[name] ?? [])))]);
+console.log('');
+
+/** By how much one way holds more than another in the same games, and how sure that is. */
+const ahead = ({ holds }: Found, name: string, other: string) => {
+  const apart = (holds[name] ?? []).map((one, seed) => one / (holds[other]?.[seed] ?? 1) - 1);
+  return { by: mean(apart), give: doubt(apart) };
+};
 const kinds = [...new Set(FORM_IDS.map((id) => formOf(id).of))] as ShooterKind[];
 for (const kind of kinds) {
   const its = ways.filter((name) => FORM_IDS.includes(name as FormId) && formOf(name as FormId).of === kind);
   if (its.length < 2) continue;
-  const leads = found.map((one) => its.reduce((best, name) => (gainOn(one, name) > gainOn(one, best) ? name : best)));
+  // It leads alone where chance hardly explains how far it is ahead of each of the others.
+  const leads = found.map((one) =>
+    its.find((name) =>
+      its.every((other) => {
+        const { by, give } = ahead(one, name, other);
+        return other === name || by > Math.max(0.01, 2 * give);
+      }),
+    ),
+  );
   const count = (name: string) => leads.filter((lead) => lead === name).length;
-  console.log(`${kind}: leads on ${its.map((name) => `${name} ${count(name)}`).join(', ')} of ${found.length}`);
+  console.log(`${kind}: leads alone on ${its.map((name) => `${name} ${count(name)}`).join(', ')} of ${found.length}`);
 }
 if (!asked) {
   const gain = found.map((one) => gainOn(one, 'card') - gainOn(one, 'blindly'));
   console.log(`by the card more than blindly: ${percent(mean(gain))}, give or take ${(100 * doubt(gain)).toFixed(1)}`);
-  const [count, first] = [found.flatMap(({ forms }) => forms), found.flatMap(({ firstWaves }) => firstWaves)];
-  console.log(`forms in a game: ${mean(count).toFixed(1)}; the first at wave ${mean(first).toFixed(1)}`);
+  const all = found.flatMap(({ waves }) => waves.card ?? []);
+  const first = all.flatMap(([wave]) => wave ?? []);
+  console.log(
+    `forms in a game: ${mean(all.map(({ length }) => length)).toFixed(1)}; the first at wave ${mean(first).toFixed(1)}`,
+  );
 }
 console.log(`${Math.round((performance.now() - started) / 1000)} s`);

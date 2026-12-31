@@ -1,14 +1,14 @@
-// How a machine player chooses a last form for a tower. By the card: it reads there what each form would do at this cell
-// (rules/trial.ts) and weighs that like any other choice. Blindly: it takes one that chance names, and thinks of it as of
+// How a machine player chooses a last form for a tower. By the card: it weighs a form like any other tower, by its
+// numbers (judge.ts), and corrects that by the card (rules/trial.ts), which knows what its deeds do at this cell. Blindly: it takes one that chance names, and thinks of it as of
 // one more such tower on the same cell. The lab holds the two against each other: what the card tells is worth what the
 // first does better.
 import { type FormId, formOf } from '../content/forms.ts';
 import type { TowerKind } from '../content/units.ts';
-import { allowed, healthOf, type State, type Tower } from '../rules/game.ts';
+import { allowed, type State, type Tower } from '../rules/game.ts';
 import type { Level } from '../rules/level.ts';
 import { formsFor } from '../rules/options.ts';
 import { createTrials } from '../rules/trial.ts';
-import { type LINE_IDS, LINES, type Worth, waveAhead } from '../rules/worth.ts';
+import type { Line, Worth } from '../rules/worth.ts';
 import type { Judge, Post } from './judge.ts';
 import type { Who } from './player.ts';
 
@@ -31,38 +31,30 @@ export interface Former {
 /** `only`: the forms it may take; all the game allows, if not given. */
 export function formerOf(level: Level, how: Choosing, draw: () => number, only?: readonly FormId[]): Former {
   const trials = createTrials(level);
-  /** What each form was thought to add when it was weighed last, by tower. */
+  /** How many times what its numbers say each form was thought to do when it was weighed last, by tower. */
   const thought = new WeakMap<Tower, Map<FormId, Worth>>();
-  /** The answers for this list of towers, in this wave. */
-  let kept = new Map<string, Worth>();
-  let keptFor: { readonly towers: State['towers']; readonly wave: number } | undefined;
 
-  /** By how much more health than now each enemy of a line would come out of its passing. */
-  const moreBy = (state: State, tower: Tower, form: FormId): Worth => {
-    const wave = waveAhead(level, state);
-    if (keptFor?.towers !== state.towers || keptFor.wave !== wave) {
-      kept = new Map();
-      keptFor = { towers: state.towers, wave };
-    }
-    const worthOf = (id?: FormId): Worth => {
-      const name = `${tower.q},${tower.r},${id}`;
-      const known = kept.get(name) ?? trials.worthOf(state, tower, tower.kind, tower.level, id);
-      kept.set(name, known);
-      return known;
+  /**
+   * The card of the form against that of the tower as it is, over the same by the judge's sum. So what that sum gets wrong
+   * of this cell is no gain of the form.
+   */
+  const timesOf = (state: State, tower: Tower, post: Post, form: FormId, { onLine }: Judge): Worth => {
+    const card = (id?: FormId) => trials.worthOf(state, tower, tower.kind, tower.level, id);
+    const [now, then] = [card(), card(form)];
+    const of = (line: Line): number => {
+      const [was, will] = [onLine(line, post, post), onLine(line, { ...post, form: { id: form } }, post)];
+      return now[line] > 0 && was > 0 && will > 0 ? (then[line] / now[line]) * (was / will) : 1;
     };
-    const [now, then] = [worthOf(), worthOf(form)];
-    const of = (line: (typeof LINE_IDS)[number]) =>
-      ((then[line] - now[line]) * healthOf(level, wave, LINES[line].enemy)) / LINES[line].count;
     return { crowd: of('crowd'), armour: of('armour'), large: of('large') };
   };
 
   return {
     posts(tower, post) {
       if (!tower.form) return [post];
-      const more = thought.get(tower)?.get(tower.form);
-      return more ? [{ ...post, form: { id: tower.form, more } }] : [post, post];
+      const times = thought.get(tower)?.get(tower.form);
+      return times ? [{ ...post, form: { id: tower.form, times } }] : [post, post];
     },
-    choices(state, tower, post, { gain }) {
+    choices(state, tower, post, judge) {
       if (how === 'never' || tower.form) return [];
       const { q, r, kind, player } = tower;
       const rich: State = { ...state, gold: state.gold.map(() => Number.MAX_SAFE_INTEGER) };
@@ -72,14 +64,14 @@ export function formerOf(level: Level, how: Choosing, draw: () => number, only?:
       if (open.length === 0) return [];
       if (how === 'blindly') {
         const form = open[Math.floor(draw() * open.length)] as FormId;
-        return [{ form, cost: formOf(form).cost, gain: gain(post) }];
+        return [{ form, cost: formOf(form).cost, gain: judge.gain(post) }];
       }
-      const worths = new Map(open.map((form) => [form, moreBy(state, tower, form)]));
-      thought.set(tower, worths);
-      return [...worths].map(([form, more]) => ({
+      const all = new Map(open.map((form) => [form, timesOf(state, tower, post, form, judge)]));
+      thought.set(tower, all);
+      return [...all].map(([form, times]) => ({
         form,
         cost: formOf(form).cost,
-        gain: gain({ ...post, form: { id: form, more } }, post),
+        gain: judge.gain({ ...post, form: { id: form, times } }, post),
       }));
     },
   };
