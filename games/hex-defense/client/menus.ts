@@ -159,8 +159,13 @@ export function createMenus(needs: MenusOf): Menus {
   const hasLate = () => late !== undefined;
   const hasAll = () => now().isAll;
   const noSea = TITLE_WORDS[locale].missing;
+  /** The title offers something else now, which is told to who only hears it. */
+  function arrive(): void {
+    changed();
+    say(saidOf('go'));
+  }
   function seek(): void {
-    if (now().isShort) void whenHere(hasAll, needs.more, changed, noSea);
+    if (now().isShort) void whenHere(hasAll, needs.more, arrive, noSea);
     else void needs.more();
   }
 

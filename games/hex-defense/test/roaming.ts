@@ -85,8 +85,8 @@ const session: Session = {
 /** Who waits for the levels after the first. */
 let waiting: { readonly come: () => void; readonly fail: () => void }[] = [];
 const all = () =>
-  new Promise<readonly Level[]>((resolve, reject) => {
-    waiting.push({ come: () => resolve(levels), fail: () => reject(new Error('no network')) });
+  new Promise<readonly Level[] | undefined>((resolve) => {
+    waiting.push({ come: () => resolve(levels), fail: () => resolve(undefined) });
   });
 const answer = (how: 'come' | 'fail'): number => {
   const asked = waiting;

@@ -51,7 +51,7 @@ interface Basics {
 /** What is played, in its order: `all` asks for the rest, if it had not come when the game had to start. */
 interface Campaign {
   readonly levels: readonly Level[];
-  readonly all?: (() => Promise<readonly Level[]>) | undefined;
+  readonly all?: (() => Promise<readonly Level[] | undefined>) | undefined;
   readonly first?: undefined;
 }
 /** One land alone, for tools that try it. */
@@ -94,14 +94,12 @@ export function startGame(given: GameOf): Roaming | undefined {
   const saved = readSave(session.lastSave, levels);
   let { lamps, otherSpeed, stranded } = saved;
   /**
-   * The game under way is on a level that has not come yet. It stays in the save whatever is played meanwhile, and takes
-   * its place again (`revived`) once its level is here and nothing else is under way.
+   * The stranded game is on a level that has not come yet. It stays in the save whatever is played meanwhile, and takes
+   * its place again once its level is here and nothing else is under way.
    */
   let isWaiting = !isAll && stranded !== undefined && levels.every(({ id }) => id !== stranded?.game.level);
-  let revived: Play['state'] | null = null;
   // Behind the title lies the last land, or else the one where one goes on.
-  const level =
-    levels.find(({ id }) => id === saved.game?.level) ?? frontier(levels, lamps) ?? levels.at(-1) ?? FIRST_LEVEL;
+  const level = levels.find(({ id }) => id === saved.game?.level) ?? landAhead();
   // A finger or a mouse is what tells a phone from a computer; nothing else about the device is asked.
   const device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
   const settings = createSettings(saved.settings, level.id, device);
@@ -361,37 +359,34 @@ export function startGame(given: GameOf): Roaming | undefined {
   function isShort(): boolean {
     return !isAll && !isUnderWay(play.state) && (isWaiting || !frontier(levels, lamps));
   }
+  /** All levels are asked for. With them it shows which game goes on, and what the title offers. */
   async function reach(): Promise<void> {
-    if (isAll || !all) return;
-    try {
-      const came = await all();
-      if (!isAll) know(came);
-    } catch (error) {
-      console.warn('Thủ Thành has only its first level so far:', error);
-    }
-  }
-  function know(came: readonly Level[]): void {
+    const came = isAll ? undefined : await all?.();
+    // Somebody else may have asked for them too.
+    if (!came || isAll) return;
     [levels, isAll] = [came, true];
-    if (isWaiting) {
-      revived = readSave(stranded, levels).game;
-      isWaiting = revived !== null;
-      if (!isWaiting) showing.say(copy.dropped);
+    if (isWaiting && !readSave(stranded, levels).game) {
+      isWaiting = false;
+      showing.say(copy.dropped);
     }
     if (menus.screen === 'title') {
       settle();
       // Behind the title lies the land where one goes on, as if it had been here from the start.
-      const next = frontier(levels, lamps) ?? levels.at(-1);
-      if (next && next !== play.level && !isTouched(play.state)) open(next);
+      const next = landAhead();
+      if (next !== play.level && !isTouched(play.state)) open(next);
     }
     render();
   }
   /** The game that waited for its level takes its place again, unless another is under way. */
   function settle(): void {
-    const level = levels.find(({ id }) => id === revived?.level);
-    if (!revived || !level || isUnderWay(play.state)) return;
-    const state = revived;
-    [revived, stranded, isWaiting] = [null, undefined, false];
-    open(level, state);
+    if (!isWaiting || !isAll || isUnderWay(play.state)) return;
+    const { game } = readSave(stranded, levels);
+    [stranded, isWaiting] = [undefined, false];
+    if (game) open(levels.find(({ id }) => id === game.level) ?? FIRST_LEVEL, game);
+  }
+  /** Where one goes on, or the last there is. */
+  function landAhead(): Level {
+    return frontier(levels, lamps) ?? levels.at(-1) ?? FIRST_LEVEL;
   }
   /** One step out for the way back of the device; false when the next one is out of the game. */
   function goBack(): boolean {

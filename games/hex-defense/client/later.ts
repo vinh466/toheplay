@@ -3,14 +3,15 @@
 // the game has its first level.
 import type { Level } from '../rules/level.ts';
 
-let asked: Promise<readonly Level[]> | undefined;
-/** All levels, the first among them. Asked for once at a time; after a failure the next one who wants them asks again. */
-export function askLevels(): Promise<readonly Level[]> {
+let asked: Promise<readonly Level[] | undefined> | undefined;
+/** All levels, the first among them; nothing if they did not come, and then the next one who wants them asks again. */
+export function askLevels(): Promise<readonly Level[] | undefined> {
   asked ??= import('../content/levels.ts').then(
     ({ LEVELS }) => LEVELS,
     (error) => {
       asked = undefined;
-      throw error;
+      console.warn('Thủ Thành has only its first level so far:', error);
+      return undefined;
     },
   );
   return asked;

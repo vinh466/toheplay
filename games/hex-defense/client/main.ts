@@ -21,13 +21,9 @@ const LATEST_MS = 6000;
 
 const models = loadPieces(enemiesOf(FIRST_LEVEL));
 let levels: readonly Level[] | undefined;
-askLevels().then(
-  (all) => {
-    levels = all;
-  },
-  // The game asks again.
-  () => {},
-);
+void askLevels().then((all) => {
+  levels = all;
+});
 // They come meanwhile. The HUD looks again when they are there.
 void loadLetters().catch(() => {});
 // Never `await` out here: what reads the models imports from this same file (vite.config.ts), so it would wait for the

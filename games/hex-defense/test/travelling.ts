@@ -409,7 +409,7 @@ const NEWER = {
   best: { first: 17 },
 };
 
-/** The levels after the first are still to come, or do not come: the page's own warning is no complaint. */
+/** The levels after the first come, or do not. */
 const answer = (page: Page, how: 'come' | 'fail') => page.evaluate((own) => roaming.answer(own), how);
 const LOADING = 'Đang tải…';
 const NO_ISLANDS = 'Chưa tải được các đảo. Có mạng thì thử lại nhé.';
@@ -435,6 +435,7 @@ async function comesLate(page: Page): Promise<void> {
   expect(await answer(page, 'come')).toBeGreaterThan(0);
   await expect(page.locator('#go')).toHaveText(/^Chơi tiếp\. Vịnh móng ngựa · đợt 1\/\d+$/);
   expect(await levelOf(page)).toBe('mong-ngua');
+  await expect.poll(() => told(page)).toContainEqual(expect.stringMatching(/^Chơi tiếp\. Vịnh/));
   await press(page, 'leave');
   expect(await kept(page)).toEqual(FAR);
   await press(page, 'go');
