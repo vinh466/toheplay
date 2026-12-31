@@ -14,6 +14,7 @@ import {
   join,
   loginAtProvider,
   newUsername,
+  seedSave,
   serverRow,
   setAsideSaves,
   signInAs,
@@ -105,6 +106,32 @@ test("(4) a second browser that signs in with the same account starts from the f
     expect(await deviceProfile(second)).toMatchObject({ id: profile.id, username: profile.username });
     await openHello(second);
     await expect(tapButton(second)).toHaveText('1');
+  } finally {
+    await other.close();
+  }
+});
+
+test('(8) a new device gets every save of the profile in one pass, before any game is opened', async ({
+  page,
+  context,
+  backend,
+}) => {
+  const profile = await join(page, backend);
+  const games = ['hello', 'tap-merge', 'hex-defense'];
+  for (const game of games) await seedSave(backend, profile.id, game, { of: game });
+
+  const other = await newContext(context);
+  try {
+    const second = await other.newPage();
+    const failures: string[] = [];
+    second.on('console', (line) => /^play: .*(failed|did not finish)/.test(line.text()) && failures.push(line.text()));
+    await signInAs(second, profile.subject);
+    for (const game of games)
+      await expect
+        .poll(() => deviceRecord(second, profile.id, game))
+        .toMatchObject({ data: { of: game }, base: 1, unpushed: 0 });
+    // A write outside its transaction arrives too, and says so only here (src/store/dexie.ts).
+    expect(failures).toEqual([]);
   } finally {
     await other.close();
   }

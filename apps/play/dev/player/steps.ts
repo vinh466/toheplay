@@ -9,6 +9,7 @@ export type Step =
   | { readonly verb: 'run'; readonly seconds: number }
   | { readonly verb: 'see' }
   | { readonly verb: 'shot'; readonly name: string }
+  | { readonly verb: 'size'; readonly width: number; readonly height: number }
   | { readonly verb: 'keep'; readonly scene: string }
   | { readonly verb: 'new' }
   | { readonly verb: 'close' };
@@ -23,15 +24,21 @@ export const USAGE = `usage: pnpm agent <dev | uat> <step>...     each step in q
   run <seconds>        lets the game go on; between two steps its time stands still
   see                  says every word on the screen
   shot [name]          saves a picture and says where
+  size <w>x<h>         makes the screen so large, until the browser is closed: 844x390, 1280x800
   keep <name>          writes the game's last save as a scene, and says how old it is
   new                  goes on as a new player without any save (dev only)
   close                closes the browser
 
   example: pnpm agent dev "scene hex-defense/giua-dot" "tap Chơi tiếp" "run 5" see shot`;
 
-/** The agent's phone (browser.ts): a place beyond it is none. */
-export const SCREEN = { width: 390, height: 780 } as const;
-export const isOnScreen = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < SCREEN.width && y < SCREEN.height;
+export interface Size {
+  readonly width: number;
+  readonly height: number;
+}
+/** The agent's phone (browser.ts), until another size is asked for. */
+export const SCREEN: Size = { width: 390, height: 780 };
+/** The smallest and the largest side a page of ours is made for, and some more. */
+const SIDES = [280, 2560] as const;
 
 /**
  * How many seconds a step may take before it counts as one without an end, such as an endless loop in the game: several
@@ -67,11 +74,7 @@ export function readStep(text: string): Step {
     }
     case 'tap': {
       const place = /^(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)$/.exec(rest);
-      if (place) {
-        const [x, y] = [Number(place[1]), Number(place[2])];
-        if (!isOnScreen(x, y)) wrong(text, `the screen is ${SCREEN.width} wide and ${SCREEN.height} high`);
-        return { verb: 'tap-at', x, y };
-      }
+      if (place) return { verb: 'tap-at', x: Number(place[1]), y: Number(place[2]) };
       return rest === '' ? wrong(text, 'tap what?') : { verb, name: rest };
     }
     case 'key':
@@ -87,6 +90,13 @@ export function readStep(text: string): Step {
       return alone({ verb });
     case 'shot':
       return { verb, name: rest === '' ? '' : named('a picture') };
+    case 'size': {
+      const [width = 0, height = 0] = (/^(\d+)\s*x\s*(\d+)$/.exec(rest) ?? []).slice(1).map(Number);
+      const [least, most] = SIDES;
+      if (Math.min(width, height) < least || Math.max(width, height) > most)
+        wrong(text, `<width>x<height>, each from ${least} to ${most}`);
+      return { verb, width, height };
+    }
     case 'keep':
       return { verb, scene: named('a scene') };
     default:

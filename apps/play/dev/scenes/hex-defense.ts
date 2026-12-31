@@ -16,6 +16,7 @@ import {
   step,
 } from '../../../../games/hex-defense/rules/game.ts';
 import type { Level } from '../../../../games/hex-defense/rules/level.ts';
+import { isNight } from '../../../../games/hex-defense/rules/light.ts';
 
 /** Steps in a second. */
 const SECOND = 20;
@@ -84,6 +85,18 @@ export const MOMENTS: Readonly<Record<string, () => unknown>> = {
         ({ wave, foes, shots }) => wave === 5 && foes.length >= 6 && shots.length > 0,
       ),
     ),
+
+  /** A night with lamps: a crowd comes out of the dark, and some of it is lit. */
+  'dem-den': () => {
+    const level = levelWith(({ towers }) => towers.includes('lamp'));
+    const isLit = ({ towers }: State) => towers.some(({ kind }) => kind === 'lamp');
+    return saveOf(
+      playedTo(
+        level,
+        (state) => isNight(level.look, state.wave) && state.foes.length >= 6 && state.shots.length > 0 && isLit(state),
+      ),
+    );
+  },
 
   /** Two seconds more, and the first boss there is comes through its gate. */
   'trum-toi': () =>
