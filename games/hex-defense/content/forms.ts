@@ -53,33 +53,33 @@ export const FORMS = {
   },
   /** Dầu Lửa. */
   oil: {
-    ...{ ...PLAIN, of: 'cannon', cost: 240, range: cells(2.3), wait: 31, damage: 85, onIce: 160, flight: 14 },
-    ...{ splash: cells(0.95), fire: { damage: 30, every: 10, lasts: 60 } },
+    ...{ ...PLAIN, of: 'cannon', cost: 200, range: cells(2.3), wait: 31, damage: 75, onIce: 160, flight: 14 },
+    ...{ splash: cells(0.95), fire: { damage: 25, every: 10, lasts: 60 } },
   },
   /** Thần Công. */
   great: {
-    ...{ ...PLAIN, of: 'cannon', cost: 240, range: cells(2.7), wait: 51, damage: 230, onIce: 160, flight: 14 },
+    ...{ ...PLAIN, of: 'cannon', cost: 200, range: cells(2.7), wait: 51, damage: 215, onIce: 160, flight: 14 },
     splash: cells(1.4),
   },
   /** Pháo Chùm. */
   cluster: {
-    ...{ ...PLAIN, of: 'cannon', cost: 240, range: cells(2.3), wait: 31, damage: 95, onIce: 160, flight: 14 },
+    ...{ ...PLAIN, of: 'cannon', cost: 200, range: cells(2.3), wait: 31, damage: 90, onIce: 160, flight: 14 },
     ...{ splash: cells(1), parts: { count: 3, apart: cells(1.5) } },
   },
   /** Bão Tuyết. */
   storm: {
-    ...{ ...PLAIN, of: 'frost', cost: 200, range: cells(2.6), wait: 9, damage: 13, slow: 12, flight: 1 },
+    ...{ ...PLAIN, of: 'frost', cost: 160, range: cells(2.6), wait: 9, damage: 15, slow: 12, flight: 1 },
     ...{ splash: cells(2.6), isAround: true, pierces: true },
   },
   /** Đóng Băng. */
   freeze: {
-    ...{ ...PLAIN, of: 'frost', cost: 200, range: cells(2.5), wait: 27, damage: 30, slow: 44, flight: 4 },
-    ...{ splash: cells(1.2), stops: 30 },
+    ...{ ...PLAIN, of: 'frost', cost: 160, range: cells(2.5), wait: 27, damage: 50, slow: 44, flight: 4 },
+    ...{ splash: cells(1.2), stops: 40 },
   },
   /** Băng Giòn. */
   brittle: {
-    ...{ ...PLAIN, of: 'frost', cost: 200, range: cells(2.5), wait: 19, damage: 18, slow: 44, flight: 4 },
-    ...{ splash: cells(1.2), brittle: 40 },
+    ...{ ...PLAIN, of: 'frost', cost: 160, range: cells(2.5), wait: 19, damage: 30, slow: 44, flight: 4 },
+    ...{ splash: cells(1.2), brittle: 60 },
   },
 } as const satisfies Readonly<Record<string, LastForm>>;
 export type FormId = keyof typeof FORMS;
