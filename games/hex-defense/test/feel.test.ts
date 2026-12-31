@@ -11,7 +11,7 @@ import { EFFECT_NAMES, EFFECTS } from '../client/sound/effects.ts';
 import { LOOPS } from '../client/sound/loops.ts';
 import { soundsOf } from '../client/sound/sound.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
-import { isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
+import { ENEMIES, type EnemyKind, isBoss, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { newGame, type State } from '../rules/game.ts';
 import { UNIT } from '../rules/hex.ts';
 import { HOURS } from '../rules/level.ts';
@@ -202,6 +202,12 @@ describe('the sounds', () => {
     ]);
     expect(soundsOf({ ...hit, isBlunted: true })[0]?.name).toBe('off-armour');
     expect(soundsOf({ type: 'leak', kind: 'walker' })).toEqual([{ name: 'gets-through' }]);
+    // A boss has three of its own, and one hears it come wherever one looks.
+    const boss = { id: 1, kind: (Object.keys(ENEMIES) as EnemyKind[]).find(isBoss) as EnemyKind, at: hit.at };
+    expect(soundsOf({ type: 'came', ...boss })).toEqual([{ name: 'boss-comes' }]);
+    expect(soundsOf({ type: 'deed', ...boss })).toEqual([{ name: 'boss-acts', place: expect.anything() }]);
+    expect(soundsOf({ type: 'kill', ...boss })[0]?.name).toBe('boss-falls');
+    expect(soundsOf({ type: 'kill', ...boss, kind: 'walker' })[0]?.name).toBe('falls');
     for (const type of ['wave-cleared', 'won', 'lost'] as const)
       expect(EFFECT_NAMES).toContain(soundsOf({ type })[0]?.name);
     for (const kind of (Object.keys(TOWERS) as TowerKind[]).filter(isShooterKind))

@@ -34,6 +34,9 @@ const OWN = {
   blade: ['#3f9a63', '#5b8a3c', '#24506a'],
   petal2: ['#fff1b8', '#ffd9a0', '#b6b0dc'],
   window: ['#5a5580', '#ffb65a', '#ffb04a'],
+  mother: ['#a457e8', '#a955ea', '#9450d8'],
+  boulder: ['#8f8698', '#8d8399', '#6d7296'],
+  boulderLight: ['#d8d0d6', '#d9cdd6', '#a3a8c4'],
 } as const;
 export type Paint = keyof typeof OWN;
 

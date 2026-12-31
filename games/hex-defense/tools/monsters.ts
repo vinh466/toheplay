@@ -70,4 +70,25 @@ export const MONSTERS: Readonly<Partial<Record<EnemyKind, MonsterSource>>> = {
     far: 280,
     wears: { ...EYES, Green_Main: 'shell', 'GreenSpiky_Blob/Eye_White': 'stone' },
   },
+  // The same family as the walker, but a heap and no drop: with arms, and a mouth.
+  mother: {
+    file: 'green-blob',
+    walk: 'Walk',
+    fall: 'Death',
+    reach: 1.05,
+    stride: 1.7,
+    near: 1000,
+    far: 320,
+    wears: { ...EYES, Green_Main: 'mother' },
+  },
+  boulder: {
+    file: 'yeti-blob',
+    walk: 'Walk',
+    fall: 'Death',
+    reach: 1.05,
+    stride: 1.7,
+    near: 1000,
+    far: 320,
+    wears: { ...EYES, Yeti_Main: 'boulder', Yeti_Secondary: 'boulderLight', Teeth: 'white', Tongue: 'brute' },
+  },
 };

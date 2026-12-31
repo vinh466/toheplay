@@ -149,7 +149,7 @@
   },
   {
     "folder": "quaternius-monsters",
-    "name": "Ultimate Monsters, four of them",
+    "name": "Ultimate Monsters, six of them",
     "author": "Quaternius",
     "page": "https://quaternius.com/packs/ultimatemonsters.html",
     "licence": "CC0-1.0",
@@ -157,14 +157,18 @@
     "files": {
       "blue-demon.glb": "6a8e743deba6f43f0f9b1e702016b04ddba1d3bf73b7101d2c86d64ae526f87c",
       "dino.glb": "19b9a3841ebfd7595da9cd595b74e231da29730fe8030a2d17a021bc26b563ef",
+      "green-blob.glb": "31c46edd6306e4ab21bec4608b41003baa74f430f27d357b90c9b6401d88a584",
       "green-spiky-blob.glb": "ad5e8b1cdf8c0d328b4b44537d3da8fa98119a9a99fb6163e2f325dbb8bbecc1",
-      "pink-slime.glb": "34bb111a7931bb957f992e127d71fac321aaeea1bdcc7da56fa5aba55c83d783"
+      "pink-slime.glb": "34bb111a7931bb957f992e127d71fac321aaeea1bdcc7da56fa5aba55c83d783",
+      "yeti-blob.glb": "20aaa4fc5fc3b9fe30b6109f88061f2d6f49e03b26a51ebee08f50bd1c26caaf"
     },
     "stated": {
       "blue-demon.glb": "https://poly.pizza/m/S7jYW6Amye",
       "dino.glb": "https://poly.pizza/m/wuerCFCWNR",
+      "green-blob.glb": "https://poly.pizza/m/y4kJh8EeYS",
       "green-spiky-blob.glb": "https://poly.pizza/m/IoWG5F9WUc",
-      "pink-slime.glb": "https://poly.pizza/m/AyP8sQmDLh"
+      "pink-slime.glb": "https://poly.pizza/m/AyP8sQmDLh",
+      "yeti-blob.glb": "https://poly.pizza/m/S1E7idPFhe"
     }
   },
   {

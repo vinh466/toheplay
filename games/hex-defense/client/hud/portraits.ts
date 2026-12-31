@@ -20,8 +20,11 @@ import type { Pieces } from '../scene/pieces.ts';
 
 /** Dots of a picture's side: more than any glass shows it with. */
 const SIDE = 192;
-/** How many of the enemy's own lengths half a picture is: a large one looks larger than a small one, and none is tiny. */
-const seenBy = (size: number) => 1.05 / (0.24 + size);
+/**
+ * How many of the enemy's own lengths half a picture is: a large one looks larger than a small one, none is tiny, and the
+ * largest leaves room for its number beside it.
+ */
+const seenBy = (size: number) => Math.max(1.42, 1.05 / (0.24 + size));
 
 export interface Studio {
   /**
