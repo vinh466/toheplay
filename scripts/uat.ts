@@ -159,7 +159,9 @@ function tell(commit: string, before: string | undefined, keys: Keys): void {
     return;
   }
   if (before === commit) return;
-  console.log(`uat: new since ${before}:\n${listed(between(before, commit)).join('\n')}`);
+  const news = between(before, commit);
+  console.log(news.length === 0 ? `uat: this is a way back from ${before}` : `uat: new since ${before}:`);
+  for (const line of listed(news)) console.log(line);
   console.log("uat: the first visit still plays a game's old build, the second the new one (Game Contract §11)");
   console.log(`uat: the way back, while no migration came between: TOHE_UAT_REF=${before} pnpm uat update`);
 }
@@ -222,8 +224,9 @@ function status(): void {
   const port = stack.keys()?.port;
   if (isUp && port) console.log(`uat: ${playersOrigin(port)}/play/`);
   const more = between(commit, wantedCommit());
-  const brings = `${more.length} more; pnpm uat update brings:\n${listed(more).join('\n')}`;
-  console.log(`uat: ${settings.ref} has ${more.length === 0 ? 'nothing more' : brings}`);
+  const brings = more.length === 0 ? 'nothing more' : `${more.length} more; pnpm uat update brings:`;
+  console.log(`uat: ${settings.ref} has ${brings}`);
+  for (const line of listed(more)) console.log(line);
 }
 
 const commands: Record<string, (args: string[]) => unknown> = {

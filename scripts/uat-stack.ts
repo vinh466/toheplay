@@ -39,6 +39,17 @@ function docker(...args: string[]): string {
 
 const lines = (text: string): string[] => text.split('\n').filter(Boolean);
 
+/** A line of the API's log, without what only machines read. */
+function readable(line: string): string {
+  try {
+    const { msg, module = '', err } = JSON.parse(line) as { msg?: string; module?: string; err?: { message: string } };
+    if (!msg) return line;
+    return err ? `${msg}: ${err.message}` : `${msg} ${module}`.trimEnd();
+  } catch {
+    return line;
+  }
+}
+
 export class UatStack {
   readonly keysFile: string;
   readonly #settings: Settings;
@@ -152,7 +163,12 @@ export class UatStack {
   /** The migrations of a release, on the database that is there, while the API that is there goes on. */
   migrate(release: Release, keys: Keys): void {
     this.#compose(release, keys, '--progress', 'quiet', 'up', '--detach', '--wait', 'db');
-    this.#compose(release, keys, '--progress', 'quiet', 'run', '--rm', '-T', 'migrate');
+    try {
+      this.#compose(release, keys, '--progress', 'quiet', 'run', '--rm', '-T', 'migrate');
+    } catch (error) {
+      const told = lines((error as Error).message).map(readable);
+      throw new Error(`the migrations failed:\n${told.join('\n')}`);
+    }
   }
 
   /** Puts a release in place of what runs and proves it. Throws with what is wrong and the services' last words. */
@@ -169,9 +185,11 @@ export class UatStack {
     throw new Error([...wrong, ...this.#lastWords()].join('\n'));
   }
 
+  /** The last lines of each service that is not well. */
   #lastWords(): string[] {
-    return ['api', 'web', 'games'].flatMap((name) => {
-      const args = ['compose', '-p', this.#settings.project, 'logs', '--no-color', '--tail', '8', name];
+    const ill = this.services().filter(({ status }) => !/^Up(?!.*(unhealthy|starting))/.test(status));
+    return ill.flatMap(({ name }) => {
+      const args = ['compose', '-p', this.#settings.project, 'logs', '--no-color', '--tail', '12', name];
       return lines(spawnSync('docker', args, { encoding: 'utf8' }).stdout ?? '');
     });
   }
