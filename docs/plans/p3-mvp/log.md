@@ -724,3 +724,6 @@ Append-only. Newest last.
   the stop. The land is the trial's, the waves are new: runners first, giants from wave 4, shells from wave 5. Three sets
   of waves were played by the machines; taken is the one where bows alone never win and every kind of tower is missed.
   Strength 82: ordinary 93 of 100, good 100, weak 94 at "Dễ"; six minutes. No person has won it yet.
+- **2026-12-31. The levels after the first left the first script.** With the night and level 3 it would have come to 221
+  of 220 kB, and each level costs half a kB with fourteen still to come. What it takes to wait for them costs as much as
+  one level, so it pays from the third on.

@@ -32,7 +32,7 @@ export function createPresses(): Presses {
   let last: Press | undefined;
   const isDouble = () => {
     if (!first || !last) return false;
-    // A page that is busy comes late to one of the two, so either clock will do: nobody has seen yet what the first did.
+    // A busy page comes late to one of the two, so either clock will do: nobody has seen yet what the first did.
     const apart = Math.min(last.at - first.at, last.seen - first.seen);
     return apart <= SOON_MS && Math.hypot(last.x - first.x, last.y - first.y) <= CLOSE;
   };

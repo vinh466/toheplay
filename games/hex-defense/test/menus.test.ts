@@ -22,10 +22,14 @@ function open(first: Screen) {
   /** What the buttons said each time they were told anew. */
   const drawn: string[][] = [];
   const menus = createMenus({
-    ...{ copy: copyFor('vi'), session: { muted: false, setMuted: () => {} }, first, levels },
+    ...{ copy: copyFor('vi'), session: { muted: false, setMuted: () => {} }, first },
     settings: createSettings({ all: {}, maps: {} }, level.id, 'touch'),
     hud: { focus: () => true },
-    now: () => ({ level, state, lamps: { first: ['held'] }, pace: undefined }),
+    now: () => ({
+      ...{ level, state, lamps: { first: ['held'] }, pace: undefined },
+      ...{ levels, isAll: true, isShort: false },
+    }),
+    ...{ more: async () => {}, settle: () => {} },
     sea: { places: () => [], goTo: () => {}, dive: (_, done) => done() },
     play: ({ id }) => {
       played.push(id);
