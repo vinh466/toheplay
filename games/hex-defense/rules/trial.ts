@@ -9,7 +9,7 @@ import { type Film, filmOf } from './film.ts';
 import { healthOf, type State, towerAt } from './game.ts';
 import { type Hex, lengthSquared, UNIT } from './hex.ts';
 import type { Level } from './level.ts';
-import { type Stand, type Stretch, stretchOf, tableOf, WATCHED } from './table.ts';
+import { type Stand, type Stretch, tableOf, WATCHED, waysOf } from './table.ts';
 import { LINES, type Line, type Worth, waveAhead } from './worth.ts';
 
 /** Towers this near have a part in what one is worth, in cells. */
@@ -27,12 +27,12 @@ function lost(
   level: Level,
   wave: number,
   towers: readonly Stand[],
-  stretch: Stretch,
+  ways: readonly Stretch[],
   line: Line,
   health: number,
 ): number {
   if (towers.length === 0) return 0;
-  const table = tableOf(level, wave, towers, stretch, line, health);
+  const table = tableOf(level, wave, towers, ways, line, health);
   const healths = new Map<number, number>();
   let sum = 0;
   for (let i = 0; i < MOST_STEPS && !table.isOver; i++) {
@@ -96,8 +96,8 @@ export function createTrials(level: Level): Trials {
       };
       const range = rangeOf(statsOf(mine));
       // A form may reach farther than any tower without one, or its shot may fly on.
-      const stretch = stretchOf(level, hex, range, Math.max(WATCHED, range, (form && formOf(form).line) ?? 0));
-      const past = (towers: readonly Stand[], line: Line, on: Stretch, health: number) => {
+      const ways = waysOf(level, hex, range, Math.max(WATCHED, range, (form && formOf(form).line) ?? 0));
+      const past = (towers: readonly Stand[], line: Line, on: readonly Stretch[], health: number) => {
         const key = JSON.stringify([line, on, towers]);
         const known = kept.get(key);
         if (known !== undefined) return known;
@@ -106,10 +106,20 @@ export function createTrials(level: Level): Trials {
         return loss;
       };
       const count = (line: Line) => {
-        if (!stretch) return 0;
+        if (!ways) return 0;
         const health = healthOf(level, wave, LINES[line].enemy);
+        // Where a gate has several roads nobody knows which one the first of a line takes: each as often as another.
+        const gains = ways.map((_, i) => {
+          const on = [...ways.slice(i), ...ways.slice(0, i)];
+          return past([...others, mine], line, on, health) - past(others, line, on, health);
+        });
         return (
-          Math.max(0, past([...others, mine], line, stretch, health) - past(others, line, stretch, health)) / health
+          Math.max(
+            0,
+            gains.reduce((sum, gain) => sum + gain, 0),
+          ) /
+          ways.length /
+          health
         );
       };
       return { crowd: count('crowd'), armour: count('armour'), large: count('large') };

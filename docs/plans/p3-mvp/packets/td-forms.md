@@ -46,8 +46,8 @@ Measured on the levels before it and on the thirteen lands of the trial (2027-01
   each let it hold 5.7 to 12.9% stronger enemies. Elsewhere two or three forms of a tower lie idle.
 - **It is a new level.** On 1.2, 1.4 and 2.1 forms let the enemies be 3, 11 and 5 points stronger, so an old level would
   become another one, and its games under way be lost. This one stood at 43 with forms and without, with the trial's waves.
-- **They come early enough to be played with:** the ordinary bot takes its first in wave 5 of ten, and one at least in 89
-  games of a hundred. The weak bot takes one in 56, not in the 75 one would wish, and wins 32.
+- **They come early enough to be played with:** the ordinary bot takes its first in wave 5 of ten, and one at least in 86
+  games of a hundred. The weak bot takes one in 55, not in the 75 one would wish, and wins 30.
 - **What it costs:** the level brings two new things, a road that splits and last forms, where the plan asks for one. A
   road that splits needs no lesson `[A]`: it is seen on the land.
 
@@ -59,11 +59,16 @@ often as all kinds together (75), and there was nothing to choose. Each of three
 | Of the trial | 43 | 75 | 64 | 16 | 6 |
 | 1: more shells and giants | 40 | 77 | 47 | 24 | 46 |
 | 2: mostly shells | 39 | 73 | 23 | 38 | 46 |
-| **3: shells close together, then runners** | **39** | **79** | **30** | **32** | **46** |
+| 3: shells close together, then runners | 39 | 79 | 30 | 32 | 46 |
+| **3, with a card that knows both roads** | **40** | **77** | **18** | **26** | **46** |
 
 - **Missed, and in the list of known ones** (`test/bots.test.ts`): frost alone wins 46 where 40 is the most; at "Khó",
-  which no level has yet, the good bot wins 35 of 100 with cannons alone and 20 with frost alone. `td-content` searches
+  which no level has yet, the good bot wins 40 of 100 with cannons alone and 20 with frost alone. `td-content` searches
   this level again with its neighbours.
+- **The card promised twice too much on an arm** until the review: its line went down one road, where a gate sends its
+  enemies down all of its roads in turn. The bots choose by the card, so with the true one they play better here: at 39
+  the ordinary one won 81. **40 was set by hand** `[A]`: the lab's own search looks at 50 games, stops at 39 again and
+  would miss the wish of 70 by 11; of 300 games it wins 79 at 39, 76 at 40, 73 at 41.
 - **No number of a tower or a form was changed for it:** those hold on seventeen lands.
 
 The three levels of chapter 2 that belong before it come with
@@ -142,7 +147,7 @@ still begins a game without what was chosen. Q-055, no lamps with other rules, i
   with nine forms, 40 towers and 114 enemies (at most 30); 57 draws with nine forms and six kinds of enemy (at most 60).
   A boss on the busiest land with forms may pass 60: not counted, and `tools/measure.ts` has no forms, so CI would not
   see it. For `td-content`.
-- **Missed** `[A]`: weak players take a form in 56 of 100 games, 75 were wished; the film shows the one tower without
+- **Missed** `[A]`: weak players take a form in 55 of 100 games, 75 were wished; the film shows the one tower without
   its neighbours; the panel comes after the first picture and says that it is loading if it is asked for sooner.
 - **Left for `td-soft` or later:** the rules open from Cài đặt only, not yet from the island's plate; a free game that
   is won offers no next island.

@@ -6,7 +6,7 @@ import { rangeOf } from '../content/units.ts';
 import { type Foe, type GameEvent, healthOf, type State } from './game.ts';
 import { UNIT } from './hex.ts';
 import type { Level } from './level.ts';
-import { type Stand, stretchOf, type Table, tableOf } from './table.ts';
+import { type Stand, type Table, tableOf, waysOf } from './table.ts';
 import { LINES, type Line } from './worth.ts';
 
 /** How far from the tower one watches, at first and where there is no road so near. */
@@ -36,13 +36,13 @@ export function filmOf(level: Level, wave: number, stand: Stand): Film | undefin
   const { pierces, isAround } = stand.form ? formOf(stand.form) : {};
   const range = rangeOf(statsOf(stand));
   // As near to the tower as its road comes, for of a far reach most would be out of the picture.
-  const stretch = [...NEAR, range]
-    .map((watched) => stretchOf(level, stand, range, Math.min(watched, range)))
-    .find((one) => one && one.to > one.from);
-  if (!stretch) return undefined;
+  const ways = [...NEAR, range]
+    .map((watched) => waysOf(level, stand, range, Math.min(watched, range)))
+    .find((all) => all?.[0] && all[0].to > all[0].from);
+  if (!ways) return undefined;
   // One that goes through armour is seen to do so.
   const line: Line = pierces && !isAround ? 'armour' : 'crowd';
-  const open = () => tableOf(level, wave, [stand], stretch, line, healthOf(level, wave, LINES[line].enemy));
+  const open = () => tableOf(level, wave, [stand], ways, line, healthOf(level, wave, LINES[line].enemy));
   let table: Table = open();
   let rested = 0;
   let isHeld = false;
@@ -56,7 +56,7 @@ export function filmOf(level: Level, wave: number, stand: Stand): Film | undefin
     get state() {
       return table.state;
     },
-    sizeOf: ({ distance }) => Math.min(1, table.state.step / COMES, Math.max(0, (table.end - distance) / GOES)),
+    sizeOf: (foe) => Math.min(1, table.state.step / COMES, Math.max(0, (table.endOf(foe) - foe.distance) / GOES)),
     next,
     hold() {
       let hits = 0;

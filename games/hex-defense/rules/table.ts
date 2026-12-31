@@ -21,11 +21,14 @@ export interface Stretch {
   readonly to: number;
 }
 
-/** The road a tower sees most of, and the stretch of it to watch; none, if it reaches no road. */
-export function stretchOf({ map }: Level, { q, r }: Hex, range: number, watched: number): Stretch | undefined {
+/**
+ * The ways a line takes past a tower; none, if it reaches no road. The first is the road it sees most of, with the stretch
+ * of it to watch. The enemies of a gate take its roads in turn, so the others of that gate follow, in their order: one
+ * that comes by here has a stretch of its own, and who takes another is gone when those of the first are.
+ */
+export function waysOf({ map }: Level, { q, r }: Hex, range: number, watched: number): readonly Stretch[] | undefined {
   const middle = { q: q * UNIT, r: r * UNIT };
-  let best: (Stretch & { readonly seen: number }) | undefined;
-  map.roads.forEach((road, i) => {
+  const stretches = map.roads.map((road, i) => {
     let [from, to, seen] = [-1, -1, 0];
     for (let distance = 0; distance <= road.length; distance += PACE) {
       const at = roadPoint(road, distance);
@@ -35,16 +38,23 @@ export function stretchOf({ map }: Level, { q, r }: Hex, range: number, watched:
       if (from < 0) from = distance;
       to = distance;
     }
-    if (seen > (best?.seen ?? 0)) best = { road: i, from, to, seen };
+    return { road: i, from, to, seen };
   });
-  return best;
+  const [best] = stretches.filter(({ seen }) => seen > 0).toSorted((a, b) => b.seen - a.seen);
+  if (!best) return undefined;
+  const roads = map.gates.find((gate) => gate.roads.includes(best.road))?.roads ?? [best.road];
+  const at = roads.indexOf(best.road);
+  return [...roads.slice(at), ...roads.slice(0, at)].map((road) => {
+    const { from, to } = stretches[road] ?? best;
+    return from < 0 ? { road, from: best.from, to: best.to } : { road, from, to };
+  });
 }
 
 /** Who walks there, where the line ends, and the next step of it all. */
 export interface Table {
   readonly state: State;
-  /** How far along the road they are watched. */
-  readonly end: number;
+  /** How far along its road this one is watched. */
+  endOf(foe: Foe): number;
   /** The last of them is gone. */
   readonly isOver: boolean;
   /** One step. Gives who walked in it, those who fell too, and what happened. */
@@ -57,7 +67,8 @@ export function tableOf(
   level: Level,
   wave: number,
   towers: readonly Stand[],
-  { road, from, to }: Stretch,
+  /** The first of the line takes the first of them, the next one the next, and so on, as from a gate of the game. */
+  ways: readonly Stretch[],
   line: Line,
   health: number,
 ): Table {
@@ -69,10 +80,14 @@ export function tableOf(
   // Its hour: by night they take less in the dark.
   state.wave = wave;
   state.towers = towers.map((tower) => ({ ...tower, spent: 0, cooldown: 0 }));
-  const start = Math.max(0, from - BEFORE);
-  const end = Math.min(to + AFTER, (level.map.roads[road] as Road).length - speed);
+  const start = Math.max(0, Math.min(...ways.map(({ from }) => from)) - BEFORE);
+  const ends = new Map(
+    ways.map(({ road, to }) => [road, Math.min(to + AFTER, (level.map.roads[road] as Road).length - speed)]),
+  );
+  const endOf = ({ road }: Foe): number => ends.get(road) ?? 0;
   const walkers = Array.from({ length: count }, (_, i) => ({
-    ...{ id: i + 1, kind: enemy, road, maxHealth: health, health, moved: 0, slow: 0 },
+    ...{ id: i + 1, kind: enemy, road: (ways[i % ways.length] as Stretch).road },
+    ...{ maxHealth: health, health, moved: 0, slow: 0 },
     distance: start - i * apart,
   }));
   // Who has not come through the gate yet waits outside.
@@ -80,7 +95,7 @@ export function tableOf(
   state.foes = walkers.filter(({ distance }) => distance >= 0);
   return {
     state,
-    end,
+    endOf,
     get isOver() {
       return outside.length + state.foes.length === 0;
     },
@@ -91,7 +106,7 @@ export function tableOf(
       return { walked: [...state.foes], events: step(level, state) };
     },
     keep(foes) {
-      state.foes = foes.filter(({ distance }) => distance <= end);
+      state.foes = foes.filter((foe) => foe.distance <= endOf(foe));
     },
   };
 }

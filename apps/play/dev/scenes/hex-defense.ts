@@ -117,15 +117,15 @@ export const MOMENTS: Readonly<Record<string, () => unknown>> = {
       ),
     ),
 
-  /** The last wave, with a crowd on the road, five last forms at work and a fire that burns. */
+  /** The last wave, with enemies on the road, five last forms at work and a fire that burns. */
   'nhieu-dang-cuoi': () =>
     saveOf(
       playedTo(
         levelWith(({ options }) => options !== undefined),
         ({ towers, foes, shots, fires }) =>
-          towers.filter(({ form }) => form).length >= 5 && foes.length >= 12 && shots.length > 1 && !!fires?.length,
+          towers.filter(({ form }) => form).length >= 5 && foes.length >= 7 && shots.length > 1 && !!fires?.length,
         0,
-        // In this game the five are of all three kinds, and the crowd is still large when the fifth is there.
+        // In this game the five are of all three kinds, and the road is not empty yet when the fifth is there.
         4,
       ),
     ),

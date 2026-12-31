@@ -347,7 +347,7 @@ const MISSED = {
   'from the second level on, one kind alone wins at most half as often for the ordinary player as all do': [
     '2.3 duong-tach: frost 46',
   ],
-  'from the second level on, one kind alone never wins at "Khó"': ['2.3 duong-tach: cannon 35, frost 20'],
+  'from the second level on, one kind alone never wins at "Khó"': ['2.3 duong-tach: cannon 40, frost 20'],
   'a game takes 5 to 20 minutes': ['1.1 dao-nho: 4.1', '3.2 bon-cua: 4.9'],
 };
 

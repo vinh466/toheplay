@@ -158,35 +158,35 @@
       "id": "duong-tach",
       "place": "2.3",
       "wish": 70,
-      "strength": 39,
+      "strength": 40,
       "wins": {
         "weakAtEasy": 81,
-        "weak": 32,
-        "ordinary": 79,
-        "ordinaryAtHard": 20,
+        "weak": 30,
+        "ordinary": 77,
+        "ordinaryAtHard": 14,
         "good": 100
       },
-      "clean": 9,
+      "clean": 8,
       "toBoss": 0,
       "alone": {
-        "arrow": 30,
-        "cannon": 32,
+        "arrow": 18,
+        "cannon": 26,
         "frost": 46
       },
       "lacking": {
-        "arrow": 50,
+        "arrow": 48,
         "cannon": 68,
-        "frost": 64
+        "frost": 66
       },
       "aloneAtHard": {
         "arrow": 0,
-        "cannon": 35,
+        "cannon": 40,
         "frost": 20
       },
       "without": {
-        "arrow": 0.54,
-        "cannon": 0.76,
-        "frost": 0.64
+        "arrow": 0.88,
+        "cannon": 0.95,
+        "frost": 0.85
       },
       "lean": {
         "cannon": 0.3333333333333333

@@ -6,6 +6,7 @@ import { FORM_IDS, FORMS, type FormId } from '../content/forms.ts';
 import { levelById } from '../content/levels.ts';
 import { type Film, filmOf } from '../rules/film.ts';
 import { fingerprint, healthOf, newGame, type State, type Tower } from '../rules/game.ts';
+import { type Hex, lengthSquared } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { createTrials } from '../rules/trial.ts';
 import { spots } from './bot.ts';
@@ -48,6 +49,32 @@ describe('the film of a last form', () => {
     expect(film('storm'), 'it strikes many').toMatchObject({ kind: 'walker' });
   });
 
+  it('takes the roads of a gate in turn, as the game does: past an arm comes every second one', () => {
+    const { roads } = LEVEL.map;
+    const far = ({ q, r }: Hex, road: number) =>
+      Math.min(...(roads[road]?.cells ?? []).map((on) => lengthSquared(on.q - q, on.r - r)));
+    for (const arm of [0, 1]) {
+      const cell = LEVEL.map.cells.find(
+        (one) => one.ground === 'grass' && far(one, arm) === 1 && far(one, 1 - arm) > 5 * 5,
+      ) as Hex;
+      const film = filmOf(LEVEL, 5, { ...standWith('rain'), q: cell.q, r: cell.r }) as Film;
+      const [came, struck] = [new Map<number, number>(), new Set<number>()];
+      for (const { state } = film; film.state === state; ) {
+        const events = film.next();
+        for (const { id, road } of state.foes) came.set(id, road);
+        for (const event of events) if (event.type === 'hit') struck.add(event.id);
+      }
+      const others = [...came].filter(([, road]) => road !== arm);
+      expect(
+        [...came.keys()].filter((id) => id % 2 === 1).every((id) => came.get(id) === arm),
+        'the first here',
+      ).toBe(true);
+      expect(others).toHaveLength(4);
+      expect(others.filter(([id]) => struck.has(id))).toEqual([]);
+      expect(struck.size).toBeGreaterThan(2);
+    }
+  });
+
   it('is none where the tower reaches no road', () => {
     const far = LEVEL.map.cells.find(
       ({ q, r, ground }) =>
@@ -67,6 +94,20 @@ describe('the film of a last form', () => {
     expect(trials.filmOf(state, CELL, 'owl')).not.toBe(film);
     expect(fingerprint(state)).toBe(before);
     expect(trials.filmOf(newGame(LEVEL), CELL, 'rain'), 'no tower').toBeUndefined();
+  });
+
+  it('aims as the tower does: as its player said, or else as the form', () => {
+    const state = newGame(LEVEL);
+    const plays = (aim?: Tower['aim']) => {
+      state.towers = [
+        { ...CELL, ...{ kind: 'arrow', level: 2, player: 0, spent: 0, cooldown: 0 }, ...(aim && { aim }) },
+      ];
+      const film = createTrials(LEVEL).filmOf(state, CELL, 'bolt') as Film;
+      expect(film.state.towers[0]?.aim).toBe(aim);
+      return JSON.stringify(Array.from({ length: 200 }, film.next));
+    };
+    expect(plays('last'), 'others are struck').not.toBe(plays());
+    expect(plays('keep')).toBe(plays());
   });
 
   it('can hold at a moment that shows the most', () => {

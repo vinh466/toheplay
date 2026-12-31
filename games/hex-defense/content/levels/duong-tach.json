@@ -3,7 +3,7 @@
   "version": 1,
   "rules": 6,
   "id": "duong-tach",
-  "hash": "1a751aeaefecd86c4be37586864da97c4743b11ab2068466ef290e205e1a9031",
+  "hash": "b5187aa45a5bd0d59af9810ee29f5bef830c10189f34832cfd5de0d4505af7ba",
   "text": {
     "name": { "vi": "Đường tách đôi", "en": "The road that splits" },
     "hint": { "vi": "Chỗ thắt, hay cả hai nhánh?", "en": "The neck, or both arms?" }
@@ -141,7 +141,7 @@
         "reward": 0
       }
     ],
-    "strength": 39,
+    "strength": 40,
     "gold": 220,
     "lives": 20,
     "towers": ["arrow", "cannon", "frost"],
