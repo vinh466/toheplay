@@ -1106,3 +1106,24 @@ lists those still open.
   50 and 80; 3. the same through reach alone: 2, 3 and 4 cells.
 - **Proposal** `[A]`: 2, tried in the lab first, after `td-bosses`. Lamps would then be worth something by day, and
   "raise this one or build another" would be a real choice. 3 is simpler, but lights most of a small land.
+
+### Q-073: Is there a UAT on this machine after all?
+
+- **Status:** open.
+- **Raised:** 2026-12-31, by the owner: "tôi muốn có 1 bản docker dựng như UAT, và 1 dạng dev có thể phát triển và kiểm
+  nhanh" (I want one Docker build set up like UAT, and one dev form for developing and checking fast).
+  [Q-003](#q-003-is-there-a-uat-stage) was answered with no UAT on 2026-12-14, when testing on prod was the plan; prod
+  is now put off without a date.
+- **Found:** both can be made from what is here ([research](research/2026-12-31-two-forms-to-play-on.md)).
+- **Options:** 1. `uat`, the release's images from `main` on this machine with data that stays, and `dev`, where a
+  change is seen in seconds, with one tool for agents on both; 2. `dev` alone; the lab stays the nearest thing to prod.
+- **Proposal** `[A]`: 1. It is no gate before prod and nothing for the infra team; that can be asked again at go-live.
+
+### Q-074: How does the owner's phone reach the local UAT?
+
+- **Status:** open.
+- **Raised:** 2026-12-31, by the master, from the same [research](research/2026-12-31-two-forms-to-play-on.md) (§5).
+- **Options:** 1. not at first: a computer only, and the single file for the phone; 2. a name under our domain that leads
+  to this machine's private address, with a public certificate; 3. Tailscale's own certificate, with a port for each game
+  and a hub built for it; 4. our own certificate installed on the phone.
+- **Proposal** `[A]`: 2, after `uat` stands. It needs from the owner a DNS record and a key that may change DNS.

@@ -765,3 +765,12 @@ Append-only. Newest last.
   beside it; no `pnpm new-game`, no guide, no quick look without Docker and a build; a release names each game by hand
   in `deploy/cluster/values.yaml`, `deploy/helm/toheplay/ci/values.yaml`, `apps/play/e2e/harness.ts` and
   `scripts/conformance.ts`. All of it belongs to `game-frame` (M8), which is not built. The game was removed again.
+- **2026-12-31. The owner on what was in the way of new games:** "1. để sau, khi ổn thì hẳn làm format tạo game mới, 2.
+  giả định toàn bộ làm chung repo nha, 3. deep dive cho tôi về việc này" (1. later: the form for making a new game comes
+  when things are stable; 2. take it that everything is made in this one repository; 3. a deep dive on this). So
+  `pnpm new-game` and its guide leave `game-frame` for later, and the SDK is not published. The third is two forms to
+  play on: a Docker build like UAT, and a dev form, both for agents and for the owner.
+- **2026-12-31. Both forms were tried and removed again** ([research](../../research/2026-12-31-two-forms-to-play-on.md)).
+  The release's images stood in 15 s and kept accounts and saves through an update of 3 s; a changed game was seen after
+  2 to 8 s with the save kept; an agent played Thủ Thành on both with Playwright's own commands and could hold time
+  without any change to the game. Waits for the owner: Q-073 (which turns Q-003 round) and Q-074.
