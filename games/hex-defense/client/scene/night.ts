@@ -48,6 +48,7 @@ const darkened = (seen: string, glow: string) => `if (dark > 0.0) {
 /**
  * `lights` is what a lamp would light: `whole` is the cell of a dot and `off` its place in it. `edge` is how near a side
  * is behind which it is otherwise, for each of the two reaches; the second is drawn by dashes, one for each side.
+ * A cliff stands just where two cells meet, so all of it would be line: only what is no wall shows one (`isWall`).
  */
 const CELLS = `if (lights.z > 0.0) {
   vec3 at = vec3(vSpot.x / ${SQRT3} - vSpot.z / 3.0, vSpot.z / 1.5, 0.0);
@@ -71,7 +72,8 @@ const CELLS = `if (lights.z > 0.0) {
   }
   float dot_ = fwidth(vSpot.x) + fwidth(vSpot.z) * 0.5;
   if (${WAY}) outgoingLight = mix(outgoingLight, outgoingLight * 0.5 + lit * 0.6, mine.x);
-  if (${GROUND}) {
+  bool isWall = fwidth(vSpot.y) > dot_ * 0.6;
+  if (!isWall && (${GROUND})) {
     outgoingLight = mix(outgoingLight, lit * 1.15, 1.0 - smoothstep(dot_ * 1.1, dot_ * 2.0, edge.y));
     outgoingLight = mix(outgoingLight, line, 0.8 * (1.0 - smoothstep(dot_ * 0.8, dot_ * 1.7, edge.x)));
   }
