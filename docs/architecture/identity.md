@@ -245,6 +245,7 @@ typed on `/play/join`. The site (`/`) never handles a code. The hub removes the 
 The provider is configured by `TOHE_OIDC_ISSUER`, `TOHE_OIDC_CLIENT_ID` and `TOHE_OIDC_CLIENT_SECRET` **(M1)**
 [ADR-0012 §1]. The API refuses to start when one is missing, or when the issuer is not `https://` unless the players'
 host is a loopback name (`localhost`, `*.localhost`, `127.0.0.1`), which only dev and tests use [ADR-0012 §8]. The
+players' origin itself may be `http://` on `localhost` and `*.localhost` alone [ADR-0020 §5]. The
 redirect URI is `<TOHE_PLAYERS_ORIGIN>/play/auth`, registered with the provider. `openid-client` (ADR-0004) reads the
 provider's discovery document on the first sign-in and keeps it; when the provider cannot be reached, a sign-in answers
 `503 {error: "unavailable"}` and the next one tries again `[A]`. Readiness does not depend on the provider `[A]`.

@@ -122,7 +122,11 @@ describe('loadApiConfig', () => {
     ['TOHE_API_PORT', 'http'],
     ['TOHE_API_HOST', ''],
     ['LOG_LEVEL', 'verbose'],
-    ['TOHE_PLAYERS_ORIGIN', 'http://toheplay.localhost:8443'],
+    ['TOHE_PLAYERS_ORIGIN', 'http://tohe.example'],
+    ['TOHE_PLAYERS_ORIGIN', 'http://localhost.example'],
+    ['TOHE_PLAYERS_ORIGIN', 'http://127.0.0.1:7600'],
+    ['TOHE_PLAYERS_ORIGIN', 'http://toheplay.localhost:7600/'],
+    ['TOHE_PLAYERS_ORIGIN', 'ws://toheplay.localhost:7600'],
     ['TOHE_PLAYERS_ORIGIN', 'https://toheplay.localhost:8443/'],
     ['TOHE_PLAYERS_ORIGIN', 'https://toheplay.localhost:8443/play'],
     ['TOHE_PLAYERS_ORIGIN', 'toheplay.localhost'],
@@ -167,6 +171,13 @@ describe('loadApiConfig', () => {
     expect(() => loadApiConfig({ ...API_ENV, TOHE_OIDC_CLIENT_SECRET: '' })).toThrow(
       /^(?!.*oidc-client-secret)invalid configuration:\n {2}TOHE_OIDC_CLIENT_SECRET:/s,
     );
+  });
+
+  it('takes an http:// players origin on localhost and *.localhost only (ADR-0020 §5)', () => {
+    for (const origin of ['http://uat.toheplay.localhost:7600', 'http://localhost:7600']) {
+      expect(loadApiConfig({ ...API_ENV, TOHE_PLAYERS_ORIGIN: origin }).playersOrigin).toBe(origin);
+      expect(loadOwnerCliConfig({ ...API_ENV, TOHE_PLAYERS_ORIGIN: origin }).playersOrigin).toBe(origin);
+    }
   });
 
   it('takes an http:// issuer only with a loopback players origin: the mock provider in dev and tests (ADR-0012 §8)', () => {

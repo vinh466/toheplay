@@ -43,7 +43,8 @@ what is.
   one id, fails the build. There is no `catalog` module yet.
 - **Where a game is served from.** One function, `gameOrigin(id)` in `src/config.ts`: `https://game-<id>.<host>`, where
   `<host>` is the page's host with its port, one level below it ([ADR-0008](../decisions/0008-one-origin-per-game.md);
-  the shape, [ADR-0010](../decisions/0010-first-level-game-hosts.md)). The players' host frames only the known games'
+  the shape, [ADR-0010](../decisions/0010-first-level-game-hosts.md)). It is `http://` when the hub itself is, which only
+  `*.localhost` may be ([ADR-0020](../decisions/0020-uat-and-dev-on-this-machine.md) §5). The players' host frames only the known games'
   origins: its CSP's `frame-src` lists them, from the chart's `knownGames` (`TOHE_GAME_ORIGINS` of the `web` image;
   ADR-0010, decision 5). A build with `VITE_TOHE_GAME_ORIGINS`, a JSON object from game id to origin, uses that map
   instead; it must name an origin for every game, and two games never share one. Only the E2E build sets it. A game is

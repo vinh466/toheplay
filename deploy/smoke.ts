@@ -309,6 +309,7 @@ async function smoke(): Promise<void> {
     ['without TOHE_GAME_ORIGINS', undefined],
     ['with a blank TOHE_GAME_ORIGINS', ' '],
     ['with a wildcard origin', `https://*.${PLAYERS_HOST}`],
+    ['with an http origin off this machine', `http://game-hello.${PLAYERS_HOST}`],
     ['with a directive in TOHE_GAME_ORIGINS', `${GAME_ORIGINS}; script-src *`],
   ] as const) {
     const refused = `${prefix}-web-refused-${randomBytes(2).toString('hex')}`;
