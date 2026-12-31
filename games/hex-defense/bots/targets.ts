@@ -1,7 +1,7 @@
 // What the balance is held against (docs/product/games/hex-defense.md, Balance). A level is measured once; each target
 // reads the measure and says whether it is met. "Dễ" and "Khó" are the enemies' health times 0.5 and 1.5.
 import { isShooterKind, type TowerKind } from '../content/units.ts';
-import type { Lean } from './player.ts';
+import type { Hurry, Lean } from './player.ts';
 
 export const EASY = 0.5;
 export const HARD = 1.5;
@@ -40,6 +40,8 @@ export interface Measure {
   readonly without: ByKind;
   /** What the good player learnt by practising here. */
   readonly lean: Lean;
+  /** Which tower it finishes before others, where the level opens last forms. */
+  readonly hurry?: Hurry;
   /** How long the ordinary player's game takes at normal speed, building between waves aside. */
   readonly minutes: number;
 }

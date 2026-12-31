@@ -38,6 +38,16 @@
         "trader": 3682499845
       }
     },
+    "duong-tach": {
+      "hash": "1e7def86e2a1f5258a1a1cefce0aa0faa14c7c7bceb17ef019149cc816dae88f",
+      "games": {
+        "mixed": 742413393,
+        "bows": 2446499619,
+        "cannons": 1585540457,
+        "trader": 3173406051,
+        "forms": 4076871112
+      }
+    },
     "crossroads": {
       "hash": "a36845b31098bf67c68b3ee76865b8485f5e9a508bb92637a02bc7859fa80c20",
       "games": {

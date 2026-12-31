@@ -2,7 +2,7 @@
 // each kind of machine wins a level, and how strong its enemies must be.
 import { type Crew, crewOf, Dropped, type Hand } from '../../bots/crew.ts';
 import type { Outcome, Who } from '../../bots/player.ts';
-import { practise } from '../../bots/practice.ts';
+import { learn } from '../../bots/practice.ts';
 import { strengthFor } from '../../bots/strength.ts';
 import type { Level } from '../../rules/level.ts';
 import { GAMES, KINDS, type Wins } from '../draft/finished.ts';
@@ -99,8 +99,8 @@ export function createPlaying(cores = navigator.hardwareConcurrency): Playing {
       const { strength } = level;
       // The good one has played this level before, as in the lab.
       const good = async () => {
-        const lean = await practise(level, level.towers, (one) => play(strength, 'good', PRACTICE, { lean: one }));
-        return play(strength, 'good', GAMES, { lean });
+        const known = await learn(level, level.towers, (one) => play(strength, 'good', PRACTICE, one));
+        return play(strength, 'good', GAMES, known);
       };
       const all = await Promise.all(
         KINDS.map(async (who) => [who, scoreOf(await (who === 'good' ? good() : play(strength, who, GAMES)))] as const),

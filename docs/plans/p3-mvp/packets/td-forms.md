@@ -35,8 +35,24 @@ note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-for
 | F4 | The look | A foot, a head that turns, a height and a golden ring for each. Shape first, colour second. |
 | F5 | The film | The trial table run for ever, between waves only, never among real enemies. |
 | F6 | The aim | Nearest the keep, the strongest, nearest the tower, the last of the line. Who never opens it plays as before. |
-| F7 | Which level brings them | **Open.** Proposed with the levels of `td-content`, since a level brings one new thing. |
+| F7 | Which level brings them | 2.3, Đường tách đôi, now the game's fifth level: all nine, each once, and all three rules open to whoever starts the game. The master's choice after the lab; the owner may change it. Why is [below](#f7-why-the-road-that-splits). |
 | F8 | Left out | Forms for lamp, poison and bell; changing a form; more than one. |
+
+### F7: why the road that splits
+
+Measured on the levels before it and on the thirteen lands of the trial (2027-01-01):
+
+- **It is the only land where every form is worth something:** all nine were taken in every game of the good bot, and
+  each let it hold 5.7 to 12.9% stronger enemies. Elsewhere two or three forms of a tower lie idle.
+- **Its strength does not move:** 43 without forms and 43 with them, at the wish of 70. On 1.2, 1.4 and 2.1 forms let
+  the enemies be 3, 11 and 5 points stronger, so an old level would become another one, and its games under way be lost.
+- **They come early enough to be played with:** the ordinary bot takes its first in wave 5 of ten, and one at least in 78
+  games of a hundred. The weak bot wins 42 instead of 7.
+- **What it costs:** the level brings two new things, a road that splits and last forms, where the plan asks for one. A
+  road that splits needs no lesson `[A]`: it is seen on the land.
+
+Its waves are those of the trial for this land. The three levels of chapter 2 that belong before it come with
+`td-content`; an island that was held or is being played stays open when they are put in.
 
 ## Paths you may change
 
@@ -46,6 +62,8 @@ note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-for
 - The lab of `td-balance`: bots that choose a form by the card, and at random. `games/hex-defense/test/`,
   `apps/play/e2e`.
 - `docs/product/games/hex-defense.md`, `docs/architecture/hex-defense.md`, this packet, the plan's log.
+- For F7: `content/levels/duong-tach.json`, `content/order.json`, and scenes of it in
+  `apps/play/dev/scenes/hex-defense.ts`.
 
 ## Done when
 

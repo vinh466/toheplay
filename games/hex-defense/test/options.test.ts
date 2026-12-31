@@ -18,8 +18,9 @@ const saved = (state: State): State => JSON.parse(JSON.stringify(state)) as Stat
 
 describe('a level', () => {
   it('that says nothing of it has no last forms and no aims, whatever is chosen, and nothing of it in its games', () => {
-    for (const level of [...LEVELS, CROSSROADS]) {
-      expect(level, 'no level opens them yet').not.toHaveProperty('options');
+    const without = [...LEVELS, CROSSROADS].filter((level) => !level.options);
+    expect(without.length, 'most levels are played as before').toBeGreaterThan(4);
+    for (const level of without) {
       expect(start(level, BASE)).toEqual(newGame(level));
       expect(newGame(level)).not.toHaveProperty('options');
       expect(formsFor('arrow', newGame(level).options)).toEqual([]);

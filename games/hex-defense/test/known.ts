@@ -16,7 +16,7 @@ function read(file: { readonly id: string }): Level {
 }
 /** Two gates: one road joins another, and one gate has two ways, one longer. No level of the game has these yet. */
 export const CROSSROADS = read(crossroads);
-/** The same land by day and by night, with the last forms and the aims that no level of the game opens yet. */
+/** The same land by day and by night, with last forms and aims: no level of the game has both a night and these. */
 export const WITH_FORMS = read(withForms);
 
 /** A changed plan gets a new name: under an old name, another game means other rules. */
@@ -80,7 +80,7 @@ export const playKnown = (): Known => ({
   ),
 });
 
-/** While no level of the game opens last forms nobody has a game with them, and their numbers may still change freely. */
+/** Once a level of the game opens last forms there are games with them: their numbers are kept, as all others are. */
 const HAS_FORMS = LEVELS.some(({ options }) => options);
 
 /**

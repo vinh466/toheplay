@@ -37,20 +37,25 @@ function saveOf(game: State): unknown {
   return writeSave({ ...readSave(undefined, LEVELS), settings: FINE, lamps, game }, LEVELS);
 }
 
-type Seen = (state: State, events: readonly GameEvent[]) => boolean;
+/** Asked after every step, and before every order with what is about to be done. */
+type Seen = (state: State, events: readonly GameEvent[], order?: Command) => boolean;
 
 /**
  * Plays a level as the good bot does and stops as soon as `isIt` says so, or `early` steps before. With another seed
  * the bot may lose first; then somebody has to look at it.
  */
-function playedTo(level: Level, isIt: Seen, early = 0): State {
+function playedTo(level: Level, isIt: Seen, early = 0, seed = 1): State {
   const orders: [at: number, order: Command][] = [];
-  playerOf(level)('good', 1, { tape: ({ step: at }, order) => orders.push([at, order]) });
+  playerOf(level)('good', seed, { tape: ({ step: at }, order) => orders.push([at, order]) });
   // The same game once more, by its orders: the bot's own keeps no tally, and the player's does.
   const state = newGame(level);
   const past: State[] = [];
   for (;;) {
-    while (orders[0]?.[0] === state.step) command(level, state, (orders.shift() as [number, Command])[1]);
+    while (orders[0]?.[0] === state.step) {
+      const [, order] = orders.shift() as [number, Command];
+      if (isIt(state, [], order)) return state;
+      command(level, state, order);
+    }
     // It blows the horn as soon as it has built, and tells nobody.
     if (state.phase === 'ready') command(level, state, { type: 'wave', player: 0 });
     past.push(structuredClone(state));
@@ -87,6 +92,28 @@ export const MOMENTS: Readonly<Record<string, () => unknown>> = {
         levelWith(({ waves }) => waves.some(({ groups }) => groups.some(({ enemy }) => isBoss(enemy)))),
         (_, events) => events.some(({ type }) => type === 'came'),
         2 * SECOND,
+      ),
+    ),
+
+  /** Between two waves: a tower is of the highest level, and there is the gold for its last form, the first of the game. */
+  'truoc-dang-cuoi': () =>
+    saveOf(
+      playedTo(
+        levelWith(({ options }) => options !== undefined),
+        (_, _events, order) => order?.type === 'form',
+      ),
+    ),
+
+  /** The last wave, with a crowd on the road, five last forms at work and a fire that burns. */
+  'nhieu-dang-cuoi': () =>
+    saveOf(
+      playedTo(
+        levelWith(({ options }) => options !== undefined),
+        ({ towers, foes, shots, fires }) =>
+          towers.filter(({ form }) => form).length >= 5 && foes.length >= 12 && shots.length > 1 && !!fires?.length,
+        0,
+        // In this game the five are of all three kinds, and the crowd is still large when the fifth is there.
+        4,
       ),
     ),
 };

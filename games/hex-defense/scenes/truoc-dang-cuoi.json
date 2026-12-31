@@ -1,0 +1,50 @@
+{
+  "version": 3,
+  "rules": 6,
+  "speed": 1,
+  "settings": { "all": { "picture.touch": "fine", "picture.mouse": "fine" }, "maps": {} },
+  "lamps": { "first": ["held"], "ho-giua-lang": ["held"], "nga-ba": ["held"], "mong-ngua": ["held"] },
+  "hash": "1e7def86e2a1f5258a1a1cefce0aa0faa14c7c7bceb17ef019149cc816dae88f",
+  "game": {
+    "level": "duong-tach",
+    "step": 3386,
+    "phase": "ready",
+    "lives": 19,
+    "gold": [206],
+    "wave": 4,
+    "waveStep": 2275,
+    "nextId": 70,
+    "towers": [
+      { "q": -2, "r": 20, "kind": "arrow", "player": 0, "level": 0, "spent": 50, "cooldown": 0 },
+      { "q": -3, "r": 21, "kind": "arrow", "player": 0, "level": 2, "spent": 220, "cooldown": 3 },
+      { "q": 0, "r": 20, "kind": "arrow", "player": 0, "level": 0, "spent": 50, "cooldown": 6 },
+      { "q": 1, "r": 20, "kind": "arrow", "player": 0, "level": 0, "spent": 50, "cooldown": 5 },
+      { "q": 0, "r": 21, "kind": "arrow", "player": 0, "level": 0, "spent": 50, "cooldown": 2 },
+      { "q": -2, "r": 21, "kind": "arrow", "player": 0, "level": 0, "spent": 50, "cooldown": 1 },
+      { "q": -3, "r": 20, "kind": "arrow", "player": 0, "level": 0, "spent": 50, "cooldown": 0 },
+      { "q": -1, "r": 18, "kind": "arrow", "player": 0, "level": 0, "spent": 50, "cooldown": 0 }
+    ],
+    "foes": [],
+    "shots": [],
+    "options": { "forms": 3, "each": "once", "aims": true },
+    "tally": {
+      "waves": [
+        { "through": {}, "players": [{ "dealt": { "arrow": 170 }, "felled": 10, "held": 0, "added": 0 }] },
+        { "through": {}, "players": [{ "dealt": { "arrow": 358 }, "felled": 20, "held": 0, "added": 0 }] },
+        { "through": {}, "players": [{ "dealt": { "arrow": 340 }, "felled": 20, "held": 0, "added": 0 }] },
+        { "through": { "shell": 1 }, "players": [{ "dealt": { "arrow": 988 }, "felled": 18, "held": 0, "added": 0 }] }
+      ],
+      "towers": {
+        "-2,20": { "wave": 49, "all": 148, "felled": 11 },
+        "-3,21": { "wave": 563, "all": 706, "felled": 20 },
+        "0,20": { "wave": 58, "all": 68, "felled": 12 },
+        "1,20": { "wave": 103, "all": 527, "felled": 17 },
+        "0,21": { "wave": 52, "all": 52, "felled": 1 },
+        "-2,21": { "wave": 47, "all": 47, "felled": 0 },
+        "-3,20": { "wave": 79, "all": 271, "felled": 7 },
+        "-1,18": { "wave": 37, "all": 37, "felled": 0 }
+      },
+      "ice": {}
+    }
+  }
+}
