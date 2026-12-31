@@ -96,20 +96,24 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   towers and 400 enemies take 0.6 ms of the 50 ms a step has.
 - **A command** is data: its type, its player, its cell. The same function says whether it is allowed to a button, to
   the rules and to a friend's phone.
-- **The order of a step** is part of the rules: enemies come, walk, reach the keep; shots land, hit, kill, pay; bosses
-  do their deeds; towers aim and shoot; the wave ends. Commands go in before the step.
+- **The order of a step** is part of the rules: enemies come, walk, reach the keep; fires burn, shots land, hit, kill,
+  pay (`rules/blows.ts`); bosses do their deeds; towers aim and shoot (`rules/shooting.ts`); the wave ends. Commands go
+  in before the step.
 - **No clock, no chance, no fractions in the rules.** What needs chance takes it from a seed in the state
   (`packages/rules`) *(td-content, endless)*.
-- **A last form is a record, not a kind** *(td-forms,
-  [Q-052](../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several))*. A tower keeps its kind and may
+- **A last form is a record, not a kind** (`content/forms.ts`;
+  [Q-052](../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several)). A tower keeps its kind and may
   hold a form: numbers like those of a level, and a few of nine small deeds the step knows: several targets, a shot that
   runs on in a line, the strongest first, through armour, fire left on the road, a shot in three parts, all in reach at
   once, standing still, brittle. A new form is a new record; only a new deed is new code. Fire is the one thing that
-  lies on the road, so it has a list of its own in the state.
-- **`form` and `aim` are commands** like any other *(td-forms)*: with a player and a cell, asked of the same function,
+  lies on the road, so it has a list of its own in the state. What forms add to a state is there only while it is used,
+  so games without them stay the same byte for byte. Who stood still cannot be stopped again for three seconds (`CALM`),
+  or two such towers would hold a road for ever.
+- **`form` and `aim` are commands** like any other: with a player and a cell, asked of the same function,
   in the row of orders with friends. The level says whether there are forms and how many of each a player may have
   ([Q-053](../questions.md#q-053-how-many-towers-may-take-the-same-last-form)); a tower without an aim of its own takes
-  whom it takes today.
+  who is nearest to the keep, or whom its form is made for. Frost takes one it can still slow before any other,
+  whatever its aim.
 - **A boss is an enemy with a deed:** a record in `content/units.ts` says which and with what numbers, `rules/deeds.ts`
   has one function for each kind of deed, and nothing asks for a boss by name. Deeds are done once a step, after the
   blows have fallen and before the fallen go, so who falls still does its last. The state holds how often it was done,
@@ -144,7 +148,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   there, `client/scene/dress.ts` chooses by what lies around, the same each time.
 - **A level** is one file, `content/levels/<id>.json`: its land, gates and roads, waves, gold and lives, and the towers
   it opens. The rules get the level and know no other. [Its form](packs-and-studio.md#2-a-pack) grows with the packets
-  that read more of it: whose land *(td-coop)*, last forms *(td-forms)*.
+  that read more of it: whose land *(td-coop)*.
 - **Reading a level never throws.** `readLevel` gives the level, or a list of faults, each a code and its place. The
   words belong to whoever shows them.
 - **World and grid:** `client/scene/place.ts` alone turns a cell into a place in the picture and back, and says how high
@@ -460,8 +464,14 @@ file and everything into `test/balance.json`; `--try 'shell.armour=16'` plays wi
   one that does something new needs a line in the judge.
 - **The judge is held against the game:** for towers here and there, what it expects is in the middle within a third of
   what the game does, and never three times off. Without that the lab would measure the bot's mistakes.
-- **A good player has practised.** It plays a few games leaning towards one kind or away from it, and keeps what went
-  farthest; that is how it finds that frost and cannons are worth more together.
+- **A good player has practised.** It plays a few games leaning towards one kind or away from it, and when to finish one
+  tower before building the next, and keeps what went farthest; that is how it finds that frost and cannons are worth
+  more together.
+- **A last form is weighed like any other tower,** by its numbers, and corrected by what the card says of it on that
+  cell (`bots/forms.ts`). The weak player does not read cards and takes what chance names.
+- **What a form is worth** is asked by `tools/forms.ts`: how much more health the good player holds with that form alone
+  than with none, over the levels and the lands; `--late` makes only the waves from the seventh on stronger, for a form
+  comes when half the game is over.
 - **No bot is tied to a person.** The ordinary one was set so that it wins the first level, as it was in December 2026,
   96 times of 100: the owner had played it then and found it good ("chơi ngon nha", it plays well). Everything else a
   bot says is a comparison.
@@ -504,11 +514,12 @@ packet adds its own.
 | Whose | Which value holds, the first that is there |
 | --- | --- |
 | A player's | this map → every map → what suits this device, never kept → the base |
-| The game's *(td-forms)* | the map, if it locks it → what whoever opens the game chose → the map's own value → the base |
+| The game's | the map, if it locks it → what whoever opens the game chose → the map's own value → the base |
 
-- **The rules get values, never settings** *(td-forms)*: `start(level, chosen)` puts the game's settings into the state
-  once. So they are in the save, in the first line of a room, and the same for all. A preference never enters the state
-  or a room.
+- **The rules get values, never settings:** `start(level, chosen)` puts the game's settings into the state once
+  (`rules/options.ts`: last forms, how many of each, aims). A locked one ignores what is chosen, and a save in which it
+  is otherwise is refused. Nothing in the game asks for them yet *(td-forms, second half)*. So they are in the save, in
+  the first line of a room, and the same for all. A preference never enters the state or a room.
 - **Where they are kept:** a player's in the save, at most 6 kB with every setting to come `[A]`. A game may keep
   nothing elsewhere, and saves travel, so the picture is kept once for touch and once for mouse: a weak phone does not
   make the computer's picture simple.

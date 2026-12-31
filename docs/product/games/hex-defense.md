@@ -126,8 +126,9 @@ one, once the level is enough). Names and what each does are `[A]`.
 | | **Đóng Băng** | They stand still for more than a second | just before a cannon |
 | | **Băng Giòn** | Whoever wears ice is hurt more by every tower | many towers together |
 
-- **At level 3 a tower takes one of its three, once.** The three of a tower cost the same, so one weighs the place and
-  the enemy, not the price. It stays to the end of the game; selling the tower is the way out.
+- **At level 3 a tower takes one of its three, once.** The three of a tower cost the same, 200 gold for bow and cannon,
+  160 for frost `[A]`, so one weighs the place and the enemy, not the price. It stays to the end of the game; selling
+  the tower is the way out.
 - **How many of each** the map says: each form once for each player, the base `[A]`, or as many as one pays for
   ([Q-053](../../questions.md#q-053-how-many-towers-may-take-the-same-last-form)).
 - **Seen before it is paid for:** between waves the one being looked at plays on the real road. Choosing it is answered
@@ -135,8 +136,12 @@ one, once the level is enough). Names and what each does are `[A]`.
 - **Known from afar and without colour:** each has an outline of its own, and all have a golden ring at the foot.
 - **Ideas, not tried:** for the lamp Hải Đăng and Đèn Trời, for poison Dịch Lan and Ăn Mòn. The bell has none.
 - **A tower that is ready for one carries a small golden sign,** so nobody has to remember which it was.
-- **No wrong choice, for now:** by the bots all nine are worth about the same. "At home" says what each is meant for;
-  whether the place should decide more is settled once people have played them.
+- **No wrong choice, for now:** by the bots the three of a tower are worth about the same. "At home" says what each is
+  meant for; whether the place should decide more is settled once people have played them.
+- **Forms of cannon and frost come into their own late:** most of what they add comes in the last third of a game. Frost
+  is the weakest measured over a whole one, and stays so, for made stronger it would decide the last waves alone `[A]`.
+- **Whom a tower aims at** a player may say where the map allows it: nearest to the keep, the strongest, nearest to the
+  tower, last of the line ([Q-054](../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at)).
 - **Which level brings them** is not chosen: a level brings one new thing, and [the levels](#levels) do not name the
   forms yet.
 
@@ -279,7 +284,7 @@ that gives the ordinary one its share of wins.
 | Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 33% less, without cannons 36%, without frost 30%; the ordinary one keeps 8, 34 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less. **Cannons on 1.4:** without them 44 instead of 72, with bows alone 2; the good one with bows alone 17 |
 | Wins without losing a life, last chapter | at most 40 of 100 | 0 to 25 |
 | How long a game takes | 5 to 20 minutes at 1× | 5 to 13, but for two small lands: 4.1 and 4.9 |
-| Every last form, if they come | worth its price: a good bot with it alone does better than with none | all nine: 8 to 12% more health of the enemies held. Which one is chosen hardly matters yet |
+| Every last form, if they come | worth its price: a good bot with it alone does better than with none | the six of bow and cannon: 8 to 11% more health of the enemies held, give or take 2.5; those of frost 4 to 6%. If only the waves from the seventh on are stronger, cannon and frost forms add 17 to 31%, those of the bow 1 to 3%. None leads on more than 3 of 17 lands, and choosing by the card is not shown to beat choosing blindly |
 
 **A boss costs lives, not the game** `[A]`: of 300 games of the ordinary bot she got through in 45 on 1.4 and 8 of those
 were still won; Đá Tảng in 85 on his gorge, 34 of them won.

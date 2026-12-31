@@ -66,3 +66,23 @@ note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-for
 
 The final numbers and what the lab says of each form; the levels' new numbers; what was dropped, and which level should
 bring the forms.
+
+## As built: the first half (2027-01-01)
+
+Rules, numbers, bots and lab. No level opens forms, nothing is drawn, and every known game ends as before. How it works
+is in the [architecture](../../../architecture/hex-defense.md#3-state-commands-events), what the forms are worth in the
+[balance table](../../../product/games/hex-defense.md#balance).
+
+- **Room in the first script:** shaders of materials the game does not have are left out, 3.9 kB; with this half it is
+  217.6 of 220 kB. Not measured: Three.js's code for headsets and for light from pictures.
+- **Six forms reach the 8 to 15% asked for, the three of frost do not.** The measure is decided in wave 5 or 6, when a
+  frost form has just come or not yet. Numbers that passed it would be far too strong later, so they stay.
+- **Prices went down:** cannon from 240 to 200, frost from 200 to 160.
+- **By the card is not shown to be better than blindly** (1.2%, give or take 5), as in the trial.
+- **With forms the weak bot wins 40 of 100 instead of 10**, the ordinary one 76 instead of 67: every level that opens
+  them needs its strength found again.
+- **More than asked:** the Studio opens a level with `options` and keeps them.
+
+For the second half: events carry `form`, a blow of a fire `isFire`; fires are drawn from `state.fires`, standing still
+from `standsStill`, brittle ice from `foe.brittle`; the panel asks `formsFor`, `allowed` and `aimOf`; `client/play.ts`
+still begins a game without what was chosen. Q-055, no lamps with other rules, is part of it.
