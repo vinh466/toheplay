@@ -139,8 +139,7 @@ export function createDoor({ host, work, headers, enter, invite }: DoorOptions):
       if (path.startsWith('/__dev/')) return answerDev(url, request, response);
       if (path.startsWith('/play/')) return answerHub(path, response);
       // The entry page is a build of its own (apps/site) and no part of the loop.
-      if (path === '/' || path === '/play')
-        return response.writeHead(302, { ...UNKEPT, Location: '/play/' }).end();
+      if (path === '/' || path === '/play') return response.writeHead(302, { ...UNKEPT, Location: '/play/' }).end();
       return text(response, 404, 'not found');
     }
     const id = asked.endsWith(`.${host}`) ? asked.slice(0, -host.length - 1) : '';

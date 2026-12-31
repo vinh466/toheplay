@@ -51,7 +51,13 @@ export async function freeFrom(port: number): Promise<number> {
 async function answers(url: string, within: number): Promise<boolean> {
   const end = Date.now() + within;
   while (Date.now() < end) {
-    if (await fetch(url).then(({ ok }) => ok, () => false)) return true;
+    if (
+      await fetch(url).then(
+        ({ ok }) => ok,
+        () => false,
+      )
+    )
+      return true;
     await new Promise((wait) => setTimeout(wait, 200));
   }
   return false;
