@@ -3,7 +3,7 @@
 // They compare levels and numbers. They do not say what is fun.
 import type { FormId } from '../content/forms.ts';
 import { isBoss, isShooter, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
-import { type Command, command, newGame, type State, sellValue, step } from '../rules/game.ts';
+import { type Command, command, newGame, type State, sellValue, step, type Tower } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import type { MapOptions } from '../rules/options.ts';
@@ -66,14 +66,18 @@ interface Choice {
   readonly rate: number;
 }
 
-/** For a kind or a last form, by how much its worth is multiplied; 1 if it is not named. */
-export type Lean = Readonly<Partial<Record<TowerKind | FormId, number>>>;
+/** For a kind, by how much its worth is multiplied; 1 if it is not named. */
+export type Lean = Readonly<Partial<Record<TowerKind, number>>>;
+/** The same for the next step of one tower of a kind, the one that is highest, until it is finished. */
+export type Hurry = Lean;
 
 export interface Rules {
   /** The kinds it may build; all the level opens, if not given. */
   readonly only?: readonly TowerKind[];
-  /** What it knows of this level from having played it: which kinds and forms do better here than they look, and worse. */
+  /** What it knows of this level from having played it: which kinds do better here than they look, and worse. */
   readonly lean?: Lean;
+  /** Of these kinds it raises one tower to the end before others, and gives it a last form if it may. */
+  readonly hurry?: Hurry;
   /** How strong the enemies are, in place of what the level says. */
   readonly strength?: number;
   /** What the game allows, in place of what the level says. */
@@ -93,7 +97,7 @@ export function playerOf(level: Level) {
 }
 
 function play(field: Field, skill: Skill, draw: () => number, rules: Rules): Outcome {
-  const { only, lean, tape, options, forms, by = 'never' } = rules;
+  const { only, lean, hurry = {}, tape, options, forms, by = 'never' } = rules;
   const level = options ? { ...field.level, options } : field.level;
   const state = newGame(level, 1, false);
   const former = formerOf(level, by, draw, forms);
@@ -105,7 +109,7 @@ function play(field: Field, skill: Skill, draw: () => number, rules: Rules): Out
     .sort((a, b) => a.by - b.by)
     .map(({ kind }) => kind);
   const kinds = [...drawn.filter(isShooterKind).slice(0, skill.kinds), ...drawn.filter((kind) => !isShooterKind(kind))];
-  const likes: Partial<Record<TowerKind | FormId, number>> = { ...lean };
+  const likes: Partial<Record<TowerKind, number>> = {};
   // From as much less to as much more, and as often one as the other.
   for (const kind of kinds) {
     const by = 1 + (skill.taste - 1) * Math.abs(2 * draw() - 1);
@@ -121,7 +125,7 @@ function play(field: Field, skill: Skill, draw: () => number, rules: Rules): Out
         const purse = (state.gold[0] as number) * (1 - skill.idle);
         // Nothing it was waiting for is weighed again before it can pay for it.
         if (wish && wish.cost > purse) break;
-        const next = wish ?? choose(field, state, kinds, likes, skill, draw, former);
+        const next = wish ?? choose(field, state, kinds, likes, hurry, skill, draw, former);
         wish = undefined;
         if (!next) break;
         if (next.cost > purse) {
@@ -157,6 +161,7 @@ function choose(
   state: State,
   kinds: readonly TowerKind[],
   likes: Lean,
+  hurry: Hurry,
   skill: Skill,
   draw: () => number,
   former: Former,
@@ -180,17 +185,24 @@ function choose(
     const rate = (worth / price) * (likes[kind] ?? 1) * (1 + skill.blur * draw());
     if (rate > 0) choices.push({ orders, kind, cost, rate });
   };
-  // Who leans to a form raises one tower first that is to take it: the one that is nearest to it, or a new one.
-  const heirOf = (kind: TowerKind): Post | undefined =>
-    posts
-      .filter((post, i) => post.kind === kind && !state.towers[i]?.form)
-      .reduce<Post | undefined>((best, post) => (best && best.level >= post.level ? best : post), undefined);
-  const pushOf = (kind: TowerKind): number =>
-    Math.max(1, ...former.open(state, kind, 0).map((form) => likes[form] ?? 1));
+  /** By how much more the next step of a tower counts for who hurries to finish one of its kind. */
+  const pushOf = (kind: TowerKind, tower?: Tower): number => {
+    const more = hurry[kind] ?? 1;
+    if (more === 1) return 1;
+    const its = state.towers.filter((one) => one.kind === kind);
+    // It is finished with a form, or at the highest level where it can have none.
+    const isDone = (one: Tower) =>
+      one.form !== undefined || (one.level === TOWERS[kind].length - 1 && former.open(state, kind, 0).length === 0);
+    if (its.some(isDone)) return 1;
+    return tower ===
+      its.reduce<Tower | undefined>((best, one) => (best && best.level >= one.level ? best : one), undefined)
+      ? more
+      : 1;
+  };
   for (const kind of kinds) {
     const first = TOWERS[kind][0];
     if (!first) continue;
-    const push = heirOf(kind) ? 1 : pushOf(kind);
+    const push = pushOf(kind);
     const cells = isShooter(first) ? cellsBySight(field, first.range) : cellsBeside(field, first.light, posts);
     for (const at of cellsInMind(cells, skill.places, draw)) {
       if (taken.has(at)) continue;
@@ -198,18 +210,17 @@ function choose(
       weigh([{ type: 'build', player: 0, q, r, kind }], kind, first.cost, push * gain({ at, kind, level: 0 }));
     }
   }
-  for (const post of posts) {
+  for (const [i, post] of posts.entries()) {
     const cost = TOWERS[post.kind][post.level + 1]?.cost;
     if (cost === undefined) continue;
     const { q, r } = field.free[post.at] as { q: number; r: number };
-    const push = post === heirOf(post.kind) ? pushOf(post.kind) : 1;
-    const worth = push * gain({ ...post, level: post.level + 1 }, post);
+    const worth = pushOf(post.kind, state.towers[i]) * gain({ ...post, level: post.level + 1 }, post);
     weigh([{ type: 'upgrade', player: 0, q, r }], post.kind, cost, worth);
   }
   for (const [i, tower] of state.towers.entries()) {
     const { q, r, kind } = tower;
     for (const { form, cost, gain } of former.choices(state, tower, posts[i] as Post, thinking))
-      weigh([{ type: 'form', player: 0, q, r, form }], kind, cost, gain * (likes[form] ?? 1));
+      weigh([{ type: 'form', player: 0, q, r, form }], kind, cost, gain * pushOf(kind, tower));
   }
   // A better kind where another stands, which gives a part of its price back. Weighed by the whole price of the new one,
   // or a swap of two that cost about the same would look like a gift, and be made again and again.

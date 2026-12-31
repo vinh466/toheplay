@@ -8,11 +8,11 @@
 //   --any                        any number of towers may take the same form, and not one for each player
 //   --games 40                   so many games for each number, and not 24
 import type { Crew } from '../bots/crew.ts';
-import type { Lean, Rules } from '../bots/player.ts';
-import { bestOf, hurriesTo, practise } from '../bots/practice.ts';
+import type { Rules } from '../bots/player.ts';
+import { bestOf, hurriesFor, practise } from '../bots/practice.ts';
 import { findStrength, wonOf } from '../bots/strength.ts';
 import { FORM_IDS, type FormId, formOf } from '../content/forms.ts';
-import type { ShooterKind } from '../content/units.ts';
+import { isShooterKind, type ShooterKind } from '../content/units.ts';
 import type { MapOptions } from '../rules/options.ts';
 import { hire, TRIES } from './crew.ts';
 
@@ -23,7 +23,7 @@ const option = (name: string): string | undefined => {
 const GAMES = Number(option('--games') ?? 24);
 const WITHIN = 0.02;
 /** So many games it practises with each way to think of a form. */
-const PRACTICE = 20;
+const PRACTICE = 14;
 /** The first game that counts: it has not practised with that one or those after it. */
 const UNSEEN = 1000;
 const options: MapOptions = { forms: 3, each: process.argv.includes('--any') ? 'any' : 'once', aims: false, open: [] };
@@ -61,21 +61,25 @@ async function measure({ play }: Crew, { id, place, level }: (typeof TRIES)[numb
   const match = await half({}, 0.1);
   const own = await practise(level, level.towers, (lean) => play(id, match, 'good', 10, { lean }));
   const middle = await half({ lean: own }, 0.05);
-  const [least, most] = [Math.round(middle * 0.6), Math.round(middle * 2)];
+  const [least, most] = [Math.round(middle * 0.6), Math.round(middle * 2.5)];
   /** The same game, stronger and weaker, until it is known where it is lost. */
   const holds = (rules: Rules, seed: number) =>
     findStrength(async (at) => wonOf(await play(id, at, 'good', 1, rules, seed)), 1, WITHIN, least, most);
-  /** It has practised with the forms too, and hurries to them as far as that is good here, or takes none. */
-  const learnt = async ({ forms = FORM_IDS, ...rules }: Rules): Promise<Lean> => {
-    const hurry = await bestOf(level, hurriesTo(forms), (lean) =>
-      play(id, middle, 'good', PRACTICE, { ...rules, forms, lean: { ...own, ...lean } }),
-    );
-    return { ...own, ...hurry };
+  /**
+   * Whether it pays here to finish one tower before others, and of which kind, it has practised as well, with the forms
+   * and without. Or what is good of that habit would be taken for the worth of a form.
+   */
+  const learnt = async ({ forms, ...rules }: Rules, also: readonly Rules[] = []): Promise<Rules> => {
+    const kinds = forms ? [...new Set(forms.map((form) => formOf(form).of))] : level.towers.filter(isShooterKind);
+    const ways = hurriesFor(kinds).map((hurry): Rules => ({ ...rules, ...(forms && { forms }), hurry, lean: own }));
+    return bestOf(level, [...ways, ...also], (way) => play(id, middle, 'good', PRACTICE, way));
   };
+  const without = await learnt({});
   const all = await Promise.all(
     NAMES.map(async (name) => {
       const way = WAYS[name] as Rules;
-      const rules = { ...way, lean: way.options ? await learnt(way) : own };
+      // Whoever has the form may still do as without it.
+      const rules = way.options ? await learnt(way, [without, { ...way, ...without }]) : without;
       const played = await play(id, middle, 'good', GAMES, rules, UNSEEN);
       return {
         name,
