@@ -1,10 +1,9 @@
 // The build leaves out parts of Three.js's shaders that the game does not use (vite.config.ts). What a page is built with
 // for the other tests has them all, so this looks into the shaders themselves: a missing part would draw nothing.
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { ShaderChunk, ShaderLib } from 'three';
 import { describe, expect, it } from 'vitest';
 import { LEFT_OUT } from '../vite.config.ts';
+import { sources } from './sources.ts';
 
 /** The shader behind each material the game may make. One with a shader of its own takes in what its text names. */
 const SHADER_OF: Readonly<Record<string, keyof typeof ShaderLib | 'own'>> = {
@@ -14,11 +13,6 @@ const SHADER_OF: Readonly<Record<string, keyof typeof ShaderLib | 'own'>> = {
 };
 /** What Three.js draws by itself: shadows, a background. */
 const ALWAYS = ['depth', 'distance', 'shadow', 'background', 'backgroundCube', 'cube'] as const;
-
-const client = fileURLToPath(new URL('../client/', import.meta.url));
-const sources = readdirSync(client, { recursive: true, encoding: 'utf8' })
-  .filter((name) => name.endsWith('.ts'))
-  .map((name) => readFileSync(client + name, 'utf8'));
 
 type Shader = keyof typeof ShaderLib;
 const included = (text: string): string[] => [...text.matchAll(/#include <(\w+)>/g)].map(([, name]) => name as string);
@@ -39,7 +33,9 @@ function partsOfShader(name: Shader): Set<string> {
 }
 
 describe('the shaders in the build', () => {
-  const made = new Set(sources.flatMap((text) => [...text.matchAll(/\bnew (\w*Material)\(/g)].map(([, name]) => name)));
+  const made = new Set(
+    sources.flatMap(({ text }) => [...text.matchAll(/\bnew (\w*Material)\(/g)].map(([, name]) => name)),
+  );
 
   it('are known for every material the game makes', () => {
     expect([...made].sort()).toEqual(Object.keys(SHADER_OF).sort());
@@ -50,7 +46,7 @@ describe('the shaders in the build', () => {
       name: name as string,
       parts: partsOfShader(name as Shader),
     }));
-    const own = { name: "the game's own text", parts: partsOf(sources.join('\n')) };
+    const own = { name: "the game's own text", parts: partsOf(sources.map(({ text }) => text).join('\n')) };
     for (const { name, parts } of [...library, own]) {
       expect(parts.size, name).toBeGreaterThan(0);
       expect(
