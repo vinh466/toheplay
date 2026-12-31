@@ -178,8 +178,8 @@ MVP; in the game since level 3. All numbers `[A]`, tried with bots; the owner's 
   stands when it is struck counts, not where it was aimed at.
 - **Light comes from** lamps and the keep, which lights two cells around it. A tower lights its own cell and no more.
 - **The picture tells the truth:** the ground is dark exactly where the rule says so. Choosing a lamp shows the cells it
-  will light before it is paid for. An enemy in the dark keeps its eyes and its bar, and the bar is hollow, so colour is
-  not the only sign.
+  will light before it is paid for, and how much road that is dark without it: beside the keep it may be none. An enemy
+  in the dark keeps its eyes and its bar, and the bar is hollow, so colour is not the only sign.
 - **The hour belongs to the level**, not to the hub's theme: the dark theme changes the frame, no longer the map. The
   wave that brings the night is called so ("Đợt 3 · đêm xuống"), and the first level with a night says once what the
   dark does.
@@ -566,7 +566,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
 | Script before the first picture, by `gzip -9` | 220 kB gz | 219.4 | 209 |
-| Script beside and after it | – | 53: what reads the models 21, all screens after the first 16, damage and its figures 8, the sound 4, what shows a night 2.5, the levels after the first 1.5 | – |
+| Script beside and after it | – | 53: what reads the models 21, all screens after the first 16, damage and its figures 8, the sound 4, what shows a night 3, the levels after the first 1.5 | – |
 | Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.29: three loops of music 1.07, all other sounds 0.22 | – |
 | Fonts | 70 kB | 46 | 67 |

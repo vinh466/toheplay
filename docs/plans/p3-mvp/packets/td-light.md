@@ -69,7 +69,7 @@ An enemy in the dark takes 70%. The two others were played too, each at the stre
   (`test/bots.test.ts`), with level 1 (79) and nine trial lands.
 - **Lamps cost three draws,** not the one asked for: one for the shape of each level, as for every tower. By night with
   ten lamps 43 calls whole and 38 near; 67 and 61 in the picture that draws the shadows again; most triangles 268,659.
-- **Script before the first picture** grew by 2.2 kB, to 219.4 of 220. What shows a night is a file of its own, 2.5 kB.
+- **Script before the first picture** grew by 2.2 kB, to 219.4 of 220. What shows a night is a file of its own, 3.0 kB.
   Next, if room is needed: what plays the worth of a tower for its card (0.9), or the small map (1.0).
 - **A step** with 120 towers and 400 enemies takes as long as before, under 1 ms. The script time of a picture showed no
   difference, on a busy machine `[A]`.
@@ -80,7 +80,8 @@ An enemy in the dark takes 70%. The two others were played too, each at the stre
 - **What the review found** (a second reader): nothing against the merge. By night 124,900 hits in 44 random games were
   as an independent reckoning says; by day 165 games were step for step those of before. Four points a player would meet
   were mended: the lesson of the night was lost to who played on within six seconds; each order by night cost one long
-  picture; a lamp's card counted road that was lit already; with lamps alone the meter could not be closed.
+  picture (now 22 ms instead of 59 at a CPU six times slower, with 12 towers; by day 8); a lamp's card counted road that
+  was lit already; with lamps alone the meter could not be closed.
 - **Left:** the lab measures what lamps are worth on 100 games, which may miss the target by luck (over 2,400 pairs it
   is 78.8 against 66.6), so it needs more before the next lamp level; on lands of 60 × 60, which only the Studio can
   make, 54 of 21,600 dots were lit otherwise than the rule says.

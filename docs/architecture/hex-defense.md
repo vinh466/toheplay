@@ -196,9 +196,10 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **One small picture holds every colour,** 128 × 32: a corner names its column and how far down; the hour, the season
   and, in *td-coop*, the player's colour change the picture, not the corners.
 - **Lamplight is a picture of its own,** 256 × 256, seen from above (`lighting.ts`). A script paints it, only when an
-  order changed what is lit, so lamps cost it no draw, however many burn. Land, water and enemies read it; towers do
-  not, for each stands on its own lit cell. No lamp is a real light. `rules/light.ts` alone says which cells are lit:
-  the rules, the picture, the lamp's card and the bots ask it, and a test holds the picture to it on every land.
+  order changed what is lit and only around that, so lamps cost it no draw, however many burn. Land, water and enemies
+  read it; towers do not, for each stands on its own lit cell. No lamp is a real light. `rules/light.ts` alone says
+  which cells are lit: the rules, the picture, the lamp's card and the bots ask it. One test holds the picture to it on
+  every land, another the picture painted in parts to one painted whole.
 - **What a lamp would light** is lit road and an outline, worked out by the land's shader from the same distance in
   cells as the rule.
 - **Whose land** *(td-coop)* is a picture too: one dot for each cell with its land, its sides that are borders, and
