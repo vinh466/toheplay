@@ -1106,3 +1106,31 @@ lists those still open.
   50 and 80; 3. the same through reach alone: 2, 3 and 4 cells.
 - **Proposal** `[A]`: 2, tried in the lab first, after `td-bosses`. Lamps would then be worth something by day, and
   "raise this one or build another" would be a real choice. 3 is simpler, but lights most of a small land.
+
+### Q-073: Is there a UAT on this machine after all?
+
+- **Status:** resolved (2027-01-01). Option 1.
+- **Raised:** 2026-12-31, by the owner: "tôi muốn có 1 bản docker dựng như UAT, và 1 dạng dev có thể phát triển và kiểm
+  nhanh" (I want one Docker build set up like UAT, and one dev form for developing and checking fast).
+  [Q-003](#q-003-is-there-a-uat-stage) was answered with no UAT on 2026-12-14, when testing on prod was the plan; prod
+  is now put off without a date.
+- **Found:** both can be made from what is here ([research](research/2026-12-31-two-forms-to-play-on.md)).
+- **Options:** 1. `uat`, the release's images from `main` on this machine with data that stays, and `dev`, where a
+  change is seen in seconds, with one tool for agents on both; 2. `dev` alone; the lab stays the nearest thing to prod.
+- **Proposal** `[A]`: 1. It is no gate before prod and nothing for the infra team; that can be asked again at go-live.
+- **Resolution:** the owner, 2027-01-01, asked to build both and to open UAT to the phone by a real domain afterwards:
+  "ok tốt, ở phần dev bạn hãy research và brainstorming giải pháp ổn và hiệu quả nhé, đay sẽ là flow mà bạn (Agent) sẽ
+  sử dụng đẻ phát triển đó, có thể xong bạn sẽ đây rleen UAT cho tôi chơi, ổn chứ" (good; for the dev part, research and
+  think up a solution that is sound and efficient, for it is the flow you, the agent, will develop with; when something
+  is done you put it on UAT for me to play). [ADR-0020](decisions/0020-uat-and-dev-on-this-machine.md).
+
+### Q-074: How does the owner's phone reach the local UAT?
+
+- **Status:** resolved (2027-01-01). Option 2, after `uat` stands.
+- **Raised:** 2026-12-31, by the master, from the same [research](research/2026-12-31-two-forms-to-play-on.md) (§5).
+- **Options:** 1. not at first: a computer only, and the single file for the phone; 2. a name under our domain that leads
+  to this machine's private address, with a public certificate; 3. Tailscale's own certificate, with a port for each game
+  and a hub built for it; 4. our own certificate installed on the phone.
+- **Proposal** `[A]`: 2, after `uat` stands. It needs from the owner a DNS record and a key that may change DNS.
+- **Resolution:** with [Q-073](#q-073-is-there-a-uat-on-this-machine-after-all), by the same words. The record and the
+  key are asked for when `uat` stands.

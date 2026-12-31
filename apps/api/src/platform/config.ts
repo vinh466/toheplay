@@ -8,11 +8,11 @@ export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', '
 const databaseUrl = z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgres:// or postgresql:// URL' });
 
 // The exact Origin the CSRF check of identity §5.3 expects on the players' host: scheme, host and port, nothing else.
-// Never derived from the request's Host header. Required by the API and the owner's commands (checked by their
-// loaders).
+// Never derived from the request's Host header. http:// only on localhost and *.localhost, which browsers treat as
+// secure (ADR-0020 §5). Required by the API and the owner's commands (checked by their loaders).
 const playersOrigin = z
   .string()
-  .refine(isExactHttpsOrigin, 'must be an https:// origin with no path, query or trailing slash')
+  .refine(isPlayersOrigin, 'must be an https:// origin with no path, query or trailing slash (http:// on *.localhost)')
   .optional();
 
 // The code key of identity §3: 32 random bytes, base64url (43 characters), from a Secret. Required by the API and the
@@ -144,10 +144,10 @@ export function parseKnownGames(value: string): KnownGamesResult {
   return { ok: true, games };
 }
 
-function isExactHttpsOrigin(value: string): boolean {
+function isPlayersOrigin(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && url.origin === value;
+    return url.origin === value && (url.protocol === 'https:' || (url.protocol === 'http:' && isLocalOrigin(value)));
   } catch {
     return false;
   }

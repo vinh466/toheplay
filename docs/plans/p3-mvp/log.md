@@ -754,3 +754,34 @@ Append-only. Newest last.
   gorge. What a boss does is a record and one function, so the other three need no new rules of their own kind. Rules
   version 6, the game is 0.6.0: a game under way is dropped once, lamps won and settings stay. Next is `td-forms`, which
   has to make room in the first script before anything else; what a raised lamp should give (Q-072) waits for the owner.
+- **2026-12-31. The owner played level 4** and answered the three things asked about it, how the boss feels, how hard
+  the level is, and whether one sees her come on a phone: "3 điểm đều ổn nha" (all three points are fine). They ask
+  where we are, whether the platform can grow now, and whether games can be developed, tested and tried on it by
+  themselves.
+- **2026-12-31. A game from outside, tried for that answer:** 13 lines of script in an empty folder, with the SDK packed
+  by hand, no tool of ours. It passed conformance (38 checks, 22 s), stood on the shelf of the lab, was played, and its
+  save was in the database; the hub was not changed. In the way: the lab counts games by `package.json` and the hub by
+  `game.json`, so the lab failed until the folder had both; the SDK is not published, and needs `@toheplay/contract`
+  beside it; no `pnpm new-game`, no guide, no quick look without Docker and a build; a release names each game by hand
+  in `deploy/cluster/values.yaml`, `deploy/helm/toheplay/ci/values.yaml`, `apps/play/e2e/harness.ts` and
+  `scripts/conformance.ts`. All of it belongs to `game-frame` (M8), which is not built. The game was removed again.
+- **2026-12-31. The owner on what was in the way of new games:** "1. để sau, khi ổn thì hẳn làm format tạo game mới, 2.
+  giả định toàn bộ làm chung repo nha, 3. deep dive cho tôi về việc này" (1. later: the form for making a new game comes
+  when things are stable; 2. take it that everything is made in this one repository; 3. a deep dive on this). So
+  `pnpm new-game` and its guide leave `game-frame` for later, and the SDK is not published. The third is two forms to
+  play on: a Docker build like UAT, and a dev form, both for agents and for the owner.
+- **2026-12-31. Both forms were tried and removed again** ([research](../../research/2026-12-31-two-forms-to-play-on.md)).
+  The release's images stood in 15 s and kept accounts and saves through an update of 3 s; a changed game was seen after
+  2 to 8 s with the save kept; an agent played Thủ Thành on both with Playwright's own commands and could hold time
+  without any change to the game. Waits for the owner: Q-073 (which turns Q-003 round) and Q-074.
+- **2027-01-01. The owner on the two forms:** "ok tốt, ở phần dev bạn hãy research và brainstorming giải pháp ổn và hiệu
+  quả nhé, đay sẽ là flow mà bạn (Agent) sẽ sử dụng đẻ phát triển đó, có thể xong bạn sẽ đây rleen UAT cho tôi chơi, ổn
+  chứ" (good; for the dev part, research and think up a solution that is sound and efficient, for it is the flow you,
+  the agent, will develop with; when something is done you put it on UAT for me to play). Read as yes to both forms and
+  to the phone by a real domain once `uat` stands: [ADR-0020](../../decisions/0020-uat-and-dev-on-this-machine.md),
+  which turns Q-003 round for this machine.
+- **2027-01-01. The dev form was tried a second time, as an agent's own loop**
+  ([research](../../research/2027-01-01-the-agents-dev-loop.md)): built when asked for in a process that stays (0.1 to
+  0.6 s instead of 1.8), ready after 5 s instead of 20, one call from a changed file to a picture in the middle of a
+  wave in 6 s, time held between calls without losing any of the game's. Two packets:
+  [`uat-stack`](packets/uat-stack.md) and [`dev-form`](packets/dev-form.md), side by side with `td-forms`.

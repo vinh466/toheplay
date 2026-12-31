@@ -179,7 +179,9 @@ Decided on 2026-12-28 ([ADR-0014](../../decisions/0014-a-frame-for-many-games.md
 
 | Packet | Tier | Depends on | Goal |
 | --- | --- | --- | --- |
-| `game-frame` | T2 | — | REQ-GAMES-017. One list of games, read from the built games; a build preset and `pnpm new-game`; a test that builds a game outside the workspace and plays it on the shelf. |
+| `game-frame` | T2 | — | REQ-GAMES-017. A build preset and `pnpm new-game`, later, when things are stable (owner, 2026-12-31: "để sau, khi ổn thì hẳn làm"); every game is made in this repository. Its one list of games comes with `uat-stack`. |
+| [`uat-stack`](packets/uat-stack.md) | T3 (decided) | — | What is merged, on a Docker stack that stays, as prod would run it ([ADR-0020](../../decisions/0020-uat-and-dev-on-this-machine.md)); with it the one list of games of `game-frame`. |
+| [`dev-form`](packets/dev-form.md) | T3 (decided) | — | A change seen in seconds in the real hub, a tool with which an agent plays there and on `uat`, scenes to begin at, a quick check. |
 | `game-delivery` | T2 | — | The SDK keeps `pause` and `settings` until the game listens; the games host compresses; a pull request runs conformance only for the games it can change, `main` for all. |
 | `hub-stage` | T3 for the manifest (decided) | — | The hub's new look ([Q-031](../../questions.md#q-031-which-look-does-the-hub-take)) and the first part of flow A: the last game on the stage, the others as tiles; `poster` and `logo` in the manifest; the look's standard as a test. |
 | `shelf-continue` | T3 for the manifest (decided) | `game-frame`, `hub-stage` | The rest of flow A: filters from 12 games and a search from 20; a kind in the manifest; pictures from the hub, so the shelf keeps them offline. |

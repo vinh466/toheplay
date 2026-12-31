@@ -136,6 +136,11 @@ describe("a game's origin (ADR-0010)", () => {
     );
   });
 
+  it("follows the hub's scheme, http: on this machine (ADR-0020)", () => {
+    const local = { host: 'uat.toheplay.localhost:7600', origin: 'http://uat.toheplay.localhost:7600' };
+    expect(originFor('hello', local, null)).toBe('http://game-hello.uat.toheplay.localhost:7600');
+  });
+
   it("is the build's map when it is set", () => {
     expect(originFor('hello', dev, { hello: 'https://127.0.0.1:4001' })).toBe('https://127.0.0.1:4001');
   });

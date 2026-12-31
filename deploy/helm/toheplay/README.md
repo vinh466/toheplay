@@ -152,7 +152,7 @@ form-action 'self'; frame-ancestors 'none'
 
 (one line in the header). The entry page and the Play hub load only their own files; the hub frames each known game
 from its own host, and no other, and shows each game's cover from there (ADR-0013). `web` refuses to start without `TOHE_GAME_ORIGINS`, or with anything in it but
-https origins. `/play/assets/*` is cached a year, `immutable`; everything else `Cache-Control: no-cache`; errors
+https origins (or `http://` ones under `.localhost`, on a developer's machine). `/play/assets/*` is cached a year, `immutable`; everything else `Cache-Control: no-cache`; errors
 `no-store`. The API adds `X-Robots-Tag: noindex` and
 `Cache-Control: no-store` to its answers. Each game's host sends the game's own Content Security Policy and cache
 headers (`packages/game-kit/src/headers.ts`). The edge must pass these through unchanged.

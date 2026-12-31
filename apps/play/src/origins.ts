@@ -12,14 +12,18 @@ export interface HubPage {
 /**
  * The origin of the game `id`: the one the build's map names, or `https://game-<id>.<host>`, where `host` is the
  * players' host with its port. So `https://game-<id>.<players' host>` in prod and
- * `https://game-<id>.toheplay.localhost:8443` in dev (packet K5a, H3; ADR-0010).
+ * `https://game-<id>.toheplay.localhost:8443` in dev (packet K5a, H3; ADR-0010). A hub opened over `http:`, which only
+ * a name under `.localhost` is (ADR-0020 §5), frames its games over `http:` too.
  *
  * Throws when that origin is the hub's own: `allow-scripts allow-same-origin` is safe only on a frame from another
  * origin, which could otherwise remove its own sandbox (Game Contract §6.1).
  */
 export function originFor(id: string, page: HubPage, origins: GameOrigins | null): string {
+  const scheme = page.origin.startsWith('http:') ? 'http' : 'https';
   const origin =
-    origins && Object.hasOwn(origins, id) ? (origins[id] as string) : `https://${GAME_HOST_PREFIX}${id}.${page.host}`;
+    origins && Object.hasOwn(origins, id)
+      ? (origins[id] as string)
+      : `${scheme}://${GAME_HOST_PREFIX}${id}.${page.host}`;
   if (origin === page.origin) {
     throw new Error(`play: the game "${id}" would be framed from the hub's own origin, ${origin} (contract §6.1)`);
   }

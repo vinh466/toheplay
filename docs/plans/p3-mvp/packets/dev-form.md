@@ -1,0 +1,55 @@
+# Packet dev-form: a change is seen in seconds, and an agent plays it
+
+- **Milestone:** M8 of the [P3 plan](../plan.md).
+- **Tier:** T3, decided: [ADR-0020](../../../decisions/0020-uat-and-dev-on-this-machine.md). No new dependency, no
+  contract change.
+- **Worker:** one builder in its own worktree; a second reader; the master reviews and joins it.
+- **Depends on:** `http://` on `localhost` (ADR-0020 §5), which the master puts in first. Side by side with
+  [`uat-stack`](uat-stack.md).
+- **Asked:** the owner, 2027-01-01, in ADR-0020.
+
+## Goal
+
+An agent changes a file, and with one call sees it, at the scene that matters, and plays on. A person has the same page
+and sees the change by itself.
+
+## Read first
+
+ADR-0020; [the trial](../../../research/2027-01-01-the-agents-dev-loop.md), all of it;
+`apps/play/e2e/{lab,stack,front,support}.ts`; `apps/play/vite.config.ts`; `packages/game-kit/src/{server,headers}.ts`.
+
+## Decisions
+
+| # | Point | Proposal `[A]` |
+| --- | --- | --- |
+| V1 | One command | `pnpm dev` starts everything for this worktree and prints one link, signed in. It starts the shared PostgreSQL and provider when they are not up. `.dev/dev.json` says where it is; a second `pnpm dev` in the same worktree says so and leaves. |
+| V2 | Its own place | A database `tohe_dev_<name>`, a host `<name>.toheplay.localhost`, the first free port from 7700. Data stays. |
+| V3 | Built when asked | The hub and each game by Vite in a process that stays, in memory, when a page is asked for and a file is newer. A game without a Vite config: its `build` script, then its `dist`. A changed shared package is built first; a changed API starts again. |
+| V4 | As prod serves it | The same headers, CSP and addresses. No service worker: both `sw.js` are answered with one that removes itself and its caches. |
+| V5 | A person's page | Loads again by itself when a build is new. An error stands on it, with file, line and code, and lets touches through. |
+| V6 | The tool | `pnpm agent <dev or uat> step…`: many steps in one call. `open`, `scene`, `tap` (a name or a place), `key`, `run <seconds>`, `see`, `shot`, `keep`. After a step that acts it says which words on the screen changed. It ends with what went wrong since the last call: build, console, failed requests, CSP. |
+| V7 | Time | Loads in real time, held once the game is ready, and between calls. `run` moves it in small steps. |
+| V8 | Its browser | Stays between calls, phone-sized, with Mesa's drawing where the machine has it; closes when it was not used for a while. On `uat` it signs in with an account of its own. |
+| V9 | Scenes | `games/<id>/scenes/<name>.json`: the save, no more. A scene the game does not take up is an error. Three for Thủ Thành to begin with: a fresh island, the middle of a wave, the boss coming. |
+| V10 | The quick check | `pnpm check`: types, lint and the quick tests of what differs from `main`, side by side. A slow test file says so in its name or its project; CI runs all. No test is dropped or made weaker. |
+| V11 | Small files | Builds, door, backend, player and commands apart, each tested without a browser where it can be. |
+
+## Paths you may change
+
+`apps/play/` (a folder of its own for this, and `e2e/` where parts are shared), `scripts/`, root `package.json`
+(scripts), `games/hex-defense/{scenes,test,vitest.config.ts}`. Not `apps/*/src`, `packages/`, `deploy/`. Pages under
+`docs/` are the master's.
+
+## Done when
+
+- `pnpm dev` is ready in under 10 s with the shared parts up; two worktrees run at once; stopping it leaves no process.
+- A changed word in Thủ Thành is in the answer of one `pnpm agent dev` call, at a scene in the middle of a wave, in
+  under 10 s on this machine.
+- **The proof:** an agent that has read only the guide plays all three games, and finds and mends a fault planted in
+  one.
+- `pnpm verify`, `pnpm e2e` and CI pass.
+
+## Report
+
+Commands and what each costs, on a quiet machine and a busy one; departures from the table; which tests are slow and
+why; what a game that is not built with Vite would need.
