@@ -24,6 +24,8 @@ export async function seekForms(): Promise<FormsFile | undefined> {
 
 /** They are here. */
 export const hasForms = (): boolean => file !== undefined;
+/** The look of a last form by its name, once it is here. */
+export const formLook = (name: string): TowerForm | undefined => file?.FORM_LOOKS[name as FormId];
 
 /** A tower as it is drawn. */
 export interface Drawn {

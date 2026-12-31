@@ -11,11 +11,11 @@ import {
   Scene,
   type WebGLRenderer,
 } from 'three';
-import { FORMS, type FormId } from '../../content/forms.ts';
-import { ENEMIES, type EnemyKind, TOWERS, type TowerKind } from '../../content/units.ts';
+import { ENEMIES, type EnemyKind, type TowerKind } from '../../content/units.ts';
 import { plain } from '../scene/enemies/plain.ts';
-import { type Drawn, hasForms, lookOf } from '../scene/formed.ts';
-import { ENEMY_LOOKS } from '../scene/looks.ts';
+import { formLook } from '../scene/formed.ts';
+import type { TowerForm } from '../scene/look.ts';
+import { ENEMY_LOOKS, TOWER_LOOKS } from '../scene/looks.ts';
 import { createMaterials } from '../scene/materials.ts';
 import { createPalette } from '../scene/paints.ts';
 import type { Pieces } from '../scene/pieces.ts';
@@ -51,9 +51,9 @@ interface Sitter {
   readonly done?: { dispose(): void };
 }
 
-const towerWith = (form: FormId): Drawn => ({ kind: FORMS[form].of, level: TOWERS[FORMS[form].of].length - 1, form });
 /** `arrow0` */
-const towerAt = (key: string): Drawn => ({ kind: key.slice(0, -1) as TowerKind, level: Number(key.slice(-1)) });
+const towerAt = (key: string): TowerForm | undefined =>
+  TOWER_LOOKS[key.slice(0, -1) as TowerKind]?.forms[Number(key.slice(-1))];
 
 export function createStudio(renderer: WebGLRenderer): Studio {
   const scene = new Scene();
@@ -83,10 +83,8 @@ export function createStudio(renderer: WebGLRenderer): Studio {
       model.setDrawRange(0, monster.near);
       return { ...look, parts: [{ model, at: 0 }], material, done: moves };
     }
-    const isForm = key in FORMS;
-    if (!pieces || !(isForm ? hasForms() : key.slice(0, -1) in TOWERS)) return undefined;
-    const form = lookOf(isForm ? towerWith(key as FormId) : towerAt(key));
-    if (!form) return undefined;
+    const form = formLook(key) ?? towerAt(key);
+    if (!pieces || !form) return undefined;
     const parts = [{ model: form.stands(pieces), at: 0 }];
     if (form.turns) parts.push({ model: form.turns.model(pieces), at: form.turns.at });
     return { parts, material: materials.stone, turn: 0.6, half: Math.max(0.95, 0.35 + form.top * 0.52) };

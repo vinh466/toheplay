@@ -71,7 +71,7 @@ export interface Placed extends Thing {
   /** How far from its left edge a plate is parted in two, or the line beside its name begins. */
   readonly split?: number;
 }
-export type Part = 'line' | 'about' | 'strengths' | 'rows' | 'did' | 'aheadIs' | 'ahead';
+export type Part = 'note' | 'line' | 'about' | 'strengths' | 'rows' | 'did' | 'aheadIs' | 'ahead';
 
 /** A round typeface at 600 and 800; the numbers and what is pressed are bold. */
 export interface Font {
@@ -102,6 +102,12 @@ export interface Edge {
 }
 /** Says where what is above it ends. */
 export type Stand = (things: readonly Thing[], edge: Edge) => number;
+/**
+ * How a panel of its own takes its place, with what is on it (`lay` of a lent face): `room` is the most there is for it.
+ * On a glass that stands it is at the lower end of that, else at the upper. What closes it takes its upper right corner,
+ * `corner` far in from both edges. Says what it took.
+ */
+export type Lay = (kit: Kit, panel: Thing, room: Box, corner: number) => Box;
 
 /** Sizes that the one who draws needs too. */
 export const FONTS = {
@@ -700,7 +706,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     if (thing.face.as === 'facts') {
       const { line, about, strengths, rows, ahead, aheadIs, did } = thing.face;
       lines = broken(line, wide - 2 * FACTS.x, FONTS.line, widthOf);
-      const high: Readonly<Record<Part, number>> = {
+      const high: Readonly<Record<Exclude<Part, 'note'>, number>> = {
         line: lines.length * FACTS.line + 4,
         about: about ? FACTS.about : 0,
         strengths: strengths.length * FACTS.strength,
@@ -710,7 +716,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
         ahead: ahead.length > 0 ? FACTS.ahead : 0,
       };
       // By how much it is missed: the plain numbers are what one opened it for. What comes next, the buttons say too.
-      const order: readonly (readonly Part[])[] = [
+      const order: readonly (readonly (keyof typeof high)[])[] = [
         ['rows'],
         ['about', 'strengths'],
         ['line'],
@@ -725,15 +731,18 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
         sum += more;
         for (const part of group) kept.add(part);
       }
-      for (const part of Object.keys(high) as Part[]) {
+      for (const part of Object.keys(high) as (keyof typeof high)[]) {
         if (!kept.has(part)) continue;
         parts[part] = tall;
         tall += high[part];
       }
       tall += GAP;
     }
-    const y = isUpright ? bottom - tall : from;
-    const box = put(thing, { x, y, w: wide, h: tall }, { lines, parts });
+    const own = thing.face.as === 'lent' ? thing.face.lay : undefined;
+    const box =
+      own?.(kit, thing, { x, y: isUpright ? bottom - most : from, w: wide, h: most }, 6 + inward / WIDE + inward) ??
+      put(thing, { x, y: isUpright ? bottom - tall : from, w: wide, h: tall }, { lines, parts });
+    const { y } = box;
     for (const close of of('close')) put(close, hex(x + wide - inward - 8, y + 6 + inward / WIDE, TILE * 0.9));
     return box;
   }

@@ -34,6 +34,8 @@ export const ICONS = {
     isWhole: true,
   },
   facts: { path: 'M5 19.5v-6M12 19.5v-15M19 19.5v-9.5' },
+  form: { path: 'M4.6 16.4L3 7.6l5 3.6 4-6.4 4 6.4 5-3.6-1.6 8.8zM4.8 18.2h14.4v2.2H4.8z', isWhole: true },
+  aim: { path: 'M12 5.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5' },
   close: { path: 'M6 6l12 12M18 6L6 18' },
   check: { path: 'M5.5 12.5l4.3 4.5L18.5 7.5' },
   lock: {

@@ -12,6 +12,7 @@ import { createPainter } from '../client/hud/paint.ts';
 import { SKINS } from '../client/hud/skins.ts';
 import { pause, playing, type Seen } from '../client/hud/what.ts';
 import { stand } from '../client/hud/where.ts';
+import * as late from '../client/late.ts';
 import { createPlay } from '../client/play.ts';
 import { NO_ROOM } from '../client/scene/camera.ts';
 import { createNumbers } from '../client/scene/numbers.ts';
@@ -19,7 +20,6 @@ import { readPieces } from '../client/scene/reader.ts';
 import { createRenderer } from '../client/scene/scene.ts';
 import { createSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
-import { createSmallMap } from '../client/ui/smallmap.ts';
 import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
 import { command, newGame } from '../rules/game.ts';
 import { createTrials } from '../rules/trial.ts';
@@ -99,7 +99,7 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
       ...{ renderer, level, me: 0, state, pieces, calm: false, copy: copyFor('vi') },
       settings,
       hud: { boxOf: () => undefined, focus: () => false, glide: () => ({ x: 0, y: 0 }) },
-      ...{ all: () => [], isOnLand: () => true, isAwake: () => true, late: () => ({ createTrials, createSmallMap }) },
+      ...{ all: () => [], isOnLand: () => true, isAwake: () => true, late: () => late },
       isMissing: () => false,
       ...{ give: () => {}, say: () => {}, ring: () => {}, changed: () => {} },
     });

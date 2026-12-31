@@ -1,16 +1,18 @@
 // Acting on a chosen cell: which one it is, what was touched there, and what the next touch does. It gives no order to
 // the rules itself, and draws nothing: it says what stands around the cell (`things`) and on it (`preview`).
-import { lightOf, rangeOf, TOWERS } from '../content/units.ts';
-import { type Command, levelOf, type State, towerAt } from '../rules/game.ts';
+import { type FormId, statsOf } from '../content/forms.ts';
+import { lightOf, rangeOf } from '../content/units.ts';
+import { allowed, type Command, type State, towerAt } from '../rules/game.ts';
 import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import type { Trials } from '../rules/trial.ts';
-import { type Action, actionsOf, type Form, formsAt } from './hud/actions.ts';
+import { type Action, actionsOf, calledOf, type Form, formIn, formsAt, type Panel } from './hud/actions.ts';
 import { around, facts, type Looking } from './hud/chosen.ts';
 import { SURE_MS } from './hud/double.ts';
 import type { Hud } from './hud/hud.ts';
 import type { Thing } from './hud/what.ts';
 import type { Late } from './menus.ts';
+import { hasForms } from './scene/formed.ts';
 import type { LevelScene, Preview } from './scene/scene.ts';
 import type { Settings } from './settings/store.ts';
 import type { Copy } from './ui/copy.ts';
@@ -20,7 +22,7 @@ const FORESEE_MS = 40;
 
 export interface Acting {
   readonly chosen: Hex | undefined;
-  /** The panel with all about the chosen tower is open. */
+  /** A panel of the chosen tower is open. */
   readonly isBook: boolean;
   /** Another cell, or none. The chosen one again lets go of it, and so does one that can hold nothing. */
   choose(hex: Hex | undefined): void;
@@ -47,6 +49,12 @@ export interface Acting {
   forms(): Form[];
 }
 
+/** What of it comes after the first picture. */
+export type ActingLate = Pick<
+  Late,
+  'createTrials' | 'FORMS_WORDS' | 'aiming' | 'choosing' | 'firstOf' | 'meant' | 'moreAt'
+>;
+
 export interface ActingOf {
   readonly level: Level;
   readonly me: number;
@@ -60,7 +68,7 @@ export interface ActingOf {
   /** Nothing lies over the land. */
   isOnLand(): boolean;
   /** What came after the first picture, once it did. */
-  late(): Pick<Late, 'createTrials'> | undefined;
+  late(): ActingLate | undefined;
   /** That did not come, and nobody waits for it. */
   isMissing(): boolean;
   give(order: Command): void;
@@ -78,7 +86,9 @@ export function createActing(needs: ActingOf): Acting {
   let touched: { readonly id: string; readonly at: number } | undefined;
   /** What a mouse is on. */
   let pointed: string | undefined;
-  let isBook = false;
+  /** The panel that is open, and the last form that is looked at on it. */
+  let open: Panel | undefined;
+  let picked: FormId | undefined;
   let played: Trials | undefined;
   const trials = () => {
     played ??= late()?.createTrials(level);
@@ -86,7 +96,14 @@ export function createActing(needs: ActingOf): Acting {
   };
 
   const isOver = () => state().phase === 'won' || state().phase === 'lost';
-  const actions = (): Action[] => (chosen && !isOver() ? actionsOf(level, state(), me, chosen, copy) : []);
+  /** What there is to choose at a tower comes after the first picture: until then the card says that it is on its way. */
+  let more: ReturnType<ActingLate['moreAt']> | undefined;
+  const wordsNow = () => late()?.FORMS_WORDS[copy.locale];
+  const actions = (): Action[] => {
+    const words = wordsNow();
+    if (words) more ??= late()?.moreAt(words);
+    return chosen && !isOver() ? actionsOf(level, state(), me, chosen, copy, more) : [];
+  };
   const lookedAt = (list: readonly Action[]) => list.find(({ id }) => id === (touched?.id ?? pointed));
 
   function looking(): Looking | undefined {
@@ -103,6 +120,7 @@ export function createActing(needs: ActingOf): Acting {
         actions: list,
         at: at?.id,
         says: settings.get('says'),
+        forms: wordsNow(),
       },
       isReady: at?.asks ? touched !== undefined : at !== undefined,
       isPointed: touched === undefined,
@@ -111,12 +129,16 @@ export function createActing(needs: ActingOf): Acting {
   function things(): Thing[] {
     const seen = looking();
     if (!seen) return [];
-    return isBook ? facts(seen, copy) : around(seen, copy);
+    const { choosing, aiming } = late() ?? {};
+    const { forms: words } = seen;
+    if (open === 'form' && choosing && words) return choosing(seen, picked, hasForms(), words, copy);
+    if (open === 'aim' && aiming && words) return aiming(seen, words, copy);
+    return open ? facts(seen, copy) : around(seen, copy);
   }
   const forms = (): Form[] => (chosen ? formsAt(level, state(), chosen) : []);
 
   function letGo(): void {
-    [chosen, touched, pointed, isBook] = [undefined, undefined, undefined, false];
+    [chosen, touched, pointed, open, picked] = [undefined, undefined, undefined, undefined, undefined];
   }
 
   function arrange(): void {
@@ -140,18 +162,25 @@ export function createActing(needs: ActingOf): Acting {
    * half of a double click. Selling always asks.
    */
   function act(id: string, isDouble: boolean): void {
+    if (open) {
+      // What came under a finger that was still at the button before it: nobody has read it yet.
+      if (!isDouble) pressOn(id);
+      return;
+    }
     const action = actions().find((one) => one.id === id);
     if (!action) return;
-    if (!action.order) {
-      // It came under a finger that was still at what was there before.
+    if (action.opens) {
       if (isDouble) return;
       ring('press');
-      [isBook, touched, pointed] = [true, undefined, undefined];
+      [open, touched, pointed] = [action.opens, undefined, undefined];
+      const tower = chosen && towerAt(state(), chosen);
+      picked = open === 'form' && tower ? late()?.firstOf(level, state(), tower) : undefined;
       arrange();
       changed();
       hud.focus('close');
       return;
     }
+    if (!action.order) return;
     const isAgain = touched?.id === id;
     const isMeant = action.asks
       ? isAgain && performance.now() - (touched?.at ?? 0) > SURE_MS
@@ -166,12 +195,28 @@ export function createActing(needs: ActingOf): Acting {
     say(things().find((thing) => thing.id === 'card')?.says ?? '');
   }
 
+  /** On the panel of a choice: a tile shows a form, the button takes it; and one touch sets an aim. */
+  function pressOn(id: string): void {
+    const tower = chosen && towerAt(state(), chosen);
+    const means = tower && late()?.meant(id, tower, picked);
+    if (means && 'order' in means) {
+      if (allowed(level, state(), means.order)) give(means.order);
+      else ring('refused');
+    } else {
+      if (means) ({ picked } = means);
+      ring('press');
+      changed();
+    }
+    // Nothing is left to say of one that is taken: the tower is there.
+    say(things().find((thing) => thing.id === 'facts')?.says ?? '');
+  }
+
   /** What each tower is worth here is found before it is asked, one between two pictures, so that a card is there at once. */
   function foresee(cell: Hex, [form, ...rest]: readonly Form[]): void {
     if (!form || settings.get('says') !== 'worth') return;
     setTimeout(() => {
       if (chosen !== cell) return;
-      trials()?.worthOf(state(), cell, form.kind, form.level);
+      trials()?.worthOf(state(), cell, form.kind, form.level, form.form);
       foresee(cell, rest);
     }, FORESEE_MS);
   }
@@ -181,13 +226,13 @@ export function createActing(needs: ActingOf): Acting {
       return chosen;
     },
     get isBook() {
-      return isBook;
+      return open !== undefined;
     },
     choose(hex) {
       const cell = hex && level.map.byKey.get(hexKey(hex));
       const same = hex && chosen && sameHex(hex, chosen);
       // The land was moved so far that its buttons went: a tap on it brings them back.
-      const isAway = same && !isBook && !hud.boxOf(actions()[0]?.id ?? '');
+      const isAway = same && !open && !hud.boxOf(actions()[0]?.id ?? '');
       // A tap on the road, on a tree or on the chosen cell lets go of the choice.
       letGo();
       if (cell && (!same || isAway) && cell.ground === 'grass') {
@@ -197,14 +242,15 @@ export function createActing(needs: ActingOf): Acting {
       arrange();
       if (cell) {
         const tower = towerAt(state(), cell);
-        say(tower ? copy.level(copy.towers[tower.kind], tower.level + 1) : copy.cell[cell.ground]);
+        say(tower ? calledOf(formIn(tower), copy, wordsNow()) : copy.cell[cell.ground]);
       }
       changed();
       if (chosen) foresee(chosen, forms());
     },
     act,
     actAt(number) {
-      const action = isBook ? undefined : actions()[number - 1];
+      // On the panel of a choice they are its tiles.
+      const action = open ? things().filter(({ place }) => place === 'choice')[number - 1] : actions()[number - 1];
       if (!action) return;
       if (hud.boxOf(action.id)) act(action.id, false);
       else {
@@ -221,21 +267,22 @@ export function createActing(needs: ActingOf): Acting {
       changed();
     },
     stepBack() {
-      if (!isBook && !touched) return false;
-      const wasBook = isBook;
+      if (!open && !touched) return false;
+      const was = open;
       // Who closes it with keys goes on from where it was opened.
       const hadKeys = document.activeElement?.id === 'close';
-      [isBook, touched] = [false, undefined];
-      if (wasBook) arrange();
+      [open, picked, touched] = [undefined, undefined, undefined];
+      if (was) arrange();
       changed();
-      if (wasBook && hadKeys) hud.focus('act-facts');
+      if (was && hadKeys) hud.focus(`act-${was}`);
       return true;
     },
     letGo,
     done({ type }) {
       // One raises again and again, but builds elsewhere next. And who calls a wave has done reading: with a cell still
-      // chosen all of it would come at the slower time.
-      if (type !== 'upgrade') letGo();
+      // chosen all of it would come at the slower time. A last form ends it: now one looks at the tower. An aim is set
+      // while one compares.
+      if (type !== 'upgrade' && type !== 'aim') letGo();
       touched = undefined;
       arrange();
     },
@@ -246,9 +293,9 @@ export function createActing(needs: ActingOf): Acting {
       const tower = towerAt(state(), chosen);
       const list = actions();
       const at = lookedAt(list);
-      const form = at?.form;
-      const next = form && TOWERS[form.kind][form.level];
-      const now = tower ? levelOf(tower) : next;
+      const form = picked && tower ? { ...formIn(tower), form: picked } : at?.form;
+      const next = form && statsOf(form);
+      const now = tower ? statsOf(formIn(tower)) : next;
       const canBuild = at ? at.can === 'yes' : list.some(({ can }) => can === 'yes');
       return {
         hex: chosen,

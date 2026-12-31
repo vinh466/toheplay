@@ -3,7 +3,7 @@
 import type { WebGLRenderer } from 'three';
 import { type Command, command, type GameEvent, newGame, type State, step } from '../rules/game.ts';
 import type { Hour, Level } from '../rules/level.ts';
-import { type Acting, type ActingOf, createActing } from './acting.ts';
+import { type Acting, type ActingLate, type ActingOf, createActing } from './acting.ts';
 import { createClock } from './clock.ts';
 import type { Late } from './menus.ts';
 import { boundsOf, type Room } from './scene/camera.ts';
@@ -53,7 +53,7 @@ export interface PlayOf extends FromPage {
   /** The hub lets the game go on. */
   isAwake(): boolean;
   /** What came after the first picture, once it did. */
-  late(): Pick<Late, 'createTrials' | 'createSmallMap'> | undefined;
+  late(): (ActingLate & Pick<Late, 'createSmallMap'>) | undefined;
   /** Told of each scene of this game: the first, and the one with the models that came late. The game is not here yet. */
   opened?(scene: LevelScene, state: State): void;
 }

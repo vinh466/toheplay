@@ -8,6 +8,8 @@ import type { Deeds, Work } from '../../rules/tally.ts';
 import type { ValueOf } from '../settings/list.ts';
 import type { Copy } from '../ui/copy.ts';
 import { FIGURES_WORDS } from '../ui/figures-words.ts';
+import { FORMS_WORDS } from '../ui/forms-words.ts';
+import { calledOf, formIn } from './actions.ts';
 import { pictureOf } from './chosen.ts';
 import { drawHead, drawRow, drawSheet } from './figures-paint.ts';
 import type { Thing } from './what.ts';
@@ -203,8 +205,9 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
       const tower = state.towers.find((one) => hexKey(one) === key);
       const wave = seen.towers.get(key)?.wave ?? 0;
       if (!tower || !isShooterKind(tower.kind)) return [];
-      const name = copy.level(copy.towers[tower.kind], tower.level + 1);
-      const short = copy.towers[tower.kind];
+      const forms = FORMS_WORDS[copy.locale];
+      const name = calledOf(formIn(tower), copy, forms);
+      const short = tower.form ? name : copy.towers[tower.kind];
       const row = { kind: tower.kind, picture: pictureOf(tower), name, short, count: told(wave), share: wave / most };
       return [
         {
