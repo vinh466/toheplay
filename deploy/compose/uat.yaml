@@ -78,7 +78,7 @@ services:
         - CMD
         - node
         - -e
-        - fetch('http://127.0.0.1:7100/api/health/ready').then((a) => process.exit(a.ok ? 0: 1), () => process.exit(1))
+        - "fetch('http://127.0.0.1:7100/api/health/ready').then((a) => process.exit(a.ok ? 0: 1), () => process.exit(1))"
       interval: 30s
       start_period: 60s
       start_interval: 1s
@@ -107,7 +107,7 @@ services:
         - CMD
         - node
         - -e
-        - fetch('http://127.0.0.1:8080/healthz').then((a) => process.exit(a.ok ? 0: 1), () => process.exit(1))
+        - "fetch('http://127.0.0.1:8080/healthz').then((a) => process.exit(a.ok ? 0: 1), () => process.exit(1))"
       interval: 30s
       start_period: 30s
       start_interval: 1s
