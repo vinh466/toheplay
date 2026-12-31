@@ -365,7 +365,8 @@ design](../../research/2026-12-30-a-hud-of-its-own.md) is accepted
 - **It takes its size from the glass,** and everything on it has [one of six
   places](../../questions.md#q-068-where-does-each-thing-of-the-hud-stand).
 - **The first opening goes straight into level 1;** from then on one meets the title, with "Chơi tiếp" (go on).
-- **Levels are islands in one sea;** the camera dives into the chosen one.
+- **Levels are islands in one sea;** the camera dives into the chosen one. If the other islands have not come yet, the
+  title says so in one line and the first level can be played; no game under way and no lamp is lost.
 - **The pause is a honeycomb** around "Tiếp tục" (go on): new game, settings, leave, sound. A touch outside clears it,
   and one can look and build while time stands. A new game asks once more first: "Bỏ ván này?" (drop this game?) `[A]`.
 - **Held upright or sideways** `[A]`: every place has its spot for both, so the game no longer asks for one of them.
@@ -559,8 +560,8 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture | 220 kB gz | 217 | 209 |
-| Script beside and after it | – | 28: what reads the models, the settings, the sound | – |
+| Script before the first picture, by `gzip -9` | 220 kB gz | 217.2 | 209 |
+| Script beside and after it | – | 49: what reads the models 21, all screens after the first 16, damage and its figures 8, the sound 4, the levels after the first 1 | – |
 | Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.29: three loops of music 1.07, all other sounds 0.22 | – |
 | Fonts | 70 kB | 46 | 67 |
