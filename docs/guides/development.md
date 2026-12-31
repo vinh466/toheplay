@@ -262,7 +262,7 @@ merge there and says what to try. `scripts/uat.ts` wraps `deploy/compose/uat.yam
 | Command | What it does | Costs about |
 | --- | --- | --- |
 | `pnpm uat update` | Fetch `main`, build its three images, migrate, swap them in, prove the pages. It ends with the address and what is new. | 1 to 2 min; away for 4 s |
-| `pnpm uat up`, `down` | Start what is there; remove the containers. Accounts and saves stay. | 16 s, 4 s |
+| `pnpm uat up`, `down` | Start what is there; remove the containers. Accounts and saves stay. | 6 to 16 s, 4 s |
 | `pnpm uat status` | The commit that runs, how each service does, and what `main` has more. | seconds |
 | `pnpm uat invite` | An invite for a new player, `--label <text>` for a note; also `list` and `revoke <id>`. | seconds |
 | `pnpm uat logs` | Follow the logs; a service's name for one. | |
