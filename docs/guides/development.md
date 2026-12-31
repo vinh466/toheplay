@@ -458,24 +458,25 @@ pnpm conformance --part games    # one part alone: self-test, games or engines
    call to the origin private file system; a build without its service worker; a worker that passes every request to the
    network; and a `hello` that does not match the manifest. Four more are copies of the `hello` that holds the whole
    screen: one intact, one that never answers "back", one that never lets go, and one that cannot start without insets.
-   Two name a file on demand: one asks for it as it starts, one saves only once it has it. It fails unless each copy
-   fails exactly its matching checks (the list is `fixtures` in the script). It takes about five minutes, so on a
-   developer's machine it runs only when something it depends on differs from `origin/main`: the kit, the contract, the
-   SDK, `hello` and the packages it is built from, or the lockfile. In CI it always runs.
+   Four name a file on demand: one asks for it as it starts, one just before it sends `ready`, one has a worker that
+   fetches it by itself, and one saves only once it has it. It fails unless each copy fails exactly its matching checks
+   (the list is `fixtures` in the script). It takes about five minutes, so on a developer's machine it runs only when
+   something it depends on differs from `origin/main`: the kit, the contract, the SDK, `hello` and the packages it is
+   built from, or the lockfile. In CI it always runs.
 3. The suite, `packages/game-kit/src/cli.ts`: the game checks for every game,
    and the browser checks once.
 
 Then the checks a game brings of its own, its `engines` script. `--part self-test`, `--part games` (the suite) or
 `--part engines` runs one of these alone.
 
-The game checks, each a test per game and browser: the handshake within 10 s; the first `hello` matches the
-manifest; every game message passes `exactGameMessageSchema`; a save round-trips and every save is answered on the
-port; `pause` and `resume` reach the game, and a paused game does not save; no request leaves `/<version>/` on the
-game's origin; no cookie; no storage outside `save()`; plays offline after one online load; no CSP violation and no
-uncaught error. A game with `screen: "whole"` has three more (ADR-0018): it starts without `insets`; it answers `back`
-within a second, running and paused; after three at most it lets the player go. A game with `onDemand` has two more
-(ADR-0019): it asks for none of those files before `ready`; it starts, saves and is kept for offline from a copy of the
-build that lacks them.
+The game checks, each a test per game and browser: the handshake within 10 s; the first `hello` matches the manifest;
+every game message passes `exactGameMessageSchema`; a save round-trips and every save is answered on the port; `pause`
+and `resume` reach the game, and a paused game does not save; no request leaves `/<version>/` on the game's origin; no
+cookie; no storage outside `save()`; plays offline after one online load; no CSP violation and no uncaught error. A game
+with `screen: "whole"` has three more (ADR-0018): it starts without `insets`; it answers `back` within a second, running
+and paused; after three at most it lets the player go. A game with `onDemand` has two more (ADR-0019): it asks for none
+of those files before `ready`, and its worker for none by itself; it starts, saves and is kept for offline from a copy
+of the build that lacks them.
 
 - The cookie and storage checks record every write call in the game's frame and list its cookies and storage after
   the run, so they see only what a game does during the run (contract §11). Any call to the origin private file

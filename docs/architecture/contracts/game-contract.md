@@ -614,17 +614,20 @@ From v1 PRD §10.2, only what protocol 1 covers. Contrast, layout and the shell 
   game then fails the offline check unless its own worker does the same. A failure is not reported to the hub:
   protocol 1 has no message for it `[A]`.
 - **What it does.** Its scope is the game's folder, `/<version>/`. On install it stores every listed file, and the
-  install fails when one cannot be fetched. It answers a `GET` of a listed file from its cache, and from the network
-  when the entry is gone. Every other request goes to the network untouched, so the rule on requests above still
-  holds. On activate it deletes the caches of its own version that another build of that version left. Caches of
-  older versions stay until the browser evicts them `[A]`: one worker cannot know which versions of the game the hub
-  still frames, and how long the games host keeps an older version's folder is not decided yet, so a clean-up across
-  versions is open.
+  install fails when one cannot be fetched. It asks for the entry past the browser's HTTP cache, which keeps a game's
+  files for a year: otherwise a new build under an old version would keep the old entry, and with it a script that is
+  gone. It answers a `GET` of a listed file from its cache, and from the network when the entry is gone. Every other
+  request goes to the network untouched, so the rule on requests above still holds. On activate it deletes the caches of
+  its own version that another build of that version left. Caches of older versions stay until the browser evicts them
+  `[A]`: one worker cannot know which versions of the game the hub still frames, and how long the games host keeps an
+  older version's folder is not decided yet, so a clean-up across versions is open.
 - **Files on demand** (ADR-0019) are not stored on install. The first time the game asks for one, it comes from the
   network and is kept if it came whole (status 200); from then on it is there offline too. An error is passed on and not
-  kept, nor is a part of a file (206), which a media element asks for. Only in a game with such files the worker takes
-  over the open page as soon as it is active, or it would hear nothing of what is asked for during the first visit. What
-  was asked for before that is kept the next time it is fetched online.
+  kept, nor is a part of a file (206): a media element may ask for parts, so a game takes such a file with `fetch()`. A
+  file kept for one build goes with that build's cache. A page still open on an older build, after the host has a newer
+  one, may get a 404 for a file it had not asked for yet, and does without it. Only in a game with such files the worker
+  takes over the open page as soon as it is active, or it would hear nothing of what is asked for during the first
+  visit. What was asked for before that is kept the next time it is fetched online.
 - **Headers.** The games host serves `sw.js` with the headers of every other file, except `Cache-Control: no-cache`,
   so the browser checks it for an update; it sends no `Service-Worker-Allowed`, since the scope is the worker's own
   folder (O8). The CSP header, `sandbox` included, comes with it too: the worker registered, installed and served the
