@@ -23,6 +23,13 @@ export const ENTRY_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-
 export const COVER_PATTERN =
   /^[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*\.(?:png|jpe?g|webp|avif|svg)$/;
 
+/**
+ * A name in `onDemand` (ADR-0019): a relative path to a file inside the game's folder, with the same segments as
+ * `entry`. In the file's own name `*` stands for any part of it, so `assets/day-*.mp3` goes on fitting when a build
+ * gives the file another hash. In a folder's name it is refused.
+ */
+export const ON_DEMAND_PATTERN = /^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_*-][A-Za-z0-9._*-]*$/;
+
 /** How a game wants the screen held (ADR-0013). `any` lets the device decide. */
 export const ORIENTATIONS = ['any', 'portrait', 'landscape'] as const;
 export type Orientation = (typeof ORIENTATIONS)[number];
@@ -73,6 +80,7 @@ export const manifestSchema = z.strictObject({
   poster: z.optional(z.string().check(z.regex(COVER_PATTERN))),
   logo: z.optional(z.string().check(z.regex(COVER_PATTERN))),
   hook: z.optional(z.strictObject({ vi: hookSchema, en: hookSchema })),
+  onDemand: z.optional(z.array(z.string().check(z.regex(ON_DEMAND_PATTERN)))),
   budgets: z._default(
     z.strictObject({
       saveBytes: z._default(z.int().check(z.gte(1), z.lte(MAX_SAVE_BYTES)), DEFAULT_SAVE_BYTES),

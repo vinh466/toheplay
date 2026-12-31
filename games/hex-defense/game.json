@@ -10,5 +10,6 @@
   "logo": "logo.webp",
   "orientation": "any",
   "screen": "whole",
-  "capabilities": ["save"]
+  "capabilities": ["save"],
+  "onDemand": ["assets/day-*.mp3", "assets/dusk-*.mp3", "assets/night-*.mp3"]
 }

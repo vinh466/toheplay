@@ -110,6 +110,32 @@ const fixtures: Record<string, { from?: string; breakIt: (dir: string) => void; 
     breakIt: (dir) => editFile(join(dir, 'sw.js'), () => "self.addEventListener('fetch', () => {});\n"),
     fails: ['plays offline after one online load'],
   },
+  // Files on demand (ADR-0019): a game that asks for one as it starts, and one that saves only once it has it. The
+  // second cannot save offline either, for it never had the file.
+  'on-demand-early': {
+    breakIt: (dir) => {
+      nameOnDemand(dir, 'song.mp3');
+      addScript(dir, "fetch('./song.mp3').catch(() => {});\n");
+    },
+    fails: ['asks for none of its files on demand before ready'],
+  },
+  'on-demand-needed': {
+    breakIt: (dir) => {
+      nameOnDemand(dir, 'song.mp3');
+      changeSent(
+        dir,
+        `if (message.type === 'save' && !self.song) {
+    const sing = ({ ok }) => {
+      self.song = ok;
+      if (ok) this.postMessage(message);
+    };
+    fetch('./song.mp3').then(sing, () => {});
+    return;
+  }`,
+      );
+    },
+    fails: ['starts, saves and is kept for offline without', 'plays offline after one online load'],
+  },
   // A game that holds the whole screen, and three that hold it wrongly (ADR-0018, decision 7).
   'whole-screen': { from: wholeDist, breakIt: () => {}, fails: [] },
   'whole-silent': {
@@ -156,6 +182,12 @@ function addScript(dir: string, code: string): void {
   editFile(join(dir, 'index.html'), (html) =>
     html.replace('<script', '<script type="module" src="./leak.js"></script><script'),
   );
+}
+
+/** Adds a file to the copy that its manifest names as one fetched on demand. */
+function nameOnDemand(dir: string, name: string): void {
+  writeFileSync(join(dir, name), 'la la la');
+  editFile(join(dir, 'game.json'), (json) => JSON.stringify({ ...JSON.parse(json), onDemand: [name] }));
 }
 
 /** Runs `code` on each `message` the game sends over the session's port, before it goes. */

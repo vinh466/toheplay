@@ -1,9 +1,12 @@
 // The conformance checks of one built game against protocol 1, in each browser (decision C4 of packet K10; one origin
 // per game and the storage checks since packet K5a, H19). The CLI hands the games over in TOHE_CONFORMANCE_GAMES.
 // Spec: docs/architecture/contracts/game-contract.md.
-import { relative } from 'node:path';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { BACK_TIMEOUT_MS, exactGameMessageSchema, HANDSHAKE_TIMEOUT_MS, PROTOCOL_VERSION } from '@toheplay/contract';
+import { filesOnDemand, listBuildFiles } from '@toheplay/game-sdk/build';
 import { gamePath } from '../src/server.ts';
 import {
   builtFile,
@@ -56,9 +59,10 @@ for (const game of gamesFromEnv()) {
       save: unknown = null,
       theme: 'light' | 'dark' | null = 'light',
       insets = whole ? NOTCH : null,
+      from = servers,
     ) =>
-      openHub(page, servers, {
-        gameUrl: gameUrl(servers, manifest),
+      openHub(page, from, {
+        gameUrl: gameUrl(from, manifest),
         id: manifest.id,
         version: manifest.version,
         saveBytes: manifest.budgets.saveBytes,
@@ -269,6 +273,54 @@ for (const game of gamesFromEnv()) {
           free = answer?.stay === false || (await hub.record()).left;
         }
         expect(free, `the game still holds the player after ${MAX_BACKS} times "back"`).toBe(true);
+      });
+    }
+
+    // Only a game that names files on demand is asked for these (ADR-0019, decision 5).
+    if (manifest.onDemand) {
+      const onDemand = () => filesOnDemand(listBuildFiles(game.dist), manifest).map((file) => resolve(game.dist, file));
+
+      test('asks for none of its files on demand before ready', async ({ page }) => {
+        const files = onDemand();
+        const from = Date.now();
+        const hub = await open(page);
+        expect(await hub.waitForReady(), 'no ready within the handshake limit').toBe(true);
+        // One it asked for just before may still be under way.
+        await page.waitForTimeout(QUIET_MS);
+        const readyAt = (await hub.frameRecord()).readyAt ?? Number.POSITIVE_INFINITY;
+        const { origin, requests } = servers.games;
+        const early = requests
+          .filter(({ at }) => at >= from && at < readyAt)
+          .map(({ path }) => builtFile(`${origin}${path}`, `${origin}${prefix}`, game.dist))
+          .filter((file) => file !== undefined && files.includes(file));
+        expect(early, 'files on demand asked for before ready').toEqual([]);
+      });
+
+      test('starts, saves and is kept for offline without its files on demand', async ({ page }) => {
+        const files = onDemand();
+        const without = mkdtempSync(join(tmpdir(), 'toheplay-without-'));
+        cpSync(game.dist, without, { recursive: true, filter: (file) => !files.includes(file) });
+        const own = await startServers(without, manifest.version);
+        try {
+          const hub = await open(page, null, 'light', whole ? NOTCH : null, own);
+          expect(await hub.waitForReady(), 'no ready without the files on demand').toBe(true);
+          if (game.tap && manifest.capabilities.includes('save')) {
+            await tap(hub, game.tap);
+            expect(
+              await until(
+                () => savesSeen(hub),
+                (n) => n > 0,
+              ),
+              'no save without the files on demand',
+            ).toBeGreaterThan(0);
+          }
+          expect((await hub.frameRecord()).errors, 'uncaught errors in the game').toEqual([]);
+          const worker = await (await hub.gameFrame()).evaluate(waitForWorker, WORKER_WAIT_MS);
+          expect(worker, "the game's service worker, which must not need them").toBe('activated');
+        } finally {
+          await own.close();
+          rmSync(without, { recursive: true, force: true });
+        }
       });
     }
 

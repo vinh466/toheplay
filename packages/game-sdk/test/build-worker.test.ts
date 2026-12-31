@@ -82,6 +82,55 @@ describe('tohe-game-sw', () => {
     expect(buildHash(dir, ['index.html'])).not.toBe(buildHash(dir, ['game.json']));
   });
 
+  describe('files on demand (ADR-0019)', () => {
+    const loops = { 'assets/day-1.mp3': 'day', 'assets/night-1.mp3': 'night', 'assets/effects-1.mp3': 'effects' };
+    const naming = (onDemand: string[], extra: Record<string, string> = loops) =>
+      game({ ...extra, 'game.json': JSON.stringify({ ...manifest, onDemand }) });
+
+    it('stand in a list of their own, and every other file in the one of before', () => {
+      const { files, onDemand } = gameWorkerConfig(naming(['assets/night-*.mp3', 'assets/day-1.mp3', 'assets/day*']));
+      expect(onDemand).toEqual(['assets/day-1.mp3', 'assets/night-1.mp3']);
+      expect(files).toEqual(['assets/effects-1.mp3', 'assets/index-1.js', 'game.json', 'index.html']);
+    });
+
+    it('are none in a game that names none, whose worker is told nothing else than before', () => {
+      const dir = game(loops);
+      const { cache, versionPrefix, files, onDemand } = gameWorkerConfig(dir);
+      expect(onDemand).toEqual([]);
+      expect(files).toEqual(listBuildFiles(dir));
+      expect(cache).toBe(`${versionPrefix}${buildHash(dir, files)}`);
+    });
+
+    it('are in the hash that names the cache', () => {
+      const { cache } = gameWorkerConfig(naming(['assets/day-*.mp3']));
+      expect(gameWorkerConfig(naming(['assets/day-*.mp3'])).cache).toBe(cache);
+      const changed = naming(['assets/day-*.mp3'], { ...loops, 'assets/day-1.mp3': 'another day' });
+      expect(gameWorkerConfig(changed).cache).not.toBe(cache);
+    });
+
+    it.each([
+      ['no file', 'assets/dusk-*.mp3', 'fits no file of the build'],
+      ['only a part of a name', 'assets/day', 'fits no file of the build'],
+      ['a file in another folder', '*-1.mp3', 'fits no file of the build'],
+      ['a name with another letter for the dot', 'assets/day-1.mp', 'fits no file of the build'],
+      ['the entry', 'index.*', 'fits index.html'],
+      ['a script', 'assets/*', 'fits assets/index-1.js'],
+      ['a script of another kind', 'assets/a.mjs', 'fits assets/a.mjs'],
+      ['a style', 'assets/index-1.css', 'fits assets/index-1.css'],
+    ])('fail the build when a name fits %s', (_what, name, why) => {
+      const dir = naming([name], {
+        'assets/day-1.mp3': 'day',
+        'assets/day-1xmp': 'day',
+        ...(name.endsWith('.mjs') ? { 'assets/a.mjs': '' } : {}),
+        ...(name.endsWith('.css') ? { 'assets/index-1.css': '' } : {}),
+      });
+      expect(() => writeGameWorker(dir)).toThrow(`game.json: onDemand names "${name}", which ${why}`);
+      const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(main([dir])).toBe(1);
+      expect(said.mock.calls.join()).toContain(name);
+    });
+  });
+
   it('writes sw.js, whose configuration reads back, and rewrites its own sw.js', () => {
     const dir = game();
     const config = writeGameWorker(dir);
