@@ -343,7 +343,10 @@ export function startGame(given: GameOf): Roaming | undefined {
       menus.lookAway();
       board.say(copy.waveOn(play.state.wave));
       hearing.play(play.hour === 'night' && before !== 'night' ? 'nightfall' : 'wave');
-    } else hearing.play(order.type === 'upgrade' ? 'raise' : order.type);
+    } else {
+      const { type } = order;
+      hearing.play(type === 'upgrade' || type === 'form' ? 'raise' : type === 'aim' ? 'press' : type);
+    }
     hearing.tap();
     if (!isWaiting) stranded = undefined;
     keep();

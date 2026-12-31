@@ -36,6 +36,9 @@ export type Work = {
   since?: number;
 };
 
+/** Whose a blow is: a shot's, or a fire's that a shot left. */
+export type Whose = Pick<Shot, 'kind' | 'player' | 'from' | 'fired'>;
+
 /** Whose ice an enemy wears: the kind, the player, and the tower's cell unless it was sold. */
 export type Ice = readonly [kind: TowerKind, player: number, tower?: string];
 
@@ -68,7 +71,7 @@ function bookOf(tally: Tally, { wave, gold }: State): WaveBook {
 }
 const deedsOf = (tally: Tally, state: State, player: number): Deeds => bookOf(tally, state).players[player] as Deeds;
 /** The line of the tower that fired, if that one still stands. */
-function workOf({ towers }: Tally, { from, fired }: Shot): Work | undefined {
+function workOf({ towers }: Tally, { from, fired }: Whose): Work | undefined {
   const work = towers[hexKey(from)];
   return work && fired >= (work.since ?? 0) ? work : undefined;
 }
@@ -96,15 +99,15 @@ export function noteSold({ tally }: State, cell: Hex): void {
     if (tower === key) tally.ice[id] = [kind, player];
 }
 
-/** An enemy walks this step at half speed. */
-export function noteHeld(state: State, foe: Foe): void {
+/** An enemy walks this step at half speed, or stands still, which is two half steps. */
+export function noteHeld(state: State, foe: Foe, by: number): void {
   const { tally } = state;
   const ice = tally?.ice[foe.id];
   if (!tally || !ice) return;
   // By its places and not taken apart: this is asked for every enemy on ice at every step.
-  deedsOf(tally, state, ice[1]).held += 1;
+  deedsOf(tally, state, ice[1]).held += by;
   const work = ice[2] === undefined ? undefined : tally.towers[ice[2]];
-  if (work) work.held = (work.held ?? 0) + 1;
+  if (work) work.held = (work.held ?? 0) + by;
 }
 
 /** An enemy wears no ice any more: it walks freely, or is gone. */
@@ -112,8 +115,8 @@ export function noteFree({ tally }: State, { id }: Foe): void {
   if (tally?.ice[id]) delete tally.ice[id];
 }
 
-/** An enemy is held longer than it was, and by this shot. */
-export function noteIce({ tally }: State, shot: Shot, { id }: Foe): void {
+/** An enemy is held longer than it was or in ice that is more brittle, and by this shot. */
+export function noteIce({ tally }: State, shot: Whose, { id }: Foe): void {
   if (!tally) return;
   const { kind, player, from } = shot;
   tally.ice[id] = workOf(tally, shot) ? [kind, player, hexKey(from)] : [kind, player];
@@ -126,7 +129,7 @@ export function noteThrough(state: State, { kind }: Foe): void {
 }
 
 /** A blow: `took` is the health it cost, and `added` the part of it that only the ice made possible. */
-export function noteHit(state: State, shot: Shot, foe: Foe, took: number, added: number): void {
+export function noteHit(state: State, shot: Whose, foe: Foe, took: number, added: number): void {
   const { tally } = state;
   if (!tally) return;
   const deal = (kind: TowerKind, player: number, tower: Work | undefined, health: number) => {

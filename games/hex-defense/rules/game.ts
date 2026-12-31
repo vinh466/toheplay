@@ -1,22 +1,25 @@
 // The rules of Thủ Thành: a pure, fixed-step machine. It knows no map and no wave by name: it is given a level. The
 // same level and the same commands at the same steps give the same game on every engine; whole numbers only, no time, no randomness, no DOM. A player is an index from the start,
 // so two or three can share a map later with nothing here changed (ADR-0014, decision 7).
+import { AIMS, type Aim, CALM, type FormId, formOf, statsOf } from '../content/forms.ts';
 import {
   ENEMIES,
   type EnemyKind,
   isBoss,
+  isShooterKind,
   SELL_PERCENT,
   type ShooterKind,
   TOWERS,
   type TowerKind,
   type TowerLevel,
 } from '../content/units.ts';
-import { land } from './blows.ts';
+import { fall } from './blows.ts';
 import { act, paceOf } from './deeds.ts';
 import { type Hex, hexKey, sameHex } from './hex.ts';
 import type { Level } from './level.ts';
 import { type GameMap, placeOf, roadOf } from './map.ts';
-import { shoot } from './shooting.ts';
+import { formsFor, type Options, optionsFor } from './options.ts';
+import { aimOf, shoot } from './shooting.ts';
 import { newTally, noteBuilt, noteFree, noteHeld, noteSold, noteThrough, noteWave, type Tally } from './tally.ts';
 
 export type Phase = 'ready' | 'wave' | 'won' | 'lost';
@@ -32,6 +35,10 @@ export type Tower = {
   spent: number;
   /** Steps until it may shoot; 0 for one that never does. */
   cooldown: number;
+  /** What it became after its highest level, for good. */
+  form?: FormId;
+  /** Whom it takes first, if its player ever said so. */
+  aim?: Aim;
 };
 
 export type Foe = {
@@ -49,6 +56,10 @@ export type Foe = {
   slow: number;
   /** How often it did its deed. Only a boss has one, and only once it did. */
   done?: number;
+  /** Steps until it can be stopped again; it stands still while more than `CALM` of them are left. */
+  still?: number;
+  /** How much more every blow hurts it while it wears this ice, in percent. */
+  brittle?: number;
 };
 
 export type Shot = {
@@ -64,6 +75,15 @@ export type Shot = {
   at: Hex;
   readonly fired: number;
   readonly lands: number;
+  /** The form of the tower that shot it. */
+  readonly form?: FormId;
+};
+
+/** What a shot left burning on the road. */
+export type Fire = Pick<Shot, 'kind' | 'player' | 'from' | 'fired' | 'at'> & {
+  readonly form: FormId;
+  /** The step in which it burns for the last time. */
+  readonly until: number;
 };
 
 export type State = {
@@ -83,6 +103,10 @@ export type State = {
   towers: Tower[];
   foes: Foe[];
   shots: Shot[];
+  /** Only while something burns. */
+  fires?: Fire[];
+  /** What this game allows beyond towers of three levels; none where the level says nothing of it. */
+  readonly options?: Options;
   /** Who did what. Written here, never read; a machine that plays thousands of games does without. */
   readonly tally?: Tally;
 };
@@ -96,14 +120,24 @@ export type Command =
       readonly kind: TowerKind;
     }
   | { readonly type: 'upgrade' | 'sell'; readonly player: number; readonly q: number; readonly r: number }
+  /** A tower of the highest level becomes one of its last forms. */
+  | { readonly type: 'form'; readonly player: number; readonly q: number; readonly r: number; readonly form: FormId }
+  /** From now on a tower takes these first. */
+  | { readonly type: 'aim'; readonly player: number; readonly q: number; readonly r: number; readonly aim: Aim }
   | { readonly type: 'wave'; readonly player: number };
 
 /** What a step did, for the view and the sound. Never part of the state. */
 export type GameEvent =
-  /** The tower on `from` fired. */
-  | { readonly type: 'shot'; readonly kind: ShooterKind; readonly from: Hex }
+  /** The tower on `from` fired. `form` is here and below only where the tower has one. */
+  | { readonly type: 'shot'; readonly kind: ShooterKind; readonly from: Hex; readonly form?: FormId }
   /** A shot came down, on somebody or not. */
-  | { readonly type: 'landed'; readonly kind: ShooterKind; readonly at: Hex; readonly splash: number }
+  | {
+      readonly type: 'landed';
+      readonly kind: ShooterKind;
+      readonly at: Hex;
+      readonly splash: number;
+      readonly form?: FormId;
+    }
   /** An enemy was struck, one event for each; `kind`, `from` and `player` are the tower's. */
   | {
       readonly type: 'hit';
@@ -125,6 +159,9 @@ export type GameEvent =
       readonly isBlunted: boolean;
       /** It stood in the dark, which took its part. */
       readonly isDark: boolean;
+      readonly form?: FormId;
+      /** No shot struck it: it stands in a fire. */
+      readonly isFire?: true;
     }
   | { readonly type: 'kill'; readonly id: number; readonly kind: EnemyKind; readonly at: Hex }
   | { readonly type: 'leak'; readonly kind: EnemyKind }
@@ -132,7 +169,14 @@ export type GameEvent =
   | { readonly type: 'came' | 'deed'; readonly id: number; readonly kind: EnemyKind; readonly at: Hex }
   | { readonly type: 'wave-cleared' | 'won' | 'lost' };
 
-export function newGame(level: Level, players = 1, isTallied = true): State {
+export const newGame = (level: Level, players = 1, isTallied = true): State => start(level, {}, players, isTallied);
+
+/**
+ * A new game. What was chosen for it, where the level leaves that open, goes into its state here, once, and is never asked
+ * again.
+ */
+export function start(level: Level, chosen: Partial<Options>, players = 1, isTallied = true): State {
+  const options = optionsFor(level.options, chosen);
   return {
     level: level.id,
     step: 0,
@@ -145,12 +189,14 @@ export function newGame(level: Level, players = 1, isTallied = true): State {
     towers: [],
     foes: [],
     shots: [],
+    ...(options && { options }),
     ...(isTallied && { tally: newTally() }),
   };
 }
 
 export const towerAt = (state: State, hex: Hex): Tower | undefined => state.towers.find((tower) => sameHex(tower, hex));
-export const levelOf = (tower: Tower): TowerLevel => TOWERS[tower.kind][tower.level] as TowerLevel;
+/** The numbers it goes by. */
+export const levelOf = (tower: Tower): TowerLevel => statsOf(tower);
 export const upgradeCost = (tower: Tower): number | undefined => TOWERS[tower.kind][tower.level + 1]?.cost;
 export const sellValue = (tower: Tower): number => Math.floor((tower.spent * SELL_PERCENT) / 100);
 
@@ -166,8 +212,21 @@ export function allowed(level: Level, state: State, command: Command): boolean {
   }
   if (!tower || tower.player !== command.player) return false;
   if (command.type === 'sell') return true;
-  const cost = upgradeCost(tower);
-  return cost !== undefined && gold >= cost;
+  const raised = upgradeCost(tower);
+  const { options } = state;
+  if (command.type === 'aim') {
+    const { aim } = command;
+    // Who strikes all about itself takes nobody first.
+    const aims = isShooterKind(tower.kind) && !(tower.form && formOf(tower.form).isAround);
+    return options?.aims === true && aims && AIMS.includes(aim) && aim !== aimOf(tower);
+  }
+  if (command.type === 'form') {
+    const { form, player } = command;
+    if (raised !== undefined || tower.form || !formsFor(tower.kind, options).includes(form)) return false;
+    const isTaken = state.towers.some((other) => other.player === player && other.form === form);
+    return !(isTaken && options?.each === 'once') && gold >= formOf(form).cost;
+  }
+  return raised !== undefined && gold >= raised;
 }
 
 /** Applies a command to the state; says whether it was taken. */
@@ -198,9 +257,14 @@ export function command(level: Level, state: State, order: Command): boolean {
     noteSold(state, tower);
     return true;
   }
-  const cost = upgradeCost(tower) as number;
+  if (order.type === 'aim') {
+    tower.aim = order.aim;
+    return true;
+  }
+  const cost = order.type === 'form' ? formOf(order.form).cost : (upgradeCost(tower) as number);
   pay(cost);
-  tower.level += 1;
+  if (order.type === 'form') tower.form = order.form;
+  else tower.level += 1;
   tower.spent += cost;
   state.towers = [...state.towers];
   return true;
@@ -213,7 +277,7 @@ export function step(level: Level, state: State): GameEvent[] {
   if (state.phase === 'won' || state.phase === 'lost') return events;
   if (state.phase === 'wave') spawn(level, state, events);
   walk(map, state, events);
-  land(level, state, events);
+  fall(level, state, events);
   bestir(level, state, events);
   shoot(map, state, events);
   state.step += 1;
@@ -252,15 +316,23 @@ function spawn(level: Level, state: State, events: GameEvent[]): void {
   }
 }
 
+/** Whether it will not take a step now: frost has stopped it. */
+export const standsStill = ({ still = 0 }: Foe): boolean => still > CALM;
+
 function walk(map: GameMap, state: State, events: GameEvent[]): void {
   for (const foe of state.foes) {
     const pace = paceOf(foe);
-    foe.moved = foe.slow > 0 ? pace >> 1 : pace;
+    const isStill = standsStill(foe);
+    foe.moved = isStill ? 0 : foe.slow > 0 ? pace >> 1 : pace;
     foe.distance += foe.moved;
+    if (foe.still) foe.still -= 1;
+    if (foe.still === 0) delete foe.still;
     if (foe.slow === 0) continue;
-    noteHeld(state, foe);
+    noteHeld(state, foe, isStill ? 2 : 1);
     foe.slow -= 1;
-    if (foe.slow === 0) noteFree(state, foe);
+    if (foe.slow > 0) continue;
+    if (foe.brittle) delete foe.brittle;
+    noteFree(state, foe);
   }
   state.foes = state.foes.filter((foe) => {
     if (foe.distance < roadOf(map, foe).length) return true;
@@ -295,6 +367,7 @@ function settle(level: Level, state: State, events: GameEvent[]): void {
   if (state.phase !== 'wave' || state.foes.length > 0) return;
   if (state.step - state.waveStep <= waveLength(level, state.wave)) return;
   state.shots = [];
+  if (state.fires) delete state.fires;
   if (state.wave === level.waves.length) {
     state.phase = 'won';
     events.push({ type: 'won' });

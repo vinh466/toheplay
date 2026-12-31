@@ -1,53 +1,90 @@
 // Whom a tower takes, and its shot. A part of the step (game.ts).
-import { ENEMIES, isShooterKind, type Shooter, TOWERS } from '../content/units.ts';
-import type { Foe, GameEvent, State } from './game.ts';
-import { isNear, UNIT } from './hex.ts';
+import { type Aim, formOf, type LastForm, statsOf } from '../content/forms.ts';
+import { ENEMIES, isShooterKind, type Shooter } from '../content/units.ts';
+import type { Foe, GameEvent, State, Tower } from './game.ts';
+import { type Hex, isNear, lengthSquared, UNIT } from './hex.ts';
 import { type GameMap, placeOf, roadOf } from './map.ts';
+
+/** Whom a tower takes first: as its player said, or else its form, or else who is nearest to the keep. */
+export const aimOf = ({ aim, form }: Pick<Tower, 'aim' | 'form'>): Aim => aim ?? (form && formOf(form).aim) ?? 'keep';
+
+interface Place {
+  readonly foe: Foe;
+  readonly at: Hex;
+  /** How far it still has to the keep. */
+  readonly left: number;
+}
+/** Of two in reach the one with less of this is taken; of two with the same, who is nearer to the keep. */
+const RANKS: Readonly<Record<Aim, (place: Place, from: Hex) => number>> = {
+  keep: ({ left }) => left,
+  // By what it came with: who is nearly felled is not let go for a fresh one.
+  strongest: ({ foe }) => -foe.maxHealth,
+  tower: ({ at }, from) => lengthSquared(at.q - from.q, at.r - from.r),
+  last: ({ left }) => -left,
+};
 
 /** Whether frost would change how this one walks. */
 const holds = (foe: Foe): boolean => foe.slow === 0 && ENEMIES[foe.kind].hold > 0;
 
-/** Every tower that has rested takes one of those in its reach and shoots. */
+/** Every tower that has rested takes one of those in its reach, or several, and shoots. */
 export function shoot(map: GameMap, state: State, events: GameEvent[]): void {
   if (state.foes.length === 0) {
     for (const tower of state.towers) if (tower.cooldown > 0) tower.cooldown -= 1;
     return;
   }
-  const places = state.foes.map((foe) => ({
-    foe,
-    at: placeOf(map, foe),
-    // Roads differ in length, so who is nearest to the keep is counted from the keep.
-    left: roadOf(map, foe).length - foe.distance,
-  }));
+  const places = state.foes.map(
+    (foe): Place => ({
+      foe,
+      at: placeOf(map, foe),
+      // Roads differ in length, so who is nearest to the keep is counted from the keep.
+      left: roadOf(map, foe).length - foe.distance,
+    }),
+  );
   for (const tower of state.towers) {
     if (tower.cooldown > 0) {
       tower.cooldown -= 1;
       continue;
     }
-    const { kind } = tower;
+    const { kind, level, player, form } = tower;
     if (!isShooterKind(kind)) continue;
-    const level = TOWERS[kind][tower.level] as Shooter;
-    const from = { q: tower.q * UNIT, r: tower.r * UNIT };
-    // The one nearest to the keep; frost first takes one that still walks at full speed and that it can hold.
-    let best: (typeof places)[number] | undefined;
-    for (const place of places) {
-      if (!isNear(place.at, from, level.range)) continue;
-      const fresh = kind === 'frost' && holds(place.foe);
-      const bestFresh = kind === 'frost' && best !== undefined && holds(best.foe);
-      if (!best || (fresh && !bestFresh) || (fresh === bestFresh && place.left < best.left)) best = place;
+    const stats = statsOf(tower) as Shooter & Partial<LastForm>;
+    const { targets = 1, parts, isAround } = stats;
+    const middle = { q: tower.q * UNIT, r: tower.r * UNIT };
+    const rankOf = RANKS[aimOf(tower)];
+    const taken: Place[] = [];
+    for (let n = 0; n < targets; n++) {
+      let best: Place | undefined;
+      let [bestRank, bestFresh] = [0, false];
+      for (const place of places) {
+        if (!isNear(place.at, middle, stats.range) || taken.includes(place)) continue;
+        // Frost first takes those who still walk at full speed and that it can hold, whatever its aim.
+        const fresh = stats.slow > 0 && holds(place.foe);
+        const rank = rankOf(place, middle);
+        if (best) {
+          if (fresh !== bestFresh ? bestFresh : rank > bestRank) continue;
+          if (fresh === bestFresh && rank === bestRank && place.left >= best.left) continue;
+        }
+        [best, bestRank, bestFresh] = [place, rank, fresh];
+      }
+      if (!best) break;
+      taken.push(best);
     }
-    if (!best) continue;
-    tower.cooldown = level.wait;
-    state.shots.push({
-      kind,
-      level: tower.level,
-      player: tower.player,
-      from: { q: tower.q, r: tower.r },
-      target: best.foe.id,
-      at: best.at,
-      fired: state.step,
-      lands: state.step + level.flight,
-    });
-    events.push({ type: 'shot', kind, from: { q: tower.q, r: tower.r } });
+    if (taken.length === 0) continue;
+    tower.cooldown = stats.wait;
+    const from = { q: tower.q, r: tower.r };
+    const send = (target: number, at: Hex) =>
+      state.shots.push({
+        ...{ kind, level, player, from, target, at, fired: state.step, lands: state.step + stats.flight },
+        ...(form && { form }),
+      });
+    for (const { foe, at } of taken) {
+      if (!parts) send(foe.id, isAround ? middle : at);
+      // What would come down before the gate or in the keep is lost.
+      for (let i = 0; parts && i < parts.count; i++) {
+        const distance = foe.distance + Math.floor(((2 * i - parts.count + 1) * parts.apart) / 2);
+        if (distance >= 0 && distance < roadOf(map, foe).length) send(foe.id, placeOf(map, { ...foe, distance }));
+      }
+    }
+    events.push({ type: 'shot', kind, from, ...(form && { form }) });
   }
 }
