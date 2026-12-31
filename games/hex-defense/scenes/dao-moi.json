@@ -1,0 +1,22 @@
+{
+  "version": 3,
+  "rules": 6,
+  "speed": 1,
+  "settings": { "all": {}, "maps": {} },
+  "lamps": {},
+  "hash": "b2728741f3712dcb8407f5cf111dd4fd9e9f03fac56bc76f3c1e981cc2c25f6c",
+  "game": {
+    "level": "first",
+    "step": 0,
+    "phase": "ready",
+    "lives": 20,
+    "gold": [150],
+    "wave": 0,
+    "waveStep": 0,
+    "nextId": 1,
+    "towers": [],
+    "foes": [],
+    "shots": [],
+    "tally": { "waves": [], "towers": {}, "ice": {} }
+  }
+}

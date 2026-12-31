@@ -1,0 +1,91 @@
+// The moments a person or an agent wants to begin at, as saves (packet dev-form, V9). A bot plays up to them by the
+// game's own rules, so a change of the rules or of a level, which drops every game under way, costs one command:
+//
+//   node apps/play/dev/scenes/make.ts hex-defense
+import { playerOf } from '../../../../games/hex-defense/bots/player.ts';
+import type { Lamps } from '../../../../games/hex-defense/client/campaign.ts';
+import { readSave, writeSave } from '../../../../games/hex-defense/client/save.ts';
+import { LEVELS } from '../../../../games/hex-defense/content/levels.ts';
+import { isBoss } from '../../../../games/hex-defense/content/units.ts';
+import {
+  type Command,
+  command,
+  type GameEvent,
+  newGame,
+  type State,
+  step,
+} from '../../../../games/hex-defense/rules/game.ts';
+import type { Level } from '../../../../games/hex-defense/rules/level.ts';
+
+/** Steps in a second. */
+const SECOND = 20;
+
+/** A save of a player who is in this game, and held the islands before it. */
+function saveOf(game: State): unknown {
+  const before = LEVELS.slice(
+    0,
+    LEVELS.findIndex(({ id }) => id === game.level),
+  );
+  const lamps: Lamps = Object.fromEntries(before.map(({ id }) => [id, ['held']]));
+  return writeSave({ ...readSave(undefined, LEVELS), lamps, game }, LEVELS);
+}
+
+type Seen = (state: State, events: readonly GameEvent[]) => boolean;
+
+/**
+ * Plays a level as the good bot does and stops as soon as `isIt` says so, or `early` steps before. With another seed
+ * the bot may lose first; then somebody has to look at it.
+ */
+function playedTo(level: Level, isIt: Seen, early = 0): State {
+  const orders: [at: number, order: Command][] = [];
+  playerOf(level)('good', 1, { tape: ({ step: at }, order) => orders.push([at, order]) });
+  // The same game once more, by its orders: the bot's own keeps no tally, and the player's does.
+  const state = newGame(level);
+  const past: State[] = [];
+  for (;;) {
+    while (orders[0]?.[0] === state.step) command(level, state, (orders.shift() as [number, Command])[1]);
+    // It blows the horn as soon as it has built, and tells nobody.
+    if (state.phase === 'ready') command(level, state, { type: 'wave', player: 0 });
+    past.push(structuredClone(state));
+    if (isIt(state, step(level, state))) return past.at(-1 - early) as State;
+    if (past.length > early) past.shift();
+    if (state.phase === 'won' || state.phase === 'lost') throw new Error(`${level.id} was over before the moment came`);
+  }
+}
+
+const levelWith = (isIt: (level: Level) => boolean): Level => {
+  const found = LEVELS.find(isIt);
+  if (!found) throw new Error('no level has what this moment needs');
+  return found;
+};
+
+/** Each scene by its name. */
+export const MOMENTS: Readonly<Record<string, () => unknown>> = {
+  /** An island nobody has touched: no tower, no wave. */
+  'dao-moi': () => saveOf(newGame(levelWith(() => true))),
+
+  /** The fifth wave of the first island, with a crowd on the road and towers that shoot. */
+  'giua-dot': () =>
+    saveOf(
+      playedTo(
+        levelWith(() => true),
+        ({ wave, foes, shots }) => wave === 5 && foes.length >= 6 && shots.length > 0,
+      ),
+    ),
+
+  /** Two seconds more, and the first boss there is comes through its gate. */
+  'trum-toi': () =>
+    saveOf(
+      playedTo(
+        levelWith(({ waves }) => waves.some(({ groups }) => groups.some(({ enemy }) => isBoss(enemy)))),
+        (_, events) => events.some(({ type }) => type === 'came'),
+        2 * SECOND,
+      ),
+    ),
+};
+
+/** Why the game would not go on from this save, by the very reader it has; `undefined` when it does. */
+export const whyNot = (save: unknown): string | undefined =>
+  readSave(save, LEVELS).game
+    ? undefined
+    : 'it has no game under way, or one of other rules or of a level that changed';

@@ -6,8 +6,16 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/*/game.json"],
       "env": ["VITE_TOHE_GAME_ORIGINS", "TOHE_PLAY_E2E"]
     },
+    "typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/hex-defense/{bots,client,content,rules}/**"]
+    },
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/*/game.json"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/games/*/game.json",
+        "$TURBO_ROOT$/games/*/scenes/**",
+        "$TURBO_ROOT$/games/hex-defense/{bots,client,content,rules}/**"
+      ]
     },
     "dev": {
       "dependsOn": ["^build"],
