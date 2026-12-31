@@ -97,8 +97,8 @@ for pictures and page texts go to files.
   look again.
   - Frame by frame is too slow here: 0.2 s of play took 0.8 s. Let the clock run in real time and hold it again.
   - The clock is the page's, not the game's. Thủ Thành takes at most 100 ms from one frame, and this machine draws
-    without a graphics card, so after 7 s on the clock the enemies had walked less than that. An agent must read how far
-    the game is, not count.
+    without a graphics card: in 7 s on the clock two more enemies came, where one every 1.4 s makes five. An agent must
+    read how far the game is, not count, and it cannot judge how smooth a game is.
   - Held, an ordinary click waits for ever for the button to stand still; the tool has to press in another way.
 - **A game that tells its own state** as text is a known pattern among agents' tools. It would change the contract (T3),
   and nothing tried here needed it. Later, if a game does.
