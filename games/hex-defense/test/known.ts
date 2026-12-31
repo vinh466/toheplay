@@ -3,7 +3,7 @@
 // and WebKit in engines.ts. No Node or DOM here: the same file runs in all three.
 import { LEVELS } from '../content/levels.ts';
 import type { TowerKind } from '../content/units.ts';
-import { command, fingerprint, newGame, step } from '../rules/game.ts';
+import { command, fingerprint, newGame, type State, step } from '../rules/game.ts';
 import { type Level, RULES, readLevel } from '../rules/level.ts';
 import { type Habits, playBot } from './bot.ts';
 import crossroads from './levels/crossroads.json' with { type: 'json' };
@@ -28,7 +28,7 @@ const plansOf = ({ towers }: Level) =>
 /** The whole game in one number. */
 function trace(level: Level, plan: readonly TowerKind[], width: number, habits?: Habits): number {
   const { log } = playBot(level, plan, width, habits);
-  const state = newGame(level);
+  let state = newGame(level);
   let next = 0;
   let sum = 0x811c9dc5;
   const fold = () => {
@@ -39,7 +39,9 @@ function trace(level: Level, plan: readonly TowerKind[], width: number, habits?:
       command(level, state, order[1]);
       next += 1;
     }
-    step(level, state);
+    const isDeed = step(level, state).some(({ type }) => type === 'deed');
+    // Saved in the middle of what a boss does, and read again, a game goes on the same.
+    if (isDeed) state = JSON.parse(JSON.stringify(state)) as State;
     if (state.step % 100 === 0) fold();
   }
   fold();
