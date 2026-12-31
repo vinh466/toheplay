@@ -185,9 +185,9 @@ MVP; in the game since level 3. All numbers `[A]`, tried with bots; the owner's 
   dark does.
 - **The owner on it,** 2026-12-31, after playing: "cơ chế đền tốt, tôi thấy nâng cấp đèn khá dễ" (the lamps work well;
   I find raising them rather easy).
-- **Open** `[A]`: whether raising a lamp should cost more; whether lamps matter to people as much as to the bots; in snow
-  a lit road alone is only 1.48 times as bright as a dark one (elsewhere 1.7), so look again before the first night in
-  snow; the small map stays by day.
+- **Open** `[A]`: whether raising a lamp should cost more; whether lamps matter to people as much as to the bots; in
+  snow a lit road alone is only 1.48 times as bright as a dark one (elsewhere 1.7), so look again before the first night
+  in snow; the small map stays by day.
 
 ### Maps
 
