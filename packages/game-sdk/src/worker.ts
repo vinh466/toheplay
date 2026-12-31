@@ -29,8 +29,10 @@ export interface GameWorkerConfig {
   readonly cache: string;
   /** The start of the name of every cache of this version, `tohe-game:<version>:`. */
   readonly versionPrefix: string;
-  /** Every file of the build but the worker itself, relative to the worker's folder. */
+  /** The files of the build that are stored at install, relative to the worker's folder. */
   readonly files: readonly string[];
+  /** The other files of the build, fetched only when the game asks for them (ADR-0019). Mostly none. */
+  readonly onDemand: readonly string[];
 }
 
 /**

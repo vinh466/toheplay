@@ -13,6 +13,7 @@ const config: GameWorkerConfig = {
   cache: 'tohe-game:0.1.0:aaaa',
   versionPrefix: 'tohe-game:0.1.0:',
   files: ['assets/index-1.js', 'game.json', 'index.html'],
+  onDemand: [],
 };
 
 /** Cache Storage in memory: cache name → URL → body. */
