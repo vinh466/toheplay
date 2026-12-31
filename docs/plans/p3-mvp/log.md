@@ -774,3 +774,14 @@ Append-only. Newest last.
   The release's images stood in 15 s and kept accounts and saves through an update of 3 s; a changed game was seen after
   2 to 8 s with the save kept; an agent played Thủ Thành on both with Playwright's own commands and could hold time
   without any change to the game. Waits for the owner: Q-073 (which turns Q-003 round) and Q-074.
+- **2027-01-01. The owner on the two forms:** "ok tốt, ở phần dev bạn hãy research và brainstorming giải pháp ổn và hiệu
+  quả nhé, đay sẽ là flow mà bạn (Agent) sẽ sử dụng đẻ phát triển đó, có thể xong bạn sẽ đây rleen UAT cho tôi chơi, ổn
+  chứ" (good; for the dev part, research and think up a solution that is sound and efficient, for it is the flow you,
+  the agent, will develop with; when something is done you put it on UAT for me to play). Read as yes to both forms and
+  to the phone by a real domain once `uat` stands: [ADR-0020](../../decisions/0020-uat-and-dev-on-this-machine.md),
+  which turns Q-003 round for this machine.
+- **2027-01-01. The dev form was tried a second time, as an agent's own loop**
+  ([research](../../research/2027-01-01-the-agents-dev-loop.md)): built when asked for in a process that stays (0.1 to
+  0.6 s instead of 1.8), ready after 5 s instead of 20, one call from a changed file to a picture in the middle of a
+  wave in 6 s, time held between calls without losing any of the game's. Two packets:
+  [`uat-stack`](packets/uat-stack.md) and [`dev-form`](packets/dev-form.md), side by side with `td-forms`.
