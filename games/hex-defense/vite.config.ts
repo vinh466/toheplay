@@ -71,18 +71,54 @@ export function withoutSketches(): Plugin {
 }
 
 /**
- * Parts of Three.js's shaders that only its standard and physical materials take in. The game has none of these: its
+ * What Three.js brings for materials the game does not have: shaders, by their names in its `ShaderChunk`. The game's
  * light is a plain one. `test/shaders.test.ts` looks into the shaders of every material the game does use.
  */
 export const LEFT_OUT = [
+  // The standard and the physical material.
+  'meshphysical_vert',
+  'meshphysical_frag',
   'lights_physical_pars_fragment',
   'lights_physical_fragment',
   'transmission_pars_fragment',
   'transmission_fragment',
+  'iridescence_pars_fragment',
   'iridescence_fragment',
+  'clearcoat_pars_fragment',
+  'clearcoat_normal_fragment_begin',
+  'clearcoat_normal_fragment_maps',
+  'roughnessmap_pars_fragment',
+  'roughnessmap_fragment',
+  'metalnessmap_pars_fragment',
+  'metalnessmap_fragment',
+  // Shining, drawn, moulded, and the one that shows which way a side looks.
+  'meshphong_vert',
+  'meshphong_frag',
+  'lights_phong_pars_fragment',
+  'lights_phong_fragment',
+  'meshtoon_vert',
+  'meshtoon_frag',
+  'lights_toon_pars_fragment',
+  'lights_toon_fragment',
+  'gradientmap_pars_fragment',
+  'meshmatcap_vert',
+  'meshmatcap_frag',
+  'meshnormal_vert',
+  'meshnormal_frag',
+  // Points, sprites and dashed lines.
+  'points_vert',
+  'points_frag',
+  'map_particle_pars_fragment',
+  'map_particle_fragment',
+  'sprite_vert',
+  'sprite_frag',
+  'linedashed_vert',
+  'linedashed_frag',
 ];
+/** A table of numbers that packs badly, and that only the standard and the physical material look into. */
+const TABLE = /^const DATA = new Uint16Array\( \[[\s\dxa-f,]*\] \);$/m;
 
-/** Leaves them out, 7 kB of what a phone waits for before the first picture. */
+/** Leaves them out, 11 kB of what a phone waits for before the first picture. */
 function withoutUnusedShaders(): Plugin {
   return {
     name: 'toheplay-without-unused-shaders',
@@ -92,13 +128,22 @@ function withoutUnusedShaders(): Plugin {
       filter: { id: /\/three\/build\/three\.module\.js$/ },
       handler(source) {
         let code = source;
-        for (const name of LEFT_OUT) {
-          const part = new RegExp(`^var ${name} = "(?:[^"\\\\]|\\\\.)*";$`, 'm');
+        const replace = (what: string, part: RegExp, by: string) => {
           // A new Three.js may name them otherwise. Then someone must look.
-          if (!part.test(code))
-            this.error(`three has no shader part "${name}" any more: see LEFT_OUT in vite.config.ts`);
-          code = code.replace(part, `var ${name} = "#error left out of this build, see vite.config.ts";`);
+          if (!part.test(code)) this.error(`three has no ${what} any more: see LEFT_OUT in vite.config.ts`);
+          code = code.replace(part, () => by);
+        };
+        for (const name of LEFT_OUT) {
+          // A whole shader lies under another name than the one it is asked for by.
+          const kept = new RegExp(`^\\t${name}: ([\\w$]+),?$`, 'm').exec(code)?.[1] ?? name;
+          const part = new RegExp(`^(?:var|const) ${kept.replace('$', '\\$')} = "(?:[^"\\\\]|\\\\.)*";$`, 'm');
+          replace(
+            `shader part "${name}"`,
+            part,
+            `const ${kept} = "#error left out of this build, see vite.config.ts";`,
+          );
         }
+        replace('table for the physical material', TABLE, 'const DATA = new Uint16Array( 0 );');
         return { code, map: null };
       },
     },
