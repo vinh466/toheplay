@@ -1,7 +1,7 @@
 // The agent's player (packet dev-form, V6 to V9): signs in once, does one step after the other, and says after each what
 // came of it. What went wrong since the last call stands at the end of each answer.
 import { randomBytes } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, BrowserContext } from '@playwright/test';
 import { GAME_HOST_PREFIX } from '@toheplay/contract';
@@ -13,7 +13,7 @@ import { DEV_FOLDER, repoRoot } from '../place.ts';
 import { isKnown } from '../scenes/of.ts';
 import { type Account, beginSignIn, ensurePlayer } from '../sign-in.ts';
 import { openDevice, type State } from './browser.ts';
-import { giveSave, readScene, whyNotGiven, whyNotTaken, writeScene } from './scenes.ts';
+import { giveSave, readScene, sceneFile, whyNotGiven, whyNotTaken, writeScene } from './scenes.ts';
 import { Screen, SETTLE_MS } from './screen.ts';
 import { limitOf, type Step } from './steps.ts';
 import type { Target } from './target.ts';
@@ -58,6 +58,8 @@ export class Player {
   /** The builds the open page is made of, by part. */
   private readonly builds = new Map<string, string>();
 
+  /** Pictures nobody gave a name are counted on, so that a call does not write over those of the one before. */
+  private shots = 0;
   private readonly limit: (step: Step) => number;
 
   /** `limit`: how many seconds a step may take. */
@@ -89,7 +91,6 @@ export class Player {
     const said: string[] = [];
     let isWell = true;
     let isStuck = false;
-    let shots = 0;
     for (const step of steps) {
       const from = performance.now();
       const { verb, ...what } = step;
@@ -97,7 +98,7 @@ export class Player {
       const title = `> ${[verb.replace('-at', ''), words.join(verb === 'scene' ? '/' : ',')].filter(Boolean).join(' ')}`;
       const took = () => `  [${((performance.now() - from) / 1000).toFixed(1)} s]`;
       try {
-        const named = step.verb === 'shot' && !step.name ? { ...step, name: `shot-${++shots}` } : step;
+        const named = step.verb === 'shot' && !step.name ? { ...step, name: `shot-${++this.shots}` } : step;
         const lines = await within(this.limit(step), this.one(named));
         said.push(`${title}${took()}`, ...lines.map(indented));
       } catch (error) {
@@ -132,7 +133,10 @@ export class Player {
       case 'key':
         return this.changed(() => this.here.key(step.key));
       case 'run':
-        return this.changed(async () => this.here.pass(step.seconds * 1000), 0);
+        return this.changed(async () => {
+          await this.here.pass(step.seconds * 1000);
+          await this.here.drawn();
+        }, 0);
       case 'see':
         return this.here.words();
       case 'shot': {
@@ -219,8 +223,13 @@ export class Player {
     if (!game) throw new Error('no game is open');
     const save = await this.here.save();
     if (!save) throw new Error('the game has not saved anything yet');
-    const file = await writeScene({ root: repoRoot, game, scene }, save.data);
-    return [file, `the game's last save, of ${save.ago.toFixed(1)} s ago`];
+    const at = { root: repoRoot, game, scene };
+    const isAnother = existsSync(sceneFile(at));
+    const file = await writeScene(at, save.data);
+    return [
+      `${file}${isAnother ? ' (in place of the one there was)' : ''}`,
+      `the game's last save, of ${save.ago.toFixed(1)} s ago`,
+    ];
   }
 
   /** Does something, lets it come to rest, and says which words are others now. */

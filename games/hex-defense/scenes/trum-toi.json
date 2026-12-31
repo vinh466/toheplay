@@ -2,7 +2,7 @@
   "version": 3,
   "rules": 6,
   "speed": 1,
-  "settings": { "all": {}, "maps": {} },
+  "settings": { "all": { "picture.touch": "fine", "picture.mouse": "fine" }, "maps": {} },
   "lamps": { "first": ["held"], "ho-giua-lang": ["held"], "nga-ba": ["held"] },
   "hash": "be99ecbc7c4500ebcf22fa7320b8bfb17e21206f76ca683bce3a64dc8986bb65",
   "game": {

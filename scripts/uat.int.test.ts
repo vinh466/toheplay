@@ -1,4 +1,4 @@
-// node --test scripts/uat.test.ts
+// node --test scripts/uat.int.test.ts
 // `pnpm uat` as the owner runs it, on a stand-in for Docker: what matters here is what is left when something fails.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';

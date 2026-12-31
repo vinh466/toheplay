@@ -12,8 +12,12 @@ import { linesOf } from './words.ts';
 const STEP_MS = 100;
 /** The clock can only be held at a time that has not come yet, on a busy machine too. */
 const AHEAD_MS = 1500;
-/** What a tap sets off has mostly come to rest after this. */
-export const SETTLE_MS = 300;
+const MOST_AHEAD_MS = 10_000;
+/**
+ * What a tap sets off has mostly come to rest after this. It is also what lies between two taps in one call: less than
+ * half a second is a double tap or a finger that slipped, and a game may rightly not take it for an answer.
+ */
+export const SETTLE_MS = 600;
 /** How long a game may take to run. */
 const PATIENCE_MS = 25_000;
 /** What a finger looks for, in the order of who is meant when two have the same words. */
@@ -85,14 +89,31 @@ export class Screen {
   }
 
   private async hold(): Promise<void> {
-    const times = await Promise.all(this.page.frames().map((frame) => frame.evaluate(() => Date.now()).catch(() => 0)));
-    await this.page.clock.pauseAt(new Date(Math.max(...times) + AHEAD_MS));
+    for (let ahead = AHEAD_MS; ; ahead *= 2) {
+      const frames = this.page.frames();
+      const times = await Promise.all(frames.map((frame) => frame.evaluate(() => Date.now()).catch(() => 0)));
+      try {
+        await this.page.clock.pauseAt(new Date(Math.max(...times) + ahead));
+        break;
+      } catch (error) {
+        // The machine was so busy that this time has gone by already.
+        if (ahead > MOST_AHEAD_MS || !/to the past/.test(String(error))) throw error;
+      }
+    }
     await this.pass(SETTLE_MS);
   }
 
   /** Lets so much time go by, as fast as the machine draws it. */
   async pass(ms: number): Promise<void> {
     for (let gone = 0; gone < ms; gone += STEP_MS) await this.page.clock.fastForward(Math.min(STEP_MS, ms - gone));
+  }
+
+  /**
+   * Waits until all pictures asked for are drawn. Time goes by faster than this machine draws a whole land, and without
+   * this the next step that needs a picture would wait for hundreds of them, and look as if it had no end.
+   */
+  async drawn(): Promise<void> {
+    await this.page.screenshot({ clip: { x: 0, y: 0, width: 1, height: 1 } });
   }
 
   /** The words on the screen: the hub's, then the game's. */

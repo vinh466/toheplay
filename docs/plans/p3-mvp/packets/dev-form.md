@@ -58,7 +58,7 @@ why; what a game that is not built with Vite would need.
 
 How it is used is in the [guide](../../../guides/development.md#the-agents-loop). On this machine: ready after 4 s; one
 call with a scene, a tap, five seconds of a wave and a picture 15 s the first time, when the browser starts, and about
-3 s after that; `pnpm check` 15 to 30 s, a minute when nothing is in turbo's cache.
+3 s after that; `pnpm check` 6 s and the tests of what changed, a minute when nothing is in turbo's cache.
 
 - **V1:** a form runs only if the one at the port in `.dev/dev.json` answers with the pid written there, so a file left
   behind by one that was killed, or a foreign program with its pid, misleads nobody.
@@ -72,4 +72,10 @@ call with a scene, a tap, five seconds of a wave and a picture 15 s the first ti
   a package that its types and tests read: `scripts/check.test.ts` finds one it does not know.
 - **`pnpm lab open` is gone,** and with it the front server of the tests that only it used (ADR-0020).
 - **The second reader** found seven ways in which it could say something untrue or hang; all are mended.
+- **An agent new to the repository** did seven tasks with the guide alone, on a branch with a planted fault: it saw the
+  fault within half a minute of play and had mended and proven it a minute and a half later. What held it up is mended
+  too: `pnpm check` had been green with that fault, whose test stood in a slow file; a sale could not be confirmed in
+  one call, for the game rightly takes no answer within half a second; time could not be held on a busy machine; `run`
+  returned while hundreds of pictures still waited to be drawn, and the next step paid for them; and the kept scenes
+  turned to the simple picture after a wave.
 - **Not tried:** WebKit; a disk that is full; a PostgreSQL that goes away in the middle.

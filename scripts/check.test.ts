@@ -1,7 +1,7 @@
 // node --test scripts/check.test.ts
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { globSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { test } from 'node:test';
 import { CHECKS } from './check.ts';
@@ -26,6 +26,11 @@ test('only the tests leave files out, and only by the two names a slow file has'
   const own = argsOf('tests').slice(argsOf('tests').indexOf('--') + 1);
   assert.deepEqual(own.slice(0, 4), ['--project', '!slow', '--exclude', '**/*.int.test.ts']);
   assert.equal(own.filter((arg) => arg === '--exclude' || arg === '--project').length, 2);
+  // Those of the scripts too, and `pnpm check:scripts` runs every one.
+  const all = globSync('scripts/*.test.ts', { cwd: root });
+  const quick = globSync(argsOf('scripts').at(-1) ?? '', { cwd: root });
+  assert.deepEqual(quick.toSorted(), all.filter((file) => !file.endsWith('.int.test.ts')).toSorted());
+  assert.ok(quick.length > 0 && quick.length < all.length);
 });
 
 interface Plan {

@@ -20,6 +20,13 @@ import type { Level } from '../../../../games/hex-defense/rules/level.ts';
 /** Steps in a second. */
 const SECOND = 20;
 
+/**
+ * The fine picture, as if the player had chosen it. After a whole wave the game asks how many pictures a second there
+ * were, and the agent's clock makes ten (player/screen.ts): it would take the machine for a weak phone, turn to the simple
+ * picture and draw everything anew, and whoever judges the looks would judge the wrong ones.
+ */
+const FINE = { all: { 'picture.touch': 'fine', 'picture.mouse': 'fine' }, maps: {} };
+
 /** A save of a player who is in this game, and held the islands before it. */
 function saveOf(game: State): unknown {
   const before = LEVELS.slice(
@@ -27,7 +34,7 @@ function saveOf(game: State): unknown {
     LEVELS.findIndex(({ id }) => id === game.level),
   );
   const lamps: Lamps = Object.fromEntries(before.map(({ id }) => [id, ['held']]));
-  return writeSave({ ...readSave(undefined, LEVELS), lamps, game }, LEVELS);
+  return writeSave({ ...readSave(undefined, LEVELS), settings: FINE, lamps, game }, LEVELS);
 }
 
 type Seen = (state: State, events: readonly GameEvent[]) => boolean;

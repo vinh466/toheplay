@@ -57,7 +57,7 @@ second `update` and after `down` and `up`; a build, a migration and an API that 
 - **More than asked:** the way back to an earlier commit, with a copy of the data from before each update; one command
   at a time; the chart's limits and prod's database role.
 - **The second reader** found six ways in which a failure could lose the keys, leave nothing running or tell something
-  untrue. Each is mended and held by `scripts/uat.test.ts`, which runs the commands on a stand-in for Docker.
+  untrue. Each is mended and held by `scripts/uat.int.test.ts`, which runs the commands on a stand-in for Docker.
 - **Not tried:** WebKit, a phone, a tunnel, a restart of Docker itself.
 
 What the way to the phone will need, for its own packet:

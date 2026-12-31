@@ -23,7 +23,7 @@ export const USAGE = `usage: pnpm agent <dev | uat> <step>...     each step in q
   run <seconds>        lets the game go on; between two steps its time stands still
   see                  says every word on the screen
   shot [name]          saves a picture and says where
-  keep <name>          writes the save of this moment as a scene
+  keep <name>          writes the game's last save as a scene, and says how old it is
   new                  goes on as a new player without any save (dev only)
   close                closes the browser
 

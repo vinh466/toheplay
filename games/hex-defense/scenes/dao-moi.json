@@ -2,7 +2,7 @@
   "version": 3,
   "rules": 6,
   "speed": 1,
-  "settings": { "all": {}, "maps": {} },
+  "settings": { "all": { "picture.touch": "fine", "picture.mouse": "fine" }, "maps": {} },
   "lamps": {},
   "hash": "b2728741f3712dcb8407f5cf111dd4fd9e9f03fac56bc76f3c1e981cc2c25f6c",
   "game": {
