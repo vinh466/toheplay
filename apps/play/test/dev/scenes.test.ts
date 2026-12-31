@@ -31,7 +31,7 @@ describe('the scenes of hex-defense', () => {
   it('are refused when they are of other rules', async () => {
     const { whyNot } = await scenesOf('hex-defense');
     const save = JSON.parse(readFileSync(join(folder, 'giua-dot.json'), 'utf8'));
-    expect(whyNot({ ...save, rules: save.rules + 1 })).toContain('other rules');
+    expect(whyNot({ ...save, rules: -1 })).toContain('other rules');
     expect(whyNot(undefined)).toBeDefined();
   });
 });

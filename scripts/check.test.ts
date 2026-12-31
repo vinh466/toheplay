@@ -7,11 +7,12 @@ const names = (...files: string[]) => checksFor(files).map(({ name }) => name);
 
 test('lint, types and tests look at every change', () => {
   assert.deepEqual(names(), ['lint', 'types', 'tests']);
-  assert.deepEqual(names('games/hello/client/main.ts'), ['lint', 'types', 'tests']);
+  assert.deepEqual(names('packages/ui/src/tokens.ts'), ['lint', 'types', 'tests']);
 });
 
-test('what stands outside the packages is looked at when it changed', () => {
+test('what turbo does not see is looked at when it changed', () => {
   assert.deepEqual(names('scripts/check.ts').slice(3), ['scripts']);
+  assert.deepEqual(names('games/hello/client/main.ts').slice(3), ['scenes']);
   assert.deepEqual(names('apps/api/src/main.ts').slice(3), ['boundaries']);
   assert.deepEqual(names('docs/guides/development.md', 'AGENTS.md').slice(3), ['docs']);
 });

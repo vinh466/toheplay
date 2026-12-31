@@ -15,10 +15,12 @@ export interface Check {
   readonly args: readonly string[];
 }
 
-const TURBO = ['--affected', '--output-logs=errors-only'];
+const QUIET = '--output-logs=errors-only';
+const TURBO = ['--affected', QUIET];
 /** Half the machine for one package's tests, and two packages at once: more of them only wait for each other. */
 const SHARE = { packages: '--concurrency=2', files: '--maxWorkers=50%' };
 const QUICK = ['--project', '!slow', '--exclude', '**/*.int.test.ts', '--passWithNoTests', SHARE.files];
+const SCENES = ['run', 'test', '--filter=@toheplay/play', QUIET, '--', 'test/dev/scenes.test.ts'];
 
 /** `files`: what differs, from the repository's root. Types and tests find their packages by themselves (turbo). */
 export function checksFor(files: readonly string[]): Check[] {
@@ -27,6 +29,8 @@ export function checksFor(files: readonly string[]): Check[] {
     { name: 'lint', command: 'biome', args: ['check'] },
     { name: 'types', command: 'turbo', args: ['run', 'typecheck', ...TURBO] },
     { name: 'tests', command: 'turbo', args: ['run', 'test', ...TURBO, SHARE.packages, '--', ...QUICK] },
+    // The hub's package tests that a game takes up its scenes, and turbo sees no tie between the two.
+    ...(isAny(/^games\//) ? [{ name: 'scenes', command: 'turbo', args: SCENES }] : []),
     ...(isAny(/^scripts\//) ? [{ name: 'scripts', command: 'node', args: ['--test', 'scripts/*.test.ts'] }] : []),
     ...(isAny(/^apps\/api\//) ? [{ name: 'boundaries', command: 'node', args: ['scripts/check-boundaries.ts'] }] : []),
     ...(isAny(/\.md$/) ? [{ name: 'docs', command: 'node', args: ['scripts/check-docs.ts'] }] : []),
@@ -66,7 +70,7 @@ async function main(): Promise<void> {
   const files = `${git('diff', '--name-only', base)}\n${git('ls-files', '--others', '--exclude-standard')}`;
   // First and alone: types and tests both read what the shared packages were built into.
   const built = await run(
-    { name: 'build', command: 'turbo', args: ['run', 'build', '--filter=./packages/*', '--output-logs=errors-only'] },
+    { name: 'build', command: 'turbo', args: ['run', 'build', '--filter=./packages/*', QUIET] },
     base,
   );
   if (!built.isWell) {
