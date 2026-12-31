@@ -88,9 +88,10 @@ vec3 byNight(vec3 colour, vec3 own, float falls, vec2 seen) {
   float grey = dot(colour, vec3(0.3, 0.59, 0.11));
   // Snow gives back so much of the moon that it would look lit: what is bright loses more.
   vec3 inDark = mix(vec3(grey), colour, 0.55) * vec3(0.7, 0.78, 1.28) / (1.0 + 1.8 * grey);
-  vec3 dressed = mix(own, vec3(dot(own, vec3(0.3, 0.59, 0.11))), 0.12);
+  // Far from the lamp the colours are those of the day, only dimmer; the gold comes near it.
+  vec3 gold = mix(vec3(0.94, 0.98, 0.95), vec3(1.42, 0.98, 0.52), seen.y * sqrt(seen.y));
   // Its glow hangs in the air too, so what is dark by itself is seen in it.
-  vec3 inLight = dressed * falls * mix(vec3(0.54, 0.39, 0.35), vec3(2.05, 1.22, 0.66), seen.y) + vec3(0.022, 0.012, 0.006);
+  vec3 inLight = own * falls * gold * mix(0.44, 1.4, seen.y) + vec3(0.02, 0.014, 0.008);
   return mix(colour, mix(inDark, inLight, seen.x), dark);
 }
 `;
