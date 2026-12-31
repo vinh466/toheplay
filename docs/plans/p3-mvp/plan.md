@@ -243,7 +243,7 @@ settled Q-055 to Q-059 and ADR-0016 and ADR-0017 as proposed, and asked that the
 | [`td-bosses`](packets/td-bosses.md) | T2 | the stop, `td-art`, `td-light` | What a boss is, with the two of chapters 1 and 2: what they do, their models and signs, the warning, the red arrows; level 4, which closes chapter 1. The other three come with the levels that need them. |
 | [`td-forms`](packets/td-forms.md) | T2 | `td-act`, `td-balance`, `td-bosses` | A last form for a tower at level 3, one of three, and whom it aims at: rules, looks, numbers from the lab; then every level's number again. |
 | [`td-soft`](packets/td-soft.md) | T2 | `dev-form` | One soft world: the islands look like the lands they are, the title lives through day, night and seasons, one screen leads to the next without a cut, and waiting is shown. Asked for by the owner after playing on `uat`; beside `td-forms`. |
-| `td-content` | T2 | `td-bosses`, `td-forms`, Q-044 | The rest of chapters 1 and 2: hill, river, a road that splits, gorge with Đá Tảng; poison; three strengths. Lake and night are in the game since 2026-12-31, the horseshoe comes with `td-bosses`. |
+| [`td-content`](packets/td-content.md) | T2 | `td-bosses`, `td-forms`, Q-044 | The rest of chapters 1 and 2: hill, river, a road that splits, gorge with Đá Tảng; poison; three strengths. Lake and night are in the game since 2026-12-31, the horseshoe comes with `td-bosses`. |
 | *Stop* | | | *The owner plays the first two chapters; what is liked and what is not shapes the next two.* |
 | `td-content-2` | T2 | the stop | Chapters 3 and 4, eight levels: islands, bridges, harbour, wood, valley, hourglass, star; ghosts, snow; Song Sinh, Dạ Chúa, Vua Gai. |
 

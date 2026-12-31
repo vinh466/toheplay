@@ -2,7 +2,7 @@
 // held once the game runs: held before, the hub's own patience with a game would end on the first step.
 import type { BrowserContext, Frame, Page } from '@playwright/test';
 import { GAME_HOST_PREFIX } from '@toheplay/contract';
-import { isOnScreen } from './steps.ts';
+import type { Size } from './steps.ts';
 import { linesOf } from './words.ts';
 
 /**
@@ -41,8 +41,15 @@ export class Screen {
   }
 
   /** `path`: such as `hex-defense`, or nothing for the shelf. Resolves with time held. */
-  static async open(context: BrowserContext, play: string, path: string, listener: Listener): Promise<Screen> {
+  static async open(
+    context: BrowserContext,
+    play: string,
+    path: string,
+    size: Size,
+    listener: Listener,
+  ): Promise<Screen> {
     const page = await context.newPage();
+    await page.setViewportSize(size);
     page.on('pageerror', ({ stack, message }) => listener.trouble(stack ?? message));
     // Chromium writes what the Content Security Policy refused to the console, as an error.
     page.on('console', (line) => line.type() === 'error' && listener.trouble(line.text()));
@@ -163,7 +170,9 @@ export class Screen {
   }
 
   async tapAt(x: number, y: number): Promise<void> {
-    if (!isOnScreen(x, y)) throw new Error(`it lies outside the screen, at ${Math.round(x)},${Math.round(y)}`);
+    const { width, height } = this.page.viewportSize() as Size;
+    if (x < 0 || y < 0 || x >= width || y >= height)
+      throw new Error(`${Math.round(x)},${Math.round(y)} lies outside the screen, which is ${width} by ${height}`);
     // Not Playwright's own tap on an element: that waits for the next picture, which does not come while time is held.
     await this.page.touchscreen.tap(x, y);
   }

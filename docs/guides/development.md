@@ -90,6 +90,7 @@ this machine, one per worktree, and needs Docker and Playwright's Chromium ([End
 | `key <key>` | Presses a key: `ArrowLeft`, `Enter`, `Escape` |
 | `run <seconds>` | Lets the game go on for so long. In a wave of Hex Defense it takes about as long as that; `tap Tốc độ` twice first, and three times as much happens in it |
 | `see`, `shot [name]` | Every word on the screen and what a screen reader was told last; a picture, whose path it prints: open it and look |
+| `size <w>x<h>` | Makes the screen so large, from here on: `size 844x390`, `size 1280x800`. It begins as a phone, 390 by 780 |
 | `keep <name>` | Writes the game's last save as a scene, for the next time, and says how old it is. A game saves when it is paused: to keep this very moment, pause it first and `run 0.5` |
 | `new`, `close` | Goes on as a player without any save; closes the browser (it closes itself after 15 min) |
 
@@ -110,9 +111,10 @@ the whole app, and the command then exits with 1, except for `OLD`:
 Then it says that something has no end, most likely a loop in your change; the browser is gone, and the next call begins
 anew. Give your shell more time than that for a long `run`.
 
-**Scenes.** Hex Defense has `dao-moi` (an untouched island), `giua-dot` (the middle of a wave) and `trum-toi` (a boss
-about to come). A change of its rules makes them useless, and `scene` then fails and says so; they are made anew by
-`node apps/play/dev/scenes/make.ts hex-defense`. To look at a moment nobody kept, play to it and `keep` it.
+**Scenes.** Hex Defense has `dao-moi` (an untouched island), `giua-dot` (the middle of a wave), `dem-den` (a night with
+lamps) and `trum-toi` (a boss about to come). A change of its rules makes them useless, and `scene` then fails and says
+so; they are made anew by `node apps/play/dev/scenes/make.ts hex-defense`. To look at a moment nobody kept, play to it
+and `keep` it.
 
 **A person** opens the printed link and is signed in. Their page loads again by itself after each change and shows an
 error over the game. From another machine, forward the port to the same number: `ssh -L 7700:127.0.0.1:7700 <host>`.
@@ -124,6 +126,8 @@ before its merge. The tool makes itself a player of its own there, one for each 
 - `.dev/dev.json` says where the app is, `.dev/agent-dev.log` what the browser's process said.
 - After `pnpm install`, stop `pnpm dev` and start it again; nothing tells you to.
 - "The hub began the game with … not with this scene": the machine was too busy. Give the step again.
+- A picture has one dot for each point of the page. To judge a tower or a monster go nearer as a player does: in Hex
+  Defense `tap Lại gần` three times. The keys of the land (`+`, arrows, `0`) work once the land was tapped.
 - After a whole wave Hex Defense takes this clock for a weak phone and turns to its simple picture. The kept scenes are
   set to the fine one; with a player of your own choose it in the settings before you judge the looks.
 - Two agents in one worktree share one page and one player, and each moves the other's game: give each a worktree. The
@@ -140,7 +144,7 @@ too.
 | What for | Command | Costs about |
 | --- | --- | --- |
 | Every screen in both themes and three sizes | `pnpm lab shots <screen...>`, then open the pictures | 35 s; every screen, 1 min |
-| A test that drives what changed | `pnpm --filter @toheplay/play e2e --project chromium <file>` | 30 s and the tests |
+| A test that drives what changed | `pnpm --filter @toheplay/play e2e <file> --project chromium` | 30 s and the tests |
 | A game against the contract | `pnpm conformance <game>` | 1 min per game |
 | All that CI runs | `pnpm verify`, `pnpm e2e` | 1 to 3 min each |
 
