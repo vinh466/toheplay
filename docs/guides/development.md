@@ -278,15 +278,24 @@ merge there and says what to try. `scripts/uat.ts` wraps `deploy/compose/uat.yam
   starts something says so and makes no other.
 - **When an update fails,** what ran before runs on or comes back, and the command says which. A migration that went
   through is not undone.
-- **The way back** is `TOHE_UAT_REF=<commit> pnpm uat update`; the commit before is kept built. It is refused when a
-  migration came between.
+- **The way back** is `TOHE_UAT_REF=<commit> pnpm uat update`; the commit before is kept built. When a migration came
+  between, it is refused until the data is put back too. Each update keeps a copy of the data from just before it,
+  `releases/<commit>/before.dump` in that folder. Putting it back loses what was played since:
+
+  ```sh
+  docker compose -p toheplay-uat stop api
+  docker compose -p toheplay-uat exec -T db pg_restore -U postgres --clean --create -d postgres \
+    < ~/.local/state/toheplay-uat/releases/<commit>/before.dump
+  TOHE_UAT_REF=<the commit before> pnpm uat update
+  ```
+
 - **The first visit after an update** still plays a game's old build, the second the new one (Game Contract §11).
 - **An invite needs a terminal,** for the code is never written into a log. A script gives it one:
   `script -qec "pnpm uat invite" /dev/null`.
 - **To try the script itself,** give it a stack of its own: `TOHE_UAT_PROJECT=toheplay-uat-<name>` with a port, and
   `pnpm uat reset` with the same name at the end.
 - **It takes** about 280 MB of memory, and 0.9 GB of disk for each of the two commits it keeps. Building side by side
-  loads every core: run it under the browsers' lock when suites run here (`flock /tmp/toheplay-browsers.lock`).
+  loads every core: run `update` under the browsers' lock when suites run here (`flock /tmp/toheplay-browsers.lock`).
 
 ### A new game
 

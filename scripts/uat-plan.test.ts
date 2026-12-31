@@ -91,6 +91,9 @@ interface Service {
   readonly read_only?: boolean;
   readonly cap_drop?: readonly string[];
   readonly security_opt?: readonly string[];
+  readonly mem_limit?: string;
+  readonly cpus?: number;
+  readonly environment?: Readonly<Record<string, string>>;
   readonly ports?: readonly { host_ip: string; published: string; target: number }[];
 }
 
@@ -130,6 +133,35 @@ test('Docker reads the compose file, and finds the release locked down and one p
       .sort(),
     pins(dev).sort(),
   );
+});
+
+/** What the chart gives a component as its limits (values.yaml), in Compose's units. */
+function chartLimits(component: string): { mem_limit: string; cpus: number } {
+  const values = readFileSync(new URL('../deploy/helm/toheplay/values.yaml', import.meta.url), 'utf8');
+  const own = values.slice(values.search(new RegExp(`^${component}:`, 'm')));
+  const [, cpu, memory] = /limits:\n\s+cpu: (\d+)m\n\s+memory: (\d+)Mi/.exec(own) ?? [];
+  return { mem_limit: String(Number(memory) * 2 ** 20), cpus: Number(cpu) / 1000 };
+}
+
+/** The names of the settings that a template of the chart gives its container. */
+function chartSettings(template: string): string[] {
+  const read = (name: string) =>
+    readFileSync(new URL(`../deploy/helm/toheplay/templates/${name}`, import.meta.url), 'utf8');
+  const parts = read('_helpers.tpl').split('{{- define ');
+  const shared = parts.find((part) => part.startsWith('"toheplay.databaseEnv"')) ?? '';
+  const own = read(`${template}.yaml`);
+  const text = own.includes('"toheplay.databaseEnv"') ? own + shared : own;
+  return [...text.matchAll(/^\s*- name: ([A-Z][A-Z0-9_]+)$/gm)].map((match) => match[1] as string);
+}
+
+test('each part has the limits and the settings that the chart gives it', () => {
+  const uat = services('uat.yaml', composeVariables('toheplay-uat', release, makeKeys(7600)));
+  const templates = { api: 'api', web: 'web', games: 'games', migrate: 'migrate-job' };
+  for (const [name, template] of Object.entries(templates)) {
+    const { mem_limit, cpus, environment = {} } = uat[name] as Service;
+    assert.deepEqual({ mem_limit, cpus }, chartLimits(name), name);
+    assert.deepEqual(Object.keys(environment).sort(), chartSettings(template).sort(), name);
+  }
 });
 
 test('the commit that ran before is kept for the way back, older ones go', () => {

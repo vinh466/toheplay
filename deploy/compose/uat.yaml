@@ -12,7 +12,7 @@ x-stays: &stays # Starts again with Docker, unless `pnpm uat down` stopped it.
       max-size: 5m
       max-file: "3"
 
-# As the chart runs its pods (deploy/helm/toheplay, `containerSecurity`).
+# As the chart runs its pods (deploy/helm/toheplay, `containerSecurity`; each limit is its values.yaml's).
 x-locked: &locked
   <<: *stays
   user: "1000:1000"
@@ -52,6 +52,8 @@ services:
     <<: *locked
     image: ${UAT_PROJECT:?}-api:${UAT_COMMIT:?}
     restart: "no"
+    mem_limit: 384m
+    cpus: 0.5
     profiles: [migrate]
     command: [node, dist/migrate.js]
     environment: *database
@@ -60,6 +62,7 @@ services:
     <<: *locked
     image: ${UAT_PROJECT:?}-api:${UAT_COMMIT:?}
     mem_limit: 384m
+    cpus: 0.5
     # It gives itself 10 s to finish (apps/api/src/main.ts).
     stop_grace_period: 15s
     environment:
@@ -89,6 +92,7 @@ services:
     <<: *locked
     image: ${UAT_PROJECT:?}-web:${UAT_COMMIT:?}
     mem_limit: 128m
+    cpus: 0.2
     tmpfs: ["/tmp:mode=1777", "/config:mode=1777", "/data:mode=1777"]
     environment:
       TOHE_GAME_ORIGINS: ${UAT_GAME_ORIGINS:?}
@@ -102,6 +106,7 @@ services:
     <<: *locked
     image: ${UAT_PROJECT:?}-games:${UAT_COMMIT:?}
     mem_limit: 192m
+    cpus: 0.2
     environment:
       TOHE_PLAYERS_ORIGIN: ${UAT_PLAYERS_ORIGIN:?}
     healthcheck:

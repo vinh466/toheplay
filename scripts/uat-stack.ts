@@ -2,7 +2,18 @@
 // releases. Used by scripts/uat.ts. Every call names the project, and none passes --remove-orphans or prunes: Docker
 // is shared here.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import {
   composeVariables,
@@ -27,6 +38,13 @@ export interface Service {
 
 function readJson<T>(file: string): T | undefined {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as T) : undefined;
+}
+
+/** Whole or not at all: a full disk must not leave half a file where a good one was. */
+function writeJson(file: string, value: unknown): void {
+  const fresh = `${file}.new`;
+  writeFileSync(fresh, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+  renameSync(fresh, file);
 }
 
 /** Nothing of the caller's shell or folder may name another compose file, or turn a profile on. */
@@ -73,16 +91,18 @@ export class UatStack {
     return readJson<Keys>(this.keysFile);
   }
 
+  /** Written once: without this file every account is lost. */
   keepKeys(keys: Keys): void {
-    writeFileSync(this.keysFile, `${JSON.stringify(keys, null, 2)}\n`, { mode: 0o600 });
+    if (!this.keys()) writeJson(this.keysFile, keys);
   }
 
   installed(): Installed | undefined {
     return readJson<Installed>(this.#installedFile);
   }
 
-  keepInstalled(installed: Installed): void {
-    writeFileSync(this.#installedFile, `${JSON.stringify(installed, null, 2)}\n`);
+  keepInstalled(installed: Installed | undefined): void {
+    if (installed) writeJson(this.#installedFile, installed);
+    else rmSync(this.#installedFile, { force: true });
   }
 
   /** A commit's compose file, its door and release.json. */
@@ -98,7 +118,7 @@ export class UatStack {
     const folder = this.#releaseFolder(release.commit);
     mkdirSync(folder, { recursive: true });
     for (const file of ['uat.yaml', 'uat.Caddyfile']) copyFileSync(join(composeFolder, file), join(folder, file));
-    writeFileSync(join(folder, 'release.json'), `${JSON.stringify(release, null, 2)}\n`);
+    writeJson(join(folder, 'release.json'), release);
   }
 
   /** A release that was built already: its images carry the commit's hash, so they are the same. */
@@ -130,6 +150,13 @@ export class UatStack {
       const [name = '', image = '', status = ''] = line.split('\t');
       return { name, image, status };
     });
+  }
+
+  /** The commit whose API runs. */
+  commitUp(): string | undefined {
+    return this.services()
+      .find(({ name, status }) => name === 'api' && status.startsWith('Up'))
+      ?.image.split(':')[1];
   }
 
   /** Whether the door is open: then the port is ours. */
@@ -164,9 +191,23 @@ export class UatStack {
     this.#compose(release, keys, 'config', '--quiet');
   }
 
-  /** The migrations of a release, on the database that is there, while the API that is there goes on. */
+  /** The database, as it is: one that runs is not replaced here, but in the swap, which can be put back. */
+  startDatabase(release: Release, keys: Keys): void {
+    this.#compose(release, keys, '--progress', 'quiet', 'up', '--detach', '--wait', '--no-recreate', 'db');
+  }
+
+  /** The data as it was before `commit` came, kept as long as its release: no way back undoes a migration. */
+  copyData(commit: string): void {
+    const file = openSync(join(this.#releaseFolder(commit), 'before.dump'), 'w', 0o600);
+    const dump = ['pg_dump', '--username', 'postgres', '--format', 'custom', 'tohe'];
+    const args = ['compose', '-p', this.#settings.project, 'exec', '-T', 'db', ...dump];
+    const { status, stderr } = spawnSync('docker', args, { ...APART, stdio: ['ignore', file, 'pipe'] });
+    closeSync(file);
+    if (status !== 0) throw new Error(`the data cannot be copied, so nothing was migrated:\n${stderr}`);
+  }
+
+  /** The migrations of a release, while the API that is there goes on. */
   migrate(release: Release, keys: Keys): void {
-    this.#compose(release, keys, '--progress', 'quiet', 'up', '--detach', '--wait', 'db');
     try {
       this.#compose(release, keys, '--progress', 'quiet', 'run', '--rm', '-T', 'migrate');
     } catch (error) {

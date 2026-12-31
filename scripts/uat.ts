@@ -60,7 +60,11 @@ function lock(): void {
     writeFileSync(file, String(process.pid), { flag: 'wx' });
   } catch {
     const pid = Number(readFileSync(file, 'utf8'));
-    if (isAlive(pid)) throw new Error(`another \`pnpm uat\` is at work (process ${pid}); wait for it`);
+    if (isAlive(pid)) {
+      throw new Error(
+        `another \`pnpm uat\` is at work; wait for it. If process ${pid} is something else, remove ${file}`,
+      );
+    }
     // One that was killed left its file behind.
     writeFileSync(file, String(process.pid));
   }
@@ -129,21 +133,25 @@ async function update(): Promise<void> {
   const commit = wantedCommit();
   const last = stack.installed();
   const before = last && stack.release(last.current);
-  const hadData = stack.hasData();
+  const isNew = !stack.hasData() && !stack.keys();
   const wasUp = stack.isUp();
   console.log(`uat: bringing ${describe(commit)}`);
   let isSwapped = false;
   try {
     const release = stack.built(commit) ?? (await prepare(commit, keys));
     stack.keepKeys(keys);
+    stack.startDatabase(release, keys);
+    if (last?.current !== commit) stack.copyData(commit);
     stack.migrate(release, keys);
     isSwapped = true;
-    await stack.swapTo(release, keys);
+    // Before it is so: whoever ends this half way finds the commit that then runs.
     stack.keepInstalled(installed(last, commit));
+    await stack.swapTo(release, keys);
   } catch (error) {
     const state = await putBack(before, keys, wasUp, isSwapped);
+    stack.keepInstalled(last);
     // A database of this very run holds nothing, and the next one may want another port.
-    if (!hadData) stack.dropData();
+    if (isNew) stack.dropData();
     throw new Error(
       `${(error as Error).message}\n\n${commit} is not up; ${state}. Mend it on main, then: pnpm uat update`,
     );
@@ -194,8 +202,8 @@ function current(): Release {
 async function up(): Promise<void> {
   const release = current();
   const keys = await readyKeys();
-  stack.keepKeys(keys);
-  stack.migrate(release, keys);
+  if (!stack.hasData()) throw new Error('its accounts and saves are gone. Begin anew with: pnpm uat reset');
+  // No migrations: its own `update` ran them, and they refuse a database that a later one has been at.
   await stack.swapTo(release, keys);
   sayWhere(release.commit, keys);
 }
@@ -229,13 +237,20 @@ function invite(args: readonly string[]): number {
 }
 
 function status(): void {
-  const { commit } = current();
+  const commit = stack.commitUp() ?? current().commit;
   const isUp = stack.isUp();
   console.log(`uat: ${describe(commit)} ${isUp ? 'runs' : 'is down: pnpm uat up'}`);
   for (const { name, status } of stack.services()) console.log(`  ${name.padEnd(6)} ${status}`);
   const port = stack.keys()?.port;
   if (isUp && port) console.log(`uat: ${playersOrigin(port)}/play/`);
-  const more = between(commit, wantedCommit());
+  let wanted: string;
+  try {
+    wanted = wantedCommit();
+  } catch {
+    console.log(`uat: what ${settings.ref} has more cannot be told: git cannot fetch it`);
+    return;
+  }
+  const more = between(commit, wanted);
   const brings = more.length === 0 ? 'nothing more' : `${more.length} more; pnpm uat update brings:`;
   console.log(`uat: ${settings.ref} has ${brings}`);
   for (const line of listed(more)) console.log(line);
@@ -254,7 +269,7 @@ const commands: Record<string, (args: string[]) => unknown> = {
 const ALONE = new Set(['update', 'up', 'down', 'reset']);
 
 // Leaving by a signal is leaving: what waits for `exit` is done then too.
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => process.exit(130));
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, () => process.exit(130));
 
 const [name = '', ...args] = process.argv.slice(2);
 const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
