@@ -77,20 +77,20 @@ const LINE = new Color('#ffffff');
 
 const either = (columns: readonly number[]): string => columns.map((column) => `column == ${column}.0`).join(' || ');
 const GROUND = either([...Array(COLUMNS).keys()].filter(isGround));
+// What is said of a shader stands before it: inside, it would travel to every player.
+
 /**
- * How the night looks, for what is lit so much and so warm. The dark is moonlight: blue, deep and never black. Lamplight
- * brings back the colours of the day (`own`) and lays gold on them, most beside the lamp. `falls` is how much light falls
- * on the face, so hills and trees keep their shape in both. What glows by itself, an enemy's eyes too, is not dimmed;
- * eyes even stand out.
+ * How the night looks, for what is lit so much and so warm. The dark is moonlight: blue, deep and never black; and snow
+ * gives back so much of the moon that it would look lit, so what is bright loses more. Lamplight brings back the colours
+ * of the day (`own`), only dimmer, and lays gold on them near the lamp. A little of its glow hangs in the air too, so
+ * what is dark by itself is seen in it. `falls` is how much light falls on the face, so hills and trees keep their shape
+ * in both. What glows by itself, an enemy's eyes too, is not dimmed; eyes even stand out.
  */
 const BY_NIGHT = `
 vec3 byNight(vec3 colour, vec3 own, float falls, vec2 seen) {
   float grey = dot(colour, vec3(0.3, 0.59, 0.11));
-  // Snow gives back so much of the moon that it would look lit: what is bright loses more.
   vec3 inDark = mix(vec3(grey), colour, 0.55) * vec3(0.7, 0.78, 1.28) / (1.0 + 1.8 * grey);
-  // Far from the lamp the colours are those of the day, only dimmer; the gold comes near it.
   vec3 gold = mix(vec3(0.94, 0.98, 0.95), vec3(1.42, 0.98, 0.52), seen.y * sqrt(seen.y));
-  // Its glow hangs in the air too, so what is dark by itself is seen in it.
   vec3 inLight = own * falls * gold * mix(0.44, 1.4, seen.y) + vec3(0.02, 0.014, 0.008);
   return mix(colour, mix(inDark, inLight, seen.x), dark);
 }
@@ -110,11 +110,17 @@ if (dark > 0.0) {
 }
 #endif
 `;
-/** For the land alone: where a dot is, and what is shown there. What stands on the ground shows nothing. */
+/**
+ * For the land alone: where a dot is, and what is shown there. What stands on the ground shows nothing.
+ *
+ * `lights`: `whole` is the cell of a dot and `off` its place in it. `edge` is how near a side is behind which it is
+ * otherwise, for each of the two reaches; the second is drawn by dashes, one for each side.
+ * `lift`: how fast a value changes from dot to dot is only known where all neighbours ask, so `dot_` is no further in.
+ * Only the block is as high as it asks, and only what is within its cell.
+ */
 const SHOWN = `${DARKENED}#ifdef LAND
 float column = floor(vTone.x * ${COLUMNS}.0);
 if (lights.z > 0.0) {
-  // The cell of this dot, and its place in it.
   vec3 at = vec3(vSpot.x / ${SQRT3} - vSpot.z / 3.0, vSpot.z / 1.5, 0.0);
   at.z = -at.x - at.y;
   vec3 whole = floor(at + 0.5);
@@ -124,7 +130,6 @@ if (lights.z > 0.0) {
   vec2 off = vSpot.xz - vec2(${SQRT3} * (whole.x + whole.y * 0.5), 1.5 * whole.y);
   vec2 from = whole.xy - lights.xy;
   vec2 mine = step(vec2(squareOf(from)), lights.zw + 0.01);
-  // How near a side is behind which it is otherwise, for each of the two; the second by dashes, one for each side.
   vec2 edge = vec2(1.0);
   for (int i = 0; i < 6; i++) {
     float turn = float(i) * 1.0471976;
@@ -156,9 +161,7 @@ if (reach.z > 0.0) {
 if (lift.w > 0.0) {
   vec2 off = vSpot.xz - lift.xz;
   float side = max(abs(off.x), max(abs(off.x * 0.5 + off.y * 0.8660254), abs(off.x * 0.5 - off.y * 0.8660254)));
-  // Not further in: how fast a value changes from dot to dot is only known where all neighbours ask.
   float dot_ = fwidth(side);
-  // Only the block is as high as this, and only what is within its cell.
   if (side < 0.9 && vSpot.y > lift.y - 0.9) {
     float isTop = step(lift.y - 0.06, vSpot.y) * step(vSpot.y, lift.y + 0.06);
     outgoingLight = outgoingLight * 1.3 + ink * mix(0.22 * smoothstep(-0.6, 0.0, vSpot.y - lift.y), 0.12, isTop);
