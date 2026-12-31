@@ -1,6 +1,7 @@
 // Puts the dev form together (packet dev-form, V1 to V5): the shared parts, the worktree's database, its address, and
 // what is built for it. Ready means that the hub and the API stand; a game is built when it is asked for.
-import { Api, dropDatabase, ensureDatabase } from './api.ts';
+import { Api } from './api.ts';
+import { takeDatabase } from './databases.ts';
 import { createDoor } from './door.ts';
 import type { Where } from './note.ts';
 import { databaseOf, devSettings, hostOf, ownName, repoRoot } from './place.ts';
@@ -20,11 +21,9 @@ export interface Form extends Where {
 /** `isNew`: begins with an empty database. */
 export async function startForm(at: Port, isNew: boolean, say: (line: string) => void): Promise<Form> {
   const settings = devSettings();
-  const name = ownName();
   const { database, issuer } = await shared(repoRoot, settings);
+  const name = await takeDatabase(database('postgres'), ownName(), repoRoot, isNew);
   const databaseUrl = database(databaseOf(name));
-  if (isNew) await dropDatabase(databaseUrl);
-  await ensureDatabase(databaseUrl);
 
   const { server, port } = at;
   const host = hostOf(name, port);

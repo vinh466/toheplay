@@ -14,6 +14,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { isGone, planOf } from '../../dev/databases.ts';
 import { dropNote, fillNote, type Note, takeNote, WHO, whoRuns } from '../../dev/note.ts';
 import { Part } from '../../dev/part.ts';
 import { databaseOf, hostOf, nameOf } from '../../dev/place.ts';
@@ -37,6 +38,32 @@ describe('the name of a worktree', () => {
     const [one, two] = ['one', 'two'].map((end) => nameOf(`/x/${'long-'.repeat(12)}${end}`));
     expect(one).not.toBe(two);
     for (const name of [one, two]) expect(name).toMatch(/^[a-z0-9-]{1,40}$/);
+  });
+});
+
+describe('the databases of all worktrees', () => {
+  const kept = [
+    { name: 'postgres', folder: 'default administrative connection database' },
+    { name: 'toheplay', folder: '/gone/x' },
+    { name: 'tohe_dev_towers', folder: '/here/towers' },
+    { name: 'tohe_dev_old', folder: '/gone/old' },
+    { name: 'tohe_dev_unknown', folder: null },
+    { name: 'tohe_dev_by_hand', folder: 'mine, keep it' },
+  ];
+  const plan = (name: string, folder: string) => planOf(kept, name, folder, (one) => one.startsWith('/gone/'));
+
+  it('only one of this tool goes, and only when its folder is known to be gone', () => {
+    expect(plan('towers', '/here/towers')).toEqual({ drop: ['tohe_dev_old'], name: 'towers' });
+    expect(isGone(folder)).toBe(false);
+    expect(isGone(join(folder, 'none'))).toBe(true);
+  });
+
+  it('two folders of one name get two', () => {
+    const { name } = plan('towers', '/there/towers');
+    expect(name).toMatch(/^towers-[0-9a-f]{6}$/);
+    expect(plan('towers', '/there/towers').name).toBe(name);
+    // One that goes, one without an owner and one that is not there yet are free.
+    for (const free of ['old', 'unknown', 'new']) expect(plan(free, '/there/towers').name).toBe(free);
   });
 });
 

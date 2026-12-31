@@ -2,7 +2,6 @@
 // database. A changed one is started beside the old one, which goes only when the new one is ready.
 import { type ChildProcess, spawn } from 'node:child_process';
 import { join } from 'node:path';
-import pg from 'pg';
 import { guarded } from '../e2e/guard.ts';
 import { readable, run } from './build.ts';
 import { freeFrom } from './shared.ts';
@@ -11,31 +10,6 @@ import { freeFrom } from './shared.ts';
 const READY_MS = 30_000;
 /** So many letters of what it said are kept, for the case that they are its last. */
 const LAST_WORDS = 1500;
-
-/** Makes the database when it is not there yet. */
-export async function ensureDatabase(url: string): Promise<void> {
-  const name = new URL(url).pathname.slice(1);
-  const admin = new pg.Client({ connectionString: Object.assign(new URL(url), { pathname: '/postgres' }).href });
-  await admin.connect();
-  try {
-    const { rowCount } = await admin.query('select 1 from pg_database where datname = $1', [name]);
-    // The name is this tool's own (place.ts): letters, digits and `_`.
-    if (rowCount === 0) await admin.query(`create database ${name}`);
-  } finally {
-    await admin.end();
-  }
-}
-
-/** Removes the database with all its players: `pnpm dev new`. */
-export async function dropDatabase(url: string): Promise<void> {
-  const admin = new pg.Client({ connectionString: Object.assign(new URL(url), { pathname: '/postgres' }).href });
-  await admin.connect();
-  try {
-    await admin.query(`drop database if exists ${new URL(url).pathname.slice(1)} with (force)`);
-  } finally {
-    await admin.end();
-  }
-}
 
 export class Api {
   /** The port of the one that answers. */
