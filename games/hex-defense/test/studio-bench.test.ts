@@ -153,7 +153,8 @@ describe('two pages', () => {
     const browser = browserOf();
     const [a, b] = [await browser.page(), await browser.page()];
     expect([a.bench.key, b.bench.key], 'nothing is kept yet').toEqual(['new:1', 'new:2']);
-    await a.bench.open('start:mong-ngua');
+    // The last land to become a level: a draft from a level's own land is called otherwise than the level.
+    await a.bench.open('start:ngoi-sao');
     a.bench.piece.edit(gold(111));
     a.bench.keep();
     await b.bench.open('start:dao-nho');
@@ -166,7 +167,7 @@ describe('two pages', () => {
     const c = await browser.page();
     await c.bench.create();
     expect(Object.keys(browser.kept)).not.toContain(c.bench.key);
-    expect(c.bench.lists.drafts.map(({ name }) => name)).toContain('mong-ngua');
+    expect(c.bench.lists.drafts.map(({ name }) => name)).toContain('ngoi-sao');
   });
 
   it('do not have one level open at once', async () => {
