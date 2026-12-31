@@ -60,6 +60,8 @@ services:
     <<: *locked
     image: ${UAT_PROJECT:?}-api:${UAT_COMMIT:?}
     mem_limit: 384m
+    # It gives itself 10 s to finish (apps/api/src/main.ts).
+    stop_grace_period: 15s
     environment:
       <<: *database
       TOHE_API_HOST: 0.0.0.0
