@@ -55,8 +55,8 @@ export interface Island {
 }
 
 /**
- * All of them in their order. The first is open; each other one when the one before it was held, or it was itself. So is
- * the one whose game is under way, also when a level was put in before it meanwhile.
+ * All of them in their order. The first is open; each other one when the one before it was held, or it was itself. So
+ * is the one whose game is under way, also when a level was put in before it meanwhile.
  */
 export const islandsOf = (
   levels: readonly Level[],

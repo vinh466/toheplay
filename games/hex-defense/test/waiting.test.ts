@@ -1,4 +1,4 @@
-// The screens when the network is slow: what comes after the first picture is still on its way when somebody asks for it.
+// The screens when the network is slow: what comes after the first picture is still on its way when it is asked for.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMenus, type Screen } from '../client/menus.ts';
 import { createSettings } from '../client/settings/store.ts';
@@ -23,16 +23,27 @@ vi.mock('../client/late.ts', async () => {
   return { settings: thing('settings'), sailing: thing('islands'), scouted: thing('scout') };
 });
 
-function open(first: Screen) {
+/** The levels after the first: whether they are here, and what who asks for them waits for. */
+const nothing = { isHere: true, isShort: false, asked: 0, comes: Promise.resolve() };
+
+function open(first: Screen, sea = { ...nothing }) {
   const levels = campaignOf(3, sketches());
   const level = levels[0] as (typeof levels)[number];
   const turns: Screen[] = [];
   const focused: string[] = [];
   const menus = createMenus({
-    ...{ copy: copyFor('vi'), session: { muted: false, setMuted: () => {} }, first, levels },
+    ...{ copy: copyFor('vi'), session: { muted: false, setMuted: () => {} }, first },
     settings: createSettings({ all: {}, maps: {} }, level.id, 'touch'),
     hud: { focus: (id) => focused.push(id) > 0 },
-    now: () => ({ level, state: newGame(level), lamps: {}, pace: undefined }),
+    now: () => ({
+      ...{ level, state: newGame(level), lamps: {}, pace: undefined },
+      ...{ levels: sea.isHere ? levels : [level], isAll: sea.isHere, isShort: sea.isShort },
+    }),
+    more: async () => {
+      sea.asked += 1;
+      await sea.comes;
+    },
+    settle: () => {},
     sea: { places: () => [], goTo: () => {}, dive: () => {} },
     turned: () => turns.push(menus.screen),
     ...{ play: () => {}, say: () => {}, learned: () => {}, adjusted: () => {}, changed: () => {} },

@@ -13,14 +13,18 @@ import {
   offerOf,
   withLamps,
 } from '../client/campaign.ts';
-import { readSave, type Save, writeSave } from '../client/save.ts';
-import { FIRST_LEVEL } from '../content/levels.ts';
+import { readSave as read, type Save, writeSave as write } from '../client/save.ts';
+import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
 import manifest from '../game.json' with { type: 'json' };
 import { command, newGame, type State, step } from '../rules/game.ts';
 import { RULES } from '../rules/level.ts';
 import { spots } from './bot.ts';
 import { campaignOf } from './lands.ts';
 import { sketches } from './sketches.ts';
+
+/** With the levels of the game, unless a test has others. */
+const readSave = (raw: unknown, levels = LEVELS) => read(raw, levels);
+const writeSave = (save: Save, levels = LEVELS) => write(save, levels);
 
 const drawings = sketches();
 const ONE = campaignOf(1, drawings);

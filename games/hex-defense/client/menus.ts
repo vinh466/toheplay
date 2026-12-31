@@ -53,6 +53,8 @@ export interface Menus {
   renew(): void;
   /** Asks for what is not needed for the first picture. */
   load(): Promise<void>;
+  /** The title is open: asks for the levels that are still to come, and says so if it lacks them. */
+  seek(): void;
 }
 
 export interface MenusOf {
@@ -62,7 +64,6 @@ export interface MenusOf {
   readonly hud: Pick<Hud, 'focus'>;
   /** What the player sees first. */
   readonly first: Screen;
-  readonly levels: readonly Level[];
   /** Of the game that is open, and of the way so far. */
   now(): {
     readonly level: Level;
@@ -70,7 +71,16 @@ export interface MenusOf {
     readonly lamps: Lamps;
     /** Pictures a second in the last wave. */
     readonly pace: number | undefined;
+    /** Those that are here, in their order: only the first, or all. */
+    readonly levels: readonly Level[];
+    readonly isAll: boolean;
+    /** The title cannot offer yet what it should, for its level is still to come. */
+    readonly isShort: boolean;
   };
+  /** Asks for the levels that are still to come. Never fails: `now` tells whether they are here. */
+  more(): Promise<void>;
+  /** The land is left for the title or the islands: a game that waited for its level may take its place. */
+  settle(): void;
   /** Out on the sea: where the islands are on the glass, and the way into one. */
   readonly sea: {
     /** In the page's points, for the middle of each one's name; the last is where the sea goes on. */
@@ -92,7 +102,7 @@ export interface MenusOf {
 }
 
 export function createMenus(needs: MenusOf): Menus {
-  const { copy, session, settings, hud, levels, now, sea, play, learned, turned, adjusted, changed, say } = needs;
+  const { copy, session, settings, hud, now, sea, play, learned, turned, adjusted, changed, say } = needs;
   const { locale } = copy;
   let screen = needs.first;
   let settingsFrom: Screen = 'pause';
@@ -129,17 +139,29 @@ export function createMenus(needs: MenusOf): Menus {
     if (screen !== 'play') say(text);
     changed();
   }
-  /** Does what needs the late file: at once, or when it has come. `missing`: what is said if it does not. */
-  async function whenHere(act: () => void, missing: string): Promise<void> {
+  /** Does what needs a file: at once, or when it has come. `missing`: what is said if it does not. */
+  async function whenHere(
+    isHere: () => boolean,
+    ask: () => Promise<unknown>,
+    act: () => void,
+    missing: string,
+  ): Promise<void> {
     const own = ++wish;
-    if (!late) {
+    if (!isHere()) {
       tell(copy.loading);
-      await load();
+      await ask();
       if (own !== wish) return;
     }
     trouble = undefined;
-    if (late) act();
+    if (isHere()) act();
     else tell(missing);
+  }
+  const hasLate = () => late !== undefined;
+  const hasAll = () => now().isAll;
+  const noSea = TITLE_WORDS[locale].missing;
+  function seek(): void {
+    if (now().isShort) void whenHere(hasAll, needs.more, changed, noSea);
+    else void needs.more();
   }
 
   function turnTo(next: Screen): void {
@@ -150,16 +172,21 @@ export function createMenus(needs: MenusOf): Menus {
     [askedAt, trouble, isLooking] = [undefined, isBare ? ended() : undefined, false];
     wish++;
     if (screen === 'settings') settingsFrom = from;
+    if (screen === 'title' || screen === 'islands') needs.settle();
     if (screen === 'islands') picked = berth();
     turned(from);
     // The keys go on where the eye does: one step out at the button that led in.
     const isOut = screen === 'title' || screen === 'pause';
     if (isOut && (from === 'islands' || from === 'settings')) hud.focus(from);
     else if (screen !== 'play' || from !== 'play') hold();
-    if (!isBare) return;
-    say(trouble ?? '');
-    // The next end shall have its page.
-    void load();
+    if (isBare) {
+      say(trouble ?? '');
+      // The next end shall have its page.
+      void load();
+    }
+    // After the end one wants to go on to the next island.
+    if (isBare || screen === 'end') void needs.more();
+    else if (screen === 'title') seek();
   }
   function hold(): void {
     if (screen === 'pause') hud.focus('on');
@@ -179,12 +206,15 @@ export function createMenus(needs: MenusOf): Menus {
 
   /** The island one looks at first: that of the game under way, else where one goes on, else the last played. */
   function berth(): number {
-    const { level, state, lamps } = now();
+    const { level, state, lamps, levels } = now();
     const at = isUnderWay(state) ? level : (frontier(levels, lamps) ?? level);
     return Math.max(0, levels.indexOf(at));
   }
   /** The next island after a level that was won. */
-  const nextOf = (): Level | undefined => (now().state.phase === 'won' ? nextAfter(levels, now().level.id) : undefined);
+  function nextOf(): Level | undefined {
+    const { level, state, levels } = now();
+    return state.phase === 'won' ? nextAfter(levels, level.id) : undefined;
+  }
 
   function begin(): void {
     isStill = false;
@@ -205,7 +235,7 @@ export function createMenus(needs: MenusOf): Menus {
 
   function things(line: string): Thing[] | undefined {
     if (screen === 'play') return undefined;
-    const { level, state, lamps, pace } = now();
+    const { level, state, lamps, pace, levels, isAll } = now();
     const waves = level.waves.length;
     const text = trouble ?? line;
     if (late && screen === 'settings') return late.settings(settings, scope, copy, pace);
@@ -213,7 +243,8 @@ export function createMenus(needs: MenusOf): Menus {
       const isSure = askedAt !== undefined;
       return late.sailing({ levels, lamps, level, state, picked, isSure, places: sea.places(), note: text }, copy);
     }
-    if (late && screen === 'end') return late.ended({ levels, level, state }, settings.get('meter') !== 'off', copy);
+    if (late && screen === 'end')
+      return late.ended({ levels, isAll, level, state }, settings.get('meter') !== 'off', copy);
     if (screen === 'pause') {
       const isSure = askedAt !== undefined;
       return pause({ wave: state.wave, waves, isMuted: session.muted, isSure, trouble }, copy);
@@ -226,7 +257,7 @@ export function createMenus(needs: MenusOf): Menus {
   const scouting = (): Thing[] => late?.scouted(now().level, now().state, copy) ?? [];
 
   function pick(index: number): void {
-    const isle = levels[index];
+    const isle = now().levels[index];
     if (screen !== 'islands' || !isle) return;
     picked = index;
     askedAt = undefined;
@@ -235,8 +266,8 @@ export function createMenus(needs: MenusOf): Menus {
     say(saidOf('harbour'));
   }
   function sail(): void {
+    const { level, state, lamps, levels } = now();
     const isle = levels[picked];
-    const { level, state, lamps } = now();
     if (!isle || !islandsOf(levels, lamps, state)[picked]?.isOpen) return;
     if (isle === level && isUnderWay(state)) {
       sea.dive(picked, begin);
@@ -254,8 +285,14 @@ export function createMenus(needs: MenusOf): Menus {
       turnTo('play');
     },
     again: () => sure('again', () => play(now().level)),
-    settings: () => void whenHere(() => turnTo('settings'), copy.settings.missing),
-    islands: () => void whenHere(() => turnTo('islands'), TITLE_WORDS[locale].missing),
+    settings: () => void whenHere(hasLate, load, () => turnTo('settings'), copy.settings.missing),
+    islands: () =>
+      void whenHere(
+        () => hasLate() && hasAll(),
+        () => Promise.all([load(), needs.more()]),
+        () => turnTo('islands'),
+        noSea,
+      ),
     back: () => turnTo(screen === 'settings' ? settingsFrom : 'title'),
     sound: () => {
       askedAt = undefined;
@@ -280,7 +317,7 @@ export function createMenus(needs: MenusOf): Menus {
       ]),
     ),
     go: () => {
-      const { level, state, lamps } = now();
+      const { level, state, lamps, levels } = now();
       const offer = offerOf(levels, lamps, level, state);
       if (offer.does === 'on') begin();
       else play(offer.level);
@@ -289,16 +326,20 @@ export function createMenus(needs: MenusOf): Menus {
     sail,
     before: () => pick(picked - 1),
     after: () => pick(picked + 1),
-    ...Object.fromEntries(levels.map((_, i) => [`isle-${i}`, () => pick(i)])),
     // The name of the wave stays read as it is; who comes is told when it is open.
     coming: () =>
-      void whenHere(() => {
-        isLooking = now().state.phase === 'ready';
-        changed();
-        if (!isLooking) return;
-        say(scouting()[0]?.says ?? '');
-        hud.focus('seen');
-      }, copy.unknown),
+      void whenHere(
+        hasLate,
+        load,
+        () => {
+          isLooking = now().state.phase === 'ready';
+          changed();
+          if (!isLooking) return;
+          say(scouting()[0]?.says ?? '');
+          hud.focus('seen');
+        },
+        copy.unknown,
+      ),
     seen: () => {
       isLooking = false;
       changed();
@@ -352,5 +393,6 @@ export function createMenus(needs: MenusOf): Menus {
       askedAt = undefined;
     },
     load,
+    seek,
   };
 }

@@ -11,6 +11,7 @@ import { type Pieces, standIns } from '../client/scene/pieces.ts';
 import { surfaceAt, toWorld } from '../client/scene/place.ts';
 import { readPieces } from '../client/scene/reader.ts';
 import { button, el } from '../client/ui/dom.ts';
+import { LEVELS } from '../content/levels.ts';
 import type { Hex } from '../rules/hex.ts';
 import { HOURS, type Hour, SEASONS, type Season } from '../rules/level.ts';
 import type { Cells } from '../sketch/draw.ts';
@@ -180,7 +181,7 @@ Promise.all([readPieces(bytes), everyMonster()]).then(([world, monsters]) => {
     root,
     pieces: late ? standIns() : pieces,
     later: late?.promise,
-    ...(isWhole ? {} : { first: level }),
+    ...(isWhole ? { levels: LEVELS } : { first: level }),
   });
   if (!playing) return;
   const trying: Trying = {

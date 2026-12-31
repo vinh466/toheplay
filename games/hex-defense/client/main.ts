@@ -1,10 +1,12 @@
 // Thủ Thành's entry: connects to the hub, then starts the game. Spec: docs/product/games/hex-defense.md.
 import { connect, GameSdkError } from '@toheplay/game-sdk';
 import './ui/style.css';
-import { FIRST_LEVEL } from '../content/levels.ts';
+import { FIRST_LEVEL } from '../content/first.ts';
 import manifest from '../game.json' with { type: 'json' };
+import type { Level } from '../rules/level.ts';
 import { startGame } from './game.ts';
 import { loadLetters } from './hud/hud.ts';
+import { askLevels } from './later.ts';
 import { enemiesOf } from './scene/monsters.ts';
 import { loadPieces, type Pieces, standIns } from './scene/pieces.ts';
 import { copyFor } from './ui/copy.ts';
@@ -18,6 +20,14 @@ const PATIENCE_MS = 1500;
 const LATEST_MS = 6000;
 
 const models = loadPieces(enemiesOf(FIRST_LEVEL));
+let levels: readonly Level[] | undefined;
+askLevels().then(
+  (all) => {
+    levels = all;
+  },
+  // The game asks again.
+  () => {},
+);
 // They come meanwhile. The HUD looks again when they are there.
 void loadLetters().catch(() => {});
 // Never `await` out here: what reads the models imports from this same file (vite.config.ts), so it would wait for the
@@ -36,7 +46,10 @@ function start(first: Pieces | undefined): void {
     (session) => {
       document.documentElement.lang = session.locale;
       document.title = manifest.title[session.locale];
-      startGame({ session, root, pieces: first ?? standIns(), later: first ? undefined : models });
+      startGame({
+        ...{ session, root, pieces: first ?? standIns(), later: first ? undefined : models },
+        ...{ levels: levels ?? [FIRST_LEVEL], all: levels ? undefined : askLevels },
+      });
     },
     (error: unknown) => {
       // No session, so no locale: the players' language.
