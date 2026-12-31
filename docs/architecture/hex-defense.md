@@ -113,8 +113,10 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **A boss is an enemy with a deed:** a record in `content/units.ts` says which and with what numbers, `rules/deeds.ts`
   has one function for each kind of deed, and nothing asks for a boss by name. Deeds are done once a step, after the
   blows have fallen and before the fallen go, so who falls still does its last. The state holds how often it was done,
-  only on who did one, so games without bosses stay the same byte for byte. Each deed leaves an event for the picture
-  and the sound; the warning and the red arrows read the level's list of waves.
+  only on who did one, so games without bosses stay the same byte for byte. It leaves two events, `came` and `deed`, for
+  the sound and the spoken words. `client/hud/boss.ts` says who leads a wave and how much of it is left, for the plate,
+  the bar and what is spoken; `client/scene/way.ts` lays the arrows on its road, read off how far it has walked, so they
+  stand still in a pause and are the same after a save.
 - **Gold is given out in one place** *(td-coop)*: when an enemy falls, from the damage each player did to it, in whole
   numbers; what does not divide goes to the one who struck last. A level names the way of sharing, so alone and together
   run the same code.
@@ -124,7 +126,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   names it, and the hash of its level, so a changed level alone needs no new version. A game under way from other rules
   or from a changed level is dropped with one line on the title; the speed, the settings and the lamps won are kept
   (save version 3). It stays in the save until something is done in a new game, so a phone with an older version of the
-  game does not take it away; what a newer version adds beside comes back as it was (`client/save.ts`).
+  game does not take it away; what a newer version adds beside comes back as it was (`client/save.ts`). A save that
+  cannot come from these rules is refused, such as a boss that did more than its kind can do.
 - **A game whose level is not here yet** stays in the save too, whatever is played meanwhile, and takes its place again
   once its level is here and nothing else is under way. Until then the game being played is not saved, only its lamps;
   a line says so.

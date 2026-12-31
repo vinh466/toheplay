@@ -156,8 +156,10 @@ flies: a road that some ignore is harder to read `[A]`.
 
 ### Bosses
 
-MVP `[A]`: one closes each chapter; NEXT: three in a game with friends. The panel names it a wave ahead, and red arrows
-show its road.
+MVP `[A]`: one closes each chapter; NEXT: three in a game with friends. Mẹ Nhầy is in the game since level 4; Đá Tảng is
+made and waits for its gorge; the other three come with their levels. The panel names a boss a wave ahead. When it
+comes, red arrows run once along its road, and a wide bar stands below the waves until it falls, with a mark where
+something will happen. The panel says what it does, not what stops it; the end of a lost game keeps to that too.
 
 | Boss | What it does | Asks for | Lives it costs |
 | --- | --- | --- | --- |
@@ -267,20 +269,23 @@ none by luck, none that a friend pays for.
 A level goes in when bots of three kinds, weak, ordinary and good, say `[A]`. A machine looks for the enemies' health
 that gives the ordinary one its share of wins.
 
-| | Target | Now, on the three levels, the third with night and lamps, and on fourteen trial lands by day |
+| | Target | Now, on the four levels, the third with night and lamps, the fourth with a boss, and on thirteen trial lands by day, the gorge with a boss |
 | --- | --- | --- |
 | The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one; give or take 10 | 98 to 40 |
-| The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 85 on two lands, 73 to 83 on seven, 52 to 67 on four where enemies come by two to four roads |
+| The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 86 to 94 on three lands, 73 to 83 on six, 52 to 67 on four where enemies come by two to four roads |
 | The good bot at "Vừa" | always | 100, but for 3.4: 96 and 3.2: **66** |
 | One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half; at "Khó" none |
-| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 33% less, without cannons 36%, without frost 30%; the ordinary one keeps 8, 34 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less |
+| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 33% less, without cannons 36%, without frost 30%; the ordinary one keeps 8, 34 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less. **Cannons on 1.4:** without them 44 instead of 72, with bows alone 2 |
 | Wins without losing a life, last chapter | at most 40 of 100 | 0 to 25 |
 | How long a game takes | 5 to 20 minutes at 1× | 5 to 13, but for two small lands: 4.1 and 4.9 |
 | Every last form, if they come | worth its price: a good bot with it alone does better than with none | all nine: 8 to 12% more health of the enemies held. Which one is chosen hardly matters yet |
 
+**A boss costs lives, not the game** `[A]`: of 300 games of the ordinary bot she got through in 45 on 1.4 and 8 of those
+were still won; Đá Tảng in 85 on his gorge, 34 of them won.
+
 **"Khó" is not balanced yet** `[A]`: nothing in the game lets one choose a strength so far. In the lab, at one and a
-half times the health, the ordinary bot wins 18 of 100 on 1.3, 4 on 1.2 and none on 1.4, whose good bot wins 38 of 50.
-Fourteen small changes to 1.4 did not bring it near 15 without breaking another target. The packet that brings the
+half times the health, the ordinary bot wins 20 of 100 on 1.3, 2 on 1.2 and none on 1.4, where the good one wins 38 of
+50. Fourteen small changes to 1.4 did not bring it near 15 without breaking another target. The packet that brings the
 choice (`td-content`) looks at it again, perhaps with less than 1.5.
 
 Bots compare; people decide. A level is done when someone has lost it once and wanted to try again. If last forms come,

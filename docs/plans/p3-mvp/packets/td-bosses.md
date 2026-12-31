@@ -55,7 +55,7 @@ numbers](../../../research/2026-12-28-borders-campaign-and-bosses.md#7-bosses-an
   is saved in the middle of a deed.
 - **Level 4 meets the targets** of [the balance](../../../product/games/hex-defense.md#balance), with the boss; and one
   kind of tower alone does not win it.
-- **A boss that gets through** costs 15 lives, and the end says who it was.
+- **A boss that gets through** costs 10 lives, and the end says who it was.
 - **Budgets:** the first script ends no larger than it began, 219.4 kB; draws, triangles and script time within the
   page's table with the boss and its small ones on the screen.
 - **At 360 × 640, 360 × 780, 844 × 390, 667 × 320 and 1440 × 900** its bar hides neither a button nor the chosen cell's
