@@ -18,8 +18,6 @@ const BESIDE = 7;
 const SOFT = 0.22;
 /** How long a change of the light takes. */
 const TURN_MS = 300;
-/** How warm it is at the edge of a light, of what it is beside the lamp. */
-const LEAST_WARM = 0.22;
 
 /** What a shader needs to read it. */
 export interface Night {
@@ -103,7 +101,7 @@ export function createLightMap(map: GameMap, bounds: Bounds): LightMap {
     for (let row = Math.max(0, Math.floor((z - reach - top) * down)); row <= last; row++)
       for (let i = Math.max(0, from); i <= Math.min(DOTS - 1, to); i++) {
         const away = Math.hypot((i + 0.5) / across + left - x, (row + 0.5) / down + top - z) / reach;
-        if (away < 1) cold[row * DOTS + i] = (cold[row * DOTS + i] as number) * (1 - (1 - away) ** 1.6);
+        if (away < 1) cold[row * DOTS + i] = (cold[row * DOTS + i] as number) * (1 - (1 - away) ** 1.35);
       }
   }
 
@@ -132,9 +130,8 @@ export function createLightMap(map: GameMap, bounds: Bounds): LightMap {
       warm(x, z, reachOf(lightOf(TOWERS[kind][level])));
     }
     for (let i = 0; i < lit.length; i++) {
-      const here = lit[i] as number;
-      dots[i * 4] = Math.round(here * 255);
-      dots[i * 4 + 2] = Math.round(here * (LEAST_WARM + (1 - LEAST_WARM) * (1 - (cold[i] as number))) * 255);
+      dots[i * 4] = Math.round((lit[i] as number) * 255);
+      dots[i * 4 + 2] = Math.round((1 - (cold[i] as number)) * 255);
     }
     image.needsUpdate = true;
   }
@@ -168,6 +165,6 @@ uniform float litTurn;
 vec2 litAt(vec2 spot) {
   vec4 seen = texture2D(litMap, (spot - litArea.xy) * litArea.zw);
   vec2 now = mix(seen.ga, seen.rb, litTurn);
-  return vec2(smoothstep(0.25, 0.75, now.x), now.y);
+  return vec2(smoothstep(0.15, 0.85, now.x), now.y);
 }
 `;

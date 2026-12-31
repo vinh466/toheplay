@@ -137,8 +137,9 @@ float out_ = smoothstep(0.0, 3.4, away + (ripple - 0.5) * 0.5 * smoothstep(0.0, 
 float edge = 1.0 - smoothstep(0.06, 0.2, away - ripple * 0.1);
 float line = 1.0 - smoothstep(0.05, 0.12, abs(away - 0.62 - ripple * 0.35));
 diffuseColor.rgb = mix(mix(shallow, deep, out_), foam, clamp(edge * 0.75 + line * 0.4, 0.0, 1.0));
-// The sea has the sky's colour far out, so it grows no darker by night; lamplight on it shows all the same.
-if (dark > 0.0) diffuseColor.rgb += (diffuseColor.rgb + 0.03) * vec3(1.5, 0.85, 0.2) * litAt(vSpot).y * dark;`,
+// The sea has the sky's colour far out, so it grows no darker by night. Lamplight lies on it as on the land, but round:
+// there are no cells at sea.
+if (dark > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.9, 1.15, 0.6) + vec3(0.1, 0.045, 0.0), litAt(vSpot).y * dark);`,
     );
   };
   const plane = new Mesh(new PlaneGeometry(wide / DOTS, high / DOTS).rotateX(-Math.PI / 2), material);

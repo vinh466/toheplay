@@ -34,6 +34,8 @@ export interface TowerLook {
   /** One for each level in content/units.ts. */
   readonly forms: readonly TowerForm[];
   readonly lamp: Color;
+  /** How much more of a glow its lamp has around it than one behind a window; as much, if not given. */
+  readonly glow?: number;
 }
 
 /** One that shoots. */

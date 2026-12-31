@@ -253,7 +253,8 @@ export function createActors(
         crowd.turns?.add(atX, y + form.turns.at * high, atZ, WHITE, 1, tall, aim);
       }
       pools.add(x, y + 0.03, z + 0.15, dim(look.lamp, 0.17), MathUtils.lerp(POOL, POOL_BY_NIGHT, night.dark.value));
-      halos.add(x, y + form.lampAt, z + 0.5, dim(look.lamp, 0.2), 2.2 + tower.level * 0.3);
+      const glow = look.glow ?? 1;
+      halos.add(x, y + form.lampAt, z + 0.5, dim(look.lamp, 0.2 * glow), (2.2 + tower.level * 0.3) * glow);
     }
   }
 

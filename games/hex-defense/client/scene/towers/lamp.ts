@@ -46,4 +46,4 @@ const form = (level: number): TowerForm => ({
   lampAt: FOOT + (LEVELS[level]?.high ?? 0) - 0.4,
 });
 
-export const lamp: TowerLook = { forms: [form(0), form(1), form(2)], lamp: new Color('#ffb45e') };
+export const lamp: TowerLook = { forms: [form(0), form(1), form(2)], lamp: new Color('#ffb45e'), glow: 1.7 };
