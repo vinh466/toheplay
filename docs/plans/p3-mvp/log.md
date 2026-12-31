@@ -717,3 +717,6 @@ Append-only. Newest last.
 - **2026-12-31. Damage is seen and counted** ([`td-numbers`](packets/td-numbers.md)). A new version of the rules, 4:
   games under way are dropped with the usual line, though they would play on the same; no player is on them but the
   owner. Merged by the master under the same word as the Studio.
+- **2026-12-31. One goes in, chooses an island, learns, and is told how it ended** ([`td-screens`](packets/td-screens.md)):
+  title, islands, coming wave, result with the charts of `td-numbers`, lesson. The save is of version 3; older ones are
+  read. Merged by the master under the same word as the Studio.

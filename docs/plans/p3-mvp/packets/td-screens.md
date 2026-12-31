@@ -68,5 +68,28 @@ Pages under `docs/` are the master's.
 
 ## Report
 
-Pictures of every screen on a phone upright, on its side and on a computer; the script before and after; what a player
-could misunderstand.
+Built 2026-12-31. **Still to come: the owner on a phone:** is the lesson of the first level enough, or too much; is the
+way from island to island clear; does the "back" of the phone do what one expects?
+
+| | Before | Now | Limit |
+| --- | --- | --- | --- |
+| Script before the first picture | 213 kB | 216.7 kB | 217 kB |
+| Loaded after it, all new screens in one file | – | 16 kB | – |
+| Draw calls, title | – | at most 45 | 60 |
+| Draw calls, islands | – | 9 | 60 |
+| "Back" from any state until the player is out | – | at most 3 | 3 |
+
+- **Nothing of a player's is lost:** a save of version 2 goes on; 1,370 spoiled saves were read by the second reader,
+  none throws and none loses lamps of its own accord. What a newer version of the game adds stays in the save.
+- **Going from level to level gives everything back:** 50 openings leave as many objects on the graphics card,
+  listeners and page elements as before.
+- **What the review found** (a second reader): thirteen points, eleven mended; one is of looks and left, one is the
+  script's size, which is within its limit. The worst: a double tap on "who comes" called the wave with no tower built,
+  for the button that calls it moved under the finger. Any button now lets the second half of a double tap go if it is
+  not its own.
+- **A line that said more than a player needs was cut:** where a game was dropped, the title says only that; that a new
+  one begins is seen.
+- **Left, small** `[A]`: in English at 667 × 320 the line about the last wave has no room on the small plate; upright an
+  island's name may touch its neighbour; on 320 × 568 with a notch and four kinds of enemy the full plate names what
+  stops them and leaves out what they are good at.
+- **Not tried:** a real screen reader, the sound on a phone, the graphics of a real phone.
