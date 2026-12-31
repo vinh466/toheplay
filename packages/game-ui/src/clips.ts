@@ -1,5 +1,5 @@
 // Recorded sounds as they lie in memory: fetched once, decoded once. One that does not come is silence, and is asked for
-// again only after a while, so a game without a network does not ask at every shot.
+// again only after a while, so a game without a network does not ask at every shot, or once the network is back.
 
 /** Where a file is: what `new URL('./shot.mp3', import.meta.url)` gives, or a path. */
 export type ClipFile = URL | string;
@@ -15,10 +15,12 @@ export interface Clips {
   forget(file: ClipFile): void;
 }
 
-export function createClips(now: () => number = () => performance.now()): Clips {
+/** `page`: tells when the network is back. */
+export function createClips(page?: Pick<Window, 'addEventListener'>, now = () => performance.now()): Clips {
   const ready = new Map<string, AudioBuffer>();
   const coming = new Map<string, Promise<AudioBuffer | undefined>>();
   const failed = new Map<string, number>();
+  page?.addEventListener('online', () => failed.clear());
 
   async function fetched(audio: BaseAudioContext, file: string): Promise<AudioBuffer | undefined> {
     try {

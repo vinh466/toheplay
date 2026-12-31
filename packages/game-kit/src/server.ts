@@ -18,6 +18,8 @@ import { contentType } from './mime.ts';
 
 /** One request a server answered. */
 export interface ServedRequest {
+  /** When it came, as `Date.now()`. */
+  readonly at: number;
   readonly method: string;
   readonly path: string;
   /** The `Host` request header. */
@@ -161,9 +163,11 @@ function urlHost(address: string): string {
 function listen(route: (request: IncomingMessage) => Target, options: ListenOptions): Promise<StaticServer> {
   const requests: ServedRequest[] = [];
   const handle = (request: IncomingMessage, response: ServerResponse) => {
+    const at = Date.now();
     const record = (status: number) =>
       options.recordRequests !== false &&
       requests.push({
+        at,
         method: request.method ?? 'GET',
         path: request.url ?? '/',
         host: request.headers.host,

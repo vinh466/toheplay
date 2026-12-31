@@ -1,6 +1,6 @@
 {
   "id": "hello-whole",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "protocol": 1,
   "entry": "index.html",
   "title": { "vi": "Trọn màn hình", "en": "The whole screen" },

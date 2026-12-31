@@ -37,7 +37,7 @@ export interface SoundOptions<Name extends string = never, LoopName extends stri
   readonly muted?: boolean;
   readonly recordings?: Readonly<Record<Name, Recording>>;
   readonly loops?: Readonly<Record<LoopName, Loop>>;
-  /** Where the unlock listeners go. Default: `window`. */
+  /** Where the unlock listeners go, and the one that hears that the network is back. Default: `window`. */
   readonly target?: Pick<Window, 'addEventListener'>;
   /** Default: `AudioContext`, when the browser has one. */
   readonly createContext?: () => AudioContext;
@@ -57,7 +57,8 @@ export function createSound<Name extends string = never, LoopName extends string
   let muted = options.muted ?? false;
   let paused = false;
   const volumes: Record<SoundGroup, number> = { effects: 1, music: 1 };
-  const clips = createClips();
+  const target = options.target ?? (typeof window === 'undefined' ? undefined : window);
+  const clips = createClips(target);
   const voices = createVoices();
   const music = createMusic(clips);
   let wanted: LoopName | undefined;
@@ -100,7 +101,6 @@ export function createSound<Name extends string = never, LoopName extends string
 
   // Started inside a user gesture, so later sounds can play from timers; the listeners stay, so a tap also brings the
   // sound back after iOS interrupted it.
-  const target = options.target ?? (typeof window === 'undefined' ? undefined : window);
   const wake = () => {
     // A muted game leaves the audio alone: on iOS, starting Web Audio pauses the player's own music.
     if (muted || paused || desk?.audio.state === 'running') return;
