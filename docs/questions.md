@@ -1074,3 +1074,21 @@ lists those still open.
 - **Resolution:** the owner, 2026-12-30: "ok style ổn nha, giữ cả 3 tông có thể cho user setting nha, Sữa làm default,
   chốt HUD nhé" (the style is fine, keep all three palettes, as a setting for the user, Sữa as the default; the HUD is
   settled). What it looks like: [the packet](plans/p3-mvp/packets/td-hud.md#the-look).
+
+### Q-070: Are the damage numbers shown from the start?
+
+- **Status:** resolved (2026-12-31). Option 1.
+- **Raised:** 2026-12-31, by the master, on the board of the three islands.
+- **Options:** 1. on, as built: one number for each enemy, summed; 2. off, and a line in the settings.
+- **Proposal** `[A]`: 1, to be settled after a game. Off is calmer, but many would never know of them.
+- **Resolution:** the owner, 2026-12-31, after playing the three islands: "tôi choi thu r, trai nghiem tot, bat tay theo
+  huong đó đi" (I have played it, the experience is good, set to work in that direction).
+
+### Q-071: Is the music fetched only by those who turn it on?
+
+- **Status:** resolved (2026-12-31). Option 1.
+- **Raised:** 2026-12-31, by the master, on the same board: the music is off by default, yet everybody fetches its 1.07
+  MB, for the contract keeps every file of a game for playing offline.
+- **Options:** 1. the contract lets a game name files that are fetched when wanted; 2. as it is.
+- **Resolution:** with [Q-070](#q-070-are-the-damage-numbers-shown-from-the-start), by the same words. How:
+  [ADR-0019](decisions/0019-files-a-game-fetches-when-wanted.md).
