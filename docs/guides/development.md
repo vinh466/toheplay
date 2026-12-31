@@ -61,39 +61,42 @@ You change a file, ask once, and read what the real app says now, at the moment 
 this machine, one per worktree, and needs Docker and Playwright's Chromium ([End-to-end tests](#end-to-end-tests)).
 
 1. **Start the app once and leave it running,** in the background with its output in a file, for the API's own errors
-   stand there: `pnpm dev > .dev/dev.log 2>&1`. After 5 to 10 s it says `ready` and a link for a person. It builds
-   whatever you change by itself: never restart it for a change, unless an answer tells you to, nor run `pnpm build`.
-   `pnpm dev stop` ends it when you are done; the shared PostgreSQL and sign-in provider stay up for the next one.
+   stand there: `mkdir -p .dev && pnpm dev > .dev/dev.log 2>&1`. After 5 to 10 s it says `ready` and a link for a
+   person. It builds whatever you change by itself: never restart it for a change, unless an answer tells you to, nor
+   run `pnpm build`. `pnpm dev stop` ends it and the agent's browser when you are done; the shared PostgreSQL and
+   sign-in provider stay up for the next one.
 2. **Play,** with all the steps you know in one call. Time stands still between steps and between calls, so nothing
    happens in the game while you think:
 
    ```sh
-   node --run agent -- dev "scene hex-defense/giua-dot" "tap Chơi tiếp" "run 5" see shot
+   node --run agent -- dev "scene hex-defense/giua-dot" "tap Chơi tiếp" "run 5" shot
    ```
 
    `pnpm agent dev …` is the same and a second or two slower. The first call starts a browser: 5 to 10 s more.
 3. **Change the code and give the same call again.** `open` and `scene` build what changed and load it: about 3 s.
-4. **Before you commit:** `pnpm check`. It takes 6 s and the tests of what you changed; a minute the first time. CI runs
-   the rest.
+4. **Before you commit:** `pnpm check`. It takes 6 s and the tests of what you changed; a minute the first time. It
+   leaves out the slow test files, those in `SLOW` of a package's `vitest.config.ts` and `*.int.test.ts`. CI runs them;
+   where one is about what you changed, run it here:
+   `pnpm --filter @toheplay/game-hex-defense exec vitest run test/<name>.test.ts`.
 5. **After the merge** the master runs `pnpm uat update`, plays what is new there, and tells the owner what to try
    ([uat](#uat)).
 
 | Step | What it does |
 | --- | --- |
-| `open <game>`, `open` | Opens a game (`hello`, `tap-merge`, `hex-defense`) where its player left it; alone, the shelf |
+| `open <game>`, `open` | Opens a game (`hello`, `tap-merge`, `hex-defense`) where its player left it; alone, the shelf. Like `scene` it says every word there |
 | `scene <game>/<name>` | Opens a game at a kept moment, a file `games/<game>/scenes/<name>.json` |
 | `tap <name>` | Taps a button or link by its name on the screen, or by a part of it: `tap Cung` |
 | `tap <x>,<y>` | Taps a place, in the pixels of the picture `shot` makes; for what is drawn and has no name |
 | `key <key>` | Presses a key: `ArrowLeft`, `Enter`, `Escape` |
-| `run <seconds>` | Lets the game go on for so long; it takes less than that |
-| `see`, `shot [name]` | Every word on the screen; a picture, whose path it prints: open it and look |
-| `keep <name>` | Writes the game's last save as a scene, for the next time; it says how old that save is |
+| `run <seconds>` | Lets the game go on for so long. In a wave of Hex Defense it takes about as long as that; `tap Tốc độ` twice first, and three times as much happens in it |
+| `see`, `shot [name]` | Every word on the screen and what a screen reader was told last; a picture, whose path it prints: open it and look |
+| `keep <name>` | Writes the game's last save as a scene, for the next time, and says how old it is. A game saves when it is paused: to keep this very moment, pause it first and `run 0.5` |
 | `new`, `close` | Goes on as a player without any save; closes the browser (it closes itself after 15 min) |
 
 **Read the answer.** After `tap`, `key` and `run` it says which words went (`-`) and came (`+`). Often that is the
-answer: in Hex Defense the first tap on a tower only says "Chạm lần nữa để xây", and the second one builds. A step that
-fails ends the call and says what there was to tap. The last lines are about the whole app, and the command then exits
-with 1, except for `OLD`:
+answer: in Hex Defense the first tap on a tower only says "Chạm lần nữa để xây", and the second one builds. No word
+changes when a tap hit nothing. A step that fails ends the call and says what there was to tap. The last lines are about
+the whole app, and the command then exits with 1, except for `OLD`:
 
 - `BROKEN: <part>` does not build, with file and line. Where it says "its last good build goes on", that is what you
   see; otherwise there is nothing to see until you mend it.
@@ -121,6 +124,8 @@ before its merge. The tool makes itself a player of its own there, one for each 
 - `.dev/dev.json` says where the app is, `.dev/agent-dev.log` what the browser's process said.
 - After `pnpm install`, stop `pnpm dev` and start it again; nothing tells you to.
 - "The hub began the game with … not with this scene": the machine was too busy. Give the step again.
+- After a whole wave Hex Defense takes this clock for a weak phone and turns to its simple picture. The kept scenes are
+  set to the fine one; with a player of your own choose it in the settings before you judge the looks.
 - Two agents in one worktree share one page and one player, and each moves the other's game: give each a worktree. The
   database of a worktree that is gone goes at the next start of any `pnpm dev`.
 - A changed database table that does not migrate from yours: `pnpm dev stop`, then `pnpm dev new` (all players go).

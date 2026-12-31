@@ -58,6 +58,11 @@ function run({ name, command, args }: Check): Promise<boolean> {
 
 if (import.meta.main) {
   const isWell = (await run(PACKAGES)) && (await Promise.all(CHECKS.map(run))).every(Boolean);
-  if (isWell) console.log('check: all well; the slow tests, the builds and what needs a browser run in CI');
+  if (isWell) {
+    console.log('check: all well. Left to CI: the builds, what needs a browser, and the slow test files (`SLOW` in a');
+    console.log(
+      "package's vitest.config.ts, *.int.test.ts). Run one that is about your change by its name, with vitest.",
+    );
+  }
   process.exitCode = isWell ? 0 : 1;
 }

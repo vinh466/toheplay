@@ -796,3 +796,5 @@ Append-only. Newest last.
   the dev form improved further as agents use it ("về dev env bạn cứ cải tiến để có thể hỗ trợ Agent pháy triển hiệu quả
   nhé"). They accept Temporal and RabbitMQ where the server needs them (Q-075). Merging by the master and trying on `uat`
   afterwards stays the way: "tự merge xong thì báo tôi check trên UAT".
+- **2027-01-01. An agent that had read only the guide** found a planted fault by playing and mended it in two minutes
+  (`dev-form`). The nine things that held it up are mended before the merge.

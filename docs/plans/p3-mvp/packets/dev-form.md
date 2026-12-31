@@ -72,4 +72,10 @@ call with a scene, a tap, five seconds of a wave and a picture 15 s the first ti
   a package that its types and tests read: `scripts/check.test.ts` finds one it does not know.
 - **`pnpm lab open` is gone,** and with it the front server of the tests that only it used (ADR-0020).
 - **The second reader** found seven ways in which it could say something untrue or hang; all are mended.
+- **An agent new to the repository** did seven tasks with the guide alone, on a branch with a planted fault: it saw the
+  fault within half a minute of play and had mended and proven it a minute and a half later. What held it up is mended
+  too: `pnpm check` had been green with that fault, whose test stood in a slow file; a sale could not be confirmed in
+  one call, for the game rightly takes no answer within half a second; time could not be held on a busy machine; `run`
+  returned while hundreds of pictures still waited to be drawn, and the next step paid for them; and the kept scenes
+  turned to the simple picture after a wave.
 - **Not tried:** WebKit; a disk that is full; a PostgreSQL that goes away in the middle.
