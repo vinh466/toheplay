@@ -1,6 +1,6 @@
 // The ways between two screens as one sees them, in a real browser and in real time: node test/crossing.ts <folder> [how
-// often slower, 1 or 6] [which ways]. For each way a sheet of pictures 50 ms apart, and in a table how long it takes and
-// how long the picture stands still. It judges nothing, for a machine that is busy is slower: a person reads it. The page
+// often slower, 1 or 6] [which ways]. For each way a sheet of pictures 50 ms apart, and in a table how long it takes, how
+// long there is nothing but cloud, and how long the picture stands still. It judges nothing, for a machine that is busy is slower: a person reads it. The page
 // is that of travelling.ts, with the whole game.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,6 +17,8 @@ const GLASS = { width: 390, height: 780 };
 const EVERY_MS = 50;
 /** A picture that differs from the last by less than this, in parts of 255 for each dot, is the same. */
 const SAME = 0.35;
+/** A cloud has no edges: neighbours in a picture of it differ by less than this. */
+const SOFT = 1.6;
 
 /** Two levels are held, so three are open; the third begins and ends by night. */
 const save = {
@@ -92,11 +94,13 @@ async function film(page: Page) {
 interface Told {
   readonly pressed: number;
   readonly opens: number;
+  /** The browser had drawn the first picture of what comes: only then does its cloud move. Long without a graphics card. */
+  readonly drawn: number;
   readonly gone: number;
 }
 const watch = (page: Page) =>
   page.evaluate(() => {
-    const told = { pressed: 0, opens: 0, gone: 0 };
+    const told = { pressed: 0, opens: 0, drawn: 0, gone: 0 };
     const now = () => performance.timeOrigin + performance.now();
     addEventListener(
       'click',
@@ -108,7 +112,12 @@ const watch = (page: Page) =>
     const veil = document.querySelector<HTMLElement>('.veil');
     if (veil)
       new MutationObserver(() => {
-        if (veil.style.pointerEvents === 'none') told.opens ||= now();
+        if (veil.style.pointerEvents === 'none' && !told.opens) {
+          told.opens = now();
+          requestAnimationFrame(() => {
+            told.drawn = now();
+          });
+        }
         if (veil.hidden) told.gone ||= now();
       }).observe(veil, { attributes: true });
     Object.assign(window, { told });
@@ -144,7 +153,9 @@ async function lay(browser: Browser, name: string, from: number, shots: readonly
           : 0;
         // What goes slowly goes too: it is told from where it was last seen to have gone.
         if (by > same) last = data;
-        return by;
+        let edges = 0;
+        for (let i = 4; i < data.length; i += 4) edges += Math.abs((data[i] as number) - (data[i - 4] as number));
+        return { by, edges: edges / (data.length / 4) };
       });
       document.body.style.cssText = 'margin:8px;background:#1d1d1d;color:#ddd;font:13px sans-serif';
       const sheet = document.createElement('div');
@@ -181,8 +192,16 @@ async function lay(browser: Browser, name: string, from: number, shots: readonly
     fullPage: true,
   });
   await page.close();
-  const seen = during.map(({ at }, i) => ({ at: Math.max(0, at - from), by: changes[i] ?? 0 }));
+  const seen = during.map(({ at }, i) => ({ at: Math.max(0, at - from), ...(changes[i] ?? { by: 0, edges: 99 }) }));
   return { seen };
+}
+
+/** From when to when no edge is seen. */
+function covered(seen: readonly { readonly at: number; readonly edges: number }[]): string {
+  const first = seen.findIndex(({ edges }) => edges < SOFT);
+  if (first < 0) return 'never';
+  const after = seen.slice(first).find(({ edges }) => edges >= SOFT);
+  return `${Math.round(seen[first]?.at ?? 0)} to ${after ? Math.round(after.at) : 'the end'}`;
 }
 
 /** The longest times without a change that one can see, before all is at rest. */
@@ -223,13 +242,14 @@ try {
     await page.locator(`#${there}`).waitFor({ state: 'attached' });
     await rest(page, 1400);
     await camera.stop();
-    const { pressed, opens, gone } = await told(page);
+    const { pressed, opens, drawn, gone } = await told(page);
     const long = Math.min(2350, Math.max(900, (gone || pressed + 900) - pressed + 300));
     const { seen } = await lay(browser, name, pressed, camera.shots, long);
     const end = gone ? gone - pressed : 900;
     const parts = [
       gone ? `opens after ${Math.round(opens - pressed)} ms, open after ${Math.round(gone - pressed)} ms` : 'no veil',
       `${seen.filter(({ at }) => at > 0 && at <= end).length} pictures`,
+      `nothing but cloud: ${covered(seen)}${gone ? `, of it ${Math.round(drawn - opens)} to draw the first picture` : ''}`,
       `still: ${stills(seen, end).join(', ') || 'never over 100 ms'}`,
     ];
     console.log(`${name} (${slower}×): ${parts.join('; ')}`);

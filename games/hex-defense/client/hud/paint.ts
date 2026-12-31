@@ -72,6 +72,8 @@ export type Lent = (kit: Kit, thing: Placed, touch: Touch) => void;
 const COMES_MS = 170;
 /** What was there is out of the way before what comes is all there. */
 const GOES_MS = 90;
+/** So little of a thing is seen no more. */
+const GONE = 0.03;
 /** How long bad news is red. */
 const ALARM_MS = 600;
 /** Where a thing comes from: so many points to the right and down. */
@@ -546,13 +548,15 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       brush.begin(width, height, dots);
       for (const [id, thing] of going) {
         const share = motion.ease(`${id}/here`, 0, GOES_MS);
-        if (share > 0) paint(thing, share, untouched);
+        if (share > GONE) paint(thing, share, untouched);
         else {
           going.delete(id);
           for (const what of ['here', 'down', 'over', 'lit', 'aside', 'faint', 'wait']) motion.forget(`${id}/${what}`);
         }
       }
-      for (const thing of here) paint(thing, motion.ease(`${thing.id}/here`, 1, COMES_MS, 0), touchOf(thing.id));
+      // The name of the game stands where a game has its numbers: these come once it is gone.
+      const share = going.has('title') ? 0 : 1;
+      for (const thing of here) paint(thing, motion.ease(`${thing.id}/here`, share, COMES_MS, 0), touchOf(thing.id));
       brush.end();
     },
     forget() {

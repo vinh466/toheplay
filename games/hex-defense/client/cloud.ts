@@ -5,11 +5,18 @@ import { el } from './ui/dom.ts';
 /** A picture of a cloud is so many dots wide and high; the browser makes it as large as the glass, and soft. */
 const DOTS = 144;
 /** Its puffs: so many across, each kind smaller and fainter than the one before. */
-const PUFFS = [
+type Puffs = readonly (readonly [across: number, share: number])[];
+/** A cloud one sees from outside, and mist one is in: that has few shapes, and large ones. */
+export const CLOUD: Puffs = [
   [6, 0.55],
   [13, 0.3],
   [27, 0.15],
-] as const;
+];
+export const MIST: Puffs = [
+  [3, 0.6],
+  [6, 0.32],
+  [11, 0.08],
+];
 /** Light falls from above: a puff is bright where it is thicker than so many dots higher up. */
 const LIT_DOTS = 5;
 
@@ -19,7 +26,7 @@ export interface Cloud {
   readonly light: Float32Array;
 }
 /** `open`: how high a puff must be to be seen at all, so with more of it there is more sky between them. */
-export function cloudOf(seed: number, open = 0.32): Cloud {
+export function cloudOf(seed: number, puffs: Puffs, open: number): Cloud {
   const soft = (share: number) => share * share * (3 - 2 * share);
   const within = (value: number) => Math.min(1, Math.max(0, value));
   let last = seed;
@@ -28,7 +35,7 @@ export function cloudOf(seed: number, open = 0.32): Cloud {
     return last / 2147483647;
   };
   const high = new Float32Array(DOTS * DOTS);
-  for (const [across, share] of PUFFS) {
+  for (const [across, share] of puffs) {
     const wide = across + 2;
     const rolls = Float32Array.from({ length: wide * wide }, roll);
     for (let i = 0; i < high.length; i++) {

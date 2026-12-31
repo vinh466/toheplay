@@ -63,6 +63,10 @@ body {
   .hud {
     animation: comes 0.45s ease-out;
   }
+  /* The small map comes with the rest of the HUD, which waits until the title is gone. */
+  .small {
+    animation: comes 0.2s 0.15s ease-out backwards;
+  }
 }
 #board {
   display: block;

@@ -32,13 +32,16 @@ export interface LandSquare {
 /** Cells of the picture: those of the map, and islets around it that no rule knows of. */
 export type Scenery = Pick<GameMap, 'cells' | 'byKey'>;
 
-/** Small islands around the land, for a screen wider than it. The same map has the same ones. */
+/**
+ * Small islands beside the land, for a screen wider than it. The same map has the same ones. They lie at its right: over
+ * and under it, or at its left, the title has its words.
+ */
 export function withIslets({ cells, byKey }: GameMap): Scenery {
   const all = new Map(byKey);
   const rows = cells.map(({ r }) => r);
   const across = cells.map(({ q, r }) => q + r / 2);
   const [top, bottom] = [Math.min(...rows), Math.max(...rows)];
-  const [left, right] = [Math.min(...across), Math.max(...across)];
+  const right = Math.max(...across);
   /** Far enough from every other land to be an island. */
   const alone = ({ q, r }: Hex) => {
     for (let dq = -3; dq <= 3; dq++)
@@ -47,7 +50,7 @@ export function withIslets({ cells, byKey }: GameMap): Scenery {
     return true;
   };
   for (let r = top - 8; r <= bottom + 8; r++) {
-    for (let column = Math.floor(left) - 8; column <= right + 8; column++) {
+    for (let column = Math.floor(right) + 4; column <= right + 8; column++) {
       const at = { q: column - Math.floor(r / 2), r };
       if (chance(at.q, at.r, 90) > 0.05 || !alone(at)) continue;
       const size = 2 + Math.floor(chance(at.q, at.r, 91) * 3);

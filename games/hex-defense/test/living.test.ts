@@ -7,6 +7,7 @@ import { LIGHTS, type Light } from '../client/scene/hours.ts';
 import { noNight } from '../client/scene/lightmap.ts';
 import { createPalette } from '../client/scene/paints.ts';
 import { LEVELS } from '../content/levels.ts';
+import { SEASONS } from '../rules/level.ts';
 
 const HOURS = ['day', 'dusk', 'night'] as const;
 
@@ -19,10 +20,12 @@ describe('the day of the title', () => {
   it('takes a minute and a half, and each night ends in another season', () => {
     const seasons = [0, 90, 180, 270, 360].map((at) => momentAt(at, 'day', 'green'));
     for (const { look } of seasons) expect(look).toBe('day');
-    expect(seasons.map(({ season }) => season)).toEqual(['green', 'spring', 'autumn', 'snow', 'spring']);
-    // The first morning is the freshest, whatever the land.
-    for (const own of ['green', 'autumn', 'snow'] as const)
-      expect(momentAt(50, 'dusk', own)).toMatchObject({ look: 'morning', season: 'spring' });
+    expect(seasons.map(({ season }) => season)).toEqual(['green', 'autumn', 'snow', 'spring', 'green']);
+    // Also the first morning is another season than the evening before.
+    for (const own of SEASONS) {
+      const { look, season } = momentAt(50, 'dusk', own);
+      expect([look, season === own]).toEqual(['morning', false]);
+    }
   });
 
   it('changes the season only in the dark, and never jumps', () => {

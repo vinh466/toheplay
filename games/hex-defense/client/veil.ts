@@ -3,7 +3,7 @@
 // this thread for as long as it needs, and the cloud still goes on. It is a file of what comes later (late.ts); before it
 // is here one picture simply takes the place of the other.
 import type { Hour } from '../rules/level.ts';
-import { type Cloud, cloudOf, createCloudPicture, dyeOf, paintCloud } from './cloud.ts';
+import { type Cloud, cloudOf, createCloudPicture, dyeOf, MIST, paintCloud } from './cloud.ts';
 import { el } from './ui/dom.ts';
 
 /** `down`: to a land; `up`: away from it; `over`: up from one and down to the next. */
@@ -53,8 +53,8 @@ export interface VeilOf {
 }
 
 /** How long it takes to close. The way to the islands is short, for they are ready. */
-const SHUTS_MS: Readonly<Record<Way, number>> = { up: 190, down: 340, over: 300 };
-const OPENS_MS = 560;
+const SHUTS_MS: Readonly<Record<Way, number>> = { up: 190, down: 270, over: 250 };
+const OPENS_MS = 460;
 /** Closed for longer than this it says that one waits. */
 const LATE_MS = 400;
 /** Nobody waits longer than this for what is only nicer to have. */
@@ -64,12 +64,14 @@ const CALM_MS = 140;
 const LAMPS = 5;
 /** So far closed it has the HUD gone. */
 const HUD_GONE = 0.45;
+/** So far closed it hides all, for the clouds are whole before the ground behind them is. */
+const HIDES_ALL = 0.82;
 
 /** The cloud where the light meets it, and in its folds. No white: from the sea and back it should not dazzle. */
 const COLOURS: Readonly<Record<Hour, readonly [light: string, fold: string]>> = {
-  day: ['#d9ecef', '#7fb2c6'],
-  dusk: ['#cfc3da', '#6f80ae'],
-  night: ['#6d86b3', '#2c4268'],
+  day: ['#d3e8ed', '#9cc6d4'],
+  dusk: ['#c6bdd8', '#929dc2'],
+  night: ['#6379a6', '#3b5180'],
 };
 /** One goes on through the cloud for as long as it is closed, slower and slower. */
 const DRIFTS_MS = 7000;
@@ -95,7 +97,7 @@ export function createVeil({ calm, picture, hud, late }: VeilOf): Veil {
     if (known) return known;
     const canvas = createCloudPicture();
     const [light, fold] = COLOURS[hour];
-    puff.cloud ??= cloudOf(puff.seed);
+    puff.cloud ??= cloudOf(puff.seed, MIST, 0.24);
     paintCloud(canvas, puff.cloud, [dyeOf(light), dyeOf(fold)]);
     puff.at.set(hour, canvas);
     return canvas;
@@ -194,7 +196,13 @@ export function createVeil({ calm, picture, hud, late }: VeilOf): Veil {
     still();
     element.style.pointerEvents = 'none';
     const long = calm ? 2 * CALM_MS : OPENS_MS;
-    longest = move(ground, [{ opacity: 1 }, { opacity: 0, offset: calm ? 1 : 0.5 }, { opacity: 0 }], long);
+    // What comes is seen from the first moment, and the last of the cloud goes slowly. The clouds alone hide all, so the
+    // ground behind them is gone first.
+    longest = move(
+      ground,
+      [{ opacity: calm ? 1 : 0.6 }, { opacity: 0, offset: calm ? 1 : 0.25 }, { opacity: 0 }],
+      long,
+    );
     move(
       hud,
       [{ opacity: 0 }, { opacity: 0, offset: calm ? 0 : 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 1 }],
@@ -206,7 +214,7 @@ export function createVeil({ calm, picture, hud, late }: VeilOf): Veil {
     picture.style.transformOrigin = '50% 50%';
     move(picture, grows(isDown ? 0.95 : 1.2, 1), long, { easing: OUT });
     for (const [i, cloud] of clouds.entries()) {
-      move(cloud, [{ opacity: 1 }, { opacity: 1, offset: 0.2 - i * 0.1 }, { opacity: 0 }], long);
+      move(cloud, [{ opacity: 1 }, { opacity: 0.5 - i * 0.2, offset: 0.18 }, { opacity: 0 }], long);
       move(cloud, isDown ? grows(1, 1.7 + i * 0.5) : grows(1, 0.72 - i * 0.1), long, { easing: OUT });
     }
   }
@@ -285,7 +293,7 @@ export function createVeil({ calm, picture, hud, late }: VeilOf): Veil {
         // With its first picture it is on its way; from then on it needs this thread no more.
         if (pictures < 2) return;
         if (!isMade) make();
-        else if (longest?.playState === 'finished') phase = 'shut';
+        else if (closed() >= (calm ? 1 : HIDES_ALL)) phase = 'shut';
         const wasChanged = isChanged;
         if (!isChanged && (phase === 'shut' || to.isQuiet)) change();
         if (phase === 'shut') to.shut?.();

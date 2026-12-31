@@ -4,7 +4,7 @@
 // while its light turns, for most of the day costs nothing then.
 import { Color, Mesh, type WebGLRenderer } from 'three';
 import type { Hour, Season } from '../rules/level.ts';
-import { cloudOf, createCloudPicture, type Dye, dyeOf, paintCloud } from './cloud.ts';
+import { CLOUD, cloudOf, createCloudPicture, type Dye, dyeOf, paintCloud } from './cloud.ts';
 import type { Play } from './play.ts';
 import { blend as blendLight, freshLight, LIGHTS, type Light } from './scene/hours.ts';
 import { burning, haloOf, haloShape, lanternsOf } from './scene/isle.ts';
@@ -51,9 +51,9 @@ const DAY = [
   { look: 'morning', stays: 9, turns: 8 },
 ] as const satisfies readonly { readonly look: Look; readonly stays: number; readonly turns: number }[];
 const DAY_S = DAY.reduce((sum, { stays, turns }) => sum + stays + turns, 0);
-/** What the nights end in, one after the other. The first is only here: the morning after it is the freshest of all. */
+/** A night ends in the next season of the year. Spring is only here: no level has it. */
 export type Dressed = Season | 'spring';
-const YEAR: readonly Dressed[] = ['spring', 'autumn', 'snow'];
+const YEAR: readonly Dressed[] = ['green', 'autumn', 'snow', 'spring'];
 /** Young grass, and here and there a tree in blossom. */
 const SPRING: Dress = {
   32: ['#8ed470', '#5f5862'],
@@ -86,7 +86,7 @@ export function momentAt(seconds: number, first: Hour, own: Season): Moment {
   const start = DAY.findIndex(({ look }) => look === first);
   const before = DAY.slice(0, start).reduce((sum, { stays, turns }) => sum + stays + turns, 0);
   const nights = Math.floor((before + seconds) / DAY_S);
-  const seasonAfter = (count: number) => (count === 0 ? own : (YEAR[(count - 1) % YEAR.length] as Dressed));
+  const seasonAfter = (count: number) => YEAR[(YEAR.indexOf(own) + count) % YEAR.length] as Dressed;
   let left = (before + seconds) % DAY_S;
   const at = DAY.findIndex(({ stays, turns }) => {
     if (left < stays + turns) return true;
@@ -162,7 +162,7 @@ export function createLiving({ renderer, ground, play }: LivingOf): Living {
   const clouds = CLOUDS.map((of) => {
     const canvas = createCloudPicture();
     canvas.style.width = canvas.style.height = `${of.size}vmax`;
-    return { ...of, canvas, cloud: cloudOf(of.seed, 0.5) };
+    return { ...of, canvas, cloud: cloudOf(of.seed, CLOUD, 0.5) };
   });
   const falls = FALLS.map(({ season, name, count }) => {
     const all = el('div', name);

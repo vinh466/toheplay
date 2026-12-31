@@ -12,9 +12,14 @@ function element(): HTMLElement {
     append: (...more: HTMLElement[]) => void children.push(...more),
     replaceChildren: (...all: HTMLElement[]) => void children.splice(0, children.length, ...all),
     animate(_: Keyframe[], { duration, delay = 0 }: { duration: number; delay?: number }) {
-      const from = now;
+      let from = now;
       const one = {
-        currentTime: 0,
+        get currentTime() {
+          return now - from;
+        },
+        set currentTime(time: number) {
+          from = now - time;
+        },
         effect: { getTiming: () => ({ duration }) },
         get playState() {
           return now - from - delay >= duration ? 'finished' : 'running';
@@ -64,7 +69,7 @@ describe('the veil between two pictures', () => {
     expect(told, 'its first picture must not wait').toEqual([]);
     pictures(16);
     expect(told).toEqual(['land made']);
-    pictures(240);
+    pictures(160);
     expect(told).toEqual(['land made']);
     expect([veil.isShut, veil.isClosing]).toEqual([true, true]);
     pictures(160);
@@ -104,7 +109,7 @@ describe('the veil between two pictures', () => {
     });
     const { veil, told, way, pictures } = hang();
     veil.cross(way('land', { wait }));
-    pictures(700);
+    pictures(600);
     expect(veil.isShut).toBe(true);
     expect(told).toEqual(['land made', 'land']);
     pictures(200);
