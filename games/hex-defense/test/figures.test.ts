@@ -127,6 +127,10 @@ describe('the meter', () => {
     command(LEVEL, bare, { type: 'wave', player: 0 });
     go(bare, 30);
     expect(ids(bare, 'open'), 'without a tower').toEqual([]);
+    const { towers } = thick;
+    const lit = { ...thick, towers: towers.map((tower) => ({ ...tower, kind: 'lamp' as const })) };
+    for (const how of ['small', 'open'] as const) expect(ids(lit, how), 'with nothing that shoots').toEqual([]);
+    expect(ids({ ...lit, towers: [...lit.towers, ...towers.slice(0, 1)] }, 'small')).toEqual(['meter']);
   });
 
   it('opens and folds by a touch, and begins as the setting says', () => {

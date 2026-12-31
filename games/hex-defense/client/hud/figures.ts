@@ -280,7 +280,9 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
       const has = (id: string) => things.some((thing) => thing.id === id);
       const isAfter = how === 'after' && !isOn(state);
       const isWanted = (how === 'small' || how === 'open' || isAfter) && state.wave > 0;
-      if (!isWanted || has('facts') || has('scout') || !state.towers.some(({ player }) => player === me)) return list;
+      // Where only lights stand there is nothing to count, and the list would have no row.
+      const isCounting = state.towers.some(({ player, kind }) => player === me && isShooterKind(kind));
+      if (!isWanted || has('facts') || has('scout') || !isCounting) return list;
       // At a chosen cell its card has the room.
       return [...list, ...meter(state, chosen !== undefined, isAfter ? standInstead : standMeter)];
     },

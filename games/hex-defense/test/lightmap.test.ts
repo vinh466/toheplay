@@ -10,14 +10,16 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { chance } from '../bots/chance.ts';
 import { boundsOf } from '../client/scene/camera.ts';
 import { createLightMap, DOTS, type LightMap } from '../client/scene/lighting.ts';
 import { createLight, type Night, needsLight, noNight } from '../client/scene/lightmap.ts';
 import { NIGHT_HERE } from '../client/scene/materials.ts';
 import { toWorld } from '../client/scene/place.ts';
 import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
-import { newGame, type State } from '../rules/game.ts';
+import { command, newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
+import type { Level } from '../rules/level.ts';
 import { litBy } from '../rules/light.ts';
 import type { GameMap } from '../rules/map.ts';
 import { spots } from './bot.ts';
@@ -130,11 +132,61 @@ describe('the light on the ground', () => {
     const image = light.night.litMap.value as NonNullable<Night['litMap']['value']>;
     light.show(towers);
     const { version } = image;
-    light.show(towers);
-    expect(image.version).toBe(version);
-    light.show([...towers]);
+    light.show(towers, 1000);
+    // One that shoots was raised, and lights no farther.
+    light.show(
+      towers.map((tower) => (tower.kind === 'lamp' ? tower : { ...tower, level: 2 })),
+      1000,
+    );
+    expect([image.version, light.turning]).toEqual([version, false]);
+    light.show(towers.slice(1));
     expect(image.version).toBeGreaterThan(version);
     expect(light.turning).toBe(false);
+  });
+
+  it.each(['nga-ba', 'song-cau'])('painted in parts is the same as painted whole, dot by dot: %s', (name) => {
+    const land = landOf(name);
+    const level: Level = { ...FIRST_LEVEL, map: land, towers: ['arrow', 'cannon', 'frost', 'lamp'] };
+    const state: State = { ...newGame(level), gold: [1_000_000] };
+    const free = spots(land);
+    const light = lightOn(land);
+    const roll = chance(7);
+    const pick = <T>(list: readonly T[]) => list[Math.floor(roll() * list.length)] as T;
+    const dotsOf = ({ night }: { readonly night: Night }) => night.litMap.value?.image.data as Uint8Array;
+    /** How lit and how warm each dot is: at last, or as it is seen now. */
+    const read = (dots: Uint8Array, turn: number) => {
+      const seen = new Uint8Array(dots.length / 2);
+      for (let i = 0; i < seen.length; i++)
+        seen[i] = Math.round((dots[i * 2] as number) * turn + (dots[i * 2 + 1] as number) * (1 - turn));
+      return seen;
+    };
+    const seen = () => read(dotsOf(light), light.night.litTurn.value);
+    const farthest = (one: Uint8Array, other: Uint8Array) => {
+      let most = 0;
+      for (let i = 0; i < one.length; i++) most = Math.max(most, Math.abs((one[i] as number) - (other[i] as number)));
+      return most;
+    };
+
+    light.show(state.towers);
+    let [now, raised, sold] = [1000, 0, 0];
+    for (let i = 0; i < 70; i++) {
+      const { q, r } = (roll() < 0.6 && pick(state.towers)) || pick(free);
+      const at = { player: 0, q, r };
+      const isTaken = state.towers.some((tower) => tower.q === q && tower.r === r);
+      if (!isTaken) command(level, state, { type: 'build', ...at, kind: pick([...level.towers, 'lamp']) });
+      else if (roll() < 0.7) raised += Number(command(level, state, { type: 'upgrade', ...at }));
+      else sold += Number(command(level, state, { type: 'sell', ...at }));
+      const before = seen();
+      light.show(state.towers, now);
+      expect(farthest(seen(), before), `${i}: nothing jumps`).toBeLessThanOrEqual(1);
+      const whole = lightOn(land);
+      whole.show(state.towers);
+      expect(farthest(read(dotsOf(light), 1), read(dotsOf(whole), 1)), `${i}: it is where it shall be`).toBe(0);
+      // The next order comes in the middle of this change, or after it.
+      now += pick([60, 150, 1000]);
+      light.turn(now);
+    }
+    expect(Math.min(raised, sold, state.towers.length)).toBeGreaterThan(5);
   });
 });
 

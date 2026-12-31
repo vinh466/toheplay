@@ -4,6 +4,7 @@ import { isShooterKind, lightOf, rangeOf, TOWERS, type TowerKind } from '../../c
 import { type State, towerAt } from '../../rules/game.ts';
 import type { Hex } from '../../rules/hex.ts';
 import type { Level } from '../../rules/level.ts';
+import { litBy } from '../../rules/light.ts';
 import { LINE_IDS, LINES, roadSeen, type Trials, type Worth, waveAhead } from '../../rules/trial.ts';
 import type { ValueOf } from '../settings/list.ts';
 import type { Copy } from '../ui/copy.ts';
@@ -49,16 +50,27 @@ function strengthsOf(now: Worth | undefined, next: Worth, all: readonly Worth[])
   }));
 }
 
-/** What one that lights is there for, now and with what is looked at: how much of the road here, and how far around. */
-function lightsOf({ level, cell }: Looking, now: Form | undefined, next: Form, copy: Copy): [string, string][] {
-  const words = copy.act.fact;
-  const lit = ({ kind, level: at }: Form) => roadSeen(level, cell, lightOf(TOWERS[kind][at]));
-  const change = (before: string | undefined, after: string) =>
-    before === undefined || before === after ? after : `${bare(before)} → ${after}`;
-  const own = (form: Form) => [words.cells(String(lit(form))), ...factsOf(form, copy).map(([, value]) => value)];
-  const names = [words.lights, ...factsOf(next, copy).map(([name]) => name)];
-  const [before, after] = [now && own(now), own(next)];
-  return names.map((name, i) => [name, change(before?.[i], after[i] ?? '')]);
+/**
+ * What one that lights is there for: how much of the road, and how far around. For what is only looked at (`isNew`) it
+ * is how much more, for beside the keep or another light it may be nothing, and by day one cannot see that. `before`:
+ * what stands there now.
+ */
+function lightsOf({ level, state, cell }: Looking, form: Form, isNew: boolean, before: Form | undefined, copy: Copy) {
+  const { fact } = copy.act;
+  const lit = isNew ? litBy(level.map, state.towers) : undefined;
+  const road = roadSeen(level, cell, lightOf(TOWERS[form.kind][form.level]), lit);
+  return [[isNew ? fact.lightsMore : fact.lights, fact.cells(String(road))] as const, ...changed(form, before, copy)];
+}
+
+/** The numbers of a tower, and what they were before it was raised. */
+function changed(form: Form, before: Form | undefined, copy: Copy): (readonly [string, string])[] {
+  const old = before ? factsOf(before, copy) : [];
+  return factsOf(form, copy)
+    .slice(0, 3)
+    .map(([fact, value], i) => {
+      const was = old[i]?.[1];
+      return [fact, was === undefined || was === value ? value : `${bare(was)} → ${value}`];
+    });
 }
 
 const levelsOf = (kind: TowerKind): number[] => TOWERS[kind].map((_, level) => level);
@@ -76,26 +88,21 @@ function card(looking: Looking, copy: Copy): Thing | undefined {
   const isGone = !own && !action;
   const { name, about } = { name: copy.towers[form.kind], about: copy.about[form.kind] };
   const isNew = action?.form !== undefined;
+  const before = isNew ? own : undefined;
 
   let strengths: Strength[] | undefined;
   let numbers: (readonly [string, string])[] | undefined;
   if (says !== 'line' && !isGone && !isShooterKind(form.kind)) {
     // It fells nobody: noughts would say that it is worth nothing.
-    numbers = lightsOf(looking, isNew ? own : undefined, form, copy);
+    numbers = lightsOf(looking, form, isNew, before, copy);
   } else if (says === 'worth') {
     const worth = (of: Form) => trials.worthOf(state, cell, of.kind, of.level);
     const others = own ? [{ ...own, level: levelsOf(own.kind).length - 1 }] : actions.flatMap((one) => one.form ?? []);
     strengths = isGone
       ? strengthsOf(undefined, { crowd: 0, armour: 0, large: 0 }, [])
-      : strengthsOf(isNew && own ? worth(own) : undefined, worth(form), others.map(worth));
+      : strengthsOf(before && worth(before), worth(form), others.map(worth));
   } else if (says === 'numbers') {
-    const before = isNew && own ? factsOf(own, copy) : [];
-    numbers = factsOf(form, copy)
-      .slice(0, 3)
-      .map(([fact, value], i) => {
-        const was = before[i]?.[1];
-        return [fact, was === undefined || was === value ? value : `${bare(was)} → ${value}`] as const;
-      });
+    numbers = changed(form, before, copy);
   }
 
   const isAsking = action?.asks === true && isReady;
