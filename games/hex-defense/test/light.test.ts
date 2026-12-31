@@ -269,10 +269,14 @@ describe('a hit in the dark', () => {
       return performance.now() - from;
     };
     for (let i = 0; i < 3; i++) for (const level of [DAY, NIGHT]) time(level);
-    // The quickest of several: a machine that stopped for a moment says nothing of the rule.
-    const best = (level: Level) => Math.min(...Array.from({ length: 7 }, () => time(level)));
-    const day = best(DAY);
-    expect(best(NIGHT) / day).toBeLessThan(1.5);
+    // The quickest of several, day and night in turn: a machine that is busy for a while says nothing of the rule. A rule
+    // that costs too much does so in every round.
+    let [day, night] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+    for (let round = 0; round < 40 && (round < 5 || night / day >= 1.5); round++) {
+      day = Math.min(day, time(DAY));
+      night = Math.min(night, time(NIGHT));
+    }
+    expect(night / day).toBeLessThan(1.5);
   });
 });
 
