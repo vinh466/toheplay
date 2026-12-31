@@ -6,6 +6,7 @@ import type { Level } from '../rules/level.ts';
 import { hourOf } from '../rules/light.ts';
 import { gotThrough } from '../rules/tally.ts';
 import { islandsOf, isUnderWay, type Lamps, lampsOf, nextAfter, waveAt } from './campaign.ts';
+import { leaderOf } from './hud/boss.ts';
 import { chartsOf } from './hud/charts.ts';
 import { worstOf } from './hud/foes.ts';
 import { ending, islands, scouting, tip } from './hud/journey.ts';
@@ -67,8 +68,10 @@ export function ended({ levels, isAll, level, state }: Over, isCounted: boolean,
 }
 
 /** What the next wave brings, in full. */
-export const scouted = ({ waves, towers, look }: Level, { wave }: State, copy: Copy): Thing[] =>
-  scouting(waves[wave]?.groups ?? [], wave + 1, towers, copy, (n) => hourOf(look, n));
+export function scouted(level: Level, { wave }: State, copy: Copy): Thing[] {
+  const of = { hourOf: (n: number) => hourOf(level.look, n), leaderOf: (n: number) => leaderOf(level, n) };
+  return scouting(level.waves[wave]?.groups ?? [], wave + 1, level.towers, copy, of);
+}
 
 /** The line of the lesson that holds now, and where it stands. `isAtOnce`: one touch builds. */
 export function taught(

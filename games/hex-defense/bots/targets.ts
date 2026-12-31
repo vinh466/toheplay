@@ -29,6 +29,8 @@ export interface Measure {
   };
   /** Of the ordinary player's wins, those without a life lost. */
   readonly clean: number;
+  /** Of the games it lost, those in which a boss got through. */
+  readonly toBoss: number;
   /** The ordinary player with this kind alone, and with all but it. */
   readonly alone: ByKind;
   readonly lacking: ByKind;

@@ -11,7 +11,7 @@ export type ShooterKind = 'arrow' | 'cannon' | 'frost';
 /** What never shoots: it lights the ground, so that others strike there with full force by night. */
 export type LighterKind = 'lamp';
 export type TowerKind = ShooterKind | LighterKind;
-export type EnemyKind = 'walker' | 'runner' | 'brute' | 'shell';
+export type EnemyKind = 'walker' | 'runner' | 'brute' | 'shell' | 'slime' | 'mother' | 'boulder';
 
 /** One level of a tower that shoots. */
 export interface Shooter {
@@ -77,6 +77,22 @@ export const LIGHT = {
   keep: cells(2),
 } as const satisfies Readonly<Record<string, number>>;
 
+/** What an enemy does besides walking (rules/deeds.ts). A new deed is a line here and a function there. */
+export type Deed =
+  /**
+   * Each time one of `parts` equal parts of its health is lost, the last when it falls, `count` of another kind come out
+   * where it stands, `apart` from each other along the road. They are as strong as others of their wave.
+   */
+  | {
+      readonly does: 'calls';
+      readonly kind: EnemyKind;
+      readonly count: number;
+      readonly parts: number;
+      readonly apart: number;
+    }
+  /** With `below` percent of its health or less left, it walks at `pace` percent of its speed. */
+  | { readonly does: 'runs'; readonly below: number; readonly pace: number };
+
 export interface Enemy {
   readonly health: number;
   /** Fixed point per step. */
@@ -88,6 +104,8 @@ export interface Enemy {
   readonly gold: number;
   /** Lives lost when it reaches the keep. */
   readonly harm: number;
+  /** Who has one is a boss: it is named a wave ahead, and its health is told for all to see. */
+  readonly deed?: Deed;
 }
 
 export const ENEMIES: Readonly<Record<EnemyKind, Enemy>> = {
@@ -95,7 +113,20 @@ export const ENEMIES: Readonly<Record<EnemyKind, Enemy>> = {
   runner: { health: 26, speed: 88, armour: 0, hold: 0, gold: 5, harm: 1 },
   brute: { health: 260, speed: 26, armour: 6, hold: 100, gold: 22, harm: 3 },
   shell: { health: 90, speed: 36, armour: 14, hold: 100, gold: 12, harm: 1 },
+  // It comes of the mother alone, and is worth nothing: or one would let her call. Its skin turns an arrow, so that five
+  // at once are too many for bows. Two cannonballs of the third level take them all, three of the second, eight of the
+  // first.
+  slime: { health: 20, speed: 40, armour: 12, hold: 100, gold: 0, harm: 1 },
+  mother: {
+    ...{ health: 1500, speed: 20, armour: 0, hold: 50, gold: 60, harm: 10 },
+    deed: { does: 'calls', kind: 'slime', count: 5, parts: 4, apart: cells(0.2) },
+  },
+  boulder: {
+    ...{ health: 900, speed: 20, armour: 14, hold: 100, gold: 60, harm: 10 },
+    deed: { does: 'runs', below: 50, pace: 200 },
+  },
 };
+export const isBoss = (kind: EnemyKind): boolean => ENEMIES[kind].deed !== undefined;
 
 /** What selling gives back, in percent of everything spent on the tower. */
 export const SELL_PERCENT = 70;

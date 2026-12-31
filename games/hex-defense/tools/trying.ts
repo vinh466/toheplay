@@ -12,6 +12,7 @@ import { surfaceAt, toWorld } from '../client/scene/place.ts';
 import { readPieces } from '../client/scene/reader.ts';
 import { button, el } from '../client/ui/dom.ts';
 import { LEVELS } from '../content/levels.ts';
+import { ENEMIES, type EnemyKind } from '../content/units.ts';
 import type { Hex } from '../rules/hex.ts';
 import { HOURS, type Hour, SEASONS, type Season } from '../rules/level.ts';
 import type { Cells } from '../sketch/draw.ts';
@@ -166,14 +167,18 @@ export interface Trying extends Playing {
 Promise.all([readPieces(bytes), everyMonster()]).then(([world, monsters]) => {
   const pieces = { ...world, monsters };
   const drawn = levelOn(land.map, { season, hours: [{ from: 0, hour }] });
-  // For tests: how much the keep bears, and how many come in each group.
+  // For tests: how much the keep bears, how many come in each group, and who comes alone in the first wave.
   const foes = asked.get('foes');
+  const alone = (Object.keys(ENEMIES) as EnemyKind[]).find((kind) => kind === asked.get('alone'));
   const level = {
     ...drawn,
     lives: Number(asked.get('lives') ?? drawn.lives),
-    waves: drawn.waves.map((wave) => ({
+    waves: drawn.waves.map((wave, i) => ({
       ...wave,
-      groups: wave.groups.map((group) => ({ ...group, count: foes ? Number(foes) : group.count })),
+      groups:
+        alone && i === 0
+          ? [{ enemy: alone, count: 1, gap: 1, after: 0, gate: 0 }]
+          : wave.groups.map((group) => ({ ...group, count: foes ? Number(foes) : group.count })),
     })),
   };
   const playing = startGame({

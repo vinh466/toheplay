@@ -28,7 +28,8 @@ export interface MonsterSource {
 
 const EYES = { Eye_White: { paint: 'white', glow: 'eye' }, Eye_Black: 'black' } as const;
 
-export const MONSTERS: Readonly<Record<EnemyKind, MonsterSource>> = {
+/** Who has no line here wears another's file (client/scene/looks.ts). */
+export const MONSTERS: Readonly<Partial<Record<EnemyKind, MonsterSource>>> = {
   walker: {
     file: 'pink-slime',
     walk: 'Walk',
@@ -68,5 +69,26 @@ export const MONSTERS: Readonly<Record<EnemyKind, MonsterSource>> = {
     near: 800,
     far: 280,
     wears: { ...EYES, Green_Main: 'shell', 'GreenSpiky_Blob/Eye_White': 'stone' },
+  },
+  // The same family as the walker, but a heap and no drop: with arms, and a mouth.
+  mother: {
+    file: 'green-blob',
+    walk: 'Walk',
+    fall: 'Death',
+    reach: 1.05,
+    stride: 1.7,
+    near: 1000,
+    far: 320,
+    wears: { ...EYES, Green_Main: 'mother' },
+  },
+  boulder: {
+    file: 'yeti-blob',
+    walk: 'Walk',
+    fall: 'Death',
+    reach: 1.05,
+    stride: 1.7,
+    near: 1000,
+    far: 320,
+    wears: { ...EYES, Yeti_Main: 'boulder', Yeti_Secondary: 'boulderLight', Teeth: 'white', Tongue: 'brute' },
   },
 };

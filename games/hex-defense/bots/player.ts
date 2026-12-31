@@ -1,7 +1,7 @@
 // Machines that play a whole game by the game's own rules. All of them judge alike (judge.ts); what makes one good and
 // one weak is how often they look, how far they misjudge, how far ahead they think and how much gold they let lie.
 // They compare levels and numbers. They do not say what is fun.
-import { isShooter, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
+import { isBoss, isShooter, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { type Command, command, newGame, type State, sellValue, step } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -42,6 +42,8 @@ export interface Outcome {
   readonly steps: number;
   /** Gold put into each kind. */
   readonly spent: Readonly<Partial<Record<TowerKind, number>>>;
+  /** A boss reached the keep. */
+  readonly isBossThrough: boolean;
 }
 
 /** Longer than any game that goes forward: whoever gets here is stuck. */
@@ -95,6 +97,7 @@ function play(field: Field, skill: Skill, draw: () => number, { only, lean, tape
     const by = 1 + (skill.taste - 1) * Math.abs(2 * draw() - 1);
     likes[kind] = (lean?.[kind] ?? 1) * (draw() < 0.5 ? by : 1 / by);
   }
+  let isBossThrough = false;
   let look = 0;
   let wish: Choice | undefined;
   while (state.phase !== 'won' && state.phase !== 'lost' && state.step < LIMIT) {
@@ -126,10 +129,10 @@ function play(field: Field, skill: Skill, draw: () => number, { only, lean, tape
         command(level, state, { type: 'wave', player: 0 });
       }
     }
-    step(level, state);
+    for (const event of step(level, state)) isBossThrough ||= event.type === 'leak' && isBoss(event.kind);
   }
   const { phase, wave, lives, step: steps } = state;
-  return { won: phase === 'won', wave, livesLost: level.lives - lives, steps, spent };
+  return { won: phase === 'won', wave, livesLost: level.lives - lives, steps, spent, isBossThrough };
 }
 
 /** The best thing to do by this player's judgement, whether it can pay for it now or must wait. */

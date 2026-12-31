@@ -1,7 +1,7 @@
 // The bench of the balance: the campaign as the game's page draws it, on the sixteen lands of the trial. Most of them
 // are no levels of the game yet (td-content), but numbers that hold on one small island only are worth little. One that
 // has become a level is played as that, and no more here. All of the bench is by day: a night is made for its level.
-// Bosses and last forms join with their packets.
+// Last forms join with their packet; bosses where the table names one, the others with the packets that bring them.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { SKILLS } from '../bots/player.ts';
@@ -20,8 +20,8 @@ export interface Try {
   readonly level: Level;
 }
 
-/** Land, waves, wish. Each chapter begins easier than the last one ended. */
-const CAMPAIGN: readonly (readonly [place: string, land: string, waves: number, wish: number])[] = [
+/** Land, waves, wish, and who closes it. Each chapter begins easier than the last one ended. */
+const CAMPAIGN: readonly (readonly [place: string, land: string, waves: number, wish: number, boss?: EnemyKind])[] = [
   ['1.1', 'dao-nho', 8, 95],
   ['1.2', 'ho-giua-lang', 8, 90],
   ['1.3', 'nga-ba', 8, 85],
@@ -29,7 +29,7 @@ const CAMPAIGN: readonly (readonly [place: string, land: string, waves: number, 
   ['2.1', 'doi-bac-thang', 10, 85],
   ['2.2', 'song-cau', 10, 78],
   ['2.3', 'duong-tach', 10, 70],
-  ['2.4', 'hem-nui', 10, 60],
+  ['2.4', 'hem-nui', 10, 60, 'boulder'],
   ['3.1', 'quan-dao', 10, 76],
   ['3.2', 'bon-cua', 10, 68],
   ['3.3', 'cau-dai', 10, 60],
@@ -93,6 +93,14 @@ export function tries(): Try[] {
   return [...own, ...bench().filter(({ id }) => !own.some((one) => one.id === id))];
 }
 
+/** The large ones of the last wave give way to one who is larger. */
+const closedBy = (all: readonly Wave[], boss: EnemyKind): Wave[] =>
+  all.map((wave, i) => {
+    if (i < all.length - 1) return wave;
+    const others = wave.groups.filter(({ enemy }) => enemy !== 'brute');
+    return { ...wave, groups: [...others, g(boss, 1, 1, 200)] };
+  });
+
 /**
  * A name for all that a result of the lab depends on, but for the code itself: numbers, players, lands, waves, wishes. What
  * a level is called changes nothing in it.
@@ -107,15 +115,16 @@ export function playedWith(): string {
 
 function bench(): Try[] {
   const lands = new Map(sketches().map(({ name, map }) => [name.replace('.json', ''), map]));
-  return CAMPAIGN.map(([place, id, count, wish]) => {
+  return CAMPAIGN.map(([place, id, count, wish, boss]) => {
     const map = lands.get(id);
     if (!map) throw new Error(`no land ${id}`);
     const level = levelOn(map);
+    const drawn = waves(count, level.map.gates.length, Number(place[0]));
     return {
       id,
       place,
       wish,
-      level: { ...level, id, gold: 220, waves: waves(count, level.map.gates.length, Number(place[0])) },
+      level: { ...level, id, gold: 220, waves: boss ? closedBy(drawn, boss) : drawn },
     };
   });
 }

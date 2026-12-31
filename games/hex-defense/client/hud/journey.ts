@@ -16,6 +16,7 @@ export interface Known {
   readonly name: string;
   readonly count: number;
   readonly good: string;
+  /** Empty for a boss and for those it calls: what stops them is for the player to find out. */
   readonly stops: string;
 }
 
@@ -179,17 +180,19 @@ export function ending(ended: Ended, copy: Copy): Thing[] {
 
 function knownOf(kind: EnemyKind, count: number, open: readonly TowerKind[], copy: Copy): Known {
   const words = JOURNEY_WORDS[copy.locale];
-  const { trait, harm, stops, isPair } = natureOf(kind, open);
+  const { trait, harm, stops, isPair, callsArmoured } = natureOf(kind, open);
   return {
     ...{ kind, name: copy.enemies[kind], count },
-    good: words.good[trait](harm),
-    stops: words.stops(
-      stops.map((tower) => copy.towers[tower]),
-      isPair,
-    ),
+    good: words.good[trait](harm, callsArmoured),
+    stops: stops
+      ? words.stops(
+          stops.map((tower) => copy.towers[tower]),
+          isPair,
+        )
+      : '',
   };
 }
-const tell = ({ name, count, good, stops }: Known) => `${count} ${name}. ${good}. ${stops}.`;
+const tell = ({ name, count, good, stops }: Known) => `${count} ${name}. ${good}.${stops && ` ${stops}.`}`;
 
 /** What the next wave brings, in full. */
 export function scouting(
@@ -197,10 +200,10 @@ export function scouting(
   wave: number,
   towers: readonly TowerKind[],
   copy: Copy,
-  hourOf: Seen['hourOf'] = () => 'day',
+  of: Pick<Seen, 'hourOf' | 'leaderOf'> = { hourOf: () => 'day' },
 ): Thing[] {
   const foes = foesOf(groups).map(({ kind, count }) => knownOf(kind, count, towers, copy));
-  const title = nameOf(wave, hourOf, copy);
+  const title = nameOf(wave, of, copy);
   const says = `${title}. ${foes.map(tell).join(' ')}`;
   return [
     { id: 'scout', place: 'scout', face: { as: 'scout', title, foes }, says },

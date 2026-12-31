@@ -1,4 +1,6 @@
-// The land in small: its roads, who is on it, and what part of it is on the screen. A touch on it goes there.
+// The land in small: its roads, who is on it, and what part of it is on the screen. A touch on it goes there. In the late
+// file: until it comes its corner stays free, and the buttons, the keys and the sign of danger lead everywhere.
+import { isBoss } from '../../content/units.ts';
 import type { State } from '../../rules/game.ts';
 import { type Hex, UNIT } from '../../rules/hex.ts';
 import type { Season } from '../../rules/level.ts';
@@ -11,7 +13,12 @@ export interface Place {
   readonly z: number;
 }
 
-export interface SmallMapAsks {
+export interface SmallMapOf {
+  /** What of the ground is in it, in the picture's own units. */
+  readonly left: number;
+  readonly top: number;
+  readonly wide: number;
+  readonly high: number;
   place(hex: Hex): Place;
   /** Someone wants to see a place; `isFirst`: a touch, and not one that goes on. */
   go(place: Place, isFirst: boolean): void;
@@ -19,8 +26,6 @@ export interface SmallMapAsks {
 
 export interface SmallMap {
   readonly element: HTMLCanvasElement;
-  /** How wide it is for its height. Whoever places it makes it so large. */
-  readonly ratio: number;
   show(state: State, eye: Seeing): void;
 }
 
@@ -47,16 +52,13 @@ const INK = {
 /** A finger that goes on farther than this drags the view along. */
 const SLOP = 4;
 
-export function createSmallMap(map: GameMap, season: Season, asks: SmallMapAsks): SmallMap {
+export function createSmallMap(map: GameMap, season: Season, asks: SmallMapOf): SmallMap {
+  const { left, top, wide, high } = asks;
   const element = el('canvas', 'small');
   // Everything it shows or does can be had by the buttons, the keys and the arrow.
   element.setAttribute('aria-hidden', 'true');
   element.hidden = true;
   const places = map.cells.map((cell) => ({ ...asks.place(cell), ground: cell.ground }));
-  const [xs, zs] = [places.map(({ x }) => x), places.map(({ z }) => z)];
-  // A cell's corner is 1 from its middle.
-  const [left, top] = [Math.min(...xs) - 1.2, Math.min(...zs) - 1.2];
-  const [wide, high] = [Math.max(...xs) + 1.2 - left, Math.max(...zs) + 1.2 - top];
 
   const land = document.createElement('canvas');
   let scale = 0;
@@ -114,7 +116,6 @@ export function createSmallMap(map: GameMap, season: Season, asks: SmallMapAsks)
 
   return {
     element,
-    ratio: wide / high,
     show(state, { seen }) {
       if (element.hidden) return;
       size();
@@ -135,11 +136,11 @@ export function createSmallMap(map: GameMap, season: Season, asks: SmallMapAsks)
       for (const gate of map.gates) mark(asks.place(gate), 3, INK.gate);
       mark(asks.place(map.keep), 3.5, INK.keep, false);
       for (const tower of state.towers) mark(asks.place(tower), 1.6, INK.tower, false);
-      for (const { road, distance } of state.foes) {
+      for (const { kind, road, distance } of state.foes) {
         const way = map.roads[road];
         if (!way) continue;
         const { q, r } = roadPoint(way, distance);
-        mark(asks.place({ q: q / UNIT, r: r / UNIT }), 1.8, INK.foe);
+        mark(asks.place({ q: q / UNIT, r: r / UNIT }), isBoss(kind) ? 3.4 : 1.8, INK.foe);
       }
       const [across, down] = [seen.across * scale, seen.down * scale];
       const [x, y] = [(seen.x - left) * scale, (seen.z - top) * scale];

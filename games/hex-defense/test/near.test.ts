@@ -3,19 +3,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actionsOf, factsOf, formsAt } from '../client/hud/actions.ts';
 import { around, facts, type Looking } from '../client/hud/chosen.ts';
 import type { Way } from '../client/hud/near.ts';
-import { playing, type Thing } from '../client/hud/what.ts';
+import { playing, type Seen, type Thing } from '../client/hud/what.ts';
 import { type Glass, glideFor, measureOf, type Placed, roomFor, stand } from '../client/hud/where.ts';
 import { type Block, surfaceAt, toWorld } from '../client/scene/place.ts';
 import { SETTINGS } from '../client/settings/list.ts';
 import { copyFor } from '../client/ui/copy.ts';
-import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
+import { FIRST_LEVEL, LEVELS, levelById } from '../content/levels.ts';
 import { isShooterKind, lightOf, TOWERS, type TowerKind } from '../content/units.ts';
 import { allowed, command, newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { litBy } from '../rules/light.ts';
 import { roadPoint } from '../rules/map.ts';
-import { roadSeen } from '../rules/trial.ts';
+import { roadSeen } from '../rules/worth.ts';
 import { spots } from './bot.ts';
 import { sceneOn } from './drawing.ts';
 import { levelOn } from './lands.ts';
@@ -31,6 +31,14 @@ const SCREENS = {
   'on its side': [780, 360, true],
   'a computer': [1280, 800, false],
 } as const;
+/** The sizes the page names. */
+const PAGES = [
+  [360, 640, true],
+  [360, 780, true],
+  [844, 390, true],
+  [667, 320, true],
+  [1440, 900, false],
+] as const;
 type Screen = keyof typeof SCREENS;
 const glassOf = (
   width: number,
@@ -53,20 +61,21 @@ function lookingAt(level: Level, state: State, cell: Hex, at?: string): Looking 
   const actions = actionsOf(level, state, 0, cell, copy);
   return { level, state, cell, actions, at, isReady: at !== undefined, isPointed: false, says: 'worth', trials };
 }
-const others = (level: Level, isBook = false): Thing[] =>
+const others = (level: Level, more: Partial<Seen> = {}): Thing[] =>
   playing(
     {
-      ...{ lives: 20, gold: 500, wave: 2, waves: 10, phase: 'ready', speed: 1, isStill: false, note: '', isBook },
+      ...{ lives: 20, gold: 500, wave: 2, waves: 10, phase: 'ready', speed: 1, isStill: false, note: '' },
       hourOf: () => 'day',
       coming: level.waves[2]?.groups ?? [],
       view: { isWhole: false, isNearest: false, hasHome: true, isSettled: true },
       mapRatio: 0.5,
+      ...more,
     },
     copy,
   );
 
 /** Chooses cells as the game does: the land glides until all fits, and what stands there is placed where it will be. */
-function chooser(level: Level, glass: Glass, way: Way) {
+function chooser(level: Level, glass: Glass, way: Way, beside = others(level)) {
   const { scene } = sceneOn(level.map);
   scene.resize(glass.width, glass.height, roomFor(glass), glass.measure);
   scene.view.open(false);
@@ -83,7 +92,7 @@ function chooser(level: Level, glass: Glass, way: Way) {
       const [across, down] = [(from % 3) - 1, (Math.floor(from / 3) % 3) - 1];
       scene.view.set({ x: x + (across * glass.width * 0.6) / cellWide, z: z + (down * glass.height * 0.6) / cellWide });
       const before = scene.blockAt(cell, formsAt(level, state, cell));
-      const list = [...others(level), ...around(lookingAt(level, state, cell), copy)];
+      const list = [...beside, ...around(lookingAt(level, state, cell), copy)];
       const of = { glass, widthOf, copy, pages: new Map<string, number>() };
       let side: Placed['side' & keyof Placed] | ReturnType<typeof glideFor>['side'];
       scene.arrange(cell, formsAt(level, state, cell), (block) => {
@@ -94,7 +103,7 @@ function chooser(level: Level, glass: Glass, way: Way) {
       rest();
       const block = scene.blockAt(cell, formsAt(level, state, cell));
       const near = { block, way, side: side as never };
-      const show = (things: readonly Thing[]) => stand([...others(level), ...things], { ...of, near });
+      const show = (things: readonly Thing[]) => stand([...beside, ...things], { ...of, near });
       const own = (at?: string) => show(around(lookingAt(level, state, cell, at), copy));
       return { block, near, show, own, glided: Math.hypot(block.x - before.x, block.top - before.top) };
     },
@@ -161,6 +170,35 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
     }
   });
 
+  it('leaves the bar of a boss in sight, whether it was there first or comes later', () => {
+    const level = levelById('mong-ngua') as Level;
+    const kept = new Set(['keep', 'time', 'boss']);
+    for (const [width, height, isTouch] of PAGES) {
+      const glass = glassOf(width, height, isTouch);
+      const waiting = others(level, { phase: 'wave', wave: 10, boss: { kind: 'mother', left: 0, marks: [] } });
+      const here = others(level, { phase: 'wave', wave: 10, boss: { kind: 'mother', left: 0.6, marks: [] } });
+      const { choose } = chooser(level, glass, 'updown', waiting);
+      free(level).forEach((cell, i) => {
+        for (const isBuilt of [false, true]) {
+          const { near, own } = choose(stateOf(level, cell, isBuilt), cell, i);
+          const mine = around(lookingAt(level, stateOf(level, cell, isBuilt), cell, 'act-sell'), copy);
+          const placed = stand([...here, ...mine], { glass, widthOf, copy, pages: new Map(), near });
+          const where = { width, height, cell: hexKey(cell), isBuilt };
+          const bar = placed.find(({ id }) => id === 'boss');
+          expect({ ...where, isShown: bar !== undefined && !bar.isFaint }).toEqual({ ...where, isShown: true });
+          const top = placed.filter(({ place }) => kept.has(place));
+          expect({ ...where, wrong: faults([...top, ...placed.filter(isNear)], glass) }).toEqual({
+            ...where,
+            wrong: [],
+          });
+          // Nothing at the cell moves when it comes.
+          const at = (things: readonly Placed[]) => things.filter(isNear).map(({ id, box }) => ({ id, box }));
+          expect(at(placed)).toEqual(at(own('act-sell')));
+        }
+      });
+    }
+  });
+
   it('does not move a button between the first touch and the second', () => {
     for (const [width, height, isTouch] of Object.values(SCREENS))
       for (const way of WAYS) {
@@ -202,6 +240,39 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
           });
         }
     expect(found).toEqual([]);
+  });
+
+  it('tells the plain numbers until what plays the worth of a tower has come', () => {
+    const cell = free(FIRST_LEVEL)[12] as Hex;
+    for (const isBuilt of [false, true]) {
+      const seen = lookingAt(
+        FIRST_LEVEL,
+        stateOf(FIRST_LEVEL, cell, isBuilt),
+        cell,
+        isBuilt ? 'act-raise' : 'act-arrow',
+      );
+      const early = { ...seen, trials: undefined };
+      const faceOf = (looking: Looking) => around(looking, copy).find(({ id }) => id === 'card')?.face;
+      expect(faceOf(seen)).toMatchObject({ strengths: [{}, {}, {}] });
+      expect(faceOf(early)).toEqual(faceOf({ ...seen, says: 'numbers' }));
+    }
+  });
+
+  it('keeps the room of the worth on the panel until then, so that its button to close stays', () => {
+    const cell = free(FIRST_LEVEL)[12] as Hex;
+    const seen = lookingAt(FIRST_LEVEL, stateOf(FIRST_LEVEL, cell, true), cell);
+    const early = facts({ ...seen, trials: undefined }, copy);
+    expect(early[0]).toMatchObject({ face: { isWaiting: true, strengths: [{}, {}, {}] } });
+    expect(early[0]?.says).not.toContain(copy.enemies.walker);
+    for (const [width, height, isTouch] of PAGES) {
+      const glass = glassOf(width, height, isTouch);
+      const block = { x: width / 2, top: height / 2 - 40, low: height / 2 + 40, half: 40 };
+      const at = (things: readonly Thing[]) =>
+        stand([...others(FIRST_LEVEL, { isBook: true }), ...things], {
+          ...{ glass, widthOf, copy, pages: new Map(), near: { block, way: 'updown' } },
+        }).map(({ id, box, parts }) => ({ id, box, parts }));
+      expect(at(early), `${width} × ${height}`).toEqual(at(facts(seen, copy)));
+    }
   });
 
   it('says all of it in both languages, for every tower, in each of the three ways to tell', () => {
@@ -258,7 +329,7 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
       const { scene } = chooser(FIRST_LEVEL, glass, 'updown');
       for (const cell of free(FIRST_LEVEL).filter((_, i) => i % 6 === 0)) {
         const state = stateOf(FIRST_LEVEL, cell, true);
-        const list = [...others(FIRST_LEVEL, true), ...facts(lookingAt(FIRST_LEVEL, state, cell), copy)];
+        const list = [...others(FIRST_LEVEL, { isBook: true }), ...facts(lookingAt(FIRST_LEVEL, state, cell), copy)];
         const of = { glass, widthOf, copy, pages: new Map<string, number>() };
         const forms = formsAt(FIRST_LEVEL, state, cell);
         scene.arrange(cell, forms, (block) => glideFor(list, { ...of, near: { block, way: 'updown' } }));

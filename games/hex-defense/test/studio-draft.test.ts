@@ -441,6 +441,17 @@ describe('what is wrong', () => {
     expect(said[0]?.text).toContain('200');
   });
 
+  it('says of a wave that is too large how many places one takes who calls others', () => {
+    const [wave] = FIRST.play.waves;
+    const [group] = wave?.groups ?? [];
+    if (!wave || !group) throw new Error('no wave');
+    const groups = [group, { ...group, enemy: 'mother' as const, count: 10 }];
+    const many = withPlay(plain(), { waves: [{ ...wave, groups }] });
+    const said = check(many).faults.map((one) => say(many, one));
+    expect(said).toMatchObject([{ path: 'play.waves.0.groups' }]);
+    expect(said[0]?.text).toMatch(/^Đợt 1: .*không quá 200 con\. Nhóm 2: mỗi con đẻ thêm 20 con, nên chiếm 21 chỗ\.$/);
+  });
+
   it('is seen in the waves too while the sketch has faults, and without noise about the land', () => {
     const both = withPlay(newDocument('x'), { gold: -1 });
     expect(check(both).faults.map((fault) => 'path' in fault && fault.path)).toEqual([
@@ -585,7 +596,7 @@ describe('a finished level', () => {
 describe('the crew', () => {
   it('gives every game to someone once, drops what is not begun, and leaves nobody waiting', async () => {
     const seeds: number[] = [];
-    const outcome = { won: true, wave: 1, livesLost: 0, steps: 1, spent: {} };
+    const outcome = { won: true, wave: 1, livesLost: 0, steps: 1, spent: {}, isBossThrough: false };
     const hand = ({ from, count }: { from: number; count: number }) => {
       seeds.push(...Array.from({ length: count }, (_, i) => from + i));
       return new Promise<(typeof outcome)[]>((done) =>

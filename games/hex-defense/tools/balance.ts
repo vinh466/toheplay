@@ -72,6 +72,7 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
   // Whoever wins every time has played this level at this strength before, too.
   const known = await practise(level, kinds, (lean) => play(id, strength, 'good', 6, { lean }));
   const won = ordinary.filter((game) => game.won);
+  const lost = ordinary.filter((game) => !game.won);
   return {
     id,
     place,
@@ -85,6 +86,7 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
       good: percent(wonOf(await play(id, strength, 'good', GAMES, { lean: known }))),
     },
     clean: percent(won.filter(({ livesLost }) => livesLost === 0).length / Math.max(1, won.length)),
+    toBoss: percent(lost.filter(({ isBossThrough }) => isBossThrough).length / Math.max(1, lost.length)),
     alone,
     lacking,
     aloneAtHard,
@@ -102,6 +104,7 @@ function print(all: readonly Measure[]): void {
   const names = ['', 'Level', 'Health', 'Weak at "Dễ"', 'Weak / ordinary / good', 'Ordinary at "Khó"'];
   names.push(
     'Without a loss',
+    'Lost to a boss',
     `Ordinary with one: ${kinds}`,
     `Ordinary without: ${kinds}`,
     `Good at "Khó" with one`,
@@ -110,9 +113,9 @@ function print(all: readonly Measure[]): void {
   );
   console.log(row(names));
   console.log(row(names.map(() => '---')));
-  for (const { place, id, strength, wins, clean, alone, lacking, aloneAtHard, without, minutes } of all) {
+  for (const { place, id, strength, wins, clean, toBoss, alone, lacking, aloneAtHard, without, minutes } of all) {
     const who = `${wins.weak} / ${wins.ordinary} / ${wins.good}`;
-    const cells = [place, id, strength, wins.weakAtEasy, who, wins.ordinaryAtHard, clean];
+    const cells = [place, id, strength, wins.weakAtEasy, who, wins.ordinaryAtHard, clean, toBoss];
     console.log(row([...cells, by(alone), by(lacking), by(aloneAtHard), by(without), minutes]));
   }
 }

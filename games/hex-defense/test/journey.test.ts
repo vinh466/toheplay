@@ -13,6 +13,7 @@ import { ended } from '../client/screens.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { JOURNEY_WORDS } from '../client/ui/journey-words.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
+import { ENEMIES, type EnemyKind } from '../content/units.ts';
 import { newGame } from '../rules/game.ts';
 import type { Hour } from '../rules/level.ts';
 import { newTally } from '../rules/tally.ts';
@@ -271,16 +272,26 @@ describe('the coming wave, told in full', () => {
     ...playing({ ...SEEN, isLooking: true }, copyFor(locale)),
     ...scouting(coming.slice(2, 3), 30, TOWERS, copyFor(locale)),
   ]);
+  const boss = (locale: 'vi' | 'en', leader: EnemyKind) => {
+    const all = [...coming.slice(0, 3), { enemy: leader, count: 1 }];
+    const of = { hourOf: SEEN.hourOf, leaderOf: () => leader };
+    return [
+      ...playing({ ...SEEN, ...of, coming: all, isLooking: true }, copyFor(locale)),
+      ...scouting(all, 30, TOWERS, copyFor(locale), of),
+    ];
+  };
+  for (const leader of Object.keys(ENEMIES) as EnemyKind[])
+    if (ENEMIES[leader].deed) everywhere(`with the ${leader}`, (locale) => boss(locale, leader));
   const nightfall = (wave: number) => (wave < 30 ? 'dusk' : 'night') as Hour;
   everywhere('with the night', (locale) => [
     ...playing({ ...SEEN, hourOf: nightfall, isLooking: true }, copyFor(locale)),
-    ...scouting(coming, 30, TOWERS, copyFor(locale), nightfall),
+    ...scouting(coming, 30, TOWERS, copyFor(locale), { hourOf: nightfall }),
   ]);
   it('says so when night falls with it, on both plates, and not of the night that goes on', () => {
     const titles = (wave: number) =>
       [
         ...playing({ ...SEEN, wave: wave - 1, hourOf: nightfall }, copyFor('vi')),
-        ...scouting(coming, wave, TOWERS, copyFor('vi'), nightfall),
+        ...scouting(coming, wave, TOWERS, copyFor('vi'), { hourOf: nightfall }),
       ].flatMap(({ face }) => (face.as === 'coming' || face.as === 'scout' ? [face.title] : []));
     expect(titles(29)).toEqual(['Đợt 29', 'Đợt 29']);
     expect(titles(30)).toEqual(['Đợt 30 · đêm xuống', 'Đợt 30 · đêm xuống']);
@@ -294,12 +305,18 @@ describe('the coming wave, told in full', () => {
         [844, 390, true],
         [1440, 900, false],
       ] as const)
-        for (const many of [1, 4]) {
-          const things = playing({ ...SEEN, coming: coming.slice(0, many), hourOf: nightfall }, copyFor(locale));
+        for (const [many, of] of [
+          [1, { hourOf: nightfall }],
+          [4, { hourOf: nightfall }],
+          [1, { leaderOf: () => 'mother' as const }],
+          [4, { leaderOf: () => 'mother' as const }],
+        ] as const) {
+          const things = playing({ ...SEEN, coming: coming.slice(0, many), ...of }, copyFor(locale));
           const glass = { width, height, insets: none, measure: measureOf(width, height, isTouch, 'auto') };
           const plate = on(things, glass, locale).find(({ id }) => id === 'coming');
           if (plate?.face.as !== 'coming') throw new Error('no plate');
           const needs = 18 + widthOf(plate.face.title, FONTS.wave) + 24;
+          expect(plate.face.title.split(' · ')).toHaveLength(2);
           expect({ width, many, fits: needs <= plate.box.w }).toEqual({ width, many, fits: true });
         }
   });

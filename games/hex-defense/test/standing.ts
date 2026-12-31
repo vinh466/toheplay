@@ -1,6 +1,8 @@
 // What must be true of everything the HUD puts on a glass, whoever asks: hud.test.ts for its lists, near.test.ts for what
 // stands at a chosen cell.
+
 import { KNOWN, SCOUT } from '../client/hud/journey-where.ts';
+import { ROW_PAD } from '../client/hud/settings-where.ts';
 import {
   ABOUT,
   type Box,
@@ -14,7 +16,6 @@ import {
   factColumns,
   type Glass,
   type Placed,
-  ROW_PAD,
   type WidthOf,
 } from '../client/hud/where.ts';
 

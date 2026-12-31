@@ -131,9 +131,9 @@ export const FONTS = {
 } as const satisfies Readonly<Record<string, Font>>;
 
 const EDGE = 8;
-const GAP = 6;
+export const GAP = 6;
 /** A tile of the map as a button: from its middle to a corner. Its width is nine tenths of its height. */
-const TILE = 25.5;
+export const TILE = 25.5;
 const WIDE = 0.9;
 /** The least a finger needs, in the page's points. */
 export const FINGER = 44;
@@ -154,8 +154,6 @@ export const FOE = 44;
 export const COUNT = 16;
 /** The sign after the wave's name that there is more to read: its middle after the name's end, and its size. */
 export const ABOUT = { x: 11, size: 15 } as const;
-/** A row of the settings: beside its words, around its value, how high a line of its name and of what it does is, and how low it may be. */
-export const ROW_PAD = { x: 14, value: 34, name: 20, line: 15, least: 44 } as const;
 
 /** A button at a chosen cell, from its middle to a corner: a tile a little larger than the rest, for a thumb. */
 const ACT = 34;
@@ -174,6 +172,8 @@ export const CARD = {
 } as const;
 /** The panel of a tower. */
 export const FACTS = { w: 330, x: 16, head: 50, line: 18, strength: 25, row: 23, about: 22, ahead: 76 } as const;
+/** The bar of a boss: on a phone held upright it is no wider than one can read, for the land is what one looks at. */
+const BOSS = { upright: 240, wide: 380, h: 34 } as const;
 /** Narrower than this its words do not fit. */
 const LEAST_BOOK = 240;
 /** The plain numbers on it stand side by side, but on a very narrow glass. */
@@ -288,6 +288,9 @@ export interface Kit {
   readonly widthOf: WidthOf;
   /** What stands there already. */
   readonly placed: readonly Placed[];
+  /** How often the tile that shows more was pressed, by its id, and what it says. */
+  readonly pages: StandOf['pages'];
+  readonly more: string;
   of(place: Place): Thing[];
   put(thing: Thing, box: Box, more?: Partial<Placed>): Box;
   hex(x: number, y: number, r: number): Box;
@@ -363,7 +366,8 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const inward = Math.max(TILE * WIDE, finger / 2);
 
   const kit: Kit = {
-    ...{ w, h, shape, measure, left, right, top, bottom, finger, widthOf, placed, of, put, hex },
+    ...{ w, h, shape, measure, left, right, top, bottom, finger, widthOf, placed, of, put, hex, pages },
+    more: copy.more,
     clear: (wish, room) =>
       clear(
         wish,
@@ -374,11 +378,10 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
       placed.splice(0, placed.length, ...placed.filter((thing) => thing.place !== place));
     },
   };
-  if (of('head').length > 0 && placers.some((placer) => placer.whole?.(kit))) return { placed, shift, side: cardSide };
+  if (placers.some((placer) => placer.whole?.(kit))) return { placed, shift, side: cardSide };
   if (of('ground').length > 0) {
     for (const thing of of('ground')) put(thing, { x: 0, y: 0, w, h });
-    if (of('sheet').length > 0) sheet();
-    else comb();
+    comb();
     return { placed, shift, side: cardSide };
   }
 
@@ -417,7 +420,8 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const wavesEnd = top + 42 + GAP + 26 + GAP;
   const between = { from: Math.max(keep, left + 200), to: timeFrom };
   const isBetween = shape === 'low' && between.to - between.from > 212;
-  const middle = isBetween ? between : { from: left, to: shape === 'low' ? right - COLUMN - GAP : right };
+  const beside = { from: left, to: shape === 'low' ? right - COLUMN - GAP : right };
+  let middle = isBetween ? between : beside;
   let under = isBetween ? top : shape === 'low' ? wavesEnd : top + 42 + GAP;
   const centred = (wide: number, high: number): Box => {
     const x = (middle.from + middle.to - wide) / 2;
@@ -438,11 +442,21 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     put(thing, { x: left, y, w: wide, h: 26 });
     if (shape === 'upright') under = Math.max(y + 26, isStacked ? timeEnd : 0) + GAP;
   }
-  const most = Math.min(430, middle.to - middle.from - (isBetween ? 2 * GAP : 0));
-  for (const thing of of('boss')) put(thing, centred(shape === 'upright' ? most : Math.min(380, most), 34));
+  const most = () => Math.min(430, middle.to - middle.from - (middle === between ? 2 * GAP : 0));
+  let bossEnd = 0;
+  for (const thing of of('boss')) {
+    const isUpright = shape === 'upright';
+    const own = centred(Math.min(isUpright ? BOSS.upright : BOSS.wide, most()), BOSS.h);
+    const box = isUpright ? { ...own, x: left } : own;
+    bossEnd = box.y + box.h + GAP;
+    // Its place is free before it comes, and when it has gone.
+    if (!thing.isGone) put(thing, box);
+    // On a low glass there is no room for a second one between the keep's and time.
+    if (isBetween) [middle, under] = [beside, wavesEnd];
+  }
   for (const thing of of('note')) {
     if (thing.face.as !== 'note') continue;
-    const lines = broken(thing.face.text, most - 28, FONTS.note, widthOf);
+    const lines = broken(thing.face.text, most() - 28, FONTS.note, widthOf);
     const wide = Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28;
     put(thing, centred(wide, lines.length * 18 + 10), { lines });
   }
@@ -524,22 +538,26 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const cameraEnd = Math.max(bottom - DOCK, Math.min(free + (shape === 'low' ? 1 : 2) * pitch, nextFrom));
   if (!isBeside) stack('camera', cameraEnd, free, true, shape === 'low');
   const mapEnd = shape === 'upright' ? bottom - DOCK : bottom;
-  const peopleFrom = isBetween || shape === 'wide' ? wavesEnd : under;
+  const peopleFrom = shape === 'wide' ? wavesEnd : isBetween ? Math.max(wavesEnd, under) : under;
   let peopleEnd = mapEnd;
+  let map: Box | undefined;
   for (const thing of of('map')) {
     const ratio = thing.ratio ?? 1;
     const tall = Math.min(120, h * 0.3, mapEnd - peopleFrom);
     // Smaller than that it tells nothing.
     if (tall < 40) continue;
     const wide = Math.min(108, w * 0.3, tall * ratio);
-    peopleEnd = put(thing, { x: left, y: mapEnd - wide / ratio, w: wide, h: wide / ratio }).y - GAP;
+    map = { x: left, y: mapEnd - wide / ratio, w: wide, h: wide / ratio };
+    // Before it has come its corner is kept, so that nothing moves when it does.
+    if (!thing.isGone) put(thing, map);
+    peopleEnd = map.y - GAP;
   }
   const meter = of('meter');
   if (meter[0]?.face.as === 'lent')
     peopleEnd =
       meter[0].face.stand?.(meter, {
         ...{ shape, left, finger, put, hex, mapEnd, from: peopleFrom, end: peopleEnd },
-        map: placed.find(({ place }) => place === 'map')?.box,
+        map,
         isTold: placed.some(({ row }) => row?.past !== undefined),
         isFree: (box) => placed.every(({ hit }) => apart(hit, box)),
         fold: (rows, slots) => fold(rows, slots, pages.get(`${MORE}meter`) ?? 0, copy.more),
@@ -586,7 +604,11 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
       low: seen.low / measure,
       half: seen.half / measure,
     };
-    const upper = shape === 'wide' ? top + 42 + GAP : Math.max(timeEnd + GAP, shape === 'upright' ? wavesEnd : 0);
+    const upper = Math.max(
+      shape === 'wide' ? top + 42 + GAP : timeEnd + GAP,
+      shape === 'upright' ? wavesEnd : 0,
+      bossEnd,
+    );
     const frame: Frame = { left, top: upper, right, bottom };
     const [panel] = of('facts');
     if (panel) {
@@ -714,38 +736,6 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     of('around').forEach((thing, i) => {
       const [byX, byY] = corners[i] ?? [0, 0];
       put(thing, hex(x + byX, y + byY, r * 0.97), named(thing));
-    });
-  }
-
-  /** The settings: rows under a title, side by side where the glass is low. */
-  function sheet(): void {
-    const head = 58;
-    const columns = shape === 'upright' ? 1 : 2;
-    const list = of('row');
-    const slots = columns * Math.max(1, Math.floor((bottom - top - head - GAP) / Math.max(ROW_PAD.least, finger)));
-    const sheets = Math.ceil(list.length / Math.max(1, slots - 1));
-    const page = pages.get(`${MORE}row`) ?? 0;
-    // On a low glass the last ones stand behind a row that turns to them.
-    const turns: Face = { as: 'row', name: copy.more, line: '', value: `${(page % sheets) + 1} / ${sheets}` };
-    const rows = fold(list, slots, page, copy.more, turns);
-    const each = Math.ceil(rows.length / columns);
-    const wide = Math.min(columns * 380, right - left);
-    const tall = Math.min(66, (bottom - top - head - GAP) / each);
-    const all = head + each * tall + GAP;
-    const [x, y] = [(left + right - wide) / 2, Math.max(top, (top + bottom - all) / 2)];
-    for (const thing of of('sheet')) put(thing, { x, y, w: wide, h: all });
-    for (const thing of of('corner')) put(thing, hex(x + 32, y + 32, TILE * 0.94));
-    const cell = (wide - 2 * GAP) / columns;
-    rows.forEach((thing, i) => {
-      if (thing.face.as !== 'row') return;
-      const at = { x: x + GAP + Math.floor(i / each) * cell, y: y + head + (i % each) * tall, w: cell, h: tall };
-      const value = widthOf(thing.face.value, FONTS.value) + ROW_PAD.value;
-      const most = cell - value - 3 * ROW_PAD.x;
-      const title = broken(thing.face.name, most, FONTS.row, widthOf);
-      const lines = broken(thing.face.line, most, FONTS.about, widthOf);
-      // Where not all of it has room, the name is what counts.
-      const isAll = title.length * ROW_PAD.name + lines.length * ROW_PAD.line + 4 <= tall;
-      put(thing, at, { title, lines: isAll ? lines : [] });
     });
   }
 }

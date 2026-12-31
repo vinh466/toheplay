@@ -245,6 +245,7 @@ describe('the machine players', () => {
       livesLost,
       steps: 1,
       spent: {},
+      isBossThrough: false,
     });
     const lean = await practise(level, ['arrow', 'frost'], async (one) => [end((one.frost ?? 1) > 1 ? 7 : 3)]);
     expect(lean).toEqual({ frost: 3 });
@@ -277,11 +278,10 @@ const MISSED = {
   'the weak player wins 85 at "Dễ", but for the last chapter': [
     '1.1 first: 79',
     '1.3 nga-ba: 78',
-    '1.4 mong-ngua: 80',
     '2.1 doi-bac-thang: 83',
     '2.2 song-cau: 63',
     '2.3 duong-tach: 67',
-    '2.4 hem-nui: 74',
+    '2.4 hem-nui: 73',
     '3.1 quan-dao: 77',
     '3.2 bon-cua: 52',
     '3.3 cau-dai: 73',

@@ -1,18 +1,24 @@
 import { contrastRatio } from '@toheplay/ui/contrast';
 import { describe, expect, it } from 'vitest';
+import { bossOf, leaderOf } from '../client/hud/boss.ts';
 import { createFigures } from '../client/hud/figures.ts';
 import { settings } from '../client/hud/screens.ts';
+import { PLACE_SETTINGS } from '../client/hud/settings-where.ts';
 import { SKINS, type Tone, VEIL } from '../client/hud/skins.ts';
 import { foesOf, pause, playing, type Seen, type Thing } from '../client/hud/what.ts';
 import { type Glass, MORE, measureOf, roomFor, stand } from '../client/hud/where.ts';
 import { SETTING_IDS, SETTINGS } from '../client/settings/list.ts';
 import { createSettings, readSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
-import { FIRST_LEVEL } from '../content/levels.ts';
+import { FIRST_LEVEL, levelById } from '../content/levels.ts';
+import { type Foe, newGame, type State } from '../rules/game.ts';
+import { UNIT } from '../rules/hex.ts';
+import type { Level } from '../rules/level.ts';
 import { inTheThick } from './bot.ts';
 import { faults, GLASSES, none, notch, widthOf } from './standing.ts';
 
 const copy = copyFor('vi');
+const of = (glass: Glass) => ({ glass, widthOf, copy, placers: [PLACE_SETTINGS] });
 const FIRST: Seen = {
   lives: 20,
   gold: 220,
@@ -54,6 +60,10 @@ const STATES: Readonly<Record<string, Seen>> = {
     view: near,
     danger: { x: 4000, y: 4000 },
   },
+  'a boss is here, and there is something to say and to look at': {
+    ...{ ...FIRST, phase: 'wave', wave: 10, waves: 10, view: near, note: copy.waveOn(10) },
+    ...{ danger: { x: -400, y: 3000 }, boss: { kind: 'mother', left: 0.4, marks: [0.25, 0.5, 0.75] } },
+  },
   'the coming wave, told in full': { ...FIRST, isLooking: true, view: near, note: copy.slowed },
   'still, to look': { ...FIRST, isStill: true, note: copy.pause.still, view: near, mapRatio: 0.4 },
 };
@@ -75,7 +85,7 @@ describe('where the HUD stands', () => {
       it(`${name}, on ${width} × ${height}: nothing on another, nothing off the glass`, () => {
         for (const size of ['small', 'auto', 'large'] as const) {
           const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
-          const placed = stand(list, { glass, widthOf, copy, pages: new Map() });
+          const placed = stand(list, { ...of(glass), pages: new Map() });
           expect({ size, faults: faults(placed, glass) }).toEqual({ size, faults: [] });
         }
       });
@@ -85,7 +95,7 @@ describe('where the HUD stands', () => {
     for (const [width, height, isTouch, insets] of GLASSES)
       for (const size of ['small', 'auto', 'large'] as const) {
         const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
-        const on = (page: number) => stand(list, { glass, widthOf, copy, pages: new Map([[`${MORE}row`, page]]) });
+        const on = (page: number) => stand(list, { ...of(glass), pages: new Map([[`${MORE}row`, page]]) });
         const seen = new Set<string>();
         for (let page = 0; page < list.length; page++) {
           expect({ width, height, size, page, faults: faults(on(page), glass) }).toMatchObject({ faults: [] });
@@ -98,9 +108,7 @@ describe('where the HUD stands', () => {
   it('keeps the sign of danger on a glass that is too low for a line and a sign', () => {
     const glass = { width: 360, height: 286, insets: none, measure: 1 };
     const seen = { ...FIRST, phase: 'wave', wave: 3, note: copy.simpler, danger: { x: 180, y: 3000 } } as const;
-    const box = stand(playing(seen, copy), { glass, widthOf, copy, pages: new Map() }).find(
-      ({ id }) => id === 'danger',
-    )?.box;
+    const box = stand(playing(seen, copy), { ...of(glass), pages: new Map() }).find(({ id }) => id === 'danger')?.box;
     expect(box && box.y + box.h).toBeLessThanOrEqual(286);
     expect(box?.y).toBeGreaterThanOrEqual(0);
   });
@@ -108,7 +116,7 @@ describe('where the HUD stands', () => {
   it('shows everything that is on the list, but what is gone and what is folded away', () => {
     for (const list of Object.values(LISTS)) {
       const glass = { width: 390, height: 844, insets: notch, measure: 1 };
-      const placed = stand(list, { glass, widthOf, copy, pages: new Map() });
+      const placed = stand(list, { ...of(glass), pages: new Map() });
       const seen = list.filter((thing) => !thing.isGone).map(({ id }) => id);
       expect(placed.map(({ id }) => id).sort()).toEqual(seen.sort());
     }
@@ -117,7 +125,7 @@ describe('where the HUD stands', () => {
   it('keeps a button where it is while its neighbours come and go', () => {
     const glass = { width: 390, height: 844, insets: none, measure: 1 };
     const at = (seen: Seen) =>
-      stand(playing(seen, copy), { glass, widthOf, copy, pages: new Map() }).find(({ id }) => id === 'nearer')?.box;
+      stand(playing(seen, copy), { ...of(glass), pages: new Map() }).find(({ id }) => id === 'nearer')?.box;
     const view = { isWhole: true, isNearest: false, hasHome: false, isSettled: false };
     expect(at({ ...FIRST, view })).toEqual(at(FIRST));
     expect(at({ ...FIRST, view: { ...view, isWhole: false } })).toEqual(at(FIRST));
@@ -132,7 +140,7 @@ describe('where the HUD stands', () => {
     }));
     const glass = { width: 360, height: 640, insets: none, measure: 1 };
     const shown = (page: number) =>
-      stand(list, { glass, widthOf, copy, pages: new Map([[`${MORE}people`, page]]) }).map(({ id }) => id);
+      stand(list, { ...of(glass), pages: new Map([[`${MORE}people`, page]]) }).map(({ id }) => id);
     expect(shown(0)[0]).toBe('k0');
     expect(shown(0).at(-1)).toBe(`${MORE}people`);
     const seen = new Set([0, 1, 2, 3].flatMap(shown));
@@ -164,7 +172,7 @@ describe('where the HUD stands', () => {
 
 /** How much of the glass the HUD hides, counted point by point. */
 function hidden(list: readonly Thing[], glass: Glass): number {
-  const boxes = stand(list, { glass, widthOf, copy, pages: new Map() });
+  const boxes = stand(list, { ...of(glass), pages: new Map() });
   const [w, h] = [glass.width / glass.measure, glass.height / glass.measure];
   let count = 0;
   for (let y = 1; y < h; y += 2)
@@ -194,6 +202,8 @@ describe("how much of the land the HUD hides on the owner's phone", () => {
     expect(share({ coming: everyone, wave: 29, waves: 40, gold: 12_345 })).toBeLessThanOrEqual(0.26);
     const danger = { x: 0, y: 380 };
     expect(share({ phase: 'wave', wave: 3, danger, note: copy.waveOn(3) })).toBeLessThanOrEqual(0.26);
+    const boss = { kind: 'mother', left: 0.6, marks: [0.25, 0.5, 0.75] } as const;
+    expect(share({ phase: 'wave', wave: 10, danger, note: copy.waveOn(10), boss })).toBeLessThanOrEqual(0.26);
   });
 });
 
@@ -216,6 +226,48 @@ describe('and how much with the figures of the towers', () => {
     expect(share(running, 'open')).toBeLessThanOrEqual(0.33);
     // Then one builds, and the list does not stand in the way by itself.
     expect(share(resting, 'open')).toBe(share(resting, 'small'));
+  });
+});
+
+describe('the bar of a boss', () => {
+  const level = levelById('mong-ngua') as Level;
+  const last = level.waves.length;
+  const inLast = (): State => ({ ...newGame(level), phase: 'wave', wave: last });
+  const mother: Foe = {
+    ...{ id: 1, kind: 'mother', road: 0, distance: UNIT, health: 100, maxHealth: 400, moved: 0, slow: 0 },
+  };
+
+  const barOf = (state: State) =>
+    playing({ ...FIRST, phase: 'wave', boss: bossOf(state, level) }, copy).find(({ id }) => id === 'boss');
+
+  it('has its place from the start of its wave, and is seen while its boss is here', () => {
+    expect(bossOf({ ...inLast(), wave: last - 1 }, level)).toBeUndefined();
+    expect(bossOf({ ...inLast(), phase: 'ready' }, level)).toBeUndefined();
+    expect(bossOf(inLast(), level)).toMatchObject({ kind: 'mother', left: 0 });
+    expect(bossOf({ ...inLast(), foes: [mother] }, level)).toMatchObject({ kind: 'mother', left: 0.25 });
+    const bar = (health: number) => barOf({ ...inLast(), foes: [{ ...mother, health }] });
+    expect(barOf(inLast())?.isGone).toBe(true);
+    expect(bar(100)).toMatchObject({ isGone: false, says: 'Mẹ Nhầy, còn 25 phần trăm máu' });
+    expect(bar(1), 'who stands is never said to have nothing left').toMatchObject({
+      ...{ isGone: false, says: 'Mẹ Nhầy, còn 5 phần trăm máu' },
+    });
+  });
+
+  it('marks where something happens', () => {
+    expect(barOf(inLast())?.face).toMatchObject({ marks: [0.25, 0.5, 0.75] });
+    const foes = [{ ...mother, kind: 'boulder' } as const];
+    expect(barOf({ ...inLast(), foes })?.face).toMatchObject({ kind: 'boulder', marks: [0.5] });
+  });
+
+  it('is told before the wave by the name of its boss', () => {
+    const title = (wave: number) => {
+      const coming = level.waves[wave - 1]?.groups ?? [];
+      const seen = { ...FIRST, wave: wave - 1, coming, leaderOf: (n: number) => leaderOf(level, n) };
+      const face = playing(seen, copy).find(({ id }) => id === 'coming')?.face;
+      return face?.as === 'coming' ? face.title : '';
+    };
+    expect(title(last)).toBe(`Đợt ${last} · Mẹ Nhầy`);
+    expect(title(last - 1)).toBe(`Đợt ${last - 1}`);
   });
 });
 

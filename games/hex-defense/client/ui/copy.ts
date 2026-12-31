@@ -9,10 +9,12 @@ const vi = {
   nightfall: 'đêm xuống',
   counts: (lives: number, gold: number) => `${lives} mạng, ${gold} vàng`,
   waveOf: (wave: number, waves: number) => `Đợt ${wave} trên ${waves}`,
-  enemies: { walker: 'Lính', runner: 'Chạy nhanh', brute: 'Khổng lồ', shell: 'Mai cứng' } satisfies Record<
-    EnemyKind,
-    string
-  >,
+  enemies: {
+    ...{ walker: 'Lính', runner: 'Chạy nhanh', brute: 'Khổng lồ', shell: 'Mai cứng' },
+    ...{ slime: 'Nhầy con', mother: 'Mẹ Nhầy', boulder: 'Đá Tảng' },
+  } satisfies Record<EnemyKind, string>,
+  bossComes: (name: string) => `${name} đang tới.`,
+  bossLeft: (name: string, percent: number) => `${name}, còn ${percent} phần trăm máu`,
   horn: 'Thổi tù và',
   start: (wave: number) => `Thổi tù và, bắt đầu đợt ${wave}`,
   waveOn: (wave: number) => `Đợt ${wave} đang tới. Vẫn xây thêm được.`,
@@ -112,7 +114,12 @@ const en: Copy = {
   nightfall: 'night falls',
   counts: (lives, gold) => `${lives} lives, ${gold} gold`,
   waveOf: (wave, waves) => `Wave ${wave} of ${waves}`,
-  enemies: { walker: 'Soldiers', runner: 'Runners', brute: 'Giants', shell: 'Hard shells' },
+  enemies: {
+    ...{ walker: 'Soldiers', runner: 'Runners', brute: 'Giants', shell: 'Hard shells' },
+    ...{ slime: 'Little Slime', mother: 'Mother Slime', boulder: 'Boulder' },
+  },
+  bossComes: (name) => `${name} is coming.`,
+  bossLeft: (name, percent) => `${name}, ${percent} percent of its health left`,
   horn: 'Blow the horn',
   start: (wave) => `Blow the horn, start wave ${wave}`,
   waveOn: (wave) => `Wave ${wave} is coming. You can still build.`,

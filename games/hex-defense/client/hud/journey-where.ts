@@ -47,11 +47,11 @@ export function seaRoom({ width, height, insets, measure }: Glass): Sides {
   };
 }
 
-/** The lines beside a picture. `isShort` leaves out what it is good at. */
+/** The lines beside a picture. `isShort` leaves out what it is good at where it also tells what stops it. */
 function linesOf({ good, stops }: Known, wide: number, isShort: boolean, { widthOf }: Kit) {
   const most = wide - KNOWN.picture - 8;
   const cut = (text: string) => broken(text, most, FONTS.about, widthOf);
-  const lines = { good: isShort ? [] : cut(good), stops: cut(stops) };
+  const lines = { good: isShort && stops ? [] : cut(good), stops: stops ? cut(stops) : [] };
   const high = KNOWN.name + (lines.good.length + lines.stops.length) * KNOWN.line + 2 * KNOWN.y;
   return { ...lines, high: Math.max(high, KNOWN.picture + 4) };
 }
