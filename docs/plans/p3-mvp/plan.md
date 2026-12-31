@@ -114,6 +114,7 @@ Requirements: REQ-OPS-001 to REQ-OPS-005 in prod. The owner's words of 2026-12-1
 | Packet | Tier | Depends on | Goal | Main paths |
 | --- | --- | --- | --- | --- |
 | [`prod-cutover`](packets/prod-cutover.md) | T3 (decided by the owner, 2026-12-19) | M1 | A runbook the owner follows: remove v1 entirely (Argo CD application, namespace, database and role, secrets, DNS, images); register the Google OAuth client; install the rebuild fresh from a release; smoke test; the K5c O10 measurement on a real iPhone. The master opens the infra repository's pull request; the owner merges it. | `docs/ops/`, `deploy/helm/toheplay/README.md`, `vinetic-spaces/infra` (a pull request) |
+| `game-versions` | T2 | — | A game whose build changed has a new version (contract §2): checked, not remembered. Thủ Thành stayed at 0.4.0 through eleven merges, found on 2026-12-31; harmless while nothing is deployed. How, is open: a check against the last release, or a version the release gives `[A]`. | `scripts/`, `games/*/game.json`, `deploy/` |
 | `privacy-notice` | T2 | — | Short notice listing what is stored and claiming only what code and delivery prove; live on the players' host before the first invite (REQ-OPS-006). | `apps/site`, `apps/play`, docs |
 
 **Done when:** the smoke test passes against prod; the owner signed in with Google in prod with an invite made by

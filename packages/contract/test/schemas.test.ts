@@ -99,6 +99,14 @@ describe('manifestSchema', () => {
     ['a logo that is not an image', { ...manifest, logo: 'logo.html' }],
     ['a hook without English', { ...manifest, hook: { vi: 'Một dòng.' } }],
     ['an empty hook', { ...manifest, hook: { vi: '', en: 'One line.' } }],
+    ['a file on demand outside the folder', { ...manifest, onDemand: ['../day.mp3'] }],
+    ['an absolute file on demand', { ...manifest, onDemand: ['/day.mp3'] }],
+    ['a file on demand with a scheme', { ...manifest, onDemand: ['https://example.com/day.mp3'] }],
+    ['a hidden file on demand', { ...manifest, onDemand: ['assets/.day.mp3'] }],
+    ['a folder on demand', { ...manifest, onDemand: ['assets/'] }],
+    ['a * for a folder', { ...manifest, onDemand: ['*/day.mp3'] }],
+    ['a * for any number of folders', { ...manifest, onDemand: ['assets/**/day.mp3'] }],
+    ['one file on demand that is not in a list', { ...manifest, onDemand: 'day.mp3' }],
     ['a hook over 60 characters', { ...manifest, hook: { vi: 'Một dòng.', en: 'a'.repeat(61) } }],
   ])('refuses %s', (_, value) => {
     expect(manifestSchema.safeParse(value).success).toBe(false);
@@ -136,6 +144,12 @@ describe('manifestSchema', () => {
     const pictures = { poster: 'poster.webp', logo: 'img/logo.svg' };
     expect(manifestSchema.parse({ ...manifest, ...pictures })).toMatchObject(pictures);
     expect(manifestSchema.parse(manifest)).not.toHaveProperty('poster');
+  });
+
+  it('takes the names of files fetched on demand, and needs none (ADR-0019)', () => {
+    const onDemand = ['assets/day-*.mp3', 'music/night.mp3', '*.mp4', 'film'];
+    expect(manifestSchema.parse({ ...manifest, onDemand }).onDemand).toEqual(onDemand);
+    expect(manifestSchema.parse(manifest)).not.toHaveProperty('onDemand');
   });
 
   it('accepts a nested entry and a game without capabilities', () => {

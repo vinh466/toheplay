@@ -1,6 +1,6 @@
 {
   "id": "hex-defense",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "protocol": 1,
   "entry": "index.html",
   "title": { "vi": "Thủ Thành", "en": "Hex Defense" },
@@ -10,5 +10,6 @@
   "logo": "logo.webp",
   "orientation": "any",
   "screen": "whole",
-  "capabilities": ["save"]
+  "capabilities": ["save"],
+  "onDemand": ["assets/day-*.mp3", "assets/dusk-*.mp3", "assets/night-*.mp3"]
 }

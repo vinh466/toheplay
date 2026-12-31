@@ -286,8 +286,10 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
 - **Loading:** land and towers are one file, each kind of enemy another; a level asks for those it has. The game waits
   for them at most 1.5 seconds `[A]`, behind the hub's own sign of loading; then it starts with plain shapes, and the
   real ones take their place when they come, in the game under way. A monster that has not come three seconds after the
-  land stays plain `[A]`: it holds nobody up. The game's sound comes after the
-  first picture, its music after the first touch. All of it is kept for playing offline.
+  land stays plain `[A]`: it holds nobody up. The game's sound comes after the first picture and is kept for playing
+  offline with the rest. Its music comes after the first touch, and only to who has turned it on: the three loops are
+  files on demand (`game.json`, [ADR-0019](../decisions/0019-files-a-game-fetches-when-wanted.md)), each kept once it
+  was heard.
 - **The first picture waits for little script.** What a land at rest does not show, and the game can do without if it
   does not come, is a file of its own, asked for after it: all other screens and their words, the sound. Acting on a
   cell is not such a thing. Parts of Three.js's shaders that no material of the game takes in are left out of the build

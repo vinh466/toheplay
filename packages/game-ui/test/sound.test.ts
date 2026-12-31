@@ -109,7 +109,7 @@ describe('createSound', () => {
       },
     });
     expect(made).toBe(0);
-    expect(target.added).toEqual(['pointerup', 'touchend', 'click', 'keydown']);
+    expect(target.added).toEqual(['online', 'pointerup', 'touchend', 'click', 'keydown']);
     target.fire();
     expect(made).toBe(1);
     expect(context.resumed).toBe(1);

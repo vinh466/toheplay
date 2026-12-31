@@ -745,3 +745,7 @@ Append-only. Newest last.
 - **2026-12-31. Raising a lamp stays at 30 and 50 for now.** The machines hardly ever raise one, so the trial of dearer
   raises said nothing; a trial that builds the wide light at once says that a raise is the worse buy already
   ([Q-072](../../questions.md#q-072-what-does-a-raised-lamp-give), open).
+- **2026-12-31. `on-demand` is built** ([report](packets/on-demand.md#report)): a game may name files that are fetched
+  only when wanted, and the music of Thủ Thành is the first. A first visit with the music off fetches 1,788 kB instead
+  of 2,858 in Chromium. On the way: a new build under an old version could keep the old entry, so the worker fetches it
+  anew and the games have new versions (Thủ Thành 0.5.0, Chạm Ghép 0.13.0, `hello` 0.5.0).

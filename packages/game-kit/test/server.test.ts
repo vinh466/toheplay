@@ -149,8 +149,12 @@ describe('the game server, one game per origin', () => {
     expect(response.headers.allow).toBe('GET, HEAD');
   });
 
-  it('records every request', () => {
-    expect(server.requests.length).toBeGreaterThan(0);
+  it('records every request, and when it came', async () => {
+    const from = Date.now();
+    await get(server, '/1.0.0/index.html');
+    const { at } = server.requests.at(-1) ?? { at: 0 };
+    expect(at).toBeGreaterThanOrEqual(from);
+    expect(at).toBeLessThanOrEqual(Date.now());
     expect(server.requests.every((r) => typeof r.status === 'number')).toBe(true);
   });
 });
