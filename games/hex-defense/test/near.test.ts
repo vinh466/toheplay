@@ -8,11 +8,12 @@ import { type Glass, glideFor, measureOf, type Placed, roomFor, stand } from '..
 import { type Block, surfaceAt, toWorld } from '../client/scene/place.ts';
 import { SETTINGS } from '../client/settings/list.ts';
 import { copyFor } from '../client/ui/copy.ts';
-import { FIRST_LEVEL } from '../content/levels.ts';
+import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
 import { isShooterKind, lightOf, TOWERS, type TowerKind } from '../content/units.ts';
-import { allowed, newGame, type State } from '../rules/game.ts';
+import { allowed, command, newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
+import { litBy } from '../rules/light.ts';
 import { roadPoint } from '../rules/map.ts';
 import { roadSeen } from '../rules/trial.ts';
 import { spots } from './bot.ts';
@@ -374,27 +375,53 @@ describe('what can be done at a cell', () => {
     const at = spots(FULL.map)[0] as Hex;
     const plain = stateOf(FULL, at, true);
     const state = { ...plain, towers: plain.towers.map((one) => ({ ...one, kind: 'lamp', level: 0 }) as const) };
-    const [now, next] = [0, 1].map((level) => roadSeen(FULL, at, lightOf(TOWERS.lamp[level])));
-    expect(now).toBeLessThan(next as number);
+    const road = ['Soi đường', `${roadSeen(FULL, at, lightOf(TOWERS.lamp[0]))} ô`];
     const faceOf = (list: readonly Thing[], id: string) => list.find((thing) => thing.id === id)?.face;
     for (const says of ['worth', 'numbers'] as const) {
-      const looking = { ...lookingAt(FULL, state, at, 'act-raise'), says };
-      const list = around(looking, copy);
-      expect(faceOf(list, 'card')).toMatchObject({
+      const cardOf = (by?: string) => faceOf(around({ ...lookingAt(FULL, state, at, by), says }, copy), 'card');
+      expect(cardOf()).toMatchObject({ numbers: [road, ['Soi xa', '2 ô']] });
+      expect(cardOf('act-raise')).toMatchObject({
         numbers: [
-          ['Soi đường', `${now} → ${next} ô`],
+          ['Soi thêm', expect.stringMatching(/^\d+ ô$/)],
           ['Soi xa', '2 → 2,7 ô'],
         ],
       });
-      expect(faceOf(list, 'card')).not.toHaveProperty('strengths');
+      expect(cardOf('act-raise')).not.toHaveProperty('strengths');
     }
     expect(faceOf(facts(lookingAt(FULL, state, at), copy), 'facts')).toMatchObject({
       ...{ about: '', strengths: [] },
-      rows: [
-        ['Soi xa', '2 ô'],
-        ['Soi đường', `${now} ô`],
-      ],
+      rows: [['Soi xa', '2 ô'], road],
     });
+  });
+
+  it('counts of the road only what is dark without it: beside the keep and other lamps that may be nothing', () => {
+    const dark = LEVELS.find(({ look: { hours } }) => hours.some(({ hour }) => hour === 'night')) as Level;
+    const state: State = { ...newGame(dark), gold: [100_000] };
+    const roadLit = () => {
+      const lit = litBy(dark.map, state.towers);
+      return dark.map.cells.filter((cell) => cell.ground === 'road' && lit.has(hexKey(cell))).length;
+    };
+    /** What the card says, and then what the order does. */
+    const compare = ({ q, r }: Hex, by: 'act-lamp' | 'act-raise') => {
+      const card = around(lookingAt(dark, state, { q, r }, by), copy).find(({ id }) => id === 'card')?.face;
+      const said = card?.as === 'card' ? card.numbers?.[0] : undefined;
+      const [before, towers] = [roadLit(), state.towers];
+      const at = { player: 0, q, r };
+      const order =
+        by === 'act-raise' ? ({ type: 'upgrade', ...at } as const) : ({ type: 'build', ...at, kind: 'lamp' } as const);
+      expect(command(dark, state, order)).toBe(true);
+      expect(said, `${by} at ${q},${r}`).toEqual(['Soi thêm', `${roadLit() - before} ô`]);
+      return { more: roadLit() - before, undo: () => Object.assign(state, { towers }) };
+    };
+    const more = spots(dark.map).map((cell) => {
+      const { more, undo } = compare(cell, 'act-lamp');
+      undo();
+      return more;
+    });
+    expect(Math.min(...more), 'beside the keep').toBe(0);
+    expect(Math.max(...more)).toBeGreaterThan(5);
+    const some = spots(dark.map).filter((_, i) => i % 9 === 0);
+    for (const cell of some) for (const by of ['act-lamp', 'act-raise', 'act-raise'] as const) compare(cell, by);
   });
 
   it('is spoken as it is seen: old and new, what is missing, and what the next touch does', () => {

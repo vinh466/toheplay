@@ -5,8 +5,9 @@
 // It says what a tower does here, not which one is best for a whole game.
 import { ENEMIES, type EnemyKind, lightOf, rangeOf, TOWERS, type TowerKind } from '../content/units.ts';
 import { healthOf, newGame, type State, step } from './game.ts';
-import { type Hex, lengthSquared, UNIT } from './hex.ts';
+import { type Hex, hexKey, lengthSquared, UNIT } from './hex.ts';
 import type { Level } from './level.ts';
+import type { Lit } from './light.ts';
 import { type Road, roadPoint } from './map.ts';
 
 /** Who walks past: of which kind, how many, and how far apart. */
@@ -155,8 +156,11 @@ export function createTrials(level: Level): Trials {
   };
 }
 
-/** How many cells of road are in reach, each counted once however many roads share it. */
-export const roadSeen = ({ map }: Level, hex: Hex, range: number): number =>
+/** How many cells of road are in reach, each counted once however many roads share it; without those of `lit`. */
+export const roadSeen = ({ map }: Level, hex: Hex, range: number, lit?: Lit): number =>
   map.cells.filter(
-    ({ ground, q, r }) => ground === 'road' && lengthSquared(q - hex.q, r - hex.r) * UNIT * UNIT <= range * range,
+    (cell) =>
+      cell.ground === 'road' &&
+      lengthSquared(cell.q - hex.q, cell.r - hex.r) * UNIT * UNIT <= range * range &&
+      !lit?.has(hexKey(cell)),
   ).length;
