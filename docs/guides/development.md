@@ -453,15 +453,15 @@ pnpm conformance --part games    # one part alone: self-test, games or engines
 
 1. `turbo run build`.
 2. The self-test, `node packages/game-kit/conformance/self-test.ts`: the game checks on copies of `games/hello/dist`,
-   one intact and the others broken on purpose: an inline script; requests outside the folder; a cookie,
-   `localStorage`, IndexedDB and a cache entry that is not a built file, each also written and then cleaned up before
-   the run ends; a call to the origin private file system; a build without its service worker; a worker that passes
-   every request to the network; and a `hello` that does not match the manifest. Four more are copies of the `hello`
-   that holds the whole screen: one intact, one that never answers "back", one that never lets go, and one that cannot
-   start without insets. It fails unless each copy fails exactly its matching checks (the list is `fixtures` in the
-   script). It takes about five minutes, so on a developer's machine it runs only when something it depends on differs
-   from `origin/main`: the kit, the contract, the SDK, `hello` and the packages it is built from, or the lockfile. In
-   CI it always runs.
+   one intact and the others broken on purpose: an inline script; requests outside the folder; a cookie, `localStorage`,
+   IndexedDB and a cache entry that is not a built file, each also written and then cleaned up before the run ends; a
+   call to the origin private file system; a build without its service worker; a worker that passes every request to the
+   network; and a `hello` that does not match the manifest. Four more are copies of the `hello` that holds the whole
+   screen: one intact, one that never answers "back", one that never lets go, and one that cannot start without insets.
+   Two name a file on demand: one asks for it as it starts, one saves only once it has it. It fails unless each copy
+   fails exactly its matching checks (the list is `fixtures` in the script). It takes about five minutes, so on a
+   developer's machine it runs only when something it depends on differs from `origin/main`: the kit, the contract, the
+   SDK, `hello` and the packages it is built from, or the lockfile. In CI it always runs.
 3. The suite, `packages/game-kit/src/cli.ts`: the game checks for every game,
    and the browser checks once.
 
@@ -473,7 +473,9 @@ manifest; every game message passes `exactGameMessageSchema`; a save round-trips
 port; `pause` and `resume` reach the game, and a paused game does not save; no request leaves `/<version>/` on the
 game's origin; no cookie; no storage outside `save()`; plays offline after one online load; no CSP violation and no
 uncaught error. A game with `screen: "whole"` has three more (ADR-0018): it starts without `insets`; it answers `back`
-within a second, running and paused; after three at most it lets the player go.
+within a second, running and paused; after three at most it lets the player go. A game with `onDemand` has two more
+(ADR-0019): it asks for none of those files before `ready`; it starts, saves and is kept for offline from a copy of the
+build that lacks them.
 
 - The cookie and storage checks record every write call in the game's frame and list its cookies and storage after
   the run, so they see only what a game does during the run (contract §11). Any call to the origin private file

@@ -507,7 +507,7 @@ MVP; all of it off with the platform's one switch.
 | Build, raise, sell, refused | Short, each its own |
 | A button of the HUD, a chosen block of land | Soft, under everything else: a touch of wood, grass that gives way |
 | Wave starts, is cleared; night falls; won, lost | A few notes on one bell |
-| Behind it, for who turns it on | One quiet loop for each hour, later wind and crickets by night; music and effects have their own volume |
+| Behind it, for who turns it on | One quiet loop for each hour, fetched the first time it is heard ([ADR-0019](../../decisions/0019-files-a-game-fetches-when-wanted.md)); later wind and crickets by night; music and effects have their own volume |
 
 Nothing is said by sound alone.
 
@@ -570,7 +570,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 | Script before the first picture, by `gzip -9` | 220 kB gz | 219.4 | 209 |
 | Script beside and after it | – | 53: what reads the models 21, all screens after the first 16, damage and its figures 8, the sound 4, what shows a night 3, the levels after the first 1.5 | – |
 | Models | 500 kB gz | 210: land and towers 152, four monsters 58, near and far; 378 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
-| Sound | 1.5 MB | 1.29: three loops of music 1.07, all other sounds 0.22 | – |
+| Sound | 1.5 MB | 1.29: all short sounds 0.22, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |
 | Fonts | 70 kB | 46 | 67 |
 | What the HUD hides of 412 × 763 | 20% before a wave, 26% with everything | 20%, and 22% while the first line says what to do; at most 26% | 18%; 25% |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
