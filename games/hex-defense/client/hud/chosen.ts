@@ -42,6 +42,8 @@ function spoken(strengths: readonly Strength[], copy: Copy): string {
     .join(', ');
 }
 
+/** Of what is not known yet, or of nobody. */
+const NOTHING: Worth = { crowd: 0, armour: 0, large: 0 };
 /** How many of each it is good for: now, with what is looked at, and at most with what there is here. */
 function strengthsOf(now: Worth | undefined, next: Worth, all: readonly Worth[]): Strength[] {
   return LINE_IDS.map((line) => ({
@@ -101,7 +103,7 @@ function card(looking: Looking, copy: Copy): Thing | undefined {
     const worth = (of: Form) => trials.worthOf(state, cell, of.kind, of.level);
     const others = own ? [{ ...own, level: levelsOf(own.kind).length - 1 }] : actions.flatMap((one) => one.form ?? []);
     strengths = isGone
-      ? strengthsOf(undefined, { crowd: 0, armour: 0, large: 0 }, [])
+      ? strengthsOf(undefined, NOTHING, [])
       : strengthsOf(before && worth(before), worth(form), others.map(worth));
   } else if (says !== 'line') {
     numbers = changed(form, before, copy);
@@ -186,10 +188,11 @@ export function facts({ level, state, cell, trials }: Looking, copy: Copy): Thin
   const isShooting = isShooterKind(kind);
   const [now, most] =
     trials && isShooting ? [tower.level, levels.length - 1].map((at) => trials.worthOf(state, cell, kind, at)) : [];
-  const strengths = now && most ? strengthsOf(undefined, now, [most]) : [];
+  const isWaiting = isShooting && !trials;
+  const strengths = isShooting ? strengthsOf(undefined, now ?? NOTHING, [most ?? NOTHING]) : [];
   const stats = TOWERS[kind][tower.level];
   const title = copy.level(copy.towers[kind], tower.level + 1);
-  const about = now ? words.worth(waveAhead(level, state)) : '';
+  const about = isShooting ? words.worth(waveAhead(level, state)) : '';
   const rows = [
     ...factsOf(tower, copy),
     isShooting
@@ -204,7 +207,7 @@ export function facts({ level, state, cell, trials }: Looking, copy: Copy): Thin
     {
       id: 'facts',
       place: 'facts',
-      face: { as: 'facts', title, line: copy.about[kind], about, strengths, rows, ahead, aheadIs },
+      face: { as: 'facts', title, line: copy.about[kind], about, strengths, isWaiting, rows, ahead, aheadIs },
       says: `${title}. ${copy.about[kind]} ${now ? `${about} ${spoken(strengths, copy)}. ` : ''}${rows.map((row) => row.join(' ')).join(', ')}.`,
     },
     {

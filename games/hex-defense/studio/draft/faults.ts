@@ -1,5 +1,7 @@
 // What is wrong with a level, said where it is and in words: the only place that has them. A code without words does not
 // compile. The words are Vietnamese, as those of the whole Studio.
+import { ENEMIES } from '../../content/units.ts';
+import { calledBy } from '../../rules/deeds.ts';
 import { fromOffset, type Hex } from '../../rules/hex.ts';
 import { MAX_CELLS, MIN_FREE } from '../../rules/land.ts';
 import { MAX_WAVE } from '../../rules/level.ts';
@@ -105,6 +107,17 @@ function wherein(path: string): string {
   return `Đợt ${Number(wave) + 1}${group === undefined ? '' : `, nhóm ${Number(group) + 1}`}: `;
 }
 
+/** Those one calls count among the most a wave may have, and nobody sees them in the list. */
+function callersIn({ play }: Document, path: string): string {
+  const groups = play.waves[Number(path.split('.')[2])]?.groups ?? [];
+  return groups
+    .map(({ enemy }, i) => {
+      const called = Object.hasOwn(ENEMIES, enemy) ? calledBy(enemy)?.count : undefined;
+      return called ? ` Nhóm ${i + 1}: mỗi con đẻ thêm ${called} con, nên chiếm ${called + 1} chỗ.` : '';
+    })
+    .join('');
+}
+
 function sayField(document: Document, path: string): string {
   if (path === 'draft.land') {
     const isBare = !document.sketch.land.some((row) => row.trim() !== '');
@@ -124,6 +137,7 @@ function sayField(document: Document, path: string): string {
     const [least, most] = [range.least, range.most].map((number) => number.toLocaleString('vi-VN'));
     return `${wherein(path)}${NAMES[form]} phải là số nguyên từ ${least} đến ${most}.`;
   }
+  if (form === 'play.waves.#.groups') return wherein(path) + VALUES[form] + callersIn(document, path);
   return wherein(path) + (VALUES[form] ?? `Giá trị ở “${path}” không đúng.`);
 }
 

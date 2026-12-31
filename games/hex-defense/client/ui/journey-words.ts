@@ -36,7 +36,8 @@ const vi = {
     fast: () => 'Chạy nhanh',
     free: () => 'Không sợ băng',
     plain: () => 'Không có gì đặc biệt',
-    calls: (harm: number) => `Mất máu là đẻ ra bầy con. Lọt là mất ${harm} mạng`,
+    calls: (harm: number, areArmoured = false) =>
+      `Mất máu là đẻ ra bầy con${areArmoured ? ' có giáp' : ''}. Lọt là mất ${harm} mạng`,
     runs: (harm: number) => `Giáp dày, mất nửa máu là chạy. Lọt là mất ${harm} mạng`,
   },
   stops: (towers: readonly string[], isPair: boolean) =>
@@ -81,7 +82,7 @@ const en: JourneyWords = {
     fast: () => 'Fast',
     free: () => 'Frost cannot hold them',
     plain: () => 'Nothing special',
-    calls: (harm) => `Calls its young as it is hurt. Costs ${harm} lives`,
+    calls: (harm, areArmoured) => `Calls its ${areArmoured ? 'armoured ' : ''}young as it is hurt. Costs ${harm} lives`,
     runs: (harm) => `Thick armour, runs once half hurt. Costs ${harm} lives`,
   },
   stops: (towers, isPair) =>

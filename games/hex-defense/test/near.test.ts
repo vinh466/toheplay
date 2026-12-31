@@ -255,7 +255,23 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
       const faceOf = (looking: Looking) => around(looking, copy).find(({ id }) => id === 'card')?.face;
       expect(faceOf(seen)).toMatchObject({ strengths: [{}, {}, {}] });
       expect(faceOf(early)).toEqual(faceOf({ ...seen, says: 'numbers' }));
-      if (isBuilt) expect(facts(early, copy)[0]?.face).toMatchObject({ about: '', strengths: [] });
+    }
+  });
+
+  it('keeps the room of the worth on the panel until then, so that its button to close stays', () => {
+    const cell = free(FIRST_LEVEL)[12] as Hex;
+    const seen = lookingAt(FIRST_LEVEL, stateOf(FIRST_LEVEL, cell, true), cell);
+    const early = facts({ ...seen, trials: undefined }, copy);
+    expect(early[0]).toMatchObject({ face: { isWaiting: true, strengths: [{}, {}, {}] } });
+    expect(early[0]?.says).not.toContain(copy.enemies.walker);
+    for (const [width, height, isTouch] of PAGES) {
+      const glass = glassOf(width, height, isTouch);
+      const block = { x: width / 2, top: height / 2 - 40, low: height / 2 + 40, half: 40 };
+      const at = (things: readonly Thing[]) =>
+        stand([...others(FIRST_LEVEL, { isBook: true }), ...things], {
+          ...{ glass, widthOf, copy, pages: new Map(), near: { block, way: 'updown' } },
+        }).map(({ id, box, parts }) => ({ id, box, parts }));
+      expect(at(early), `${width} × ${height}`).toEqual(at(facts(seen, copy)));
     }
   });
 

@@ -390,7 +390,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       brush.text(hint, left, y + 10, FONTS.hint, isTrouble ? skin.bad : skin.gold);
     },
 
-    facts({ title, about, strengths, rows, aheadIs, ahead, did }, { box, lines = [], parts = {} }) {
+    facts({ title, about, strengths, isWaiting, rows, aheadIs, ahead, did }, { box, lines = [], parts = {} }) {
       const { ink } = stuffOf('plate');
       slab(plateIn(box, 24), stuffOf('plate'), 8);
       const [left, right] = [box.x + FACTS.x, box.x + box.w - FACTS.x];
@@ -410,7 +410,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
           const middle = y + i * FACTS.strength + 12;
           portrait(strength.kind, left + 11, middle, 26);
           strengthBar(strength, left + 32, middle - 3, right - left - 78);
-          brush.text(told(strength.next, copy), right, middle, FONTS.strength, ink, 'right');
+          brush.text(isWaiting ? '…' : told(strength.next, copy), right, middle, FONTS.strength, ink, 'right');
         });
       });
       const table = (list: typeof rows, y: number) => {

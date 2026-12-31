@@ -53,7 +53,7 @@ describe('what stops an enemy', () => {
   });
 
   it('is among the towers of the land where any of them helps', () => {
-    for (const kind of ALL.filter((one) => !isBoss(one)))
+    for (const kind of ALL.filter((one) => !isBoss(one) && !called.has(one)))
       for (const open of [['arrow'], ['arrow', 'frost'], Object.keys(TOWERS)] as TowerKind[][]) {
         const { stops = [] } = natureOf(kind, open);
         const { stops: all = [] } = natureOf(kind);
@@ -90,6 +90,18 @@ describe('a boss', () => {
         expect(stops).toBeUndefined();
         expect(words.good[trait](harm)).toContain(String(harm));
       }
+  });
+
+  it('has the armour of those it calls told of beforehand, and what stops them never', () => {
+    const { trait, harm, callsArmoured } = natureOf('mother');
+    expect(callsArmoured).toBe(true);
+    expect(JOURNEY_WORDS.vi.good[trait](harm, callsArmoured)).toBe(
+      'Mất máu là đẻ ra bầy con có giáp. Lọt là mất 10 mạng',
+    );
+    expect(JOURNEY_WORDS.vi.good[trait](harm)).not.toContain('giáp');
+    expect(called.size).toBeGreaterThan(1);
+    for (const kind of called)
+      if (kind) expect(natureOf(kind), kind).toMatchObject({ trait: 'armoured', stops: undefined });
   });
 });
 

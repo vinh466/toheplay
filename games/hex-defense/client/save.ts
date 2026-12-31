@@ -11,7 +11,8 @@
 // - A game that was dropped stays in the save, with what says which game it is, until something is done in a new one.
 // - All of it is at most `MOST_SAVED` letters. Of a longer save, only what is known here is kept.
 import type { JsonValue } from '@toheplay/game-sdk';
-import { ENEMIES, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
+import { ENEMIES, type EnemyKind, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
+import { timesOf } from '../rules/deeds.ts';
 import type { State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { type Level, RULES } from '../rules/level.ts';
@@ -86,6 +87,7 @@ export function isState(value: unknown, level: Level): value is State {
         Object.hasOwn(ENEMIES, foe.kind) &&
         level.map.roads[foe.road as number] !== undefined &&
         [foe.id, foe.road, foe.maxHealth, foe.health, foe.distance, foe.moved, foe.slow, foe.done ?? 0].every(whole) &&
+        ((foe.done as number | undefined) ?? 0) <= timesOf(foe.kind as EnemyKind) &&
         (foe.health as number) > 0,
     ) &&
     every(

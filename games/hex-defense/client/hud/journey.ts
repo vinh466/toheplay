@@ -16,7 +16,7 @@ export interface Known {
   readonly name: string;
   readonly count: number;
   readonly good: string;
-  /** Empty for a boss: what stops one is for the player to find out. */
+  /** Empty for a boss and for those it calls: what stops them is for the player to find out. */
   readonly stops: string;
 }
 
@@ -180,10 +180,10 @@ export function ending(ended: Ended, copy: Copy): Thing[] {
 
 function knownOf(kind: EnemyKind, count: number, open: readonly TowerKind[], copy: Copy): Known {
   const words = JOURNEY_WORDS[copy.locale];
-  const { trait, harm, stops, isPair } = natureOf(kind, open);
+  const { trait, harm, stops, isPair, callsArmoured } = natureOf(kind, open);
   return {
     ...{ kind, name: copy.enemies[kind], count },
-    good: words.good[trait](harm),
+    good: words.good[trait](harm, callsArmoured),
     stops: stops
       ? words.stops(
           stops.map((tower) => copy.towers[tower]),

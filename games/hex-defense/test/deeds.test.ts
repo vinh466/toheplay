@@ -5,10 +5,11 @@ import { isState } from '../client/save.ts';
 import first from '../content/levels/first.json' with { type: 'json' };
 import { FIRST_LEVEL } from '../content/levels.ts';
 import { type Deed, ENEMIES, type EnemyKind, isBoss, TOWERS } from '../content/units.ts';
-import { calledBy } from '../rules/deeds.ts';
+import { calledBy, timesOf } from '../rules/deeds.ts';
 import { command, type Foe, fingerprint, type GameEvent, newGame, type State, step } from '../rules/game.ts';
 import { FORMAT, type Level, MAX_WAVE, RULES, readLevel } from '../rules/level.ts';
 import { spots } from './bot.ts';
+import { CROSSROADS } from './known.ts';
 
 const KINDS = Object.keys(ENEMIES) as EnemyKind[];
 type DeedOf<Does extends Deed['does']> = Extract<Deed, { does: Does }>;
@@ -18,9 +19,9 @@ function whoDoes<Does extends Deed['does']>(does: Does): { boss: EnemyKind; deed
   return { boss, deed: ENEMIES[boss].deed as DeedOf<Does> };
 }
 
-/** One wave with one boss in it, on the first level's land. */
-const levelWith = (boss: EnemyKind): Level => ({
-  ...FIRST_LEVEL,
+/** One wave with one boss in it, on the first level's land or another. */
+const levelWith = (boss: EnemyKind, land = FIRST_LEVEL): Level => ({
+  ...land,
   strength: 100,
   waves: [
     { groups: [{ enemy: boss, count: 1, gap: 1, after: 0, gate: 0 }], health: 100, reward: 0 },
@@ -123,6 +124,18 @@ describe('one who calls', () => {
     expect(all.map(({ id }) => id)).toEqual(all.map((_, i) => boss.id + 1 + i));
   });
 
+  it('calls them onto its own road, where there are others', () => {
+    const level = levelWith(kind, CROSSROADS);
+    expect(CROSSROADS.map.roads.length).toBeGreaterThan(1);
+    for (const road of CROSSROADS.map.roads.keys()) {
+      const { state, boss } = struck(level, 2000);
+      state.foes = [{ ...boss, road }];
+      strike(state, state.foes[0] as Foe, 0);
+      step(level, state);
+      expect(others(state).map((foe) => foe.road)).toEqual(Array(deed.count * deed.parts).fill(road));
+    }
+  });
+
   it('calls nobody to before the gate, nor into the keep', () => {
     for (const at of [0, length(level) - 2 * ENEMIES[kind].speed]) {
       const { state, boss } = struck(level, at);
@@ -182,7 +195,21 @@ describe('one who calls', () => {
     step(level, state);
     const saved = (done: unknown) => ({ ...state, foes: state.foes.map((foe) => ({ ...foe, done })) });
     expect(isState(JSON.parse(JSON.stringify(state)), level)).toBe(true);
-    for (const wrong of [-1, 0.5, 'two']) expect(isState(saved(wrong), level), String(wrong)).toBe(false);
+    for (const wrong of [-1, 0.5, 'two', deed.parts + 1, 1e9])
+      expect(isState(saved(wrong), level), String(wrong)).toBe(false);
+  });
+});
+
+describe('a save', () => {
+  it('has nobody who did more than it does, or who does nothing and did something', () => {
+    for (const kind of KINDS) {
+      const { state, boss } = struck(levelWith(kind), 1000);
+      const saved = (done: number) => ({ ...state, foes: [{ ...boss, done }] });
+      const most = timesOf(kind);
+      expect(most > 0, kind).toBe(isBoss(kind));
+      expect(isState(saved(most), levelWith(kind)), kind).toBe(true);
+      expect(isState(saved(most + 1), levelWith(kind)), kind).toBe(false);
+    }
   });
 });
 
@@ -209,6 +236,16 @@ describe('one who runs', () => {
     expect(boss.moved).toBe((speed * deed.pace) / 200);
   });
 
+  it('is held no less by the frost it is in when it begins to run', () => {
+    const { state, boss } = struck(level, 1000);
+    boss.slow = 40;
+    strike(state, boss, Math.floor((boss.maxHealth * deed.below) / 100));
+    expect(deedsIn(step(level, state))).toHaveLength(1);
+    expect(boss.slow).toBe(39);
+    step(level, state);
+    expect([boss.slow, boss.moved]).toEqual([38, (ENEMIES[kind].speed * deed.pace) / 200]);
+  });
+
   it('does not run when it falls of one blow', () => {
     const { state, boss } = struck(level, 1000);
     strike(state, boss, 0);
@@ -221,7 +258,7 @@ describe('a wave with one who calls', () => {
   it('counts those it calls among the most a wave may have', () => {
     const { boss, deed } = whoDoes('calls');
     const all = 1 + deed.count * deed.parts;
-    const read = (walkers: number) =>
+    const read = (walkers: number, bosses = 1) =>
       readLevel({
         ...first,
         ...{ format: FORMAT, rules: RULES },
@@ -231,7 +268,7 @@ describe('a wave with one who calls', () => {
             {
               ...{ health: 100, reward: 0 },
               groups: [
-                { enemy: boss, count: 1, gap: 1, after: 0, gate: 0 },
+                { enemy: boss, count: bosses, gap: 1, after: 0, gate: 0 },
                 { enemy: 'walker', count: walkers, gap: 1, after: 0, gate: 0 },
               ],
             },
@@ -239,6 +276,9 @@ describe('a wave with one who calls', () => {
         },
       }).faults;
     expect(read(MAX_WAVE - all)).toBeUndefined();
-    expect(read(MAX_WAVE - all + 1)).toEqual([{ code: 'field', path: 'play.waves.0.groups' }]);
+    const wrong = [{ code: 'field', path: 'play.waves.0.groups' }];
+    expect(read(MAX_WAVE - all + 1)).toEqual(wrong);
+    expect(read(MAX_WAVE - 3 * all, 3), 'each of a group calls').toBeUndefined();
+    expect(read(MAX_WAVE - 3 * all + 1, 3)).toEqual(wrong);
   });
 });

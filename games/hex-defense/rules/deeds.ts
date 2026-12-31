@@ -38,6 +38,12 @@ export function act(foe: Foe, join: Join): number {
   return deed.does === 'calls' ? calls(deed, foe, join) : runs(deed, foe);
 }
 
+/** How often one of this kind does its deed at most. */
+export function timesOf(kind: EnemyKind): number {
+  const { deed } = ENEMIES[kind];
+  return deed ? (deed.does === 'calls' ? deed.parts : 1) : 0;
+}
+
 /** How far it walks in a step while nothing holds it. */
 export function paceOf({ kind, done }: Foe): number {
   const { speed, deed } = ENEMIES[kind];
