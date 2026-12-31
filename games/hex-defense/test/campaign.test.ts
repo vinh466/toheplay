@@ -213,6 +213,31 @@ describe('a save of this version', () => {
   });
 });
 
+describe('a save whose level is not here yet', () => {
+  const [, , , fourth] = ALL;
+  if (!fourth) throw new Error('no fourth level');
+  const save: Save = { speed: 2, settings: { all: {}, maps: {} }, lamps: held('first', 'nga-ba'), game: begun(fourth) };
+  const raw = again(writeSave(save, ALL));
+
+  it('loses neither its game nor a lamp while only the first level is here', () => {
+    const { dropped, ...read } = readSave(raw, ONE);
+    expect([read.game, dropped, read.lamps]).toEqual([null, true, save.lamps]);
+    // Level 1 is played meanwhile, and won.
+    const lamps = withLamps(read.lamps, 'first', ['held', 'whole']);
+    const written = again(writeSave({ ...read, lamps, game: begun() }, ONE));
+    expect(written).toEqual({ ...(raw as object), lamps });
+    // Whether the level comes at once, or the next time the game is opened.
+    expect(readSave(written, ALL)).toMatchObject({ game: save.game, dropped: false, lamps });
+    expect(readSave(read.stranded, ALL).game).toEqual(save.game);
+  });
+
+  it('is of a game that is lost only if no level that is here has it, or its rules are others', () => {
+    expect(readSave(readSave(raw, ONE).stranded, TWO)).toMatchObject({ game: null, dropped: true });
+    const old = { ...(raw as object), rules: RULES - 1 };
+    expect(readSave(readSave(old, ONE).stranded, ALL)).toMatchObject({ game: null, dropped: true });
+  });
+});
+
 describe('a save of a version to come', () => {
   // Made up: nobody knows what version 4 will be. Only what is the player's own keeps its place and its meaning.
   const later = {

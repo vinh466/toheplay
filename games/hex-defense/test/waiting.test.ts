@@ -103,6 +103,76 @@ describe('the screens while what they need is on its way', () => {
   });
 });
 
+describe('the title while the levels after the first are on their way', () => {
+  /** They are asked for, and come or do not when the test says so. */
+  const sea = (isShort: boolean) => {
+    let settle = () => {};
+    const own = { isHere: false, isShort, asked: 0, comes: Promise.resolve() };
+    own.comes = new Promise((resolve) => {
+      settle = resolve;
+    });
+    const answers = async (isHere: boolean) => {
+      [own.isHere, own.isShort] = [isHere, isShort && !isHere];
+      settle();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    return { own, answers };
+  };
+  const NONE = 'Chưa tải được các đảo. Có mạng thì thử lại nhé.';
+
+  beforeEach(() => {
+    vi.resetModules();
+    network.close();
+    network.open();
+  });
+
+  it('says so if it cannot offer what it should, and asks again when it opens again', async () => {
+    const { own, answers } = sea(true);
+    const { menus } = open('title', own);
+    menus.seek();
+    expect([own.asked, menus.trouble]).toEqual([1, 'Đang tải…']);
+    await answers(false);
+    expect(menus.trouble).toBe(NONE);
+    menus.presses.go?.();
+    menus.turnTo('pause');
+    menus.turnTo('title');
+    expect([own.asked, menus.trouble]).toEqual([2, 'Đang tải…']);
+  });
+
+  it('says nothing once they are here, nor to who lacks nothing', async () => {
+    const lacking = sea(true);
+    const one = open('title', lacking.own).menus;
+    one.seek();
+    await lacking.answers(true);
+    expect(one.trouble).toBeUndefined();
+    const whole = sea(false);
+    const other = open('title', whole.own).menus;
+    other.seek();
+    expect([whole.own.asked, other.trouble], 'they are asked for all the same').toEqual([1, undefined]);
+  });
+
+  it('opens the islands only with all of them', async () => {
+    for (const isHere of [true, false]) {
+      const { own, answers } = sea(false);
+      const { menus } = open('pause', own);
+      await menus.load();
+      menus.presses.islands?.();
+      expect(menus.trouble).toBe('Đang tải…');
+      await answers(isHere);
+      await vi.waitFor(() => expect(menus.trouble).not.toBe('Đang tải…'));
+      expect([menus.screen, menus.trouble]).toEqual(isHere ? ['islands', undefined] : ['pause', NONE]);
+    }
+  });
+
+  it('are asked for at the end of a level, for the next island', async () => {
+    const { own } = sea(false);
+    const { menus } = open('play', own);
+    await menus.load();
+    menus.turnTo('end');
+    expect(own.asked).toBe(1);
+  });
+});
+
 describe('the keys', () => {
   it('go on at the main button of the screen when the one they were on has gone', () => {
     for (const [screen, main] of [

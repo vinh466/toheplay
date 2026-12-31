@@ -22,6 +22,8 @@ export interface Given {
   /** Of each level only so many waves, and so many lives: for a walk that wants its end soon. */
   readonly waves?: number;
   readonly lives?: number;
+  /** Only the first level is here at the start. The others come, or do not, when the test says so. */
+  readonly isLate?: boolean;
 }
 interface Data {
   readonly drawings: readonly { readonly name: string; readonly map: Cells }[];
@@ -80,6 +82,19 @@ const session: Session = {
   },
 };
 
+/** Who waits for the levels after the first. */
+let waiting: { readonly come: () => void; readonly fail: () => void }[] = [];
+const all = () =>
+  new Promise<readonly Level[]>((resolve, reject) => {
+    waiting.push({ come: () => resolve(levels), fail: () => reject(new Error('no network')) });
+  });
+const answer = (how: 'come' | 'fail'): number => {
+  const asked = waiting;
+  waiting = [];
+  for (const one of asked) one[how]();
+  return asked.length;
+};
+
 /** What the page gives to a test. */
 export interface Roaming {
   readonly game: Game;
@@ -103,11 +118,14 @@ export interface Roaming {
   /** Cells one may build on, built or not, the ones with most of the road about them first. */
   readonly free: () => readonly Hex[];
   enter(index: number): void;
+  /** The levels after the first come, or do not; says how many had asked for them. */
+  answer(how: 'come' | 'fail'): number;
 }
 
 const bytes = Uint8Array.from(atob(models), (letter) => letter.charCodeAt(0)).buffer;
 Promise.all([readPieces(bytes), everyMonster()]).then(([world, monsters]) => {
-  const game = startGame({ session, root, pieces: { ...world, monsters }, levels });
+  const here = given.isLate ? { levels: levels.slice(0, 1), all } : { levels };
+  const game = startGame({ session, root, pieces: { ...world, monsters }, ...here });
   if (!game) return;
   const roaming: Roaming = {
     game,
@@ -138,6 +156,7 @@ Promise.all([readPieces(bytes), everyMonster()]).then(([world, monsters]) => {
       const level = levels[index];
       if (level) game.enter(level);
     },
+    answer,
   };
   Object.assign(window, { roaming });
 });
