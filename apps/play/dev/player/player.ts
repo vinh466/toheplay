@@ -7,6 +7,7 @@ import type { Browser, BrowserContext } from '@playwright/test';
 import { GAME_HOST_PREFIX } from '@toheplay/contract';
 import { ask } from '../ask.ts';
 import { BUILD_HEADER } from '../door.ts';
+import { sourceGames } from '../games.ts';
 import type { Standing } from '../part.ts';
 import { DEV_FOLDER, repoRoot } from '../place.ts';
 import { type Account, beginSignIn, ensurePlayer } from '../sign-in.ts';
@@ -138,6 +139,9 @@ export class Player {
   }
 
   private async open(game: string): Promise<void> {
+    const games = sourceGames(join(repoRoot, 'games')).map(({ manifest }) => manifest.id);
+    // The hub says it too, but only the patience with a slow game would end the wait for it.
+    if (game !== '' && !games.includes(game)) throw new Error(`no game "${game}"; there are: ${games.join(', ')}`);
     // The same device in a new browser context: a clock that was held once is held for every later page of its context.
     const device = (await this.context?.storageState({ indexedDB: true })) ?? this.state;
     await this.leave();
