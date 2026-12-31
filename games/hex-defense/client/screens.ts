@@ -34,7 +34,7 @@ export interface Sailed extends Way {
 }
 export function sailing({ levels, lamps, level, state, picked, isSure, places, note }: Sailed, copy: Copy): Thing[] {
   const { locale } = copy;
-  const isles = islandsOf(levels, lamps).map(({ level: { text }, isOpen, lamps: own }, i) => ({
+  const isles = islandsOf(levels, lamps, state).map(({ level: { text }, isOpen, lamps: own }, i) => ({
     ...{ name: text?.name[locale], hint: text?.hint[locale] ?? '', isOpen, lamps: own, at: places[i] },
   }));
   const wave = { wave: waveAt(level, state), waves: level.waves.length };

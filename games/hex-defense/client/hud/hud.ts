@@ -60,7 +60,8 @@ export interface Hud {
 export interface HudOf {
   readonly copy: Copy;
   readonly calm: boolean;
-  press(id: string): void;
+  /** `isByHand`: by a finger or a mouse, not by a key. */
+  press(id: string, isByHand: boolean): void;
   /** A mouse came to a button, or left it. */
   point(id: string, isOn: boolean): void;
   /** The button that had the keys has gone. */
@@ -127,9 +128,9 @@ export function createHud({ copy, calm, press, point, lost }: HudOf): Hud {
     touched: () => {
       stale = true;
     },
-    press(id) {
+    press(id, isByHand) {
       if (!id.startsWith(MORE)) {
-        press(id);
+        press(id, isByHand);
         return;
       }
       pages.set(id, (pages.get(id) ?? 0) + 1);

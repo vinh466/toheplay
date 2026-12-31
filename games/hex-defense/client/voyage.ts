@@ -2,7 +2,7 @@
 // meanwhile, and lets a finger, a wheel and the flow move over it. The land that was left waits as it is.
 import type { WebGLRenderer } from 'three';
 import { seaRoom } from './hud/journey-where.ts';
-import type { Glass } from './hud/where.ts';
+import { type Glass, standsUpright } from './hud/where.ts';
 import { createIslands, type Islands, type Shore } from './scene/islands.ts';
 import { el } from './ui/dom.ts';
 
@@ -16,6 +16,8 @@ export interface Voyage {
   close(): void;
   fit(glass: Glass): void;
   draw(now: number): void;
+  /** Draws it as it is, and nothing moves on. */
+  show(): void;
   places(): readonly { readonly x: number; readonly y: number }[];
   goTo(index: number): void;
   dive(index: number, done: () => void): void;
@@ -25,6 +27,8 @@ export interface VoyageOf {
   readonly calm: boolean;
   /** The hub lets the game go on. */
   isAwake(): boolean;
+  /** The finger that went down last did so twice. */
+  isDouble(): boolean;
   /** An island was touched, or the sea came to rest at one. */
   pick(index: number): void;
 }
@@ -34,7 +38,7 @@ const TAP = 9;
 /** Its speed is that of the last moments. */
 const SPEED_MS = 90;
 
-export function createVoyage({ renderer, calm, isAwake, pick }: VoyageOf): Voyage {
+export function createVoyage({ renderer, calm, isAwake, isDouble, pick }: VoyageOf): Voyage {
   const element = el('div', 'sea');
   let islands: Islands | undefined;
   /** The sky of the land, for the page around the picture, while the sea has its own. */
@@ -66,7 +70,8 @@ export function createVoyage({ renderer, calm, isAwake, pick }: VoyageOf): Voyag
     if (!finger || event.pointerId !== finger.id) return;
     const { isDrag, last, way } = finger;
     finger = undefined;
-    if (!islands || !isAwake()) return;
+    // The sea may have come under a finger that was still at the button that led here.
+    if (!islands || !isAwake() || (!isDrag && isDouble())) return;
     const first = way[0] ?? last;
     const long = Math.max(16, last.at - first.at);
     const index = isDrag
@@ -94,7 +99,8 @@ export function createVoyage({ renderer, calm, isAwake, pick }: VoyageOf): Voyag
   );
 
   function fit(glass: Glass): void {
-    islands?.resize(glass.width, glass.height, seaRoom(glass), glass.measure);
+    const { width, height, measure } = glass;
+    islands?.resize(width, height, seaRoom(glass), measure, standsUpright(width, height));
     stale = true;
   }
 
@@ -124,6 +130,10 @@ export function createVoyage({ renderer, calm, isAwake, pick }: VoyageOf): Voyag
     draw(now) {
       stale = false;
       islands?.draw(now);
+    },
+    show() {
+      stale = false;
+      islands?.show();
     },
     places: () => islands?.places() ?? [],
     goTo: (index) => islands?.goTo(index),

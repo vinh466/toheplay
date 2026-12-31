@@ -3,9 +3,13 @@
 // was played with: a game from others is dropped, and so is one that does not read. Nothing is repaired; the player
 // starts a new game and is told so.
 //
-// Speed, settings and lamps are the player's own and mean the same in every version, a newer one too: they are read
-// from any, and what this game does not know in them is written back as it was. So a phone with an older game takes
-// nothing away from one with a newer.
+// A phone with an older game takes nothing away from one with a newer. For that, this holds in every version:
+// - Speed, settings and lamps are the player's own and always mean the same. They are read from any version, and what
+//   this game does not know in them is written back as it was.
+// - A newer version may add fields beside those of `Save`, and they too come back as they were: whole numbers, words, yes
+//   and no, and lists and records of these. What belongs to the game under way goes into the game, not beside it.
+// - A game that was dropped stays in the save, with what says which game it is, until something is done in a new one.
+// - All of it is at most `MOST_SAVED` letters. Of a longer save, only what is known here is kept.
 import type { JsonValue } from '@toheplay/game-sdk';
 import { LEVELS } from '../content/levels.ts';
 import { ENEMIES, TOWERS, type TowerKind } from '../content/units.ts';
@@ -25,6 +29,10 @@ export interface Save {
   readonly settings: KeptSettings;
   readonly lamps: Lamps;
   readonly game: State | null;
+  /** What a newer game added, by its name in the save. */
+  readonly beside?: Raw | undefined;
+  /** The game that cannot go on here, as it lay in the save. While there is one, it is what is kept. */
+  readonly stranded?: Raw | undefined;
 }
 
 export interface Kept extends Save {
@@ -127,6 +135,19 @@ const isMissed = ({ phase, wave, towers }: Raw): boolean =>
 
 /** More than all levels to come need. A save with more was not written by the game. */
 const MOST_LETTERS = 8000;
+/** The game's own share of what the hub takes (docs/product/games/hex-defense.md, budgets). */
+const MOST_SAVED = 16 * 1024;
+
+const OWN: readonly string[] = ['version', 'rules', 'speed', 'settings', 'lamps', 'hash', 'game'];
+/** As this save may hold: no number but whole ones, however deep it lies. */
+const isPlain = (value: unknown): boolean =>
+  typeof value === 'number'
+    ? Number.isSafeInteger(value)
+    : typeof value !== 'object' || value === null || Object.values(value).every(isPlain);
+function readBeside(raw: Raw): Raw | undefined {
+  const more = Object.entries(raw).filter(([name, value]) => !OWN.includes(name) && isPlain(value));
+  return more.length > 0 ? Object.fromEntries(more) : undefined;
+}
 
 /** Never throws: what does not read is left out, and all of it if there is far too much. */
 function readLamps(raw: unknown): Lamps {
@@ -142,8 +163,10 @@ export function readSave(raw: unknown, levels: readonly Level[] = LEVELS): Kept 
   if (!isRecord(raw)) return { speed: 1, settings: readSettings(undefined), lamps: {}, game: null, dropped: false };
   const speed = SPEEDS.find((times) => times === raw.speed);
   const settings = readSettings(raw.settings);
+  const isShort = JSON.stringify(raw).length <= MOST_SAVED;
+  const beside = isShort ? readBeside(raw) : undefined;
   const own = {
-    ...{ speed: speed ?? 1, settings },
+    ...{ speed: speed ?? 1, settings, beside },
     ...(speed === undefined && Number.isFinite(raw.speed) && { otherSpeed: raw.speed as number }),
   };
   const lamps = readLamps(raw.lamps);
@@ -157,22 +180,23 @@ export function readSave(raw: unknown, levels: readonly Level[] = LEVELS): Kept 
   // A keep that was held stays held, by whatever rules.
   const won =
     level && old.phase === 'won' && whole(old.lives) ? lampsOf({ phase: 'won', lives: old.lives }, level) : [];
+  const dropped = game === null && isMissed(old);
+  const { version = null, rules = null, hash = null } = raw;
   return {
     ...own,
     lamps: level ? withLamps(lamps, level.id, won) : lamps,
     game,
-    dropped: game === null && isMissed(old),
+    dropped,
+    stranded: dropped && isShort ? { version, rules, hash, game: old } : undefined,
   };
 }
 
 export function writeSave(save: Save, levels: readonly Level[] = LEVELS): JsonValue {
-  const { speed, otherSpeed, settings, lamps, game } = save;
+  const { speed, otherSpeed, settings, lamps, game, beside, stranded } = save;
   const hash = game && levels.find(({ id }) => id === game.level)?.hash;
   return {
-    ...{ version: 3, rules: RULES, speed: otherSpeed ?? speed },
-    settings: settings as unknown as JsonValue,
-    lamps: lamps as unknown as JsonValue,
-    hash: hash ?? null,
-    game: game as unknown as JsonValue,
-  };
+    ...beside,
+    ...{ version: 3, rules: RULES, speed: otherSpeed ?? speed, settings, lamps, hash: hash ?? null, game },
+    ...stranded,
+  } as unknown as JsonValue;
 }

@@ -73,6 +73,18 @@ describe('the islands', () => {
     expect([first?.isOpen, second?.isOpen, third?.isOpen]).toEqual([true, false, true]);
   });
 
+  it('stay open while their game is under way, whatever was put in before them', () => {
+    const [, , , fourth] = ALL;
+    if (!fourth) throw new Error('no fourth level');
+    // The third is new: the player had held the first two, and is in the middle of what was the third then.
+    const lamps = held('first', 'ho-giua-lang');
+    const isOpen = (game?: State) => islandsOf(ALL, lamps, game).map((island) => island.isOpen);
+    expect(isOpen().slice(0, 5)).toEqual([true, true, true, false, false]);
+    expect(isOpen(begun(fourth)).slice(0, 5)).toEqual([true, true, true, true, false]);
+    expect(isOpen(newGame(fourth))[3], 'nothing was done in it').toBe(false);
+    expect(isOpen({ ...begun(fourth), phase: 'lost' })[3], 'it is over').toBe(false);
+  });
+
   it('show no lamp that only a newer game knows', () => {
     expect(islandsOf(ONE, { first: ['held', 'hard'] })[0]?.lamps).toEqual(['held']);
   });
@@ -129,7 +141,9 @@ describe('a save of the released version 2', () => {
     const raw = file('version-2');
     expect(raw).toMatchObject({ version: 2, rules: 3, game: { wave: 4, phase: 'wave' } });
     expect(RULES).toBeGreaterThan(3);
-    expect(readSave(raw)).toEqual({ speed: 2, settings, lamps: {}, game: null, dropped: true });
+    const { version, rules, hash, game } = raw;
+    const stranded = { version, rules, hash, game };
+    expect(readSave(raw)).toEqual({ speed: 2, settings, lamps: {}, game: null, dropped: true, stranded });
   });
 
   it('goes on where the rules are the same', () => {
@@ -174,7 +188,7 @@ describe('a save of this version', () => {
     const raw = again(writeSave(save, ALL)) as Record<string, unknown>;
     for (const spoil of [{ rules: RULES + 1 }, { hash: 'f'.repeat(64) }, { game: { level: 'gone', wave: 2 } }]) {
       const read = readSave({ ...raw, ...spoil }, ALL);
-      expect(read).toEqual({ speed: 1, settings, lamps: held('first'), game: null, dropped: true });
+      expect(read).toMatchObject({ speed: 1, settings, lamps: held('first'), game: null, dropped: true });
     }
   });
 
@@ -224,5 +238,43 @@ describe('a save of a version to come', () => {
     });
     // Until the player sets a speed of ours.
     expect(writeSave({ ...read, speed: 2, otherSpeed: undefined })).toMatchObject({ speed: 2 });
+  });
+
+  it('gets back the fields it has beside ours', () => {
+    const beside = { best: { first: 17 }, strength: 'hard', medals: ['x', { of: null, isNew: true }] };
+    const { dropped: _dropped, ...read } = readSave({ ...later, game: null, ...beside });
+    const written = again(writeSave({ ...read, game: begun() })) as object;
+    expect(written).toMatchObject({ ...beside, version: 3, game: { level: 'first' } });
+    // And again, by a phone that only passes it on.
+    expect(again(writeSave(readSave(written)))).toEqual(written);
+    // What is ours is never taken from beside.
+    expect(Object.keys(written).sort()).toEqual(
+      ['version', 'rules', 'speed', 'settings', 'lamps', 'hash', 'game', ...Object.keys(beside)].sort(),
+    );
+  });
+
+  it('gets back nothing that a save may not hold', () => {
+    const at = (more: object) => again(writeSave(readSave({ ...later, ...more }))) as object;
+    expect(at({ share: 0.5, deep: { of: [1, { by: 1e300 }] }, best: 7 })).toMatchObject({ best: 7 });
+    expect(Object.keys(at({ share: 0.5, deep: { of: [1, { by: 1e300 }] } }))).toHaveLength(7);
+    // Far too much for this game's share: then only what is known here is kept, and that is whole.
+    const much = at({ log: 'x'.repeat(17_000) });
+    expect(much).toMatchObject({ version: 3, game: null, speed: 4, settings: later.settings, lamps: later.lamps });
+    expect(much).not.toHaveProperty('log');
+  });
+
+  it('gets back its game as long as nothing was done in a new one', () => {
+    const { dropped, ...read } = readSave(later);
+    expect(dropped).toBe(true);
+    // The player looked in, changed a setting, and began a level without building anything.
+    const settings = { all: { reading: 'slow' }, maps: {} };
+    const written = again(writeSave({ ...read, settings, lamps: held('first'), game: newGame(FIRST_LEVEL) }));
+    const { version, rules, hash, game } = later;
+    expect(written).toMatchObject({ version, rules, hash, game, settings, lamps: held('first') });
+    expect(readSave(written).dropped, 'and is told so again').toBe(true);
+    expect(writeSave({ ...read, stranded: undefined, game: begun() })).toMatchObject({
+      ...{ version: 3, rules: RULES, hash: FIRST_LEVEL.hash },
+      game: { level: 'first', wave: 1 },
+    });
   });
 });

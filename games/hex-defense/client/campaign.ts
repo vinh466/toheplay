@@ -1,11 +1,12 @@
 // The road of islands: which lamps a game gave, which islands are open, what comes next, and what the title offers. Pure,
 // and the same with one level, two or sixteen: it reads the list of levels and never counts on how long it is.
+//
+// The lamps lie in every player's save by the level's id. So a level may be put in anywhere or change its land, but its
+// id is never given another name, nor given to another level: its lamps would go out, and the island after it close.
+import { LAMPS, type Lamp } from '../content/lamps.ts';
 import type { State } from '../rules/game.ts';
 import type { Level } from '../rules/level.ts';
 
-/** The keep was held; and no life was lost. The third, for the hardest strength, comes with the strengths. */
-export const LAMPS = ['held', 'whole'] as const;
-export type Lamp = (typeof LAMPS)[number];
 /** Each level's lamps by its id. A lamp that a newer game gave is carried along, and not shown. */
 export type Lamps = Readonly<Record<string, readonly string[]>>;
 
@@ -53,11 +54,22 @@ export interface Island {
   readonly opener: Level | undefined;
 }
 
-/** All of them in their order. The first is open; each other one when the one before it was held, or it was itself. */
-export const islandsOf = (levels: readonly Level[], lamps: Lamps): Island[] =>
+/**
+ * All of them in their order. The first is open; each other one when the one before it was held, or it was itself. So is
+ * the one whose game is under way, also when a level was put in before it meanwhile.
+ */
+export const islandsOf = (
+  levels: readonly Level[],
+  lamps: Lamps,
+  game?: Pick<State, 'level' | 'phase' | 'wave' | 'towers'>,
+): Island[] =>
   levels.map((level, i) => {
     const opener = levels[i - 1];
-    const isOpen = !opener || hasLamp(lamps, opener.id, 'held') || hasLamp(lamps, level.id, 'held');
+    const isOpen =
+      !opener ||
+      hasLamp(lamps, opener.id, 'held') ||
+      hasLamp(lamps, level.id, 'held') ||
+      (game?.level === level.id && isUnderWay(game));
     return { level, lamps: LAMPS.filter((lamp) => hasLamp(lamps, level.id, lamp)), isOpen, opener };
   });
 

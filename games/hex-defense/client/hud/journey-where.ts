@@ -2,7 +2,17 @@
 // speaks of. Pure, like where.ts, and asked by the same test about every glass.
 import type { Known } from './journey.ts';
 import type { Thing } from './what.ts';
-import { type Box, broken, FONTS, type Font, type Glass, type Kit, type Placer, type Sides } from './where.ts';
+import {
+  type Box,
+  broken,
+  FONTS,
+  type Font,
+  type Glass,
+  type Kit,
+  type Placer,
+  type Sides,
+  standsUpright,
+} from './where.ts';
 
 const GAP = 8;
 const WIDE = 0.9;
@@ -28,7 +38,7 @@ const plateWide = (w: number, isUpright: boolean): number => (isUpright ? 430 : 
 
 /** What of the glass the sea leaves to the HUD while one sails, in the page's points. */
 export function seaRoom({ width, height, insets, measure }: Glass): Sides {
-  const isUpright = width <= height * 1.15;
+  const isUpright = standsUpright(width, height);
   return {
     top: insets.top + 58 * measure,
     right: insets.right + (isUpright ? 0 : (plateWide(width / measure, false) + 16) * measure),

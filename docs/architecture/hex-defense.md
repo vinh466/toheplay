@@ -73,9 +73,14 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `showing.ts` | What is on the glass: the list for the HUD, the line of text, when they are told again |
 | `seeing.ts` | Where a cell stands on the glass, and whether the keep is in danger out of sight |
 | `hearing.ts` | Sound, music, the phone's tremble |
+| `campaign.ts` | Which levels are open, and what was won in each |
+| `back.ts` | The way out: what "back" closes in each state |
+| `voyage.ts` | The sea between the islands under a finger |
+| `lesson.ts` | Which line helps now |
+| `models.ts` | The models a level needs |
 
-- **Another level in the same page** *(td-screens)* is another `play`; the page, the HUD and the sound stay. The settings
-  still hold the first level's id.
+- **Another level in the same page** is another `play`; the page, the HUD and the sound stay, and the settings hold the
+  new level's id.
 - **The clock** turns screen time into whole steps, 20 a second. One picture brings at most 100 ms; a longer gap is
   dropped, not caught up. The picture is drawn between the last step and the next.
 - **Speed** is more steps for the same time. **Pause** is none; commands are still taken, so one may look and build
@@ -114,7 +119,9 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   on purpose, in the same commit.
 - **Versions.** `RULES` is a whole number, raised with every change of rules or numbers that changes a game. A save
   names it, and the hash of its level, so a changed level alone needs no new version. A game under way from other rules
-  or from a changed level is dropped with one line on the screen; the speed is kept, and so will be the lamps won.
+  or from a changed level is dropped with one line on the title; the speed, the settings and the lamps won are kept
+  (save version 3). It stays in the save until something is done in a new game, so a phone with an older version of the
+  game does not take it away; what a newer version adds beside comes back as it was (`client/save.ts`).
 
 ## 4. Grid, maps, levels
 
@@ -274,8 +281,8 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   land stays plain `[A]`: it holds nobody up. The game's sound comes after the
   first picture, its music after the first touch. All of it is kept for playing offline.
 - **The first picture waits for little script.** What a land at rest does not show, and the game can do without if it
-  does not come, is a file of its own, asked for after it: the settings and their words, the sound. Acting on a cell is
-  not such a thing. Parts of Three.js's shaders that no material of the game takes in are left out of the build
+  does not come, is a file of its own, asked for after it: all other screens and their words, the sound. Acting on a
+  cell is not such a thing. Parts of Three.js's shaders that no material of the game takes in are left out of the build
   (`vite.config.ts`), 7 kB; `test/shaders.test.ts` looks into the shader of each material the game makes, and the
   build fails if Three.js names a part otherwise.
 - **Missing is not broken:** a model that does not load is drawn as a plain shape of its paint; sound that does not load
@@ -315,13 +322,17 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   slope of colour, edge and shadow, so all shapes between two pictures are one draw.
 - **Letters are drawn by the browser** into one picture, at the size the glass shows them. Nunito (OFL), 600 and 800,
   Latin and Vietnamese, lies in `ui/letters/`.
+- **The second half of a double tap counts only for what the first half was for** (`hud/double.ts`): what came under the
+  finger meanwhile was not meant.
 - **Real buttons lie under what is drawn,** without colour. A touch is seen for 80 ms at least. Without WebGL for the
   layer, or when the phone takes it away, they show themselves (`.plain`), and the game goes on.
-- **Loaded after the first picture:** the settings (`screens.ts`). The pause is there from the start, for it is the way
-  out. **Loaded beside it:** what reads the
-  models (`scene/reader.ts`), for the game can begin with plain shapes.
-- **"Back"** goes from the settings to the pause, and from the land to the pause, after it let go of a chosen cell. In
-  the pause the game does not take it, so the player leaves
+- **Loaded after the first picture:** one file, `client/late.ts`: the settings, the islands, the end of a level, the
+  coming wave in full, the lesson. Without it the title, the land and the pause still work, and whoever asks for more is
+  told. **Loaded beside the first picture:** what reads the models (`scene/reader.ts`), for the game can begin with
+  plain shapes.
+- **"Back"** goes one step out at a time, at most three until the player is out (`client/back.ts`): what is open at a
+  cell closes, the land goes to the pause, the settings to where they were opened, the islands and the end to the title.
+  The pause and the title do not take it, so the player leaves
   ([ADR-0018](../decisions/0018-a-game-may-hold-the-whole-screen.md)).
 
 - A button at a cell holds its command, and whether the rules take it; keys press the same buttons.

@@ -2,6 +2,7 @@
 // shows them, after the first picture. Short, for they stand on small plates; and without blame: a lost game tells who
 // got through and what stops them, never how often one has tried.
 import type { Locale } from '@toheplay/game-sdk';
+import type { Lamp } from '../../content/lamps.ts';
 
 const vi = {
   /** A land without a name: one that is only tried. */
@@ -21,8 +22,7 @@ const vi = {
   after: 'Đảo sau',
   soon: 'Sắp có thêm đảo',
   lamps: (lit: number, all: number) => `${lit} trên ${all} đèn`,
-  /** One line for each lamp (client/campaign.ts). */
-  lamp: { held: 'Giữ được thành', whole: 'Không mất mạng nào' },
+  lamp: { held: 'Giữ được thành', whole: 'Không mất mạng nào' } satisfies Record<Lamp, string>,
   lit: 'đèn sáng',
   unlit: 'đèn chưa sáng',
   next: 'Đảo tiếp theo',

@@ -1,9 +1,10 @@
 // The screens around a game, each a list of things as in what.ts: the islands, the end of a level, what the next wave
 // brings, and a step of the lesson. They come after the first picture, with where they stand (journey-where.ts) and how
 // they look (journey-paint.ts). Pure: they are told what there is, and know no save and no flow.
+import { LAMPS, type Lamp } from '../../content/lamps.ts';
 import type { EnemyKind, TowerKind } from '../../content/units.ts';
 import type { Copy } from '../ui/copy.ts';
-import { JOURNEY_WORDS, type JourneyWords } from '../ui/journey-words.ts';
+import { JOURNEY_WORDS } from '../ui/journey-words.ts';
 import { natureOf } from './foes.ts';
 import type { Icon } from './icons.ts';
 import type { Tone } from './skins.ts';
@@ -41,9 +42,6 @@ export type JourneyFace =
   | { readonly as: 'lamp'; readonly text: string; readonly isLit: boolean; readonly order: number }
   | { readonly as: 'known'; readonly who: Known };
 
-type LampName = keyof JourneyWords['lamp'];
-const LAMP_NAMES: readonly LampName[] = ['held', 'whole'];
-
 const button = (id: string, icon: Icon, text: string, more: { line?: string; tone?: Tone; isOff?: boolean } = {}) => {
   const { line, tone, isOff = false } = more;
   return {
@@ -66,7 +64,7 @@ export interface Isle {
   /** Nothing for a land that is only tried. */
   readonly name: string | undefined;
   readonly hint: string;
-  readonly lamps: readonly LampName[];
+  readonly lamps: readonly Lamp[];
   readonly isOpen: boolean;
   /** Where its name is on the glass, in the page's points; nothing where it is out of sight. */
   readonly at: Thing['at'];
@@ -89,7 +87,7 @@ export function islands({ isles, picked, under, isSure, beyond, note }: Sailing,
   const here = isles[picked];
   if (!here) return [];
   const lit = isles.reduce((sum, { lamps }) => sum + lamps.length, 0);
-  const sum = `${lit}/${isles.length * LAMP_NAMES.length}`;
+  const all = isles.length * LAMPS.length;
   const lampsOf = ({ lamps }: Isle) => (lamps.length > 0 ? lamps.map((lamp) => words.lamp[lamp]).join(', ') : '');
 
   let sail: Thing = button('sail', 'play', words.enter);
@@ -106,13 +104,13 @@ export function islands({ isles, picked, under, isSure, beyond, note }: Sailing,
   return [
     { id: 'sea', place: 'ground', face: { as: 'page' }, ratio: 1 },
     small('back', 'corner', 'back', copy.close),
-    { id: 'sum', place: 'corner', face: { as: 'sum', text: sum }, says: words.lamps(lit, isles.length * 2) },
+    { id: 'sum', place: 'corner', face: { as: 'sum', text: `${lit}/${all}` }, says: words.lamps(lit, all) },
     ...(note ? [{ id: 'note', place: 'note', face: { as: 'note', text: note } } as const] : []),
     ...isles.flatMap((isle, i): Thing[] => {
       const { lamps, isOpen, at } = isle;
       if (!at) return [];
       const name = nameOf(i);
-      const lit = LAMP_NAMES.map((lamp) => lamps.includes(lamp));
+      const lit = LAMPS.map((lamp) => lamps.includes(lamp));
       const says = `${name}. ${isOpen ? lampsOf(isle) : words.closed}`;
       const face: JourneyFace = { as: 'isle', name, isOpen, isPicked: i === picked, lamps: lit };
       return [{ id: `isle-${i}`, place: 'isle', face, says, press: 'on', at }];
@@ -135,7 +133,7 @@ export interface Ended {
   /** The wave it came to, of so many. */
   readonly wave: number;
   readonly waves: number;
-  readonly lamps: readonly LampName[];
+  readonly lamps: readonly Lamp[];
   /** Who got through, the worst first. */
   readonly through: readonly { readonly kind: EnemyKind; readonly count: number }[];
   readonly towers: readonly TowerKind[];
@@ -157,7 +155,7 @@ export function ending(ended: Ended, copy: Copy): Thing[] {
   return [
     { id: 'ending', place: 'head', face: { as: 'ending', title, lines, about }, says: [title, ...lines].join(' ') },
     ...(isWon
-      ? LAMP_NAMES.map((lamp, order): Thing => {
+      ? LAMPS.map((lamp, order): Thing => {
           const isLit = lamps.includes(lamp);
           const says = `${words.lamp[lamp]}: ${isLit ? words.lit : words.unlit}`;
           return {
