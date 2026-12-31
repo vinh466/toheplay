@@ -15,7 +15,7 @@ import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { litBy } from '../rules/light.ts';
 import { roadPoint } from '../rules/map.ts';
-import { roadSeen } from '../rules/trial.ts';
+import { roadSeen } from '../rules/worth.ts';
 import { spots } from './bot.ts';
 import { sceneOn } from './drawing.ts';
 import { levelOn } from './lands.ts';
@@ -202,6 +202,23 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
           });
         }
     expect(found).toEqual([]);
+  });
+
+  it('tells the plain numbers until what plays the worth of a tower has come', () => {
+    const cell = free(FIRST_LEVEL)[12] as Hex;
+    for (const isBuilt of [false, true]) {
+      const seen = lookingAt(
+        FIRST_LEVEL,
+        stateOf(FIRST_LEVEL, cell, isBuilt),
+        cell,
+        isBuilt ? 'act-raise' : 'act-arrow',
+      );
+      const early = { ...seen, trials: undefined };
+      const faceOf = (looking: Looking) => around(looking, copy).find(({ id }) => id === 'card')?.face;
+      expect(faceOf(seen)).toMatchObject({ strengths: [{}, {}, {}] });
+      expect(faceOf(early)).toEqual(faceOf({ ...seen, says: 'numbers' }));
+      if (isBuilt) expect(facts(early, copy)[0]?.face).toMatchObject({ about: '', strengths: [] });
+    }
   });
 
   it('says all of it in both languages, for every tower, in each of the three ways to tell', () => {

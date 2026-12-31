@@ -4,12 +4,13 @@ import { lightOf, rangeOf, TOWERS } from '../content/units.ts';
 import { type Command, levelOf, type State, towerAt } from '../rules/game.ts';
 import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
-import { createTrials } from '../rules/trial.ts';
+import type { Trials } from '../rules/trial.ts';
 import { type Action, actionsOf, type Form, formsAt } from './hud/actions.ts';
 import { around, facts, type Looking } from './hud/chosen.ts';
 import { SURE_MS } from './hud/double.ts';
 import type { Hud } from './hud/hud.ts';
 import type { Thing } from './hud/what.ts';
+import type { Late } from './menus.ts';
 import type { LevelScene, Preview } from './scene/scene.ts';
 import type { Settings } from './settings/store.ts';
 import type { Copy } from './ui/copy.ts';
@@ -58,6 +59,8 @@ export interface ActingOf {
   all(): readonly Thing[];
   /** Nothing lies over the land. */
   isOnLand(): boolean;
+  /** What came after the first picture, once it did. */
+  late(): Pick<Late, 'createTrials'> | undefined;
   give(order: Command): void;
   say(text: string): void;
   ring(sound: 'press' | 'refused' | 'tile'): void;
@@ -66,14 +69,18 @@ export interface ActingOf {
 }
 
 export function createActing(needs: ActingOf): Acting {
-  const { level, me, copy, settings, hud, state, scene, all, isOnLand, give, say, ring, changed } = needs;
+  const { level, me, copy, settings, hud, state, scene, all, isOnLand, late, give, say, ring, changed } = needs;
   let chosen: Hex | undefined;
   /** What was touched first, and when: the next touch does it. */
   let touched: { readonly id: string; readonly at: number } | undefined;
   /** What a mouse is on. */
   let pointed: string | undefined;
   let isBook = false;
-  const trials = createTrials(level);
+  let played: Trials | undefined;
+  const trials = () => {
+    played ??= late()?.createTrials(level);
+    return played;
+  };
 
   const isOver = () => state().phase === 'won' || state().phase === 'lost';
   const actions = (): Action[] => (chosen && !isOver() ? actionsOf(level, state(), me, chosen, copy) : []);
@@ -84,7 +91,15 @@ export function createActing(needs: ActingOf): Acting {
     const list = actions();
     const at = lookedAt(list);
     return {
-      ...{ level, state: state(), cell: chosen, trials, actions: list, at: at?.id, says: settings.get('says') },
+      ...{
+        level,
+        state: state(),
+        cell: chosen,
+        trials: trials(),
+        actions: list,
+        at: at?.id,
+        says: settings.get('says'),
+      },
       isReady: at?.asks ? touched !== undefined : at !== undefined,
       isPointed: touched === undefined,
     };
@@ -152,7 +167,7 @@ export function createActing(needs: ActingOf): Acting {
     if (!form || settings.get('says') !== 'worth') return;
     setTimeout(() => {
       if (chosen !== cell) return;
-      trials.worthOf(state(), cell, form.kind, form.level);
+      trials()?.worthOf(state(), cell, form.kind, form.level);
       foresee(cell, rest);
     }, FORESEE_MS);
   }

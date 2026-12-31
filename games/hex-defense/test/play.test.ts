@@ -10,12 +10,11 @@ const loadLight = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('../client/scene/scene.ts', () => ({
   createScene: () => ({ loadLight, setQuality: () => {}, setHour: () => {}, answer: () => {} }),
 }));
-vi.mock('../client/ui/smallmap.ts', () => ({ createSmallMap: () => ({}) }));
 
 const open = (level: Level) =>
   createPlay({
     ...{ level, me: 0, state: newGame(level), pieces: standIns(), calm: true, isAwake: () => true },
-    ...{ settings: { get: () => 'fine' }, isOnLand: () => false, changed: () => {} },
+    ...{ settings: { get: () => 'fine' }, isOnLand: () => false, changed: () => {}, late: () => undefined },
   } as unknown as PlayOf);
 
 describe('what shows a night', () => {
@@ -36,5 +35,24 @@ describe('what shows a night', () => {
     loadLight.mockClear();
     expect(open(FIRST_LEVEL).give({ type: 'wave', player: 0 })).toBe(true);
     expect(loadLight).not.toHaveBeenCalled();
+  });
+});
+
+describe('the small map', () => {
+  it('is made once, when what makes it has come; how wide it will be is known before', () => {
+    const late = { createTrials: vi.fn(), createSmallMap: vi.fn(() => ({})) } as unknown as { createSmallMap: unknown };
+    let isHere = false;
+    const play = createPlay({
+      ...{ level: FIRST_LEVEL, me: 0, state: newGame(FIRST_LEVEL), pieces: standIns(), calm: true },
+      ...{ isAwake: () => true, settings: { get: () => 'fine' }, isOnLand: () => false, changed: () => {} },
+      late: () => (isHere ? late : undefined),
+    } as unknown as PlayOf);
+    expect(play.small).toBeUndefined();
+    expect(play.smallRatio).toBeGreaterThan(0.5);
+    isHere = true;
+    const { small } = play;
+    expect(small).toBeDefined();
+    expect(play.small).toBe(small);
+    expect(late.createSmallMap).toHaveBeenCalledTimes(1);
   });
 });

@@ -189,6 +189,8 @@ export interface Seen {
     readonly isSettled: boolean;
   };
   readonly mapRatio: number;
+  /** The small map has not come yet: its corner is kept for it. */
+  readonly isMapLate?: boolean;
   readonly danger?: { readonly x: number; readonly y: number } | undefined;
 }
 
@@ -279,7 +281,8 @@ export function playing(now: Seen, copy: Copy): Thing[] {
   tile('farther', 'camera', 'farther', copy.look.farther, wide);
   if (view.hasHome) tile('home', 'camera', 'home', copy.look.home);
   tile('whole', 'camera', 'whole', copy.look.whole, wide);
-  if (!view.isWhole) list.push({ id: 'map', place: 'map', face: { as: 'page' }, ratio: now.mapRatio });
+  if (!view.isWhole)
+    list.push({ id: 'map', place: 'map', face: { as: 'page' }, ratio: now.mapRatio, isGone: now.isMapLate === true });
 
   if (isStill) {
     const text = copy.pause.on;

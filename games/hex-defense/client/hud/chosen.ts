@@ -5,7 +5,8 @@ import { type State, towerAt } from '../../rules/game.ts';
 import type { Hex } from '../../rules/hex.ts';
 import type { Level } from '../../rules/level.ts';
 import { litBy } from '../../rules/light.ts';
-import { LINE_IDS, LINES, roadSeen, type Trials, type Worth, waveAhead } from '../../rules/trial.ts';
+import type { Trials } from '../../rules/trial.ts';
+import { LINE_IDS, LINES, roadSeen, type Worth, waveAhead } from '../../rules/worth.ts';
 import type { ValueOf } from '../settings/list.ts';
 import type { Copy } from '../ui/copy.ts';
 import { type Action, type Form, factsOf, told } from './actions.ts';
@@ -24,7 +25,8 @@ export interface Looking {
   /** By a mouse, which says "click". */
   readonly isPointed: boolean;
   readonly says: ValueOf<'says'>;
-  readonly trials: Trials;
+  /** What plays the worth of a tower. Until it comes, and without it, its plain numbers are told. */
+  readonly trials: Trials | undefined;
 }
 
 const ICON: Readonly<Record<string, Icon>> = { 'act-raise': 'raise', 'act-sell': 'sell', 'act-facts': 'facts' };
@@ -95,13 +97,13 @@ function card(looking: Looking, copy: Copy): Thing | undefined {
   if (says !== 'line' && !isGone && !isShooterKind(form.kind)) {
     // It fells nobody: noughts would say that it is worth nothing.
     numbers = lightsOf(looking, form, isNew, before, copy);
-  } else if (says === 'worth') {
+  } else if (says === 'worth' && trials) {
     const worth = (of: Form) => trials.worthOf(state, cell, of.kind, of.level);
     const others = own ? [{ ...own, level: levelsOf(own.kind).length - 1 }] : actions.flatMap((one) => one.form ?? []);
     strengths = isGone
       ? strengthsOf(undefined, { crowd: 0, armour: 0, large: 0 }, [])
       : strengthsOf(before && worth(before), worth(form), others.map(worth));
-  } else if (says === 'numbers') {
+  } else if (says !== 'line') {
     numbers = changed(form, before, copy);
   }
 
@@ -180,13 +182,14 @@ export function facts({ level, state, cell, trials }: Looking, copy: Copy): Thin
   if (!tower) return [];
   const words = copy.act;
   const { kind } = tower;
-  const worth = (at: number) => trials.worthOf(state, cell, kind, at);
   const levels = levelsOf(kind);
   const isShooting = isShooterKind(kind);
-  const strengths = isShooting ? strengthsOf(undefined, worth(tower.level), [worth(levels.length - 1)]) : [];
+  const [now, most] =
+    trials && isShooting ? [tower.level, levels.length - 1].map((at) => trials.worthOf(state, cell, kind, at)) : [];
+  const strengths = now && most ? strengthsOf(undefined, now, [most]) : [];
   const stats = TOWERS[kind][tower.level];
   const title = copy.level(copy.towers[kind], tower.level + 1);
-  const about = isShooting ? words.worth(waveAhead(level, state)) : '';
+  const about = now ? words.worth(waveAhead(level, state)) : '';
   const rows = [
     ...factsOf(tower, copy),
     isShooting
@@ -202,7 +205,7 @@ export function facts({ level, state, cell, trials }: Looking, copy: Copy): Thin
       id: 'facts',
       place: 'facts',
       face: { as: 'facts', title, line: copy.about[kind], about, strengths, rows, ahead, aheadIs },
-      says: `${title}. ${copy.about[kind]} ${isShooting ? `${about} ${spoken(strengths, copy)}. ` : ''}${rows.map((row) => row.join(' ')).join(', ')}.`,
+      says: `${title}. ${copy.about[kind]} ${now ? `${about} ${spoken(strengths, copy)}. ` : ''}${rows.map((row) => row.join(' ')).join(', ')}.`,
     },
     {
       id: 'close',

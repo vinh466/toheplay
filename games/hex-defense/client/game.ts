@@ -153,6 +153,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     learned: ({ PLACES, lateFaces, createVoyage }) => {
       const { isDouble } = downs;
       voyage = createVoyage({ renderer, calm, isAwake: () => !paused, isDouble, pick: menus.pick });
+      adoptMap();
       hud.adopt('sea', voyage.element);
       hud.learn(PLACES, lateFaces);
       // The lesson was waiting for it.
@@ -175,6 +176,7 @@ export function startGame(given: GameOf): Roaming | undefined {
       ...{ isOnLand, give, changed: render, say: board.say, ring: hearing.play },
       all: () => showing.things(),
       isAwake: () => !paused,
+      late: () => menus.late,
     });
   const models = createModels({ pieces, later, came: dress });
   let play = openPlay(level, saved.game ?? undefined);
@@ -186,12 +188,15 @@ export function startGame(given: GameOf): Roaming | undefined {
     speed: () => speed,
   });
   if (saved.dropped && !isWaiting) showing.say(copy.dropped);
-  hud.adopt('map', play.small.element);
   hud.wear(settings.get('palette'));
   hud.dress(pieces);
   // What is said aloud stands beside the land, which sleeps while something lies over it.
   root.replaceChildren(board.element, ...board.voices, hud.element);
 
+  /** The small map of this land takes its corner, once it is there. */
+  function adoptMap(): void {
+    if (play.small) hud.adopt('map', play.small.element);
+  }
   function isOnLand(): boolean {
     return menus.screen === 'play';
   }
@@ -323,6 +328,8 @@ export function startGame(given: GameOf): Roaming | undefined {
     if (!play.give(order)) return;
     showing.say('');
     if (order.type === 'wave') {
+      // Once with each wave, for a network that was gone only for a moment.
+      if (!menus.late) void menus.load();
       menus.lookAway();
       board.say(copy.waveOn(play.state.wave));
       hearing.play(play.hour === 'night' && before !== 'night' ? 'nightfall' : 'wave');
@@ -350,7 +357,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     settings.turnTo(next.id);
     menus.renew();
     play = openPlay(next, state);
-    hud.adopt('map', play.small.element);
+    adoptMap();
     models.need(next);
     heed();
   }

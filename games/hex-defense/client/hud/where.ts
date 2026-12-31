@@ -527,20 +527,24 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const mapEnd = shape === 'upright' ? bottom - DOCK : bottom;
   const peopleFrom = isBetween || shape === 'wide' ? wavesEnd : under;
   let peopleEnd = mapEnd;
+  let map: Box | undefined;
   for (const thing of of('map')) {
     const ratio = thing.ratio ?? 1;
     const tall = Math.min(120, h * 0.3, mapEnd - peopleFrom);
     // Smaller than that it tells nothing.
     if (tall < 40) continue;
     const wide = Math.min(108, w * 0.3, tall * ratio);
-    peopleEnd = put(thing, { x: left, y: mapEnd - wide / ratio, w: wide, h: wide / ratio }).y - GAP;
+    map = { x: left, y: mapEnd - wide / ratio, w: wide, h: wide / ratio };
+    // Before it has come its corner is kept, so that nothing moves when it does.
+    if (!thing.isGone) put(thing, map);
+    peopleEnd = map.y - GAP;
   }
   const meter = of('meter');
   if (meter[0]?.face.as === 'lent')
     peopleEnd =
       meter[0].face.stand?.(meter, {
         ...{ shape, left, finger, put, hex, mapEnd, from: peopleFrom, end: peopleEnd },
-        map: placed.find(({ place }) => place === 'map')?.box,
+        map,
         isTold: placed.some(({ row }) => row?.past !== undefined),
         isFree: (box) => placed.every(({ hit }) => apart(hit, box)),
         fold: (rows, slots) => fold(rows, slots, pages.get(`${MORE}meter`) ?? 0, copy.more),

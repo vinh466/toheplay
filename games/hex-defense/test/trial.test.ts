@@ -4,7 +4,8 @@ import { isShooterKind, rangeOf, TOWERS, type TowerKind } from '../content/units
 import { command, fingerprint, healthOf, newGame, type State, step } from '../rules/game.ts';
 import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
-import { createTrials, LINE_IDS, roadSeen, waveAhead } from '../rules/trial.ts';
+import { createTrials } from '../rules/trial.ts';
+import { LINE_IDS, roadSeen, waveAhead } from '../rules/worth.ts';
 import { spots } from './bot.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';

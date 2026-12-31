@@ -87,7 +87,7 @@ export function createShowing(needs: ShowingOf): Showing {
     if (over) return over;
     const taught = taughtNow();
     isTaught = taught !== undefined;
-    const { level, state, scene, seeing, acting, small } = play();
+    const { level, state, scene, seeing, acting, small, smallRatio } = play();
     const { waves, look } = level;
     const { wave, phase, lives, gold } = state;
     const list = playing(
@@ -98,7 +98,8 @@ export function createShowing(needs: ShowingOf): Showing {
         hourOf: (n) => hourOf(look, n),
         coming: waves[wave]?.groups ?? [],
         view: seeing.view(),
-        mapRatio: small.ratio,
+        mapRatio: smallRatio,
+        isMapLate: !small,
         danger: seeing.danger(state, scene.view.height, hud.boxOf('facts')),
       },
       copy,
@@ -116,7 +117,7 @@ export function createShowing(needs: ShowingOf): Showing {
     hud.near(block, settings.get('where'));
     hud.show(things(), isOver);
     acting.placed();
-    small.show(state, scene.view);
+    small?.show(state, scene.view);
   }
 
   return {
