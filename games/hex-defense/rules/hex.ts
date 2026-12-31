@@ -31,6 +31,22 @@ export const sameHex = (a: Hex, b: Hex): boolean => a.q === b.q && a.r === b.r;
 /** The squared length of a step in fixed point, exact while each side stays under 2²⁵. */
 export const lengthSquared = (q: number, r: number): number => q * q + q * r + r * r;
 
+/** Whether two places are no farther from each other than `reach`. */
+export const isNear = (a: Hex, b: Hex, reach: number): boolean => lengthSquared(a.q - b.q, a.r - b.r) <= reach * reach;
+
+/**
+ * Whether a place lies in the way of what runs from one place through another and on, `long` in all and `wide` to each
+ * side. Exact while all of it is within a few cells: twice the product of two ways, and an area that is √3/2 of `aside`.
+ */
+export function isInTheWay(place: Hex, from: Hex, through: Hex, long: number, wide: number): boolean {
+  const [aq, ar, bq, br] = [through.q - from.q, through.r - from.r, place.q - from.q, place.r - from.r];
+  const ahead = 2 * (aq * bq + ar * br) + aq * br + ar * bq;
+  const aside = aq * br - ar * bq;
+  return (
+    ahead > 0 && lengthSquared(bq, br) <= long * long && 3 * aside * aside <= 4 * wide * wide * lengthSquared(aq, ar)
+  );
+}
+
 /** How many cells lie between two cells. */
 export function hexDistance(a: Hex, b: Hex): number {
   const q = a.q - b.q;

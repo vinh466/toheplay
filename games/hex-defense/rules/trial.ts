@@ -3,8 +3,9 @@
 // and once without, beside those that stand near; what they lose more, divided by the health of one, is the number. So a
 // bend of the road, armour, and what frost does for its neighbours all count, and no number of a tower is written twice.
 // It says what a tower does here, not which one is best for a whole game.
+import { type FormId, statsOf } from '../content/forms.ts';
 import { ENEMIES, lightOf, rangeOf, TOWERS, type TowerKind } from '../content/units.ts';
-import { healthOf, newGame, type State, step } from './game.ts';
+import { healthOf, newGame, type State, step, type Tower, towerAt } from './game.ts';
 import { type Hex, lengthSquared, UNIT } from './hex.ts';
 import type { Level } from './level.ts';
 import { type Road, roadPoint } from './map.ts';
@@ -12,11 +13,11 @@ import { LINES, type Line, type Worth, waveAhead } from './worth.ts';
 
 /** Towers this near have a part in what one is worth, in cells. */
 const NEIGHBOURS = 4;
-/** The stretch of road on which a line is watched: what the farthest tower of all reaches from the cell. */
+/** The stretch of road on which a line is watched: what the farthest tower of all reaches from the cell, but for forms. */
 const WATCHED = Math.max(...Object.values(TOWERS).flat().map(rangeOf));
 /** How far off a tower may have a part in it: one that lights has, as soon as its light may fall on that road. */
-const partFrom = ({ kind, level }: Pick<Stand, 'kind' | 'level'>): number => {
-  const light = lightOf(TOWERS[kind][level]);
+const partFrom = (tower: Stand): number => {
+  const light = lightOf(statsOf(tower));
   return Math.max(NEIGHBOURS * UNIT, light > 0 ? WATCHED + light : 0);
 };
 /** How finely a road is looked at. */
@@ -26,11 +27,7 @@ const [BEFORE, AFTER] = [300, 700];
 /** No line takes so long; it only stops what could never end. */
 const MOST_STEPS = 6000;
 
-interface Stand extends Hex {
-  readonly kind: TowerKind;
-  readonly level: number;
-  readonly player: number;
-}
+type Stand = Readonly<Pick<Tower, 'q' | 'r' | 'kind' | 'level' | 'player' | 'form' | 'aim'>>;
 interface Stretch {
   readonly road: number;
   readonly from: number;
@@ -40,6 +37,8 @@ interface Stretch {
 /** The road a tower sees most of, and the stretch of it to watch; none, if it reaches no road. */
 function stretchOf({ map }: Level, { q, r }: Hex, range: number): Stretch | undefined {
   const middle = { q: q * UNIT, r: r * UNIT };
+  // A form may reach farther than any tower without one.
+  const watched = Math.max(WATCHED, range);
   let best: (Stretch & { readonly seen: number }) | undefined;
   map.roads.forEach((road, i) => {
     let [from, to, seen] = [-1, -1, 0];
@@ -47,7 +46,7 @@ function stretchOf({ map }: Level, { q, r }: Hex, range: number): Stretch | unde
       const at = roadPoint(road, distance);
       const away = lengthSquared(at.q - middle.q, at.r - middle.r);
       if (away <= range * range) seen += 1;
-      if (away > WATCHED * WATCHED) continue;
+      if (away > watched * watched) continue;
       if (from < 0) from = distance;
       to = distance;
     }
@@ -100,8 +99,11 @@ function lost(
 }
 
 export interface Trials {
-  /** How many a tower of this kind and level (from 0) would be good for at a cell, in place of whatever stands there. */
-  worthOf(state: State, hex: Hex, kind: TowerKind, towerLevel: number): Worth;
+  /**
+   * How many a tower of this kind and level (from 0), or of this last form, would be good for at a cell, in place of
+   * whatever stands there. It aims as what stands there does.
+   */
+  worthOf(state: State, hex: Hex, kind: TowerKind, towerLevel: number, form?: FormId): Worth;
 }
 
 /** Keeps each answer until the wave or a neighbour is another. */
@@ -109,7 +111,7 @@ export function createTrials(level: Level): Trials {
   const kept = new Map<string, number>();
   let keptFor = 0;
   return {
-    worthOf(state, hex, kind, towerLevel) {
+    worthOf(state, hex, kind, towerLevel, form) {
       const wave = waveAhead(level, state);
       if (wave !== keptFor) kept.clear();
       keptFor = wave;
@@ -119,9 +121,18 @@ export function createTrials(level: Level): Trials {
             (tower.q !== hex.q || tower.r !== hex.r) &&
             lengthSquared(tower.q - hex.q, tower.r - hex.r) * UNIT * UNIT <= partFrom(tower) * partFrom(tower),
         )
-        .map(({ q, r, kind, level, player }) => ({ q, r, kind, level, player }));
-      const mine: Stand = { q: hex.q, r: hex.r, kind, level: towerLevel, player: 0 };
-      const stretch = stretchOf(level, hex, rangeOf(TOWERS[kind][towerLevel]));
+        .map(({ spent: _spent, cooldown: _cooldown, ...stand }) => stand);
+      const aim = towerAt(state, hex)?.aim;
+      const mine: Stand = {
+        q: hex.q,
+        r: hex.r,
+        kind,
+        level: towerLevel,
+        player: 0,
+        ...(form && { form }),
+        ...(aim && { aim }),
+      };
+      const stretch = stretchOf(level, hex, rangeOf(statsOf(mine)));
       const past = (towers: readonly Stand[], line: Line, on: Stretch, health: number) => {
         const key = JSON.stringify([line, on, towers]);
         const known = kept.get(key);

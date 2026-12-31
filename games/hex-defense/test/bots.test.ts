@@ -1,15 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { chance } from '../bots/chance.ts';
+import { formerOf } from '../bots/forms.ts';
 import { type Field, fieldOf, judge, type Post } from '../bots/judge.ts';
 import { type Outcome, playerOf, type Rules, type Who } from '../bots/player.ts';
 import { howFar, practise } from '../bots/practice.ts';
 import { findStrength } from '../bots/strength.ts';
 import { type Measure, TARGETS } from '../bots/targets.ts';
+import { FORM_IDS, formOf } from '../content/forms.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
 import { type EnemyKind, type ShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
-import { type Command, command, newGame, step } from '../rules/game.ts';
-import { lengthSquared } from '../rules/hex.ts';
+import { type Command, command, newGame, step, type Tower } from '../rules/game.ts';
+import { type Hex, lengthSquared } from '../rules/hex.ts';
 import { type Hour, type Level, type Look, RULES } from '../rules/level.ts';
 import { hire } from '../tools/crew.ts';
 import { playedWith, type Try, tries } from './bench.ts';
@@ -22,6 +24,8 @@ const found = JSON.parse(readFileSync(new URL('./balance.json', import.meta.url)
   levels: Measure[];
 };
 
+const DAY: Look = { season: 'green', hours: [{ from: 0, hour: 'day' }] };
+
 describe('the judge of the machine players', () => {
   /** The health a defence takes from one wave when nobody dies and nobody is lost: the game itself, played. */
   const taken = (field: Field, posts: readonly Post[], wave: number): number => {
@@ -29,13 +33,14 @@ describe('the judge of the machine players', () => {
     const state = newGame(level);
     state.lives = 1_000_000;
     state.wave = wave;
-    state.towers = posts.map(({ at, kind, level }) => ({
+    state.towers = posts.map(({ at, kind, level, form }) => ({
       ...(free[at] as { q: number; r: number }),
       kind,
       player: 0,
       level,
       spent: 0,
       cooldown: 0,
+      ...(form && { form: form.id }),
     }));
     command(level, state, { type: 'wave', player: 0 });
     let sum = 0;
@@ -119,6 +124,55 @@ describe('the judge of the machine players', () => {
     return { says: judge(field, [], 0, 1).harm(posts), does: taken(field, posts, 0) };
   };
   const group = (enemy: EnemyKind, count: number, after = 0) => ({ enemy, count, gap: 28, after, gate: 0 });
+
+  it('promises of a last form what it does, once it has read the card', { timeout: 60_000 }, () => {
+    for (const form of FORM_IDS) {
+      const { of: kind } = formOf(form);
+      const all: number[] = [];
+      for (const id of ['first', 'nga-ba', 'hem-nui']) {
+        const { level } = tryOf(id);
+        const options = { forms: 3, each: 'any', aims: false, open: [] } as const;
+        const field = fieldOf({ ...level, options, look: DAY, strength: 10_000_000 });
+        const seen = field.seen(2 * 1024);
+        const sees = (at: number) => (seen[at] ?? []).reduce((sum, road) => sum + road.length, 0);
+        const cells = field.free.map((_, at) => at).sort((a, b) => sees(b) - sees(a));
+        for (const [from, wave] of [1, 3, 5, 7].entries()) {
+          // Among others, for some of what frost does they do.
+          const posts = (['arrow', 'cannon', kind] as const).map((one, i) => ({
+            ...{ at: cells[3 * from + i] as number, kind: one, level: 2 },
+          }));
+          const [, , post] = posts as [Post, Post, Post];
+          const state = newGame(field.level, 1, false);
+          state.wave = wave;
+          state.towers = posts.map(({ at, kind, level }) => ({
+            ...{ ...(field.free[at] as Hex), kind, level, player: 0, spent: 0, cooldown: 0 },
+          }));
+          const own = judge(field, posts, wave, 1);
+          let next: Post = post;
+          const former = formerOf(field.level, 'card', () => 0, [form]);
+          former.choices(state, state.towers[2] as Tower, post, {
+            ...own,
+            gain: (one) => {
+              next = one;
+              return 1;
+            },
+          });
+          expect(next.form?.id).toBe(form);
+          const rest = posts.slice(0, 2);
+          const does = taken(field, [...rest, next], wave) - taken(field, posts, wave);
+          const says = own.harm([...rest, next]) - own.harm(posts);
+          all.push(says / does);
+        }
+      }
+      all.sort((a, b) => a - b);
+      const middle = all[all.length >> 1] as number;
+      // A storm holds everybody in a full wave, of whom the short line of the card knows only a few.
+      expect(Math.max(middle, 1 / middle), `${form}, the middle one`).toBeLessThan(2);
+      // One of twelve may be off: who is stopped at the edge of what the others reach, say.
+      expect(all[1], `${form}, the least but one`).toBeGreaterThan(1 / 4);
+      expect(all.at(-2), `${form}, the most but one`).toBeLessThan(2);
+    }
+  });
 
   it('thinks of a lamp by night where towers strike in the dark, and of none by day', () => {
     // So strong that nothing is stopped yet, and each tower counts for all it does.

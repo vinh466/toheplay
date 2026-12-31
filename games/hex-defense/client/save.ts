@@ -11,11 +11,13 @@
 // - A game that was dropped stays in the save, with what says which game it is, until something is done in a new one.
 // - All of it is at most `MOST_SAVED` letters. Of a longer save, only what is known here is kept.
 import type { JsonValue } from '@toheplay/game-sdk';
+import { AIMS, type Aim, CALM, type FormId, formOf, type LastForm } from '../content/forms.ts';
 import { ENEMIES, type EnemyKind, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { timesOf } from '../rules/deeds.ts';
 import type { State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { type Level, RULES } from '../rules/level.ts';
+import { formsFor, OPTION_IDS, type Options, optionsFor } from '../rules/options.ts';
 import { isUnderWay, type Lamps, lampsOf, withLamps } from './campaign.ts';
 import { type KeptSettings, readSettings } from './settings/store.ts';
 
@@ -55,9 +57,42 @@ const every = (value: unknown, check: (item: Raw) => boolean): boolean =>
 const isLevel = (kind: unknown, level: unknown): boolean =>
   typeof kind === 'string' && Object.hasOwn(TOWERS, kind) && whole(level) && level < TOWERS[kind as TowerKind].length;
 
+/** Whether these are options a game of this level can have: what the level locks is as the level says. */
+function areOptions(value: unknown, options: Options | undefined): boolean {
+  if (!options) return value === undefined;
+  const isWhole = isRecord(value) && Object.keys(value).length === OPTION_IDS.length;
+  return isWhole && OPTION_IDS.every((id) => value[id] === options[id]);
+}
+
+/** Whether an enemy is stopped, and its ice brittle, as one of these forms does it; most are neither. */
+function isHeld({ kind, slow, still, brittle }: Raw, forms: readonly LastForm[]): boolean {
+  const { hold } = ENEMIES[kind as EnemyKind];
+  const most = Math.max(...forms.map(({ stops = 0 }) => Math.floor((stops * hold) / 100)));
+  return (
+    (still === undefined || (whole(still) && still > 0 && most > 0 && still <= most + CALM)) &&
+    (brittle === undefined || ((slow as number) > 0 && forms.some((form) => form.brittle === brittle)))
+  );
+}
+
+/** Whether these burn, left by shots of these forms. An empty list is none of the game's. */
+const areFires = (value: unknown, step: number, forms: readonly LastForm[]): boolean =>
+  every(value, ({ kind, form, player, from, at, fired, until }) => {
+    const its = forms.find((one) => one.of === kind && one === formOf(form as FormId));
+    const left = (until as number) - step;
+    const isWhole = [fired, until, left].every(whole);
+    return player === 0 && isHex(from) && isHex(at) && isWhole && left < (its?.fire?.lasts ?? 0);
+  }) && (value as unknown[]).length > 0;
+
 /** Whether a value is a game of this level that the rules can go on with. */
 export function isState(value: unknown, level: Level): value is State {
   if (!isRecord(value)) return false;
+  const options = optionsFor(level.options, isRecord(value.options) ? value.options : {});
+  /** A tower or a shot of a form this game allows, or of none. */
+  const isFormed = ({ kind, level: at, form }: Raw): boolean =>
+    form === undefined ||
+    (at === TOWERS[kind as TowerKind].length - 1 && formsFor(kind as TowerKind, options).includes(form as FormId));
+  const forms = level.towers.flatMap((kind) => formsFor(kind, options)).map(formOf);
+  const taken = (Array.isArray(value.towers) ? value.towers : []).flatMap((tower) => tower?.form ?? []);
   // A wave can still be started, or is under way.
   const waves = value.phase === 'ready' ? level.waves.length - 1 : level.waves.length;
   return (
@@ -69,6 +104,8 @@ export function isState(value: unknown, level: Level): value is State {
     Array.isArray(value.gold) &&
     value.gold.length === 1 &&
     value.gold.every(whole) &&
+    areOptions(value.options, options) &&
+    (options?.each !== 'once' || new Set(taken).size === taken.length) &&
     every(
       value.towers,
       (tower) =>
@@ -76,6 +113,9 @@ export function isState(value: unknown, level: Level): value is State {
         level.map.byKey.get(hexKey(tower as unknown as Hex))?.ground === 'grass' &&
         isLevel(tower.kind, tower.level) &&
         level.towers.includes(tower.kind as TowerKind) &&
+        isFormed(tower) &&
+        (tower.aim === undefined ||
+          (options?.aims === true && isShooterKind(tower.kind as TowerKind) && AIMS.includes(tower.aim as Aim))) &&
         tower.player === 0 &&
         whole(tower.spent) &&
         whole(tower.cooldown),
@@ -88,6 +128,7 @@ export function isState(value: unknown, level: Level): value is State {
         level.map.roads[foe.road as number] !== undefined &&
         [foe.id, foe.road, foe.maxHealth, foe.health, foe.distance, foe.moved, foe.slow, foe.done ?? 0].every(whole) &&
         ((foe.done as number | undefined) ?? 0) <= timesOf(foe.kind as EnemyKind) &&
+        isHeld(foe, forms) &&
         (foe.health as number) > 0,
     ) &&
     every(
@@ -95,11 +136,13 @@ export function isState(value: unknown, level: Level): value is State {
       (shot) =>
         isLevel(shot.kind, shot.level) &&
         isShooterKind(shot.kind as TowerKind) &&
+        isFormed(shot) &&
         shot.player === 0 &&
         isHex(shot.from) &&
         isHex(shot.at) &&
         [shot.target, shot.fired, shot.lands].every(whole),
     ) &&
+    (value.fires === undefined || areFires(value.fires, value.step as number, forms)) &&
     (value.tally === undefined || isTally(value.tally, level))
   );
 }
