@@ -194,9 +194,12 @@ describe('the picture of colours', () => {
   it('has a colour for every square a piece names, at every hour and season', () => {
     const columns = new Set(
       PIECES.flatMap(({ name }) =>
-        Array.from(real.get(name).tones)
-          .filter((_, i) => i % 2 === 0)
-          .map((square) => packColumn(square, 0.99)),
+        // Near and far, and the plain shape until it comes.
+        [real.get(name), real.get(name, true), standIns().get(name)].flatMap(({ tones }) =>
+          Array.from(tones)
+            .filter((_, i) => i % 2 === 0)
+            .map((square) => packColumn(square, 0.99)),
+        ),
       ),
     );
     const palette = createPalette();
