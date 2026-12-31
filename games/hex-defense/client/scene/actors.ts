@@ -446,10 +446,11 @@ export function createActors(
       }
     },
     answer(order, now) {
-      if (order.type === 'wave') return;
+      if (order.type === 'wave' || order.type === 'aim') return;
       const place = { ...toWorld(order.q, order.r), y: surfaceAt(map, order) + 0.1, at: now };
-      if (order.type !== 'sell') stir.grows(order, order.type, now);
-      if (order.type === 'upgrade')
+      const isRaised = order.type === 'upgrade' || order.type === 'form';
+      if (order.type !== 'sell') stir.grows(order, isRaised ? 'upgrade' : 'build', now);
+      if (isRaised)
         sparks.throw({ ...place, y: place.y + 0.8, colour: BRASS, count: 9, rim: 0.4, wide: 0.8, size: 0.13 });
       else sparks.throw({ ...place, colour: DUST, count: 14, rim: 0.7, wide: 0.7, size: 0.2 });
     },

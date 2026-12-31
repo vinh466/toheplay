@@ -7,11 +7,17 @@ import { command, fingerprint, newGame, type State, step } from '../rules/game.t
 import { type Level, RULES, readLevel } from '../rules/level.ts';
 import { type Habits, playBot } from './bot.ts';
 import crossroads from './levels/crossroads.json' with { type: 'json' };
+import withForms from './levels/crossroads-with-forms.json' with { type: 'json' };
 
-const read = readLevel(crossroads);
-if (!read.level) throw new Error(`crossroads: ${JSON.stringify(read.faults)}`);
+function read(file: { readonly id: string }): Level {
+  const { level, faults } = readLevel(file);
+  if (!level) throw new Error(`${file.id}: ${JSON.stringify(faults)}`);
+  return level;
+}
 /** Two gates: one road joins another, and one gate has two ways, one longer. No level of the game has these yet. */
-export const CROSSROADS: Level = read.level;
+export const CROSSROADS = read(crossroads);
+/** The same land by day and by night, with the last forms and the aims that no level of the game opens yet. */
+export const WITH_FORMS = read(withForms);
 
 /** A changed plan gets a new name: under an old name, another game means other rules. */
 const PLANS: Readonly<Record<string, readonly [plan: readonly TowerKind[], width: number, habits?: Habits]>> = {
@@ -20,10 +26,13 @@ const PLANS: Readonly<Record<string, readonly [plan: readonly TowerKind[], width
   cannons: [['cannon', 'frost'], 4],
   trader: [['arrow', 'frost', 'cannon'], 5, { sells: true }],
   lights: [['arrow', 'cannon', 'lamp', 'frost'], 8],
+  forms: [['arrow', 'cannon', 'frost'], 9, { forms: true }],
 };
-/** A plan is played where all of its kinds may be built. */
-const plansOf = ({ towers }: Level) =>
-  Object.entries(PLANS).filter(([, [plan]]) => plan.every((kind) => towers.includes(kind)));
+/** A plan is played where all of its kinds may be built, and one with last forms where there are any. */
+const plansOf = ({ towers, options }: Level) =>
+  Object.entries(PLANS).filter(
+    ([, [plan, , habits]]) => plan.every((kind) => towers.includes(kind)) && (options || !habits?.forms),
+  );
 
 /** The whole game in one number. */
 function trace(level: Level, plan: readonly TowerKind[], width: number, habits?: Habits): number {
@@ -40,8 +49,8 @@ function trace(level: Level, plan: readonly TowerKind[], width: number, habits?:
       next += 1;
     }
     const isDeed = step(level, state).some(({ type }) => type === 'deed');
-    // Saved in the middle of what a boss does, and read again, a game goes on the same.
-    if (isDeed) state = JSON.parse(JSON.stringify(state)) as State;
+    // Saved in the middle of what a boss does or of a fire, and read again, a game goes on the same.
+    if (isDeed || (state.fires && state.step % 7 === 0)) state = JSON.parse(JSON.stringify(state)) as State;
     if (state.step % 100 === 0) fold();
   }
   fold();
@@ -59,7 +68,7 @@ export interface Known {
 export const playKnown = (): Known => ({
   rules: RULES,
   levels: Object.fromEntries(
-    [...LEVELS, CROSSROADS].map((level) => [
+    [...LEVELS, CROSSROADS, WITH_FORMS].map((level) => [
       level.id,
       {
         hash: level.hash,

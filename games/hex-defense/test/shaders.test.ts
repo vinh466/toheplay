@@ -20,6 +20,7 @@ const sources = readdirSync(client, { recursive: true, encoding: 'utf8' })
   .filter((name) => name.endsWith('.ts'))
   .map((name) => readFileSync(client + name, 'utf8'));
 
+type Shader = keyof typeof ShaderLib;
 const included = (text: string): string[] => [...text.matchAll(/#include <(\w+)>/g)].map(([, name]) => name as string);
 /** Every part a shader takes in, and what these take in themselves. */
 function partsOf(text: string, found = new Set<string>()): Set<string> {
@@ -30,6 +31,12 @@ function partsOf(text: string, found = new Set<string>()): Set<string> {
   }
   return found;
 }
+/** The parts of a whole shader, with the two texts it begins with. */
+function partsOfShader(name: Shader): Set<string> {
+  const { vertexShader = '', fragmentShader = '' } = ShaderLib[name] ?? {};
+  const itself = Object.entries(ShaderChunk).filter(([, text]) => text === vertexShader || text === fragmentShader);
+  return new Set([...itself.map(([part]) => part), ...partsOf(vertexShader + fragmentShader)]);
+}
 
 describe('the shaders in the build', () => {
   const made = new Set(sources.flatMap((text) => [...text.matchAll(/\bnew (\w*Material)\(/g)].map(([, name]) => name)));
@@ -39,10 +46,10 @@ describe('the shaders in the build', () => {
   });
 
   it('have all their parts', () => {
-    const library = [...Object.values(SHADER_OF).filter((name) => name !== 'own'), ...ALWAYS].map((name) => {
-      const { vertexShader = '', fragmentShader = '' } = ShaderLib[name] ?? {};
-      return { name: name as string, parts: partsOf(vertexShader + fragmentShader) };
-    });
+    const library = [...Object.values(SHADER_OF).filter((name) => name !== 'own'), ...ALWAYS].map((name) => ({
+      name: name as string,
+      parts: partsOfShader(name as Shader),
+    }));
     const own = { name: "the game's own text", parts: partsOf(sources.join('\n')) };
     for (const { name, parts } of [...library, own]) {
       expect(parts.size, name).toBeGreaterThan(0);
@@ -54,7 +61,13 @@ describe('the shaders in the build', () => {
   });
 
   it('would miss them, were one of the others used', () => {
-    const { fragmentShader } = ShaderLib.standard;
-    expect(LEFT_OUT.filter((part) => !partsOf(fragmentShader).has(part))).toEqual([]);
+    const others = (Object.keys(ShaderLib) as Shader[]).filter(
+      (name) => !ALWAYS.some((one) => one === name) && !Object.values(SHADER_OF).includes(name),
+    );
+    // `equirect` is small, and Three.js may use it by itself for a sky.
+    const missing = others.filter((name) => LEFT_OUT.some((part) => partsOfShader(name).has(part)));
+    expect(missing.sort()).toEqual(others.filter((name) => name !== 'equirect').sort());
+    const theirs = new Set(others.flatMap((name) => [...partsOfShader(name)]));
+    expect(LEFT_OUT.filter((part) => !theirs.has(part))).toEqual([]);
   });
 });

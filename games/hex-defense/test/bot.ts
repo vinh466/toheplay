@@ -1,10 +1,12 @@
 // A simple player for the tests: it builds where the most road is in reach, then upgrades, whenever it can
 // pay.
+import { AIMS } from '../content/forms.ts';
 import { TOWERS, type TowerKind } from '../content/units.ts';
 import { allowed, type Command, command, newGame, type State, step } from '../rules/game.ts';
 import { hexKey } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import type { GameMap } from '../rules/map.ts';
+import { formsFor } from '../rules/options.ts';
 
 export function spots(map: GameMap): { q: number; r: number }[] {
   // Roads may share cells; each counts once.
@@ -31,15 +33,25 @@ export interface Played {
 export interface Habits {
   /** Sells its oldest tower after every second wave. */
   readonly sells?: boolean;
+  /** Takes every last form there is before it builds more, and gives each tower an aim, another one with each wave. */
+  readonly forms?: boolean;
   readonly limit?: number;
 }
+
+/** Every last form that some tower may take now, if it can be paid. */
+const formsOpen = (level: Level, state: State): Command[] =>
+  state.towers
+    .flatMap(({ q, r, kind }) =>
+      formsFor(kind, state.options).map((form) => ({ type: 'form', player: 0, q, r, form }) as const),
+    )
+    .filter((order) => allowed(level, { ...state, gold: [Number.MAX_SAFE_INTEGER] }, order));
 
 /** Plays a whole game. `plan` is the order of towers to build; after `width` towers it upgrades before it builds more. */
 export function playBot(
   level: Level,
   plan: readonly TowerKind[],
   width: number,
-  { sells = false, limit = 60 * 60 * 20 }: Habits = {},
+  { sells = false, forms = false, limit = 60 * 60 * 20 }: Habits = {},
 ): Played {
   const state = newGame(level);
   const places = spots(level.map);
@@ -66,9 +78,14 @@ export function playBot(
       const weakest = state.towers
         .filter((tower) => tower.level < TOWERS[tower.kind].length - 1)
         .sort((a, b) => a.level - b.level)[0];
-      const next: Command | undefined =
-        built >= width && weakest ? { type: 'upgrade', player: 0, q: weakest.q, r: weakest.r } : build;
+      const upgrade: Command | undefined = weakest && { type: 'upgrade', player: 0, q: weakest.q, r: weakest.r };
+      const [form] = forms && !weakest ? formsOpen(level, state) : [];
+      const next = built < width ? build : (upgrade ?? form ?? build);
       if (!next || !allowed(level, state, next) || !give(next)) break;
+    }
+    for (const [i, { q, r }] of forms ? state.towers.entries() : []) {
+      const aim = AIMS[(i + state.wave) % AIMS.length];
+      if (aim) give({ type: 'aim', player: 0, q, r, aim });
     }
     if (state.phase === 'ready') {
       if (state.wave > 0) livesAfter.push(state.lives);

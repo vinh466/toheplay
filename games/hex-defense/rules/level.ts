@@ -5,6 +5,7 @@ import { ENEMIES, type EnemyKind, TOWERS, type TowerKind } from '../content/unit
 import { calledBy } from './deeds.ts';
 import { type LandFault, readMap } from './land.ts';
 import type { GameMap, Gate } from './map.ts';
+import { type MapOptions, readOptions } from './options.ts';
 import { isRecord, type Reader, reader } from './read.ts';
 
 /** Raised whenever a rule or a number changes a game: test/known.json holds the games it stands for. */
@@ -47,6 +48,8 @@ export interface Level {
   /** What may be built here. */
   readonly towers: readonly TowerKind[];
   readonly look: Look;
+  /** Last forms and aims, and who chooses; without it there are none. */
+  readonly options?: MapOptions;
   /** What people call it. A level that is only tried has none yet. */
   readonly text?: LevelText;
 }
@@ -105,7 +108,7 @@ export function readLevel(raw: unknown): Read {
   const id = read.text(top.id, 'id', /^[a-z0-9]+(-[a-z0-9]+)*$/);
   const hash = read.text(top.hash, 'hash', /^[0-9a-f]{64}$/);
   const names = ['land', 'gates', 'waves', 'strength', 'gold', 'lives', 'towers', 'look'];
-  const play = read.record(top.play, 'play', names, ['heights', 'slopes', 'rivers']);
+  const play = read.record(top.play, 'play', names, ['heights', 'slopes', 'rivers', 'options']);
   const map = readMap(read, faults, play);
   const waves = read.list(play.waves, 'play.waves', MOST.waves).map((wave, i) => readWave(read, wave, i, map.gates));
   const strength = read.whole(play.strength, 'play.strength', 1, 10_000);
@@ -117,9 +120,10 @@ export function readLevel(raw: unknown): Read {
     .map((kind, i) => read.oneOf(kind, `play.towers.${i}`, kinds));
   if (new Set(towers).size !== towers.length && faults.length === 0) read.wrong('play.towers');
   const look = readLook(read, play.look);
+  const options = play.options === undefined ? {} : { options: readOptions(read, play.options) };
   const text = top.text === undefined ? {} : { text: readText(read, top.text) };
   if (faults.length > 0) return { faults };
-  return { level: { id, hash, map, waves, strength, gold, lives, towers, look, ...text } };
+  return { level: { id, hash, map, waves, strength, gold, lives, towers, look, ...options, ...text } };
 }
 
 function readText(read: Reader, value: unknown): LevelText {

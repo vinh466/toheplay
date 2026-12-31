@@ -123,6 +123,19 @@ describe('a document', () => {
     expect(check(half).faults.map((fault) => say(half, fault).text)[0]).toContain('“text.name');
   });
 
+  it('keeps what a map allows beyond building as it was read, and says what is wrong in it', () => {
+    const [file] = FILES;
+    if (!file) throw new Error('no level');
+    const allows = (options: unknown) => ({ ...file, play: { ...file.play, options } });
+    const sent = allows({ forms: 2, open: ['forms'] });
+    const { document, cells, tried } = opened(sent);
+    if (!cells) throw new Error('no cells');
+    expect(JSON.stringify({ ...fileOf(document, cells, tried), hash: file.hash })).toBe(JSON.stringify(sent));
+    expect(check(document).level?.options).toMatchObject({ forms: 2, each: 'once', open: ['forms'] });
+    const wrong = opened(allows({ forms: 7 })).document;
+    expect(check(wrong).faults.map((fault) => say(wrong, fault).text)[0]).toContain('“play.options.forms”');
+  });
+
   it('is not made from what is no level, or has none of its build', () => {
     const [file] = FILES;
     if (!file) throw new Error('no level');

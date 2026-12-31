@@ -46,6 +46,16 @@
         "cannons": 197771653,
         "trader": 2072518994
       }
+    },
+    "crossroads-with-forms": {
+      "hash": "c66a1f2df3994352331919f7b2f58a93d5e8a313ac04648316e78feb176fc5ac",
+      "games": {
+        "mixed": 244009979,
+        "bows": 4284015712,
+        "cannons": 3180940629,
+        "trader": 1431383132,
+        "forms": 1618438920
+      }
     }
   }
 }
