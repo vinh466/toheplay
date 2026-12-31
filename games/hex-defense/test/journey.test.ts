@@ -305,12 +305,18 @@ describe('the coming wave, told in full', () => {
         [844, 390, true],
         [1440, 900, false],
       ] as const)
-        for (const many of [1, 4]) {
-          const things = playing({ ...SEEN, coming: coming.slice(0, many), hourOf: nightfall }, copyFor(locale));
+        for (const [many, of] of [
+          [1, { hourOf: nightfall }],
+          [4, { hourOf: nightfall }],
+          [1, { leaderOf: () => 'mother' as const }],
+          [4, { leaderOf: () => 'mother' as const }],
+        ] as const) {
+          const things = playing({ ...SEEN, coming: coming.slice(0, many), ...of }, copyFor(locale));
           const glass = { width, height, insets: none, measure: measureOf(width, height, isTouch, 'auto') };
           const plate = on(things, glass, locale).find(({ id }) => id === 'coming');
           if (plate?.face.as !== 'coming') throw new Error('no plate');
           const needs = 18 + widthOf(plate.face.title, FONTS.wave) + 24;
+          expect(plate.face.title.split(' · ')).toHaveLength(2);
           expect({ width, many, fits: needs <= plate.box.w }).toEqual({ width, many, fits: true });
         }
   });
