@@ -39,6 +39,7 @@ names on thick white pills that cover the land, and the lowest island half under
 | S7 | It costs nothing it should not | S6 comes after the first picture, in a file of its own. At most 30 pictures a second there. Reduced motion: one still hour, no drift. Hidden or paused: nothing is drawn. |
 | S8 | From one screen to the next | One way for all: the view travels, and a soft veil of cloud covers what must be built meanwhile. Title to land: the view comes down and the letters leave. Islands to land: into the cloud, out of it over the land. Back: up again. |
 | S9 | Waiting | The veil opens as soon as the land stands. Only if that takes more than 400 ms does it say so, with lamps that light up one by one, and never with a percentage that is made up. Between the hub and the first picture the same veil, instead of an empty page. |
+| S11 | The hub's pictures of the game | `poster` and `cover` show the look of 28 December: other roofs, other monsters. Taken anew from the game as it is, by night with lamps, once this packet and the forms are in; by the master. |
 | S10 | Left out | The land in play, its towers and its enemies; new sounds; the hub itself. |
 
 ## Paths you may change
