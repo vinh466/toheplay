@@ -247,7 +247,7 @@ test('the shelf has a card with Chơi for each game, and the back button returns
   await expect(page.getByRole('link', { name: 'Trò chơi', exact: true })).toHaveCount(0);
   // Pictures come from each game's own origin (ADR-0013). For someone new a game with a poster takes the stage.
   await expect(page.locator(`img[src="${gameOrigin('hello')}/${helloVersion}/cover.svg"]`)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Thủ Thành', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hex Defense', level: 2 })).toBeVisible();
 
   await page.getByRole('link', { name: 'Chơi Xin chào' }).click();
   await expect(page).toHaveURL(url('hello'));
@@ -275,7 +275,7 @@ test('the game just played takes the stage, and Chơi tiếp goes on with it (lo
 test('on a phone held sideways the stage leaves the way to the profile, and its button, in reach', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 360 });
   await page.goto(url(''));
-  await expect(page.getByRole('link', { name: 'Chơi Thủ Thành' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('link', { name: 'Chơi Hex Defense' })).toBeInViewport({ ratio: 1 });
   await page.locator('.shelf-head a').click();
   await expect(page).toHaveURL(url('me'));
 });

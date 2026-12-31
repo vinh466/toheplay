@@ -19,7 +19,7 @@ export async function tryPage(): Promise<string> {
 <html lang="vi">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Thủ Thành: thử mọi map</title>
+<title>Hex Defense: thử mọi map</title>
 <style>${style}</style>
 <div id="trying"></div>
 <div id="game"></div>

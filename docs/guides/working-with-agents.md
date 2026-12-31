@@ -31,16 +31,17 @@ When several workers build at once `[A]`:
 - **The plan before the code.** A worker first returns how it will build and what in the packet does not hold; it builds
   after the master's word.
 - **A branch and a draft pull request for each,** named after the packet, from the first step that holds. The worker
-  commits there whenever a step type-checks and its own tests pass, without `pnpm verify`; the commits are squashed at
-  the merge, so none has to be a story of its own. The master looks through what is new for anything private, for the
-  repository is public, and pushes: `git push origin <branch>` works from any worktree.
+  commits there whenever a step holds and `pnpm check` passes; the commits are squashed at the merge, so none has to be
+  a story of its own. The master looks through what is new for anything private, for the repository is public, and
+  pushes: `git push origin <branch>` works from any worktree.
 - **CI does the long checks.** [A draft](development.md#what-ci-runs) hears back in a few minutes on what its change can
   break; a newer push stops the older run. The worker reads the answer itself: `gh pr checks <n>`,
   `gh run view <run> --log-failed`, `gh run download <run>` for pictures and traces. **A pull request that clashes with
   its base is not checked at all,** and nothing says so: after each push `gh pr view <n> --json mergeable`.
-- **Here, only what one is working on:** a test file, one walk by name, the built page looked at once. Such a run that
-  opens a browser goes through one lock, for two at once run out of time and look like faults:
-  `flock /tmp/toheplay-browsers.lock <command>`.
+- **Here, only what one is working on:** [the agent's loop](development.md#the-agents-loop), a test file, one walk by
+  name. A suite that opens a browser goes through one lock, for two at once run out of time and look like faults:
+  `flock /tmp/toheplay-browsers.lock <command>`. The loop's own browser needs none; a form and its browser take about
+  1.6 GB, so three or four at once are what this machine has room for.
 - **The lockfile one at a time,** and only with a packet that allows it.
 - **Together, early:** `gh workflow run ci.yml --ref main -f together=true` joins all open pull requests, those of
   forks left out, and checks the result. The master asks for it when a branch reached something others stand on, and
@@ -48,6 +49,12 @@ When several workers build at once `[A]`:
 - **They come in one after the other.** The master reads the change, joins `main` into it, has a second reader where the
   tier asks for one, and marks it ready: then everything runs. Green, and with the owner's word, it is squashed, and
   `main` is joined into the branches that are left, by a merge and never by a rebase: nothing is pushed over.
+- **A packet a player sees ends with a look around** (owner, 2027-01-01: "bên cạnh việc phát triển thì bạn luôn review
+  vài cải thiện hình ảnh đồ họa trông mềm mại, màu sắc hài hòa, thu hút hơn nhé", beside developing, always review a few
+  improvements of the pictures: softer, in harmony, more attractive). The worker takes pictures of the screens it
+  touched and of those beside them, mends what is small, and names the rest for the plan.
+- **What came in goes to `uat`** ([uat](development.md#uat)): the master brings it there, plays what is new as a player
+  would, and tells the owner what to try.
 
 **On top of a branch that is not merged yet.** One step, not a tower: the pull request's base is that branch. After the
 squash of the lower one a plain merge of `main` runs into conflicts, for `main` has the same change in another commit.

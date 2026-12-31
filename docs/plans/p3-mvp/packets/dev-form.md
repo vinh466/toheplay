@@ -30,8 +30,8 @@ ADR-0020; [the trial](../../../research/2027-01-01-the-agents-dev-loop.md), all 
 | V6 | The tool | `pnpm agent <dev or uat> step…`: many steps in one call. `open`, `scene`, `tap` (a name or a place), `key`, `run <seconds>`, `see`, `shot`, `keep`. After a step that acts it says which words on the screen changed. It ends with what went wrong since the last call: build, console, failed requests, CSP. |
 | V7 | Time | Loads in real time, held once the game is ready, and between calls. `run` moves it in small steps. |
 | V8 | Its browser | Stays between calls, phone-sized, with Mesa's drawing where the machine has it; closes when it was not used for a while. On `uat` it signs in with an account of its own. |
-| V9 | Scenes | `games/<id>/scenes/<name>.json`: the save, no more. A scene the game does not take up is an error. Three for Thủ Thành to begin with: a fresh island, the middle of a wave, the boss coming. |
-| V10 | The quick check | `pnpm check`: types, lint and the quick tests of what differs from `main`, side by side. A slow test file says so in its name or its project; CI runs all. No test is dropped or made weaker. |
+| V9 | Scenes | `games/<id>/scenes/<name>.json`: the save, no more. A scene the game does not take up is an error. Three for Hex Defense to begin with: a fresh island, the middle of a wave, the boss coming. |
+| V10 | The quick check | `pnpm check`: types, lint and the quick tests, side by side; what did not change comes from turbo's cache. A slow test file says so in its name or its project; CI runs all. No test is dropped or made weaker. |
 | V11 | Small files | Builds, door, backend, player and commands apart, each tested without a browser where it can be. |
 
 ## Paths you may change
@@ -43,7 +43,7 @@ ADR-0020; [the trial](../../../research/2027-01-01-the-agents-dev-loop.md), all 
 ## Done when
 
 - `pnpm dev` is ready in under 10 s with the shared parts up; two worktrees run at once; stopping it leaves no process.
-- A changed word in Thủ Thành is in the answer of one `pnpm agent dev` call, at a scene in the middle of a wave, in
+- A changed word in Hex Defense is in the answer of one `pnpm agent dev` call, at a scene in the middle of a wave, in
   under 10 s on this machine.
 - **The proof:** an agent that has read only the guide plays all three games, and finds and mends a fault planted in
   one.
@@ -53,3 +53,29 @@ ADR-0020; [the trial](../../../research/2027-01-01-the-agents-dev-loop.md), all 
 
 Commands and what each costs, on a quiet machine and a busy one; departures from the table; which tests are slow and
 why; what a game that is not built with Vite would need.
+
+## As built (2027-01-01)
+
+How it is used is in the [guide](../../../guides/development.md#the-agents-loop). On this machine: ready after 4 s; one
+call with a scene, a tap, five seconds of a wave and a picture 15 s the first time, when the browser starts, and about
+3 s after that; `pnpm check` 6 s and the tests of what changed, a minute when nothing is in turbo's cache.
+
+- **V1:** a form runs only if the one at the port in `.dev/dev.json` answers with the pid written there, so a file left
+  behind by one that was killed, or a foreign program with its pid, misleads nobody.
+- **V2:** each database bears its worktree's folder as a comment. One whose folder is gone goes at the next start of any
+  form; two folders of one name get two databases.
+- **V6:** every step has an end, so a loop in the page costs one call. Nothing but the page's own origin may ask
+  `/__dev/`, except a person who follows a link.
+- **V9:** a scene counts as begun only if the hub gave the game that very save. A test asks the game's own reader about
+  the scenes in the repository, so rules that change without new scenes are red in `pnpm check`.
+- **V10:** nothing is left out for being unchanged; turbo's cache answers for it. So turbo must know every file outside
+  a package that its types and tests read: `scripts/check.test.ts` finds one it does not know.
+- **`pnpm lab open` is gone,** and with it the front server of the tests that only it used (ADR-0020).
+- **The second reader** found seven ways in which it could say something untrue or hang; all are mended.
+- **An agent new to the repository** did seven tasks with the guide alone, on a branch with a planted fault: it saw the
+  fault within half a minute of play and had mended and proven it a minute and a half later. What held it up is mended
+  too: `pnpm check` had been green with that fault, whose test stood in a slow file; a sale could not be confirmed in
+  one call, for the game rightly takes no answer within half a second; time could not be held on a busy machine; `run`
+  returned while hundreds of pictures still waited to be drawn, and the next step paid for them; and the kept scenes
+  turned to the simple picture after a wave.
+- **Not tried:** WebKit; a disk that is full; a PostgreSQL that goes away in the middle.

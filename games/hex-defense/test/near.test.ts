@@ -1,6 +1,6 @@
 // What stands at a chosen cell, asked about every cell of every land: the page asks the same functions (client/game.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { actionsOf, factsOf, formsAt } from '../client/hud/actions.ts';
+import { actionsOf, formsAt } from '../client/hud/actions.ts';
 import { around, facts, type Looking } from '../client/hud/chosen.ts';
 import type { Way } from '../client/hud/near.ts';
 import { playing, type Seen, type Thing } from '../client/hud/what.ts';
@@ -8,15 +8,13 @@ import { FACTS, FONTS, type Glass, glideFor, measureOf, type Placed, roomFor, st
 import { type Block, surfaceAt, toWorld } from '../client/scene/place.ts';
 import { SETTINGS } from '../client/settings/list.ts';
 import { copyFor } from '../client/ui/copy.ts';
-import { FIRST_LEVEL, LEVELS, levelById } from '../content/levels.ts';
-import { ENEMIES, type EnemyKind, isBoss, isShooterKind, lightOf, TOWERS, type TowerKind } from '../content/units.ts';
-import { allowed, command, newGame, type State } from '../rules/game.ts';
+import { FIRST_LEVEL, levelById } from '../content/levels.ts';
+import { ENEMIES, type EnemyKind, isBoss, TOWERS, type TowerKind } from '../content/units.ts';
+import type { State } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
-import { litBy } from '../rules/light.ts';
 import { roadPoint } from '../rules/map.ts';
-import { roadSeen } from '../rules/worth.ts';
-import { spots } from './bot.ts';
+import { copy, FULL, free, lookingAt, stateOf } from './cell.ts';
 import { sceneOn } from './drawing.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
@@ -24,7 +22,6 @@ import { apart, faults, inside, widthOf } from './standing.ts';
 
 afterEach(() => void vi.unstubAllGlobals());
 
-const copy = copyFor('vi');
 const insets = { top: 0, right: 0, bottom: 0, left: 0 };
 const SCREENS = {
   upright: [360, 780, true],
@@ -60,18 +57,6 @@ const glassOf = (
   ...{ width, height, insets },
   measure: measureOf(width, height, isTouch, size),
 });
-const trials = { worthOf: () => ({ crowd: 7.4, armour: 1.6, large: 0.4 }) };
-const free = (level: Level) => level.map.cells.filter(({ ground }) => ground === 'grass');
-/** With a tower of the middle level on a cell, or none. */
-const stateOf = (level: Level, cell: Hex, isBuilt: boolean): State => ({
-  ...newGame(level),
-  gold: [500],
-  towers: isBuilt ? [{ q: cell.q, r: cell.r, kind: 'cannon', player: 0, level: 1, spent: 190, cooldown: 0 }] : [],
-});
-function lookingAt(level: Level, state: State, cell: Hex, at?: string): Looking {
-  const actions = actionsOf(level, state, 0, cell, copy);
-  return { level, state, cell, actions, at, isReady: at !== undefined, isPointed: false, says: 'worth', trials };
-}
 const seenOn = (level: Level): Seen => ({
   ...{ lives: 20, gold: 500, wave: 2, waves: 10, phase: 'ready', speed: 1, isStill: false, note: '' },
   hourOf: () => 'day',
@@ -141,8 +126,6 @@ function wrong(placed: readonly Placed[], glass: Glass, block: Block, way: Way):
   return found;
 }
 
-/** The first land with all there is to build: one more than fits above a block. */
-const FULL: Level = { ...FIRST_LEVEL, towers: Object.keys(TOWERS) as TowerKind[] };
 const LANDS = [
   { name: 'first', level: FIRST_LEVEL },
   { name: 'first, with every tower', level: FULL },
@@ -511,101 +494,3 @@ function roadIn({ map }: Level, cell: Hex, range: number): Hex[] {
     }
   return [...points.values()];
 }
-
-describe('what can be done at a cell', () => {
-  const [cell] = free(FIRST_LEVEL) as unknown as [Hex];
-
-  it('is what the rules allow, and what is too dear says by how much', () => {
-    for (const gold of [0, 60, 500])
-      for (const isBuilt of [false, true]) {
-        const state = { ...stateOf(FIRST_LEVEL, cell, isBuilt), gold: [gold] };
-        for (const { order, can, missing, price = 0 } of actionsOf(FIRST_LEVEL, state, 0, cell, copy)) {
-          if (!order) continue;
-          expect(can === 'yes').toBe(allowed(FIRST_LEVEL, state, order));
-          expect(missing).toBe(can === 'yes' ? 0 : price - gold);
-        }
-      }
-  });
-
-  it('is nothing on a road, and only to read at a friend’s tower', () => {
-    const road = FIRST_LEVEL.map.cells.find(({ ground }) => ground === 'road') as Hex;
-    expect(actionsOf(FIRST_LEVEL, newGame(FIRST_LEVEL), 0, road, copy)).toEqual([]);
-    const state = stateOf(FIRST_LEVEL, cell, true);
-    const friend = { ...state, gold: [500, 500], towers: state.towers.map((tower) => ({ ...tower, player: 1 })) };
-    expect(actionsOf(FIRST_LEVEL, friend, 0, cell, copy).map(({ id }) => id)).toEqual(['act-facts']);
-  });
-
-  it('has a name, words and facts for every tower and level, in both languages', () => {
-    for (const words of [copy, copyFor('en')])
-      for (const kind of Object.keys(TOWERS) as TowerKind[])
-        TOWERS[kind].forEach((_, level) => {
-          const told = factsOf({ kind, level }, words);
-          expect(told.length).toBeGreaterThan(isShooterKind(kind) ? 3 : 0);
-          for (const [name, value] of told) expect(name && value).not.toMatch(/undefined|NaN/);
-        });
-  });
-
-  it('is for one that lights how much of the road it lights, for it fells nobody', () => {
-    const at = spots(FULL.map)[0] as Hex;
-    const plain = stateOf(FULL, at, true);
-    const state = { ...plain, towers: plain.towers.map((one) => ({ ...one, kind: 'lamp', level: 0 }) as const) };
-    const road = ['Soi đường', `${roadSeen(FULL, at, lightOf(TOWERS.lamp[0]))} ô`];
-    const faceOf = (list: readonly Thing[], id: string) => list.find((thing) => thing.id === id)?.face;
-    for (const says of ['worth', 'numbers'] as const) {
-      const cardOf = (by?: string) => faceOf(around({ ...lookingAt(FULL, state, at, by), says }, copy), 'card');
-      expect(cardOf()).toMatchObject({ numbers: [road, ['Soi xa', '2 ô']] });
-      expect(cardOf('act-raise')).toMatchObject({
-        numbers: [
-          ['Soi thêm', expect.stringMatching(/^\d+ ô$/)],
-          ['Soi xa', '2 → 2,7 ô'],
-        ],
-      });
-      expect(cardOf('act-raise')).not.toHaveProperty('strengths');
-    }
-    expect(faceOf(facts(lookingAt(FULL, state, at), copy), 'facts')).toMatchObject({
-      ...{ about: '', strengths: [] },
-      rows: [['Soi xa', '2 ô'], road],
-    });
-  });
-
-  it('counts of the road only what is dark without it: beside the keep and other lamps that may be nothing', () => {
-    const dark = LEVELS.find(({ look: { hours } }) => hours.some(({ hour }) => hour === 'night')) as Level;
-    const state: State = { ...newGame(dark), gold: [100_000] };
-    const roadLit = () => {
-      const lit = litBy(dark.map, state.towers);
-      return dark.map.cells.filter((cell) => cell.ground === 'road' && lit.has(hexKey(cell))).length;
-    };
-    /** What the card says, and then what the order does. */
-    const compare = ({ q, r }: Hex, by: 'act-lamp' | 'act-raise') => {
-      const card = around(lookingAt(dark, state, { q, r }, by), copy).find(({ id }) => id === 'card')?.face;
-      const said = card?.as === 'card' ? card.numbers?.[0] : undefined;
-      const [before, towers] = [roadLit(), state.towers];
-      const at = { player: 0, q, r };
-      const order =
-        by === 'act-raise' ? ({ type: 'upgrade', ...at } as const) : ({ type: 'build', ...at, kind: 'lamp' } as const);
-      expect(command(dark, state, order)).toBe(true);
-      expect(said, `${by} at ${q},${r}`).toEqual(['Soi thêm', `${roadLit() - before} ô`]);
-      return { more: roadLit() - before, undo: () => Object.assign(state, { towers }) };
-    };
-    const more = spots(dark.map).map((cell) => {
-      const { more, undo } = compare(cell, 'act-lamp');
-      undo();
-      return more;
-    });
-    expect(Math.min(...more), 'beside the keep').toBe(0);
-    expect(Math.max(...more)).toBeGreaterThan(5);
-    const some = spots(dark.map).filter((_, i) => i % 9 === 0);
-    for (const cell of some) for (const by of ['act-lamp', 'act-raise', 'act-raise'] as const) compare(cell, by);
-  });
-
-  it('is spoken as it is seen: old and new, what is missing, and what the next touch does', () => {
-    const state = { ...stateOf(FIRST_LEVEL, cell, true), gold: [60] };
-    const list = around(lookingAt(FIRST_LEVEL, state, cell, 'act-raise'), copy);
-    const says = (id: string) => list.find((thing) => thing.id === id)?.says;
-    expect(says('act-raise')).toBe('Nâng, 160 vàng, Còn thiếu 100 vàng');
-    expect(says('card')).toContain('Lính từ 7,4 lên 7,4');
-    expect(says('card')).toContain('Còn thiếu 100 vàng');
-    const sell = around(lookingAt(FIRST_LEVEL, state, cell, 'act-sell'), copy).find(({ id }) => id === 'act-sell');
-    expect(sell?.says).toBe('Bán thật?, được lại 133 vàng');
-  });
-});

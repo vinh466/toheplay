@@ -10,7 +10,7 @@ export function askLevels(): Promise<readonly Level[] | undefined> {
     ({ LEVELS }) => LEVELS,
     (error) => {
       asked = undefined;
-      console.warn('Thủ Thành has only its first level so far:', error);
+      console.warn('Hex Defense has only its first level so far:', error);
       return undefined;
     },
   );

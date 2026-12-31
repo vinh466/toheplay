@@ -6,12 +6,23 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/*/game.json"],
       "env": ["VITE_TOHE_GAME_ORIGINS", "TOHE_PLAY_E2E"]
     },
-    "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/*/game.json"]
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/games/hex-defense/{bots,client,content,rules}/**",
+        "$TURBO_ROOT$/scripts/games.ts"
+      ]
     },
-    "dev": {
-      "dependsOn": ["^build"],
-      "passThroughEnv": ["TOHE_PLAY_PORT", "TOHE_GAMES_PORT", "TOHE_HTTPS_PORT", "TOHE_PLAYERS_ORIGIN"]
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/games/*/game.json",
+        "$TURBO_ROOT$/games/*/scenes/**",
+        "$TURBO_ROOT$/games/hex-defense/{bots,client,content,rules}/**",
+        "$TURBO_ROOT$/apps/site/src/**",
+        "$TURBO_ROOT$/deploy/docker/web.Caddyfile",
+        "$TURBO_ROOT$/scripts/games.ts"
+      ]
     }
   }
 }

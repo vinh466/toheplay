@@ -131,7 +131,7 @@ export function createMenus(needs: MenusOf): Menus {
       (error) => {
         loading = undefined;
         changed();
-        console.warn('Thủ Thành has only its land so far:', error);
+        console.warn('Hex Defense has only its land so far:', error);
       },
     );
     return loading;

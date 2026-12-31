@@ -3,23 +3,8 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/deploy/compose/compose.yaml"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.env.example", "$TURBO_ROOT$/deploy/compose/compose.yaml"],
       "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
-    },
-    "dev": {
-      "dependsOn": ["^build"],
-      "passThroughEnv": [
-        "DATABASE_URL",
-        "TOHE_API_HOST",
-        "TOHE_API_PORT",
-        "LOG_LEVEL",
-        "TOHE_PLAYERS_ORIGIN",
-        "TOHE_IDENTITY_CODE_KEY",
-        "TOHE_KNOWN_GAMES",
-        "TOHE_OIDC_ISSUER",
-        "TOHE_OIDC_CLIENT_ID",
-        "TOHE_OIDC_CLIENT_SECRET"
-      ]
     }
   }
 }

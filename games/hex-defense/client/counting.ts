@@ -51,7 +51,7 @@ export function createCounting(needs: CountingOf): Counting {
       needs.changed();
       await counted.load();
     } catch (error) {
-      console.warn('Thủ Thành does not count:', error);
+      console.warn('Hex Defense does not count:', error);
       missed = needs.play().state.wave;
     }
   }

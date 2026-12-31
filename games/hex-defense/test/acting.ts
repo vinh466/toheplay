@@ -1,5 +1,5 @@
 // Acts on a cell in a real browser, run by looking.ts: a tower is built, raised, read about and sold by finger, by mouse
-// and by keys alone. What can be done is in near.test.ts, and so is where it stands; here it is tied to the page.
+// and by keys alone. What can be done is in acts.test.ts, where it stands in near.test.ts; here it is tied to the page.
 import type { Page } from '@playwright/test';
 import type { Hex } from '../rules/hex.ts';
 import type { Trying } from '../tools/trying.ts';

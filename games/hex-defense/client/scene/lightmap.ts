@@ -59,7 +59,7 @@ export function createLight(map: GameMap, bounds: Bounds, shows: (file: File) =>
         painted = file.createLightMap(map, bounds, night);
         shows(file);
       } catch (error) {
-        console.warn('Thủ Thành shows no light by night:', error);
+        console.warn('Hex Defense shows no light by night:', error);
       }
     },
     show: (towers, now) => painted?.show(towers, now),

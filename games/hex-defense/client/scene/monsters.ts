@@ -48,7 +48,7 @@ export async function loadMonsters(kinds: readonly EnemyKind[], late?: AbortSign
       if (!answer.ok) throw new Error(`${answer.status}`);
       return [kind, await readMonster(await answer.arrayBuffer())] as const;
     } catch (error) {
-      console.warn(`Thủ Thành shows ${kind} as a plain shape:`, error);
+      console.warn(`Hex Defense shows ${kind} as a plain shape:`, error);
       return undefined;
     }
   });

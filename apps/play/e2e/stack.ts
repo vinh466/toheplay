@@ -23,6 +23,7 @@ import { startPostgres } from '@toheplay/api/test/support/postgres.ts';
 import { manifestSchema } from '@toheplay/contract';
 import { contentType, type StaticServer, startGameServer, type Tls } from '@toheplay/game-kit';
 import { gamesIn } from '../../../scripts/games.ts';
+import { guarded } from './guard.ts';
 
 export const appRoot = fileURLToPath(new URL('..', import.meta.url));
 export const repoRoot = resolve(appRoot, '../..');
@@ -41,12 +42,6 @@ export interface Stack {
   readonly databaseUrl: string;
   readonly codeKey: string;
   close(): Promise<void>;
-}
-
-/** The addresses a browser uses when it reaches the stack through another server (front.ts). */
-export interface Shown {
-  readonly play: string;
-  game(id: string): string;
 }
 
 function selfSignedCertificate(dir: string): Tls {
@@ -181,20 +176,6 @@ function freePort(): Promise<number> {
   });
 }
 
-/**
- * Runs the API (argv[1]) and stops it when its parent goes: the harness holds this process's stdin, which closes when
- * the harness exits for any reason, a kill included, so no API outlives a run (review round 2, L6).
- */
-const API_GUARD = `
-import { spawn } from 'node:child_process';
-const api = spawn(process.execPath, [process.argv[1]], { stdio: ['ignore', 'inherit', 'inherit'] });
-const stop = () => { if (api.exitCode === null) api.kill('SIGTERM'); };
-process.stdin.on('close', stop);
-process.stdin.resume();
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, stop);
-api.on('exit', (code) => process.exit(code ?? 1));
-`;
-
 /** How many free ports the stack tries for its API before it gives up: another process may take one first. */
 const API_PORT_TRIES = 3;
 
@@ -216,17 +197,13 @@ async function startApiOnce(
   env: NodeJS.ProcessEnv,
   port: number,
 ): Promise<{ port: number; close: () => Promise<void> }> {
-  const child: ChildProcess = spawn(
-    process.execPath,
-    ['--input-type=module', '-e', API_GUARD, join(repoRoot, 'apps/api/src/main.ts')],
-    {
-      cwd: join(repoRoot, 'apps/api'),
-      env: { ...env, TOHE_API_HOST: '127.0.0.1', TOHE_API_PORT: String(port), LOG_LEVEL: 'error' },
-      stdio: ['pipe', 'inherit', 'inherit'],
-      // Its own process group, so one signal stops the guard and the API together.
-      detached: true,
-    },
-  );
+  const child: ChildProcess = spawn(process.execPath, guarded(join(repoRoot, 'apps/api/src/main.ts')), {
+    cwd: join(repoRoot, 'apps/api'),
+    env: { ...env, TOHE_API_HOST: '127.0.0.1', TOHE_API_PORT: String(port), LOG_LEVEL: 'error' },
+    stdio: ['pipe', 'inherit', 'inherit'],
+    // Its own process group, so one signal stops the guard and the API together.
+    detached: true,
+  });
   const pid = child.pid;
   const killGroup = (signal: NodeJS.Signals) => {
     try {
@@ -263,11 +240,8 @@ async function startApiOnce(
   }
 }
 
-/**
- * Starts the stack; needs `pnpm build` first. On any failure it stops what it started. With `shown`, the build and the
- * games' headers name those addresses instead of the stack's own.
- */
-export async function startStack(shelf: 'fixtures' | 'players', shown?: Shown): Promise<Stack> {
+/** Starts the stack; needs `pnpm build` first. On any failure it stops what it started. */
+export async function startStack(shelf: 'fixtures' | 'players'): Promise<Stack> {
   const work = mkdtempSync(join(tmpdir(), 'toheplay-play-e2e-'));
   const closers: (() => Promise<void>)[] = [];
   const close = async () => {
@@ -335,7 +309,7 @@ export async function startStack(shelf: 'fixtures' | 'players', shown?: Shown): 
 
     const origins: Record<string, string> = {};
     for (const game of served) {
-      const playersOrigin = shown?.play ?? play.origin;
+      const playersOrigin = play.origin;
       const server = await startGameServer({ root: game.dist, version: game.version, playersOrigin, tls });
       closers.push(server.close);
       origins[game.id] = server.origin;
@@ -354,10 +328,8 @@ export async function startStack(shelf: 'fixtures' | 'players', shown?: Shown): 
         env: {
           ...env,
           ...(shelf === 'fixtures' ? { TOHE_PLAY_E2E: '1' } : {}),
-          VITE_TOHE_GAME_ORIGINS: JSON.stringify(
-            shown ? Object.fromEntries(Object.keys(origins).map((id) => [id, shown.game(id)])) : origins,
-          ),
-          TOHE_PLAYERS_ORIGIN: shown?.play ?? play.origin,
+          VITE_TOHE_GAME_ORIGINS: JSON.stringify(origins),
+          TOHE_PLAYERS_ORIGIN: play.origin,
         },
       },
     );

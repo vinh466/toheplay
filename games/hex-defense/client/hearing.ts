@@ -35,7 +35,7 @@ export function createHearing(isMutedAtFirst: boolean): Hearing {
         const { createGameSound } = await import('./sound/sound.ts');
         sound = createGameSound(isMuted);
       } catch (error) {
-        console.warn('Thủ Thành is silent:', error);
+        console.warn('Hex Defense is silent:', error);
       }
       sound?.setPaused(isHushed);
       if (music) sound?.accompany(...music);

@@ -1,6 +1,6 @@
 ---
 id: ARCH-hex-defense
-title: How Thủ Thành is built
+title: How Hex Defense is built
 status: draft
 date: 2026-12-28
 sources:
@@ -15,7 +15,7 @@ sources:
   - docs/decisions/0014-a-frame-for-many-games.md
 ---
 
-# How Thủ Thành is built
+# How Hex Defense is built
 
 The design of `games/hex-defense`: what a player gets is in [the game's page](../product/games/hex-defense.md), numbers
 and trials in the [deep dive](../research/2026-12-28-hex-defense-deep-dive.md), the [round on large maps and

@@ -1,4 +1,4 @@
-// Builds Thủ Thành into dist/, as games/hello does: a self-contained static folder with relative URLs (base './') and
+// Builds Hex Defense into dist/, as games/hello does: a self-contained static folder with relative URLs (base './') and
 // its game.json, which is validated against the contract first. Spec: docs/architecture/contracts/game-contract.md §2.
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

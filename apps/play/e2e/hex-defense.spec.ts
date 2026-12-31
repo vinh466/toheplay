@@ -1,4 +1,4 @@
-// Thủ Thành on the hub (packet td-slice): from the shelf to the map, a tower and a wave by keys and by finger, on
+// Hex Defense on the hub (packet td-slice): from the shelf to the map, a tower and a wave by keys and by finger, on
 // without a network, and back with the save on the server. The map is a 3D canvas, so the test reads the game from its
 // save.
 import type { Locator, Page } from '@playwright/test';
@@ -74,7 +74,7 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
   test.slow();
   await join(page, backend);
   await page.goto(url(''));
-  await page.getByRole('link', { name: /Thủ Thành/ }).click();
+  await page.getByRole('link', { name: /Hex Defense/ }).click();
   await expect(page).toHaveURL(url(ID));
   const game = frame(page);
   const board = game.locator('#board');
@@ -316,7 +316,7 @@ test('the game holds the whole screen, "back" rests it, and the player leaves fr
   const back = () => page.evaluate(() => history.back());
   const enter = async () => {
     await page.goto(url(''));
-    await page.getByRole('link', { name: /Thủ Thành/ }).click();
+    await page.getByRole('link', { name: /Hex Defense/ }).click();
     await expect(game.getByRole('button', { name: horn(1) })).toBeVisible();
   };
   await enter();

@@ -27,7 +27,7 @@ export const areSaidThere = (faults: readonly Said[]): boolean => faults.filter(
 type Code = Exclude<AnyFault['code'], 'field' | 'few-free'>;
 /** What is wrong, and what to do about it. */
 const WORDS: Readonly<Record<Code, string>> = {
-  'not-a-level': 'Đây không phải file màn chơi của Thủ Thành.',
+  'not-a-level': 'Đây không phải file màn chơi của Hex Defense.',
   'newer-form': 'File này viết theo mẫu mới hơn bản đang mở.',
   'newer-rules': 'Màn này làm cho bản luật mới hơn bản đang mở.',
   'too-large': `Đất rộng quá: tối đa ${MAX_CELLS} ô, kể cả cầu. Xoá bớt đất.`,

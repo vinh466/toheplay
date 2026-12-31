@@ -18,28 +18,32 @@ export interface ListedGame {
   readonly saveBytes: number | undefined;
 }
 
-/** Every game of the repository at `root`, by id. */
-export function gamesIn(root: string): ListedGame[] {
+/** The folders of `games/` that are games, in order; nothing in them is read. */
+export function gameFolders(root: string): string[] {
   return readdirSync(join(root, 'games'))
     .sort()
-    .filter((folder) => existsSync(join(root, 'games', folder, 'game.json')))
-    .map((folder) => {
-      const manifest = JSON.parse(readFileSync(join(root, 'games', folder, 'game.json'), 'utf8')) as {
-        id: string;
-        version: string;
-        entry: string;
-        budgets?: { saveBytes?: number };
-      };
-      // Commands take a game by its folder, addresses by its id: two names for one game would part them.
-      if (manifest.id !== folder)
-        throw new Error(`games/${folder}/game.json has the id "${manifest.id}", not "${folder}"`);
-      const { id, version, entry, budgets } = manifest;
-      return { id, version, entry, saveBytes: budgets?.saveBytes };
-    });
+    .filter((folder) => existsSync(join(root, 'games', folder, 'game.json')));
+}
+
+/** Every game of the repository at `root`, by id. */
+export function gamesIn(root: string): ListedGame[] {
+  return gameFolders(root).map((folder) => {
+    const manifest = JSON.parse(readFileSync(join(root, 'games', folder, 'game.json'), 'utf8')) as {
+      id: string;
+      version: string;
+      entry: string;
+      budgets?: { saveBytes?: number };
+    };
+    // Commands take a game by its folder, addresses by its id: two names for one game would part them.
+    if (manifest.id !== folder)
+      throw new Error(`games/${folder}/game.json has the id "${manifest.id}", not "${folder}"`);
+    const { id, version, entry, budgets } = manifest;
+    return { id, version, entry, saveBytes: budgets?.saveBytes };
+  });
 }
 
 /** TOHE_KNOWN_GAMES of the API, and the chart's `knownGames`: `id`, or `id:saveBytes` for a budget of its own. */
-export function knownGames(games: readonly ListedGame[]): string {
+export function knownGames(games: readonly Pick<ListedGame, 'id' | 'saveBytes'>[]): string {
   return games.map(({ id, saveBytes }) => (saveBytes === undefined ? id : `${id}:${saveBytes}`)).join(',');
 }
 

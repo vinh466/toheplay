@@ -48,7 +48,7 @@ async function loadLand(): Promise<Pieces> {
     if (!answer.ok) throw new Error(`models: ${answer.status}`);
     return await readPieces(await answer.arrayBuffer());
   } catch (error) {
-    console.warn('Thủ Thành plays with plain shapes:', error);
+    console.warn('Hex Defense plays with plain shapes:', error);
     return standIns();
   }
 }
