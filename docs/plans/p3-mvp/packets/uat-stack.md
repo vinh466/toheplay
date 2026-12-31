@@ -26,7 +26,7 @@ chart](../../../guides/development.md#images-and-chart); `deploy/compose/`, `dep
 | U3 | What is built | `origin/main` after a fetch, from `git archive`, so no working tree is touched or needed. Images are named with the commit; the one before stays, for a way back, older ones go. |
 | U4 | Its shape | Compose project `toheplay-uat`: the three images locked down as the chart runs them, the migrations as a step before the API, PostgreSQL with a volume, the mock provider, one Caddy. Only Caddy has a port, on `127.0.0.1`. It starts again with Docker. |
 | U5 | Its address | `http://uat.toheplay.localhost:7600`, and `http://localhost:7600` leads there. The provider sits behind the same door, so a tunnel needs one port. |
-| U6 | Secrets | Made at the first `up`, in a file with mode 0600 outside git. |
+| U6 | Keys | Made at the first `up`, in a file with mode 0600 outside git. |
 | U7 | Which build is it | `status` says the commit that runs, and whether `main` is ahead. The first visit after an update still plays the old build of a game (Game Contract §11): `update` says so. |
 | U8 | Proof after an update | Health, the hub's page, and each game's page with its headers. Playing it is the agent tool's (`dev-form`). A failed update leaves the old one running. |
 
