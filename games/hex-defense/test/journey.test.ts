@@ -7,7 +7,7 @@ import { type Ended, ending, type Isle, islands, scouting, tip } from '../client
 import { PLACE_JOURNEY, seaRoom } from '../client/hud/journey-where.ts';
 import { PLACE_TITLE, title } from '../client/hud/title.ts';
 import { playing, type Seen, type Thing } from '../client/hud/what.ts';
-import { type Glass, measureOf, type Placed, stand } from '../client/hud/where.ts';
+import { type Glass, measureOf, type Placed, stand, standsUpright } from '../client/hud/where.ts';
 import { createIslands } from '../client/scene/islands.ts';
 import { ended } from '../client/screens.ts';
 import { copyFor } from '../client/ui/copy.ts';
@@ -82,7 +82,7 @@ describe('the islands', () => {
   for (const count of [1, 2, 16]) {
     const { levels, sea } = seaOf(count);
     const list = (locale: 'vi' | 'en', glass: Glass, picked: number, isAsked: boolean) => {
-      sea.resize(glass.width, glass.height, seaRoom(glass), glass.measure);
+      sea.resize(glass.width, glass.height, seaRoom(glass), glass.measure, standsUpright(glass.width, glass.height));
       sea.goTo(picked);
       const at = sea.places();
       const isles = levels.map(

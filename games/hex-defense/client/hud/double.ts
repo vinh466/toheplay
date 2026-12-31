@@ -8,30 +8,41 @@ const SOON_MS = 350;
 /** In the page's points: a hand is never quite still. */
 const CLOSE = 12;
 
-interface Press {
+export interface Press {
   readonly x: number;
   readonly y: number;
-  /** In milliseconds, on any clock that only goes on. */
+  /** In milliseconds: when the finger went down, and when the page came to it. */
   readonly at: number;
+  readonly seen: number;
+  /** The id of what it went down on. */
+  readonly on: string;
 }
 
 export interface Presses {
   /** A finger or a button of the mouse went down. */
   down(press: Press): void;
-  /** What is pressed `now` is the second half of a double click. A key has no place, so it never is. */
-  isDouble(now: number): boolean;
+  /** It was the second half of a double click. */
+  isDouble(): boolean;
+  /** It was that, and the first half was for something else, which has given way to what is pressed now. */
+  isStray(id: string): boolean;
 }
 
 export function createPresses(): Presses {
   let first: Press | undefined;
   let last: Press | undefined;
+  const isDouble = () => {
+    if (!first || !last) return false;
+    // A page that is busy comes late to one of the two, so either clock will do: nobody has seen yet what the first did.
+    const apart = Math.min(last.at - first.at, last.seen - first.seen);
+    return apart <= SOON_MS && Math.hypot(last.x - first.x, last.y - first.y) <= CLOSE;
+  };
   return {
     down(press) {
       [first, last] = [last, press];
     },
-    isDouble(now) {
-      if (!first || !last || now - last.at > SOON_MS || last.at - first.at > SOON_MS) return false;
-      return Math.hypot(last.x - first.x, last.y - first.y) <= CLOSE;
-    },
+    isDouble,
+    // Not what the second went down on: on a page that is busy that may still be the first thing, and the press comes
+    // to what has taken its place.
+    isStray: (id) => isDouble() && first?.on !== id,
   };
 }

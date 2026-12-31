@@ -29,6 +29,8 @@ export interface Menus {
   readonly late: Late | undefined;
   /** The island whose plate is open. */
   readonly picked: number;
+  /** What is still to come, or did not. */
+  readonly trouble: string | undefined;
   turnTo(screen: Screen): void;
   /** A game begins, or goes on: nothing lies over the land, and time runs. */
   begin(): void;
@@ -45,6 +47,8 @@ export interface Menus {
   pick(index: number): void;
   /** Lets go of a question that was not answered. */
   forget(): void;
+  /** The button the keys were on has gone: they go on at the main one of the open screen. */
+  hold(): void;
   /** Another level is open: what was chosen for the one before does not hold for it. */
   renew(): void;
   /** Asks for what is not needed for the first picture. */
@@ -96,8 +100,9 @@ export function createMenus(needs: MenusOf): Menus {
   let isLooking = false;
   /** When the player asked for a new game and was asked back. */
   let askedAt: number | undefined;
-  /** Something did not come. */
   let trouble: string | undefined;
+  /** What was wanted last of what had not come yet. Whoever went elsewhere meanwhile wants it no longer. */
+  let wish = 0;
   let scope: Scope = 'all';
   let late: Late | undefined;
   /** The island whose plate is open. */
@@ -118,34 +123,58 @@ export function createMenus(needs: MenusOf): Menus {
     );
     return loading;
   }
-  /** Opens what may not have come yet, or says that it did not. */
-  async function open(next: 'settings' | 'islands', missing: string): Promise<void> {
-    const from = screen;
-    if (!late) await load();
-    if (screen !== from) return;
-    if (late) turnTo(next);
-    else {
-      trouble = missing;
-      say(missing);
-      changed();
+  /** Tells it on the open screen; on the land the HUD's own line does, which is read aloud too. */
+  function tell(text: string): void {
+    trouble = text;
+    if (screen !== 'play') say(text);
+    changed();
+  }
+  /** Does what needs the late file: at once, or when it has come. `missing`: what is said if it does not. */
+  async function whenHere(act: () => void, missing: string): Promise<void> {
+    const own = ++wish;
+    if (!late) {
+      tell(copy.loading);
+      await load();
+      if (own !== wish) return;
     }
+    trouble = undefined;
+    if (late) act();
+    else tell(missing);
   }
 
   function turnTo(next: Screen): void {
     const from = screen;
     // The end of a game is told on the title if the page for it did not come.
-    screen = next === 'end' && !late ? 'title' : next;
-    [askedAt, trouble, isLooking] = [undefined, undefined, false];
+    const isBare = next === 'end' && !late;
+    screen = isBare ? 'title' : next;
+    [askedAt, trouble, isLooking] = [undefined, isBare ? ended() : undefined, false];
+    wish++;
     if (screen === 'settings') settingsFrom = from;
     if (screen === 'islands') picked = berth();
     turned(from);
-    // The keys go on where the eye does.
-    if (screen === 'pause') hud.focus(from === 'settings' ? 'settings' : 'on');
+    // The keys go on where the eye does: one step out at the button that led in.
+    const isOut = screen === 'title' || screen === 'pause';
+    if (isOut && (from === 'islands' || from === 'settings')) hud.focus(from);
+    else if (screen !== 'play' || from !== 'play') hold();
+    if (!isBare) return;
+    say(trouble ?? '');
+    // The next end shall have its page.
+    void load();
+  }
+  function hold(): void {
+    if (screen === 'pause') hud.focus('on');
     else if (screen === 'settings') hud.focus('back');
-    else if (screen === 'title') hud.focus(from === 'islands' || from === 'settings' ? from : 'go');
+    else if (screen === 'title') hud.focus('go');
     else if (screen === 'islands') hud.focus('sail');
     else if (screen === 'end') hud.focus(nextOf() ? 'next' : 'again');
-    else if (from !== 'play') hud.focus(isStill ? 'on' : 'pause');
+    else hud.focus(isStill ? 'on' : 'pause');
+  }
+  /** How the game ended, in a line. */
+  function ended(): string {
+    const { state, level } = now();
+    return state.phase === 'won'
+      ? `${copy.won} ${copy.wonLine(state.lives, level.waves.length)}`
+      : `${copy.lost} ${copy.lostLine(state.wave)}`;
   }
 
   /** The island one looks at first: that of the game under way, else where one goes on, else the last played. */
@@ -208,7 +237,7 @@ export function createMenus(needs: MenusOf): Menus {
   function sail(): void {
     const isle = levels[picked];
     const { level, state, lamps } = now();
-    if (!isle || !islandsOf(levels, lamps)[picked]?.isOpen) return;
+    if (!isle || !islandsOf(levels, lamps, state)[picked]?.isOpen) return;
     if (isle === level && isUnderWay(state)) {
       sea.dive(picked, begin);
       return;
@@ -225,8 +254,8 @@ export function createMenus(needs: MenusOf): Menus {
       turnTo('play');
     },
     again: () => sure('again', () => play(now().level)),
-    settings: () => void open('settings', copy.settings.missing),
-    islands: () => void open('islands', TITLE_WORDS[locale].missing),
+    settings: () => void whenHere(() => turnTo('settings'), copy.settings.missing),
+    islands: () => void whenHere(() => turnTo('islands'), TITLE_WORDS[locale].missing),
     back: () => turnTo(screen === 'settings' ? settingsFrom : 'title'),
     sound: () => {
       askedAt = undefined;
@@ -261,16 +290,15 @@ export function createMenus(needs: MenusOf): Menus {
     before: () => pick(picked - 1),
     after: () => pick(picked + 1),
     ...Object.fromEntries(levels.map((_, i) => [`isle-${i}`, () => pick(i)])),
-    coming: () => {
-      // The name of the wave stays read as it is; who comes is told when it is open.
-      void load().then(() => {
-        if (!late || screen !== 'play' || now().state.phase !== 'ready') return;
-        isLooking = true;
+    // The name of the wave stays read as it is; who comes is told when it is open.
+    coming: () =>
+      void whenHere(() => {
+        isLooking = now().state.phase === 'ready';
         changed();
+        if (!isLooking) return;
         say(scouting()[0]?.says ?? '');
         hud.focus('seen');
-      });
-    },
+      }, copy.unknown),
     seen: () => {
       isLooking = false;
       changed();
@@ -297,11 +325,15 @@ export function createMenus(needs: MenusOf): Menus {
     get picked() {
       return picked;
     },
+    get trouble() {
+      return trouble;
+    },
     turnTo,
     begin,
     lookAway() {
       const was = isLooking;
-      isLooking = false;
+      [isLooking, trouble] = [false, undefined];
+      wish++;
       return was;
     },
     scouting,
@@ -310,8 +342,11 @@ export function createMenus(needs: MenusOf): Menus {
     pick,
     pickNext: (by) => pick(picked + by),
     forget() {
+      if (askedAt === undefined) return;
       askedAt = undefined;
+      changed();
     },
+    hold,
     renew() {
       scope = 'all';
       askedAt = undefined;

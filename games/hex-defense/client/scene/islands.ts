@@ -19,6 +19,7 @@ import {
   Vector3,
   type WebGLRenderer,
 } from 'three';
+import { LAMPS } from '../../content/lamps.ts';
 import { DIRECTIONS, hexKey } from '../../rules/hex.ts';
 import type { Season } from '../../rules/level.ts';
 import type { GameMap } from '../../rules/map.ts';
@@ -46,7 +47,8 @@ export interface Shore {
 export interface Islands {
   /** It is on its way somewhere: another picture is needed. */
   readonly busy: boolean;
-  resize(width: number, height: number, room: Room, unit: number): void;
+  /** `isUpright`: the way goes up the glass, else to the right. */
+  resize(width: number, height: number, room: Room, unit: number, isUpright: boolean): void;
   /** Goes softly to an island. */
   goTo(index: number): void;
   /** A finger moves the sea by so many points of the page. */
@@ -60,6 +62,8 @@ export interface Islands {
   /** Where each one's name belongs, in the page's points, and then where the way goes on after the last. */
   places(): { readonly x: number; readonly y: number }[];
   draw(now: number): void;
+  /** Draws it as it is: nothing moves on, and no way comes to its end. */
+  show(): void;
   dispose(): void;
 }
 
@@ -201,7 +205,7 @@ export function createIslands(
       colour: misty(OWN.roof as Color, isOpen),
     });
     for (let i = 0; i < lit; i++) {
-      const aside = (i === 0 ? -0.8 : 0.8) * large;
+      const aside = (i - (LAMPS.length - 1) / 2) * 1.6 * large;
       flames.push({
         spot: { island, x: x + aside, y: y + 0.35 * large, z: z + 0.3 * large, wide: 0.25 * large, high: 0.62 * large },
         colour: OWN.flame as Color,
@@ -293,6 +297,11 @@ export function createIslands(
   }
 
   const aim = (which: typeof camera, at: View) => lookAt(which, at, freeHeight(), bounds());
+  function show(): void {
+    aim(camera, view);
+    renderer.render(scene, camera);
+    drawn = view;
+  }
   const seen = (x: number, y: number, z: number) => seenAt(scout, new Vector3(x, y, z), width, height, room);
   const held = (at: View): View => {
     const end = placeOf(shores.length - 1, isUpright);
@@ -314,13 +323,13 @@ export function createIslands(
     get busy() {
       return drawn !== view || view !== target || diving !== undefined;
     },
-    resize(nextWidth, nextHeight, nextRoom, nextUnit) {
-      const wasUpright = isUpright;
+    resize(nextWidth, nextHeight, nextRoom, nextUnit, nextUpright) {
       [width, height, room, unit] = [nextWidth, nextHeight, nextRoom, nextUnit];
-      isUpright = width <= height * 1.15;
       leaveRoom(camera, width, height, room);
       scout.aspect = freeWidth() / freeHeight();
-      if (drawn === undefined || wasUpright !== isUpright) arrange();
+      const isTurned = nextUpright !== isUpright;
+      isUpright = nextUpright;
+      if (drawn === undefined || isTurned) arrange();
       target = restFor(picked);
       view = target;
       drawn = undefined;
@@ -393,10 +402,9 @@ export function createIslands(
         const isThere = Math.hypot(target.x - x, target.z - z) < 0.004 && Math.abs(target.cell - cell) < 0.1;
         view = isThere ? target : { x, z, cell };
       }
-      aim(camera, view);
-      renderer.render(scene, camera);
-      drawn = view;
+      show();
     },
+    show,
     dispose() {
       for (const mesh of meshes) mesh.dispose();
       for (const geometry of geometries) geometry.dispose();

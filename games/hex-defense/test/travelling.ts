@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import type { Browser, Page } from '@playwright/test';
 import type { JsonValue } from '@toheplay/game-sdk';
 import { RULES } from '../rules/level.ts';
-import { A_WALK, ENGINES, expect, type Hand, type Spot } from './hands.ts';
+import { A_WALK, byMouse, ENGINES, expect, type Hand, type Spot } from './hands.ts';
 import { complaintsOf } from './page.ts';
 import type { Given, Roaming } from './roaming.ts';
 import { roamingPage } from './roaming-page.ts';
@@ -247,6 +247,16 @@ async function byKeysAlone(page: Page): Promise<void> {
   await expect.poll(focused).toBe('islands');
   await page.keyboard.press('Enter');
   await expect.poll(focused).toBe('sail');
+  // The keys are on a name, and the view goes on until it has left the glass.
+  await goTo('isle-2');
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(60);
+  }
+  await expect(page.locator('#isle-2')).toHaveCount(0);
+  expect(await focused()).toBe('sail');
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowLeft');
+  await expect.poll(name).toBe(before);
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await has(page, 'pause');
@@ -284,6 +294,117 @@ async function overTheSea(page: Page, hand: Hand): Promise<void> {
   await expect.poll(picked).toMatch(/^Đảo 12 trên 16\. Hải cảng/);
 }
 
+/** Two touches at one place with nothing between them, as a finger slips. Gives the id of what the second pressed. */
+async function tapTwice(page: Page, hand: Hand, id: string): Promise<string> {
+  const box = await page.locator(`#${id}`).boundingBox();
+  if (!box) throw new Error(`no ${id}`);
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const heard = await page.evaluateHandle(() => {
+    const told = { downs: [] as number[], clicks: [] as string[] };
+    addEventListener('pointerdown', () => told.downs.push(performance.now()), true);
+    addEventListener('click', ({ target }) => told.clicks.push((target as Element).id), true);
+    return told;
+  });
+  if (hand.tap === byMouse.tap) await page.mouse.dblclick(x, y);
+  else await Promise.all([hand.tap(page, { x, y }), hand.tap(page, { x, y })]);
+  await expect.poll(() => heard.evaluate(({ downs }) => downs.length)).toBe(2);
+  // WebKit makes no click of the second if what it went down on has gone meanwhile.
+  await page.waitForTimeout(100);
+  const { downs, clicks } = await heard.jsonValue();
+  const [first = 0, second = 0] = downs;
+  expect(clicks[0]).toBe(id);
+  // On a machine that is busy the second may come so late that it is a touch of its own, and then it does what it says.
+  return second - first < 300 ? (clicks[1] ?? 'nothing') : 'too late';
+}
+
+/** What comes under the finger after the first half of a double tap is not pressed by the second. */
+async function twiceAtOnce(page: Page, hand: Hand): Promise<void> {
+  const save = await kept(page);
+  const found: string[] = [];
+  for (const [width, height] of [
+    [360, 780],
+    [844, 390],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);
+    for (const id of ['islands', 'settings']) {
+      const on = await tapTwice(page, hand, id);
+      found.push(`${width} ${id}: ${on}`);
+      if (on === 'too late') return;
+      await has(page, id === 'islands' ? 'harbour' : 'set-size');
+      // Longer than the way down to an island takes.
+      await page.waitForTimeout(900);
+      if (id === 'islands') expect(await says(page, 'harbour'), found.join(', ')).toMatch(/^Đảo 9 trên 16/);
+      expect(await kept(page), found.join(', ')).toEqual(save);
+      await press(page, 'back');
+      await has(page, 'go');
+    }
+  }
+  await page.setViewportSize({ width: 360, height: 780 });
+  await press(page, 'go');
+  await has(page, 'coming');
+  await rests(page);
+  const on = await tapTwice(page, hand, 'coming');
+  found.push(`coming: ${on}`);
+  if (on === 'too late') return;
+  await has(page, 'seen');
+  await page.waitForTimeout(400);
+  expect((await kept(page)).game.wave, found.join(', ')).toBe(0);
+  // Else this walk proves nothing. On the glass that lies it is the sea, or an island's name on it.
+  if (!found.some((one) => one.endsWith('nothing')))
+    expect(found).toEqual(expect.arrayContaining(['360 islands: sail', 'coming: wave']));
+  const horn = await page.locator('#wave').boundingBox();
+  if (!horn) throw new Error('no horn');
+  await hand.tap(page, { x: horn.x + horn.width / 2, y: horn.y + horn.height / 2 });
+  await expect.poll(async () => (await kept(page)).game.wave).toBe(1);
+}
+
+/** The hub has the game stand still on the way down to an island, and the glass is turned meanwhile. */
+async function stoppedOnTheWay(page: Page): Promise<void> {
+  await press(page, 'islands');
+  await has(page, 'harbour');
+  await page.waitForTimeout(700);
+  await page.evaluate(async () => {
+    document.getElementById('sail')?.click();
+    // Two pictures, so that it is on its way.
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    roaming.pause();
+  });
+  // Longer than the way takes.
+  await page.waitForTimeout(900);
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  await page.setViewportSize({ width: height, height: width });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => roaming.resume());
+  await has(page, 'pause');
+  await has(page, 'wave');
+}
+
+/** A game from a newer version is still there for the phone that knows it, until something is done here. */
+async function strandedOne(page: Page, hand: Hand): Promise<void> {
+  const { game } = await kept(page);
+  await expect(page.locator('#go')).toHaveText(/^Chơi\./);
+  await press(page, 'leave');
+  expect(await kept(page)).toEqual(NEWER);
+  await press(page, 'settings');
+  await press(page, 'set-size');
+  const { settings, ...rest } = (await kept(page)) as unknown as Record<string, unknown>;
+  expect(settings).not.toEqual(NEWER.settings);
+  expect({ ...rest, settings: NEWER.settings }).toEqual(NEWER);
+  await press(page, 'back');
+  await press(page, 'go');
+  await has(page, 'pause');
+  expect((await kept(page)).game, 'a level was only opened').toEqual(game);
+  await build(page, hand);
+  expect(await kept(page)).toMatchObject({ best: NEWER.best, game: { wave: 0, towers: [{ kind: 'arrow' }] } });
+}
+const NEWER = {
+  ...{ version: 4, rules: RULES + 1, speed: 2, hash: 'a'.repeat(64), settings: { all: {}, maps: {} } },
+  lamps: { first: ['held'] },
+  game: { level: 'sky-islands', phase: 'wave', wave: 3, towers: [], clouds: 7 },
+  best: { first: 17 },
+};
+
 type Walk = readonly [what: string, given: Given, more: object, run: (page: Page, hand: Hand) => Promise<void>];
 const OPEN = held(IDS);
 const TRAVELS: readonly Walk[] = [
@@ -294,6 +415,9 @@ const TRAVELS: readonly Walk[] = [
   ['a level that is lost', { levels: 16, waves: 2, lives: 2 }, {}, lost],
   ['the islands by keys', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, byKeysAlone],
   ['over the sea', { levels: 16, save: held(IDS.slice(0, 11)) }, {}, overTheSea],
+  ['two taps at once', { levels: 16, save: held(IDS.slice(0, 8)) }, {}, twiceAtOnce],
+  ['stopped on the way', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, stoppedOnTheWay],
+  ['a game that cannot go on', { levels: 16, save: NEWER }, {}, strandedOne],
 ];
 
 /** `node test/travelling.ts "WebKit" "ten levels"` does that one only. */

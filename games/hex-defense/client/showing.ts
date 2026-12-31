@@ -70,6 +70,7 @@ export function createShowing(needs: ShowingOf): Showing {
 
   function line(): string {
     if (message) return message;
+    if (menus.trouble) return menus.trouble;
     if (menus.isStill) return copy.pause.still;
     if (isReading()) return copy.slowed;
     const { state, acting } = play();
@@ -80,7 +81,7 @@ export function createShowing(needs: ShowingOf): Showing {
   function things(): readonly Thing[] {
     const over = menus.things(message);
     if (over) return over;
-    const taught = message ? undefined : lesson();
+    const taught = message || menus.trouble ? undefined : lesson();
     isTaught = taught !== undefined;
     const { level, state, scene, seeing, acting, small } = play();
     const { waves, look } = level;

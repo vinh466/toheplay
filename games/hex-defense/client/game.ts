@@ -85,7 +85,7 @@ export function startGame({
     return undefined;
   }
   const saved = readSave(session.lastSave, levels);
-  let { lamps, otherSpeed } = saved;
+  let { lamps, otherSpeed, stranded } = saved;
   // Behind the title lies the last land, or else the one where one goes on.
   const level =
     levels.find(({ id }) => id === saved.game?.level) ?? frontier(levels, lamps) ?? levels.at(-1) ?? FIRST_LEVEL;
@@ -125,7 +125,7 @@ export function startGame({
     point: (id, isOn) => {
       if (id.startsWith('act-')) play.acting.point(id, isOn);
     },
-    lost: () => renderer.domElement.focus(),
+    lost: () => (isOnLand() ? renderer.domElement.focus() : menus.hold()),
   });
   const menus = createMenus({
     ...{ copy, session, settings, hud, levels, play: enter, say: board.say, changed: render, adjusted: adjust },
@@ -138,7 +138,8 @@ export function startGame({
       dive: (i, done) => voyage?.dive(i, done),
     },
     learned: ({ PLACE_JOURNEY, journeyFaces, createVoyage }) => {
-      voyage = createVoyage({ renderer, calm, isAwake: () => !paused, pick: menus.pick });
+      const { isDouble } = downs;
+      voyage = createVoyage({ renderer, calm, isAwake: () => !paused, isDouble, pick: menus.pick });
       hud.adopt('sea', voyage.element);
       hud.learn(PLACE_JOURNEY, journeyFaces);
       // The lesson was waiting for it.
@@ -189,7 +190,8 @@ export function startGame({
       keep();
     }
     if (menus.screen === 'islands') {
-      const shores = islandsOf(levels, lamps).map(({ level: { map, look }, isOpen, lamps: { length: lit } }) => ({
+      const isles = islandsOf(levels, lamps, play.state);
+      const shores = isles.map(({ level: { map, look }, isOpen, lamps: { length: lit } }) => ({
         ...{ map, season: look.season, isOpen, lit },
       }));
       voyage?.open(shores, menus.picked, glass);
@@ -239,12 +241,14 @@ export function startGame({
       session.leave();
     },
   };
-  function press(id: string): void {
-    if (paused || (menus.screen === 'end' && performance.now() - endedAt < LANDS_MS)) return;
+  function press(id: string, isByHand: boolean): void {
+    if (paused || performance.now() - endedAt < LANDS_MS) return;
     if (id.startsWith('act-')) {
-      play.acting.act(id, downs.isDouble(performance.now()));
+      play.acting.act(id, isByHand && downs.isDouble());
       return;
     }
+    // What came under the finger after the first half of a double tap: nobody has seen it yet, let alone meant it.
+    if (isByHand && downs.isStray(id)) return;
     presses[id]?.();
     counting.press(id);
     // The call of a wave is a sound of its own.
@@ -253,7 +257,8 @@ export function startGame({
   for (const element of [board.element, hud.element])
     element.addEventListener(
       'pointerdown',
-      ({ clientX: x, clientY: y }) => downs.down({ x, y, at: performance.now() }),
+      ({ clientX: x, clientY: y, timeStamp: at, target }) =>
+        downs.down({ x, y, at, seen: performance.now(), on: (target as Element).id }),
       true,
     );
   document.addEventListener('keydown', ({ key, repeat, ctrlKey, metaKey, altKey }) => {
@@ -308,6 +313,7 @@ export function startGame({
       hearing.play(play.hour === 'night' && before !== 'night' ? 'nightfall' : 'wave');
     } else hearing.play(order.type === 'upgrade' ? 'raise' : order.type);
     hearing.tap();
+    stranded = undefined;
     keep();
     render();
   }
@@ -375,7 +381,8 @@ export function startGame({
 
   function keep(): void {
     kept = performance.now();
-    session.save(writeSave({ speed, otherSpeed, settings: settings.keep(), lamps, game: play.state }, levels)).then(
+    const own = { speed, otherSpeed, settings: settings.keep(), lamps, beside: saved.beside };
+    session.save(writeSave({ ...own, game: play.state, stranded }, levels)).then(
       () => {
         showing.unsay(copy.saveFailed);
         render();
@@ -465,7 +472,7 @@ export function startGame({
   /** Also while the hub has the game stand still, when no picture follows. */
   function drawNow(): void {
     showing.mark();
-    if (voyage?.isOpen) voyage.draw(performance.now());
+    if (voyage?.isOpen) voyage.show();
     else play.draw(0, true);
     showing.tell();
     hud.draw(performance.now());

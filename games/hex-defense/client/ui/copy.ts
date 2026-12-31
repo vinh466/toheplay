@@ -66,6 +66,9 @@ const vi = {
     'Bản đồ. Phím mũi tên để chọn ô, W A S D để đi, cộng và trừ để lại gần hay ra xa, 0 để xem cả bản đồ, H để về thành.',
   look: { nearer: 'Lại gần', farther: 'Ra xa', whole: 'Cả bản đồ', home: 'Về thành', danger: 'Giặc sát thành' },
   cell: { grass: 'Ô cỏ', road: 'Đường đi', tree: 'Cây', rock: 'Đá', river: 'Sông' },
+  loading: 'Đang tải…',
+  /** Who comes next could not be told. */
+  unknown: 'Chưa xem được đợt tới. Có mạng thì thử lại nhé.',
   saveFailed: 'Chưa lưu được ván này.',
   dropped: 'Luật chơi vừa đổi nên ván cũ không chơi tiếp được.',
   slowed: 'Đang xem nên giặc đi chậm lại',
@@ -162,6 +165,8 @@ const en: Copy = {
     danger: 'Enemies near the keep',
   },
   cell: { grass: 'Grass', road: 'Road', tree: 'Tree', rock: 'Rock', river: 'River' },
+  loading: 'Loading…',
+  unknown: 'Who comes next did not load. Try again when you are online.',
   saveFailed: 'This game is not saved yet.',
   dropped: 'The rules have changed, so your last game cannot go on.',
   slowed: 'Enemies slow down while you look',

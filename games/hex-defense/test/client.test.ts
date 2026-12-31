@@ -79,7 +79,7 @@ describe('the save', () => {
       { tally: { ...game.tally, ice: { 1: ['frost', 1] } } },
       { tally: { ...game.tally, ice: { 1: ['frost', 0, 'constructor'] } } },
     ]) {
-      expect(readSave({ ...good, game: { ...good.game, ...spoil } }), JSON.stringify(spoil)).toEqual({
+      expect(readSave({ ...good, game: { ...good.game, ...spoil } }), JSON.stringify(spoil)).toMatchObject({
         speed: 3,
         settings: NONE,
         lamps: LAMPS,
@@ -96,13 +96,13 @@ describe('the save', () => {
   it('drops a game of other rules or of a changed level, says so only if it was not over, and keeps the speed', () => {
     const good = JSON.parse(JSON.stringify(writeSave({ speed: 3, settings: FULL, lamps: LAMPS, game: fullest() })));
     const lost = { speed: 3, settings: FULL, lamps: LAMPS, game: null, dropped: true };
-    expect(readSave({ ...good, rules: RULES - 1 })).toEqual(lost);
-    expect(readSave({ ...good, rules: RULES + 1 })).toEqual(lost);
-    expect(readSave({ ...good, hash: '0'.repeat(64) })).toEqual(lost);
+    expect(readSave({ ...good, rules: RULES - 1 })).toMatchObject(lost);
+    expect(readSave({ ...good, rules: RULES + 1 })).toMatchObject(lost);
+    expect(readSave({ ...good, hash: '0'.repeat(64) })).toMatchObject(lost);
     // The save as it was before levels were files, and before there were settings.
     const { level, ...rest } = good.game;
     const old = { version: 1, speed: 3, game: { map: level, ...rest } };
-    expect(readSave(old)).toEqual({ ...lost, settings: NONE, lamps: {} });
+    expect(readSave(old)).toMatchObject({ ...lost, settings: NONE, lamps: {} });
     const won = { ...old, game: { ...old.game, phase: 'won' } };
     expect(readSave(won)).toEqual({ ...lost, settings: NONE, lamps: {}, dropped: false });
   });

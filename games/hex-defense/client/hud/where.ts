@@ -181,7 +181,9 @@ export const factColumns = (wide: number): number => (wide < 325 ? 1 : 2);
 const MOST_OFF = 40;
 
 export type Shape = 'upright' | 'wide' | 'low';
-const shapeOf = (w: number, h: number): Shape => (w <= h * 1.15 ? 'upright' : h < 480 ? 'low' : 'wide');
+/** The glass stands, or is so nearly square that things are laid out as if it did. The sea is told so too. */
+export const standsUpright = (w: number, h: number): boolean => w <= h * 1.15;
+const shapeOf = (w: number, h: number): Shape => (standsUpright(w, h) ? 'upright' : h < 480 ? 'low' : 'wide');
 
 const TIMES: Readonly<Record<ValueOf<'size'>, number>> = { small: 0.85, auto: 1, large: 1.2 };
 

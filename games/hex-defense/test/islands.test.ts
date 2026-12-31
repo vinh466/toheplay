@@ -16,7 +16,7 @@ function sail(count: number, glass = PHONE, calm = true) {
     ...{ map, season: look.season, isOpen: i < 3, lit: i % 3 },
   }));
   const islands = createIslands(renderer, shores, { calm, onSky: () => {} });
-  islands.resize(glass.width, glass.height, seaRoom(glass), glass.measure);
+  islands.resize(glass.width, glass.height, seaRoom(glass), glass.measure, glass.height > glass.width);
   islands.goTo(0);
   islands.draw(1);
   return { islands, scene: scenes[0] as Scene };
@@ -90,6 +90,19 @@ describe('the sea of islands', () => {
     slow.draw(400);
     slow.draw(2000);
     expect(isThere).toBe(true);
+    // While the hub has the game stand still, only what is there is drawn: no way comes to its end behind its back.
+    const held = sail(3, PHONE, false).islands;
+    let ends = 0;
+    held.dive(1, () => {
+      ends += 1;
+    });
+    held.draw(100);
+    held.resize(SIDE.width, SIDE.height, seaRoom(SIDE), 1, false);
+    held.show();
+    expect([ends, held.busy]).toEqual([0, true]);
+    held.draw(5000);
+    expect([ends, held.busy]).toEqual([1, true]);
+
     let isAtOnce = false;
     sail(3).islands.dive(1, () => {
       isAtOnce = true;
