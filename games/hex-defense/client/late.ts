@@ -7,7 +7,7 @@ import { settingsFaces } from './hud/settings-paint.ts';
 import { PLACE_SETTINGS } from './hud/settings-where.ts';
 
 export { createTrials } from '../rules/trial.ts';
-export { aiming, choosing, firstOf, meant, moreAt } from './hud/choices.ts';
+export { moreAt, openSheet } from './hud/choices.ts';
 export { nextOf, settings } from './hud/screens.ts';
 export { ended, sailing, scouted, taught } from './screens.ts';
 export { FORMS_WORDS } from './ui/forms-words.ts';

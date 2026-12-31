@@ -6,12 +6,14 @@ import {
   Color,
   type Material,
   MathUtils,
+  type Object3D,
   PlaneGeometry,
   RingGeometry,
   type Scene,
   SphereGeometry,
 } from 'three';
 import { type EnemyKind, isBoss } from '../../content/units.ts';
+import type { Film } from '../../rules/film.ts';
 import type { Command, Foe, GameEvent, State } from '../../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import { MAX_WAVE } from '../../rules/level.ts';
@@ -27,7 +29,7 @@ import { type Night, noNight } from './lightmap.ts';
 import type { ShotLook } from './look.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from './looks.ts';
 import type { Lamps, Materials } from './materials.ts';
-import type { Clip, Monster } from './monsters.ts';
+import { type Monster, momentOf } from './monsters.ts';
 import type { Pieces } from './pieces.ts';
 import { alongRoad, SQRT3, surfaceAt, toWorld } from './place.ts';
 import { createSparks } from './sparks.ts';
@@ -75,9 +77,6 @@ interface Fallen {
   readonly born: number;
 }
 
-/** The moment of a clip, as the table of moves counts them; `share` of 0 is its first, 1 its last. */
-const momentOf = ({ from, count }: Clip, share: number) => from + Math.min(share * count, count - 0.001);
-
 interface Puff {
   readonly x: number;
   readonly y: number;
@@ -116,6 +115,9 @@ export function roomOn(map: GameMap): Readonly<Record<'towers' | 'foes' | 'shots
 
 /** What the view adds to a picture. */
 export interface Eye {
+  /** What a last form would do, while one looks at it, and what turns on the pale tower. */
+  readonly film?: Film | undefined;
+  readonly head?: Object3D | undefined;
   /** How far a cell is out of the land. */
   liftOf(hex: Hex): number;
   /** The tower of this cell is not drawn: something else is shown in its place. */
@@ -351,65 +353,67 @@ export function createActors(
     }
   }
 
-  return {
-    show(events, now) {
-      for (const event of events) {
-        if (event.type === 'shot') {
-          const { from, kind, form } = event;
-          const { lamp } = TOWER_LOOKS[kind];
-          const shot = shotOf(kind, form);
-          if (shot.size === 0) continue;
-          stir.fired(from, now);
-          const y = surfaceAt(map, from) + shot.from;
-          flashes = [...flashes, { ...toWorld(from.q, from.r), y, wide: shot.halo * 1.8, colour: lamp, born: now }];
-          flashes = flashes.slice(-room.towers);
-        } else if (event.type === 'landed' && event.splash > 0) {
-          const { burst, chips, size } = shotOf(event.kind, event.form);
-          if (size === 0) continue;
-          const [place, wide] = [at(event.at), (event.splash / UNIT) * SQRT3 * 0.8];
-          alive.push({ ...place, size: wide, colour: burst, born: now });
-          sparks.throw({ ...place, colour: burst, count: chips, wide: wide * 0.8, size: 0.16, at: now });
-        } else if (event.type === 'hit') {
-          const shot = shotOf(event.kind, event.form);
-          struck.set(event.id, now);
-          const place = at(event.at);
-          const chest = { ...place, y: place.y + 0.35 };
-          if (event.brokeIce) sparks.throw({ ...chest, colour: ICE, count: 7, wide: 0.8, size: 0.17, at: now });
-          else if (event.isBlunted) sparks.throw({ ...chest, colour: STEEL, count: 3, wide: 0.5, size: 0.1, at: now });
-          else if (shot.shape === 'bolt')
-            sparks.throw({ ...chest, colour: shot.burst, count: shot.chips, wide: 0.4, size: 0.1, at: now });
-        } else if (event.type === 'leak') {
-          alive.push({
-            ...at({ q: map.keep.q * UNIT, r: map.keep.r * UNIT }),
-            size: 1.6,
-            colour: HEALTH_LOW,
-            born: now,
+  function show(events: readonly GameEvent[], now: number): void {
+    for (const event of events) {
+      if (event.type === 'shot') {
+        const { from, kind, form } = event;
+        const { lamp } = TOWER_LOOKS[kind];
+        const shot = shotOf(kind, form);
+        if (shot.size === 0) continue;
+        stir.fired(from, now);
+        const y = surfaceAt(map, from) + shot.from;
+        flashes = [...flashes, { ...toWorld(from.q, from.r), y, wide: shot.halo * 1.8, colour: lamp, born: now }];
+        flashes = flashes.slice(-room.towers);
+      } else if (event.type === 'landed' && event.splash > 0) {
+        const { burst, chips, size } = shotOf(event.kind, event.form);
+        if (size === 0) continue;
+        const [place, wide] = [at(event.at), (event.splash / UNIT) * SQRT3 * 0.8];
+        alive.push({ ...place, size: wide, colour: burst, born: now });
+        sparks.throw({ ...place, colour: burst, count: chips, wide: wide * 0.8, size: 0.16, at: now });
+      } else if (event.type === 'hit') {
+        const shot = shotOf(event.kind, event.form);
+        struck.set(event.id, now);
+        const place = at(event.at);
+        const chest = { ...place, y: place.y + 0.35 };
+        if (event.brokeIce) sparks.throw({ ...chest, colour: ICE, count: 7, wide: 0.8, size: 0.17, at: now });
+        else if (event.isBlunted) sparks.throw({ ...chest, colour: STEEL, count: 3, wide: 0.5, size: 0.1, at: now });
+        else if (shot.shape === 'bolt')
+          sparks.throw({ ...chest, colour: shot.burst, count: shot.chips, wide: 0.4, size: 0.1, at: now });
+      } else if (event.type === 'leak') {
+        alive.push({
+          ...at({ q: map.keep.q * UNIT, r: map.keep.r * UNIT }),
+          size: 1.6,
+          colour: HEALTH_LOW,
+          born: now,
+        });
+      } else if (event.type === 'kill') {
+        const { id, kind } = event;
+        const monster = pieces.monsters[kind];
+        const place = at(event.at);
+        const was = looked.get(id);
+        // One that was not in the picture falls unseen. A plain shape has no fall, so it leaves a burst.
+        if (monster && was) {
+          fallen = [...fallen, { ...place, ...was, kind, monster, born: now }].slice(-FALLEN);
+          // Dust, when it comes to lie.
+          const { size } = ENEMY_LOOKS[kind];
+          sparks.throw({
+            ...place,
+            colour: DUST,
+            count: 6,
+            rim: size,
+            wide: size * 1.5,
+            size: 0.14,
+            at: now + monster.fallMs * 0.75,
           });
-        } else if (event.type === 'kill') {
-          const { id, kind } = event;
-          const monster = pieces.monsters[kind];
-          const place = at(event.at);
-          const was = looked.get(id);
-          // One that was not in the picture falls unseen. A plain shape has no fall, so it leaves a burst.
-          if (monster && was) {
-            fallen = [...fallen, { ...place, ...was, kind, monster, born: now }].slice(-FALLEN);
-            // Dust, when it comes to lie.
-            const { size } = ENEMY_LOOKS[kind];
-            sparks.throw({
-              ...place,
-              colour: DUST,
-              count: 6,
-              rim: size,
-              wide: size * 1.5,
-              size: 0.14,
-              at: now + monster.fallMs * 0.75,
-            });
-          } else if (!monster) {
-            alive.push({ ...place, size: ENEMY_LOOKS[kind].size * 1.7, colour: WHITE, born: now });
-          }
+        } else if (!monster) {
+          alive.push({ ...place, size: ENEMY_LOOKS[kind].size * 1.7, colour: WHITE, born: now });
         }
       }
-    },
+    }
+  }
+
+  return {
+    show,
     answer(order, now) {
       if (order.type === 'wave' || order.type === 'aim') return;
       const place = { ...toWorld(order.q, order.r), y: surfaceAt(map, order) + 0.1, at: now };
@@ -430,7 +434,8 @@ export function createActors(
     setSimple: sparks.setFew,
     learn(file) {
       workings ??= file.createWorkings({
-        ...{ map, at, dim, calm, most: room.foes, stone: materials.stone, flat: materials.flat },
+        ...{ ...materials, map, at, dim, calm, pieces, most: room.foes },
+        ...{ show, own: (one) => owned.push(one) },
         crowdOf: crowd,
         shotOf: (form) => file.FORM_LOOKS[form].shot,
       });
@@ -460,14 +465,21 @@ export function createActors(
       drawFoes(state, between, now, eye);
       drawFallen(seenAt);
       drawShots(state, between);
-      workings?.draw(state, between, eye, { pools, halos });
+      workings?.draw(state, between, now, eye, { pools, halos, bars });
       drawPuffs(now);
       drawFlashes(seenAt);
       sparks.draw(seenAt, eye.sees);
       for (const each of crowds) each.commit();
     },
     get busy() {
-      return alive.length > 0 || fallen.length > 0 || flashes.length > 0 || sparks.busy || stir.busy;
+      return (
+        alive.length > 0 ||
+        fallen.length > 0 ||
+        flashes.length > 0 ||
+        sparks.busy ||
+        stir.busy ||
+        (workings?.busy ?? false)
+      );
     },
     isLow: (tower, now) => stir.isLow(tower, now || seenAt),
     get isGrowing() {

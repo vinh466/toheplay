@@ -4,13 +4,17 @@
 // It comes after the first picture. No page here, so a test asks it.
 import { AIMS, type FormId, formOf, statsOf } from '../../content/forms.ts';
 import { isShooter } from '../../content/units.ts';
+import type { Film } from '../../rules/film.ts';
 import { allowed, type Command, type State, type Tower, towerAt, upgradeCost } from '../../rules/game.ts';
+import type { Hex } from '../../rules/hex.ts';
 import type { Level } from '../../rules/level.ts';
 import { formsFor } from '../../rules/options.ts';
 import { aimOf } from '../../rules/shooting.ts';
+import type { Trials } from '../../rules/trial.ts';
 import { waveAhead } from '../../rules/worth.ts';
+import { hasForms } from '../scene/formed.ts';
 import type { Copy } from '../ui/copy.ts';
-import type { FormsWords } from '../ui/forms-words.ts';
+import { FORMS_WORDS, type FormsWords } from '../ui/forms-words.ts';
 import { type Action, calledOf, formIn, opening, told } from './actions.ts';
 import { layAims, layForms } from './choices-lay.ts';
 import { drawAim, drawForm, drawSheet, drawTake } from './choices-paint.ts';
@@ -42,8 +46,9 @@ export function choicesOf(level: Level, state: State, tower: Tower): Choice[] {
 
 /** What a tower offers beside raising and selling: a last form until it has one, and whom it aims at. */
 export const moreAt =
-  (words: FormsWords) =>
+  (copy: Copy) =>
   (level: Level, state: State, tower: Tower): Action[] => {
+    const words = FORMS_WORDS[copy.locale];
     const forms = choicesOf(level, state, tower);
     // Its price is on the sheet. Where each one it could take is taken, one may still read why.
     const left = forms.flatMap(({ isTaken, missing }) => (isTaken ? [] : [missing]));
@@ -61,19 +66,6 @@ export const moreAt =
 export const TAKE = 'act-take';
 const FORM = 'act-form-';
 const AIM = 'act-aim-';
-/** What a touch on the sheet means: another form is looked at, or an order. The aim that holds already is neither. */
-export function meant(
-  id: string,
-  tower: Tower,
-  picked: FormId | undefined,
-): { picked: FormId } | { order: Command } | undefined {
-  const { player, q, r } = tower;
-  if (id.startsWith(FORM)) return { picked: id.slice(FORM.length) as FormId };
-  const aim = AIMS.find((one) => id === AIM + one);
-  if (aim) return aim === aimOf(tower) ? undefined : { order: { type: 'aim', player, q, r, aim } };
-  return picked && { order: { type: 'form', player, q, r, form: picked } };
-}
-
 /** Shown first is one that can be had, or that will be with more gold, or else the first. */
 export function firstOf(level: Level, state: State, tower: Tower): FormId | undefined {
   const choices = choicesOf(level, state, tower);
@@ -192,4 +184,34 @@ export function aiming({ state, cell }: Looking, words: FormsWords, copy: Copy):
       };
     }),
   ];
+}
+
+/** The sheet that is open at a tower, and what is looked at on it. */
+export interface Sheet {
+  things(looking: Looking): Thing[];
+  /** What a touch on it orders, or nothing when it only shows. The aim that holds already is no order. */
+  press(id: string, tower: Tower): Command | undefined;
+  /** The last form that is looked at. */
+  readonly form: FormId | undefined;
+  /** What that would do. Between two waves only: in one nobody should count who is there. */
+  filmOf(trials: Trials | undefined, state: State, cell: Hex): Film | undefined;
+}
+export function openSheet(as: 'form' | 'aim', level: Level, state: State, tower: Tower, copy: Copy): Sheet {
+  const words = FORMS_WORDS[copy.locale];
+  let form = as === 'form' ? firstOf(level, state, tower) : undefined;
+  return {
+    things: (looking) =>
+      as === 'aim' ? aiming(looking, words, copy) : choosing(looking, form, hasForms(), words, copy),
+    press(id, { player, q, r, ...held }) {
+      const aim = AIMS.find((one) => id === AIM + one);
+      if (aim) return aim === aimOf(held) ? undefined : { type: 'aim', player, q, r, aim };
+      if (id === TAKE) return form && { type: 'form', player, q, r, form };
+      form = id.slice(FORM.length) as FormId;
+      return undefined;
+    },
+    get form() {
+      return form;
+    },
+    filmOf: (trials, now, cell) => (form && now.phase === 'ready' ? trials?.filmOf(now, cell, form) : undefined),
+  };
 }

@@ -36,6 +36,10 @@ export function createGhost(scene: Scene, pieces: Pieces, material: Materials['p
       }
       for (const part of parts) part.position.set(x, y + (part.userData.at ?? 0), z);
     },
+    /** What turns of it, if anything does. */
+    get head(): Mesh | undefined {
+      return parts[1];
+    },
     dispose: clear,
   };
 }

@@ -11,6 +11,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import type { Film } from '../../rules/film.ts';
 import type { Command, GameEvent, State, Tower } from '../../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import type { Hour, Season } from '../../rules/level.ts';
@@ -41,6 +42,8 @@ export interface Preview {
   readonly lightsWider?: number | undefined;
   /** What would stand there. */
   readonly ghost?: Ghost | undefined;
+  /** What it would do there. */
+  readonly film?: Film | undefined;
   /** What one can do there. */
   readonly as: Chosen;
 }
@@ -285,6 +288,8 @@ export function createScene(
       actors.draw(state, between, now, {
         isNear,
         liftOf: block.liftOf,
+        film: next && preview?.film,
+        head: ghost.head,
         without: next && preview?.hex,
         // What stands high is seen from farther down.
         sees: (atX, atZ) =>

@@ -29,7 +29,7 @@ export interface Looking {
   readonly isPointed: boolean;
   readonly says: ValueOf<'says'>;
   /** What plays the worth of a tower. Until it comes, and without it, its plain numbers are told. */
-  readonly trials: Trials | undefined;
+  readonly trials: Pick<Trials, 'worthOf'> | undefined;
   /** It did not come, so nobody waits for it. */
   readonly isMissing?: boolean;
   /** The words of the last forms, which come with that. */

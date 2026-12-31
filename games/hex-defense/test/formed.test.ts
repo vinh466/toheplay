@@ -139,7 +139,8 @@ describe('what they do on the road', () => {
     const counts = new Map<string, number>();
     const names = ['flames', 'blocks', 'spikes', 'flakes', 'darts', 'balls', 'crowns'];
     const workings = file.createWorkings({
-      ...{ map: LEVEL.map, stone, flat, most: 9, calm: false },
+      ...{ map: LEVEL.map, stone, flat, most: 9, calm: false, pieces, smooth: stone, walking: () => stone },
+      ...{ show: () => {}, own: () => {} },
       crowdOf: () => {
         const name = names.shift() ?? 'more';
         return crowd(() => counts.set(name, (counts.get(name) ?? 0) + 1));
@@ -152,7 +153,7 @@ describe('what they do on the road', () => {
     change(state);
     const light = crowd(() => {});
     const eye = { liftOf: () => 0, sees: () => true, isNear: true, without };
-    workings.draw(state, 1, eye, { pools: light, halos: light });
+    workings.draw(state, 1, 0, eye, { pools: light, halos: light, bars: light });
     return { counts: Object.fromEntries(counts), workings };
   };
   const at = { q: 5 * UNIT, r: 5 * UNIT };

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type Acting, createActing } from '../client/acting.ts';
 import { actionsOf } from '../client/hud/actions.ts';
-import { aiming, choicesOf, choosing, firstOf, moreAt, TAKE } from '../client/hud/choices.ts';
+import { aiming, choicesOf, choosing, moreAt, openSheet, TAKE } from '../client/hud/choices.ts';
 import { around, facts, type Looking } from '../client/hud/chosen.ts';
 import { playing, type Thing } from '../client/hud/what.ts';
 import { FONTS, type Glass, measureOf, type Placed, stand } from '../client/hud/where.ts';
@@ -45,7 +45,7 @@ const look = (state = gameWith(), locale: 'vi' | 'en' = 'vi', trials: Looking['t
   const copy = copyFor(locale);
   const cell = CELL as NonNullable<typeof CELL>;
   const words = FORMS_WORDS[locale];
-  const actions = actionsOf(LEVEL, state, 0, cell, copy, moreAt(words));
+  const actions = actionsOf(LEVEL, state, 0, cell, copy, moreAt(copy));
   const looking: Looking = {
     ...{ level: LEVEL, state, cell, actions, isReady: false, isPointed: false, says: 'worth', trials },
     forms: words,
@@ -104,7 +104,7 @@ describe('the sheet of the last forms', () => {
   it('opens with one that can be had', () => {
     const first = (ask: Ask) => {
       const state = gameWith(ask);
-      return firstOf(LEVEL, state, state.towers[0] as Tower);
+      return openSheet('form', LEVEL, state, state.towers[0] as Tower, copyFor('vi')).form;
     };
     expect(first({})).toBe('rain');
     expect(first({ taken: ['rain'] })).toBe('bolt');

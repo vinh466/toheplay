@@ -1,6 +1,6 @@
 // Acting on a chosen cell: which one it is, what was touched there, and what the next touch does. It gives no order to
 // the rules itself, and draws nothing: it says what stands around the cell (`things`) and on it (`preview`).
-import { type FormId, statsOf } from '../content/forms.ts';
+import { statsOf } from '../content/forms.ts';
 import { lightOf, rangeOf } from '../content/units.ts';
 import { allowed, type Command, type State, towerAt } from '../rules/game.ts';
 import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
@@ -12,7 +12,6 @@ import { SURE_MS } from './hud/double.ts';
 import type { Hud } from './hud/hud.ts';
 import type { Thing } from './hud/what.ts';
 import type { Late } from './menus.ts';
-import { hasForms } from './scene/formed.ts';
 import type { LevelScene, Preview } from './scene/scene.ts';
 import type { Settings } from './settings/store.ts';
 import type { Copy } from './ui/copy.ts';
@@ -50,10 +49,7 @@ export interface Acting {
 }
 
 /** What of it comes after the first picture. */
-export type ActingLate = Pick<
-  Late,
-  'createTrials' | 'FORMS_WORDS' | 'aiming' | 'choosing' | 'firstOf' | 'meant' | 'moreAt'
->;
+export type ActingLate = Pick<Late, 'createTrials' | 'FORMS_WORDS' | 'moreAt' | 'openSheet'>;
 
 export interface ActingOf {
   readonly level: Level;
@@ -86,9 +82,9 @@ export function createActing(needs: ActingOf): Acting {
   let touched: { readonly id: string; readonly at: number } | undefined;
   /** What a mouse is on. */
   let pointed: string | undefined;
-  /** The panel that is open, and the last form that is looked at on it. */
+  /** The panel that is open, and for one with a choice its sheet. */
   let open: Panel | undefined;
-  let picked: FormId | undefined;
+  let sheet: ReturnType<ActingLate['openSheet']> | undefined;
   let played: Trials | undefined;
   const trials = () => {
     played ??= late()?.createTrials(level);
@@ -96,14 +92,10 @@ export function createActing(needs: ActingOf): Acting {
   };
 
   const isOver = () => state().phase === 'won' || state().phase === 'lost';
-  /** What there is to choose at a tower comes after the first picture: until then the card says that it is on its way. */
-  let more: ReturnType<ActingLate['moreAt']> | undefined;
   const wordsNow = () => late()?.FORMS_WORDS[copy.locale];
-  const actions = (): Action[] => {
-    const words = wordsNow();
-    if (words) more ??= late()?.moreAt(words);
-    return chosen && !isOver() ? actionsOf(level, state(), me, chosen, copy, more) : [];
-  };
+  /** What there is to choose at a tower comes after the first picture: until then the card says that it is on its way. */
+  const actions = (): Action[] =>
+    chosen && !isOver() ? actionsOf(level, state(), me, chosen, copy, late()?.moreAt(copy)) : [];
   const lookedAt = (list: readonly Action[]) => list.find(({ id }) => id === (touched?.id ?? pointed));
 
   function looking(): Looking | undefined {
@@ -129,16 +121,12 @@ export function createActing(needs: ActingOf): Acting {
   function things(): Thing[] {
     const seen = looking();
     if (!seen) return [];
-    const { choosing, aiming } = late() ?? {};
-    const { forms: words } = seen;
-    if (open === 'form' && choosing && words) return choosing(seen, picked, hasForms(), words, copy);
-    if (open === 'aim' && aiming && words) return aiming(seen, words, copy);
-    return open ? facts(seen, copy) : around(seen, copy);
+    return sheet?.things(seen) ?? (open ? facts : around)(seen, copy);
   }
   const forms = (): Form[] => (chosen ? formsAt(level, state(), chosen) : []);
 
   function letGo(): void {
-    [chosen, touched, pointed, open, picked] = [undefined, undefined, undefined, undefined, undefined];
+    [chosen, touched, pointed, open, sheet] = [undefined, undefined, undefined, undefined, undefined];
   }
 
   function arrange(): void {
@@ -174,7 +162,7 @@ export function createActing(needs: ActingOf): Acting {
       ring('press');
       [open, touched, pointed] = [action.opens, undefined, undefined];
       const tower = chosen && towerAt(state(), chosen);
-      picked = open === 'form' && tower ? late()?.firstOf(level, state(), tower) : undefined;
+      if (tower && open !== 'facts') sheet = late()?.openSheet(open, level, state(), tower, copy);
       arrange();
       changed();
       hud.focus('close');
@@ -198,13 +186,10 @@ export function createActing(needs: ActingOf): Acting {
   /** On the panel of a choice: a tile shows a form, the button takes it; and one touch sets an aim. */
   function pressOn(id: string): void {
     const tower = chosen && towerAt(state(), chosen);
-    const means = tower && late()?.meant(id, tower, picked);
-    if (means && 'order' in means) {
-      if (allowed(level, state(), means.order)) give(means.order);
-      else ring('refused');
-    } else {
-      if (means) ({ picked } = means);
-      ring('press');
+    const order = tower && sheet?.press(id, tower);
+    if (order && allowed(level, state(), order)) give(order);
+    else {
+      ring(order ? 'refused' : 'press');
       changed();
     }
     // Nothing is left to say of one that is taken: the tower is there.
@@ -271,7 +256,7 @@ export function createActing(needs: ActingOf): Acting {
       const was = open;
       // Who closes it with keys goes on from where it was opened.
       const hadKeys = document.activeElement?.id === 'close';
-      [open, picked, touched] = [undefined, undefined, undefined];
+      [open, sheet, touched] = [undefined, undefined, undefined];
       if (was) arrange();
       changed();
       if (was && hadKeys) hud.focus(`act-${was}`);
@@ -293,7 +278,7 @@ export function createActing(needs: ActingOf): Acting {
       const tower = towerAt(state(), chosen);
       const list = actions();
       const at = lookedAt(list);
-      const form = picked && tower ? { ...formIn(tower), form: picked } : at?.form;
+      const form = sheet?.form && tower ? { ...formIn(tower), form: sheet.form } : at?.form;
       const next = form && statsOf(form);
       const now = tower ? statsOf(formIn(tower)) : next;
       const canBuild = at ? at.can === 'yes' : list.some(({ can }) => can === 'yes');
@@ -304,6 +289,7 @@ export function createActing(needs: ActingOf): Acting {
         lights: lightOf(now),
         lightsWider: tower && lightOf(next),
         ghost: form,
+        film: isOnLand() ? sheet?.filmOf(trials(), state(), chosen) : undefined,
         as: tower ? 'mine' : canBuild ? 'can' : 'dear',
       };
     },

@@ -9,6 +9,7 @@ import type { GameMap } from '../../rules/map.ts';
 import { formsFor } from '../../rules/options.ts';
 import type { Eye } from './actors.ts';
 import type { Crowd } from './crowd.ts';
+import { createFilm, type FilmOf } from './film.ts';
 import type { ShotLook } from './look.ts';
 import { TOWER_LOOKS } from './looks.ts';
 import { SQRT3, surfaceAt, toHex, toWorld } from './place.ts';
@@ -93,11 +94,11 @@ function crown(): BufferGeometry {
   return to.build();
 }
 
-export interface Workshop {
+export interface Workshop extends FilmOf {
   readonly map: GameMap;
   readonly stone: Material;
   readonly flat: Material;
-  readonly crowdOf: (shape: BufferGeometry, material: Material, most: number) => Crowd;
+  readonly crowdOf: (shape: BufferGeometry, material: Material, most: number, poses?: boolean) => Crowd;
   /** Where a point in the rules' fixed point is, on the ground there. */
   readonly at: (point: Hex) => { readonly x: number; readonly y: number; readonly z: number };
   /** A colour at a part of its power, as strong as the lamps burn now. */
@@ -108,13 +109,14 @@ export interface Workshop {
   readonly calm: boolean;
   readonly shotOf: (form: FormId) => ShotLook;
 }
-/** The crowds of light, which are everybody's. */
-type Lights = Readonly<Record<'pools' | 'halos', Crowd>>;
+/** The crowds of light, and those of health, which are everybody's. */
+type Lights = Readonly<Record<'pools' | 'halos' | 'bars', Crowd>>;
 type Sees = Eye['sees'];
 
 export type Workings = ReturnType<typeof createWorkings>;
 
-export function createWorkings({ map, stone, flat, crowdOf, at, dim, most, calm, shotOf }: Workshop) {
+export function createWorkings({ stone, flat, at, dim, most, shotOf, ...more }: Workshop) {
+  const { map, crowdOf, calm } = more;
   const flames = crowdOf(flame(), stone, MOST.flames);
   const blocks = crowdOf(block(), stone, most);
   const spikes = crowdOf(shards(), stone, most);
@@ -207,20 +209,35 @@ export function createWorkings({ map, stone, flat, crowdOf, at, dim, most, calm,
     }
   }
 
+  /** What a slowed enemy wears, if it is more than the frost of every day; false if it is not. */
+  function wear(foe: Foe, x: number, y: number, z: number, size: number, turn: number): boolean {
+    const isStill = standsStill(foe);
+    if (isStill) blocks.add(x, y, z, WHITE, size, size, turn);
+    if (foe.brittle) spikes.add(x, y, z, WHITE, size, size, turn);
+    return isStill || foe.brittle !== undefined;
+  }
+
+  /** All that flies, burns and drifts in a state: of the game, or of a film. */
+  function drawWork(state: State, time: number, sees: Sees, lights: Lights): void {
+    for (const fire of state.fires ?? []) drawFire(fire, time, lights);
+    drawSnow(state, time, sees);
+    for (const shot of state.shots) if (shot.form) drawShot(shot, shot.form, time, lights);
+  }
+
+  const film = createFilm({ ...more, wear });
   return {
-    draw(state: State, between: number, eye: Eye, lights: Lights): void {
+    draw(state: State, between: number, now: number, eye: Eye, lights: Lights): void {
       const time = state.step - 1 + between;
-      for (const fire of state.fires ?? []) drawFire(fire, time, lights);
-      if (state.phase === 'wave') drawSnow(state, time, eye.sees);
+      drawWork(state, time, eye.sees, lights);
       drawReady(state, time, eye, lights);
-      for (const shot of state.shots) if (shot.form) drawShot(shot, shot.form, time, lights);
+      film.run(eye.film, now);
+      if (!eye.film) return;
+      film.draw(eye.head, lights.bars);
+      drawWork(eye.film.state, eye.film.state.step - 1 + film.between, eye.sees, lights);
     },
-    /** What a slowed enemy wears, if it is more than the frost of every day; false if it is not. */
-    wear(foe: Foe, x: number, y: number, z: number, size: number, turn: number): boolean {
-      const isStill = standsStill(foe);
-      if (isStill) blocks.add(x, y, z, WHITE, size, size, turn);
-      if (foe.brittle) spikes.add(x, y, z, WHITE, size, size, turn);
-      return isStill || foe.brittle !== undefined;
+    wear,
+    get busy() {
+      return film.busy;
     },
   };
 }
