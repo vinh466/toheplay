@@ -238,7 +238,7 @@ settled Q-055 to Q-059 and ADR-0016 and ADR-0017 as proposed, and asked that the
 | *4. The whole game* | | | |
 | `td-bosses` | T2 | the stop, `td-art` | The five bosses: what they do, their models and signs, the panel's warning, the red arrows. |
 | [`td-forms`](packets/td-forms.md) | T2 | `td-act`, `td-balance`, `td-bosses` | A last form for a tower at level 3, one of three, and whom it aims at: rules, looks, numbers from the lab; then every level's number again. |
-| `td-content` | T2 | `td-bosses`, `td-forms`, Q-044 | Chapters 1 and 2, eight levels: lake, horseshoe, hill, river, a road that splits, gorge; poison; three strengths; lamps won. |
+| `td-content` | T2 | `td-bosses`, `td-forms`, Q-044 | Chapters 1 and 2, eight levels: lake (in the game since 2026-12-31), horseshoe, hill, river, a road that splits, gorge; poison; three strengths; lamps won. |
 | *Stop* | | | *The owner plays the first two chapters; what is liked and what is not shapes the next two.* |
 | `td-content-2` | T2 | the stop | Chapters 3 and 4, eight levels: islands, bridges, harbour, wood, valley, hourglass, star; ghosts, snow. |
 
