@@ -474,9 +474,9 @@ every game message passes `exactGameMessageSchema`; a save round-trips and every
 and `resume` reach the game, and a paused game does not save; no request leaves `/<version>/` on the game's origin; no
 cookie; no storage outside `save()`; plays offline after one online load; no CSP violation and no uncaught error. A game
 with `screen: "whole"` has three more (ADR-0018): it starts without `insets`; it answers `back` within a second, running
-and paused; after three at most it lets the player go. A game with `onDemand` has two more (ADR-0019): it asks for none
-of those files before `ready`, and its worker for none by itself; it starts, saves and is kept for offline from a copy
-of the build that lacks them.
+and paused; after three at most it lets the player go. A game with `onDemand` has three more (ADR-0019): it asks for
+none of those files before `ready`; its worker fetches none of them by itself; it starts, saves and is kept for offline
+from a copy of the build that lacks them.
 
 - The cookie and storage checks record every write call in the game's frame and list its cookies and storage after
   the run, so they see only what a game does during the run (contract §11). Any call to the origin private file

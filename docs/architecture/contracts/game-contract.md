@@ -568,8 +568,9 @@ From v1 PRD §10.2, only what protocol 1 covers. Contrast, layout and the shell 
   answered by the worker offline: the HTTP cache alone does not count. Chromium serves a game from it offline,
   WebKit did not in the same session (the offline note, §4 row 1o), and a pass must hold in both;
 - with `onDemand` (ADR-0019), ask for none of those files before `ready`, and start, play and save without them, online
-  and offline: what it cannot show or play then, it leaves out. The conformance kit checks that it asks for none too
-  early, and that it starts, saves and is kept for offline when they are not there.
+  and offline: what it cannot show or play then, it leaves out. A worker of the game's own fetches none of them by
+  itself. The conformance kit checks that none is asked for too early, that the worker fetches none, and that the game
+  starts, saves and is kept for offline when they are not there.
 
 **A game must not:**
 

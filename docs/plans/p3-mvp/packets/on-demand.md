@@ -47,4 +47,38 @@ Pages under `docs/` are the master's.
 
 ## Report
 
-What a first visit fetches before and after; what stays open.
+2026-12-31. One builder, one reader, the master; PR #78.
+
+**A first visit to Thủ Thành with the music off,** not compressed, from the kit's server; no loop is fetched, at the
+second visit neither:
+
+| | Before | After |
+| --- | --- | --- |
+| Chromium | 2,858 kB | 1,788 kB |
+| WebKit, which fetches many files twice, for the page and for the worker | 5,177 kB | 3,057 kB |
+
+Turned on, the loop of the hour comes once, 357 kB for the day's, and is there offline from then on, in both browsers.
+
+**What the reader found, and what came of it**
+
+- **A new build under an old version kept the old entry.** Chromium took it from its HTTP cache, where a game's files
+  lie for a year; once that was empty, the game did not start although online. Older than this packet. The worker now
+  asks for the entry past that cache, and the three games have new versions. That a changed build has a new version was
+  forgotten since 0.4.0; it is to be checked, not remembered:
+  [`game-versions`](../plan.md#m2--go-live-clean-prod-on-hold).
+- **The kit let two kinds of breach pass:** a file asked for in the very moment before `ready`, and a worker of the
+  game's own that fetches for everybody. A third check and two more broken examples.
+- **Music turned on offline stayed silent for up to a minute after the network was back.** The kit for sound forgets its
+  failures when the browser says that it is online.
+
+**Otherwise than planned**
+
+- **The worker takes over the open page,** only in a game with such files: without it WebKit was silent offline after
+  the music was turned on in the first visit. So a browser test that holds a file back must switch the workers off
+  (`serviceWorkers: 'block'`).
+- **Cover, poster and logo stay as they are,** 220 kB that the game itself never asks for: in Chromium the hub shows
+  them offline from the browser's cache because the game's worker fetched them. The clean way is that the hub keeps its
+  own pictures, with `shelf-continue`.
+
+**Open:** a real iPhone; the hosts of production; a picture or a sound element told to load in the moment of `ready` is not
+seen by the kit; whether a file named on demand is needed later in a game rests on review.
