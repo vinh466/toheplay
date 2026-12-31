@@ -36,7 +36,7 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 | --- | --- |
 | `pnpm dev`, `pnpm dev new`, `pnpm dev stop` | The whole app of this worktree on one address, built as you change it; see [The agent's loop](#the-agents-loop). |
 | `pnpm agent <dev \| uat> <step>...` | Look at it and play it, many steps in one call; see the same section. |
-| `pnpm check` | Types, lint and quick tests of what differs from `main`. Run it before every commit. |
+| `pnpm check` | What `verify` runs without the slow tests and the builds; what did not change comes from the cache. Run it before every commit. |
 | `pnpm verify` | What CI's job `verify` runs; see [below](#what-verify-runs). |
 | `pnpm lint` | Biome lint only. |
 | `pnpm format` | Biome format, writing the changes. |
@@ -60,9 +60,10 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 You change a file, ask once, and read what the real app says now, at the moment of the game that matters. It runs on
 this machine, one per worktree, and needs Docker and Playwright's Chromium ([End-to-end tests](#end-to-end-tests)).
 
-1. **Start the app once and leave it running,** in the background: `pnpm dev`. After 5 to 10 s it prints `ready` and a
-   link for a person. It builds whatever you change by itself: never restart it for a change, nor run `pnpm build`.
-   `pnpm dev stop` ends it when you are done.
+1. **Start the app once and leave it running,** in the background with its output in a file, for the API's own errors
+   stand there: `pnpm dev > .dev/dev.log 2>&1`. After 5 to 10 s it says `ready` and a link for a person. It builds
+   whatever you change by itself: never restart it for a change, unless an answer tells you to, nor run `pnpm build`.
+   `pnpm dev stop` ends it when you are done; the shared PostgreSQL and sign-in provider stay up for the next one.
 2. **Play,** with all the steps you know in one call. Time stands still between steps and between calls, so nothing
    happens in the game while you think:
 
@@ -72,7 +73,7 @@ this machine, one per worktree, and needs Docker and Playwright's Chromium ([End
 
    `pnpm agent dev …` is the same and a second or two slower. The first call starts a browser: 5 to 10 s more.
 3. **Change the code and give the same call again.** `open` and `scene` build what changed and load it: about 3 s.
-4. **Before you commit:** `pnpm check`, the types, lint and quick tests of what differs from `main`. CI runs the rest.
+4. **Before you commit:** `pnpm check`. It takes 15 to 20 s, a minute the first time. CI runs the rest.
 5. **After the merge** the master runs `pnpm uat update`, plays what is new there, and tells the owner what to try
    ([uat](#uat)).
 
@@ -93,9 +94,17 @@ answer: in Thủ Thành the first tap on a tower only says "Chạm lần nữa �
 fails ends the call and says what there was to tap. The last lines are about the whole app, and the command then exits
 with 1, except for `OLD`:
 
-- `BROKEN: <part>` does not build, with file and line. What you see is the last build that did.
+- `BROKEN: <part>` does not build, with file and line. Where it says "its last good build goes on", that is what you
+  see; otherwise there is nothing to see until you mend it.
+- `BROKEN: dev`: what `pnpm dev` itself runs on has changed (`packages/contract`, `packages/game-kit`). Stop it and
+  start it again.
 - `WRONG since the last call`: errors, failed requests, what the Content Security Policy refused, with the code there.
+- `WRONG: the api ended by itself`, with its last words. A new one runs already.
 - `OLD: <part>` changed after this page was opened. `open` or `scene` shows the new one.
+
+**A step always ends:** after 30 s, or 75 s for `open`, `scene` and `new`, or 30 s and five for each second of a `run`.
+Then it says that something has no end, most likely a loop in your change; the browser is gone, and the next call begins
+anew. Give your shell more time than that for a long `run`.
 
 **Scenes.** Thủ Thành has `dao-moi` (an untouched island), `giua-dot` (the middle of a wave) and `trum-toi` (a boss
 about to come). A change of its rules makes them useless, and `scene` then fails and says so; they are made anew by
@@ -109,7 +118,10 @@ before its merge. The tool makes itself a player of its own there, one for each 
 
 **When something is odd**
 - `.dev/dev.json` says where the app is, `.dev/agent-dev.log` what the browser's process said.
-- After `pnpm install`, or a change of `packages/contract` or `packages/game-kit`, stop `pnpm dev` and start it again.
+- After `pnpm install`, stop `pnpm dev` and start it again; nothing tells you to.
+- "The hub began the game with … not with this scene": the machine was too busy. Give the step again.
+- Two agents in one worktree share one page and one player, and each moves the other's game: give each a worktree. The
+  database of a worktree that is gone goes at the next start of any `pnpm dev`.
 - A changed database table that does not migrate from yours: `pnpm dev stop`, then `pnpm dev new` (all players go).
 - It cannot show a real phone, Safari, sound, vibration, the service workers or the entry page `/`.
 

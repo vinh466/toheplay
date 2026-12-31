@@ -31,7 +31,7 @@ ADR-0020; [the trial](../../../research/2027-01-01-the-agents-dev-loop.md), all 
 | V7 | Time | Loads in real time, held once the game is ready, and between calls. `run` moves it in small steps. |
 | V8 | Its browser | Stays between calls, phone-sized, with Mesa's drawing where the machine has it; closes when it was not used for a while. On `uat` it signs in with an account of its own. |
 | V9 | Scenes | `games/<id>/scenes/<name>.json`: the save, no more. A scene the game does not take up is an error. Three for Thủ Thành to begin with: a fresh island, the middle of a wave, the boss coming. |
-| V10 | The quick check | `pnpm check`: types, lint and the quick tests of what differs from `main`, side by side. A slow test file says so in its name or its project; CI runs all. No test is dropped or made weaker. |
+| V10 | The quick check | `pnpm check`: types, lint and the quick tests, side by side; what did not change comes from turbo's cache. A slow test file says so in its name or its project; CI runs all. No test is dropped or made weaker. |
 | V11 | Small files | Builds, door, backend, player and commands apart, each tested without a browser where it can be. |
 
 ## Paths you may change
