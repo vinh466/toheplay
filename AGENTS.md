@@ -52,7 +52,8 @@ is its rebuild on full-stack Node.js / TypeScript (owner, 2026-12-07). The v1 pr
 - An ADR is needed for anything expensive to reverse; see ADR-0001 for the threshold.
 - English for docs, code and commits; Vietnamese for player-facing copy.
 - Every PR has a `Docs:` line.
-- Run `pnpm verify` before every commit (Node 26; see [docs/guides/development.md](docs/guides/development.md)); on a
-  branch whose pull request is a draft CI may do it ([Side by side](docs/guides/working-with-agents.md#side-by-side)).
-  `node scripts/check-docs.ts --fix` regenerates the ADR index. Never edit generated files by hand; never weaken a
-  check to make it pass.
+- To see and play what you change, use `pnpm dev` and `pnpm agent`: [the agent's
+  loop](docs/guides/development.md#the-agents-loop). Run `pnpm check` before every commit (Node 26); CI runs everything
+  else, and nothing merges before it is green.
+- `node scripts/check-docs.ts --fix` regenerates the ADR index. Never edit generated files by hand; never weaken a check
+  to make it pass.

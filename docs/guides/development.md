@@ -34,7 +34,10 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 
 | Command | What it does |
 | --- | --- |
-| `pnpm verify` | Everything CI runs; see below. Run it before every commit. |
+| `pnpm dev`, `pnpm dev new`, `pnpm dev stop` | The whole app of this worktree on one address, built as you change it; see [The agent's loop](#the-agents-loop). |
+| `pnpm agent <dev \| uat> <step>...` | Look at it and play it, many steps in one call; see the same section. |
+| `pnpm check` | Types, lint and quick tests of what differs from `main`. Run it before every commit. |
+| `pnpm verify` | What CI's job `verify` runs; see [below](#what-verify-runs). |
 | `pnpm lint` | Biome lint only. |
 | `pnpm format` | Biome format, writing the changes. |
 | `pnpm typecheck` | `tsc` type-check in every package (`turbo run typecheck`). |
@@ -42,7 +45,7 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 | `pnpm build` | Build every package to its `dist/` (`turbo run build`). |
 | `pnpm check:docs` | The knowledge-base check of ADR-0001 (`node scripts/check-docs.ts`). |
 | `pnpm lab studio` | Where the levels of Thủ Thành are drawn, on `http://localhost:7610/` (`TOHE_STUDIO_PORT`); no Docker; see [the Studio](../architecture/packs-and-studio.md#4-the-studio) |
-| `pnpm lab`, `pnpm lab open`, `pnpm lab shots` | The whole app on a throwaway stack, signed in; the same behind one link, to play in your own browser; and pictures of every screen; see [The agent's loop](#the-agents-loop). |
+| `pnpm lab`, `pnpm lab shots` | The whole app on a throwaway stack, signed in, for a script; and pictures of every screen; see [Pictures and suites](#pictures-and-suites). |
 | `pnpm uat <command>` | What is merged, on a stack that stays, for the owner to play; see [uat](#uat). |
 | `pnpm e2e` | The Play hub's end-to-end suite; see [End-to-end tests](#end-to-end-tests). Not part of `verify`. |
 | `pnpm conformance` | The browser suite of the Game Contract for every game; see [Conformance](#conformance). Not part of `verify`. |
@@ -54,18 +57,74 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 
 ## The agent's loop
 
-One pass over a change, for an agent working alone or a person. Everything runs on this machine, on throwaway stacks
-with free ports, so it works beside the dev stack and in several worktrees at once (packet
-[local-loop](../plans/p3-mvp/packets/local-loop.md)). It needs Docker, `openssl` and Playwright's browsers
-([End-to-end tests](#end-to-end-tests)).
+You change a file, ask once, and read what the real app says now, at the moment of the game that matters. It runs on
+this machine, one per worktree, and needs Docker and Playwright's Chromium ([End-to-end tests](#end-to-end-tests)).
 
-| Step | Command | Costs about |
+1. **Start the app once and leave it running,** in the background: `pnpm dev`. After 5 to 10 s it prints `ready` and a
+   link for a person. It builds whatever you change by itself: never restart it for a change, nor run `pnpm build`.
+   `pnpm dev stop` ends it when you are done.
+2. **Play,** with all the steps you know in one call. Time stands still between steps and between calls, so nothing
+   happens in the game while you think:
+
+   ```sh
+   node --run agent -- dev "scene hex-defense/giua-dot" "tap Chơi tiếp" "run 5" see shot
+   ```
+
+   `pnpm agent dev …` is the same and a second or two slower. The first call starts a browser: 5 to 10 s more.
+3. **Change the code and give the same call again.** `open` and `scene` build what changed and load it: about 3 s.
+4. **Before you commit:** `pnpm check`, the types, lint and quick tests of what differs from `main`. CI runs the rest.
+5. **After the merge** the master runs `pnpm uat update`, plays what is new there, and tells the owner what to try
+   ([uat](#uat)).
+
+| Step | What it does |
+| --- | --- |
+| `open <game>`, `open` | Opens a game (`hello`, `tap-merge`, `hex-defense`) where its player left it; alone, the shelf |
+| `scene <game>/<name>` | Opens a game at a kept moment, a file `games/<game>/scenes/<name>.json` |
+| `tap <name>` | Taps a button or link by its name on the screen, or by a part of it: `tap Cung` |
+| `tap <x>,<y>` | Taps a place, in the pixels of the picture `shot` makes; for what is drawn and has no name |
+| `key <key>` | Presses a key: `ArrowLeft`, `Enter`, `Escape` |
+| `run <seconds>` | Lets the game go on for so long; it takes less than that |
+| `see`, `shot [name]` | Every word on the screen; a picture, whose path it prints: open it and look |
+| `keep <name>` | Writes the game's last save as a scene, for the next time; it says how old that save is |
+| `new`, `close` | Goes on as a player without any save; closes the browser (it closes itself after 15 min) |
+
+**Read the answer.** After `tap`, `key` and `run` it says which words went (`-`) and came (`+`). Often that is the
+answer: in Thủ Thành the first tap on a tower only says "Chạm lần nữa để xây", and the second one builds. A step that
+fails ends the call and says what there was to tap. The last lines are about the whole app, and the command then exits
+with 1, except for `OLD`:
+
+- `BROKEN: <part>` does not build, with file and line. What you see is the last build that did.
+- `WRONG since the last call`: errors, failed requests, what the Content Security Policy refused, with the code there.
+- `OLD: <part>` changed after this page was opened. `open` or `scene` shows the new one.
+
+**Scenes.** Thủ Thành has `dao-moi` (an untouched island), `giua-dot` (the middle of a wave) and `trum-toi` (a boss
+about to come). A change of its rules makes them useless, and `scene` then fails and says so; they are made anew by
+`node apps/play/dev/scenes/make.ts hex-defense`. To look at a moment nobody kept, play to it and `keep` it.
+
+**A person** opens the printed link and is signed in. Their page loads again by itself after each change and shows an
+error over the game. From another machine, forward the port to the same number: `ssh -L 7700:127.0.0.1:7700 <host>`.
+
+**On `uat`,** which was built from `main`, the same steps work: `node --run agent -- uat open`. Your change is not there
+before its merge. The tool makes itself a player of its own there, one for each worktree, and never touches the owner's.
+
+**When something is odd**
+- `.dev/dev.json` says where the app is, `.dev/agent-dev.log` what the browser's process said.
+- After `pnpm install`, or a change of `packages/contract` or `packages/game-kit`, stop `pnpm dev` and start it again.
+- A changed database table that does not migrate from yours: `pnpm dev stop`, then `pnpm dev new` (all players go).
+- It cannot show a real phone, Safari, sound, vibration, the service workers or the entry page `/`.
+
+### Pictures and suites
+
+What the loop does not need each time. All of it runs on throwaway stacks with free ports, so it works beside the dev
+form and in several worktrees at once (packet [local-loop](../plans/p3-mvp/packets/local-loop.md)); it needs `openssl`
+too.
+
+| What for | Command | Costs about |
 | --- | --- | --- |
-| 1. Change it, with its unit tests | `pnpm --filter <package> test` | seconds |
-| 2. Look at it | `pnpm lab shots <screen...>`, then open the pictures | 35 s; every screen, 1 min |
-| 3. Drive what changed | `pnpm --filter @toheplay/play e2e --project chromium <file>` | 30 s and the tests |
-| 4. A game changed: the contract | `pnpm conformance <game>` | 1 min per game |
-| 5. Before the commit | `pnpm verify`, `pnpm e2e` | 1 to 3 min each |
+| Every screen in both themes and three sizes | `pnpm lab shots <screen...>`, then open the pictures | 35 s; every screen, 1 min |
+| A test that drives what changed | `pnpm --filter @toheplay/play e2e --project chromium <file>` | 30 s and the tests |
+| A game against the contract | `pnpm conformance <game>` | 1 min per game |
+| All that CI runs | `pnpm verify`, `pnpm e2e` | 1 to 3 min each |
 
 - **`pnpm lab shots`** saves `.dev/shots/<width>x<height>-<light or dark>/<screen>.png` at 412 × 800, 360 × 640 and
   1280 × 800. Look at them: a test says that a button is there, a picture says that it looks right. The screens are one
@@ -80,11 +139,6 @@ with free ports, so it works beside the dev stack and in several worktrees at on
   const context = await browser.newContext({ storageState: lab.storageState, ignoreHTTPSErrors: true });
   await (await context.newPage()).goto(lab.play);
   ```
-
-  `pnpm lab open` is for a person: it prints one link, `http://localhost:7650/` (`TOHE_LAB_PORT`), that opens the hub in
-  Chrome or Edge with that player signed in. It works from another machine through a tunnel: VS Code Remote SSH forwards
-  the port by itself, else `ssh -L 7650:127.0.0.1:7650 <host>`; the number must be the same on both sides. Signing out
-  and in again does not work there: run it again for a new player.
 
   Stop it with Ctrl+C or `kill <pid>` (the `pid` in the file). Killed outright, it still leaves no container and no
   process, only the file and a folder in the system temp folder.
@@ -175,7 +229,6 @@ PostgreSQL, and Caddy as the HTTPS reverse proxy that serves the players' host a
 | `pnpm stack:ps` | List the stack's containers. |
 | `pnpm stack:psql` | A `psql` shell in the `postgres` container. |
 | `pnpm stack:ca` | Copy Caddy's root certificate to `.dev/caddy-root.crt` (git-ignored). |
-| `pnpm dev` | `turbo run dev`: the dev servers of the packages that have one. |
 
 The script passes `-p toheplay` to every call and never `--remove-orphans`: Docker on a dev machine is shared, and
 nothing here may touch another project.
@@ -312,8 +365,8 @@ architecture overview, [Data and migrations](../architecture/overview.md#data-an
 
 ### Configuration
 
-Read from the environment at start. `pnpm dev` and `pnpm db:migrate` load the root `.env` first when it exists
-(`node --env-file-if-exists`); a variable already set in the shell wins over the file.
+Read from the environment at start. The API's `dev` script and `pnpm db:migrate` load the root `.env` first when it
+exists (`node --env-file-if-exists`); a variable already set in the shell wins over the file.
 
 | Variable | Default | What |
 | --- | --- | --- |
@@ -348,13 +401,12 @@ The API reads no client address: no limit keys on an IP, and `X-Forwarded-For` i
 pnpm stack:up        # PostgreSQL, the mock sign-in provider and Caddy
 pnpm build           # the workspace packages the API imports (@toheplay/contract), to their dist/
 pnpm db:migrate      # every module's migrations, then exit
-pnpm dev             # the API on 127.0.0.1:7100, behind https://toheplay.localhost:8443/api/
+pnpm --filter @toheplay/api dev   # the API on 127.0.0.1:7100, behind https://toheplay.localhost:8443/api/
 curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/api/health/ready
 ```
 
-- **Build the packages first.** The API imports `@toheplay/contract` from its `dist/`. `pnpm dev` builds it first
-  (Turborepo's `^build`); `pnpm db:migrate` does not, so run `pnpm build` once after a fresh clone and after changing
-  `packages/contract`.
+- **Build the packages first.** The API imports `@toheplay/contract` from its `dist/`. Neither its `dev` script nor
+  `pnpm db:migrate` builds it, so run `pnpm build` once after a fresh clone and after changing `packages/contract`.
 - **The API never migrates on start.** `pnpm db:migrate` (`pnpm --filter @toheplay/api migrate`) is the only way the
   schema changes in dev, as the migration Job is in prod ([ADR-0005](../decisions/0005-environments-and-delivery.md)).
   It runs every module's migrations, then installs or upgrades pg-boss's schema `tohe_pgboss` with every job queue and
@@ -362,7 +414,7 @@ curl --cacert .dev/caddy-root.crt https://toheplay.localhost:8443/api/health/rea
   ([ADR-0011](../decisions/0011-schemas-under-one-prefix.md)); a dev database migrated before that holds schemas
   without the prefix: reset it once (`pnpm stack:reset`, then `pnpm stack:up` and `pnpm db:migrate`). It exits 1 on
   any failure. The API refuses to start until it has run.
-- **`pnpm dev` does not reload.** It runs `src/main.ts` with Node's type stripping and no file watcher, because the
+- **It does not reload.** It runs `src/main.ts` with Node's type stripping and no file watcher, because the
   development host runs out of inotify watches. Stop it (`Ctrl+C`) and start it again after a change.
 - Logs are JSON lines on stdout (pino).
 
