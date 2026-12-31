@@ -20,6 +20,7 @@ import {
   byPointing,
   staysAtItsBlock,
   staysWhenModelsCome,
+  takesAForm,
 } from './acting.ts';
 import { spots } from './bot.ts';
 import {
@@ -436,6 +437,7 @@ try {
           ? ([
               ['first', 'acts where the block is', {}, staysAtItsBlock],
               ['thung-lung&late=1', 'acts when models come', {}, staysWhenModelsCome],
+              ['first&forms=1&gold=900', 'takes a last form', {}, takesAForm],
             ] as const)
           : ([
               ['first', 'acts not by a double click', { viewport: { width: 1000, height: 560 } }, byDoubleClick],

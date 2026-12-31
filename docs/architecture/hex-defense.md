@@ -391,8 +391,9 @@ and spoken labels never disagree.
   left is not counted. Run to its end twice, with the tower and without, it gives the three numbers of the card. Run for
   ever, with only the tower one looks at, it is the film of a last form, drawn by the same scene in pale figures. So what
   is shown before paying is what one gets, and nobody keeps a second set of numbers. All of it is asked about one wave:
-  the next, or during a wave the one under way, and the sheet of the last forms says in words which. It lives in `rules/`, and each answer is kept until the wave or a neighbour changes. Those of a chosen cell
-  are found one between two pictures, before they are asked; only the first card of one's own tower waits for its own.
+  the next, or during a wave the one under way, and the sheet of the last forms says in words which. It lives in
+  `rules/`, and each answer is kept until the wave or a neighbour changes. Those of a chosen cell are found one between
+  two pictures, before they are asked; only the first card of one's own tower waits for its own.
 - **A preview is no command.** It stays on one phone, never enters the state, and never goes through the room.
 
 ## 10. Together

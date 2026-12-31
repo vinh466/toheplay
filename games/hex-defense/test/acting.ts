@@ -22,7 +22,10 @@ import {
 declare const trying: Trying;
 
 interface Kept {
-  readonly game: { readonly gold: readonly number[]; readonly towers: readonly { kind: string; level: number }[] };
+  readonly game: {
+    readonly gold: readonly number[];
+    readonly towers: readonly { kind: string; level: number; form?: string; aim?: string }[];
+  };
 }
 /** What the rules say there is; nothing is kept before the first order. */
 const built = (page: Page) =>
@@ -94,6 +97,50 @@ export async function byFinger(page: Page): Promise<void> {
   await page.waitForTimeout(600);
   await tap('sell');
   await expect.poll(() => towers(page)).toEqual([]);
+}
+
+/** A last form: a tile only shows it, at work on the road between two waves, and the amber button takes it. */
+export async function takesAForm(page: Page): Promise<void> {
+  const tap = async (name: string | RegExp) => {
+    const box = await named(page, name).boundingBox({ timeout: 5000 });
+    if (!box) throw new Error(`no ${name}`);
+    const { x, y } = middleOf(box);
+    await page.touchscreen.tap(x, y);
+  };
+  const choose = async () => {
+    const { x, y } = await where(page, FIRST_CELL);
+    await page.touchscreen.tap(x, y);
+    await rests(page);
+  };
+  /** Of the tower there. */
+  const kept = () =>
+    page.evaluate(() => {
+      const [tower] = (trying.kept as unknown as Kept | null)?.game.towers ?? [];
+      return `${tower?.form ?? 'plain'} ${tower?.aim ?? 'by itself'}`;
+    });
+  await choose();
+  for (let i = 0; i < 2; i++) await tap(/^Cung, 50 vàng/);
+  await choose();
+  for (let i = 0; i < 4; i++) await tap(/^Nâng/);
+  await expect(act(page, 'raise')).toBeHidden();
+  // It has come where the finger still is: so soon after the last touch it would be one that slipped.
+  await page.waitForTimeout(600);
+  await tap('Dạng cuối');
+  await tap(/^Mắt Cú, 200 vàng/);
+  await expect(page.locator('#facts')).toContainText('Bắn rất xa');
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => trying.scene.busy), 'it is seen at work').toBe(true);
+  expect(await kept(), 'looking changes nothing').toBe('plain by itself');
+  await tap(/^Chọn Mắt Cú/);
+  await expect.poll(kept).toBe('owl by itself');
+  await expect.poll(() => page.evaluate(() => trying.scene.busy), 'then all is still').toBe(false);
+  await choose();
+  await expect(act(page, 'form'), 'a tower takes one').toBeHidden();
+  await tap('Ngắm');
+  await tap(/^Cuối hàng/);
+  await expect.poll(kept).toBe('owl last');
+  await named(page, 'Đóng').click();
+  await expect(act(page, 'aim')).toBeVisible();
 }
 
 /** A mouse shows by pointing, so one press does it; but for selling. */
