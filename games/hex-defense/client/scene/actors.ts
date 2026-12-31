@@ -31,14 +31,12 @@ import type { Pieces } from './pieces.ts';
 import { alongRoad, SQRT3, surfaceAt, toWorld } from './place.ts';
 import { createSparks } from './sparks.ts';
 import { createStir } from './stir.ts';
-import { arrow, arrowsOn } from './way.ts';
+import { arrow, arrowsOn, RIM, WAY, WAY_EDGE } from './way.ts';
 
 const WHITE = new Color('#ffffff');
 const HEALTH = new Color('#5be07a');
 const HEALTH_LOW = new Color('#ff6a50');
 const SHADE = new Color('#0b1024');
-/** Where a boss will go. */
-const WAY = new Color('#ff2f49');
 const HEALTH_BACK = new Color('#141a30');
 /** Who is smaller than this comes close behind another, so its health is shown small, or it would hide the next one. */
 const TINY = 0.3;
@@ -200,7 +198,9 @@ export function createActors(
   // The bars and halos face the camera; the pools lie on the ground.
   const bars = crowd(new PlaneGeometry(1, 0.13).rotateX(-TILT), materials.flat, 3 * room.foes);
   // In the Studio a land may have no road yet.
-  const way = crowd(arrow(), materials.flat, Math.max(0, ...map.roads.map(({ cells }) => cells.length)));
+  const longest = Math.max(0, ...map.roads.map(({ cells }) => cells.length));
+  const wayEdge = crowd(arrow(RIM), materials.flat, longest);
+  const way = crowd(arrow(), materials.flat, longest);
   const shots: Record<ShotLook['shape'], Crowd> = {
     ball: crowd(new SphereGeometry(0.13, 8, 6), materials.flat, room.shots),
     bolt: crowd(new BoxGeometry(0.05, 0.05, 0.55), materials.flat, room.shots),
@@ -288,8 +288,11 @@ export function createActors(
   function drawWay(road: Road, distance: number): void {
     for (const { at, size } of arrowsOn(road.length, distance, calm)) {
       const { x, y, z } = alongRoad(map, road, at);
-      const next = alongRoad(map, road, at + UNIT / 2);
-      way.add(x, y + 0.1, z, WAY, size, size, Math.atan2(next.x - x, next.z - z));
+      // From half a cell before it to half a cell after: at a bend it points between the two ways.
+      const [before, after] = [alongRoad(map, road, at - UNIT / 2), alongRoad(map, road, at + UNIT / 2)];
+      const turn = Math.atan2(after.x - before.x, after.z - before.z);
+      wayEdge.add(x, y + 0.08, z, WAY_EDGE, size, size, turn);
+      way.add(x, y + 0.1, z, WAY, size, size, turn);
     }
   }
 

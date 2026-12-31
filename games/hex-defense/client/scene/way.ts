@@ -1,7 +1,14 @@
 // The way a boss will go: while it comes in, red arrows run once along its road, from its gate to the keep. Read off how
 // far it has walked and nothing else: so they stand still in a pause, and are the same after a save.
-import { BufferGeometry, Float32BufferAttribute } from 'three';
+import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import { UNIT } from '../../rules/hex.ts';
+
+/**
+ * A red as bright as a road is not seen on it, and by day a road is too bright for white. So red and edge stand 9 to 1 off
+ * each other: whatever lies below, at whatever hour, one of the two stands off it by 3 to 1.
+ */
+export const WAY = new Color('#8e0a24');
+export const WAY_EDGE = new Color('#fffaf5');
 
 /** They have run through when it has come so far. */
 export const LEADS = 2.5 * UNIT;
@@ -21,9 +28,13 @@ export function arrowsOn(length: number, distance: number, calm: boolean): { at:
   }).filter(({ size }) => size > 0);
 }
 
-/** The head of an arrow, flat on the ground, that points along z: two strokes with round ends. */
-export function arrow(): BufferGeometry {
-  const [across, back, thick] = [0.34, 0.32, 0.12];
+/** Half of how thick a stroke is, and how far the pale edge reaches beyond it. */
+const THICK = 0.12;
+export const RIM = 0.07;
+
+/** The head of an arrow, flat on the ground, that points along z: two strokes with round ends. `rim`: so much wider. */
+export function arrow(rim = 0): BufferGeometry {
+  const [across, back, thick] = [0.34, 0.32, THICK + rim];
   const corners: number[] = [];
   /** Half a stroke from the tip, and the round end it has there or behind. */
   const stroke = (side: 1 | -1) => {

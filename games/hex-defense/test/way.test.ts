@@ -1,9 +1,10 @@
 // The way a boss will go, told once by red arrows.
+import { contrastRatio } from '@toheplay/ui/contrast';
 import { Color, type InstancedMesh, Matrix4, MeshBasicMaterial, Scene, type Texture, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createActors } from '../client/scene/actors.ts';
 import { alongRoad, surfaceAt, toHex } from '../client/scene/place.ts';
-import { arrow, arrowsOn, LEADS } from '../client/scene/way.ts';
+import { arrow, arrowsOn, LEADS, RIM, WAY, WAY_EDGE } from '../client/scene/way.ts';
 import { levelById } from '../content/levels.ts';
 import { type Foe, newGame, type State } from '../rules/game.ts';
 import { UNIT } from '../rules/hex.ts';
@@ -40,12 +41,23 @@ describe('the arrows along the road of a boss', () => {
     expect(arrowsOn(LONG, LEADS, true)).toEqual([]);
   });
 
-  it('look up, and point ahead', () => {
-    const at = arrow().getAttribute('position');
-    const corner = (i: number) => new Vector3().fromBufferAttribute(at, i);
-    for (let i = 0; i < at.count; i += 3) {
-      const [a, b, c] = [corner(i), corner(i + 1), corner(i + 2)];
-      expect(b.sub(a).cross(c.sub(a)).y, `side ${i / 3}`).toBeGreaterThan(0);
+  it('look up, and their edges too', () => {
+    for (const rim of [0, RIM]) {
+      const at = arrow(rim).getAttribute('position');
+      const corner = (i: number) => new Vector3().fromBufferAttribute(at, i);
+      for (let i = 0; i < at.count; i += 3) {
+        const [a, b, c] = [corner(i), corner(i + 1), corner(i + 2)];
+        expect(b.sub(a).cross(c.sub(a)).y, `side ${i / 3}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('are seen on a road of any colour and at any hour, by who sees no red as well', () => {
+    const [red, edge] = [WAY, WAY_EDGE].map((colour) => `#${colour.getHexString()}`) as [string, string];
+    for (let grey = 0; grey <= 255; grey++) {
+      const road = `#${grey.toString(16).padStart(2, '0').repeat(3)}`;
+      const best = Math.max(contrastRatio(red, road), contrastRatio(edge, road));
+      expect({ road, isSeen: best >= 3 }).toEqual({ road, isSeen: true });
     }
   });
 });
@@ -65,18 +77,26 @@ describe('a boss in the picture', () => {
   };
 
   it('has its arrows on the ground of its road while it comes in, and then nothing flat at all', () => {
-    const [arrows, ...rest] = show(boss);
+    const [edges, arrows, ...rest] = show(boss);
     expect(rest).toEqual([]);
-    const colour = new Color();
-    arrows?.getColorAt(0, colour);
-    expect(colour.r).toBeGreaterThan(2 * colour.b);
-    const place = new Matrix4();
+    const colourOf = (mesh?: InstancedMesh) => {
+      const colour = new Color();
+      mesh?.getColorAt(0, colour);
+      return colour.getHexString();
+    };
+    expect([colourOf(edges), colourOf(arrows)]).toEqual([WAY_EDGE.getHexString(), WAY.getHexString()]);
+    expect(edges?.count).toBe(arrows?.count);
+    const [place, below] = [new Matrix4(), new Matrix4()];
     for (let i = 0; i < (arrows?.count ?? 0); i++) {
       arrows?.getMatrixAt(i, place);
       const { x, y, z } = new Vector3().setFromMatrixPosition(place);
+      edges?.getMatrixAt(i, below);
+      const edge = new Vector3().setFromMatrixPosition(below);
+      expect([edge.x, edge.z]).toEqual([x, z]);
+      expect(edge.y).toBeLessThan(y);
       const { q, r } = toHex(x, z);
       expect(ROAD.cells).toContainEqual(expect.objectContaining({ q, r }));
-      expect(y).toBeGreaterThan(surfaceAt(LEVEL.map, { q, r }));
+      expect(edge.y).toBeGreaterThan(surfaceAt(LEVEL.map, { q, r }));
       const ahead = new Vector3(0, 0, 0.5).applyMatrix4(place);
       const next = alongRoad(LEVEL.map, ROAD, (ROAD.cells.findIndex((at) => at.q === q && at.r === r) + 1) * UNIT);
       expect(Math.hypot(next.x - ahead.x, next.z - ahead.z)).toBeLessThan(Math.hypot(next.x - x, next.z - z));
