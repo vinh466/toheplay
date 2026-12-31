@@ -802,3 +802,7 @@ Append-only. Newest last.
   failed" in the console, and it was so in every browser: the hub's transactions left Dexie's own after the second
   `await`, so each write stood alone and the pass ended after the first game. The transactions are whole again, and a
   test with three games' saves on a new device holds it.
+- **2027-01-01. `uat` is at #85,** and the master played there as an agent. The hub's first screen still said Thủ Thành:
+  the name there is a picture (`logo`), and only a look at it told. It is drawn anew in the game's own letters by `node
+  tools/logo.ts`. Its other two pictures show the game as it was on 28 December and are taken anew after `td-soft`
+  (S11). The packet [`td-content`](packets/td-content.md) is written.

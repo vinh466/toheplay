@@ -1,0 +1,67 @@
+# Packet td-content: chapters 1 and 2 whole, poison, and three strengths
+
+- **Milestone:** M9 of the [P3 plan](../plan.md); REQ-GAMES-021, REQ-GAMES-022, REQ-GAMES-031.
+- **Tier:** T2. What it brings is decided ([Q-044](../../../questions.md#q-044-how-many-levels-alone-and-how-do-they-grow-harder));
+  how it is done is the master's `[A]`.
+- **Worker:** three parts, a pull request each. A and B may go side by side; C needs B, and the numbers of A.
+- **Depends on:** `td-forms`, `td-soft`.
+- **After it:** the *Stop* in the [plan](../plan.md): the owner plays the first two chapters.
+
+## Goal
+
+Eight levels that one wants to play one after the other, each with a question of its own, for a child as for somebody who
+is good at it.
+
+## Read first
+
+[Levels](../../../product/games/hex-defense.md#levels), [Balance](../../../product/games/hex-defense.md#balance),
+[Towers](../../../product/games/hex-defense.md#towers) and [Bosses](../../../product/games/hex-defense.md#bosses); the
+lab in [the architecture](../../../architecture/hex-defense.md#the-lab); the reports of
+[`td-balance`](td-balance.md), [`td-bosses`](td-bosses.md) and [`td-forms`](td-forms.md).
+
+## Decisions
+
+| # | Point | Proposal `[A]` |
+| --- | --- | --- |
+| **A** | **Three strengths** | |
+| A1 | Where one chooses | On the plate of the island, before the start: "Dễ", "Vừa", "Khó", with what each means in one line. "Vừa" at first, then what was chosen last. A game under way keeps its own. |
+| A2 | What it is | A factor on the level's `strength`, in the state of the game from its start, so that a game, its save and its replay agree. Without it a game is as before. |
+| A3 | "Dễ" must be easy | Half the health misses its target (85 of 100 for the weak bot) on ten of 17 lands, worst where enemies come by several roads. So each level may carry a factor of its own for "Dễ" and "Khó", found by the lab as its strength is; 0.5 and 1.5 hold where it carries none. |
+| A4 | "Khó" must be possible | Aim: the ordinary bot 10 to 25 of 100, the good one at least 60, one kind of tower none. What cannot be reached is said, not hidden by another number. |
+| A5 | Lamps | The third lamp is for a level held at "Khó". A level held at any strength opens the next. "Dễ" is never called less: no word, no greyed lamp. |
+| **B** | **Poison** | |
+| B1 | What it does | One enemy loses health for a while; armour does not help it. It comes with 2.2, whose shells ask for it. Does it add up on one enemy, or only last longer? The lab tries both; the simpler one wins if it is as good. |
+| B2 | Its worth | The targets of the page for every kind of tower: without it the good bot holds a tenth less on 2.2 and 2.4. It must not make cannon or frost needless. |
+| B3 | Its looks | Of the family, soft, known in grey at 44 px; its green is not that of the grass and not that of ground lit by night. A poisoned enemy shows it by more than colour. Three levels; no last form. |
+| **C** | **Three levels** | |
+| C1 | Which | 2.1 Đồi bậc thang, 2.2 Sông và ba cầu, 2.4 Hẻm núi with Đá Tảng, from the sketches of the trial; before and after 2.3, which is in since `td-forms`. Waves of their own, written for the question of the land. |
+| C2 | One new thing each | 2.1 a land larger than the screen; 2.2 poison and several gates; 2.4 brutes and Đá Tảng. The level says its one new thing where one sees it, once, as level 1 does. |
+| C3 | Who has been farther | Levels come in before one that somebody has held. What is held stays held and open; the new ones are open too, for the one after them is held. |
+| C4 | Their numbers | The wishes of the page, each chapter easier at first than the last one's end. 2.3 is searched again with 2.4 after it. |
+| C5 | Their names | As on the page. Whoever builds a level plays it, and says what one feels, not only what the bots win. |
+| **All** | | |
+| D1 | Room first | About 7.8 kB of the first script are the parts of the model reader for what no model of ours has: animation, skeletons, materials that are not baked (`td-soft`, measured). They go when the room is needed. |
+| D2 | A look around | Each part ends with one: what of the picture, the colours or the ways between screens could be softer, done where it is small. |
+| D3 | Left out | Chapters 3 and 4, ghosts, snow by night, challenges, endless; what a raised lamp gives ([Q-072](../../../questions.md#q-072-what-does-a-raised-lamp-give), open). |
+
+## Paths you may change
+
+`games/hex-defense/` but for `package.json`; `apps/play/dev/scenes/hex-defense.ts` and its scenes. Nothing in
+`packages/`, nothing in `apps/*/src`. Pages under `docs/` are the master's.
+
+## Done when
+
+- **Eight levels in order,** each held by the good bot at "Vừa", and the targets of the page met or the miss written
+  down with its reason.
+- **Without a choice nothing changes:** the known games of today's levels end as before but for the version of the rules.
+- **A save from before** opens, keeps its lamps and its game under way.
+- **Poison is wanted:** the lab says so for 2.2 and 2.4, and no other tower has become needless.
+- **Seen:** every new level by day, dusk or night as it is, upright, lying and wide, from afar and near; the plate with
+  the three strengths in both languages at 360 × 640.
+- The first script within 220 kB, the page's [budgets](../../../product/games/hex-defense.md#budgets) with the largest
+  land and its boss.
+- Keys, screen reader, reduced motion; `pnpm check`, conformance and the end-to-end tests pass.
+
+## Report
+
+What each level asks and how it felt to play; the table of the lab; what was dropped; the look around.
