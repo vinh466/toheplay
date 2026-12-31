@@ -1,6 +1,7 @@
 // The first level teaches by being played: one line at a time, beside what it speaks of, gone as soon as that is done.
-// So does the first one with a night, before it falls. It is read off the game as it stands, so nothing of it is in the save, no step can hold anybody up, and whoever knows
-// the game already never sees more than what they have not done yet. After the first lamp the flow no longer asks (game.ts).
+// So does the first one with a night, before it falls. It is read off the game as it stands, so nothing of it is in the
+// save, no step can hold anybody up, and whoever knows the game already never sees more than what they have not done yet.
+// After the first lamp the flow no longer asks (game.ts).
 import { isShooterKind, type TowerKind } from '../content/units.ts';
 import { allowed, type State } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared } from '../rules/hex.ts';

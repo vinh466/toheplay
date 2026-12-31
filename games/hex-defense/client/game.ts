@@ -465,7 +465,8 @@ export function startGame(given: GameOf): Roaming | undefined {
       pace.end();
       if (type === 'wave-cleared') {
         const told = copy.cleared(play.state.wave);
-        showing.sayAWhile(suitPicture() ? `${told} ${copy.simpler}` : told);
+        const isSimpler = suitPicture();
+        showing.sayAWhile(isSimpler ? `${told} ${copy.simpler}` : told, !isSimpler);
       } else {
         play.acting.letGo();
         play.scene.view.goHome();
