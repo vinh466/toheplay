@@ -1092,3 +1092,17 @@ lists those still open.
 - **Options:** 1. the contract lets a game name files that are fetched when wanted; 2. as it is.
 - **Resolution:** with [Q-070](#q-070-are-the-damage-numbers-shown-from-the-start), by the same words. How:
   [ADR-0019](decisions/0019-files-a-game-fetches-when-wanted.md).
+
+### Q-072: What does a raised lamp give?
+
+- **Status:** open.
+- **Raised:** 2026-12-31, by the owner after playing: "à cơ chế đền tốt, tôi thấy nâng cấp đèn khá dễ" (the lamps work
+  well; I find raising them rather easy). Read by the master as cheap `[A]`.
+- **Found:** the price is not what is weak. Two dearer prices changed nothing on level 3, for the bots hardly ever raise
+  a lamp: the good one in 3 of 100 games at today's price. Building the wider light at once for 60 gold, its price
+  today, wins 72 of 100 games, a small lamp for 30 wins 80: a second small one always does more.
+- **Options:** 1. as it is: a raise is for where there is no free cell left beside the road; 2. a raised lamp gives what
+  a second one cannot: at level 3 enemies in its light take a tenth more of every hit, by day too, and the raises cost
+  50 and 80; 3. the same through reach alone: 2, 3 and 4 cells.
+- **Proposal** `[A]`: 2, tried in the lab first, after `td-bosses`. Lamps would then be worth something by day, and
+  "raise this one or build another" would be a real choice. 3 is simpler, but lights most of a small land.
