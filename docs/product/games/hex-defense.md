@@ -276,7 +276,7 @@ that gives the ordinary one its share of wins.
 | The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 86 to 94 on three lands, 73 to 83 on six, 52 to 67 on four where enemies come by two to four roads |
 | The good bot at "Vừa" | always | 100, but for 3.4: 96 and 3.2: **66** |
 | One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half; at "Khó" none |
-| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 33% less, without cannons 36%, without frost 30%; the ordinary one keeps 8, 34 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less. **Cannons on 1.4:** without them 44 instead of 72, with bows alone 2 |
+| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 33% less, without cannons 36%, without frost 30%; the ordinary one keeps 8, 34 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less. **Cannons on 1.4:** without them 44 instead of 72, with bows alone 2; the good one with bows alone 17 |
 | Wins without losing a life, last chapter | at most 40 of 100 | 0 to 25 |
 | How long a game takes | 5 to 20 minutes at 1× | 5 to 13, but for two small lands: 4.1 and 4.9 |
 | Every last form, if they come | worth its price: a good bot with it alone does better than with none | all nine: 8 to 12% more health of the enemies held. Which one is chosen hardly matters yet |
@@ -578,7 +578,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture, by `gzip -9` | 220 kB gz | 219.3 | 209 |
+| Script before the first picture, by `gzip -9` | 220 kB gz | 219.4 | 209 |
 | Script beside and after it | – | 57: what reads the models 21, all screens after the first with the small map and what a tower is worth 19, damage and its figures 8, the sound 4, what shows a night 3, the levels after the first 2 | – |
 | Models | 500 kB gz | 233: land and towers 152, four monsters 58, two bosses 23, near and far; a level asks only for those it has; 407 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.33: all short sounds 0.26, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |
@@ -588,7 +588,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 | To open a map, files there, CPU 6 times slower | 3 s | 0.2 to 0.3 s on that phone, for the land alone | 2.7 s; 3.6 to 4.0 for friends, a sixth to a quarter of it work the game will not do |
 | Draw calls | 60; 70 for the whole of a land for friends | at most 45 on the title, 9 on the islands; 28 for the first level, 44 for the fourth with its boss, up to 57 for a land with a boss in the crowd, 27 to 38 near; **40 to 89** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
 | Triangles, 150 enemies, shadows included | 350,000 | 116,000 to 223,000 whole, 127,000 to 254,000 near; in the picture that draws the shadows again at most 291,000 whole and 335,000 near. With bosses in the crowd at most 338,000. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
-| Script time of a picture, CPU 6 times slower, 95% | 30 ms | with 40 towers firing at once 14 to 17 in the middle of 15 pictures, 26 to 31 the slowest | 24 to 51, not tuned |
+| Script time of a picture, CPU 6 times slower, 95% | 30 ms | with 40 towers firing at once 14 to 17 in the middle of 15 pictures, 26 to 31 the slowest. In the last wave of level 4, with its boss, 46 enemies and 14 towers on the whole land and the HUD, 23, as on level 3 with as many (24); **not counted:** a word new to the HUD sends its whole sheet of letters to the graphics card, 122 to 135 where that is done in software | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | 60 for 20 minutes, no slower when warm; without the HUD, sound and effects, which are still to come. Two gaps of seconds, [not from drawing](../../research/2026-12-30-a-hud-before-code.md#1-the-phone) `[A]` | – |
 | Save | 16 of 64 KiB | about 5 kB | – |
 | Cell one builds on, at the start, 360 px phone | 44 px | 44 | 54 |

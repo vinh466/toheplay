@@ -64,5 +64,41 @@ numbers](../../../research/2026-12-28-borders-campaign-and-bosses.md#7-bosses-an
 
 ## Report
 
-The lab's row for level 4, and for Đá Tảng on its land; what left the first script; how often the ordinary bot falls to
-the boss itself; what the owner should look at.
+Built 2026-12-31; PR #79. **Still to come: the owner's game of level 4:** does she feel like a boss; are the arrows, the
+bar and her sounds right (nobody has heard them but by measure); is it a fair end of the chapter.
+
+| 100 games each, a boss costs 10 lives | 1.4 Vịnh móng ngựa, Mẹ Nhầy | 2.4 Hẻm núi, Đá Tảng, a trial still |
+| --- | --- | --- |
+| Strength | 84 | 51 |
+| The ordinary bot, the good one | 72, 100 | 62, 100 |
+| The weak one at "Dễ" | 86 | 73, below its target as before |
+| Bows alone; without cannons | 2; 44 | 12; 18 |
+| Without losing a life | 4 of the wins | 18 |
+| How long | 8.6 minutes | 11.8 |
+
+- **Mẹ Nhầy asks for cannons through her small ones:** armour 12 and 20 health, five within one cell. More health for
+  them, or for her, did not do it; more shells in the waves were not needed. The edge is sharp: at strength 76 instead
+  of 84 bows alone win 54. The good bot wins 17 of 100 with bows alone, on level 2 all of them.
+- **10 lives, not 15:** of 300 games she got through in 45, and 8 of those were still won; at 15 it was one of 31.
+- **The small ones wear her model,** not the walker's as first built: they have armour and walkers have none.
+- **The red of the arrows is dark, with a pale edge.** No single colour stands 3 to 1 off the road at every hour; one of
+  these two always does.
+- **What left the first script:** how the settings are painted, what a tower is worth, the small map, 16 colours nothing
+  was painted with. It is 219.4 kB as before, so **whoever adds to it next has to make room first.**
+
+**What two readers found.** In the rules nothing: 400 random games with several bosses, saved before every step, ended
+the same. Mended before the merge:
+
+- Three wrong rules that no test would have caught; a boss's bar hidden by a tower's panel on a phone held on its side,
+  and moving when it opened held upright; her fall not told to who listens; a model that failed once not asked for
+  again; the end of a lost game telling what stops the small ones.
+
+**Left**
+
+- **"Khó" is out of balance on this level** (the ordinary bot wins none); it can be chosen only from `td-content` on.
+- **A word new to the HUD** sends the whole sheet of letters to the graphics card. Older than this packet, and it may be
+  nothing on a real phone; to be measured on one, or sent in parts.
+- The note that time slows can lie under a high cell's buttons, where it turns faint. The cross of a tower's panel
+  touches the end of the cannon's sentence. With a card open 30.9% of 412 × 763 is covered, 29.6 before; the page allows
+  26.
+- **Not tried:** a real phone; a person winning the level.

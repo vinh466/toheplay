@@ -361,8 +361,10 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const placed: Placed[] = [];
   const of = (place: Place) => things.filter((thing) => thing.place === place);
 
-  /** Puts a thing there. A box smaller than a finger takes touches beyond what one sees. */
-  /** What is gone, or still to come, only has its room. */
+  /**
+   * Puts a thing there. A box smaller than a finger takes touches beyond what one sees. What is gone, or still to come,
+   * only has its room.
+   */
   function put(thing: Thing, box: Box, more: Partial<Placed> = {}): Box {
     if (thing.isGone) return box;
     const [wide, high] = thing.press ? [Math.max(box.w, finger), Math.max(box.h, finger)] : [box.w, box.h];

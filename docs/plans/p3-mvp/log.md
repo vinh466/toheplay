@@ -749,3 +749,8 @@ Append-only. Newest last.
   only when wanted, and the music of Thủ Thành is the first. A first visit with the music off fetches 1,788 kB instead
   of 2,858 in Chromium. On the way: a new build under an old version could keep the old entry, so the worker fetches it
   anew and the games have new versions (Thủ Thành 0.5.0, Chạm Ghép 0.13.0, `hello` 0.5.0).
+- **2026-12-31. Chapter 1 is whole:** `td-bosses` is built ([report](packets/td-bosses.md#report)). Level 4, "Vịnh móng
+  ngựa", ends with Mẹ Nhầy, who calls five small ones at each quarter of her health; Đá Tảng is made and waits for his
+  gorge. What a boss does is a record and one function, so the other three need no new rules of their own kind. Rules
+  version 6, the game is 0.6.0: a game under way is dropped once, lamps won and settings stay. Next is `td-forms`, which
+  has to make room in the first script before anything else; what a raised lamp should give (Q-072) waits for the owner.
