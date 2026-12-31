@@ -161,8 +161,8 @@ show its road.
 
 | Boss | What it does | Asks for | Lives it costs |
 | --- | --- | --- | --- |
-| **Mẹ Nhầy** | Calls five small ones at each quarter of its health lost, and when it falls | cannons where it will fall | 15 |
-| **Đá Tảng** | Thick armour; runs once half its health is gone | frost with cannons | 15 |
+| **Mẹ Nhầy** | Calls five small ones at each quarter of its health lost, and when it falls; they wear armour and come close together | cannons where it will fall | 10 |
+| **Đá Tảng** | Thick armour; runs once half its health is gone | frost with cannons | 10 |
 | **Song Sinh** | Two, on two roads; one that falls alone stands up again after 8 seconds | the same moment in two places | 10 each |
 | **Dạ Chúa** | Puts out the lamps near it and stops the towers there for 3.5 seconds | towers farther off, not all in one place | 15 |
 | **Vua Gai** | Calls runners, stops towers, then hurries | everything | 20 |
@@ -277,6 +277,11 @@ that gives the ordinary one its share of wins.
 | Wins without losing a life, last chapter | at most 40 of 100 | 0 to 25 |
 | How long a game takes | 5 to 20 minutes at 1× | 5 to 13, but for two small lands: 4.1 and 4.9 |
 | Every last form, if they come | worth its price: a good bot with it alone does better than with none | all nine: 8 to 12% more health of the enemies held. Which one is chosen hardly matters yet |
+
+**"Khó" is not balanced yet** `[A]`: nothing in the game lets one choose a strength so far. In the lab, at one and a
+half times the health, the ordinary bot wins 18 of 100 on 1.3, 4 on 1.2 and none on 1.4, whose good bot wins 38 of 50.
+Fourteen small changes to 1.4 did not bring it near 15 without breaking another target. The packet that brings the
+choice (`td-content`) looks at it again, perhaps with less than 1.5.
 
 Bots compare; people decide. A level is done when someone has lost it once and wanted to try again. If last forms come,
 every level's number is found again with them.

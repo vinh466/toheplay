@@ -96,8 +96,8 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   towers and 400 enemies take 0.6 ms of the 50 ms a step has.
 - **A command** is data: its type, its player, its cell. The same function says whether it is allowed to a button, to
   the rules and to a friend's phone.
-- **The order of a step** is part of the rules: enemies come, walk, reach the keep; shots land, hit, kill, pay; towers
-  aim and shoot; the wave ends. Commands go in before the step.
+- **The order of a step** is part of the rules: enemies come, walk, reach the keep; shots land, hit, kill, pay; bosses
+  do their deeds; towers aim and shoot; the wave ends. Commands go in before the step.
 - **No clock, no chance, no fractions in the rules.** What needs chance takes it from a seed in the state
   (`packages/rules`) *(td-content, endless)*.
 - **A last form is a record, not a kind** *(td-forms,
@@ -110,9 +110,11 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   in the row of orders with friends. The level says whether there are forms and how many of each a player may have
   ([Q-053](../questions.md#q-053-how-many-towers-may-take-the-same-last-form)); a tower without an aim of its own takes
   whom it takes today.
-- **A boss is an enemy with a deed** *(td-bosses)*: one function for each kind, called once a step after the walking. It
-  reads and changes the state and leaves an event for the picture and the sound; the panel's warning and the red arrows
-  read the level's list of waves.
+- **A boss is an enemy with a deed:** a record in `content/units.ts` says which and with what numbers, `rules/deeds.ts`
+  has one function for each kind of deed, and nothing asks for a boss by name. Deeds are done once a step, after the
+  blows have fallen and before the fallen go, so who falls still does its last. The state holds how often it was done,
+  only on who did one, so games without bosses stay the same byte for byte. Each deed leaves an event for the picture
+  and the sound; the warning and the red arrows read the level's list of waves.
 - **Gold is given out in one place** *(td-coop)*: when an enemy falls, from the damage each player did to it, in whole
   numbers; what does not divide goes to the one who struck last. A level names the way of sharing, so alone and together
   run the same code.
