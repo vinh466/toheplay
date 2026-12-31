@@ -30,16 +30,16 @@ numbers](../../../research/2026-12-28-borders-campaign-and-bosses.md#7-bosses-an
 | --- | --- | --- |
 | B1 | Two now, three later | Mẹ Nhầy and Đá Tảng close chapters 1 and 2. Song Sinh, Dạ Chúa and Vua Gai come with the levels that need them (`td-content-2`) or with friends (`td-coop`): until then their code would be played by nobody. |
 | B2 | Room first | The first script has 0.6 kB left. Before anything is added, at least 2 kB leave it: what plays the worth of a tower for its card, the small map, or what the builder finds. |
-| B3 | A boss is an enemy | A record in `content/` like the others, with a deed: one function for each deed, called once a step after the walking. No code asks for a boss by name. Whole numbers, no chance. |
-| B4 | Mẹ Nhầy | At each quarter of her health lost, and when she falls, five small slimes come out where she stands. They cost a life each, give no gold, and die in one cannonball. Struck through two quarters at once she calls twice. |
-| B5 | Đá Tảng | Armour that takes 14 off every hit; from half its health on it walks twice as fast. The trial's numbers are where the lab begins. |
-| B6 | It costs lives, not the game | 15 of 20. |
+| B3 | A boss is an enemy | A record in `content/` like the others, with a deed: one function for each deed, called once a step after the blows have fallen. No code asks for a boss by name. Whole numbers, no chance. |
+| B4 | Mẹ Nhầy | At each quarter of her health lost, and when she falls, five small slimes come out where she stands. They cost a life each and give no gold. They come out close together and tough enough that single arrows are too slow for them, while two cannonballs take them all: that is how she asks for cannons. Struck through two quarters at once she calls twice. |
+| B5 | Đá Tảng | Armour that takes 14 off every hit; from half its health on it walks twice as fast. His health is what lets the gorge meet its wish; the trial's was too much. |
+| B6 | It costs lives, not the game | 10 of 20. It was 15, but by the time she comes the ordinary bot has 12 left: of 31 games in which she got through it won one. |
 | B7 | Told a wave ahead | The plate of the wave before names it; the full plate says what it does in one line, as for the others. When it comes, red arrows run once along its road. No line says how to beat it. |
 | B8 | Its bar | One wide bar below the waves, in the place the HUD keeps for it (Q-068), with a mark at each quarter where something happens. Not a second one over its head. |
-| B9 | The look | From the free pack the others are from (CC0), about twice as large as a brute, its own way to walk and fall. Told apart from the slime by shape, not size alone. A file of its own, asked for with its level. |
+| B9 | The look | From the free pack the others are from (CC0), half again as wide as a brute, so that it fills its cell and hides no tower, its own way to walk and fall. Told apart from the slime by shape, not size alone. A file of its own, asked for with its level. |
 | B10 | Sound | One sound when it comes, one for the deed, one when it falls, from the packs already credited. |
 | B11 | The level | The land of the trial, ten waves, dusk, Mẹ Nhầy in the last. Its strength from the lab, wish 75; its name and question; its lamps as for the others. |
-| B12 | Raising a lamp costs more | 30, then 50 and 80 instead of 30 and 50. The owner found raising lamps "khá dễ" (rather easy), read here as cheap: to the third level it costs 80, a bow 170, a cannon 260. In this packet, since it changes the rules' version anyway; one commit of its own, so it is easily taken back. |
+| B12 | Raising a lamp costs more | **Withdrawn** the same day. It was to be 50 and 80 instead of 30 and 50. But a second lamp for 30 does more than any raise, so a dearer raise makes a weak choice weaker. What a raised lamp should give is asked in [Q-072](../../../questions.md#q-072-what-does-a-raised-lamp-give). |
 
 ## Paths you may change
 
