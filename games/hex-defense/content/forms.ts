@@ -28,7 +28,10 @@ export interface LastForm extends Shooter {
   readonly fire?: { readonly damage: number; readonly every: number; readonly lasts: number };
   /** Whom its frost holds stands still for so many steps first. */
   readonly stops?: number;
-  /** Whoever wears its ice is hurt so much more by every tower, in percent. */
+  /**
+   * Its ice is brittle: who wears it is hurt so much more by every tower, in percent. Any frost that holds them longer
+   * keeps that ice, and it stays this tower's (rules/blows.ts).
+   */
   readonly brittle?: number;
 }
 

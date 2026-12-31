@@ -81,8 +81,20 @@ is in the [architecture](../../../architecture/hex-defense.md#3-state-commands-e
 - **By the card is not shown to be better than blindly** (1.2%, give or take 5), as in the trial.
 - **With forms the weak bot wins 40 of 100 instead of 10**, the ordinary one 76 instead of 67: every level that opens
   them needs its strength found again.
+- **On one land, 3.2, forms of cannon and frost are hardly ever taken:** there the good bot has learnt to buy bows
+  alone. The mean of those six may be half a point too low `[A]`.
+- **No new version of the rules:** no game under way is dropped. `tools/known.ts` lets the numbers of forms change
+  freely until a level opens them.
 - **More than asked:** the Studio opens a level with `options` and keeps them.
 
 For the second half: events carry `form`, a blow of a fire `isFire`; fires are drawn from `state.fires`, standing still
 from `standsStill`, brittle ice from `foe.brittle`; the panel asks `formsFor`, `allowed` and `aimOf`; `client/play.ts`
-still begins a game without what was chosen. Q-055, no lamps with other rules, is part of it.
+still begins a game without what was chosen. Q-055, no lamps with other rules, is part of it. The second reader adds:
+
+- **One good bot, not two:** only `tools/forms.ts` lets it practise when to finish a tower; `tools/balance.ts` and the
+  Studio do not. To be the same before a level's strength is found with forms.
+- **The panel shows the aim that holds:** a tower told "nearest to the keep" before it becomes Mắt Cú stays so.
+- **The card may promise too little for Nỏ Thần:** it watches the road as far as the tower reaches, not as far as the
+  bolt flies; in the middle 0.97 of what the game does, at worst 0.76.
+- **`test/shaders.test.ts` sees only `new …Material(`:** a `Sprite` or `Points` without a material of its own would pass
+  it and stay unseen in the build.

@@ -80,14 +80,17 @@ export const playKnown = (): Known => ({
   ),
 });
 
+/** While no level of the game opens last forms nobody has a game with them, and their numbers may still change freely. */
+const HAS_FORMS = LEVELS.some(({ options }) => options);
+
 /**
  * The games that are played in another way though their level is the same: the rules changed. A changed level needs no
  * new version of the rules, because a save names its level's content too.
  */
-export const changedByRules = (old: Known, now: Known): string[] =>
+export const changedByRules = (old: Known, now: Known, hasForms = HAS_FORMS): string[] =>
   Object.entries(now.levels).flatMap(([id, level]) => {
     const before = old.levels[id];
-    if (!level || before?.hash !== level.hash) return [];
+    if (!level || before?.hash !== level.hash || (id === WITH_FORMS.id && !hasForms)) return [];
     return Object.keys(level.games)
       .filter((name) => name in before.games && before.games[name] !== level.games[name])
       .map((name) => `${id}, ${name}`);

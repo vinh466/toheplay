@@ -1,7 +1,7 @@
 // The bench of the balance: the campaign as the game's page draws it, on the sixteen lands of the trial. Most of them
 // are no levels of the game yet (td-content), but numbers that hold on one small island only are worth little. One that
 // has become a level is played as that, and no more here. All of the bench is by day: a night is made for its level.
-// Last forms join with their packet; bosses where the table names one, the others with the packets that bring them.
+// No land opens last forms (tools/forms.ts asks what those are worth); bosses where the table names one, the others with the packets that bring them.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { CHOOSES } from '../bots/forms.ts';

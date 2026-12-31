@@ -140,6 +140,8 @@ one, once the level is enough). Names and what each does are `[A]`.
   meant for; whether the place should decide more is settled once people have played them.
 - **Forms of cannon and frost come into their own late:** most of what they add comes in the last third of a game. Frost
   is the weakest measured over a whole one, and stays so, for made stronger it would decide the last waves alone `[A]`.
+- **Brittle ice stays brittle while they wear any** `[A]`: plain frost farther on keeps it, and it counts as the work of
+  the Băng Giòn that made it. So one of them serves the whole road.
 - **Whom a tower aims at** a player may say where the map allows it: nearest to the keep, the strongest, nearest to the
   tower, last of the line ([Q-054](../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at)).
 - **Which level brings them** is not chosen: a level brings one new thing, and [the levels](#levels) do not name the

@@ -302,7 +302,7 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
 - **The first picture waits for little script.** What a land at rest does not show, and the game can do without if it
   does not come, is a file of its own, asked for after it: all other screens and their words, the sound. Acting on a
   cell is not such a thing. Parts of Three.js's shaders that no material of the game takes in are left out of the build
-  (`vite.config.ts`), 7 kB; `test/shaders.test.ts` looks into the shader of each material the game makes, and the
+  (`vite.config.ts`), 11 kB; `test/shaders.test.ts` looks into the shader of each material the game makes, and the
   build fails if Three.js names a part otherwise.
 - **The levels after the first are one file of their own,** asked for at once beside the models; nobody waits for it, and
   a new level adds nothing to the first script. The first is in it (`content/first.ts`), so a first-time player needs no
@@ -464,9 +464,9 @@ file and everything into `test/balance.json`; `--try 'shell.armour=16'` plays wi
   one that does something new needs a line in the judge.
 - **The judge is held against the game:** for towers here and there, what it expects is in the middle within a third of
   what the game does, and never three times off. Without that the lab would measure the bot's mistakes.
-- **A good player has practised.** It plays a few games leaning towards one kind or away from it, and when to finish one
-  tower before building the next, and keeps what went farthest; that is how it finds that frost and cannons are worth
-  more together.
+- **A good player has practised.** It plays a few games leaning towards one kind or away from it, and keeps what went
+  farthest; that is how it finds that frost and cannons are worth more together. In the lab of the last forms, and only
+  there yet, it also practises when to finish one tower before the next (`bots/practice.ts`).
 - **A last form is weighed like any other tower,** by its numbers, and corrected by what the card says of it on that
   cell (`bots/forms.ts`). The weak player does not read cards and takes what chance names.
 - **What a form is worth** is asked by `tools/forms.ts`: how much more health the good player holds with that form alone

@@ -403,6 +403,22 @@ describe('a fire', () => {
     expect(state).not.toHaveProperty('fires');
     expect(wait).toBeGreaterThan(0);
   });
+
+  it('is no work of a tower that was built where the one that left it was sold', () => {
+    const state = field([{ along: HERE }], [[spot, id]]);
+    const [foe] = state.foes as [Foe];
+    foe.still = 100_000;
+    until(state, 'landed');
+    command(LEVEL, state, { type: 'sell', ...at(spot) });
+    state.shots = [];
+    raise(state, spot, 'arrow');
+    // It never shoots, so all that is told of it would be the fire's.
+    for (const tower of state.towers) tower.cooldown = 100_000;
+    const { health } = foe;
+    for (let i = 0; i < fire.lasts; i++) step(LEVEL, state);
+    expect(foe.health).toBeLessThan(health);
+    expect(state.tally?.towers[hexKey(spot)]).toMatchObject({ wave: 0, all: 0 });
+  });
 });
 
 describe('who is stopped', () => {

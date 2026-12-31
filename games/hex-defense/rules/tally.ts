@@ -83,10 +83,11 @@ export function noteWave(state: State): void {
   for (const work of Object.values(tally.towers)) work.wave = 0;
 }
 
-export function noteBuilt({ tally, shots, step }: State, cell: Hex): void {
+export function noteBuilt({ tally, shots, fires = [], step }: State, cell: Hex): void {
   if (!tally) return;
   const work: Work = { wave: 0, all: 0, felled: 0 };
-  if (shots.some(({ from }) => sameHex(from, cell))) work.since = step;
+  // What the tower that stood here before has in the air, or burning on the road, is not this one's work.
+  if ([...shots, ...fires].some(({ from }) => sameHex(from, cell))) work.since = step;
   tally.towers[hexKey(cell)] = work;
 }
 
