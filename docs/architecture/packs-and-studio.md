@@ -63,8 +63,8 @@ Parts not in the code name the packet that brings them, in *italics*.
   that a changed form is version 2, with code that reads both.
 - **`node tools/seal.ts`** names a file again after a change; a test fails if someone forgets.
 - **Which levels are built in, and in which order,** is `content/order.json`, a list of ids. `content/files.ts` is made
-  from it (`pnpm --filter @toheplay/game-hex-defense list`), for a build takes only what a file names; a test fails when
-  it is out of date.
+  from it (`pnpm --filter @toheplay/game-hex-defense run list`), for a build takes only what a file names; a test fails
+  when it is out of date.
 - **A level that is not whole** is a file of its own kind, `thu-thanh/unfinished`: the same form, with the last good
   cells beside the sketch as it is now. Only the Studio opens it; the game and the shelf refuse it.
 - **Other kinds later:** `thu-thanh/numbers` for the table of towers and enemies. Every level is played by machines

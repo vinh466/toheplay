@@ -131,3 +131,18 @@ still begins a game without what was chosen. Q-055, no lamps with other rules, i
   bolt flies; in the middle 0.97 of what the game does, at worst 0.76.
 - **`test/shaders.test.ts` sees only `new …Material(`:** a `Sprite` or `Points` without a material of its own would pass
   it and stay unseen in the build.
+
+## As built: the second half (2027-01-01)
+
+- **What a player meets:** the fifth island, Đường tách đôi, with all nine forms, each once, and the choice of aim. A
+  crown over a tower says that it can take one; the sheet shows each form at work before it is paid for. "Luật của ván"
+  under Cài đặt lets one play without forms, with two of each three, or with any number of each; such a game gives no
+  lamps and says so.
+- **What it costs:** 1.2 kB of the first script (limit 220 kB); script for a picture at a sixth of the speed 14.5 ms
+  with nine forms, 40 towers and 114 enemies (at most 30); 57 draws with nine forms and six kinds of enemy (at most 60).
+  A boss on the busiest land with forms may pass 60: not counted, and `tools/measure.ts` has no forms, so CI would not
+  see it. For `td-content`.
+- **Missed** `[A]`: weak players take a form in 56 of 100 games, 75 were wished; the film shows the one tower without
+  its neighbours; the panel comes after the first picture and says that it is loading if it is asked for sooner.
+- **Left for `td-soft` or later:** the rules open from Cài đặt only, not yet from the island's plate; a free game that
+  is won offers no next island.

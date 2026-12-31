@@ -806,3 +806,7 @@ Append-only. Newest last.
   the name there is a picture (`logo`), and only a look at it told. It is drawn anew in the game's own letters by `node
   tools/logo.ts`. Its other two pictures show the game as it was on 28 December and are taken anew after `td-soft`
   (S11). The packet [`td-content`](packets/td-content.md) is written.
+- **2027-01-01. The last forms are in the game**
+  ([`td-forms`](packets/td-forms.md#as-built-the-second-half-2027-01-01)), with a fifth level that brings them, Đường
+  tách đôi. Which level brings them was the master's choice after the lab (F7), `[A]`; the owner may change it. Its
+  waves are its own from the sixth on, for with the trial's bows alone won nearly every game that all kinds won.
