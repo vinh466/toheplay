@@ -32,6 +32,8 @@ export interface PlayData {
   readonly lives: number;
   readonly towers: Level['towers'];
   readonly look: Look;
+  /** What the map allows beyond that (rules/options.ts), as its file says it. */
+  readonly options?: Readonly<Record<string, unknown>>;
 }
 
 export interface Document {
