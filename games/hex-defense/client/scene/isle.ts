@@ -76,8 +76,10 @@ const burning = ({ q, r }: Hex): State['towers'][number] => ({
 
 /** An island is as large as another on the glass: so few dots are enough for its shadows. */
 const SHADOW_DOTS = 512;
-/** What lies in mist has so much of the mist's colour. */
-const PALE = 0.1;
+/** What lies in mist has so much of the mist's colour; and of the mist over the land itself there is so much. By day it
+ * would take the land's colours away, which are what makes one curious. */
+const PALE: Readonly<Record<Hour, number>> = { day: 0, dusk: 0, night: 0.1 };
+const OVER_LAND: Readonly<Record<Hour, number>> = { day: 0.6, dusk: 0.6, night: 1 };
 const WHITE = new Color('#ffffff');
 const mistAt = (hour: Hour): Color => LIGHTS[hour].shallow.clone().lerp(WHITE, hour === 'night' ? 0.25 : 0.4);
 
@@ -108,10 +110,13 @@ function mistShape({ left, top, wide, high, each }: Shore): BufferGeometry {
  * A bank of cloud, wide and round, thickest by the shore and on the side one looks from. `drift`: how far it went, and
  * `seed` where this island's begins.
  */
-const mistOf = (pale: Color, seed: number, { shore, area }: Pick<ReturnType<typeof layShore>, 'shore' | 'area'>) =>
+const mistOf = (hour: Hour, seed: number, { shore, area }: Pick<ReturnType<typeof layShore>, 'shore' | 'area'>) =>
   new ShaderMaterial({
     ...{ transparent: true, depthWrite: false },
-    uniforms: { shore, area, pale: { value: pale }, drift: { value: 0 }, seed: { value: seed } },
+    uniforms: {
+      ...{ shore, area, pale: { value: mistAt(hour) }, land: { value: OVER_LAND[hour] } },
+      ...{ drift: { value: 0 }, seed: { value: seed } },
+    },
     vertexShader: `attribute float strength;
 varying vec3 vSpot;
 varying float strength_;
@@ -123,6 +128,7 @@ void main() {
     fragmentShader: `uniform sampler2D shore;
 uniform vec4 area;
 uniform vec3 pale;
+uniform float land;
 uniform float drift;
 uniform float seed;
 varying vec3 vSpot;
@@ -137,7 +143,7 @@ void main() {
   float round_ = edge.x * edge.y * (1.0 - smoothstep(0.55, 1.05, length((part - 0.5) * 2.0) + (0.5 - cloud) * 0.5));
   float coast = 1.0 - smoothstep(0.0, 3.6, away);
   float thick = smoothstep(0.4, 0.9, cloud + coast * 0.2 + smoothstep(0.1, 0.9, part.y) * 0.22);
-  gl_FragColor = vec4(pale, 0.66 * strength_ * round_ * thick);
+  gl_FragColor = vec4(pale, 0.66 * strength_ * (strength_ < 0.9 ? land : 1.0) * round_ * thick);
 #include <colorspace_fragment>
 }`,
   });
@@ -231,7 +237,6 @@ function makeIsle(of: Made, pieces: Pieces, isFine: () => boolean, changed: () =
   const night = light?.night ?? noNight();
   const materials = createMaterials(palette, lamps, night);
   const lanterns = !map ? [{ q: 0, r: 0 }] : light ? lanternsOf(map) : [];
-  const mistColour = mistAt(hour);
   let isMisty = false;
   let water: Water | undefined;
   let laid: ReturnType<typeof layShore> | undefined;
@@ -241,7 +246,7 @@ function makeIsle(of: Made, pieces: Pieces, isFine: () => boolean, changed: () =
 
   function paint(): void {
     palette.paint(hour, hour, 1, season);
-    if (isMisty) fade(palette.image, mistColour.clone().convertLinearToSRGB(), PALE);
+    if (isMisty) fade(palette.image, mistAt(hour).convertLinearToSRGB(), PALE[hour]);
   }
   /** Its sun, which goes with all else that the graphics card holds. */
   function wake(): void {
@@ -282,7 +287,7 @@ function makeIsle(of: Made, pieces: Pieces, isFine: () => boolean, changed: () =
     water = createWater(scene, laid, night, true);
     water.paint({ ...LIGHTS[hour], sky: seaAt(hour) });
     night.dark.value = LIGHTS[hour].dark;
-    mist = new Mesh(mistShape(shore), mistOf(mistColour, bounds.reach % 7, laid));
+    mist = new Mesh(mistShape(shore), mistOf(hour, bounds.reach % 7, laid));
     // It lies on the water, so it comes after it.
     mist.renderOrder = 1;
     mist.visible = isMisty;

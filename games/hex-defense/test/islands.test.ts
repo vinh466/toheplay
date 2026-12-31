@@ -86,7 +86,8 @@ describe('the sea of islands', () => {
     for (const { geometry, material } of all(sea ? [sea] : []))
       for (const one of [geometry, material as Material]) wait(one);
     for (const { geometry } of all(isles)) wait(geometry);
-    expect(waiting.size).toBeGreaterThan(8);
+    // Two shapes and two paints of the sea, and the land and the water of the chosen island and of the next.
+    expect(waiting.size).toBeGreaterThanOrEqual(8);
     islands.dispose();
     expect(waiting.size).toBe(0);
   });

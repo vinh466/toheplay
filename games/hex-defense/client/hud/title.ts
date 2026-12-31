@@ -64,8 +64,8 @@ function whole(kit: Kit): boolean {
 
   const { rows } = name.face;
   const longest = Math.max(...rows.map((row) => [...row].length));
-  // The second row stands half a tile to the right, as cells do.
-  const letterIn = (room: number) => Math.min(isLow ? 25 : 33, room / (2 * WIDE * 1.03 * (longest + 0.5)));
+  // With air at both sides of the longest row.
+  const letterIn = (room: number) => Math.min(isLow ? 25 : 33, (room * 0.88) / (2 * WIDE * 1.03 * longest));
   const highOf = (letter: number) => letter * (2 + 1.62 * (rows.length - 1));
 
   // The longest name, that of the way out, is to stand in one line with air beside it.
@@ -93,7 +93,7 @@ function whole(kit: Kit): boolean {
   const all = isTwo ? highOf(letter) + GAP + noteHigh(lines) : column;
   // As far to the left as its widest part lets it, for the keep is in the middle of the land.
   const noteWide = lines.length > 0 ? Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28 : 0;
-  const nameWide = 2 * WIDE * 1.03 * letter * (longest + 0.5);
+  const nameWide = 2 * WIDE * 1.03 * letter * longest;
   const widest = isTwo ? own : Math.max(nameWide, noteWide, goWide, 3 * pitch);
   const middle = isUpright ? (left + right) / 2 : left + widest / 2 + (shape === 'wide' ? 40 : isTwo ? 0 : 12);
   const from = top + Math.max(0, (spaceH - all) * (isUpright ? 0.12 : 0.5));

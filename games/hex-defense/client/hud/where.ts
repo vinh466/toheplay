@@ -57,6 +57,8 @@ export interface Placed extends Thing {
   readonly lines?: readonly string[];
   /** What is at the chosen cell lies over it, so it steps back. */
   readonly isFaint?: boolean;
+  /** It has no place of its own to be seen at: only who points at it or comes to it with the keys sees it. */
+  readonly isQuiet?: boolean;
   /** How far down in the panel each of its parts begins. What there is no room for is not in it. */
   readonly parts?: Readonly<Partial<Record<Part, number>>>;
   /** Where the tail of a tip points to; a tip without room beside what it speaks of has none. */

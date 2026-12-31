@@ -21,8 +21,8 @@ export interface Spot {
 }
 export interface OpenSea {
   readonly scene: Scene;
-  /** How far the lights of the way have wandered, in seconds. */
-  drift(time: number): void;
+  /** How far the lights of the way have wandered, in seconds, and up to where the way is seen: not under the plate. */
+  drift(time: number, lowest: number): void;
   dispose(): void;
 }
 
@@ -133,15 +133,19 @@ void main() {
     }),
   );
   const drift = { value: 0 };
+  const lowest = { value: 0 };
   const way = new Mesh(
     wayShape(spots, isLit),
     new ShaderMaterial({
       ...{ transparent: true, depthWrite: false, depthTest: false, side: DoubleSide },
-      uniforms: { drift, warm: { value: new Color('#ffcf7a') }, cold: { value: new Color('#cfe6f2') } },
+      uniforms: { drift, lowest, warm: { value: new Color('#ffcf7a') }, cold: { value: new Color('#cfe6f2') } },
       vertexShader: `attribute vec4 way;
+uniform float lowest;
 varying vec4 vWay;
+varying float vUp;
 void main() {
   vWay = way;
+  vUp = lowest - position.z;
   ${VERTEX}
 }`,
       // Beads of light, near enough to one another to be a line; a brighter place wanders along what is lit.
@@ -149,6 +153,7 @@ void main() {
 uniform vec3 warm;
 uniform vec3 cold;
 varying vec4 vWay;
+varying float vUp;
 void main() {
   float bead = length(vec2((fract(vWay.x * 3.4) - 0.5) * 0.59, vWay.y));
   float dot_ = 1.0 - smoothstep(0.06, 0.13, bead);
@@ -156,7 +161,7 @@ void main() {
   float glow = exp(-bead * bead * 20.0) * 0.4 + exp(-vWay.y * vWay.y * 13.0) * 0.26;
   float light = mix(dot_ * 0.38, (dot_ + glow) * wave, vWay.w);
   light *= smoothstep(0.12, 0.3, vWay.z) * (1.0 - smoothstep(0.7, 0.88, vWay.z));
-  gl_FragColor = vec4(mix(cold, warm, vWay.w), light);
+  gl_FragColor = vec4(mix(cold, warm, vWay.w), light * clamp(vUp + 1.0, 0.0, 1.0));
 #include <colorspace_fragment>
 }`,
     }),
@@ -166,8 +171,9 @@ void main() {
   scene.add(water, way);
   return {
     scene,
-    drift(time) {
+    drift(time, end) {
       drift.value = time;
+      lowest.value = end;
     },
     dispose() {
       for (const { geometry, material } of [water, way]) {

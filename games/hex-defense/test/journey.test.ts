@@ -111,15 +111,13 @@ describe('the islands', () => {
         );
     it(`shows the names of ${count} where they are, and those of the neighbours`, () => {
       const wide = { width: 1280, height: 760, insets: none, measure: 1 };
-      // On a phone on its side the plate of the chosen one may lie on the name of the next.
       const low = { ...phone, width: 844, height: 390 };
-      for (const [glass, most] of [
-        [phone, 3],
-        [wide, 3],
-        [low, 2],
-      ] as const) {
-        const seen = ids(on(list('vi', glass, Math.min(1, count - 1), false), glass));
-        expect(seen).toEqual(expect.arrayContaining(levels.slice(0, most).map((_, i) => `isle-${i}`)));
+      for (const glass of [phone, wide, low]) {
+        const placed = on(list('vi', glass, Math.min(1, count - 1), false), glass);
+        expect(ids(placed)).toEqual(expect.arrayContaining(levels.slice(0, 3).map((_, i) => `isle-${i}`)));
+        // One whose name would lie over its land is there for the keys and the finger, but only upright.
+        const quiet = placed.filter(({ isQuiet }) => isQuiet).map(({ id }) => id);
+        expect(quiet).toEqual(glass === phone && count > 1 ? ['isle-0'] : []);
       }
     });
   }

@@ -55,12 +55,15 @@ export const ACROSS = 6.4;
 /** The last of them is still to come, and farther off. */
 const FARTHER = 3.6;
 /** From one to the next: along the way, and to the side in turn. Upright the way goes up, else to the right. */
-const UPRIGHT = { along: 7.8, aside: 1.55 } as const;
-const SIDEWAYS = { along: 7, aside: 1.3 } as const;
+const UPRIGHT = { along: 8.8, aside: 1.7 } as const;
+const SIDEWAYS = { along: 7, aside: 1 } as const;
 /** Points for one of the sea's lengths, at most. */
 const LARGEST = 76;
-/** An island and its water reach so far around its middle. */
+/** An island and its water reach so far around its middle, and the land itself so far up from it. */
 const REACH = 4.6;
+const HALF_HIGH = 3;
+/** Up to this many of the HUD's points the plate leaves nothing free beside it. */
+const NARROW = 470;
 /** Making one takes no longer of a picture than this, or than one step. */
 export const MAKING_MS = 6;
 const DIVE_MS = 620;
@@ -157,7 +160,10 @@ export function createIslands(
     aim(camera, view);
     const seen = pictured(view, width, height, room);
     const time = calm ? 0 : drifted;
-    sea?.drift(time);
+    // On a narrow glass the plate is as wide as it is, and what lies all under it would only show as a strip below.
+    const isNarrow = isUpright && width < NARROW * unit;
+    const lowest = isNarrow ? view.z + freeHeight() / scale(view.cell) / Math.sin(TILT) / 2 + HALF_HIGH : Infinity;
+    sea?.drift(time, isNarrow ? lowest - HALF_HIGH : 1e4);
     // One picture of many: the sea first, then the islands, each over what is behind it.
     renderer.autoClear = false;
     if (sea) renderer.render(sea.scene, camera);
@@ -167,6 +173,7 @@ export function createIslands(
         ({ at, isle }) =>
           isle.isReady && Math.abs(at.x - seen.x) < seen.across + REACH && Math.abs(at.z - seen.z) < seen.down + REACH,
       )
+      .filter(({ at }) => at.z < lowest)
       .toSorted((a, b) => a.at.z - b.at.z);
     for (const { index, at, isle } of inSight) {
       const shore = shores[index];

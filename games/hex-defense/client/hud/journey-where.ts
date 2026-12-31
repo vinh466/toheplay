@@ -2,7 +2,18 @@
 // speaks of. Pure, like where.ts, and asked by the same test about every glass.
 import type { Known } from './journey.ts';
 import type { Thing } from './what.ts';
-import { type Box, broken, FONTS, type Font, type Glass, type Kit, type Placer, type Sides, shapeOf } from './where.ts';
+import {
+  type Box,
+  broken,
+  FONTS,
+  type Font,
+  type Glass,
+  type Kit,
+  type Placer,
+  type Shape,
+  type Sides,
+  shapeOf,
+} from './where.ts';
 
 const GAP = 8;
 const WIDE = 0.9;
@@ -16,27 +27,30 @@ export const ENDING = { x: 18, y: 16, title: 29, line: 19, about: 24 } as const;
 /** The full coming wave: its head, the air under the line that tells of the last one or before it in the head, and what is
  * free at the right of the button that closes it. */
 export const SCOUT = { head: 48, past: 7, beside: 14, close: 6 } as const;
-export const HARBOUR = { x: 14, y: 14, name: 28, line: 18 } as const;
+export const HARBOUR = { x: 14, y: 14, name: 28, line: 18, button: 66 } as const;
+/** An island's name, and its lamps under it. */
+export const ISLE = { name: 21, lamps: 15, apart: 15 } as const;
 
-/** A name goes up so far from under its island where the plate is in the way: farther up it would be another's. */
+/** Where the plate covers the near shore of an island, what one presses goes up so far from under it: farther up it would
+ * be another's. By more than a little the name would lie over the land, so it is not seen there. */
 const CREEPS = 130;
+const LITTLE = 14;
 
 const apart = (a: Box, b: Box): boolean => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
 const inside = (a: Box, b: Box): boolean =>
   a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
 const sum = (list: readonly number[]) => list.reduce((all, one) => all + one, 0);
 
-/** How wide the plate of the chosen island is, on a glass `w` wide, in the HUD's points. */
-const plateWide = (w: number, isUpright: boolean): number => (isUpright ? 430 : Math.min(340, w * 0.5));
+/** How wide the plate of the chosen island is. On a low glass all of it is in one row. */
+const PLATE: Readonly<Record<Shape, number>> = { upright: 430, wide: 340, low: 660 };
 
 /** What of the glass the sea leaves to the HUD while one sails, in the page's points. */
 export function seaRoom({ width, height, insets, measure }: Glass): Sides {
-  // On a low glass the plate stands beside the islands, else under them.
-  const isBeside = shapeOf(width / measure, height / measure) === 'low';
+  const isLow = shapeOf(width / measure, height / measure) === 'low';
   return {
-    top: insets.top + 58 * measure,
-    right: insets.right + (isBeside ? (plateWide(width / measure, false) + 16) * measure : 0),
-    bottom: insets.bottom + (isBeside ? 12 : 178) * measure,
+    top: insets.top + (isLow ? 20 : 58) * measure,
+    right: insets.right,
+    bottom: insets.bottom + (isLow ? 122 : 178) * measure,
     left: insets.left,
   };
 }
@@ -164,85 +178,86 @@ function standIslands(kit: Kit, harbour: Thing): void {
   const corner = (id: string) => of('corner').find((thing) => thing.id === id);
   for (const thing of of('ground')) put(thing, { x: 0, y: 0, w, h });
 
-  const isUpright = shape === 'upright';
-  const wide = Math.min(plateWide(w, isUpright), right - left);
-  // Lying, the plate has the right side to itself, and the rest stands over the sea.
-  const end = isUpright ? right : right - wide - GAP;
-
+  const wide = Math.min(PLATE[shape], right - left);
   const back = corner('back');
   if (back) put(back, hex(left + inward, top + TILE, TILE));
-  const [note] = of('note');
-  if (note?.face.as === 'note') {
-    const lines = broken(note.face.text, Math.min(430, end - left) - 28, FONTS.note, widthOf);
-    const long = Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28;
-    put(note, { x: (left + end - long) / 2, y: top + 2 * TILE + GAP, w: long, h: lines.length * 18 + 10 }, { lines });
-  }
-
-  // The plate of the chosen one: its name between the two that lead to its neighbours, and under it what to do.
-  const [before, after] = [corner('before'), corner('after')];
-  const inner = wide - 2 * HARBOUR.x - (before || after ? 4 * inward + 2 * GAP : 0);
-  const title = broken(harbour.face.name, inner, FONTS.title, widthOf);
-  // On a very low glass the hint has no room, and is still read aloud.
-  const isBare = bottom - top < title.length * HARBOUR.name + 150;
-  const lines = isBare ? [] : balanced(harbour.face.hint, inner, FONTS.line, widthOf);
-  const words = title.length * HARBOUR.name + lines.length * HARBOUR.line;
-  const [sail] = of('next');
-  const line = sail?.face.as === 'button' && sail.face.line ? sail.face.line : '';
-  const under = line ? broken(line, wide - 2 * HARBOUR.x - 60, FONTS.about, widthOf) : [];
-  const sailHigh = Math.max(56, finger) + 15 * Math.max(0, under.length - 1);
-  const headHigh = Math.max(words, 2 * TILE);
-  const high = 2 * HARBOUR.y + headHigh + 10 + sailHigh;
-  const [x, y] = [isUpright ? (w - wide) / 2 : right - wide, bottom - high];
-  const plate = { x, y, w: wide, h: high };
-  put(harbour, plate, { title, lines });
   const lit = corner('sum');
   if (lit?.face.as === 'sum') {
     const long = widthOf(lit.face.text, FONTS.first) + 48;
-    // On a very low glass the plate reaches up to it.
-    const isOver = y >= top + 43 + GAP;
-    put(lit, { x: (isOver ? right : end) - long, y: top + 7, w: long, h: 36 });
+    put(lit, { x: right - long, y: top + 7, w: long, h: 36 });
   }
-  const middle = y + HARBOUR.y + headHigh / 2;
+  const [note] = of('note');
+  if (note?.face.as === 'note') {
+    const lines = broken(note.face.text, Math.min(430, right - left) - 28, FONTS.note, widthOf);
+    const long = Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28;
+    put(note, { x: (left + right - long) / 2, y: top + 2 * TILE + GAP, w: long, h: lines.length * 18 + 10 }, { lines });
+  }
+
+  // The plate of the chosen one: its name between the two that lead to its neighbours, and under it what to do; in one
+  // row on a low glass, where the islands need the height.
+  const isRow = shape === 'low';
+  const [before, after] = [corner('before'), corner('after')];
+  const [sail] = of('next');
+  const line = sail?.face.as === 'button' && sail.face.line ? sail.face.line : '';
+  const longest = sail?.face.as === 'button' ? 60 + widthOf(sail.face.text, FONTS.go) : 0;
+  const deckWide = isRow ? Math.min(Math.max(line ? 230 : 190, longest), wide * 0.4) : wide - 2 * HARBOUR.x;
+  const under = line ? broken(line, deckWide - 60, FONTS.about, widthOf) : [];
+  const sailHigh = Math.max(56, finger) + 15 * Math.max(0, under.length - 1);
+  const beside = isRow ? deckWide + GAP : 0;
+  const inner = wide - 2 * HARBOUR.x - (before || after ? 4 * inward + 2 * GAP : 0) - beside;
+  const title = broken(harbour.face.name, inner, FONTS.title, widthOf);
+  const hint = balanced(harbour.face.hint, inner, FONTS.line, widthOf);
+  // On a very low glass the hint has no room, and is still read aloud.
+  const isBare = isRow ? title.length + hint.length > 3 : bottom - top < title.length * HARBOUR.name + 150;
+  const lines = isBare ? [] : hint;
+  const words = title.length * HARBOUR.name + lines.length * HARBOUR.line;
+  const headHigh = Math.max(words, 2 * TILE, isRow ? sailHigh : 0);
+  const high = isRow ? headHigh + 2 * 10 : 2 * HARBOUR.y + headHigh + 10 + sailHigh;
+  const plate = { x: shape === 'wide' ? right - wide : (left + right - wide) / 2, y: bottom - high, w: wide, h: high };
+  const { x, y } = plate;
+  // The words have what the button leaves.
+  put(harbour, plate, { title, lines, split: wide - beside });
+  const middle = isRow ? y + high / 2 : y + HARBOUR.y + headHigh / 2;
   if (before) put(before, hex(x + HARBOUR.x + inward - 2, middle, TILE));
-  if (after) put(after, hex(x + wide - HARBOUR.x - inward + 2, middle, TILE));
-  const deck = { x: x + HARBOUR.x, y: y + high - HARBOUR.y - sailHigh, w: wide - 2 * HARBOUR.x, h: sailHigh };
+  if (after) put(after, hex(x + wide - beside - HARBOUR.x - inward + 2, middle, TILE));
+  const deck = isRow
+    ? { x: x + wide - 10 - deckWide, y: middle - sailHigh / 2, w: deckWide, h: sailHigh }
+    : { x: x + HARBOUR.x, y: y + high - HARBOUR.y - sailHigh, w: deckWide, h: sailHigh };
   if (sail) put(sail, deck, { lines: under });
 
   // The names out on the sea, where there is room: the chosen one's first, which the plate has too.
   const free: Box = { x: left, y: top, w: right - left, h: bottom - top };
   const taken = kit.placed.filter(({ place }) => place !== 'ground').map(({ hit }) => hit);
   const isPicked = ({ face }: Thing) => face.as === 'isle' && face.isPicked;
-  const boxes = new Map<Thing, Box>();
+  const names = new Map<Thing, { readonly box: Box; readonly isQuiet: boolean }>();
   for (const thing of of('isle').toSorted((a, b) => Number(isPicked(b)) - Number(isPicked(a)))) {
     const { face, at } = thing;
-    if (!at) continue;
-    const isNote = face.as === 'note';
-    const text = isNote ? face.text : face.as === 'isle' ? face.name : '';
-    const signs = face.as === 'isle' ? (face.isOpen ? face.lamps.length * 17 : 17) + 8 : 0;
-    const long = widthOf(text, isNote ? FONTS.note : FONTS.first) + signs + 26;
-    const tall = Math.max(34, isNote ? 0 : finger);
+    if (!at || face.as !== 'isle') continue;
+    const long = Math.max(widthOf(face.name, face.isPicked ? FONTS.card : FONTS.first), 2 * ISLE.apart) + 16;
+    const tall = ISLE.name + ISLE.lamps;
+    // A finger needs more than one sees, above and below.
+    const more = thing.press ? Math.max(0, finger - tall) / 2 : 0;
     const middle = at.x / measure;
     // By the edge it moves in as long as its island is in sight.
     const isIn = middle > left && middle < right;
     const wished = middle - long / 2;
     const x = isIn ? Math.min(Math.max(wished, left), right - long) : wished;
-    // Where the plate covers the near shore of an island, its name stands over the plate.
     const isOver = x < plate.x + plate.w && x + long > plate.x;
-    const lowest = plate.y - GAP - tall;
+    const lowest = plate.y - GAP - tall - more;
     const under = at.y / measure;
-    const wish = { x, y: isOver && under < lowest + CREEPS ? Math.min(under, lowest) : under, w: long, h: tall };
+    const y = isOver && under < lowest + CREEPS ? Math.min(under, lowest) : under;
+    const wish = { x, y: y - more, w: long, h: tall + 2 * more };
     const isFree = (box: Box) => inside(box, free) && taken.every((other) => apart(box, other));
     // Under it, or over the sea beside it when the plate is in the way.
     const box = isFree(wish) || !isPicked(thing) ? wish : kit.clear(wish, free);
     if (!isFree(box)) continue;
     taken.push(box);
-    boxes.set(thing, box);
+    names.set(thing, { box: { ...box, y: box.y + more, h: tall }, isQuiet: box.y + more < under - LITTLE });
   }
+  // In the order of the way, for the keys.
   for (const thing of of('isle')) {
-    const box = boxes.get(thing);
-    if (!box) continue;
-    const text = thing.face.as === 'note' ? [thing.face.text] : [];
-    put(thing, { ...box, y: box.y + (box.h - 34) / 2, h: 34 }, { lines: text });
+    const name = names.get(thing);
+    if (name) put(thing, name.box, { isQuiet: name.isQuiet });
   }
 }
 

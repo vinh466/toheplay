@@ -452,10 +452,11 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       const pitch = radius * 0.9 * 2.06;
       const { ink, ...stuff } = stuffOf('tile');
       const font = { ...FONTS.letter, size: Math.round(radius * 1.16) };
+      const longest = Math.max(...rows.map((row) => row.length));
       rows.forEach((row, i) => {
         const letters = [...row];
-        // Each row stands half a tile beside the one above, as cells do.
-        const middle = box.x + box.w / 2 + (i % 2 === 0 ? -pitch / 4 : pitch / 4);
+        // The longest row has the middle, and one beside it stands half a tile off, as cells do.
+        const middle = box.x + box.w / 2 - (row.length < longest ? pitch / 2 : 0);
         letters.forEach((letter, n) => {
           const [x, y] = [middle + (n - (letters.length - 1) / 2) * pitch, box.y + radius + i * 1.62 * radius];
           slab(tileAt(x, y, radius), stuff, 7);
