@@ -70,7 +70,8 @@ export const layForms =
     let { spare } = rest;
     const parts: Partial<Record<Part, number>> = {};
     // By how much it is missed: what it does, that it stays, and what it is worth, which needs the most.
-    const high = { line: linesOf(lines, wide, widthOf) * CHOICE.line + 4, note: CHOICE.line, about: CHOICE.about };
+    // The frame of a tile one looks at stands out of it, so what is above keeps off a little.
+    const high = { line: linesOf(lines, wide, widthOf) * CHOICE.line + 4, note: CHOICE.line + 4, about: CHOICE.about };
     const fits = (more: number) => {
       if (isTight || more > spare) return false;
       spare -= more;
