@@ -111,9 +111,10 @@ the whole app, and the command then exits with 1, except for `OLD`:
 Then it says that something has no end, most likely a loop in your change; the browser is gone, and the next call begins
 anew. Give your shell more time than that for a long `run`.
 
-**Scenes.** Hex Defense has `dao-moi` (an untouched island), `giua-dot` (the middle of a wave), `dem-den` (a
-night with lamps) and `trum-toi` (a boss about to come). A change of its rules makes them useless, and `scene` then fails and says so; they are made anew by
-`node apps/play/dev/scenes/make.ts hex-defense`. To look at a moment nobody kept, play to it and `keep` it.
+**Scenes.** Hex Defense has `dao-moi` (an untouched island), `giua-dot` (the middle of a wave), `dem-den` (a night with
+lamps) and `trum-toi` (a boss about to come). A change of its rules makes them useless, and `scene` then fails and says
+so; they are made anew by `node apps/play/dev/scenes/make.ts hex-defense`. To look at a moment nobody kept, play to it
+and `keep` it.
 
 **A person** opens the printed link and is signed in. Their page loads again by itself after each change and shows an
 error over the game. From another machine, forward the port to the same number: `ssh -L 7700:127.0.0.1:7700 <host>`.
