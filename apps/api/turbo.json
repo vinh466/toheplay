@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/deploy/compose/compose.yaml"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.env.example", "$TURBO_ROOT$/deploy/compose/compose.yaml"],
       "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
     }
   }

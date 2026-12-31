@@ -1,27 +1,84 @@
 // node --test scripts/check.test.ts
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, statSync } from 'node:fs';
+import { dirname, join, normalize } from 'node:path';
 import { test } from 'node:test';
-import { checksFor } from './check.ts';
+import { CHECKS } from './check.ts';
 
-const names = (...files: string[]) => checksFor(files).map(({ name }) => name);
+const root = join(import.meta.dirname, '..');
+const run = (command: string, ...args: string[]) =>
+  execFileSync(command, args, {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+const argsOf = (name: string) => CHECKS.find((check) => check.name === name)?.args ?? [];
 
-test('lint, types and tests look at every change', () => {
-  assert.deepEqual(names(), ['lint', 'types', 'tests']);
-  assert.deepEqual(names('packages/ui/src/tokens.ts'), ['lint', 'types', 'tests']);
+test('no package is left out', () => {
+  for (const name of ['types', 'tests'])
+    assert.ok(!argsOf(name).some((arg) => /^--(filter|affected|only)/.test(arg)), name);
 });
 
-test('what turbo does not see is looked at when it changed', () => {
-  assert.deepEqual(names('scripts/check.ts').slice(3), ['scripts']);
-  assert.deepEqual(names('games/hello/client/main.ts').slice(3), ['scenes']);
-  assert.deepEqual(names('apps/api/src/main.ts').slice(3), ['boundaries']);
-  assert.deepEqual(names('docs/guides/development.md', 'AGENTS.md').slice(3), ['docs']);
-});
-
-test('only the tests leave something out, and only by the two names a slow file has', () => {
-  const [lint, types, tests] = checksFor([]);
-  assert.deepEqual(lint?.args, ['check']);
-  assert.ok(!types?.args.includes('--'));
-  const own = tests?.args.slice(tests.args.indexOf('--') + 1) ?? [];
+test('only the tests leave files out, and only by the two names a slow file has', () => {
+  assert.ok(!argsOf('types').includes('--'));
+  const own = argsOf('tests').slice(argsOf('tests').indexOf('--') + 1);
   assert.deepEqual(own.slice(0, 4), ['--project', '!slow', '--exclude', '**/*.int.test.ts']);
   assert.equal(own.filter((arg) => arg === '--exclude' || arg === '--project').length, 2);
+});
+
+interface Plan {
+  readonly globalCacheInputs: { readonly files: Readonly<Record<string, string>> };
+  readonly tasks: readonly {
+    readonly task: string;
+    readonly directory: string;
+    readonly inputs: Readonly<Record<string, string>>;
+  }[];
+}
+const plan = JSON.parse(run('node_modules/.bin/turbo', 'run', 'typecheck', 'test', '--dry=json')) as Plan;
+const everywhere = Object.keys(plan.globalCacheInputs.files);
+const packages = plan.tasks.filter(({ task }) => task === 'test').map(({ directory }) => directory);
+const isFile = (path: string) => statSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;
+
+/** Whether turbo runs the task again when this file of the repository changes. */
+function counts(directory: string, task: string, file: string): boolean {
+  const inputs = plan.tasks.find((one) => one.directory === directory && one.task === task)?.inputs ?? {};
+  return everywhere.includes(file) || Object.keys(inputs).some((input) => normalize(join(directory, input)) === file);
+}
+
+test('turbo runs a check again when a file outside its package changes that it reads', () => {
+  const missed = run(
+    'git',
+    'ls-files',
+    '--cached',
+    '--others',
+    '--exclude-standard',
+    '*.ts',
+    '*.tsx',
+    '*tsconfig*.json',
+  )
+    .trim()
+    .split('\n')
+    .flatMap((file) => {
+      const directory = packages.find((one) => file.startsWith(`${one}/`));
+      if (directory === undefined || !isFile(file)) return [];
+      return [...readFileSync(join(root, file), 'utf8').matchAll(/'(\.\.\/[^'\s]+)'|"(\.\.\/[^"\s]+)"/g)]
+        .map(([, one, two]) => normalize(join(dirname(file), (one ?? two) as string)))
+        .filter((path) => !path.startsWith(`${directory}/`) && !path.startsWith('node_modules/') && isFile(path))
+        .flatMap((path) =>
+          ['typecheck', 'test']
+            // No unit test reads what only `e2e/` does, and no type hangs on a text.
+            .filter((task) => (task === 'test' ? !file.includes('/e2e/') : /\.ts$|tsconfig/.test(path)))
+            .filter((task) => !counts(directory, task, path))
+            .map((task) => `${directory}#${task} does not count ${path}, which ${file} reads`),
+        );
+    });
+  assert.deepEqual([...new Set(missed)], []);
+});
+
+test('and when one changes that it finds in another way', () => {
+  // Found with strace: by a path put together from the root.
+  assert.ok(counts('apps/play', 'test', 'deploy/docker/web.Caddyfile'));
+  assert.ok(counts('apps/play', 'test', 'apps/site/src/pages/index.astro'));
 });

@@ -7,14 +7,21 @@
       "env": ["VITE_TOHE_GAME_ORIGINS", "TOHE_PLAY_E2E"]
     },
     "typecheck": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/games/hex-defense/{bots,client,content,rules}/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/games/hex-defense/{bots,client,content,rules}/**",
+        "$TURBO_ROOT$/scripts/games.ts"
+      ]
     },
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/games/*/game.json",
         "$TURBO_ROOT$/games/*/scenes/**",
-        "$TURBO_ROOT$/games/hex-defense/{bots,client,content,rules}/**"
+        "$TURBO_ROOT$/games/hex-defense/{bots,client,content,rules}/**",
+        "$TURBO_ROOT$/apps/site/src/**",
+        "$TURBO_ROOT$/deploy/docker/web.Caddyfile",
+        "$TURBO_ROOT$/scripts/games.ts"
       ]
     }
   }
