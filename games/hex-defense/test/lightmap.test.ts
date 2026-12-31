@@ -12,10 +12,10 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { boundsOf } from '../client/scene/camera.ts';
 import { createLightMap, DOTS, type LightMap } from '../client/scene/lighting.ts';
-import { createLight, type Night, noNight } from '../client/scene/lightmap.ts';
+import { createLight, type Night, needsLight, noNight } from '../client/scene/lightmap.ts';
 import { NIGHT_HERE } from '../client/scene/materials.ts';
 import { toWorld } from '../client/scene/place.ts';
-import { FIRST_LEVEL } from '../content/levels.ts';
+import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
 import { newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { litBy } from '../rules/light.ts';
@@ -163,6 +163,20 @@ describe('what paints it', () => {
 
   it('is there at once for the next land', async () => {
     await createLight(HOME, boundsOf(HOME), () => {}).load();
+    const shows = vi.fn();
+    void createLight(HOME, boundsOf(HOME), shows).load();
+    expect(shows, 'before its first picture').toHaveBeenCalledOnce();
+  });
+
+  it('is sought beforehand for a land that has a night, or a lamp to build', async () => {
+    const [night, ...others] = [...LEVELS].sort((a, b) => Number(needsLight(b)) - Number(needsLight(a)));
+    expect(night?.look.hours.some(({ hour }) => hour === 'night')).toBe(true);
+    expect(others.map(needsLight)).toEqual(others.map(() => false));
+    expect(needsLight({ ...FIRST_LEVEL, towers: ['arrow', 'lamp'] })).toBe(true);
+
+    vi.resetModules();
+    const { createLight, seekLight } = await import('../client/scene/lightmap.ts');
+    await seekLight();
     const shows = vi.fn();
     void createLight(HOME, boundsOf(HOME), shows).load();
     expect(shows, 'before its first picture').toHaveBeenCalledOnce();

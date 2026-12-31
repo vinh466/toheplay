@@ -22,6 +22,7 @@ import { createModels } from './models.ts';
 import { createPace, SLOW } from './pace.ts';
 import { createPlay, type Play } from './play.ts';
 import { readSave, SPEEDS, type Speed, writeSave } from './save.ts';
+import { needsLight, seekLight } from './scene/lightmap.ts';
 import type { Pieces } from './scene/pieces.ts';
 import { toWorld } from './scene/place.ts';
 import { createRenderer, type LevelScene } from './scene/scene.ts';
@@ -366,6 +367,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     // Somebody else may have asked for them too.
     if (!came || isAll) return;
     [levels, isAll] = [came, true];
+    setTimeout(seekNight, AFTER_FIRST_MS);
     if (isWaiting && !readSave(stranded, levels).game) {
       isWaiting = false;
       showing.say(copy.dropped);
@@ -377,6 +379,10 @@ export function startGame(given: GameOf): Roaming | undefined {
       if (next !== play.level && !isTouched(play.state)) open(next);
     }
     render();
+  }
+  /** What shows a night is here before one gets to a land that has one, but never before the first picture. */
+  function seekNight(): void {
+    if (levels.some(needsLight)) void seekLight();
   }
   /** The game that waited for its level takes its place again, unless another is under way. */
   function settle(): void {
@@ -581,7 +587,10 @@ export function startGame(given: GameOf): Roaming | undefined {
   run();
   if (menus.screen === 'title') menus.seek();
   // The first picture stands before the rest is asked for.
-  setTimeout(() => void Promise.all([menus.load(), hearing.load(), counting.load()]), AFTER_FIRST_MS);
+  setTimeout(() => {
+    seekNight();
+    void Promise.all([menus.load(), hearing.load(), counting.load()]);
+  }, AFTER_FIRST_MS);
   return {
     get level() {
       return play.level;
