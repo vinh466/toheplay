@@ -274,13 +274,13 @@ describe('the coming wave, told in full', () => {
   const nightfall = (wave: number) => (wave < 30 ? 'dusk' : 'night') as Hour;
   everywhere('with the night', (locale) => [
     ...playing({ ...SEEN, hourOf: nightfall, isLooking: true }, copyFor(locale)),
-    ...scouting(coming, 30, TOWERS, copyFor(locale), nightfall),
+    ...scouting(coming, 30, TOWERS, copyFor(locale), { hourOf: nightfall }),
   ]);
   it('says so when night falls with it, on both plates, and not of the night that goes on', () => {
     const titles = (wave: number) =>
       [
         ...playing({ ...SEEN, wave: wave - 1, hourOf: nightfall }, copyFor('vi')),
-        ...scouting(coming, wave, TOWERS, copyFor('vi'), nightfall),
+        ...scouting(coming, wave, TOWERS, copyFor('vi'), { hourOf: nightfall }),
       ].flatMap(({ face }) => (face.as === 'coming' || face.as === 'scout' ? [face.title] : []));
     expect(titles(29)).toEqual(['Đợt 29', 'Đợt 29']);
     expect(titles(30)).toEqual(['Đợt 30 · đêm xuống', 'Đợt 30 · đêm xuống']);

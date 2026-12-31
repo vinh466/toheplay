@@ -1,6 +1,7 @@
 // What is on the glass now, and when it is told again: the HUD's list, made of what the game, the chosen cell and what
 // lies over the land each have to show; the line of text; the small map.
 import type { Counting } from './counting.ts';
+import { bossOf, leaderOf } from './hud/boss.ts';
 import type { Hud } from './hud/hud.ts';
 import { playing, type Thing } from './hud/what.ts';
 import type { Menus } from './menus.ts';
@@ -97,6 +98,8 @@ export function createShowing(needs: ShowingOf): Showing {
         note: taught ? '' : line(),
         hourOf: (n) => hourOf(look, n),
         coming: waves[wave]?.groups ?? [],
+        leaderOf: (n) => leaderOf(level, n),
+        boss: bossOf(state, level),
         view: seeing.view(),
         mapRatio: smallRatio,
         isMapLate: !small,

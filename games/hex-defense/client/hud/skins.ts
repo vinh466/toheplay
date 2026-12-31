@@ -116,6 +116,8 @@ export const BEADS = {
 export const BARS = { now: ['#a49bf5', '#8279e6'], more: ['#4fd796', '#25b36f'] } as const;
 export const READY = { face: '#27b06f', low: '#168a53', ink: '#ffffff' } as const;
 export const HEART = '#ff5d78';
+/** What is left of a boss. */
+export const LEFT = ['#ff7f8d', '#e5395f'] as const;
 export const COIN = [
   ['#ffd45e', '#f59a23'],
   ['#ffb52e', '#ffe08a'],

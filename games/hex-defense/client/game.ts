@@ -467,7 +467,9 @@ export function startGame(given: GameOf): Roaming | undefined {
   function hear(events: readonly GameEvent[]): void {
     hearing.hear(events, play.seeing.isSeen);
     counting.hear(events);
-    for (const { type } of events) {
+    for (const event of events) {
+      const { type } = event;
+      if (type === 'came') board.say(copy.bossComes(copy.enemies[event.kind]));
       if (type !== 'wave-cleared' && type !== 'won' && type !== 'lost') continue;
       pace.end();
       if (type === 'wave-cleared') {

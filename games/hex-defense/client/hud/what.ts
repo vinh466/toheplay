@@ -7,6 +7,7 @@ import type { Phase, State } from '../../rules/game.ts';
 import { UNIT } from '../../rules/hex.ts';
 import type { Hour, Level } from '../../rules/level.ts';
 import type { Copy } from '../ui/copy.ts';
+import type { Boss } from './boss.ts';
 import type { Icon } from './icons.ts';
 import type { JourneyFace } from './journey.ts';
 import type { Lent } from './paint.ts';
@@ -72,6 +73,14 @@ export type Face =
   | { readonly as: 'tile'; readonly tone: Tone; readonly icon?: Icon; readonly text?: string; readonly name?: string }
   | { readonly as: 'counts'; readonly lives: number; readonly gold: number }
   | { readonly as: 'waves'; readonly beads: readonly Bead[]; readonly text: string }
+  /** Who it is, how much of its health is left, and where something happens. */
+  | {
+      readonly as: 'boss';
+      readonly kind: EnemyKind;
+      readonly name: string;
+      readonly left: number;
+      readonly marks: readonly number[];
+    }
   | { readonly as: 'coming'; readonly title: string; readonly foes: readonly Foes[]; readonly past?: string }
   /** `line`: a second, smaller one under it. Without a tone it is what to do next. */
   | {
@@ -172,8 +181,12 @@ export interface Seen {
   readonly phase: Phase;
   readonly speed: number;
   readonly hourOf: (wave: number) => Hour;
+  /** The boss that leads a wave, if one does. */
+  readonly leaderOf?: (wave: number) => EnemyKind | undefined;
   /** Who comes with the next wave, group by group. */
   readonly coming: readonly { readonly enemy: EnemyKind; readonly count: number }[];
+  /** The boss of the wave under way. */
+  readonly boss?: Boss | undefined;
   /** The player let time stand, and looks at the land. */
   readonly isStill: boolean;
   /** The panel of a tower is open: it takes the place of whatever is not needed to read it. */
@@ -200,6 +213,8 @@ const DANGER = 6 * UNIT;
 export const isPressed = ({ foes }: Pick<State, 'foes'>, { map }: Pick<Level, 'map'>): boolean =>
   foes.some(({ road, distance }) => distance > (map.roads[road]?.length ?? 0) - DANGER);
 
+/** Its bar is drawn again when it has got shorter by one of these. */
+const BOSS_STEPS = 200;
 /** Of a long game the string shows so many waves around the present one. */
 const MOST_BEADS = 10;
 
@@ -227,10 +242,13 @@ export function foesOf(groups: Seen['coming']): Foes[] {
   return [...counts].map(([kind, count]) => ({ kind, count }));
 }
 
-/** What a wave that comes is called. Nothing on the land tells beforehand that it will be dark, so its name does. */
-export function nameOf(wave: number, hourOf: Seen['hourOf'], copy: Copy): string {
+/** What a wave that comes is called. Nothing on the land tells beforehand that it will be dark, or who leads it. */
+export function nameOf(wave: number, { hourOf, leaderOf }: Pick<Seen, 'hourOf' | 'leaderOf'>, copy: Copy): string {
   const isNightfall = hourOf(wave) === 'night' && hourOf(wave - 1) !== 'night';
-  return `${copy.wave} ${wave}${isNightfall ? ` · ${copy.nightfall}` : ''}`;
+  const leader = leaderOf?.(wave);
+  return [`${copy.wave} ${wave}`, isNightfall && copy.nightfall, leader && copy.enemies[leader]]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 const hornOf = (wave: number, copy: Copy): Thing => ({
@@ -242,7 +260,7 @@ const hornOf = (wave: number, copy: Copy): Thing => ({
 });
 
 export function playing(now: Seen, copy: Copy): Thing[] {
-  const { lives, gold, wave, phase, speed, isStill, isBook = false, isLooking = false, note, view, danger } = now;
+  const { lives, gold, wave, phase, speed, isStill, isBook = false, isLooking = false, note, view, danger, boss } = now;
   const list: Thing[] = [
     {
       id: 'counts',
@@ -264,6 +282,15 @@ export function playing(now: Seen, copy: Copy): Thing[] {
     says: `${copy.speed} ${speed}×`,
     press: 'on',
   });
+  if (boss) {
+    const { kind, left, marks } = boss;
+    const name = copy.enemies[kind];
+    list.push({
+      ...{ id: 'boss', place: 'boss', isGone: left === 0 },
+      face: { as: 'boss', kind, name, left: Math.ceil(left * BOSS_STEPS) / BOSS_STEPS, marks },
+      says: copy.bossLeft(name, Math.ceil(left * 20) * 5),
+    });
+  }
   if (note) list.push({ id: 'note', place: 'note', face: { as: 'note', text: note } });
   if (danger) {
     const says = copy.look.danger;
@@ -289,7 +316,7 @@ export function playing(now: Seen, copy: Copy): Thing[] {
     list.push({ id: 'on', place: 'next', face: { as: 'button', icon: 'play', text }, says: text, press: 'on' });
   } else if (phase === 'ready') {
     const foes = foesOf(now.coming);
-    const title = nameOf(wave + 1, now.hourOf, copy);
+    const title = nameOf(wave + 1, now, copy);
     const who = foes.map(({ kind, count }) => `${count} ${copy.enemies[kind]}`).join(', ');
     list.push(
       { id: 'coming', place: 'next', face: { as: 'coming', title, foes }, says: `${title}: ${who}`, press: 'on' },

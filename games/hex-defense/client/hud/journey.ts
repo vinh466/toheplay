@@ -200,10 +200,10 @@ export function scouting(
   wave: number,
   towers: readonly TowerKind[],
   copy: Copy,
-  hourOf: Seen['hourOf'] = () => 'day',
+  of: Pick<Seen, 'hourOf' | 'leaderOf'> = { hourOf: () => 'day' },
 ): Thing[] {
   const foes = foesOf(groups).map(({ kind, count }) => knownOf(kind, count, towers, copy));
-  const title = nameOf(wave, hourOf, copy);
+  const title = nameOf(wave, of, copy);
   const says = `${title}. ${foes.map(tell).join(' ')}`;
   return [
     { id: 'scout', place: 'scout', face: { as: 'scout', title, foes }, says },

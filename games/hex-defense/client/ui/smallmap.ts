@@ -1,5 +1,6 @@
 // The land in small: its roads, who is on it, and what part of it is on the screen. A touch on it goes there. In the late
 // file: until it comes its corner stays free, and the buttons, the keys and the sign of danger lead everywhere.
+import { isBoss } from '../../content/units.ts';
 import type { State } from '../../rules/game.ts';
 import { type Hex, UNIT } from '../../rules/hex.ts';
 import type { Season } from '../../rules/level.ts';
@@ -135,11 +136,11 @@ export function createSmallMap(map: GameMap, season: Season, asks: SmallMapOf): 
       for (const gate of map.gates) mark(asks.place(gate), 3, INK.gate);
       mark(asks.place(map.keep), 3.5, INK.keep, false);
       for (const tower of state.towers) mark(asks.place(tower), 1.6, INK.tower, false);
-      for (const { road, distance } of state.foes) {
+      for (const { kind, road, distance } of state.foes) {
         const way = map.roads[road];
         if (!way) continue;
         const { q, r } = roadPoint(way, distance);
-        mark(asks.place({ q: q / UNIT, r: r / UNIT }), 1.8, INK.foe);
+        mark(asks.place({ q: q / UNIT, r: r / UNIT }), isBoss(kind) ? 3.4 : 1.8, INK.foe);
       }
       const [across, down] = [seen.across * scale, seen.down * scale];
       const [x, y] = [(seen.x - left) * scale, (seen.z - top) * scale];

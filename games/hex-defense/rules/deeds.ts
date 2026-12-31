@@ -44,6 +44,14 @@ export function paceOf({ kind, done }: Foe): number {
   return done && deed?.does === 'runs' ? Math.floor((speed * deed.pace) / 100) : speed;
 }
 
+/** At which parts of its health, 0 to 1, something happens that its bar tells of beforehand. That it falls is known. */
+export function marksOf(kind: EnemyKind): number[] {
+  const { deed } = ENEMIES[kind];
+  if (!deed) return [];
+  if (deed.does === 'runs') return [deed.below / 100];
+  return Array.from({ length: deed.parts - 1 }, (_, i) => (i + 1) / deed.parts);
+}
+
 /** Whom one of this kind calls in all if it is struck down, and how far from each other they come. */
 export function calledBy(kind: EnemyKind): Pick<DeedOf<'calls'>, 'kind' | 'count' | 'apart'> | undefined {
   const { deed } = ENEMIES[kind];

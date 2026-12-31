@@ -172,6 +172,8 @@ export const CARD = {
 } as const;
 /** The panel of a tower. */
 export const FACTS = { w: 330, x: 16, head: 50, line: 18, strength: 25, row: 23, about: 22, ahead: 76 } as const;
+/** The bar of a boss: on a phone held upright it is no wider than one can read, for the land is what one looks at. */
+const BOSS = { upright: 240, wide: 380, h: 34 } as const;
 /** Narrower than this its words do not fit. */
 const LEAST_BOOK = 240;
 /** The plain numbers on it stand side by side, but on a very narrow glass. */
@@ -418,7 +420,8 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const wavesEnd = top + 42 + GAP + 26 + GAP;
   const between = { from: Math.max(keep, left + 200), to: timeFrom };
   const isBetween = shape === 'low' && between.to - between.from > 212;
-  const middle = isBetween ? between : { from: left, to: shape === 'low' ? right - COLUMN - GAP : right };
+  const beside = { from: left, to: shape === 'low' ? right - COLUMN - GAP : right };
+  let middle = isBetween ? between : beside;
   let under = isBetween ? top : shape === 'low' ? wavesEnd : top + 42 + GAP;
   const centred = (wide: number, high: number): Box => {
     const x = (middle.from + middle.to - wide) / 2;
@@ -439,11 +442,21 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     put(thing, { x: left, y, w: wide, h: 26 });
     if (shape === 'upright') under = Math.max(y + 26, isStacked ? timeEnd : 0) + GAP;
   }
-  const most = Math.min(430, middle.to - middle.from - (isBetween ? 2 * GAP : 0));
-  for (const thing of of('boss')) put(thing, centred(shape === 'upright' ? most : Math.min(380, most), 34));
+  const most = () => Math.min(430, middle.to - middle.from - (middle === between ? 2 * GAP : 0));
+  let bossEnd = 0;
+  for (const thing of of('boss')) {
+    const isUpright = shape === 'upright';
+    const own = centred(Math.min(isUpright ? BOSS.upright : BOSS.wide, most()), BOSS.h);
+    const box = isUpright ? { ...own, x: left } : own;
+    bossEnd = box.y + box.h + GAP;
+    // Its place is free before it comes, and when it has gone.
+    if (!thing.isGone) put(thing, box);
+    // On a low glass there is no room for a second one between the keep's and time.
+    if (isBetween) [middle, under] = [beside, wavesEnd];
+  }
   for (const thing of of('note')) {
     if (thing.face.as !== 'note') continue;
-    const lines = broken(thing.face.text, most - 28, FONTS.note, widthOf);
+    const lines = broken(thing.face.text, most() - 28, FONTS.note, widthOf);
     const wide = Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28;
     put(thing, centred(wide, lines.length * 18 + 10), { lines });
   }
@@ -525,7 +538,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const cameraEnd = Math.max(bottom - DOCK, Math.min(free + (shape === 'low' ? 1 : 2) * pitch, nextFrom));
   if (!isBeside) stack('camera', cameraEnd, free, true, shape === 'low');
   const mapEnd = shape === 'upright' ? bottom - DOCK : bottom;
-  const peopleFrom = isBetween || shape === 'wide' ? wavesEnd : under;
+  const peopleFrom = shape === 'wide' ? wavesEnd : isBetween ? Math.max(wavesEnd, under) : under;
   let peopleEnd = mapEnd;
   let map: Box | undefined;
   for (const thing of of('map')) {
@@ -591,7 +604,11 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
       low: seen.low / measure,
       half: seen.half / measure,
     };
-    const upper = shape === 'wide' ? top + 42 + GAP : Math.max(timeEnd + GAP, shape === 'upright' ? wavesEnd : 0);
+    const upper = Math.max(
+      shape === 'wide' ? top + 42 + GAP : timeEnd + GAP,
+      shape === 'upright' ? wavesEnd : 0,
+      bossEnd,
+    );
     const frame: Frame = { left, top: upper, right, bottom };
     const [panel] = of('facts');
     if (panel) {

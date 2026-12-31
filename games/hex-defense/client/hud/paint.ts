@@ -10,7 +10,7 @@ import type { Icon } from './icons.ts';
 import type { JourneyFace } from './journey.ts';
 import type { Motion } from './motion.ts';
 import { createStudio } from './portraits.ts';
-import { BARS, BEADS, COIN, HEART, READY, type Skin, type Stuff, type Tone, VEIL } from './skins.ts';
+import { BARS, BEADS, COIN, HEART, LEFT, READY, type Skin, type Stuff, type Tone, VEIL } from './skins.ts';
 import type { Face, Place, Strength } from './what.ts';
 import { ABOUT, BEAD, type Box, CARD, COUNT, FACTS, FOE, FONTS, factColumns, type Placed } from './where.ts';
 
@@ -250,6 +250,21 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
         // The one that comes is a ring, the one that runs is full: not by colour alone.
         brush.shape(tileAt(x, y, is === 'now' ? 4.5 : isHere ? 7.5 : 6), { face, low });
       });
+    },
+
+    boss({ kind, name, left, marks }, { box }) {
+      const { ink } = stuffOf('plate');
+      slab(barIn(box), stuffOf('plate'), 4);
+      portrait(kind, box.x + 21, box.y + box.h / 2 - 1, 38);
+      const [x, y, wide, high] = [box.x + 40, box.y + 20, box.w - 56, 8];
+      brush.text(name, x, box.y + 11, FONTS.small, ink);
+      brush.shape(barIn({ x, y, w: wide, h: high }), { face: skin.track });
+      brush.shape(barIn({ x, y, w: Math.max(high, wide * left), h: high }), { face: LEFT[0], low: LEFT[1] });
+      // What is still to come stands out on what is left; what has been is only a notch.
+      for (const at of marks) {
+        const mark = { x: x + wide * at - 1.25, y: y - 1.5, w: 2.5, h: high + 3 };
+        brush.shape(barIn(mark), { face: at < left ? stuffOf('plate').face : skin.soft });
+      }
     },
 
     coming({ title, foes, past }, { box, row }) {
