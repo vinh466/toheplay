@@ -140,6 +140,41 @@ button {
   width: 1px;
 }
 
+/* What passes over the title (client/living.ts): clouds, a few leaves, a little snow. */
+.living {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+}
+.living > canvas,
+.living i {
+  left: 0;
+  position: absolute;
+  top: 0;
+}
+.living > canvas {
+  opacity: var(--clouds);
+}
+.leaf > i {
+  background: #e58b3d;
+  border-radius: 0 80% 10% 80%;
+  height: 6px;
+  width: 9px;
+}
+.leaf > :nth-child(3n) {
+  background: #efb046;
+}
+.leaf > :nth-child(3n + 1) {
+  background: #cf5a3c;
+}
+.flake > i {
+  background: rgb(255 255 255 / 85%);
+  border-radius: 50%;
+  height: 5px;
+  width: 5px;
+}
+
 /* The cloud between two pictures (client/veil.ts). Its parts are larger than the glass, for they go nearer and farther. */
 .veil,
 .veil-ground {

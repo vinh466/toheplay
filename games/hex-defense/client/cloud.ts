@@ -1,5 +1,5 @@
 // Pictures of clouds, made by a script and laid over the land by the page: so few dots that the browser makes them soft as
-// it makes them large. The veil between two screens (veil.ts) is of them.
+// it makes them large. The veil between two screens (veil.ts) and what passes over the title (living.ts) are of them.
 import { el } from './ui/dom.ts';
 
 /** A picture of a cloud is so many dots wide and high; the browser makes it as large as the glass, and soft. */
@@ -18,7 +18,8 @@ export interface Cloud {
   readonly thick: Float32Array;
   readonly light: Float32Array;
 }
-export function cloudOf(seed: number): Cloud {
+/** `open`: how high a puff must be to be seen at all, so with more of it there is more sky between them. */
+export function cloudOf(seed: number, open = 0.32): Cloud {
   const soft = (share: number) => share * share * (3 - 2 * share);
   const within = (value: number) => Math.min(1, Math.max(0, value));
   let last = seed;
@@ -44,7 +45,7 @@ export function cloudOf(seed: number): Cloud {
   const thick = high.map((value, i) => {
     const [x, y] = [(i % DOTS) / DOTS, Math.floor(i / DOTS) / DOTS];
     // It ends before its picture does.
-    return soft(within((value - 0.32) * 3)) * soft(within(3.4 * Math.min(x, y, 1 - x, 1 - y)));
+    return soft(within((value - open) * 3)) * soft(within(3.4 * Math.min(x, y, 1 - x, 1 - y)));
   });
   const light = high.map((value, i) => {
     const above = high[Math.max(i % DOTS, i - LIT_DOTS * DOTS)] as number;
@@ -53,6 +54,13 @@ export function cloudOf(seed: number): Cloud {
   return { thick, light };
 }
 
+/** Its shadow on the land: so many dots to the right and down, how dark, and of what colour. */
+export interface Shade {
+  readonly right: number;
+  readonly down: number;
+  readonly share: number;
+  readonly colour: Dye;
+}
 /** Red, green and blue, from 0 to 255. */
 export type Dye = readonly [number, number, number];
 export const dyeOf = (colour: string): Dye =>
@@ -63,15 +71,21 @@ export function createCloudPicture(): HTMLCanvasElement {
   canvas.width = canvas.height = DOTS;
   return canvas;
 }
-export function paintCloud(canvas: HTMLCanvasElement, cloud: Cloud, [light, fold]: readonly [Dye, Dye]) {
+export function paintCloud(canvas: HTMLCanvasElement, cloud: Cloud, [light, fold]: readonly [Dye, Dye], shade?: Shade) {
   const pen = canvas.getContext('2d');
   if (!pen) return;
   const image = pen.createImageData(DOTS, DOTS);
   for (let i = 0; i < DOTS * DOTS; i++) {
     const [share, thick] = [cloud.light[i] as number, cloud.thick[i] as number];
-    for (let k = 0; k < 3; k++)
-      image.data[i * 4 + k] = (fold[k] as number) + ((light[k] as number) - (fold[k] as number)) * share;
-    image.data[i * 4 + 3] = thick * 255;
+    // What the cloud itself leaves free of its shadow.
+    const from = shade ? i - shade.down * DOTS - shade.right : 0;
+    const under = shade && from >= 0 ? (cloud.thick[from] as number) * shade.share * (1 - thick) : 0;
+    const all = thick + under;
+    for (let k = 0; k < 3; k++) {
+      const own = (fold[k] as number) + ((light[k] as number) - (fold[k] as number)) * share;
+      image.data[i * 4 + k] = all > 0 ? (own * thick + (shade?.colour[k] ?? 0) * under) / all : 0;
+    }
+    image.data[i * 4 + 3] = all * 255;
   }
   pen.putImageData(image, 0, 0);
 }

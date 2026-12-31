@@ -27,8 +27,6 @@ export const DEEP = 4;
 /** Room around the map for its islets, and for the last of them to have deep water around it; and dots for each unit of
  * length. */
 export const NEAR = { pad: 22, each: 3 } as const;
-/** The same for a land in the common sea, seen from afar. */
-export const AFAR = { pad: 6, each: 2 } as const;
 
 export interface Shore {
   /** 0 at land, 255 at `DEEP` and beyond; rows from the top of the map down. */
@@ -131,13 +129,15 @@ export function layShore({ dots, wide, high, left, top, each }: Shore) {
   // A row need not be a multiple of four.
   shore.unpackAlignment = 1;
   shore.needsUpdate = true;
-  const plane = new PlaneGeometry(wide / each, high / each).rotateX(-Math.PI / 2);
-  plane.translate(left + wide / each / 2, SEA, top + high / each / 2);
-  const area = new Vector4(left, top, each / wide, each / high);
+  const [across, down] = [wide / each, high / each];
+  const plane = new PlaneGeometry(across, down).rotateX(-Math.PI / 2);
+  plane.translate(left + across / 2, SEA, top + down / 2);
+  const area = new Vector4(left, top, 1 / across, 1 / down);
   return { shore: { value: shore }, area: { value: area }, plane };
 }
 
-/** `isAfar`: an island's own water, which is gone where its deep begins, for there is one sea around them all. */
+/** `isAfar`: an island's own water, which is gone where its deep begins, for there is one sea around them all. Three
+ * calls every other one OPAQUE. */
 export function createWater(
   scene: Scene,
   { plane: shape, ...sea }: ReturnType<typeof layShore>,
@@ -150,7 +150,6 @@ export function createWater(
     foam: { value: undefined },
   };
   const material = new MeshBasicMaterial({ toneMapped: false, transparent: isAfar, depthWrite: !isAfar });
-  if (isAfar) material.defines = { AFAR: '' };
   let shine: Shine | undefined;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, colours, night, sea);
@@ -172,7 +171,7 @@ float ripple = soft(vSpot * 0.9) * 0.6 + soft(vSpot * 2.1) * 0.4;
 float out_ = smoothstep(0.0, 3.4, away + (ripple - 0.5) * 0.5 * smoothstep(0.0, 0.5, ${DEEP}.0 - away));
 float edge = 1.0 - smoothstep(0.06, 0.2, away - ripple * 0.1);
 float line = 1.0 - smoothstep(0.05, 0.12, abs(away - 0.62 - ripple * 0.35));
-#ifdef AFAR
+#ifndef OPAQUE
 diffuseColor.a = 1.0 - smoothstep(0.55, 1.0, out_);
 #endif
 diffuseColor.rgb = mix(mix(shallow, deep, out_), foam, clamp(edge * 0.75 + line * 0.4, 0.0, 1.0));
@@ -190,7 +189,7 @@ ${NIGHT_HERE}`,
     },
     showNight(next) {
       shine = next;
-      material.defines = { ...material.defines, NIGHT: '' };
+      material.defines = { NIGHT: '' };
       material.needsUpdate = true;
     },
     dispose() {

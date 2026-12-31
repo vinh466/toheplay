@@ -110,7 +110,7 @@ type Shapes = (hex: Hex) => { readonly near?: Builder; readonly far: Builder };
 const AT_A_STEP = 16;
 
 /** The ground, and what stands on it by itself. */
-function* layGround(roads: GameMap['roads'], scenery: Scenery, pieces: Pieces, shapesAt: Shapes): Steps {
+export function* layGround(roads: GameMap['roads'], scenery: Scenery, pieces: Pieces, shapesAt: Shapes): Steps {
   const sides = roadSides(roads);
   const known = new Map<string, Uint8Array>();
   const sided = (name: string, turn: number): Uint8Array => {
@@ -162,7 +162,7 @@ function* layGround(roads: GameMap['roads'], scenery: Scenery, pieces: Pieces, s
 }
 
 /** The gates and the keep. */
-function layPlaces(map: GameMap, pieces: Pieces, shapesAt: Shapes): void {
+export function layPlaces(map: GameMap, pieces: Pieces, shapesAt: Shapes): void {
   for (const place of map.gates) {
     const road = map.roads[place.roads[0] ?? 0];
     const { near, far } = shapesAt(place);
@@ -200,14 +200,6 @@ export function* landShapes(map: GameMap, scenery: Scenery, pieces: Pieces): Ste
     shapes.push(joined(built(square)));
   }
   return shapes;
-}
-
-/** A whole land as one shape, for one who sees it from the sea. Without a map it is wild: nobody holds a keep there. */
-export function* landFromAfar(scenery: Scenery, map: GameMap | undefined, pieces: Pieces): Steps<Builder> {
-  const far = builder();
-  yield* layGround(map?.roads ?? [], scenery, pieces, () => ({ far }));
-  if (map) layPlaces(map, pieces, () => ({ far }));
-  return far;
 }
 
 export interface LandMesh {

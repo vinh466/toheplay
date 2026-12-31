@@ -168,14 +168,12 @@ export function startGame(given: GameOf): Roaming | undefined {
     learned: ({ PLACES, lateFaces, createWays }) => {
       const { isDouble } = downs;
       ways = createWays({
-        ...{ renderer, calm, isDouble, hud, menus, models, now, make },
-        isFine: () => settings.get('picture') === 'fine',
+        ...{ renderer, calm, isDouble, hud, menus, models, settings, now, make, ground: board.element },
         isAwake: () => !paused,
         late: () => board.say(copy.loading),
         play: () => play,
       });
       ({ voyage, veil } = ways);
-      root.append(veil.element);
       adoptMap();
       hud.adopt('sea', voyage.element);
       hud.learn(PLACES, lateFaces);
@@ -399,7 +397,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     adoptMap();
     models.need(next);
     heed();
-    if (menus.screen === 'title') play.scene.view.showWhole(true);
+    showTitle();
   }
 
   function make(next: Level, state?: Play['state']): Play {
@@ -569,7 +567,7 @@ export function startGame(given: GameOf): Roaming | undefined {
       showing.draw(now);
       return;
     }
-    if (ways?.step()) stale = true;
+    if (ways?.step(elapsed)) stale = true;
     play.scene.view.step(Math.min(elapsed, MAX_FRAME_MS));
     const isRunning = isOnLand() && !menus.isStill && !veil?.isOn;
     const moving = play.state.phase === 'wave' && isRunning;
@@ -584,6 +582,10 @@ export function startGame(given: GameOf): Roaming | undefined {
     play.draw(now);
   });
 
+  /** The title has all of its land, whatever the glass. */
+  function showTitle(): void {
+    if (menus.screen === 'title') play.scene.view.showTitle(true);
+  }
   /** Everything takes the size of the glass, and is drawn at once: a canvas is emptied by a new size and would blink. */
   function size(): void {
     const { clientWidth: width, clientHeight: height } = board.element;
@@ -591,6 +593,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     glass = { width, height, insets: session.insets, measure };
     hud.resize(glass);
     play.fit(width, height, roomFor(glass), measure);
+    showTitle();
     voyage?.fit(glass);
     drawNow();
   }
@@ -653,7 +656,6 @@ export function startGame(given: GameOf): Roaming | undefined {
     else run();
   });
 
-  if (menus.screen === 'title') play.scene.view.showWhole(true);
   hush();
   render();
   run();

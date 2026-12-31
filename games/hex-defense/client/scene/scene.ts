@@ -23,14 +23,14 @@ import { boundsOf, createCamera, leaveRoom, lookAt, NO_ROOM, type Room, seenAt, 
 import { createGhost, type Ghost } from './ghost.ts';
 import { type Ground, layGroundOf } from './ground.ts';
 import { buildBlock, landMesh } from './land.ts';
-import { createLight } from './lightmap.ts';
+import { createLight, type Light } from './lightmap.ts';
 import { TOWER_LOOKS } from './looks.ts';
 import { createMaterials, type Lamps } from './materials.ts';
-import { createPalette } from './paints.ts';
+import { createPalette, type Palette } from './paints.ts';
 import type { Pieces } from './pieces.ts';
 import { type Block, SEA, SQRT3, surfaceAt, toHex, toWorld } from './place.ts';
 import { createRig, FAR, type Rig } from './rig.ts';
-import { createSky } from './sky.ts';
+import { createSky, type Sky } from './sky.ts';
 import { atOnce } from './steps.ts';
 import { createWater, layShore } from './water.ts';
 
@@ -94,7 +94,7 @@ export interface LevelScene {
   readonly busy: boolean;
   /** The cell under a point of the screen: a tower's by any part of it, else the ground's. */
   pick(clientX: number, clientY: number, towers: readonly Tower[]): Cell | undefined;
-  /** For who has its shaders made before it is seen. */
+  /** What it is made of, for who has its shaders made before it is seen, and who turns the day on the title. */
   readonly parts: Parts;
   /** Gives back all it made. The canvas keeps its last picture until something draws on it. */
   dispose(): void;
@@ -103,6 +103,11 @@ export interface LevelScene {
 export interface Parts {
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
+  readonly palette: Palette;
+  readonly sky: Sky;
+  readonly light: Light;
+  /** By night these light the land, in place of the towers that stand. */
+  lit?: State['towers'] | undefined;
 }
 
 /** A page has one, for all the scenes it shows; a phone allows only a few. Throws where there is no 3D. */
@@ -161,8 +166,8 @@ export function createScene(
   scene.add(...land.map(({ mesh }) => mesh));
   const water = createWater(scene, layShore(shore), light.night);
   const actors = createActors(scene, map, pieces, materials, lamps, calm, light.night);
-  const sky = createSky(scene, bounds, lamps, (hour, from, to, share) => {
-    palette.paint(from, to, share, season);
+  const sky = createSky(scene, bounds, lamps, (hour, turn) => {
+    if (turn) palette.paint(turn.from, turn.to, turn.share, season);
     light.night.dark.value = hour.dark;
     water.paint(hour);
     onSky(`#${hour.sky.getHexString()}`);
@@ -240,9 +245,10 @@ export function createScene(
     lookAt(camera, aimed, view.height - view.room.top - view.room.bottom, bounds);
   }
 
+  const parts: Parts = { scene, camera, palette, sky, light };
   return {
     view,
-    parts: { scene, camera },
+    parts,
     setQuality(next) {
       quality = next;
       sky.setShadows(next === 'fine');
@@ -273,7 +279,7 @@ export function createScene(
     draw(state, between, now, preview) {
       if (now > 0) sky.turn(now);
       // By day nothing reads it, and nothing is painted.
-      if (light.night.dark.value > 0) light.show(state.towers, calm || now === 0 ? undefined : now);
+      if (light.night.dark.value > 0) light.show(parts.lit ?? state.towers, calm || now === 0 ? undefined : now);
       if (now > 0) light.turn(now);
       aim();
       drawn = view.view;

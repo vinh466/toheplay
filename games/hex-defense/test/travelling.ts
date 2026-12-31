@@ -398,6 +398,34 @@ async function stoppedOnTheWay(page: Page): Promise<void> {
   await has(page, 'wave');
 }
 
+/** The title drifts, but not while the hub has it stand still; and who plays has the land as it is, and no cloud on it. */
+async function lives(page: Page): Promise<void> {
+  const board = () => page.evaluate(() => (document.querySelector('.board') as HTMLElement).style.transform);
+  const passes = page.locator('.living');
+  await expect(passes).toBeVisible();
+  await expect.poll(board).toMatch(/translate.*scale/);
+  const before = await board();
+  await expect.poll(board).not.toBe(before);
+  await page.evaluate(() => roaming.pause());
+  await page.waitForTimeout(100);
+  const stopped = await board();
+  await page.waitForTimeout(400);
+  expect(await board(), 'nobody sees it').toBe(stopped);
+  await page.evaluate(() => roaming.resume());
+  await expect.poll(board).not.toBe(stopped);
+  await press(page, 'go');
+  await has(page, 'pause');
+  await expect(passes).toBeHidden();
+  expect(await board()).toBe('');
+}
+/** Who wants no motion has the title of always. */
+async function standsStill(page: Page): Promise<void> {
+  await has(page, 'islands');
+  await page.waitForTimeout(700);
+  await expect(page.locator('.living')).toHaveCount(0);
+  expect(await page.evaluate(() => (document.querySelector('.board') as HTMLElement).style.transform)).toBe('');
+}
+
 /** A game from a newer version is still there for the phone that knows it, until something is done here. */
 async function strandedOne(page: Page, hand: Hand): Promise<void> {
   const { game } = await kept(page);
@@ -599,6 +627,8 @@ const TRAVELS: readonly Walk[] = [
   ['over the sea', { levels: 16, save: held(IDS.slice(0, 11)) }, {}, overTheSea],
   ['two taps at once', { levels: 16, save: held(IDS.slice(0, 8)) }, {}, twiceAtOnce],
   ['stopped on the way', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, stoppedOnTheWay],
+  ['a title that lives', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, lives],
+  ['a title without motion', { levels: 16, save: held(IDS.slice(0, 3)) }, { reducedMotion: 'reduce' }, standsStill],
   ['a game that cannot go on', { levels: 16, save: NEWER }, {}, strandedOne],
   ['a land that comes late', { levels: 16, save: FAR, isLate: true }, {}, comesLate],
   ['lands that do not come', { levels: 16, save: FAR, isLate: true }, {}, neverComes],

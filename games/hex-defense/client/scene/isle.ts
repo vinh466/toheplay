@@ -18,16 +18,16 @@ import type { Hour, Level, Season } from '../../rules/level.ts';
 import type { Cell, GameMap } from '../../rules/map.ts';
 import { type Bounds, boundsOf, TILT } from './camera.ts';
 import { hourOf, LIGHTS } from './hours.ts';
-import { landFromAfar, type Scenery } from './land.ts';
+import { layGround, layPlaces, type Scenery } from './land.ts';
 import { createLight, noNight } from './lightmap.ts';
 import { createMaterials } from './materials.ts';
 import { createPalette } from './paints.ts';
 import type { Pieces } from './pieces.ts';
 import { surfaceAt, toWorld } from './place.ts';
-import { ball, chance, cylinder } from './shapes.ts';
+import { type Builder, ball, builder, chance, cylinder } from './shapes.ts';
 import { createSky, type Sky } from './sky.ts';
 import { atOnce, type Steps } from './steps.ts';
-import { AFAR, createWater, DEEP, findShore, layShore, type Shore, SOFT, type Water } from './water.ts';
+import { createWater, DEEP, findShore, layShore, type Shore, SOFT, type Water } from './water.ts';
 
 type Land = Pick<Level, 'map' | 'look' | 'waves'>;
 
@@ -61,16 +61,27 @@ export function mainHour({ look, waves }: Pick<Land, 'look' | 'waves'>): Hour {
   return [...count].reduce((most, one) => (one[1] > most[1] ? one : most))[0];
 }
 
+/** A whole land as one shape, for one who sees it from the sea. Without a map it is wild: nobody holds a keep there. */
+export function* landFromAfar(scenery: Scenery, map: GameMap | undefined, pieces: Pieces): Steps<Builder> {
+  const far = builder();
+  yield* layGround(map?.roads ?? [], scenery, pieces, () => ({ far }));
+  if (map) layPlaces(map, pieces, () => ({ far }));
+  return far;
+}
+
+/** The way to the shore, more coarsely than around a land in play: room around it, and dots for each unit of length. */
+const AFAR = { pad: 6, each: 2 } as const;
+
 /** By night a lantern stands at every so many cells of its roads. */
 const EACH_LANTERN = 7;
-function lanternsOf({ roads }: GameMap): Hex[] {
+export function lanternsOf({ roads }: GameMap): Hex[] {
   const all = roads.flatMap(({ cells }) =>
     cells.filter((_, i) => i % EACH_LANTERN === 3 && i < cells.length - EACH_LANTERN / 2),
   );
   return [...new Map(all.map((cell) => [hexKey(cell), cell])).values()];
 }
 /** What the light of the rules takes one for: the least of those that light. */
-const burning = ({ q, r }: Hex): State['towers'][number] => ({
+export const burning = ({ q, r }: Hex): State['towers'][number] => ({
   ...{ q, r, kind: 'lamp', level: 0, player: 0, spent: 0, cooldown: 0 },
 });
 
@@ -150,7 +161,9 @@ void main() {
 
 /** What a lantern gives to the air around it, as one shape for all of an island: a round light that looks at the player. */
 const HALO = 1.9;
-function haloShape(spots: readonly { readonly x: number; readonly y: number; readonly z: number }[]): BufferGeometry {
+export function haloShape(
+  spots: readonly { readonly x: number; readonly y: number; readonly z: number }[],
+): BufferGeometry {
   const [up, back] = [Math.sin(TILT), Math.cos(TILT)];
   const corners = [-1, 1].flatMap((down) => [-1, 1].map((right) => [right * HALO, down * HALO] as const));
   const shape = new BufferGeometry();
@@ -163,7 +176,7 @@ function haloShape(spots: readonly { readonly x: number; readonly y: number; rea
   shape.setIndex(spots.flatMap((_, i) => [0, 2, 1, 1, 2, 3].map((corner) => i * 4 + corner)));
   return shape;
 }
-const haloOf = () =>
+export const haloOf = () =>
   new ShaderMaterial({
     ...{ transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending },
     uniforms: { flame: { value: new Color('#ffae4a') } },

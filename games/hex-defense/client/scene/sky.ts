@@ -26,6 +26,8 @@ export interface Sky {
   setHour(hour: Hour, now?: number): void;
   /** Goes on with a turn under way. */
   turn(now: number): void;
+  /** Any light at all, for who turns the day of its own will (living.ts); without one that of its hour again. */
+  wear(own?: Light): void;
   readonly turning: boolean;
   /** Whether things throw shadows. */
   setShadows(on: boolean): void;
@@ -36,8 +38,8 @@ export interface Sky {
   dispose(): void;
 }
 
-/** Told of every change, with the share of the way from one hour to the other. */
-export type OnLight = (light: Light, from: Hour, to: Hour, share: number) => void;
+/** Told of every change, with the hours it is between and the share of the way, unless it is a light of no hour. */
+export type OnLight = (light: Light, turn?: { readonly from: Hour; readonly to: Hour; readonly share: number }) => void;
 
 /** A part of the picture of the shadows, along its two axes. */
 interface Part {
@@ -108,16 +110,19 @@ export function createSky(
   const current = freshLight();
   let turning: { from: Hour; to: Hour; since: number; painted: number } | undefined;
   let hour: Hour | undefined;
+  function put(next: Light, turn?: Parameters<OnLight>[1]): void {
+    sky.copy(next.sky);
+    fill.color.copy(next.above);
+    fill.groundColor.copy(next.below);
+    fill.intensity = next.fillPower;
+    sun.color.copy(next.sun);
+    sun.intensity = next.sunPower;
+    lamps.value = next.lamps;
+    onLight(next, turn);
+  }
   function light(from: Hour, to: Hour, share: number): void {
     blend(current, LIGHTS[from], LIGHTS[to], share);
-    sky.copy(current.sky);
-    fill.color.copy(current.above);
-    fill.groundColor.copy(current.below);
-    fill.intensity = current.fillPower;
-    sun.color.copy(current.sun);
-    sun.intensity = current.sunPower;
-    lamps.value = current.lamps;
-    onLight(current, from, to, share);
+    put(current, { from, to, share });
   }
 
   return {
@@ -137,6 +142,11 @@ export function createSky(
         light(turning.from, turning.to, MathUtils.smoothstep(share, 0, 1));
       }
       if (share === 1) turning = undefined;
+    },
+    wear(own) {
+      turning = undefined;
+      if (own) put(own);
+      else if (hour) light(hour, hour, 1);
     },
     get turning() {
       return turning !== undefined;

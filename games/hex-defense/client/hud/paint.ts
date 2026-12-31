@@ -526,10 +526,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       // Also what was copied from the pictures.
       brush.forget();
     },
-    meet(keys) {
-      const next = keys.find((key) => !studio.has(key));
-      return next !== undefined && studio.of(next) !== undefined;
-    },
+    meet: (keys) => keys.some(studio.take),
     show(placed) {
       const ids = new Set(placed.map(({ id }) => id));
       for (const thing of here) if (!ids.has(thing.id)) going.set(thing.id, thing);

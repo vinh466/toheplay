@@ -5,6 +5,7 @@ import type { Level } from '../rules/level.ts';
 import { islandsOf, isUnderWay, nextAfter, offerOf } from './campaign.ts';
 import type { Hud } from './hud/hud.ts';
 import type { Glass } from './hud/where.ts';
+import type { Living } from './living.ts';
 import type { Menus, MenusOf } from './menus.ts';
 import type { Models } from './models.ts';
 import type { Play } from './play.ts';
@@ -20,19 +21,21 @@ export interface Ways {
   readonly cross: MenusOf['cross'];
   /** Another screen is open. Between the islands the sea has the picture. */
   turned(from: Menus['screen'], glass: Glass): void;
-  /** Another screen is open, or another island is looked at: what may be next is made. */
+  /** Another screen is open, or another island is looked at: what may be next is made, and the title lives. */
   heed(): void;
-  /** Before each picture of the land. True: it must be drawn anew. */
-  step(): boolean;
+  /** Before each picture of the land, so many milliseconds after the last. True: it must be drawn anew. */
+  step(elapsed: number): boolean;
   /** The game on this land if it was made meanwhile, with the shapes there are now; any other is given back. */
   take(land: Level | undefined): Play | undefined;
 }
 export interface WaysOf
-  extends Pick<VoyageOf, 'calm' | 'isFine' | 'isDouble'>,
+  extends Pick<VoyageOf, 'calm' | 'isDouble'>,
     Pick<VeilOf, 'late'>,
-    Pick<MenusOf, 'now'> {
+    Pick<MenusOf, 'now' | 'settings'> {
   readonly renderer: WebGLRenderer;
   readonly hud: Hud;
+  /** What holds the picture of the land. */
+  readonly ground: HTMLElement;
   readonly menus: Menus;
   readonly models: Pick<Models, 'pieces'>;
   /** The hub lets the game go on. */
@@ -48,8 +51,10 @@ export function createWays(of: WaysOf): Ways {
   let made: { readonly play: Play; readonly pieces: Pieces } | undefined;
 
   const veil = createVeil({ calm, picture: renderer.domElement, hud: hud.element, late: of.late });
+  // Over the land and the HUD.
+  of.ground.parentElement?.append(veil.element);
   const voyage = createVoyage({
-    ...{ renderer, calm, isFine: of.isFine, isDouble: of.isDouble, pick: menus.pick },
+    ...{ renderer, calm, isFine: () => of.settings.get('picture') === 'fine', isDouble: of.isDouble, pick: menus.pick },
     pieces: () => models.pieces,
     isAwake: () => of.isAwake() && !veil.isShut,
     meet(land) {
@@ -71,7 +76,23 @@ export function createWays(of: WaysOf): Ways {
   function heed(): void {
     const land = ahead();
     voyage.lookAt(land === now().level ? undefined : land);
+    const { screen } = menus;
+    // Under a cloud it goes once that is closed. The settings lie over what was there, which waits as it is.
+    if (screen === 'title') living?.begin();
+    else if (screen === 'play' && !veil.isOn) living?.leave(false);
   }
+
+  let living: Living | undefined;
+  if (!calm)
+    import('./living.ts').then(
+      ({ createLiving }) => {
+        living = createLiving({ renderer, ground: of.ground, play });
+        of.ground.after(living.element);
+        heed();
+      },
+      // The title is as it was, only still.
+      (error) => console.warn('Hex Defense has a title that stands still:', error),
+    );
 
   return {
     voyage,
@@ -87,25 +108,26 @@ export function createWays(of: WaysOf): Ways {
       }
       if (screen === 'play') voyage.rest();
       const { view } = play().scene;
-      if (screen === 'title' && from !== 'settings') view.showWhole(from === 'islands');
+      if (screen === 'title' && from !== 'settings') view.showTitle(from === 'islands');
       // A new land is seen from high above first.
       if (screen === 'play' && (from === 'islands' || from === 'end') && !isUnderWay(state)) view.goHome();
       heed();
     },
-    step() {
+    step(elapsed) {
       const { screen } = menus;
       const { levels, level } = now();
       // Away from the land there is time to make the islands one may go to next.
       const isDrawnOver = screen !== 'play' && voyage.makeReady(levels, levels.indexOf(level));
+      const isLit = screen !== 'settings' && living?.step(elapsed);
       if (screen !== 'play') veil.prepare();
-      return isDrawnOver;
+      return isDrawnOver || isLit === true;
     },
     cross(way, act, to) {
       const { level, hour } = play();
       veil.cross({
         way,
         // The cloud lies in the light of where one goes to, or of where one is.
-        hour: to ? hourOf(to.look, 0) : hour,
+        hour: to ? hourOf(to.look, 0) : (living?.hour ?? hour),
         at: way === 'down' ? voyage.middle() : undefined,
         make() {
           if (!to || to === level) return;
@@ -115,6 +137,9 @@ export function createWays(of: WaysOf): Ways {
         },
         change: act,
         isQuiet: !to || to === level,
+        shut() {
+          if (menus.screen !== 'title' && menus.screen !== 'settings') living?.leave(true);
+        },
         wait: to && needsLight(to) ? seekLight() : undefined,
       });
     },

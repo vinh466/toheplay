@@ -266,6 +266,40 @@ describe('the view', () => {
     }
   });
 
+  it('has all of the land beside the words of the title, and none of that is left when one comes down', () => {
+    for (const [glass, taken] of [
+      [[1280, 800], 270],
+      [[844, 390], 220],
+      [PHONE, 0],
+    ] as const) {
+      const { rig, bounds } = rigOn(VALLEY);
+      const land = (bounds.left + bounds.right) / 2;
+      const place = () => {
+        rig.resize(glass[0], glass[1], { ...ROOM, right: taken });
+        rig.showTitle(true);
+      };
+      place();
+      const { seen, isWhole, moving, view } = rig;
+      expect([isWhole, moving]).toEqual([true, false]);
+      // As much is free at the left as a game takes at the right, and the land is in the middle of the rest.
+      const dots = glass[0] / 2 / seen.across;
+      expect((land - seen.x) * dots).toBeCloseTo(taken / 2, 0);
+      // Another size of the glass puts it there again.
+      rig.resize(...PHONE);
+      place();
+      expect(rig.view).toEqual(view);
+      rig.goHome();
+      rest(rig);
+      const { view: there } = rig;
+      rig.goHome();
+      expect(rig.moving).toBe(false);
+      expect(rig.view.x).toBeCloseTo(there.x);
+      rig.showWhole();
+      rest(rig);
+      expect(rig.view.x).toBeCloseTo(land);
+    }
+  });
+
   it('from afar is the whole land in the middle, and nothing beyond', () => {
     const { rig } = rigOn(VALLEY);
     const whole = rig.view;
