@@ -5,7 +5,10 @@
   [Q-053](../../../questions.md#q-053-how-many-towers-may-take-the-same-last-form) and
   [Q-054](../../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at). rules that a map sets (2026-12-29); the
   base is the first option of each.
-- **Worker:** the master builds; a `reviewer` at effort high reads the change `[A]`.
+- **Worker:** a builder for each half, read by the master and by a reader with fresh eyes `[A]`.
+- **Two halves, a pull request each** `[A]`: first the rules, the numbers, the bots and the lab, with no level opening
+  forms, so every known game stays the same; then the looks, the HUD and the film. The first script is full (219.4 of
+  220 kB), so the first half begins by making room in it.
 - **Depends on:** `td-settings` (the list and the drawer), `td-act` (the panel and the trial table), `td-balance` (the
   lab and the new numbers of the towers), `td-bosses` (what some forms are for).
 - **Asked:** the owner, 2026-12-28, in chat: "nâng cấp mở rộng thêm dạng ultimate nhìu dạng (chọn 1) khi đủ level"
