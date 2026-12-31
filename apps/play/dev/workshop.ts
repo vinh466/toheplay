@@ -5,10 +5,12 @@ import type { Api } from './api.ts';
 import { buildGame, buildWithVite, type Files, run } from './build.ts';
 import { knownGames, manifestFiles, type SourceGame, sourceGames } from './games.ts';
 import { Part, type Standing } from './part.ts';
-import { stampOf, stampOfFiles } from './stamp.ts';
+import { contentOf, stampOf, stampOfFiles } from './stamp.ts';
 
 /** Right below a package, these are for its tests and its tools. */
 const NOT_BUILT = ['test', 'e2e', 'dev', 'scenes', 'conformance'];
+/** What this process itself runs on (door.ts, games.ts). It loaded them once, when it began. */
+const LOADED = ['packages/contract', 'packages/game-kit'];
 
 export class Workshop {
   readonly hub: Part<Files>;
@@ -16,11 +18,16 @@ export class Workshop {
   private readonly packages: Part<undefined>;
   private readonly gameParts = new Map<string, Part<Files>>();
   private readonly root: string;
+  private readonly process: Api;
+  /** What each of LOADED said when this process began. */
+  private readonly loaded: ReadonlyMap<string, string>;
   private readonly tell: (standing: Standing, ms: number) => void;
 
   constructor(root: string, api: Api, tell: (standing: Standing, ms: number) => void) {
     this.root = root;
     this.tell = tell;
+    this.process = api;
+    this.loaded = new Map(LOADED.map((folder) => [folder, contentOf(join(root, folder), NOT_BUILT)]));
     const packagesDir = join(root, 'packages');
     const stampOfPackages = () => stampOf(packagesDir);
     this.packages = new Part({
@@ -46,7 +53,8 @@ export class Workshop {
     });
     this.api = new Part({
       id: 'api',
-      stamp: on(() => `${stampOf(join(root, 'apps/api/src'))}\n${manifests()}`),
+      // One that died is as good as changed.
+      stamp: on(() => `${stampOf(join(root, 'apps/api/src'))}\n${manifests()}\n${api.deaths}`),
       make: async () => {
         await api.renew({ TOHE_KNOWN_GAMES: knownGames(this.games()) });
         return api.port as number;
@@ -78,12 +86,31 @@ export class Workshop {
   async fresh(...parts: readonly (Part<unknown> | undefined)[]): Promise<Standing[]> {
     const packages = await this.packages.fresh();
     const standings = await Promise.all(parts.filter((part) => part !== undefined).map((part) => part.fresh()));
-    return packages.error ? [packages, ...standings] : standings;
+    const { died } = this.process;
+    return [
+      ...this.outdated(),
+      ...(packages.error ? [packages] : []),
+      ...standings.map((one) => (one.id === this.api.id && died !== undefined ? { ...one, died } : one)),
+    ];
   }
 
-  /** What a page at this path is made of. */
-  at(path: string): Promise<Standing[]> {
+  /** What a page at this path is made of. `isAgain`: what failed before is tried once more. */
+  at(path: string, isAgain = false): Promise<Standing[]> {
     const id = /^\/play\/([a-z0-9-]+)$/.exec(path)?.[1];
-    return this.fresh(this.hub, this.api, id === undefined ? undefined : this.game(id));
+    const parts = [this.hub, this.api, id === undefined ? undefined : this.game(id)];
+    if (isAgain) for (const part of [this.packages, ...parts]) part?.retry();
+    return this.fresh(...parts);
+  }
+
+  /** This process, where it goes on with code that is not that of the worktree any more. */
+  private outdated(): Standing[] {
+    const changed = LOADED.filter(
+      (folder) => contentOf(join(this.root, folder), NOT_BUILT) !== this.loaded.get(folder),
+    );
+    if (changed.length === 0) return [];
+    const error =
+      `${changed.join(' and ')} changed since "pnpm dev" began, and it goes on answering by the old code.\n` +
+      'Start it again: pnpm dev stop, then pnpm dev';
+    return [{ id: 'dev', build: '', error }];
   }
 }

@@ -38,7 +38,7 @@ if (!isTarget(target) || steps.length === 0) {
 try {
   steps.forEach(readStep);
   // Says that nothing runs, before a browser is started for it.
-  targetOf(target);
+  await targetOf(target);
 } catch (error) {
   console.error((error as Error).message);
   process.exit(2);

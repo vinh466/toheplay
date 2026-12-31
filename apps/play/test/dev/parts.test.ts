@@ -1,11 +1,23 @@
 // What the dev form knows of its worktree and of what is out of date (dev/place.ts, stamp.ts, part.ts).
-import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { dropNote, fillNote, type Note, takeNote, WHO, whoRuns } from '../../dev/note.ts';
 import { Part } from '../../dev/part.ts';
-import { databaseOf, hostOf, nameOf, readRunning } from '../../dev/place.ts';
-import { stampOf, stampOfFiles } from '../../dev/stamp.ts';
+import { databaseOf, hostOf, nameOf } from '../../dev/place.ts';
+import { contentOf, stampOf, stampOfFiles } from '../../dev/stamp.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'toheplay-dev-test-'));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
@@ -30,13 +42,83 @@ describe('the name of a worktree', () => {
 
 describe('the note of a running form', () => {
   const file = join(folder, 'dev.json');
-  it('counts only while its process runs', () => {
-    expect(readRunning(file)).toBeUndefined();
-    writeFileSync(file, JSON.stringify({ pid: process.pid, name: 'x' }));
-    expect(readRunning(file)?.name).toBe('x');
-    // No process has it: the highest there can be is 2^22.
-    writeFileSync(file, JSON.stringify({ pid: 2 ** 22 + 1, name: 'x' }));
-    expect(readRunning(file)).toBeUndefined();
+  const servers: ReturnType<typeof createServer>[] = [];
+  const write = (note: Note) => writeFileSync(file, JSON.stringify(note));
+  /** Something that listens; a form says there which pid it has. */
+  async function listening(answer: RequestListener): Promise<number> {
+    const server = createServer(answer);
+    servers.push(server);
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    return (server.address() as AddressInfo).port;
+  }
+  const formOf =
+    (pid: number): RequestListener =>
+    ({ url }, response) =>
+      response.writeHead(url === WHO ? 200 : 404).end(`${pid}\n`);
+  // No process has it: the highest there can be is 2^22.
+  const NOBODY = 2 ** 22 + 1;
+
+  afterEach(() => {
+    for (const server of servers.splice(0)) server.close().closeAllConnections();
+    rmSync(file, { force: true });
+  });
+
+  it('counts only while the form at its port says that it has its pid', async () => {
+    const { pid } = process;
+    expect(await whoRuns(file)).toBeUndefined();
+    const port = await listening(formOf(pid));
+    write({ pid, port });
+    expect(await whoRuns(file)).toEqual({ pid, port });
+    write({ pid: NOBODY, port });
+    expect(await whoRuns(file)).toBeUndefined();
+  });
+
+  it('means nobody when its pid went to another program', async () => {
+    const { pid } = process;
+    // The port is another's too: another form, some other server, nobody at all.
+    for (const answer of [formOf(pid + 1), (_: unknown, response: { end(): void }) => response.end()]) {
+      write({ pid, port: await listening(answer as RequestListener) });
+      expect(await whoRuns(file)).toBeUndefined();
+    }
+    const port = await listening(formOf(pid));
+    servers.pop()?.close();
+    write({ pid, port });
+    expect(await whoRuns(file)).toBeUndefined();
+  });
+
+  it('is no guess when nothing is answered', async () => {
+    write({ pid: process.pid, port: await listening(() => {}) });
+    await expect(whoRuns(file, 50)).rejects.toThrow('does not answer');
+  });
+
+  it('is taken by one of those who start at once, and the others hear who', async () => {
+    const mine = { pid: process.pid, port: await listening(formOf(process.pid)) };
+    expect(await takeNote(mine, file)).toEqual(mine);
+    // The parent lives as well, and is no form.
+    const other = { pid: process.ppid, port: mine.port + 1 };
+    expect(await takeNote(other, file)).toEqual(mine);
+    dropNote(other.pid, file);
+    expect(existsSync(file)).toBe(true);
+    dropNote(mine.pid, file);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('is taken over from one that was killed', async () => {
+    const mine = { pid: process.pid, port: 1 };
+    write({ pid: NOBODY, port: 1 });
+    expect(await takeNote(mine, file)).toEqual(mine);
+    writeFileSync(file, 'half a no');
+    expect(await takeNote(mine, file)).toEqual(mine);
+  });
+
+  it('is filled only by whose it is', async () => {
+    const where = { name: 'x', play: 'http://x', link: 'http://y', databaseUrl: 'z' };
+    const mine = { pid: process.pid, port: 1 };
+    await takeNote(mine, file);
+    fillNote(mine, where, file);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ...mine, ...where });
+    write({ pid: process.ppid, port: 1 });
+    expect(() => fillNote(mine, where, file)).toThrow('another');
   });
 });
 
@@ -66,6 +148,15 @@ describe('the stamp of a folder', () => {
     expect(renamed).not.toBe(changed);
     write(at('client/more.ts'), 1000);
     expect(stamp()).not.toBe(renamed);
+  });
+
+  it('by content is the old one again when a change is taken back', () => {
+    const file = at('client/other.ts');
+    const first = contentOf(at());
+    writeFileSync(file, 'y');
+    expect(contentOf(at())).not.toBe(first);
+    writeFileSync(file, 'x');
+    expect(contentOf(at())).toBe(first);
   });
 
   it('counts a single file that is not there', () => {
@@ -137,6 +228,25 @@ describe('a part', () => {
     const mended = part.fresh();
     end();
     expect((await mended).error).toBeUndefined();
+  });
+
+  it('that failed is tried again when somebody says so, and one that stands is not', async () => {
+    const { at, part, end } = held();
+    const again = async () => {
+      part.retry();
+      const asked = part.fresh();
+      end();
+      await asked;
+      return at.builds;
+    };
+    at.files = 'a!';
+    expect(await again()).toBe(1);
+    await part.fresh();
+    expect(at.builds).toBe(1);
+    expect(await again()).toBe(2);
+    at.files = 'a';
+    expect(await again()).toBe(3);
+    expect(await again()).toBe(3);
   });
 
   it('keeps a few builds and not all', async () => {

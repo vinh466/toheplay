@@ -1,5 +1,6 @@
 // The agent's own browser (packet dev-form, V8): Chromium the size of a phone, which stays open between calls.
 import { type Browser, type BrowserContext, type BrowserContextOptions, chromium } from '@playwright/test';
+import { SCREEN } from './steps.ts';
 
 /**
  * Has Mesa draw instead of Chromium's own software renderer. On a machine without a graphics card a land of Thủ Thành
@@ -9,7 +10,7 @@ const MESA = ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'];
 
 /** One dot of the picture for each of the page's, so that a place in a picture is a place to tap. */
 export const PHONE = {
-  viewport: { width: 390, height: 780 },
+  viewport: SCREEN,
   deviceScaleFactor: 1,
   isMobile: true,
   hasTouch: true,
@@ -39,13 +40,22 @@ export async function openBrowser(): Promise<{ browser: Browser; draws: 'Mesa' |
 /** A browser of its own for a player: its cookies and what the hub keeps on the device. */
 export async function openDevice(browser: Browser, state?: State): Promise<BrowserContext> {
   const context = await browser.newContext({ ...PHONE, ...(state && { storageState: state }) });
-  // Every game says `ready` over the port the hub gave it (Game Contract §5). Listened to here, so that time is held
-  // only once a game runs, whatever the game is.
+  // What the hub and a game say to each other (Game Contract §5), heard in the game's frame: the hub's `init`, with the
+  // save it gives, and the game's `ready`, over the port that came with it. So time is held only once a game runs,
+  // whatever the game is, and a scene that was not given is noticed.
   await context.addInitScript(() => {
+    const isOf = (message: unknown, type: string): message is { save?: unknown } =>
+      typeof message === 'object' &&
+      message !== null &&
+      'tohe' in message &&
+      'type' in message &&
+      message.type === type;
+    addEventListener('message', ({ data }) => {
+      if (isOf(data, 'init')) Object.assign(globalThis, { toheGiven: { save: data.save } });
+    });
     const send = MessagePort.prototype.postMessage as (this: MessagePort, ...args: unknown[]) => void;
     MessagePort.prototype.postMessage = function (this: MessagePort, ...args: unknown[]) {
-      const [message] = args as [{ tohe?: unknown; type?: unknown } | null];
-      if (message?.tohe === true && message.type === 'ready') Object.assign(globalThis, { toheIsReady: true });
+      if (isOf(args[0], 'ready')) Object.assign(globalThis, { toheIsReady: true });
       send.apply(this, args);
     } as MessagePort['postMessage'];
   });

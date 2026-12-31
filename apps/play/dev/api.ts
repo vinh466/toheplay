@@ -3,11 +3,14 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { join } from 'node:path';
 import pg from 'pg';
+import { guarded } from '../e2e/guard.ts';
 import { readable, run } from './build.ts';
 import { freeFrom } from './shared.ts';
 
 /** How long it may take to answer that it is ready. */
 const READY_MS = 30_000;
+/** So many letters of what it said are kept, for the case that they are its last. */
+const LAST_WORDS = 1500;
 
 /** Makes the database when it is not there yet. */
 export async function ensureDatabase(url: string): Promise<void> {
@@ -34,23 +37,14 @@ export async function dropDatabase(url: string): Promise<void> {
   }
 }
 
-/**
- * Runs the API and stops it when this process goes, for whatever reason: it holds our end of its input, which closes
- * with us. The same way as the tests' stack (e2e/stack.ts).
- */
-const GUARD = `
-import { spawn } from 'node:child_process';
-const api = spawn(process.execPath, [process.argv[1]], { stdio: ['ignore', 'inherit', 'inherit'] });
-const stop = () => { if (api.exitCode === null) api.kill('SIGTERM'); };
-process.stdin.on('close', stop);
-process.stdin.resume();
-for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, stop);
-api.on('exit', (code) => process.exit(code ?? 1));
-`;
-
 export class Api {
   /** The port of the one that answers. */
   port: number | undefined;
+  /** How many ended by themselves. */
+  deaths = 0;
+  /** What the one before this one said last, when it ended by itself. */
+  died: string | undefined;
+  private dying: string | undefined;
   private child: ChildProcess | undefined;
   private readonly root: string;
   private readonly env: NodeJS.ProcessEnv;
@@ -68,7 +62,7 @@ export class Api {
     await run(process.execPath, [join(cwd, 'src/migrate.ts')], { cwd, root: this.root, env });
     // Below the ports the system hands out by itself, which one may take again before the API listens.
     const port = await freeFrom(27_700 + Math.floor(Math.random() * 1000));
-    const child = spawn(process.execPath, ['--input-type=module', '-e', GUARD, join(cwd, 'src/main.ts')], {
+    const child = spawn(process.execPath, guarded(join(cwd, 'src/main.ts')), {
       cwd,
       env: { ...env, TOHE_API_HOST: '127.0.0.1', TOHE_API_PORT: String(port) },
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -76,8 +70,8 @@ export class Api {
     let said = '';
     for (const stream of [child.stdout, child.stderr]) {
       stream?.setEncoding('utf8').on('data', (piece: string) => {
+        said = `${said}${piece}`.slice(-LAST_WORDS);
         if (this.port === port) process.stdout.write(piece);
-        else said += piece;
       });
     }
     const end = Date.now() + READY_MS;
@@ -88,14 +82,22 @@ export class Api {
         throw new Error(readable(said, this.root) || `the API was not ready within ${READY_MS / 1000} s`);
       }
     }
+    child.once('close', (code, signal) => {
+      // One that was told to go is not this one any more.
+      if (this.child !== child) return;
+      this.deaths += 1;
+      this.dying = readable(said, this.root) || `(none; it ended with ${signal ?? code})`;
+    });
     const old = this.child;
-    [this.child, this.port] = [child, port];
+    [this.child, this.port, this.died, this.dying] = [child, port, this.dying, undefined];
+    said = '';
     old?.stdin?.end();
   }
 
   async close(): Promise<void> {
     const { child } = this;
-    if (!child || child.exitCode !== null) return;
+    this.child = undefined;
+    if (!child || child.exitCode !== null || child.signalCode !== null) return;
     const gone = new Promise((done) => child.once('exit', done));
     child.stdin?.end();
     await gone;

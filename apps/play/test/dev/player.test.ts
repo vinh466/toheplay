@@ -1,7 +1,9 @@
 // What the agent's player makes of its orders and of what it sees, without a browser (dev/player/).
+import type { Browser } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
-import { readStep } from '../../dev/player/steps.ts';
-import { inviteIn } from '../../dev/player/target.ts';
+import { Player } from '../../dev/player/player.ts';
+import { limitOf, readStep } from '../../dev/player/steps.ts';
+import { inviteIn, type Target } from '../../dev/player/target.ts';
 import { codeAt, placeIn, Trouble } from '../../dev/player/trouble.ts';
 import { changesOf, linesOf } from '../../dev/player/words.ts';
 
@@ -27,11 +29,62 @@ describe('a step', () => {
   it('that cannot be done says why and how it is written', () => {
     for (const text of ['', 'jump', 'tap', 'key', 'run', 'run 0', 'run -1', 'run 999', 'see all', 'keep', 'scene a'])
       expect(() => readStep(text), text).toThrow('usage: pnpm agent');
+    // The screen is 390 by 780: such a tap would touch nothing, and say nothing.
+    for (const text of ['tap 390,10', 'tap 10,780']) expect(() => readStep(text), text).toThrow('390 wide');
+    expect(readStep('tap 389,779')).toMatchObject({ verb: 'tap-at' });
   });
 
   it('never leaves its folder', () => {
     for (const text of ['keep ../x', 'shot a/b', 'scene ../x/y', 'scene a/../b', 'open ../api'])
       expect(() => readStep(text), text).toThrow();
+  });
+});
+
+describe('a player', () => {
+  const step = readStep('open hello');
+  /** One on a form that answers so; its browser would throw at the first touch. */
+  const on = (standing: Target['standing'], seconds?: number) => {
+    const target = { name: 'dev', play: 'http://x.localhost', standing } as Target;
+    return new Player(target, {} as Browser, seconds === undefined ? undefined : () => seconds);
+  };
+
+  it('says why a game that was never built does not open', async () => {
+    const asked: string[] = [];
+    const player = on(async (path, isAgain) => {
+      asked.push(`${path}${isAgain ? ' again' : ''}`);
+      return [
+        { id: 'hub', build: 'a.1', error: undefined },
+        { id: 'hello', build: '', error: 'games/hello/client/main.ts:3 is broken' },
+      ];
+    });
+    const { text, isWell } = await player.do([step]);
+    expect(text).toContain('there is no build of it to open');
+    expect(text).toContain('BROKEN: hello\n  games/hello/client/main.ts:3 is broken');
+    expect(isWell).toBe(false);
+    // What ends every answer is about the page that was asked for, though it never came.
+    expect(asked).toEqual(['/play/hello again', '/play/hello']);
+  });
+
+  it('gives up a step without an end, and is then of no use', async () => {
+    let calls = 0;
+    const player = on(() => (calls++ === 0 ? new Promise(() => {}) : Promise.resolve([])), 0.05);
+    const answer = await player.do([step, readStep('see')]);
+    expect(answer).toMatchObject({ isStuck: true, isWell: false });
+    expect(answer.text).toMatch(/^> open hello {2}\[0\.\d s\] {2}FAILED\n {2}it has no end/);
+    expect(answer.text).not.toContain('> see');
+  });
+
+  it('has more patience for more to do', () => {
+    expect(limitOf(readStep('run 120'))).toBeGreaterThan(5 * 120);
+    expect(limitOf(readStep('see'))).toBeLessThan(limitOf(step));
+  });
+
+  it('tells the last words of an API that ended by itself, once', async () => {
+    const player = on(async () => [{ id: 'api', build: 'a.2', error: undefined, died: 'Error: no pool' }]);
+    expect((await player.do([])).text).toBe(
+      'WRONG: the api ended by itself and was started again; its last words:\n  Error: no pool',
+    );
+    expect((await player.do([])).text).toBe('');
   });
 });
 

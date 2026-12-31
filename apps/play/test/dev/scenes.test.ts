@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { repoRoot } from '../../dev/place.ts';
-import { giveSave, readScene } from '../../dev/player/scenes.ts';
+import { giveSave, readScene, whyNotGiven } from '../../dev/player/scenes.ts';
 import { isKnown, scenesOf } from '../../dev/scenes/of.ts';
 
 const gamesDir = join(repoRoot, 'games');
@@ -56,6 +56,13 @@ describe('a scene that is not there', () => {
     expect(() => readScene({ root, game: 'cards', scene: 'x' })).toThrow('there are: end');
     expect(readScene({ root, game: 'cards', scene: 'end' })).toEqual({ a: 1 });
   });
+});
+
+it('a scene the hub did not give the game is told, whatever it gave', () => {
+  expect(whyNotGiven({ b: [1], a: { c: 2 } }, { a: { c: 2 }, b: [1] })).toBeUndefined();
+  expect(whyNotGiven(undefined, { a: 1 })).toContain('nobody heard');
+  expect(whyNotGiven(null, { a: 1 })).toContain('with no save');
+  expect(whyNotGiven({ a: 2 }, { a: 1 })).toContain('with another save');
 });
 
 describe('a player is given a save', () => {

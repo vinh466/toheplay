@@ -23,7 +23,7 @@ export interface DoorOptions {
     games(): SourceGame[];
     game(id: string): Part<Files> | undefined;
     fresh(...parts: readonly (Part<unknown> | undefined)[]): Promise<Standing[]>;
-    at(path: string): Promise<Standing[]>;
+    at(path: string, isAgain?: boolean): Promise<Standing[]>;
   };
   /** The players' headers, for the origins of the games there are. */
   readonly headers: (gameOrigins: readonly string[]) => Record<string, string>;
@@ -93,11 +93,16 @@ export function createDoor({ host, work, headers, enter, invite }: DoorOptions):
   }
 
   async function answerDev(url: URL, request: IncomingMessage, response: ServerResponse): Promise<unknown> {
+    const { 'sec-fetch-site': site, 'sec-fetch-dest': kind } = request.headers;
+    // Another site may only bring a person here: a link that is clicked goes by the short address to the way in.
+    if (site === 'cross-site' && !(url.pathname === '/__dev/enter' && kind === 'document'))
+      return text(response, 403, 'not for another site');
     switch (`${request.method} ${url.pathname}`) {
       case 'GET /__dev/told.js':
         return response.writeHead(200, { ...UNKEPT, 'Content-Type': 'text/javascript; charset=utf-8' }).end(TOLD);
       case 'GET /__dev/state': {
-        const standings = await work.at(url.searchParams.get('at') ?? '/play/');
+        const { searchParams: asked } = url;
+        const standings = await work.at(asked.get('at') ?? '/play/', asked.has('again'));
         return response
           .writeHead(200, { ...UNKEPT, 'Content-Type': 'application/json' })
           .end(JSON.stringify(standings));

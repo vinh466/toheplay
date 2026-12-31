@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { run } from './build.ts';
 
 const PROJECT = 'toheplay';
 /** Each service with the port it has inside its container. */
@@ -78,14 +79,16 @@ export async function shared(root: string, settings: Record<string, string | und
     const idp = ports.idp ?? (await freeFrom(Number(settings.TOHE_IDP_PORT)));
     console.log(`dev: starting PostgreSQL on ${postgres} and the sign-in provider on ${idp}, for all worktrees`);
     const file = join(root, 'deploy/compose/compose.yaml');
-    const { status, stderr } = spawnSync(
-      'docker',
-      ['compose', '-p', PROJECT, '-f', file, 'up', '--detach', '--wait', 'postgres', 'idp'],
-      { env: { ...process.env, TOHE_PG_PORT: String(postgres), TOHE_IDP_PORT: String(idp) }, encoding: 'utf8' },
+    // `--no-recreate`: another worktree may have started one of them meanwhile, and is at work on it.
+    const up = ['up', '--detach', '--wait', '--no-recreate', 'postgres', 'idp'];
+    const env = { ...process.env, TOHE_PG_PORT: String(postgres), TOHE_IDP_PORT: String(idp) };
+    const failed = await run('docker', ['compose', '-p', PROJECT, '-f', file, ...up], { cwd: root, root, env }).then(
+      () => '',
+      (error: Error) => error.message,
     );
     ports = runningPorts();
     // Another worktree may have been first: then what counts is that they run.
-    if (!ports.postgres || !ports.idp) throw new Error(`dev: they did not start (exit ${status}): ${stderr.trim()}`);
+    if (!ports.postgres || !ports.idp) throw new Error(`dev: they did not start: ${failed}`);
   }
   const issuer = `http://localhost:${ports.idp}/tohe`;
   if (!(await answers(`${issuer}/.well-known/openid-configuration`, 30_000)))

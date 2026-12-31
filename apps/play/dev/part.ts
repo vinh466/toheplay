@@ -9,6 +9,8 @@ export interface Standing {
   readonly build: string;
   /** Why the newest does not stand; `undefined` when it does. */
   readonly error: string | undefined;
+  /** The last words of the one before, when that ended by itself: a process can, a build cannot. */
+  readonly died?: string;
 }
 
 export interface PartOptions<T> {
@@ -56,6 +58,11 @@ export class Part<T> {
         });
       }
     }
+  }
+
+  /** What failed is tried again by the next who asks: the reason may lie outside the files. */
+  retry(): void {
+    if (this.error !== undefined) this.seen = undefined;
   }
 
   private async make(stamp: string): Promise<void> {

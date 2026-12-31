@@ -3,8 +3,9 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { ask } from '../ask.ts';
+import { whoRuns } from '../note.ts';
 import type { Standing } from '../part.ts';
-import { ownName, readRunning, repoRoot } from '../place.ts';
+import { ownName, repoRoot } from '../place.ts';
 import type { Account } from '../sign-in.ts';
 
 export const TARGETS = ['dev', 'uat'] as const;
@@ -18,8 +19,8 @@ export interface Target {
   readonly account: Account;
   /** A code for the first sign-in of the account. */
   invite(): Promise<string>;
-  /** What a page at this path is made of now; nothing where nothing is built. */
-  standing(path: string): Promise<Standing[]>;
+  /** What a page at this path is made of now; nothing where nothing is built. `isAgain`: also tries what failed. */
+  standing(path: string, isAgain?: boolean): Promise<Standing[]>;
 }
 
 /** Four groups of five of Crockford's letters, with dashes or without, wherever they stand in what a command says. */
@@ -48,18 +49,21 @@ async function uatInvite(): Promise<string> {
   return code;
 }
 
-export function targetOf(name: TargetName): Target {
+export async function targetOf(name: TargetName): Promise<Target> {
   if (name === 'uat') {
     const play = process.env.TOHE_UAT_ORIGIN ?? 'http://uat.toheplay.localhost:7600';
     return { name, play, account: uatAccount(), invite: uatInvite, standing: async () => [] };
   }
-  const running = readRunning();
+  const running = await whoRuns();
   if (!running) throw new Error('nothing runs in this worktree; start it first, and leave it running: pnpm dev');
   const { play } = running;
+  if (play === undefined) throw new Error('"pnpm dev" is still starting; ask again once it says that it is ready');
   return {
     ...{ name, play, account: { subject: 'dev-agent', username: 'maychoi' } },
     invite: async () => (await ask(`${play}/__dev/invite`, { json: {} })).body.trim(),
-    standing: async (path) =>
-      JSON.parse((await ask(`${play}/__dev/state?at=${encodeURIComponent(path)}`)).body) as Standing[],
+    standing: async (path, isAgain = false) => {
+      const { body } = await ask(`${play}/__dev/state?at=${encodeURIComponent(path)}${isAgain ? '&again' : ''}`);
+      return JSON.parse(body) as Standing[];
+    },
   };
 }

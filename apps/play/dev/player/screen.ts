@@ -2,6 +2,7 @@
 // held once the game runs: held before, the hub's own patience with a game would end on the first step.
 import type { BrowserContext, Frame, Page } from '@playwright/test';
 import { GAME_HOST_PREFIX } from '@toheplay/contract';
+import { isOnScreen } from './steps.ts';
 import { linesOf } from './words.ts';
 
 /**
@@ -141,6 +142,7 @@ export class Screen {
   }
 
   async tapAt(x: number, y: number): Promise<void> {
+    if (!isOnScreen(x, y)) throw new Error(`it lies outside the screen, at ${Math.round(x)},${Math.round(y)}`);
     // Not Playwright's own tap on an element: that waits for the next picture, which does not come while time is held.
     await this.page.touchscreen.tap(x, y);
   }
@@ -156,6 +158,12 @@ export class Screen {
   async key(key: string): Promise<void> {
     await this.game?.evaluate(() => window.focus());
     await this.page.keyboard.press(key);
+  }
+
+  /** The save the hub began the game with; `null` when it had none, `undefined` when nobody heard it give one. */
+  async given(): Promise<unknown> {
+    const heard = await this.game?.evaluate(() => (globalThis as { toheGiven?: { save: unknown } }).toheGiven);
+    return heard?.save;
   }
 
   /** The save the hub holds for the game that is open, and how long ago the game gave it, in seconds. */

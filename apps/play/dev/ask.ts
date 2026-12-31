@@ -16,9 +16,11 @@ export interface Asking {
   /** Sent as a page's form. */
   readonly form?: Readonly<Record<string, string>>;
   readonly cookie?: string;
+  /** Milliseconds without a word after which it fails with `ETIMEDOUT`; without it, it waits. */
+  readonly patience?: number;
 }
 
-export function ask(url: string, { json, form, cookie }: Asking = {}): Promise<Answer> {
+export function ask(url: string, { json, form, cookie, patience }: Asking = {}): Promise<Answer> {
   const { host, port, pathname, search, origin } = new URL(url);
   const body = json === undefined ? form && new URLSearchParams(form).toString() : JSON.stringify(json);
   const type = form ? 'application/x-www-form-urlencoded' : 'application/json';
@@ -51,6 +53,8 @@ export function ask(url: string, { json, form, cookie }: Asking = {}): Promise<A
       },
     );
     asked.on('error', fail);
+    if (patience !== undefined)
+      asked.setTimeout(patience, () => asked.destroy(Object.assign(new Error('no answer'), { code: 'ETIMEDOUT' })));
     asked.end(body);
   });
 }

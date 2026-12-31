@@ -6,6 +6,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { ask } from '../ask.ts';
 import { readable, run } from '../build.ts';
 import { isKnown } from '../scenes/of.ts';
@@ -39,23 +40,31 @@ export async function writeScene(at: SceneAt, save: unknown): Promise<string> {
   return file;
 }
 
+/**
+ * Why a game that was opened did not begin at the scene: the hub waits a while for the server's save and then begins
+ * without it (session.ts, PULL_BEFORE_INIT_MS), and says so to nobody. `given`: what it gave the game.
+ */
+export function whyNotGiven(given: unknown, save: unknown): string | undefined {
+  // The server keeps no order of names.
+  if (isDeepStrictEqual(given, save)) return undefined;
+  if (given === undefined)
+    return (
+      'nobody heard the hub give the game its save. It begins a game anew when the save comes late: give the step ' +
+      'again. If it stays so, player/browser.ts does not hear the hub any more'
+    );
+  const what = given === null ? 'no save' : 'another save';
+  return `the hub began the game with ${what}, not with this scene: the server was too slow for it. Give the step again`;
+}
+
 const JUDGE = join(import.meta.dirname, '../scenes/taken.ts');
 
-/** Why the game would not go on from this scene; `undefined` when it does, and a remark when nobody can tell. */
-export function whyNotTaken(at: SceneAt): Promise<{ why?: string; remark?: string }> {
-  if (!isKnown(at.game)) return Promise.resolve({ remark: 'whether the game took it up is not known: see' });
+/** Why the game would not go on from this scene; `undefined` when it does, or when only the game knows. */
+export function whyNotTaken(at: SceneAt): Promise<string | undefined> {
+  if (!isKnown(at.game)) return Promise.resolve(undefined);
   return new Promise((done) => {
-    execFile(
-      process.execPath,
-      [JUDGE, at.game, sceneFile(at)],
-      { cwd: at.root, encoding: 'utf8' },
-      (error, stdout, stderr) => {
-        const said = stdout.trim();
-        if (said) done({ why: said });
-        else if (error)
-          done({ remark: `whether the game took it up could not be found out: ${readable(stderr, at.root)}` });
-        else done({});
-      },
+    const args = [JUDGE, at.game, sceneFile(at)];
+    execFile(process.execPath, args, { cwd: at.root, encoding: 'utf8' }, (error, stdout, stderr) =>
+      done(stdout.trim() || (error ? `it could not be asked: ${readable(stderr, at.root)}` : undefined)),
     );
   });
 }

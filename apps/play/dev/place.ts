@@ -7,22 +7,11 @@ import { parseEnv } from 'node:util';
 
 export const repoRoot = resolve(import.meta.dirname, '../../..');
 export const DEV_FOLDER = join(repoRoot, '.dev');
-/** Says where the running form is, for whoever wants to reach it. Gone when it has stopped. */
+/** Says where the running form is, for whoever wants to reach it (note.ts). Gone when it has stopped. */
 export const DEV_FILE = join(DEV_FOLDER, 'dev.json');
 /** The port of the last run: a page that is still open somewhere finds the next one. */
 export const PORT_FILE = join(DEV_FOLDER, 'dev-port');
 export const FIRST_PORT = 7700;
-
-/** What `.dev/dev.json` holds. */
-export interface Running {
-  readonly pid: number;
-  readonly name: string;
-  /** The players' origin. */
-  readonly play: string;
-  /** What a person opens. */
-  readonly link: string;
-  readonly databaseUrl: string;
-}
 
 const LONGEST = 40;
 
@@ -55,16 +44,4 @@ export function devSettings(): Record<string, string | undefined> {
     return existsSync(file) ? parseEnv(readFileSync(file, 'utf8')) : {};
   };
   return { ...read('.env.example'), ...read('.env'), ...process.env };
-}
-
-/** The form that runs in this worktree now, or nothing. */
-export function readRunning(file = DEV_FILE): Running | undefined {
-  try {
-    const running = JSON.parse(readFileSync(file, 'utf8')) as Running;
-    process.kill(running.pid, 0);
-    return running;
-  } catch {
-    // None was written, or whoever wrote it is gone.
-    return undefined;
-  }
 }

@@ -29,6 +29,20 @@ export const USAGE = `usage: pnpm agent <dev | uat> <step>...     each step in q
 
   example: pnpm agent dev "scene hex-defense/giua-dot" "tap Chơi tiếp" "run 5" see shot`;
 
+/** The agent's phone (browser.ts): a place beyond it is none. */
+export const SCREEN = { width: 390, height: 780 } as const;
+export const isOnScreen = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < SCREEN.width && y < SCREEN.height;
+
+/**
+ * How many seconds a step may take before it counts as one without an end, such as an endless loop in the game: several
+ * times what the slowest of its kind took on a machine with three times the work it can do.
+ */
+export function limitOf(step: Step): number {
+  if (step.verb === 'run') return 30 + 5 * step.seconds;
+  // These build first, and wait for the game (screen.ts). Less than the two minutes after which an agent's shell gives up.
+  return ['open', 'scene', 'new'].includes(step.verb) ? 75 : 30;
+}
+
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 /** Longer than any wave; whoever wants more asks again. */
 const LONGEST_RUN = 120;
@@ -53,7 +67,11 @@ export function readStep(text: string): Step {
     }
     case 'tap': {
       const place = /^(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)$/.exec(rest);
-      if (place) return { verb: 'tap-at', x: Number(place[1]), y: Number(place[2]) };
+      if (place) {
+        const [x, y] = [Number(place[1]), Number(place[2])];
+        if (!isOnScreen(x, y)) wrong(text, `the screen is ${SCREEN.width} wide and ${SCREEN.height} high`);
+        return { verb: 'tap-at', x, y };
+      }
       return rest === '' ? wrong(text, 'tap what?') : { verb, name: rest };
     }
     case 'key':

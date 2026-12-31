@@ -12,10 +12,11 @@ import { isTarget, targetOf } from './target.ts';
 
 /** A browser with a game in it holds about 0.9 GB. */
 const IDLE_MS = 15 * 60_000;
+const CLOSE_MS = 3000;
 
 const [name] = process.argv.slice(2);
 if (!isTarget(name)) throw new Error('usage: serve.ts <dev | uat>');
-const target = targetOf(name);
+const target = await targetOf(name);
 const socket = socketFile(name);
 
 let leaving = false;
@@ -25,7 +26,8 @@ async function leave(why: string): Promise<void> {
   leaving = true;
   console.log(`agent: closing: ${why}`);
   rmSync(socket, { force: true });
-  await browser?.close();
+  // One that hangs does not close; what is left of it goes with this process.
+  await Promise.race([browser?.close(), new Promise((wait) => setTimeout(wait, CLOSE_MS))]);
   process.exit(0);
 }
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, () => void leave(signal));
@@ -61,9 +63,10 @@ const server = createServer((request, response) => {
     clearTimeout(idle);
     try {
       const steps = (JSON.parse(body) as string[]).map(readStep);
-      const { text, isWell } = await (await ready).do(steps);
+      const { text, isWell, isStuck } = await (await ready).do(steps);
       response.writeHead(isWell ? 200 : 422, { 'Content-Type': 'text/plain; charset=utf-8' }).end(`${text}\n`);
-      if (steps.some(({ verb }) => verb === 'close')) response.once('close', () => void leave('asked to'));
+      if (isStuck) response.once('close', () => void leave('a step had no end'));
+      else if (steps.some(({ verb }) => verb === 'close')) response.once('close', () => void leave('asked to'));
     } catch (error) {
       response.writeHead(500).end(`agent: ${error instanceof Error ? error.message : String(error)}\n`);
       // It could not even sign in: the next call begins anew.

@@ -13,6 +13,7 @@ const filesOf = (files: Record<string, string>): Files =>
 
 /** What the sources are now. A test changes them, and the next page is made of it. */
 const now = { hub: '', game: '', broken: '' };
+let tries = 0;
 beforeEach(() => Object.assign(now, { hub: 'one', game: 'one', broken: '' }));
 
 const partOf = <T>(id: string, make: () => T) =>
@@ -20,6 +21,7 @@ const partOf = <T>(id: string, make: () => T) =>
     id,
     stamp: () => JSON.stringify(now),
     make: async () => {
+      tries += 1;
       if (now.broken === id) throw new Error(`${id}/main.ts:3 is broken`);
       return make();
     },
@@ -58,7 +60,10 @@ beforeAll(async () => {
         ...{ hub, api: apiPart, fresh },
         games: () => [{ folder: '/x', manifest }],
         game: (id) => (id === 'cards' ? game : undefined),
-        at: (path) => fresh(hub, path === '/play/cards' ? game : undefined),
+        at: (path, isAgain) => {
+          if (isAgain) game.retry();
+          return fresh(hub, path === '/play/cards' ? game : undefined);
+        },
       },
       headers: (origins) => ({ 'Content-Security-Policy': `frame-src ${origins.join(' ')}` }),
       enter: async () => ({ path: '/play/auth?code=1', cookies: ['c=3; Path=/'] }),
@@ -74,10 +79,13 @@ const play = (path: string) => ask(`http://${host}${path}`);
 const game = (path: string) => ask(`http://game-cards.${host}${path}`);
 
 /** What stands above an answer; `fetch` may not name another host than it asks. */
-const headersOf = (name: string, path: string) =>
+const headersOf = (name: string, path: string, more: Record<string, string> = {}) =>
   new Promise<IncomingHttpHeaders>((done, fail) => {
-    const asked = { host: '127.0.0.1', port: portOf(door), path, headers: { host: name } };
-    get(asked, (answer) => done(answer.resume().headers)).on('error', fail);
+    const asked = { host: '127.0.0.1', port: portOf(door), path, headers: { host: name, ...more } };
+    get(asked, (answer) => done({ ...answer.resume().headers, ':status': String(answer.statusCode) })).on(
+      'error',
+      fail,
+    );
   });
 
 describe('the hub', () => {
@@ -159,6 +167,27 @@ describe('what is the form’s own', () => {
     expect((await at('/play/')).map(({ id }: { id: string }) => id)).toEqual(['hub']);
     now.broken = 'cards';
     expect(await at('/play/cards')).toMatchObject([{ id: 'hub' }, { id: 'cards', error: 'cards/main.ts:3 is broken' }]);
+  });
+
+  it('tries again what failed, when it is asked to', async () => {
+    now.broken = 'cards';
+    await play('/__dev/state?at=/play/cards');
+    const before = tries;
+    await play('/__dev/state?at=/play/cards');
+    expect(tries).toBe(before);
+    await play('/__dev/state?at=/play/cards&again');
+    expect(tries).toBe(before + 1);
+  });
+
+  it('is not for another site, but a person may come from one', async () => {
+    const from = async (path: string, site: string, kind: string) =>
+      Number((await headersOf(host, path, { 'sec-fetch-site': site, 'sec-fetch-dest': kind }))[':status']);
+    for (const path of ['/__dev/state', '/__dev/told.js']) {
+      expect(await from(path, 'cross-site', 'empty'), path).toBe(403);
+      expect(await from(path, 'same-origin', 'empty'), path).toBe(200);
+    }
+    expect(await from('/__dev/enter', 'cross-site', 'iframe')).toBe(403);
+    expect(await from('/__dev/enter', 'cross-site', 'document')).toBe(302);
   });
 
   it('signs a person in who comes by the short address', async () => {

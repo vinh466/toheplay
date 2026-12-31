@@ -10,23 +10,36 @@ import { BUILD_HEADER } from '../door.ts';
 import { sourceGames } from '../games.ts';
 import type { Standing } from '../part.ts';
 import { DEV_FOLDER, repoRoot } from '../place.ts';
+import { isKnown } from '../scenes/of.ts';
 import { type Account, beginSignIn, ensurePlayer } from '../sign-in.ts';
 import { openDevice, type State } from './browser.ts';
-import { giveSave, readScene, whyNotTaken, writeScene } from './scenes.ts';
+import { giveSave, readScene, whyNotGiven, whyNotTaken, writeScene } from './scenes.ts';
 import { Screen, SETTLE_MS } from './screen.ts';
-import type { Step } from './steps.ts';
+import { limitOf, type Step } from './steps.ts';
 import type { Target } from './target.ts';
 import { Trouble } from './trouble.ts';
 import { changesOf } from './words.ts';
 
 const SHOTS = join(DEV_FOLDER, 'shots/agent');
-/** What is played there was built from `main`, and may know other saves than this worktree's game. */
-const NOT_KNOWN_ON_UAT = 'whether the game took it up is not known on uat: see';
-
 export interface Answer {
   readonly text: string;
   /** Every step was done, and nothing is broken. */
   readonly isWell: boolean;
+  /** A step had no end: this player and its browser are of no use any more. */
+  readonly isStuck: boolean;
+}
+
+class NoEnd extends Error {}
+const NO_END =
+  'it has no end: most likely an endless loop in what the page runs. The browser is closed; the next call begins anew';
+
+/** Waits so many seconds for it and no longer. What goes on after that is nobody's any more. */
+function within<T>(seconds: number, doing: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const over = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => fail(new NoEnd()), seconds * 1000);
+  });
+  return Promise.race([doing, over]).finally(() => clearTimeout(timer));
 }
 
 export class Player {
@@ -34,6 +47,10 @@ export class Player {
   private readonly browser: Browser;
   private context: BrowserContext | undefined;
   private screen: Screen | undefined;
+  /** What was asked for last, whether it came or not. */
+  private asked = '/play/';
+  /** The API whose predecessor's last words were told. */
+  private toldOf = '';
   /** The player just signed in, before any game: every scene begins from it. */
   private state: State | undefined;
   private readonly trouble = new Trouble();
@@ -41,9 +58,13 @@ export class Player {
   /** The builds the open page is made of, by part. */
   private readonly builds = new Map<string, string>();
 
-  constructor(target: Target, browser: Browser) {
+  private readonly limit: (step: Step) => number;
+
+  /** `limit`: how many seconds a step may take. */
+  constructor(target: Target, browser: Browser, limit = limitOf) {
     this.target = target;
     this.browser = browser;
+    this.limit = limit;
   }
 
   /** `account`: another than the target's own, for a player without a save. */
@@ -67,6 +88,7 @@ export class Player {
   async do(steps: readonly Step[]): Promise<Answer> {
     const said: string[] = [];
     let isWell = true;
+    let isStuck = false;
     let shots = 0;
     for (const step of steps) {
       const from = performance.now();
@@ -76,16 +98,18 @@ export class Player {
       const took = () => `  [${((performance.now() - from) / 1000).toFixed(1)} s]`;
       try {
         const named = step.verb === 'shot' && !step.name ? { ...step, name: `shot-${++shots}` } : step;
-        const lines = await this.one(named);
+        const lines = await within(this.limit(step), this.one(named));
         said.push(`${title}${took()}`, ...lines.map(indented));
       } catch (error) {
-        said.push(`${title}${took()}  FAILED`, indented(error instanceof Error ? error.message : String(error)));
+        isStuck = error instanceof NoEnd;
+        const why = isStuck ? NO_END : error instanceof Error ? error.message : String(error);
+        said.push(`${title}${took()}  FAILED`, indented(why));
         isWell = false;
         break;
       }
     }
     const wrong = await this.whatIsWrong();
-    return { text: [...said, ...wrong, ...this.whatIsOld()].join('\n'), isWell: isWell && wrong.length === 0 };
+    return { text: [...said, ...wrong, ...this.whatIsOld()].join('\n'), isWell: isWell && wrong.length === 0, isStuck };
   }
 
   private async one(step: Step): Promise<string[]> {
@@ -142,6 +166,10 @@ export class Player {
     const games = sourceGames(repoRoot).map(({ manifest }) => manifest.id);
     // The hub says it too, but only the patience with a slow game would end the wait for it.
     if (game !== '' && !games.includes(game)) throw new Error(`no game "${game}"; there are: ${games.join(', ')}`);
+    this.asked = `/play/${game}`;
+    // Built before the browser asks for it, so that what cannot be built is said at once.
+    const never = (await this.target.standing(this.asked, true)).filter(({ build, error }) => error && build === '');
+    if (never.some(({ id }) => id === game || id === 'hub')) throw new Error('there is no build of it to open');
     // The same device in a new browser context: a clock that was held once is held for every later page of its context.
     const device = (await this.context?.storageState({ indexedDB: true })) ?? this.state;
     await this.leave();
@@ -162,14 +190,21 @@ export class Player {
     const save = readScene(at);
     // On a device that never saw the game: the hub then takes the server's save.
     await this.leave();
-    const taken: ReturnType<typeof whyNotTaken> =
-      this.target.name === 'dev' ? whyNotTaken(at) : Promise.resolve({ remark: NOT_KNOWN_ON_UAT });
+    // On uat the game was built from `main`, and may take up other saves than this worktree's.
+    const isOurs = this.target.name === 'dev';
+    const taken = isOurs ? whyNotTaken(at) : Promise.resolve(undefined);
     const cookie = (this.state?.cookies ?? []).map(({ name, value }) => `${name}=${value}`).join('; ');
     await giveSave(this.target.play, cookie, this.profileId, game, save);
     await this.open(game);
-    const { why, remark } = await taken;
+    const missed = whyNotGiven(await this.here.given(), save);
+    if (missed) throw new Error(missed);
+    const why = await taken;
     if (why) throw new Error(`the game does not take this scene up: ${why}`);
-    return [...(remark ? [`(${remark})`] : []), ...(await this.here.words())];
+    const isKnownToGoOn = isOurs && isKnown(game);
+    return [
+      ...(isKnownToGoOn ? [] : ['(the game was given it; whether it goes on from it, only the screen says)']),
+      ...(await this.here.words()),
+    ];
   }
 
   /** The id of the player, as the hub wrote it on the device. */
@@ -199,9 +234,13 @@ export class Player {
   /** What went wrong since the last answer, and what is broken now. */
   private async whatIsWrong(): Promise<string[]> {
     const lines: string[] = [];
-    this.standings = await this.target.standing(this.screen?.path ?? '/play/').catch(() => []);
-    for (const { id, error } of this.standings)
-      if (error) lines.push(`BROKEN: ${id} does not build, and the last good one goes on`, indented(error));
+    this.standings = await this.target.standing(this.screen?.path ?? this.asked).catch(() => []);
+    for (const { id, build, error, died } of this.standings) {
+      if (error) lines.push(`BROKEN: ${id}${build === '' ? '' : '; its last good build goes on'}`, indented(error));
+      if (died === undefined || build === this.toldOf) continue;
+      this.toldOf = build;
+      lines.push(`WRONG: the ${id} ended by itself and was started again; its last words:`, indented(died));
+    }
     const trouble = await this.trouble.take(async (url) => (await ask(url)).body);
     if (trouble.length > 0) lines.push('WRONG since the last call:', ...trouble.map(indented));
     return lines;
