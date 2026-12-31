@@ -46,11 +46,17 @@ const darkened = (seen: string, glow: string) => `if (dark > 0.0) {
 }
 `;
 /**
- * `lights` is what a lamp would light: `whole` is the cell of a dot and `off` its place in it. `edge` is how near a side
- * is behind which it is otherwise, for each of the two reaches; the second is drawn by dashes, one for each side.
- * A cliff stands just where two cells meet, so all of it would be line: what looks to the side shows none (`isWall`). The
- * slanted rims of the cells do, for there the line runs.
+ * `lights` is what a lamp would light: `whole` is the cell of a dot and `off` its place in it. `edge` is how many dots of
+ * the screen it is inside the nearest side behind which it is no longer lit, for each of the two reaches; the second is
+ * drawn by dashes, one for each side.
+ *
+ * The line lies on the lit side alone, and on the flat of the cell: the rim around that slopes (`RIM` wide), so at the
+ * far sides one would hardly see it. Counted in dots across each side, it is as wide whichever way the side runs. How
+ * long a dot is, is asked along x alone, for the camera never turns: so it is the same on every face, also on one that is
+ * seen from its edge; along z it is longer by the camera's tilt. Between two lit cells of different height the line goes
+ * on down the cliff. It ends where a beach goes down to the sea, deeper than any road: the shore does not keep to cells.
  */
+const RIM = 0.045;
 const CELLS = `if (lights.z > 0.0) {
   vec3 at = vec3(vSpot.x / ${SQRT3} - vSpot.z / 3.0, vSpot.z / 1.5, 0.0);
   at.z = -at.x - at.y;
@@ -60,23 +66,23 @@ const CELLS = `if (lights.z > 0.0) {
   else if (miss.y > miss.z) whole.y = -whole.x - whole.z;
   vec2 off = vSpot.xz - vec2(${SQRT3} * (whole.x + whole.y * 0.5), 1.5 * whole.y);
   vec2 from = whole.xy - lights.xy;
-  vec2 mine = step(vec2(squareOf(from)), lights.zw + 0.01);
-  vec2 edge = vec2(1.0);
+  vec2 mine = isLit(from);
+  vec2 dots = dFdx(vSpot.x) / vec2(1.0, viewMatrix[2].y);
+  vec2 edge = vec2(99.0);
   for (int i = 0; i < 6; i++) {
     float turn = float(i) * 1.0471976;
     vec2 way = vec2(cos(turn), sin(turn));
     vec2 beside = i == 0 ? vec2(1, 0) : i == 1 ? vec2(0, 1) : i == 2 ? vec2(-1, 1) : i == 3 ? vec2(-1, 0) : i == 4 ? vec2(0, -1) : vec2(1, -1);
-    vec2 theirs = step(vec2(squareOf(from + beside)), lights.zw + 0.01);
-    float near = ${SQRT3 / 2} - dot(off, way);
-    edge.x = min(edge.x, theirs.x == mine.x ? 1.0 : near);
-    edge.y = min(edge.y, theirs.y == mine.y || abs(dot(off, vec2(-way.y, way.x))) > 0.29 ? 1.0 : near);
+    vec2 theirs = isLit(from + beside);
+    float near = (${SQRT3 / 2 - RIM} - dot(off, way)) / length(way * dots);
+    if (theirs.x < mine.x) edge.x = min(edge.x, near);
+    if (theirs.y < mine.y && abs(dot(off, vec2(-way.y, way.x))) < 0.29) edge.y = min(edge.y, near);
   }
-  float dot_ = fwidth(vSpot.x) + fwidth(vSpot.z) * 0.5;
   if (${WAY}) outgoingLight = mix(outgoingLight, outgoingLight * 0.5 + lit * 0.6, mine.x);
-  bool isWall = abs(normalize(cross(dFdx(vSpot), dFdy(vSpot))).y) < 0.3;
-  if (!isWall && (${GROUND})) {
-    outgoingLight = mix(outgoingLight, lit * 1.15, 1.0 - smoothstep(dot_ * 1.1, dot_ * 2.0, edge.y));
-    outgoingLight = mix(outgoingLight, line, 0.8 * (1.0 - smoothstep(dot_ * 0.8, dot_ * 1.7, edge.x)));
+  if (vSpot.y > -0.06 && (${GROUND})) {
+    edge = 1.0 - smoothstep(0.8, 1.8, abs(edge - 1.6));
+    outgoingLight = mix(outgoingLight, lit * 1.15, edge.y);
+    outgoingLight = mix(outgoingLight, line, 0.8 * edge.x);
   }
 }
 `;
@@ -95,7 +101,7 @@ if (dark > 0.0) vSeen = litAt(instanceMatrix[3].xz);
     );
   const before = isLand
     ? `${LIT_AT}uniform vec4 lights;
-float squareOf(vec2 way) { return way.x * way.x + way.x * way.y + way.y * way.y; }
+vec2 isLit(vec2 way) { return step(vec2(dot(way, way) + way.x * way.y + 0.01), lights.zw * 1.01); }
 `
     : 'uniform float dark;\nvarying vec2 vSeen;\n';
   shader.fragmentShader = `${before}${BY_NIGHT}${shader.fragmentShader}`.replace(
