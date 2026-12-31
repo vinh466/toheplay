@@ -1,5 +1,6 @@
 // The page of try.ts: a bar to choose a land, an hour and a season, and the real game below it, without the hub. What is
-// chosen is in the address, so a page can be passed on and opened again.
+// chosen is in the address, so a page can be passed on and opened again. Opened with nothing chosen it is the whole
+// game, from island to island, and what one has won stays in the browser.
 
 import type { JsonValue, Session } from '@toheplay/game-sdk';
 import { everyMonster } from '../test/everyone.ts';
@@ -26,6 +27,9 @@ const root = document.querySelector<HTMLElement>('#game');
 if (!bar || !root) throw new Error('the page is not that of try.ts');
 
 const asked = new URLSearchParams(location.hash.slice(1));
+/** The game as players get it: every level that is in it, in their own seasons and hours. */
+const WHOLE = 'whole';
+const isWhole = asked.size === 0 || asked.get('land') === WHOLE;
 const land = lands.find(({ name }) => name === asked.get('land')) ?? lands[0];
 if (!land) throw new Error('no lands');
 const season = SEASONS.find((one) => one === asked.get('season')) ?? 'green';
@@ -69,11 +73,10 @@ bar.append(
   choice(
     'land',
     'Map',
-    lands.map(({ name }) => [name, name]),
-    land.name,
+    [[WHOLE, 'Cả game'], ...lands.map(({ name }) => [name, name] as const)],
+    isWhole ? WHOLE : land.name,
   ),
-  choice('season', 'Mùa', words(SEASONS), season),
-  choice('hour', 'Giờ', words(HOURS), hour),
+  ...(isWhole ? [] : [choice('season', 'Mùa', words(SEASONS), season), choice('hour', 'Giờ', words(HOURS), hour)]),
   button('', () => measure({ lands, models, minutes: 0 }), 'Đo máy này'),
   button('', () => measure({ lands, models, minutes: 20 }), 'Đo 20 phút'),
 );
@@ -91,11 +94,18 @@ const [top = 0, right = 0, bottom = 0, left = 0] = (asked.get('insets') ?? '').s
 const insets = { top, right, bottom, left };
 /** With `#late` in the address the models come when a test says so. */
 const late = asked.has('late') ? Promise.withResolvers<Pieces>() : undefined;
-/** What was saved last, for tests. */
+/** What was saved last. Of the whole game it stays in the browser, where that lets a page keep something. */
 let kept: JsonValue = null;
+const SAVE = 'thu-thanh/try';
+if (isWhole)
+  try {
+    kept = JSON.parse(localStorage.getItem(SAVE) ?? 'null');
+  } catch {
+    // Then one begins anew.
+  }
 const session: Session = {
   seed: 1,
-  lastSave: null,
+  lastSave: kept,
   locale: asked.get('locale') === 'en' ? 'en' : 'vi',
   get muted() {
     return hub.muted;
@@ -115,6 +125,12 @@ const session: Session = {
   },
   save: (data) => {
     kept = data;
+    if (isWhole)
+      try {
+        localStorage.setItem(SAVE, JSON.stringify(data));
+      } catch {
+        // It goes on without.
+      }
     return Promise.resolve();
   },
   onPause: (hear) => {
@@ -164,7 +180,7 @@ Promise.all([readPieces(bytes), everyMonster()]).then(([world, monsters]) => {
     root,
     pieces: late ? standIns() : pieces,
     later: late?.promise,
-    first: level,
+    ...(isWhole ? {} : { first: level }),
   });
   if (!playing) return;
   const trying: Trying = {
