@@ -1,6 +1,6 @@
 {
   "rules": 6,
-  "with": "cf5551e749b1f8ebf23988b6b03e4e8d216ad01d2c13030c411ac0a6f05c91be",
+  "with": "33adc9f57b307d7e970e5d343414663fc053591d9541abc43486784eb43a54cf",
   "levels": [
     {
       "id": "first",
@@ -123,9 +123,9 @@
       "wish": 75,
       "strength": 84,
       "wins": {
-        "weakAtEasy": 85,
+        "weakAtEasy": 86,
         "weak": 6,
-        "ordinary": 70,
+        "ordinary": 72,
         "ordinaryAtHard": 0,
         "good": 100
       },
@@ -138,8 +138,8 @@
       },
       "lacking": {
         "arrow": 0,
-        "cannon": 48,
-        "frost": 0
+        "cannon": 44,
+        "frost": 4
       },
       "aloneAtHard": {
         "arrow": 0,
@@ -147,12 +147,12 @@
         "frost": 0
       },
       "without": {
-        "arrow": 0.56,
-        "cannon": 0.73,
-        "frost": 0.66
+        "arrow": 0.54,
+        "cannon": 0.69,
+        "frost": 0.69
       },
       "lean": {},
-      "minutes": 8.7
+      "minutes": 8.6
     },
     {
       "id": "dao-nho",
@@ -310,23 +310,23 @@
       "wish": 60,
       "strength": 51,
       "wins": {
-        "weakAtEasy": 72,
-        "weak": 14,
-        "ordinary": 60,
-        "ordinaryAtHard": 2,
+        "weakAtEasy": 73,
+        "weak": 18,
+        "ordinary": 62,
+        "ordinaryAtHard": 8,
         "good": 100
       },
-      "clean": 17,
-      "toBoss": 50,
+      "clean": 18,
+      "toBoss": 45,
       "alone": {
-        "arrow": 6,
+        "arrow": 12,
         "cannon": 0,
         "frost": 0
       },
       "lacking": {
         "arrow": 6,
-        "cannon": 14,
-        "frost": 22
+        "cannon": 18,
+        "frost": 40
       },
       "aloneAtHard": {
         "arrow": 0,
@@ -334,9 +334,9 @@
         "frost": 0
       },
       "without": {
-        "arrow": 0.66,
-        "cannon": 0.78,
-        "frost": 0.91
+        "arrow": 0.6,
+        "cannon": 0.56,
+        "frost": 0.68
       },
       "lean": {},
       "minutes": 11.8

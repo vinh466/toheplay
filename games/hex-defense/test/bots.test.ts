@@ -281,7 +281,7 @@ const MISSED = {
     '2.1 doi-bac-thang: 83',
     '2.2 song-cau: 63',
     '2.3 duong-tach: 67',
-    '2.4 hem-nui: 72',
+    '2.4 hem-nui: 73',
     '3.1 quan-dao: 77',
     '3.2 bon-cua: 52',
     '3.3 cau-dai: 73',
