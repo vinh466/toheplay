@@ -50,9 +50,9 @@ The three images of the release, PostgreSQL, the mock sign-in provider and one C
 
 - **A new player went the whole way:** an invite made by the command in the `api` image, a name, the sign-in, the hub,
   `hello` and Thủ Thành, a save in PostgreSQL. A second browser signed in as the same person and found the save.
-- **The `web` image fits any host.** The hub makes a game's address from the host it is opened on (ADR-0010), so no build
-  of its own is needed. `TOHE_GAME_ORIGINS` and `TOHE_KNOWN_GAMES` are read at start: two more places that name each
-  game, unless they come from one list.
+- **The `web` image fits any host.** The hub makes a game's address from the host it is opened on (ADR-0010), so no
+  build of its own is needed. `TOHE_GAME_ORIGINS` and `TOHE_KNOWN_GAMES` are read at start: two more places that name
+  each game, unless they come from one list.
 - **The API must trust the certificate of the sign-in page**, by `NODE_EXTRA_CA_CERTS`. Caddy keeps its root readable
   for itself only, and the API runs as another user: the root has to be copied out.
 - **The first visit after an update still plays the old build**, the second one plays the new. That is the game's worker
@@ -60,9 +60,9 @@ The three images of the release, PostgreSQL, the mock sign-in provider and one C
 
 ## 3. A form where a change is seen (tried)
 
-The lab's stack with three things added in its front door: it looks at the games' sources four times a second, runs the
-game's own `build`, and tells the page to load again. It serves the files with prod's headers and CSP; only the
-service worker is taken away.
+The lab's stack, whose database goes when it stops, with three things added in its front door: it looks at the games'
+sources four times a second, runs the game's own `build`, and tells the page to load again. It serves the files with
+prod's headers and CSP; only the service worker is taken away.
 
 | | `hello` | Thủ Thành |
 | --- | --- | --- |
@@ -73,9 +73,9 @@ service worker is taken away.
   machine was busy with another lab all the while.
 - **The game goes on after a change:** `hello` kept its count; Thủ Thành came back to its title with "Chơi tiếp", the
   tower standing and the wave under way.
-- **Broken code breaks nothing:** the last good build stays and can be played, the error stands on the page (after
-  5.4 s), and goes when it is mended (3.0 s). The trial's box covered the game's button at first, and showed a trace
-  where the file and line belong.
+- **Broken code breaks nothing:** the last good build stays and can be played, the error stands on the page (after 5.4
+  s), and goes when it is mended (3.0 s). The trial's box covered the game's button at first, and showed a trace where
+  the file and line belong.
 - **Not chosen: each game's own dev server, with changes swapped in without a reload** `[A]`, not tried. It may be
   faster, but every stack has another one, and it does not load the files as prod does. The frame promises to know only
   a game's built files (ADR-0014). With builds under two seconds there is little to win; a game that grows slow may ask
@@ -88,13 +88,13 @@ Playwright 1.65.2, which the repository has, brings short commands for agents (`
 for pictures and page texts go to files.
 
 - **Tried on both forms, on a phone-sized page, signed in:** about 1.1 s for a command. The page comes back as some 25
-  lines of text: "20 mạng, 150 vàng", "Cung, 50 vàng", "Thổi tù và, bắt đầu đợt 1". A cell was chosen, a tower built,
-  a wave called.
+  lines of text: "20 mạng, 150 vàng", "Cung, 50 vàng", "Thổi tù và, bắt đầu đợt 1". A cell was chosen, a tower built, a
+  wave called.
 - **That works because Thủ Thành has real buttons with names.** On a game that draws its words, an agent has the picture
   alone. So a rule for games `[A]`: what can be pressed has a name a screen reader can say. It helps people too.
 - **Time can be held, with no change to the game:** Playwright replaces the page's clock, in the game's frame too. In
-  three real seconds of a held game not one pixel changed. So an agent can look, think, press, let some seconds pass, and
-  look again.
+  three real seconds of a held game not one pixel changed. So an agent can look, think, press, let some seconds pass,
+  and look again.
   - Frame by frame is too slow here: 0.2 s of play took 0.8 s. Let the clock run in real time and hold it again.
   - The clock is the page's, not the game's. Thủ Thành takes at most 100 ms from one frame, and this machine draws
     without a graphics card: in 7 s on the clock two more enemies came, where one every 1.4 s makes five. An agent must
@@ -114,8 +114,9 @@ A game has a host of its own, and a browser asks for HTTPS off this machine (coo
 | 3. Tailscale's own certificate | yes | no: one name for each machine, so a port for each game, and a hub built for that `[A]` | HTTPS turned on for the network; the machine's name goes to a [public ledger](https://tailscale.com/kb/1153/enabling-https) |
 | 4. Our own certificate put on the phone | yes `[A]` | yes | a root certificate installed on each phone, and names the phone can find |
 
-Only the first was tried. The second is prod's shape to the letter. It publishes a private address in DNS, which nobody
-outside can reach, and DNS belongs to the infra team (ADR-0005), so the owner decides.
+Only the first was tried, with the browser told to accept any certificate. The second is prod's shape to the letter. It
+publishes a private address in DNS, which nobody outside can reach, and DNS belongs to the infra team (ADR-0005), so the
+owner decides.
 
 ## 6. Proposal `[A]`
 
@@ -137,5 +138,5 @@ for tests and pictures.
 In this order: one list of games, read from the folders (from `game-frame`, or each form adds places that name games);
 `pnpm uat`; `pnpm dev`; the agent's tool; the proof: an agent that has read only the guide plays all three games on
 `uat`, and mends a planted fault on `dev`. The way to the phone comes when the owner has decided
-([Q-074](../questions.md#q-074-how-does-the-owners-phone-reach-the-local-uat)). `uat` is an environment ADR-0005 does not have, so
-it comes with an ADR ([Q-073](../questions.md#q-073-is-there-a-uat-on-this-machine-after-all)).
+([Q-074](../questions.md#q-074-how-does-the-owners-phone-reach-the-local-uat)). `uat` is an environment ADR-0005 does
+not have, so it comes with an ADR ([Q-073](../questions.md#q-073-is-there-a-uat-on-this-machine-after-all)).
