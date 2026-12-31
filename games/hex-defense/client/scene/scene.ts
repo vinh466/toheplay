@@ -11,7 +11,6 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import type { TowerKind } from '../../content/units.ts';
 import type { Command, GameEvent, State, Tower } from '../../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import type { Hour, Season } from '../../rules/level.ts';
@@ -19,10 +18,10 @@ import type { Cell, GameMap } from '../../rules/map.ts';
 import { createActors } from './actors.ts';
 import { type Chosen, createBlock, LIFT } from './block.ts';
 import { boundsOf, createCamera, leaveRoom, lookAt, NO_ROOM, type Room, seenAt, type View } from './camera.ts';
+import { type Drawn, HIGHEST, lookOf, seekForms } from './formed.ts';
 import { createGhost, type Ghost } from './ghost.ts';
 import { buildBlock, buildLand, landMesh, withIslets } from './land.ts';
 import { createLight } from './lightmap.ts';
-import { TOWER_LOOKS } from './looks.ts';
 import { createMaterials, type Lamps } from './materials.ts';
 import { createPalette } from './paints.ts';
 import type { Pieces } from './pieces.ts';
@@ -70,6 +69,8 @@ export interface LevelScene {
   setHour(hour: Hour, now?: number): void;
   /** Asks for what shows where it is light by night, unless it is here. Without it a night is the same all over. */
   loadLight(): Promise<void>;
+  /** Asks for the looks of the last forms, for a land that opens them. Without them a form looks like the highest level. */
+  loadForms(): Promise<void>;
   show(events: readonly GameEvent[], now: number): void;
   /** An order was taken: what it built grows. */
   answer(order: Command, now: number): void;
@@ -107,8 +108,7 @@ export function createRenderer(): WebGLRenderer {
 /** Dots for each point of the screen. Past 2 the eye gains little and a phone's chip pays for every one. */
 const MOST_DOTS: Readonly<Record<Quality, number>> = { fine: 2, simple: 1.5 };
 
-const topOf = ({ kind, level }: { kind: TowerKind; level: number }): number => TOWER_LOOKS[kind].forms[level]?.top ?? 0;
-const HIGHEST = Math.max(...Object.values(TOWER_LOOKS).flatMap(({ forms }) => forms.map(({ top }) => top)));
+const topOf = (tower: Drawn): number => lookOf(tower)?.top ?? 0;
 
 /**
  * Where one can choose a cell, one sees near shapes. They come a little later than they go, or they would flicker under
@@ -246,6 +246,10 @@ export function createScene(
     },
     setHour: sky.setHour,
     loadLight: light.load,
+    async loadForms() {
+      await seekForms();
+      shaded = '';
+    },
     show: actors.show,
     answer: actors.answer,
     clear() {
@@ -284,7 +288,7 @@ export function createScene(
           Math.abs(atX - x) < across + AROUND && atZ > z - down - AROUND && atZ < z + down + AROUND + bounds.highest,
       });
       // Once more when they have grown.
-      const standing = `${actors.isGrowing} ${state.towers.map(({ q, r, kind, level }) => `${q},${r} ${kind} ${level}`)}`;
+      const standing = `${actors.isGrowing} ${state.towers.map(({ q, r, kind, level, form }) => `${q},${r} ${kind} ${level} ${form}`)}`;
       if (standing !== shaded) sky.castAgain();
       shaded = standing;
       materials.ground.wider.value = ((preview?.wider ?? 0) / UNIT) * SQRT3;

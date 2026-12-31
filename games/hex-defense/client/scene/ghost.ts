@@ -1,15 +1,11 @@
 // What would stand on the chosen cell: the tower itself, pale and without a shadow, for it is not there yet.
 import { Mesh, type Scene } from 'three';
-import type { TowerKind } from '../../content/units.ts';
-import { TOWER_LOOKS } from './looks.ts';
+import { type Drawn, lookOf } from './formed.ts';
 import type { Materials } from './materials.ts';
 import type { Pieces } from './pieces.ts';
 
-/** A tower at one of its levels, from 0. */
-export interface Ghost {
-  readonly kind: TowerKind;
-  readonly level: number;
-}
+/** A tower at one of its levels, from 0, or with a last form. */
+export type Ghost = Drawn;
 
 export function createGhost(scene: Scene, pieces: Pieces, material: Materials['pale']) {
   let shown = '';
@@ -23,11 +19,11 @@ export function createGhost(scene: Scene, pieces: Pieces, material: Materials['p
   return {
     /** Shows it with its foot at a place, or none. */
     show(ghost: Ghost | undefined, x = 0, y = 0, z = 0): void {
-      const next = ghost ? `${ghost.kind}${ghost.level}` : '';
+      const next = ghost ? `${ghost.kind}${ghost.level}${ghost.form ?? ''}` : '';
       if (next !== shown) {
         clear();
         shown = next;
-        const form = ghost && TOWER_LOOKS[ghost.kind].forms[ghost.level];
+        const form = ghost && lookOf(ghost);
         if (form) {
           parts = [new Mesh(form.stands(pieces), material)];
           if (form.turns) {

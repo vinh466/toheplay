@@ -427,7 +427,7 @@ export function createActors(
       stir.rest(seenAt);
       for (const [id, since] of struck) if (seenAt - since >= HURT_MS) struck.delete(id);
       for (const each of crowds) each.clear();
-      stands.draw(state, seenAt, eye, { pools, halos });
+      stands.draw(state, calm ? 0 : state.step + between, seenAt, eye, { pools, halos });
       for (const [kind, { near }] of nearShapes) {
         const { geometry } = foes[kind].mesh;
         if (eye.isNear) geometry.setDrawRange(0, near);
