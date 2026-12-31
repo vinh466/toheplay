@@ -131,9 +131,10 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 function open({ muted = false } = {}) {
   const fake = fakeAudio();
   let made = 0;
-  const taps: (() => void)[] = [];
+  const listeners = new Map<string, () => void>();
   const target = {
-    addEventListener: (_: string, tap: EventListenerOrEventListenerObject) => taps.push(tap as () => void),
+    addEventListener: (type: string, listener: EventListenerOrEventListenerObject) =>
+      listeners.set(type, listener as () => void),
   } as Pick<Window, 'addEventListener'>;
   const sound = createSound({
     muted,
@@ -149,7 +150,8 @@ function open({ muted = false } = {}) {
     },
     loops: { day: { file: 'day', lasts: 40 }, night: { file: 'night', lasts: 50, gain: 0.8 } },
   });
-  return { ...fake, sound, tap: () => taps[0]?.(), made: () => made };
+  const hears = (type: string) => () => listeners.get(type)?.();
+  return { ...fake, sound, tap: hears('pointerup'), networkIsBack: hears('online'), made: () => made };
 }
 
 describe('recorded sounds', () => {
@@ -246,6 +248,25 @@ describe('recorded sounds', () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it('are asked for again once the network is back', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    missing.add('many');
+    const { sound, tap, heard, networkIsBack } = open();
+    tap();
+    sound.playRecorded('many');
+    await settled();
+    missing.clear();
+    sound.playRecorded('many');
+    await settled();
+    expect(asked, 'nobody told it').toEqual(['many']);
+    networkIsBack();
+    sound.playRecorded('many');
+    await settled();
+    expect(asked).toEqual(['many', 'many']);
+    sound.playRecorded('many');
+    expect(heard()).toHaveLength(1);
+  });
+
   it('cost nothing while muted: no context, no file', async () => {
     const { sound, tap, heard, made } = open({ muted: true });
     sound.load(['shot']);
@@ -321,6 +342,23 @@ describe('the music', () => {
     expect(heard()).toHaveLength(1);
     sound.setVolume('music', 0);
     expect(heard()[0]?.stopsAt).toBeGreaterThan(0);
+  });
+
+  it('that did not come without a network begins the next time it is wanted, once that is back', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    missing.add('day');
+    const { sound, tap, heard, networkIsBack } = open();
+    sound.setMusic('day');
+    tap();
+    await settled();
+    missing.clear();
+    networkIsBack();
+    await settled();
+    expect(heard()).toEqual([]);
+    // A game says at every step what is to be heard.
+    sound.setMusic('day');
+    await settled();
+    expect(heard().map(({ buffer }) => buffer?.file)).toEqual(['day']);
   });
 
   it('ends when it is muted, and begins again after', async () => {

@@ -1,6 +1,6 @@
 {
   "id": "tap-merge",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "protocol": 1,
   "entry": "index.html",
   "title": { "vi": "Chạm Ghép", "en": "Tap Merge" },

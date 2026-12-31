@@ -84,6 +84,7 @@ One JSON object (G2). Unknown fields are refused, at every level.
 | `poster` | string | Optional. The same rule as `cover`. An upright picture, about 4:5 and 1000 px wide, its subject in the middle, a little above the centre: the hub's first screen on a phone, and, cut to a square, the game's tile |
 | `logo` | string | Optional. The same rule as `cover`. The game's name in its own lettering, white or light, on nothing, cut close: the hub lays it over the dark foot of the picture. Without it the hub writes the title |
 | `hook` | object | Optional. `vi` and `en`, each a string of 1 to 60 characters: one line under the title, on the hub's first screen, for a game not played yet (ADR-0013) |
+| `onDemand` | array | Optional. Files of the build that are fetched only when the game asks for them (ADR-0019): relative paths with the same rules as `entry`; in the file's own name `*` stands for any part of it, in a folder's name it is refused. A name that fits no file of the build, or fits the entry, a script or a style, fails the build step. What a game must then do is in §11 |
 
 A manifest with the defaults left out:
 
@@ -128,7 +129,8 @@ A manifest with the shelf's fields and an orientation (ADR-0013):
 }
 ```
 
-A manifest of a game that holds the whole screen (ADR-0018), and one without capabilities:
+A manifest of a game that holds the whole screen (ADR-0018) and leaves its music to those who turn it on (ADR-0019), and
+one without capabilities:
 
 ```json manifest
 {
@@ -138,7 +140,8 @@ A manifest of a game that holds the whole screen (ADR-0018), and one without cap
   "entry": "index.html",
   "title": { "vi": "Thung lũng yên", "en": "Quiet valley" },
   "screen": "whole",
-  "capabilities": ["save"]
+  "capabilities": ["save"],
+  "onDemand": ["assets/day-*.mp3", "assets/night-*.mp3"]
 }
 ```
 
@@ -528,6 +531,7 @@ never throws. Adding a code keeps the protocol number (§10).
 - ADR-0018 added, inside protocol 1, the optional manifest field `screen`, the messages `leave`, `sound`, `backed` and
   `back`, and the optional `insets` of `init` and `settings`. An older hub ignores the first three and has its bar; it
   never sends `back`, and an older game is never asked, since it has no `screen`.
+- ADR-0019 added, inside protocol 1, the optional manifest field `onDemand`. The hub does nothing with it.
 
 ## 11. A game must and must not (protocol 1)
 
@@ -562,7 +566,11 @@ From v1 PRD §10.2, only what protocol 1 covers. Contrast, layout and the shell 
   own origin, scoped to its folder, that keeps its built files in Cache Storage and answers for them; the worker the
   SDK provides does it (below). The conformance kit checks it, and needs every file of the game's folder to be
   answered by the worker offline: the HTTP cache alone does not count. Chromium serves a game from it offline,
-  WebKit did not in the same session (the offline note, §4 row 1o), and a pass must hold in both.
+  WebKit did not in the same session (the offline note, §4 row 1o), and a pass must hold in both;
+- with `onDemand` (ADR-0019), ask for none of those files before `ready`, and start, play and save without them, online
+  and offline: what it cannot show or play then, it leaves out. A worker of the game's own fetches none of them by
+  itself. The conformance kit checks that none is asked for too early, that the worker fetches none, and that the game
+  starts, saves and is kept for offline when they are not there.
 
 **A game must not:**
 
@@ -596,8 +604,9 @@ From v1 PRD §10.2, only what protocol 1 covers. Contrast, layout and the shell 
   writes `sw.js` at the top of the game's folder, `/<version>/sw.js`, wherever the entry is: the default worker, the
   list of the files it stores, and the name of its cache, `tohe-game:<version>:<build hash>` (the hash covers every
   listed file's path and content). It stores every file of the build but itself, source maps (`*.map`) and anything
-  under a name that starts with a dot `[A]`. It refuses to overwrite an `sw.js` it did not write. `games/hello` runs
-  it in its `build` script.
+  under a name that starts with a dot `[A]`; those the manifest names in `onDemand` stand in a list of their own, and
+  the hash covers them too. It refuses to overwrite an `sw.js` it did not write. `games/hello` runs it in its `build`
+  script.
 - **Registration.** `connect()` registers `/<version>/sw.js` with the scope `/<version>/` once `init` has arrived and
   `ready` is sent, and only when the page is online and the browser offers service workers. It finds the folder from
   the document's URL and the manifest's `entry`, so an entry in a subfolder (`play/index.html`) registers the same
@@ -606,19 +615,28 @@ From v1 PRD §10.2, only what protocol 1 covers. Contrast, layout and the shell 
   game then fails the offline check unless its own worker does the same. A failure is not reported to the hub:
   protocol 1 has no message for it `[A]`.
 - **What it does.** Its scope is the game's folder, `/<version>/`. On install it stores every listed file, and the
-  install fails when one cannot be fetched. It answers a `GET` of a listed file from its cache, and from the network
-  when the entry is gone. Every other request goes to the network untouched, so the rule on requests above still
-  holds. On activate it deletes the caches of its own version that another build of that version left. Caches of
-  older versions stay until the browser evicts them `[A]`: one worker cannot know which versions of the game the hub
-  still frames, and how long the games host keeps an older version's folder is not decided yet, so a clean-up across
-  versions is open.
+  install fails when one cannot be fetched. It asks for the entry past the browser's HTTP cache, which keeps a game's
+  files for a year: otherwise a new build under an old version would keep the old entry, and with it a script that is
+  gone. It answers a `GET` of a listed file from its cache, and from the network when the entry is gone. Every other
+  request goes to the network untouched, so the rule on requests above still holds. On activate it deletes the caches of
+  its own version that another build of that version left. Caches of older versions stay until the browser evicts them
+  `[A]`: one worker cannot know which versions of the game the hub still frames, and how long the games host keeps an
+  older version's folder is not decided yet, so a clean-up across versions is open.
+- **Files on demand** (ADR-0019) are not stored on install. The first time the game asks for one, it comes from the
+  network and is kept if it came whole (status 200); from then on it is there offline too. An error is passed on and not
+  kept, nor is a part of a file (206): a media element may ask for parts, so a game takes such a file with `fetch()`. A
+  file kept for one build goes with that build's cache. A page still open on an older build, after the host has a newer
+  one, may get a 404 for a file it had not asked for yet, and does without it. Only in a game with such files the worker
+  takes over the open page as soon as it is active, or it would hear nothing of what is asked for during the first
+  visit. What was asked for before that is kept the next time it is fetched online.
 - **Headers.** The games host serves `sw.js` with the headers of every other file, except `Cache-Control: no-cache`,
   so the browser checks it for an update; it sends no `Service-Worker-Allowed`, since the scope is the worker's own
   folder (O8). The CSP header, `sandbox` included, comes with it too: the worker registered, installed and served the
   game offline under it in Chromium 159 and WebKit 27.2 (Playwright 1.65.2, `pnpm conformance` run locally on
   2026-12-13).
-- **What it costs.** It stores the whole build in the game origin's storage, which WebKit caps for a cross-origin
-  frame at 10% of the main frame's origin quota (§6.1). For `games/hello` that is 4 files, about 40 KB.
+- **What it costs.** It stores the whole build, but for the files on demand nobody asked for, in the game origin's
+  storage, which WebKit caps for a cross-origin frame at 10% of the main frame's origin quota (§6.1). For `games/hello`
+  that is 4 files, about 40 KB.
 
 The production headers of a game's files, this CSP included and the worker's `no-cache`, have one source:
 `packages/game-kit/src/headers.ts`.

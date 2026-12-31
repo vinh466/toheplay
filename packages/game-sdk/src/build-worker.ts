@@ -1,10 +1,11 @@
 // The build step `tohe-game-sw <dist>` (packet K5c, O4): writes the default service worker into a built game's folder,
-// as `sw.js`, with the list of the build's files and a cache named by the game's version and the build's hash.
+// as `sw.js`, with the list of the build's files, those fetched on demand apart (ADR-0019), and a cache named by the
+// game's version and the build's hash.
 // It runs on Node, after the game's own build; the SDK's browser entry never imports it.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-import { manifestSchema } from '@toheplay/contract';
+import { type GameManifest, manifestSchema } from '@toheplay/contract';
 import { WORKER_FILE } from './register-worker.ts';
 import { type GameWorkerConfig, gameWorker } from './worker.ts';
 
@@ -23,13 +24,38 @@ export function isPrecached(file: string): boolean {
   return file !== WORKER_FILE && !file.endsWith('.map') && !file.split('/').some((part) => part.startsWith('.'));
 }
 
-/** Every file of the build the worker stores, as `/`-separated paths relative to `dist`, sorted. */
+/** Every file of the build the worker stores, now or on demand, as `/`-separated paths relative to `dist`, sorted. */
 export function listBuildFiles(dist: string): string[] {
   return readdirSync(dist, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => relative(dist, join(entry.parentPath, entry.name)).split(sep).join('/'))
     .filter(isPrecached)
     .sort();
+}
+
+/** What a game cannot start without, beside its entry. */
+const SCRIPT_OR_STYLE = /\.(?:[cm]?js|css)$/i;
+
+/**
+ * Those of `files` that the manifest's `onDemand` names (ADR-0019). Throws when a name fits none of them, so a renamed
+ * file is noticed, and when it fits the entry, a script or a style.
+ */
+export function filesOnDemand(
+  files: readonly string[],
+  { entry, onDemand = [] }: Pick<GameManifest, 'entry' | 'onDemand'>,
+): string[] {
+  const found = new Set<string>();
+  for (const name of onDemand) {
+    // The contract leaves two signs with a meaning of their own: `.`, and `*` for any part of one file's name.
+    const pattern = new RegExp(`^${name.replaceAll('.', '\\.').replaceAll('*', '[^/]*')}$`);
+    const named = files.filter((file) => pattern.test(file));
+    const fault = (why: string) => new Error(`game.json: onDemand names "${name}", which ${why}`);
+    if (named.length === 0) throw fault('fits no file of the build');
+    const needed = named.find((file) => file === entry || SCRIPT_OR_STYLE.test(file));
+    if (needed) throw fault(`fits ${needed}: the entry, scripts and styles cannot be fetched on demand`);
+    for (const file of named) found.add(file);
+  }
+  return files.filter((file) => found.has(file));
 }
 
 /** The build's hash: SHA-256 over each file's path and content hash, first 16 hex digits. */
@@ -50,9 +76,16 @@ export function gameWorkerConfig(dist: string): GameWorkerConfig {
   if (!existsSync(manifestFile)) throw new Error(`tohe-game-sw: ${dist} holds no game.json; build the game first`);
   const parsed = manifestSchema.safeParse(JSON.parse(readFileSync(manifestFile, 'utf8')));
   if (!parsed.success) throw new Error(`tohe-game-sw: ${manifestFile} does not parse: ${parsed.error.message}`);
-  const files = listBuildFiles(dist);
+  const all = listBuildFiles(dist);
+  const onDemand = filesOnDemand(all, parsed.data);
   const versionPrefix = `${CACHE_PREFIX}${parsed.data.version}:`;
-  return { cache: `${versionPrefix}${buildHash(dist, files)}`, versionPrefix, files };
+  return {
+    cache: `${versionPrefix}${buildHash(dist, all)}`,
+    versionPrefix,
+    entry: parsed.data.entry,
+    files: all.filter((file) => !onDemand.includes(file)),
+    onDemand,
+  };
 }
 
 /** The worker's source: the mark, the configuration, and `gameWorker` called on the worker's global scope. */
@@ -88,7 +121,10 @@ export function main(args: readonly string[]): number {
   }
   try {
     const config = writeGameWorker(args[0] as string);
-    console.log(`tohe-game-sw: ${WORKER_FILE} precaches ${config.files.length} files in ${config.cache}`);
+    const { cache, files, onDemand } = config;
+    console.log(
+      `tohe-game-sw: ${WORKER_FILE} precaches ${files.length} files in ${cache}, ${onDemand.length} on demand`,
+    );
     return 0;
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);

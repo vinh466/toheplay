@@ -89,6 +89,13 @@ export interface FrameRecord {
    * private file system) is recorded as a fact only: the contract does not name it yet.
    */
   storage: StorageCall[];
+  /**
+   * When the document sent `ready`, by the clock of the machine (`Date.now()`) and by its own (`performance.now()`):
+   * earlier than the hub's `readyAt`, which is when it was heard.
+   */
+  readyAt: { readonly clock: number; readonly own: number } | null;
+  /** Every URL the document gave to `fetch` before that. WebKit begins to fetch a little later than it is told to. */
+  fetchedBefore: string[];
 }
 
 /** One call the recorder saw. */
@@ -107,7 +114,14 @@ export interface StorageCall {
  * Init scripts do not run in a service worker: `listStorage` covers what a worker writes.
  */
 export function instrument(): void {
-  const record: FrameRecord = { violations: [], errors: [], received: [], storage: [] };
+  const record: FrameRecord = {
+    violations: [],
+    errors: [],
+    received: [],
+    storage: [],
+    readyAt: null,
+    fetchedBefore: [],
+  };
   Object.defineProperty(globalThis, '__toheConformance', { value: record });
   const note = (api: string, detail: unknown, urls?: string[]) => {
     record.storage.push({ api, detail: String(detail).slice(0, 300), ...(urls ? { urls } : {}) });
@@ -163,6 +177,18 @@ export function instrument(): void {
   wrap(scope.Cache?.prototype, 'addAll', 'Cache.addAll', (args) => all(args).join(' '), all);
   // The origin private file system: any use fails the storage check (contract §11, Q-025).
   wrap(scope.StorageManager?.prototype, 'getDirectory', 'navigator.storage.getDirectory', () => '');
+  const post = MessagePort.prototype.postMessage as (this: MessagePort, ...args: unknown[]) => void;
+  MessagePort.prototype.postMessage = function (this: MessagePort, ...args: unknown[]) {
+    if ((args[0] as { type?: unknown } | null)?.type === 'ready') {
+      record.readyAt ??= { clock: Date.now(), own: performance.now() };
+    }
+    post.apply(this, args);
+  };
+  const { fetch } = globalThis;
+  globalThis.fetch = (...args) => {
+    if (!record.readyAt) record.fetchedBefore.push(urlOf(args[0]));
+    return fetch(...args);
+  };
   addEventListener('securitypolicyviolation', (event) => {
     record.violations.push({ directive: event.violatedDirective, blocked: event.blockedURI, sample: event.sample });
   });
