@@ -19,7 +19,7 @@ function read(file: { readonly id: string }): Level {
 export const CROSSROADS = read(crossroads);
 /** The same land by day and by night, with last forms and aims: no level of the game has both a night and these. */
 export const WITH_FORMS = read(withForms);
-/** And with the tower that poisons, which no level of the game has yet. */
+/** And with the tower that poisons: no level of the game has it together with a night. */
 export const WITH_POISON = read(withPoison);
 
 /** A changed plan gets a new name: under an old name, another game means other rules. */

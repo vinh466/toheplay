@@ -24,6 +24,8 @@ import { besideOn, tileOf } from './tiles.ts';
 
 /** Farther out than this, water is just deep. */
 export const DEEP = 4;
+/** A river is as deep as the shallows off a beach at its banks, so that its mouth has no edge; and no surf breaks in it. */
+const RIVER = 1.15;
 /** Room around the map for its islets, and for the last of them to have deep water around it; and dots for each unit of
  * length. */
 export const NEAR = { pad: 22, each: 3 } as const;
@@ -79,9 +81,10 @@ export function* findShore(
   const lines = new Map<string, Spot[]>();
   for (const [n, cell] of scenery.cells.entries()) {
     if (n % AT_A_STEP === AT_A_STEP - 1) yield;
-    // Inland no water is seen but a river's, which is as deep as the sea far out.
+    // Inland no water is seen but a river's.
     const isInland = [0, 1, 2, 3, 4, 5].every((side) => besideOn(scenery, cell, side)?.bridge === false);
-    if (cell.bridge || isInland) continue;
+    if (cell.bridge || (isInland && !cell.river)) continue;
+    const least = cell.river ? RIVER : 0;
     const { name, turn } = tileOf(scenery, cell, 0, 0);
     const line = lines.get(name) ?? waterline(pieces.get(name));
     lines.set(name, line);
@@ -94,7 +97,7 @@ export function* findShore(
       const reach = DEEP * each;
       for (let j = Math.max(0, Math.ceil(row - reach)); j <= Math.min(high - 1, row + reach); j++) {
         for (let i = Math.max(0, Math.ceil(column - reach)); i <= Math.min(wide - 1, column + reach); i++) {
-          const distance = Math.sqrt((i - column) ** 2 + (j - row) ** 2) / each;
+          const distance = least + Math.sqrt((i - column) ** 2 + (j - row) ** 2) / each;
           const at = j * wide + i;
           if (distance < (away[at] as number)) away[at] = distance;
         }

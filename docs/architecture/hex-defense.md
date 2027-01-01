@@ -71,7 +71,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `acting.ts` | The chosen cell: what was touched there, what the next touch does |
 | `menus.ts` | What lies over the land, and what its buttons do |
 | `showing.ts` | What is on the glass: the list for the HUD, the line of text, when they are told again |
-| `seeing.ts` | Where a cell stands on the glass, and whether the keep is in danger out of sight |
+| `seeing.ts` | Where a cell stands on the glass, whether the keep is in danger out of sight, and whether the player has had the whole land on the glass |
 | `hearing.ts` | Sound, music, the phone's tremble |
 | `campaign.ts` | Which levels are open, and what was won in each |
 | `later.ts` | The levels after the first, when they come |
@@ -80,7 +80,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `veil.ts` | The cloud between two pictures; `cloud.ts` paints it |
 | `voyage.ts` | The sea between the islands under a finger, and the ground of the land one looks at, laid ahead |
 | `living.ts` | The title's day: what drifts, passes and falls, its light and its season |
-| `lesson.ts` | Which line helps now |
+| `lesson.ts` | Which line helps now; a table of what is new, told by the first level that has it, when it is due. Nothing of it is saved |
 | `models.ts` | The models a level needs |
 
 - **Another level in the same page** is another `play`; the page, the HUD and the sound stay, and the settings hold the
@@ -490,7 +490,7 @@ fewer pixels; then smaller lands.
 
 ### The lab
 
-`pnpm --filter @toheplay/game-hex-defense balance` lets machines play every level of the game and sixteen trial lands
+`pnpm --filter @toheplay/game-hex-defense balance` lets machines play every level of the game and nine trial lands
 (`test/bench.ts`), and prints a table and the targets that are missed. `--write` puts each level's strength into its
 file and everything into `test/balance.json`; `--try 'shell.armour=16'` plays with other numbers and writes nothing;
 `--only first,nga-ba` takes a few levels.
@@ -517,6 +517,9 @@ file and everything into `test/balance.json`; `--try 'shell.armour=16'` plays wi
   counts once for an enemy however many towers give it, and spreads it unevenly over a crowd (`UNEVEN` in
   `bots/judge.ts`): half of everybody's health taken stops nobody. That one number decides how much the lab thinks of the
   tower, so what is said of it was measured with .5 and with .7.
+- **How often a level is held does not say when it hurts.** `node tools/waves.ts` prints the lives the weak bot loses in
+  each wave at "Dễ"; with `--stop 7` nothing is built from wave 7 on, as who feels safe does. Where the last wave then
+  takes more than half without a boss, the waves before it do not tell of it.
 - **No bot is tied to a person.** The ordinary one was set so that it wins the first level, as it was in December 2026,
   96 times of 100: the owner had played it then and found it good ("chơi ngon nha", it plays well). Everything else a
   bot says is a comparison.

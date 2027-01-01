@@ -110,7 +110,7 @@ MVP, unless a line says otherwise.
 | **Pháo** (cannon) | Slow, a group; 60% more on an enemy slowed by frost `[A]` | crowds; brutes, with frost | MVP |
 | **Băng** (frost) | Slows a group to half its speed | crowds and what is strong, with cannons | MVP |
 | **Đèn** (lamp) | Does not shoot; lights the cells up to 2 around it, 2.7 at level 2, 3 at level 3; 30, 30 and 50 gold `[A]` | the dark, ghosts | MVP |
-| **Độc** (poison) | One enemy loses 10, 17 or 27 health a second for 8 seconds; armour does not help it, and no dart catches a runner. 80, 80 and 130 gold `[A]` | shells, brutes | MVP; built, in no level before 2.2 |
+| **Độc** (poison) | One enemy loses 10, 17 or 27 health a second for 8 seconds; armour does not help it, and no dart catches a runner. 80, 80 and 130 gold `[A]` | shells, brutes | MVP, from 2.2 on |
 | **Chuông** (bell) | Does not shoot; the towers beside it shoot faster `[A]` | – | NEXT |
 | A last form after level 3, one of three `[A]` | [below](#last-forms) | | [Q-052](../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) |
 | Nỏ lớn (ballista) | One shot through a whole line | long roads | IDEA; proposed as Nỏ Thần, a last form of the bow |
@@ -173,8 +173,8 @@ flies: a road that some ignore is harder to read `[A]`.
 
 ### Bosses
 
-MVP `[A]`: one closes each chapter; NEXT: three in a game with friends. Mẹ Nhầy is in the game since level 4; Đá Tảng is
-made and waits for its gorge; the other three come with their levels. The panel names a boss a wave ahead. When it
+MVP `[A]`: one closes each chapter; NEXT: three in a game with friends. Mẹ Nhầy closes the first and Đá Tảng the
+second; the other three come with their levels. The panel names a boss a wave ahead. When it
 comes, red arrows run once along its road, and a wide bar stands below the waves until it falls, with a mark where
 something will happen. The panel says what it does, not what stops it; the end of a lost game keeps to that too. Mẹ
 Nhầy's small ones look like her, with knobs and one eye, so that nobody takes them for walkers, who wear no armour.
@@ -238,10 +238,10 @@ order are `[A]`.
 | 1.2 | Hồ giữa làng | the shore, or the inside of the turn | day | runners; frost, and cannons that break ice |
 | 1.3 | Ngã ba đêm | before two roads join, or after | dusk, night from wave 3 | lamps |
 | 1.4 | Vịnh móng ngựa | one road around a bay | dusk | *Mẹ Nhầy* |
-| 2.1 | Đồi bậc thang | the inside or the outside of the spiral | dusk, autumn | a land larger than the screen |
-| 2.2 | Sông và ba cầu | which bridge first | day, autumn | several gates; shells, and poison |
+| 2.1 | Đồi bậc thang | the inside or the outside of the spiral | dusk, harvest | a land larger than the screen |
+| 2.2 | Sông và ba cầu | which bridge first | day, early autumn | three gates, each with its kind; poison |
 | 2.3 | Đường tách đôi | the neck, or both arms | day, autumn | a road that splits; last forms |
-| 2.4 | Hẻm núi | which cell sees three bends | dusk, autumn | brutes; *Đá Tảng* |
+| 2.4 | Hẻm núi | which cell sees three bends | dusk, late autumn | *Đá Tảng*; all five kinds at once |
 | 3.1 | Quần đảo | early on many islands, or late on one | night | ghosts |
 | 3.2 | Bốn cửa | which side do I leave thin | night | enemies from all around |
 | 3.3 | Cầu dài | hardly any room, on one long road | night | islets and bridges |
@@ -251,7 +251,12 @@ order are `[A]`.
 | 4.3 | Đồng hồ cát | above the neck, or below | day, snow | *Song Sinh* |
 | 4.4 | Ngôi sao | five gates, one swirl around the keep | night, snow | everything; *Mẹ Nhầy*, then *Vua Gai* |
 
-A level opens when the one before is won. Towers come with their level and stay; none is bought.
+A level opens when the one before is won. Towers come with their level and stay; none is bought. Chapters 1 and 2 are in
+the game. Where a level comes in before one that somebody has won already, it is open to them, and what they won stays.
+
+- **Before a wave, light arrows show its gates** `[A]`, where a land has more than one, and the wave's card names them.
+- **A level says its one new thing once** `[A]`, where one sees it and when it helps: the gates (1.3), a land larger than
+  the screen (2.1), poison before the first shells (2.2), Đá Tảng's run (2.4). Nothing is said to who has done it already.
 
 ### What brings one back
 
@@ -287,20 +292,20 @@ none by luck, none that a friend pays for.
 A level goes in when bots of three kinds, weak, ordinary and good, say `[A]`. A machine looks for the enemies' health
 that gives the ordinary one its share of wins.
 
-| | Target | Now, on the five levels, the third with night and lamps, the fourth with a boss, the fifth with last forms, and on twelve trial lands by day, the gorge with a boss |
+| | Target | Now, on the eight levels and on nine trial lands by day |
 | --- | --- | --- |
 | The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one; give or take 10 | 98 to 40 |
-| The weak bot at "Dễ" | 85 and more, but for the last chapter | 85 to 94 on the five levels, with 32 to 50% of the health. Of the lands **2.2, 3.2 and 3.4 miss it** with 82, 65 and 75 at a quarter of the health, the least that is tried |
-| The ordinary bot at "Khó" | 10 to 25, and the good one at least 60 | 15 to 21 and 96 to 100 on the five levels, with 123 to 204% of the health; on the lands 10 to 21, the good one 77 and more, but for **3.2: 25** |
+| The weak bot at "Dễ" | 85 and more, but for the last chapter | 85 to 94 on the eight levels, with 30 to 50% of the health. Of the lands **3.2 and 3.4 miss it** with 65 and 75 at a quarter of the health, the least that is tried |
+| The ordinary bot at "Khó" | 10 to 25, and the good one at least 60 | 15 to 21 and 96 to 100 on the eight levels, but for 2.1: 70, with 121 to 204% of the health; on the lands 10 to 21, the good one 77 and more, but for **3.2: 25** |
 | The good bot at "Vừa" | always | 100, but for 3.4: 96 and 3.2: **66** |
 | One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half, but for **2.3, where frost alone wins 46 against 77**; at "Khó" none, but on 2.3 cannons alone 40 and frost alone 20 |
-| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 32% less, without cannons 34%, without frost 29%; the ordinary one keeps 12, 39 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less. **Cannons on 1.4:** without them 44 instead of 72, with bows alone 2; the good one with bows alone 17 |
+| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 30% less, without cannons 28%, without frost 25%; the ordinary one keeps 9, 30 and 37 of 100 wins. **Poison:** on 2.2 39% less without it, and 14 wins instead of 79; on 2.4 the ordinary one wins 26 instead of 60, and the good one does as well without. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less. **Cannons on 1.4:** without them 44 instead of 72, with bows alone 2; the good one with bows alone 17 |
 | Wins without losing a life, last chapter | at most 40 of 100 | 0 to 25 |
 | How long a game takes | 5 to 20 minutes at 1× | 5 to 13, but for two small lands: 4.1 and 4.9 |
 | Every last form, if they come | worth its price: a good bot with it alone does better than with none | the six of bow and cannon: 8 to 11% more health of the enemies held, give or take 2.5; those of frost 4 to 6%. If only the waves from the seventh on are stronger, cannon and frost forms add 17 to 31%, those of the bow 1 to 3%. None leads on more than 3 of 17 lands, and choosing by the card is not shown to beat choosing blindly |
 
-**A boss costs lives, not the game** `[A]`: of 300 games of the ordinary bot she got through in 45 on 1.4 and 8 of those
-were still won; Đá Tảng in 85 on his gorge, 34 of them won.
+**A boss costs lives, not the game** `[A]`: one may come through and the game still be won. Of the games the ordinary bot
+loses, Mẹ Nhầy came through in 43 of 100 on 1.4, and Đá Tảng in 15 of 100 on 2.4, where more are lost before he comes.
 
 **What "Khó" does not reach** `[A]`: on 2.3 cannons alone still win 40 of 100 for the good bot, and frost alone 20. More
 health does not mend it: cannons alone win none only at twice the level's health, where the ordinary bot wins none
@@ -326,7 +331,7 @@ a camera that moves, each of three players moving their view to their own place,
   chooses.
 - **Always on the screen:** nearer, farther, the whole map, my land; with the whole map in sight only what still leads
   somewhere, so that nothing is covered `[A]`.
-- **By keys,** on the map: the arrows choose cells, from the middle of the screen on, and the view comes along; W A S D
+- **By keys,** whatever has the focus: the arrows choose cells, from the middle of the screen on, and the view comes along; W A S D
   move it, + and − zoom, 0 is the whole map, H is home, Esc lets go `[A]`.
 - **A small map** at the lower left, when the land is larger than the screen: roads, enemies, towers in their player's
   colour, the part on screen. A touch on it goes there. On a phone it gives way to the panel. With the buttons at the
@@ -519,6 +524,8 @@ player chooses otherwise. With reduced motion the numbers stay where they are.
 The owner's choice, 2026-12-28 ([Q-032](../../questions.md#q-032-which-picture-and-camera-does-thủ-thành-take)): the
 night with lamps, kept by day and in variants.
 
+- **Autumn has four dresses** `[A]`: early (2.2), harvest (2.1, its terraces green at the foot and ripe at the top), the
+  middle in amber (2.3), and late, with heather rock and red maples (2.4).
 - **One style, many hours:** deep colours, long shadows, and lamps that light the stone and the road. Day, dusk and
   night, and green, autumn and snow, dress the same land; the shapes stay the same. A season comes with its level.
 - **Models** come from one family, whoever makes them, and pass through the hour's one rule of colour, so all stand in
@@ -608,7 +615,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture, by `gzip -9` | 220 kB gz | 211.0 | 211 |
+| Script before the first picture, by `gzip -9` | 220 kB gz | 212.2 | 212 |
 | Script beside and after it | – | 81: what reads the models 21, all screens after the first with the small map, a tower's panel, what it is worth and the ways between screens 32, damage and its figures 9, the last forms 6, for a level that has them, the sound 4, what moves the title 3, what shows a night 3, the levels after the first 3 | – |
 | Models | 500 kB gz | 233: land and towers 152, four monsters 58, two bosses 23, near and far; a level asks only for those it has; 407 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.33: all short sounds 0.26, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |
@@ -620,7 +627,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 | Triangles, 150 enemies, shadows included | 350,000 | 116,000 to 223,000 whole, 127,000 to 254,000 near; in the picture that draws the shadows again at most 291,000 whole and 335,000 near. With bosses in the crowd at most 338,000. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
 | Script time of a picture, CPU 6 times slower, 95% | 30 ms | with 40 towers firing at once 14 to 17 in the middle of 15 pictures, 26 to 31 the slowest. In the last wave of level 4, with its boss, 46 enemies and 14 towers on the whole land and the HUD, 23, as on level 3 with as many (24); **not counted:** a word new to the HUD sends its whole sheet of letters to the graphics card, 122 to 135 where that is done in software | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | 60 for 20 minutes, no slower when warm; without the HUD, sound and effects, which are still to come. Two gaps of seconds, [not from drawing](../../research/2026-12-30-a-hud-before-code.md#1-the-phone) `[A]` | – |
-| Save | 16 of 64 KiB | about 5 kB | – |
+| Save | 48 of 64 KiB | about 5 kB; 40 kB in the last wave of 2.4 with a tower on every free cell | – |
 | Cell one builds on, at the start, 360 px phone | 44 px | 44 | 54 |
 
 ## Not in this game

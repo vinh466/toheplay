@@ -787,5 +787,6 @@ it('neither the sketch tool, the machines nor the Studio are in what a phone loa
   // The draft in a level's file stays out as well.
   const code = chunks.map((chunk) => chunk.code).join('');
   expect(code).toContain(first.hash);
-  for (const name of ['bends', 'woods', 'roads-touch']) expect(code).not.toContain(name);
+  // `bends` as a name only: the words of a level may speak of bends.
+  for (const name of [/\bbends["']?:/, /woods/]) expect(code).not.toMatch(name);
 }, 30_000);

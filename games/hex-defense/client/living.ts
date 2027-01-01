@@ -54,7 +54,9 @@ const DAY = [
 const DAY_S = DAY.reduce((sum, { stays, turns }) => sum + stays + turns, 0);
 /** A night ends in the next season of the year. Spring is only here: no level has it. */
 export type Dressed = Season | 'spring';
-const YEAR: readonly Dressed[] = ['green', 'autumn', 'snow', 'spring'];
+/** Each of its four with all that levels have of it; who comes to it from another finds the first. */
+const AUTUMNS: readonly Dressed[] = ['autumn', 'early-autumn', 'harvest', 'late-autumn'];
+const YEAR: readonly (readonly Dressed[])[] = [['green'], AUTUMNS, ['snow'], ['spring']];
 /** Young grass, and here and there a tree in blossom. */
 const SPRING: Dress = {
   32: ['#8ed470', '#5f5862'],
@@ -87,7 +89,9 @@ export function momentAt(seconds: number, first: Hour, own: Season): Moment {
   const start = DAY.findIndex(({ look }) => look === first);
   const before = DAY.slice(0, start).reduce((sum, { stays, turns }) => sum + stays + turns, 0);
   const nights = Math.floor((before + seconds) / DAY_S);
-  const seasonAfter = (count: number) => YEAR[(YEAR.indexOf(own) + count) % YEAR.length] as Dressed;
+  const begun = YEAR.findIndex((all) => all.includes(own));
+  const seasonAfter = (count: number) =>
+    count === 0 ? own : ((YEAR[(begun + count) % YEAR.length] as readonly Dressed[])[0] as Dressed);
   let left = (before + seconds) % DAY_S;
   const at = DAY.findIndex(({ stays, turns }) => {
     if (left < stays + turns) return true;
@@ -135,9 +139,9 @@ const SHADE = { right: 5, down: 14, share: 0.34, colour: dyeOf('#0d2440') } as c
 const CLOUD_S = 0.4;
 
 /** What falls in a season: a few, each on a way of its own. */
-const FALLS: readonly { readonly season: Season; readonly name: string; readonly count: number }[] = [
-  { season: 'autumn', name: 'leaf', count: 7 },
-  { season: 'snow', name: 'flake', count: 12 },
+const FALLS: readonly { readonly seasons: readonly Dressed[]; readonly name: string; readonly count: number }[] = [
+  { seasons: AUTUMNS, name: 'leaf', count: 7 },
+  { seasons: ['snow'], name: 'flake', count: 12 },
 ];
 
 /** How long it takes until all of it moves, in seconds, and how long until all is as the land is played. */
@@ -165,10 +169,10 @@ export function createLiving({ renderer, ground, play }: LivingOf): Living {
     canvas.style.width = canvas.style.height = `${of.size}vmax`;
     return { ...of, canvas, cloud: cloudOf(of.seed, CLOUD, 0.5) };
   });
-  const falls = FALLS.map(({ season, name, count }) => {
+  const falls = FALLS.map(({ seasons, name, count }) => {
     const all = el('div', name);
     all.append(...Array.from({ length: count }, () => el('i')));
-    return { season, all, each: [...all.children] as HTMLElement[] };
+    return { seasons, all, each: [...all.children] as HTMLElement[] };
   });
   element.append(...clouds.map(({ canvas }) => canvas), ...falls.map(({ all }) => all));
 
@@ -317,8 +321,8 @@ export function createLiving({ renderer, ground, play }: LivingOf): Living {
       const way = (time / long + from) % 1;
       canvas.style.transform = `translate(calc(${way} * (100vw + ${wide}vmax) - ${wide}vmax), ${high + 2 * wave(long / 2)}vh)`;
     }
-    for (const { season: own, all, each } of falls) {
-      const seen = (own === now ? 1 - dressed : 0) + (own === nextSeason ? dressed : 0);
+    for (const { seasons, all, each } of falls) {
+      const seen = (seasons.includes(now) ? 1 - dressed : 0) + (seasons.includes(nextSeason) ? dressed : 0);
       all.hidden = seen === 0;
       if (seen === 0) continue;
       all.style.opacity = `${seen}`;

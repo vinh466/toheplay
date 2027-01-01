@@ -35,7 +35,7 @@ import { alongRoad, SQRT3, surfaceAt, toWorld } from './place.ts';
 import { createSparks } from './sparks.ts';
 import { createStands } from './stands.ts';
 import { createStir } from './stir.ts';
-import { arrow, arrowAt, LEADS, RIM, WAY, WAY_EDGE } from './way.ts';
+import { arrow, arrowAt, COMES, COMES_EDGE, comesAt, FEW, LEADS, RIM, WAY, WAY_EDGE } from './way.ts';
 import type { Workings } from './workings.ts';
 
 const WHITE = new Color('#ffffff');
@@ -134,6 +134,8 @@ export interface Eye {
   sees(x: number, z: number): boolean;
   /** One is close enough to see near shapes. */
   readonly isNear: boolean;
+  /** The roads the next wave comes by, where that is to be told. */
+  readonly leads?: readonly number[] | undefined;
 }
 const ALL: Eye = { liftOf: () => 0, sees: () => true, isNear: true };
 
@@ -210,7 +212,7 @@ export function createActors(
   // The bars and halos face the camera; the pools lie on the ground.
   const bars = crowd(new PlaneGeometry(1, 0.13).rotateX(-TILT), materials.flat, 3 * room.foes);
   // In the Studio a land may have no road yet.
-  const longest = Math.max(0, ...map.roads.map(({ cells }) => cells.length));
+  const longest = Math.max(FEW * map.roads.length, ...map.roads.map(({ cells }) => cells.length));
   const wayEdge = crowd(arrow(RIM), materials.flat, longest);
   const way = crowd(arrow(), materials.flat, longest);
   const shots: Record<ShotLook['shape'], Crowd> = {
@@ -255,18 +257,21 @@ export function createActors(
     return { rise: 0, height: size, pose, top: monster.top };
   }
 
-  /** Once along the road of a boss that comes in. */
-  function drawWay(road: Road, distance: number): void {
+  function drawWay(
+    road: Road,
+    sizeAt: (cell: number, length: number) => number,
+    [colour, edge] = [WAY, WAY_EDGE],
+  ): void {
     for (let cell = 1; cell * UNIT < road.length; cell++) {
-      const size = arrowAt(cell, road.length, distance, calm);
+      const size = sizeAt(cell, road.length);
       if (size === 0) continue;
       const at = cell * UNIT;
       const { x, y, z } = alongRoad(map, road, at);
       // From half a cell before it to half a cell after: at a bend it points between the two ways.
       const [before, after] = [alongRoad(map, road, at - UNIT / 2), alongRoad(map, road, at + UNIT / 2)];
       const turn = Math.atan2(after.x - before.x, after.z - before.z);
-      wayEdge.add(x, y + 0.08, z, WAY_EDGE, size, size, turn);
-      way.add(x, y + 0.1, z, WAY, size, size, turn);
+      wayEdge.add(x, y + 0.08, z, edge, size, size, turn);
+      way.add(x, y + 0.1, z, colour, size, size, turn);
     }
   }
 
@@ -278,7 +283,8 @@ export function createActors(
       const { size } = ENEMY_LOOKS[foe.kind];
       const road = map.roads[foe.road] as Road;
       const distance = Math.max(0, foe.distance - foe.moved * (1 - between));
-      if (isBoss(foe.kind) && distance < LEADS) drawWay(road, distance);
+      // Once along the road of a boss that comes in.
+      if (isBoss(foe.kind) && distance < LEADS) drawWay(road, (cell, length) => arrowAt(cell, length, distance, calm));
       const { x, y: ground, z } = alongRoad(map, road, distance);
       if (!sees(x, z)) continue;
       // It looks a little ahead, so it turns before the corner; and never fully away, so its face shows.
@@ -475,6 +481,7 @@ export function createActors(
         if (eye.isNear) geometry.setDrawRange(0, near);
         else geometry.setDrawRange(near, Number.POSITIVE_INFINITY);
       }
+      for (const road of eye.leads ?? []) drawWay(map.roads[road] as Road, comesAt, [COMES, COMES_EDGE]);
       drawFoes(state, between, now, eye);
       drawFallen(seenAt);
       drawShots(state, between);
