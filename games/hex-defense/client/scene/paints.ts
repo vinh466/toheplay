@@ -102,11 +102,12 @@ const SEASONS: Readonly<Record<Season, Dress>> = {
     37: ['#f0b04e', '#a3602f'],
     38: ['#dd7147', '#8a403a'],
   },
+  /** The middle of it: the whole land the colour of amber. */
   autumn: {
-    32: ['#b3a45c', '#57404f'],
-    33: ['#a89a56', '#523d4c'],
-    34: ['#c0ac62', '#5c4452'],
-    35: ['#9d9355', '#4e3a4a'],
+    32: ['#d9ae5e', '#6c4452'],
+    33: ['#c7b05c', '#653f4e'],
+    34: ['#e6c26e', '#724956'],
+    35: ['#b8ab58', '#5f3e4b'],
     36: ['#e58b3d', '#8c3a34'],
     37: ['#efb046', '#a3552f'],
     38: ['#d35f3c', '#7c2f36'],

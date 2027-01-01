@@ -10,13 +10,13 @@
     "mong-ngua": ["held"],
     "doi-bac-thang": ["held"]
   },
-  "hash": "9476ae508b5069965d4a26309237f8f48e12c3a44c670bb01b7f911108a76e6d",
+  "hash": "20bcbd5d3aee8f021f0c79308bbba107ebcb1a045acb1042201d87e8beaedf25",
   "game": {
     "level": "song-cau",
     "step": 0,
     "phase": "ready",
     "lives": 20,
-    "gold": [220],
+    "gold": [340],
     "wave": 0,
     "waveStep": 0,
     "nextId": 1,

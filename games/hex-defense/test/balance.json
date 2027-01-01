@@ -1,6 +1,6 @@
 {
   "rules": 6,
-  "with": "fef5f0efd81a9269b29864710a5b7e927f208d17be90ca8c38d9080e3fb9eaa7",
+  "with": "7cba81831f5be60f522507989f8e95ff764d0ecdbfc1d48a056c220fbdf5d630",
   "levels": [
     {
       "id": "first",
@@ -175,6 +175,96 @@
       "minutes": 8.6
     },
     {
+      "id": "doi-bac-thang",
+      "place": "2.1",
+      "wish": 85,
+      "strength": 129,
+      "grades": {
+        "easy": 30,
+        "hard": 138
+      },
+      "wins": {
+        "weakAtEasy": 85,
+        "weak": 2,
+        "ordinary": 86,
+        "ordinaryAtHard": 18,
+        "good": 100,
+        "goodAtHard": 70
+      },
+      "clean": 8,
+      "toBoss": 0,
+      "alone": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "lacking": {
+        "arrow": 0,
+        "cannon": 24,
+        "frost": 44
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0
+      },
+      "without": {
+        "arrow": 0.63,
+        "cannon": 0.78,
+        "frost": 0.85
+      },
+      "lean": {},
+      "minutes": 12.8
+    },
+    {
+      "id": "song-cau",
+      "place": "2.2",
+      "wish": 78,
+      "strength": 71,
+      "grades": {
+        "easy": 34,
+        "hard": 122
+      },
+      "wins": {
+        "weakAtEasy": 86,
+        "weak": 0,
+        "ordinary": 79,
+        "ordinaryAtHard": 18,
+        "good": 100,
+        "goodAtHard": 98
+      },
+      "clean": 4,
+      "toBoss": 0,
+      "alone": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0,
+        "poison": 0
+      },
+      "lacking": {
+        "arrow": 8,
+        "cannon": 68,
+        "frost": 70,
+        "poison": 14
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0,
+        "poison": 0
+      },
+      "without": {
+        "arrow": 0.75,
+        "cannon": 0.96,
+        "frost": 1,
+        "poison": 0.61
+      },
+      "lean": {
+        "cannon": 0.3333333333333333
+      },
+      "minutes": 7.2
+    },
+    {
       "id": "duong-tach",
       "place": "2.3",
       "wish": 70,
@@ -222,6 +312,53 @@
       "minutes": 6.8
     },
     {
+      "id": "hem-nui",
+      "place": "2.4",
+      "wish": 60,
+      "strength": 172,
+      "grades": {
+        "easy": 32,
+        "hard": 121
+      },
+      "wins": {
+        "weakAtEasy": 85,
+        "weak": 2,
+        "ordinary": 60,
+        "ordinaryAtHard": 21,
+        "good": 100,
+        "goodAtHard": 99
+      },
+      "clean": 18,
+      "toBoss": 15,
+      "alone": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0,
+        "poison": 0
+      },
+      "lacking": {
+        "arrow": 12,
+        "cannon": 20,
+        "frost": 20,
+        "poison": 26
+      },
+      "aloneAtHard": {
+        "arrow": 0,
+        "cannon": 0,
+        "frost": 0,
+        "poison": 0
+      },
+      "without": {
+        "arrow": 0.88,
+        "cannon": 0.92,
+        "frost": 0.78,
+        "poison": 1.18
+      },
+      "lean": {},
+      "hurry": {},
+      "minutes": 11.2
+    },
+    {
       "id": "dao-nho",
       "place": "1.1",
       "wish": 95,
@@ -262,132 +399,6 @@
       },
       "lean": {},
       "minutes": 4.1
-    },
-    {
-      "id": "doi-bac-thang",
-      "place": "2.1",
-      "wish": 85,
-      "strength": 43,
-      "grades": {
-        "easy": 49,
-        "hard": 150
-      },
-      "wins": {
-        "weakAtEasy": 86,
-        "weak": 54,
-        "ordinary": 92,
-        "ordinaryAtHard": 19,
-        "good": 100,
-        "goodAtHard": 92
-      },
-      "clean": 7,
-      "toBoss": 0,
-      "alone": {
-        "arrow": 46,
-        "cannon": 0,
-        "frost": 0
-      },
-      "lacking": {
-        "arrow": 10,
-        "cannon": 52,
-        "frost": 90
-      },
-      "aloneAtHard": {
-        "arrow": 0,
-        "cannon": 0,
-        "frost": 0
-      },
-      "without": {
-        "arrow": 0.64,
-        "cannon": 0.51,
-        "frost": 0.66
-      },
-      "lean": {},
-      "minutes": 12.9
-    },
-    {
-      "id": "song-cau",
-      "place": "2.2",
-      "wish": 78,
-      "strength": 36,
-      "grades": {
-        "easy": 25,
-        "hard": 150
-      },
-      "wins": {
-        "weakAtEasy": 82,
-        "weak": 2,
-        "ordinary": 79,
-        "ordinaryAtHard": 16,
-        "good": 100,
-        "goodAtHard": 94
-      },
-      "clean": 54,
-      "toBoss": 0,
-      "alone": {
-        "arrow": 6,
-        "cannon": 0,
-        "frost": 0
-      },
-      "lacking": {
-        "arrow": 0,
-        "cannon": 18,
-        "frost": 52
-      },
-      "aloneAtHard": {
-        "arrow": 0,
-        "cannon": 0,
-        "frost": 0
-      },
-      "without": {
-        "arrow": 0.58,
-        "cannon": 0.63,
-        "frost": 0.63
-      },
-      "lean": {},
-      "minutes": 6.7
-    },
-    {
-      "id": "hem-nui",
-      "place": "2.4",
-      "wish": 60,
-      "strength": 51,
-      "grades": {
-        "easy": 39,
-        "hard": 131
-      },
-      "wins": {
-        "weakAtEasy": 86,
-        "weak": 18,
-        "ordinary": 62,
-        "ordinaryAtHard": 19,
-        "good": 100,
-        "goodAtHard": 100
-      },
-      "clean": 18,
-      "toBoss": 45,
-      "alone": {
-        "arrow": 12,
-        "cannon": 0,
-        "frost": 0
-      },
-      "lacking": {
-        "arrow": 6,
-        "cannon": 18,
-        "frost": 40
-      },
-      "aloneAtHard": {
-        "arrow": 0,
-        "cannon": 0,
-        "frost": 0
-      },
-      "without": {
-        "arrow": 0.6,
-        "cannon": 0.56,
-        "frost": 0.68
-      },
-      "lean": {},
-      "minutes": 11.8
     },
     {
       "id": "quan-dao",

@@ -267,7 +267,8 @@ export function startGame(given: GameOf): Roaming | undefined {
     // A free cell keeps the room of its card before there is one.
     const around = () => acting.things().flatMap(({ id, isGone }) => (isGone ? [] : [id]));
     const isAtOnce = device === 'mouse' || settings.get('touches') === 'one';
-    const learning = { levels, level: on, state, me: PLAYER, chosen: acting.chosen, around };
+    const { hasSeenAll } = seeing;
+    const learning = { levels, level: on, state, me: PLAYER, chosen: acting.chosen, hasSeenAll, around };
     return late.taught(learning, isAtOnce, seeing.placeOf, copy);
   }
   /** Time runs slower while the player looks at a cell during a wave, if they want it so. */

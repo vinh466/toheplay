@@ -426,6 +426,15 @@ describe('a step of the lesson', () => {
     ...playing({ ...seen, hourOf: (wave) => (wave > 0 ? 'night' : 'dusk') }, copyFor(locale)),
     tip(JOURNEY_WORDS[locale].lesson.dark, { by: 'coming' }),
   ]);
+  for (const step of ['gates', 'poison', 'runs'] as const)
+    everywhere(`beside the wave, of ${step}`, (locale) => [
+      ...playing(seen, copyFor(locale)),
+      tip(JOURNEY_WORDS[locale].lesson[step], { by: 'coming' }),
+    ]);
+  everywhere('beside what leads to the whole land', (locale) => [
+    ...playing({ ...seen, view: SEEN.view }, copyFor(locale)),
+    tip(JOURNEY_WORDS[locale].lesson.large, { by: 'whole' }),
+  ]);
   for (const [across, down] of [
     [0.5, 0.45],
     [0.1, 0.3],

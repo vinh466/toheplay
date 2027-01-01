@@ -31,6 +31,8 @@ export interface Seeing {
     readonly hasHome: boolean;
     readonly isSettled: boolean;
   };
+  /** The whole land is on the glass, or the player brought it there; coming down from the title is not that. */
+  readonly hasSeenAll: boolean;
   /** `isSettled` would be another now than when it was last asked for. */
   readonly isUnsettled: boolean;
   /** The keep, if enemies are near it and it is out of sight, or under `cover`. */
@@ -58,6 +60,7 @@ export function createSeeing({ level, scene, warn }: SeeingOf): Seeing {
     return !isByKeys && performance.now() - wholeSince > SETTLES_MS;
   };
   let wasSettled = true;
+  let wentWhole = false;
   /** The wave whose danger has been told. */
   let warned = 0;
 
@@ -88,9 +91,15 @@ export function createSeeing({ level, scene, warn }: SeeingOf): Seeing {
     view() {
       const { isWhole, isNearest, hasHome } = scene().view;
       if (!isWhole) wholeSince = Number.POSITIVE_INFINITY;
-      else if (wholeSince === Number.POSITIVE_INFINITY) wholeSince = performance.now();
+      else if (wholeSince === Number.POSITIVE_INFINITY) {
+        wholeSince = performance.now();
+        wentWhole = true;
+      }
       wasSettled = isSettled();
       return { isWhole, isNearest, hasHome, isSettled: wasSettled };
+    },
+    get hasSeenAll() {
+      return wentWhole || scene().view.isWhole;
     },
     get isUnsettled() {
       return wasSettled !== isSettled();

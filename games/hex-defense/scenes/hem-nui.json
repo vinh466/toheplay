@@ -12,7 +12,7 @@
     "song-cau": ["held"],
     "duong-tach": ["held"]
   },
-  "hash": "7498d6e917b733bf0cc0d6450cdf2fcd7cc97cc4a9ac44f7b59a307f0251c83b",
+  "hash": "6dfd2f472ba0786b33eee21a6cd93f05bd82c9a7a1a3cfc21a73c903e2fb7841",
   "game": {
     "level": "hem-nui",
     "step": 0,
@@ -25,6 +25,7 @@
     "towers": [],
     "foes": [],
     "shots": [],
+    "options": { "forms": 3, "each": "once", "aims": true },
     "tally": { "waves": [], "towers": {}, "ice": {} }
   }
 }

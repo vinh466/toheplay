@@ -39,21 +39,21 @@
       }
     },
     "doi-bac-thang": {
-      "hash": "4d5660fdd5ca37c95f8d2a60245c456eea53a8382060cd3a8854d58a7e2bd1a5",
+      "hash": "0820a35ba61e29b8782753ba646bda38682471d5bc847abc47e132e02f48a144",
       "games": {
-        "mixed": 2967783670,
-        "bows": 2875788928,
-        "cannons": 2656433307,
-        "trader": 3682560322
+        "mixed": 1214534313,
+        "bows": 2160313672,
+        "cannons": 3950655625,
+        "trader": 58901508
       }
     },
     "song-cau": {
-      "hash": "9476ae508b5069965d4a26309237f8f48e12c3a44c670bb01b7f911108a76e6d",
+      "hash": "20bcbd5d3aee8f021f0c79308bbba107ebcb1a045acb1042201d87e8beaedf25",
       "games": {
-        "mixed": 3386132817,
-        "bows": 2021007360,
-        "cannons": 1788152955,
-        "trader": 950054087
+        "mixed": 2929704056,
+        "bows": 3848534296,
+        "cannons": 1125764684,
+        "trader": 2823232216
       }
     },
     "duong-tach": {
@@ -67,12 +67,14 @@
       }
     },
     "hem-nui": {
-      "hash": "7498d6e917b733bf0cc0d6450cdf2fcd7cc97cc4a9ac44f7b59a307f0251c83b",
+      "hash": "6dfd2f472ba0786b33eee21a6cd93f05bd82c9a7a1a3cfc21a73c903e2fb7841",
       "games": {
-        "mixed": 3774310282,
-        "bows": 2324709507,
-        "cannons": 2743457990,
-        "trader": 1359285554
+        "mixed": 884435353,
+        "bows": 263613442,
+        "cannons": 1724391351,
+        "trader": 3470093821,
+        "forms": 2308849449,
+        "poison": 216901567
       }
     },
     "crossroads": {

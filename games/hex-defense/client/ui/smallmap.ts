@@ -38,8 +38,8 @@ const GRASS: Readonly<Record<Season, string>> = {
   green: '#5d9a5a',
   'early-autumn': '#8fae58',
   harvest: '#b9a552',
-  autumn: '#a8894a',
-  'late-autumn': '#8d8f8c',
+  autumn: '#b8934e',
+  'late-autumn': '#87986a',
   snow: '#dfe3f0',
 };
 const GROUND: Readonly<Record<Exclude<Ground, 'grass'>, string>> = {

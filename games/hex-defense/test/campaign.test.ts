@@ -214,6 +214,60 @@ describe('a save of this version', () => {
   });
 });
 
+describe('a save from before the second chapter was whole', () => {
+  // The game had five levels then: three came in before the last of them, and one after it.
+  const FIVE = ['first', 'ho-giua-lang', 'nga-ba', 'mong-ngua', 'duong-tach'].map((id) => {
+    const level = LEVELS.find((one) => one.id === id);
+    if (!level) throw new Error(`no level ${id}`);
+    return level;
+  });
+  const NEW = ['doi-bac-thang', 'song-cau', 'hem-nui'];
+  const [split] = FIVE.slice(-1) as [(typeof FIVE)[number]];
+  const settings = { all: {}, maps: {} };
+  const come = (lamps: Lamps, game: State | null = null) =>
+    readSave(again(writeSave({ speed: 2, settings, lamps, game }, FIVE)), LEVELS);
+  const open = ({ lamps, game }: Save) =>
+    islandsOf(LEVELS, lamps, game ?? undefined).flatMap(({ level, isOpen }) => (isOpen ? [level.id] : []));
+
+  it('keeps all its lamps and every island it had held, and opens the new ones', () => {
+    const lamps = { ...held(...FIVE.map(({ id }) => id)), 'nga-ba': ['held', 'whole', 'hard'] };
+    const save = come(lamps);
+    expect(save.lamps).toEqual(lamps);
+    expect(open(save)).toEqual([
+      'first',
+      'ho-giua-lang',
+      'nga-ba',
+      'mong-ngua',
+      'doi-bac-thang',
+      'duong-tach',
+      'hem-nui',
+    ]);
+    // The one in the middle opens as soon as the one before it is held, like any other.
+    expect(open({ ...save, lamps: withLamps(save.lamps, 'doi-bac-thang', ['held']) })).toEqual(
+      LEVELS.map(({ id }) => id),
+    );
+    // It was at the end, and has somewhere to go on again: the first of the new ones, and then each after it.
+    const went: string[] = [];
+    let now: Lamps = save.lamps;
+    for (let next = frontier(LEVELS, now); next; next = frontier(LEVELS, now)) {
+      went.push(next.id);
+      now = withLamps(now, next.id, ['held']);
+    }
+    expect(went).toEqual(NEW);
+  });
+
+  it('goes on with its game on an island that is farther now, and from there to the next', () => {
+    const game = begun(split);
+    const save = come(held('first', 'ho-giua-lang', 'nga-ba', 'mong-ngua'), game);
+    expect([save.game, save.dropped]).toEqual([game, false]);
+    expect(open(save)).toEqual(['first', 'ho-giua-lang', 'nga-ba', 'mong-ngua', 'doi-bac-thang', 'duong-tach']);
+    expect(offerOf(LEVELS, save.lamps, split, save.game)).toEqual({ does: 'on', level: split });
+    const won = { ...save, lamps: withLamps(save.lamps, split.id, ['held']), game: null };
+    expect(nextAfter(LEVELS, split.id)?.id).toBe('hem-nui');
+    expect(open(won)).toContain('hem-nui');
+  });
+});
+
 describe('a save whose level is not here yet', () => {
   const [, , , fourth] = ALL;
   if (!fourth) throw new Error('no fourth level');

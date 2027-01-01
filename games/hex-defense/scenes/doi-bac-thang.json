@@ -4,7 +4,7 @@
   "speed": 1,
   "settings": { "all": { "picture.touch": "fine", "picture.mouse": "fine" }, "maps": {} },
   "lamps": { "first": ["held"], "ho-giua-lang": ["held"], "nga-ba": ["held"], "mong-ngua": ["held"] },
-  "hash": "4d5660fdd5ca37c95f8d2a60245c456eea53a8382060cd3a8854d58a7e2bd1a5",
+  "hash": "0820a35ba61e29b8782753ba646bda38682471d5bc847abc47e132e02f48a144",
   "game": {
     "level": "doi-bac-thang",
     "step": 0,

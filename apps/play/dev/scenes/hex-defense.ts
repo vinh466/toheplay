@@ -6,7 +6,8 @@ import { playerOf } from '../../../../games/hex-defense/bots/player.ts';
 import type { Lamps } from '../../../../games/hex-defense/client/campaign.ts';
 import { readSave, writeSave } from '../../../../games/hex-defense/client/save.ts';
 import { LEVELS } from '../../../../games/hex-defense/content/levels.ts';
-import { ENEMIES, isBoss } from '../../../../games/hex-defense/content/units.ts';
+import { ENEMIES, type EnemyKind, isBoss } from '../../../../games/hex-defense/content/units.ts';
+import { paceOf } from '../../../../games/hex-defense/rules/deeds.ts';
 import {
   type Command,
   command,
@@ -75,8 +76,9 @@ const levelWith = (isIt: (level: Level) => boolean): Level => {
 /** An island of the second chapter that nobody has touched, with those before it held. */
 const untouched = (id: string) => () => saveOf(newGame(levelWith((level) => level.id === id)));
 
-/** No level has the tower that poisons yet; the first that brings it makes this scene too. */
 const hasPoison = ({ towers }: Level): boolean => towers.includes('poison');
+
+const canRun = (kind: EnemyKind): boolean => ENEMIES[kind].deed?.does === 'runs';
 
 /** Each scene by its name. */
 export const MOMENTS: Readonly<Record<string, () => unknown>> = {
@@ -141,17 +143,27 @@ export const MOMENTS: Readonly<Record<string, () => unknown>> = {
       ),
     ),
 
-  ...(LEVELS.some(hasPoison) && {
-    /** Enemies with poison in them, one of them in armour and one just before frost catches it, among six towers or more. */
-    'quai-trung-doc': () =>
-      saveOf(
-        playedTo(levelWith(hasPoison), ({ towers, foes }) => {
-          const sick = foes.filter(({ poison }) => poison);
-          const isArmoured = sick.some(({ kind }) => ENEMIES[kind].armour > 0);
-          return sick.length >= 4 && isArmoured && sick.some(({ slow }) => slow > 0) && towers.length >= 6;
-        }),
+  /** Enemies with poison in them, one of them in armour and one just before frost catches it, among six towers or more. */
+  'quai-trung-doc': () =>
+    saveOf(
+      playedTo(levelWith(hasPoison), ({ towers, foes }) => {
+        const sick = foes.filter(({ poison }) => poison);
+        const isArmoured = sick.some(({ kind }) => ENEMIES[kind].armour > 0);
+        return sick.length >= 4 && isArmoured && sick.some(({ slow }) => slow > 0) && towers.length >= 6;
+      }),
+    ),
+
+  /** Đá Tảng has lost half its health and begins to run, with four kinds of tower about it and last forms at work. */
+  'da-tang-chay': () =>
+    saveOf(
+      playedTo(
+        levelWith(({ waves }) => waves.some(({ groups }) => groups.some(({ enemy }) => canRun(enemy)))),
+        ({ towers, foes }) =>
+          foes.some((foe) => canRun(foe.kind) && paceOf(foe) > ENEMIES[foe.kind].speed) &&
+          towers.some(({ form }) => form) &&
+          new Set(towers.map(({ kind }) => kind)).size >= 4,
       ),
-  }),
+    ),
 };
 
 /** Why the game would not go on from this save, by the very reader it has; `undefined` when it does. */

@@ -67,6 +67,10 @@ const vi = {
     horn: 'Xây thêm, hoặc thổi tù và gọi đợt đầu.',
     raise: 'Đủ vàng rồi: chạm vào tháp để nâng.',
     dark: `Đêm xuống. Trong tối quái chỉ mất ${LIGHT.dark / 10} phần 10 mỗi đòn: xây Đèn cạnh đường.`,
+    gates: 'Mũi tên chỉ cổng mà đợt tới sẽ vào.',
+    large: 'Đảo này rộng hơn màn hình: kéo để đi quanh, thu nhỏ để thấy cả đảo.',
+    poison: 'Mai cứng có giáp, đỡ bớt đòn. Độc ngấm qua giáp: xây một tháp Độc.',
+    runs: 'Đá Tảng mất nửa máu là chạy: giữ cả khúc đường cuối.',
   },
 };
 export type JourneyWords = typeof vi;
@@ -119,6 +123,10 @@ const en: JourneyWords = {
     horn: 'Build more, or blow the horn for the first wave.',
     raise: 'Gold enough: tap a tower to raise it.',
     dark: `Night falls. In the dark a hit takes only ${LIGHT.dark / 10} parts of 10: build a Lamp by the road.`,
+    gates: 'The arrows show by which gate the next wave comes.',
+    large: 'This land is larger than the screen: drag to look around, zoom out to see it all.',
+    poison: 'Hard shells wear armour. Poison works through it: build a Poison tower.',
+    runs: 'Boulder runs once half hurt: guard the last of the road too.',
   },
 };
 

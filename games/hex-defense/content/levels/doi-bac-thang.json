@@ -3,12 +3,12 @@
   "version": 1,
   "rules": 6,
   "id": "doi-bac-thang",
-  "hash": "4d5660fdd5ca37c95f8d2a60245c456eea53a8382060cd3a8854d58a7e2bd1a5",
+  "hash": "0820a35ba61e29b8782753ba646bda38682471d5bc847abc47e132e02f48a144",
   "text": {
     "name": { "vi": "Đồi bậc thang", "en": "Terraced hill" },
     "hint": { "vi": "Mặt trong, hay mặt ngoài vòng xoáy?", "en": "Inside or outside of the spiral?" }
   },
-  "grades": { "easy": 30, "hard": 124 },
+  "grades": { "easy": 30, "hard": 138 },
   "play": {
     "land": [
       "             tt.         ",
@@ -74,8 +74,22 @@
       { "at": [13, 21], "to": 0, "rise": 1 }
     ],
     "waves": [
-      { "groups": [{ "enemy": "walker", "count": 10, "gap": 28, "after": 0, "gate": 0 }], "health": 100, "reward": 30 },
-      { "groups": [{ "enemy": "walker", "count": 16, "gap": 18, "after": 0, "gate": 0 }], "health": 110, "reward": 30 },
+      {
+        "groups": [
+          { "enemy": "runner", "count": 3, "gap": 34, "after": 0, "gate": 0 },
+          { "enemy": "walker", "count": 9, "gap": 26, "after": 70, "gate": 0 }
+        ],
+        "health": 100,
+        "reward": 30
+      },
+      {
+        "groups": [
+          { "enemy": "runner", "count": 3, "gap": 26, "after": 0, "gate": 0 },
+          { "enemy": "walker", "count": 15, "gap": 18, "after": 60, "gate": 0 }
+        ],
+        "health": 108,
+        "reward": 30
+      },
       { "groups": [{ "enemy": "runner", "count": 12, "gap": 18, "after": 0, "gate": 0 }], "health": 125, "reward": 35 },
       { "groups": [{ "enemy": "walker", "count": 30, "gap": 9, "after": 0, "gate": 0 }], "health": 145, "reward": 35 },
       {
@@ -96,40 +110,40 @@
       },
       {
         "groups": [
-          { "enemy": "shell", "count": 10, "gap": 28, "after": 0, "gate": 0 },
-          { "enemy": "walker", "count": 16, "gap": 14, "after": 120, "gate": 0 }
+          { "enemy": "shell", "count": 8, "gap": 34, "after": 0, "gate": 0 },
+          { "enemy": "walker", "count": 18, "gap": 13, "after": 120, "gate": 0 }
         ],
-        "health": 240,
+        "health": 225,
         "reward": 50
       },
       {
         "groups": [
-          { "enemy": "brute", "count": 4, "gap": 70, "after": 0, "gate": 0 },
-          { "enemy": "runner", "count": 22, "gap": 9, "after": 200, "gate": 0 }
+          { "enemy": "brute", "count": 5, "gap": 62, "after": 0, "gate": 0 },
+          { "enemy": "runner", "count": 24, "gap": 8, "after": 180, "gate": 0 }
         ],
-        "health": 265,
+        "health": 298,
         "reward": 55
       },
       {
         "groups": [
-          { "enemy": "walker", "count": 50, "gap": 5, "after": 0, "gate": 0 },
-          { "enemy": "shell", "count": 8, "gap": 30, "after": 160, "gate": 0 }
+          { "enemy": "walker", "count": 52, "gap": 5, "after": 0, "gate": 0 },
+          { "enemy": "shell", "count": 10, "gap": 30, "after": 160, "gate": 0 }
         ],
-        "health": 335,
+        "health": 356,
         "reward": 65
       },
       {
         "groups": [
-          { "enemy": "brute", "count": 6, "gap": 50, "after": 0, "gate": 0 },
-          { "enemy": "runner", "count": 30, "gap": 8, "after": 150, "gate": 0 },
-          { "enemy": "shell", "count": 10, "gap": 26, "after": 330, "gate": 0 },
-          { "enemy": "walker", "count": 30, "gap": 7, "after": 470, "gate": 0 }
+          { "enemy": "brute", "count": 3, "gap": 70, "after": 0, "gate": 0 },
+          { "enemy": "runner", "count": 24, "gap": 9, "after": 150, "gate": 0 },
+          { "enemy": "shell", "count": 10, "gap": 28, "after": 330, "gate": 0 },
+          { "enemy": "walker", "count": 32, "gap": 7, "after": 470, "gate": 0 }
         ],
-        "health": 375,
+        "health": 350,
         "reward": 0
       }
     ],
-    "strength": 137,
+    "strength": 129,
     "gold": 220,
     "lives": 20,
     "towers": ["arrow", "cannon", "frost"],
