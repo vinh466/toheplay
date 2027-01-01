@@ -392,8 +392,16 @@ design](../../research/2026-12-30-a-hud-of-its-own.md) is accepted
 - **It takes its size from the glass,** and everything on it has [one of six
   places](../../questions.md#q-068-where-does-each-thing-of-the-hud-stand).
 - **The first opening goes straight into level 1;** from then on one meets the title, with "Chơi tiếp" (go on).
-- **Levels are islands in one sea;** the camera dives into the chosen one. If the other islands have not come yet, the
-  title says so in one line and the first level can be played; no game under way and no lamp is lost.
+- **Levels are islands in one sea,** each the land itself in its season and at its hour: by night its lanterns burn. The
+  name stands in the sea under it, with a small light for each lamp; only the chosen one has a plate. A line of light
+  goes from island to island as far as one has come, and what is closed lies in drifting mist. If the other islands have
+  not come yet, the title says so in one line and the first level can be played; no game under way and no lamp is lost.
+- **From screen to screen the view travels:** down from the title to its land; through a soft cloud, in the light of
+  where one goes, between islands, title and another land. If what comes is not built 0.4 s after the cloud has closed,
+  lamps light one by one and say that one waits.
+- **The title lives:** its view drifts, clouds pass, and in 90 seconds day turns to dusk, to a night with lamps and to a
+  clear morning. Each night ends in the next season of the year, from the level's own; a level of the evening is in its
+  night after a quarter of a minute. With reduced motion it stands still at its level's hour.
 - **The pause is a honeycomb** around "Tiếp tục" (go on): new game, settings, leave, sound. A touch outside clears it,
   and one can look and build while time stands. A new game asks once more first: "Bỏ ván này?" (drop this game?) `[A]`.
 - **Held upright or sideways** `[A]`: every place has its spot for both, so the game no longer asks for one of them.
@@ -587,15 +595,15 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture, by `gzip -9` | 220 kB gz | 219.4 | 209 |
-| Script beside and after it | – | 57: what reads the models 21, all screens after the first with the small map and what a tower is worth 19, damage and its figures 8, the sound 4, what shows a night 3, the levels after the first 2 | – |
+| Script before the first picture, by `gzip -9` | 220 kB gz | 207.5 | 209 |
+| Script beside and after it | – | 67: what reads the models 21, all screens after the first with the small map, what a tower is worth and the ways between screens 27, what moves the title 3, damage and its figures 8, the sound 4, what shows a night 3, the levels after the first 2 | – |
 | Models | 500 kB gz | 233: land and towers 152, four monsters 58, two bosses 23, near and far; a level asks only for those it has; 407 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.33: all short sounds 0.26, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |
 | Fonts | 70 kB | 46 | 67 |
 | What the HUD hides of 412 × 763 | 20% before a wave, 26% with everything | 20%, and 22% while the first line says what to do; at most 26% | 18%; 25% |
 | Largest map | 700 cells; 1,150 for friends | 77 in the game, 658 drawn | 658; 1,126 |
 | To open a map, files there, CPU 6 times slower | 3 s | 0.2 to 0.3 s on that phone, for the land alone | 2.7 s; 3.6 to 4.0 for friends, a sixth to a quarter of it work the game will not do |
-| Draw calls | 60; 70 for the whole of a land for friends | at most 45 on the title, 9 on the islands; 28 for the first level, 44 for the fourth with its boss, up to 57 for a land with a boss in the crowd, 27 to 38 near; **40 to 89** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
+| Draw calls | 60; 70 for the whole of a land for friends | at most 45 on the title, 13 on the islands; 28 for the first level, 44 for the fourth with its boss, up to 57 for a land with a boss in the crowd, 27 to 38 near; **40 to 89** in the one picture that draws the shadows again: after something is built, or when the view has gone far | 25 to 34 near, 38 to 64 for the whole map |
 | Triangles, 150 enemies, shadows included | 350,000 | 116,000 to 223,000 whole, 127,000 to 254,000 near; in the picture that draws the shadows again at most 291,000 whole and 335,000 near. With bosses in the crowd at most 338,000. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
 | Script time of a picture, CPU 6 times slower, 95% | 30 ms | with 40 towers firing at once 14 to 17 in the middle of 15 pictures, 26 to 31 the slowest. In the last wave of level 4, with its boss, 46 enemies and 14 towers on the whole land and the HUD, 23, as on level 3 with as many (24); **not counted:** a word new to the HUD sends its whole sheet of letters to the graphics card, 122 to 135 where that is done in software | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | 60 for 20 minutes, no slower when warm; without the HUD, sound and effects, which are still to come. Two gaps of seconds, [not from drawing](../../research/2026-12-30-a-hud-before-code.md#1-the-phone) `[A]` | – |
