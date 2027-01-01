@@ -224,7 +224,7 @@ function standIslands(kit: Kit, harbour: Thing): void {
   const inner = wide - 2 * HARBOUR.x - (before || after ? 4 * inward + 2 * GAP : 0) - beside;
   const title = broken(harbour.face.name, inner, FONTS.title, widthOf);
   const hint = balanced(harbour.face.hint, inner, FONTS.line, widthOf);
-  const meaning = broken(meant, isRow ? inner : deckWide, FONTS.about, widthOf);
+  const meaning = balanced(meant, isRow ? inner : deckWide, FONTS.about, widthOf);
   const sizes = (lines: readonly string[], about: readonly string[]) => {
     const aboutHigh = about.length > 0 ? GRADE.over + about.length * GRADE.line : 0;
     const deckHigh = grades.length > 0 ? gradeHigh + (isRow ? 0 : aboutHigh) + GRADE.under + sailHigh : sailHigh;
