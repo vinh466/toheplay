@@ -810,3 +810,8 @@ Append-only. Newest last.
   ([`td-forms`](packets/td-forms.md#as-built-the-second-half-2027-01-01)), with a fifth level that brings them, Đường
   tách đôi. Which level brings them was the master's choice after the lab (F7), `[A]`; the owner may change it. Its
   waves are its own from the sixth on, for with the trial's bows alone won nearly every game that all kinds won.
+- **2027-01-01. One soft world** ([`td-soft`](packets/td-soft.md)): the islands are the lands themselves seen from afar,
+  each at its own hour; the title goes through evening, night, morning and the year; mist covers what is built between
+  two screens. The warmer evening and the amber of the lamps hold in play too. Joined with the last forms the first
+  script is 209 of 220 kB. How long the mist covers all is not known on a phone: here, without a graphics card, up to
+  0.75 s.

@@ -26,7 +26,7 @@ export type JourneyFace =
   | { readonly as: 'tip'; readonly text: string }
   /** `past`: a line about the wave before, for whoever counts. */
   | { readonly as: 'scout'; readonly title: string; readonly foes: readonly Known[]; readonly past?: string }
-  /** An island's name with its lamps, lit or not, or with a lock. */
+  /** An island's name on the sea, over its lamps, lit or not, or over a lock. */
   | {
       readonly as: 'isle';
       readonly name: string;
@@ -60,6 +60,9 @@ const small = (id: string, place: 'corner' | 'scout', icon: Icon, says: string, 
   says,
   press,
 });
+
+/** The land that is still to come has only a word. */
+const SOON = (name: string): JourneyFace => ({ as: 'isle', name, lamps: [], isOpen: true, isPicked: false });
 
 export interface Isle {
   /** Nothing for a land that is only tried. */
@@ -101,7 +104,10 @@ export function islands({ isles, picked, under, isSure, beyond, note }: Sailing,
   } else if (here.lamps.length > 0) sail = button('sail', 'again', words.again);
 
   const hint = here.isOpen ? here.hint : words.opens(nameOf(picked - 1));
-  const told = [words.place(picked + 1, isles.length), nameOf(picked), hint, lampsOf(here)].filter(Boolean).join('. ');
+  const told = [words.place(picked + 1, isles.length), nameOf(picked), hint, lampsOf(here)]
+    .filter(Boolean)
+    .join('. ')
+    .replaceAll('.. ', '. ');
   return [
     { id: 'sea', place: 'ground', face: { as: 'page' }, ratio: 1 },
     small('back', 'corner', 'back', copy.close),
@@ -116,7 +122,7 @@ export function islands({ isles, picked, under, isSure, beyond, note }: Sailing,
       const face: JourneyFace = { as: 'isle', name, isOpen, isPicked: i === picked, lamps: lit };
       return [{ id: `isle-${i}`, place: 'isle', face, says, press: 'on', at }];
     }),
-    ...(beyond ? [{ id: 'soon', place: 'isle', face: { as: 'note', text: words.soon }, at: beyond } as const] : []),
+    ...(beyond ? [{ id: 'soon', place: 'isle', face: SOON(words.soon), at: beyond } as const] : []),
     { id: 'harbour', place: 'head', face: { as: 'harbour', name: nameOf(picked), hint }, says: told },
     ...(isles.length > 1
       ? [

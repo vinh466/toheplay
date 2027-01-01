@@ -7,6 +7,7 @@ import { ENEMY_LOOKS } from '../client/scene/looks.ts';
 import type { Monsters } from '../client/scene/monsters.ts';
 import { surfaceAt, toWorld } from '../client/scene/place.ts';
 import { readPieces } from '../client/scene/reader.ts';
+import { LEVELS } from '../content/levels.ts';
 import type { EnemyKind } from '../content/units.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -17,8 +18,8 @@ import { everyMonster } from './everyone.ts';
 import { campaignOf } from './lands.ts';
 
 export interface Given {
-  /** So many levels, the first one of the game among them. */
-  readonly levels: number;
+  /** So many levels, the first one of the game among them; or those of the game as they are. */
+  readonly levels: number | 'own';
   readonly save?: JsonValue;
   readonly locale?: Locale;
   readonly insets?: Session['insets'];
@@ -42,7 +43,7 @@ if (!root) throw new Error('the page is not that of travelling.ts');
 
 const held = countContexts();
 const listeners = countListeners();
-const levels = campaignOf(given.levels, drawings).map(
+const levels = (given.levels === 'own' ? LEVELS : campaignOf(given.levels, drawings)).map(
   (level): Level => ({
     ...level,
     lives: given.lives ?? level.lives,

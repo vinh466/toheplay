@@ -37,6 +37,8 @@ export interface Painter {
   wear(skin: Skin): void;
   /** The models to take the pictures of the towers from. */
   dress(pieces: Pieces): void;
+  /** Takes the picture of one of these that has none yet; false if all have. The layer must be drawn anew then. */
+  meet(keys: readonly string[]): boolean;
   /** What there is from now on; what is no longer there goes softly. */
   show(placed: readonly Placed[]): void;
   /** `width` and `height` in the HUD's points; `dots` of the glass in one of them. */
@@ -69,10 +71,15 @@ export interface Kit {
 export type Lent = (kit: Kit, thing: Placed, touch: Touch) => void;
 
 const COMES_MS = 170;
+/** What was there is out of the way before what comes is all there. */
+const GOES_MS = 90;
+/** So little of a thing is seen no more. */
+const GONE = 0.03;
 /** How long bad news is red. */
 const ALARM_MS = 600;
 /** Where a thing comes from: so many points to the right and down. */
 const FROM: Readonly<Partial<Record<Place, readonly [number, number]>>> = {
+  head: [0, -40],
   keep: [0, -30],
   time: [0, -30],
   waves: [0, -30],
@@ -456,10 +463,11 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       const pitch = radius * 0.9 * 2.06;
       const { ink, ...stuff } = stuffOf('tile');
       const font = { ...FONTS.letter, size: Math.round(radius * 1.16) };
+      const longest = Math.max(...rows.map((row) => row.length));
       rows.forEach((row, i) => {
         const letters = [...row];
-        // Each row stands half a tile beside the one above, as cells do.
-        const middle = box.x + box.w / 2 + (i % 2 === 0 ? -pitch / 4 : pitch / 4);
+        // The longest row has the middle, and one beside it stands half a tile off, as cells do.
+        const middle = box.x + box.w / 2 - (row.length < longest ? pitch / 2 : 0);
         letters.forEach((letter, n) => {
           const [x, y] = [middle + (n - (letters.length - 1) / 2) * pitch, box.y + radius + i * 1.62 * radius];
           slab(tileAt(x, y, radius), stuff, 7);
@@ -524,6 +532,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       // Also what was copied from the pictures.
       brush.forget();
     },
+    meet: (keys) => keys.some(studio.take),
     show(placed) {
       const ids = new Set(placed.map(({ id }) => id));
       for (const thing of here) if (!ids.has(thing.id)) going.set(thing.id, thing);
@@ -542,14 +551,16 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       motion.begin(at);
       brush.begin(width, height, dots);
       for (const [id, thing] of going) {
-        const share = motion.ease(`${id}/here`, 0, COMES_MS);
-        if (share > 0) paint(thing, share, untouched);
+        const share = motion.ease(`${id}/here`, 0, GOES_MS);
+        if (share > GONE) paint(thing, share, untouched);
         else {
           going.delete(id);
           for (const what of ['here', 'down', 'over', 'lit', 'aside', 'faint', 'wait']) motion.forget(`${id}/${what}`);
         }
       }
-      for (const thing of here) paint(thing, motion.ease(`${thing.id}/here`, 1, COMES_MS, 0), touchOf(thing.id));
+      // The name of the game stands where a game has its numbers: these come once it is gone.
+      const share = going.has('title') ? 0 : 1;
+      for (const thing of here) paint(thing, motion.ease(`${thing.id}/here`, share, COMES_MS, 0), touchOf(thing.id));
       brush.end();
     },
     forget() {

@@ -13,6 +13,7 @@ import { SETTING_IDS } from './settings/list.ts';
 import type { Scope, Settings } from './settings/store.ts';
 import type { Copy } from './ui/copy.ts';
 import { TITLE_WORDS } from './ui/title-words.ts';
+import type { Way } from './veil.ts';
 
 /** What the player has open: the land, or something over it. */
 export type Screen = 'play' | 'pause' | 'settings' | 'title' | 'islands' | 'end';
@@ -89,9 +90,9 @@ export interface MenusOf {
     /** In the page's points, for the middle of each one's name; the last is where the sea goes on. */
     places(): readonly Thing['at'][];
     goTo(index: number): void;
-    /** The view goes down to an island; then `done`. */
-    dive(index: number, done: () => void): void;
   };
+  /** The whole picture becomes another: `act` puts it there while a cloud lies over it. `to`: the land it will be. */
+  cross(way: Way, act: () => void, to?: Level): void;
   /** A new game on this level. */
   play(level: Level): void;
   /** What came after the first picture is here. */
@@ -105,7 +106,7 @@ export interface MenusOf {
 }
 
 export function createMenus(needs: MenusOf): Menus {
-  const { copy, session, settings, hud, now, sea, play, learned, turned, adjusted, changed, say } = needs;
+  const { copy, session, settings, hud, now, sea, cross, play, learned, turned, adjusted, changed, say } = needs;
   const { locale } = copy;
   let screen = needs.first;
   let settingsFrom: Screen = 'pause';
@@ -290,11 +291,14 @@ export function createMenus(needs: MenusOf): Menus {
     const { level, state, lamps, levels } = now();
     const isle = levels[picked];
     if (!isle || !islandsOf(levels, lamps, state)[picked]?.isOpen) return;
-    if (isle === level && isUnderWay(state)) {
-      sea.dive(picked, begin);
-      return;
-    }
-    sure('sail', () => sea.dive(picked, () => play(isle)));
+    if (isle === level && isUnderWay(state)) cross('down', begin);
+    else sure('sail', () => cross('down', () => play(isle), isle));
+  }
+
+  /** Another land has another picture. */
+  function goOver(to: Level): void {
+    if (to === now().level) play(to);
+    else cross('over', () => play(to), to);
   }
 
   const presses: Menus['presses'] = {
@@ -311,10 +315,13 @@ export function createMenus(needs: MenusOf): Menus {
       void whenHere(
         () => hasLate() && hasAll(),
         () => Promise.all([load(), needs.more()]),
-        () => turnTo('islands'),
+        () => cross('up', () => turnTo('islands')),
         noSea,
       ),
-    back: () => turnTo(screen === 'settings' ? settingsFrom : 'title'),
+    back: () => {
+      if (screen === 'islands') cross('down', () => turnTo('title'));
+      else turnTo(screen === 'settings' ? settingsFrom : 'title');
+    },
     sound: () => {
       askedAt = undefined;
       session.setMuted(!session.muted);
@@ -356,9 +363,9 @@ export function createMenus(needs: MenusOf): Menus {
       const { level, state, lamps, levels } = now();
       const offer = offerOf(levels, lamps, level, state);
       if (offer.does === 'on') begin();
-      else play(offer.level);
+      else goOver(offer.level);
     },
-    next: () => play(nextOf() ?? now().level),
+    next: () => goOver(nextOf() ?? now().level),
     sail,
     before: () => pick(picked - 1),
     after: () => pick(picked + 1),

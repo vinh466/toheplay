@@ -89,6 +89,8 @@ export interface Rig {
   open(isNew: boolean): void;
   goHome(): void;
   showWhole(): void;
+  /** The whole land for the title, whose words stand on the other side than what one has in a game. */
+  showTitle(isAtOnce: boolean): void;
   /** Flies just so far that a place is well on the screen, and near enough. */
   reveal(x: number, z: number, height: number): void;
   /**
@@ -403,6 +405,11 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     },
     goHome: () => fly(homeView()),
     showWhole: () => fly(whole),
+    showTitle(isAtOnce) {
+      beyond.x = ((room.right - room.left) * SQRT3) / whole.cell;
+      const go = isAtOnce ? this.set : fly;
+      go({ ...whole, x: whole.x - beyond.x });
+    },
     reveal(x, z, above) {
       const to = flight?.to ?? view;
       if (to.cell < FAR * unit) {

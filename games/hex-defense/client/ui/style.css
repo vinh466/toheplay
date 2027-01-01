@@ -3,7 +3,8 @@
 @import "./letters/letters.css";
 
 :root {
-  --sky: #0c1830;
+  /* Around the picture: the sea's while the islands are open (client/voyage.ts), else the land's (client/play.ts). */
+  --sky: var(--sea-sky, var(--land-sky, #0c1830));
   --measure: 1;
   --finger: 44px;
 }
@@ -51,6 +52,22 @@ body {
   inset: 0;
   position: absolute;
   width: 100%;
+}
+/* The first picture comes softly out of the ground the page has had until then. */
+@keyframes comes {
+  from {
+    opacity: 0;
+  }
+}
+@media not (prefers-reduced-motion: reduce) {
+  .board,
+  .hud {
+    animation: comes 0.45s ease-out;
+  }
+  /* The small map comes with the rest of the HUD, which waits until the title is gone. */
+  .small {
+    animation: comes 0.2s 0.15s ease-out backwards;
+  }
 }
 #board {
   display: block;
@@ -126,6 +143,83 @@ button {
   position: absolute;
   white-space: nowrap;
   width: 1px;
+}
+
+/* What passes over the title (client/living.ts): clouds, a few leaves, a little snow. */
+.living {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+}
+.living > canvas,
+.living i {
+  left: 0;
+  position: absolute;
+  top: 0;
+}
+.living > canvas {
+  opacity: var(--clouds);
+}
+.leaf > i {
+  background: #e58b3d;
+  border-radius: 0 80% 10% 80%;
+  height: 6px;
+  width: 9px;
+}
+.leaf > :nth-child(3n) {
+  background: #efb046;
+}
+.leaf > :nth-child(3n + 1) {
+  background: #cf5a3c;
+}
+.flake > i {
+  background: rgb(255 255 255 / 85%);
+  border-radius: 50%;
+  height: 5px;
+  width: 5px;
+}
+
+/* The cloud between two pictures (client/veil.ts). Its parts are larger than the glass, for they go nearer and farther. */
+.veil,
+.veil-ground {
+  inset: 0;
+  overflow: hidden;
+  position: absolute;
+}
+.veil[hidden] {
+  display: none;
+}
+.veil-cloud {
+  height: 210vmax;
+  left: 50%;
+  margin: -105vmax 0 0 -105vmax;
+  position: absolute;
+  top: 50%;
+  width: 210vmax;
+}
+.veil-cloud > canvas {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+.veil-lamps {
+  display: flex;
+  gap: 18px;
+  justify-content: center;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 50%;
+}
+.veil-lamps > i {
+  background: #ffd98a;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px rgb(224 140 38 / 80%),
+    0 0 16px 7px rgb(255 164 48 / 70%);
+  height: 10px;
+  width: 10px;
 }
 
 /* Where the HUD's layer cannot be drawn they show themselves. */

@@ -19,6 +19,8 @@ function open(first: Screen) {
   const state = newGame(level);
   const said: string[] = [];
   const played: string[] = [];
+  /** The ways through the cloud, and the lands they lead to. */
+  const crossed: string[] = [];
   /** What the buttons said each time they were told anew. */
   const drawn: string[][] = [];
   const menus = createMenus({
@@ -30,7 +32,11 @@ function open(first: Screen) {
       ...{ levels, isAll: true, isShort: false },
     }),
     ...{ more: async () => {}, settle: () => {} },
-    sea: { places: () => [], goTo: () => {}, dive: (_, done) => done() },
+    sea: { places: () => [], goTo: () => {} },
+    cross: (way, act, to) => {
+      crossed.push(to ? `${way} to ${to.id}` : way);
+      act();
+    },
     play: ({ id }) => {
       played.push(id);
       menus.begin();
@@ -43,7 +49,7 @@ function open(first: Screen) {
   });
   const ids = () => menus.things('')?.map(({ id }) => id) ?? [];
   const note = () => menus.things('')?.find(({ id }) => id === 'note')?.face;
-  return { menus, state, level, levels, said, played, drawn, ids, note };
+  return { menus, state, level, levels, said, played, crossed, drawn, ids, note };
 }
 
 describe('the screens without what comes later', () => {
@@ -79,7 +85,7 @@ describe('the screens without what comes later', () => {
 
   it('tell the end of a level on the title, with the way on', async () => {
     const warn = vi.mocked(console.warn).mockClear();
-    const { menus, state, played, said, note } = open('play');
+    const { menus, state, played, crossed, said, note } = open('play');
     [state.phase, state.lives, state.wave] = ['won', 18, 10];
     menus.turnTo('end');
     expect(menus.screen).toBe('title');
@@ -93,6 +99,8 @@ describe('the screens without what comes later', () => {
     expect(go?.says).toBe('Chơi. Hồ giữa làng');
     menus.presses.go?.();
     expect(played).toEqual(['ho-giua-lang']);
+    // The same land once more has the same picture; another one comes out of the cloud.
+    expect(crossed).toEqual(['over to ho-giua-lang']);
     expect(menus.screen).toBe('play');
 
     const lost = open('play');

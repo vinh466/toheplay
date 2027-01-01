@@ -14,7 +14,7 @@ export { ended, sailing, scouted, taught } from './screens.ts';
 export { FORMS_WORDS } from './ui/forms-words.ts';
 export { RULES_WORDS } from './ui/rules-words.ts';
 export { createSmallMap } from './ui/smallmap.ts';
-export { createVoyage } from './voyage.ts';
+export { createWays } from './ways.ts';
 
 /** What the HUD learns of it: where these things stand, and how they look. */
 export const PLACES = [PLACE_SETTINGS, PLACE_JOURNEY];
