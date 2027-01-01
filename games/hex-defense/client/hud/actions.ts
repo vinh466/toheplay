@@ -139,7 +139,9 @@ export function factsOf(form: Form, copy: Copy, forms?: FormsWords): (readonly [
   const seconds = (steps: number) => words.seconds(told(steps / STEPS_PER_SECOND, copy));
   if (!isShooter(data)) return [[words.light, cells(data.light)]];
   return [
-    [words.damage, String(data.damage)],
+    data.poison
+      ? [words.poison, words.each(told((data.poison.damage * STEPS_PER_SECOND) / data.poison.every, copy))]
+      : [words.damage, String(data.damage)],
     // It rests so many steps, and shoots at the one after them.
     [words.pace, words.shots(told(STEPS_PER_SECOND / (data.wait + 1), copy))],
     [words.range, cells(data.range)],
@@ -147,6 +149,7 @@ export function factsOf(form: Form, copy: Copy, forms?: FormsWords): (readonly [
       words.hits,
       (form.form && forms?.hits(data)) ?? (data.splash > 0 ? words.group(told(data.splash / UNIT, copy)) : words.one),
     ],
+    ...(data.poison ? [[words.lasts, seconds(data.poison.lasts)] as const] : []),
     ...(data.slow > 0 ? [[words.slow, seconds(data.slow)] as const] : []),
     ...(data.onIce > 100 ? [[words.onIce, `+${data.onIce - 100}%`] as const] : []),
     ...((form.form && forms?.more(data, seconds, cells)) || []),

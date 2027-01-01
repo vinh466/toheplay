@@ -10,7 +10,7 @@ import { formsFor } from '../../rules/options.ts';
 import { type Aiming, aimOf } from '../../rules/shooting.ts';
 import type { Trials } from '../../rules/trial.ts';
 import { LINE_IDS, LINES, roadSeen, type Worth, waveAhead } from '../../rules/worth.ts';
-import { hasForms } from '../scene/formed.ts';
+import { nameOf } from '../scene/formed.ts';
 import type { ValueOf } from '../settings/list.ts';
 import type { Copy } from '../ui/copy.ts';
 import type { FormsWords } from '../ui/forms-words.ts';
@@ -42,9 +42,6 @@ const ICON: Readonly<Record<string, Icon>> = {
   ...{ 'act-raise': 'raise', 'act-sell': 'sell', 'act-facts': 'facts' },
   ...{ 'act-form': 'form', 'act-aim': 'aim' },
 };
-/** The name of its picture (portraits.ts). Until the look of a last form is here, that of the tower it is made of. */
-export const pictureOf = ({ kind, level, form }: Form): string => (hasForms() && form) || `${kind}${level}`;
-
 export function spoken(strengths: readonly Strength[], copy: Copy): string {
   const { from } = copy.act;
   return strengths
@@ -83,12 +80,15 @@ function lightsOf(looking: Looking, form: Form, isNew: boolean, before: Form | u
 /** The numbers of a tower, and what they were before it was raised. */
 function changed(form: Form, before: Form | undefined, copy: Copy): (readonly [string, string])[] {
   const old = before ? factsOf(before, copy) : [];
-  return factsOf(form, copy)
-    .slice(0, 3)
-    .map(([fact, value], i) => {
-      const was = old[i]?.[1];
-      return [fact, was === undefined || was === value ? value : `${bare(was)} → ${value}`];
-    });
+  const all = factsOf(form, copy);
+  const { fact: words } = copy.act;
+  // What works for a while says so before its number, which would tell little without.
+  const lasts = all.find(([fact]) => fact === words.lasts)?.[1];
+  return all.slice(0, 3).map(([fact, value], i) => {
+    const was = old[i]?.[1];
+    const now = was === undefined || was === value ? value : `${bare(was)} → ${value}`;
+    return [i === 0 && lasts ? words.during(lasts) : fact, now];
+  });
 }
 
 /** There is a level after its own. */
@@ -165,7 +165,7 @@ function card(looking: Looking, copy: Copy): Thing | undefined {
 }
 
 /** A number without its unit, which stands once at the end of the line. */
-const bare = (value: string) => (/^[+\d]/.test(value) ? (value.split(' ')[0] ?? value) : value);
+const bare = (value: string) => (/^[+\d]/.test(value) ? (value.split(/[ /]/)[0] ?? value) : value);
 
 /** The buttons and the card. */
 export function around(looking: Looking, copy: Copy): Thing[] {
@@ -186,7 +186,7 @@ export function around(looking: Looking, copy: Copy): Thing[] {
       place: side,
       face: {
         as: 'act',
-        ...(isTower ? { picture: pictureOf(form) } : { icon: ICON[id] ?? 'facts' }),
+        ...(isTower ? { picture: nameOf(form) } : { icon: ICON[id] ?? 'facts' }),
         name: isTower ? '' : isSure ? copy.act.sure : name,
         ...(amount !== undefined && { gold: `${gain === undefined ? '' : '+'}${amount}` }),
         is: isAt ? (can === 'dear' ? 'locked' : isReady ? (action.asks ? 'sure' : 'ready') : 'plain') : 'plain',

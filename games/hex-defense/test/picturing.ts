@@ -5,9 +5,9 @@ import { standIns } from '../client/scene/pieces.ts';
 import { toWorld } from '../client/scene/place.ts';
 import { readPieces } from '../client/scene/reader.ts';
 import { createRenderer, createScene } from '../client/scene/scene.ts';
-import { ENEMIES, type EnemyKind, isShooterKind, TOWERS } from '../content/units.ts';
+import { ENEMIES, type EnemyKind, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { type GameEvent, newGame, type State } from '../rules/game.ts';
-import { UNIT } from '../rules/hex.ts';
+import { type Hex, UNIT } from '../rules/hex.ts';
 import type { Hour, Level, Season } from '../rules/level.ts';
 import type { Cells } from '../sketch/draw.ts';
 import { spots } from './bot.ts';
@@ -49,7 +49,9 @@ export interface Cost {
 export function full(level: Level, towers: number, foes: number): State {
   const state = newGame(level);
   state.phase = 'wave';
-  const kinds = level.towers;
+  // Every kind, whatever this level has; but lamps are for the night.
+  const isDark = level.look.hours.some(({ hour }) => hour === 'night');
+  const kinds = (Object.keys(TOWERS) as TowerKind[]).filter((kind) => isShooterKind(kind) || isDark);
   // Not one beside the other: from the best place on, every third.
   const free = spots(level.map);
   state.towers = free
@@ -61,6 +63,8 @@ export function full(level: Level, towers: number, foes: number): State {
       return { q, r, kind, level: Math.floor(i / kinds.length) % deepest, player: 0, spent: 0, cooldown: 0 };
     });
   const enemies = Object.keys(ENEMIES) as EnemyKind[];
+  const [{ q, r }] = state.towers as unknown as [Hex];
+  const poison = { kind: 'poison', level: 0, player: 0, from: { q, r }, fired: 0, until: 99 } as const;
   state.foes = Array.from({ length: foes }, (_, id) => {
     const road = id % level.map.roads.length;
     const length = level.map.roads[road]?.length ?? 0;
@@ -73,6 +77,7 @@ export function full(level: Level, towers: number, foes: number): State {
       distance: Math.floor((length * (id + 1)) / (foes + 1)),
       moved: 0,
       slow: id % 5 === 0 ? 5 : 0,
+      ...(id % 4 === 0 && { poison }),
     };
   });
   return state;
@@ -91,6 +96,7 @@ export async function picture(order: Order): Promise<Cost> {
   const open = performance.now() - began;
   scene.setHour(hour);
   if (hour === 'night') await scene.loadLight();
+  await scene.loadForms();
   scene.resize(width, height);
   if (order.cell) {
     const [longest] = level.map.roads.toSorted((a, b) => b.length - a.length);

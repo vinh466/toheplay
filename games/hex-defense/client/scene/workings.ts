@@ -1,13 +1,15 @@
-// What the last forms do on the road, as it is seen: their shots on the way, the fire they leave, snow about a tower, and
-// the ice of who stands still and of who breaks easily; and a golden crown over each tower that may take one. It comes with their looks (forms.ts), so a game without them
-// never loads it. All of it goes by the steps of the game, so a pause holds it.
-import { BoxGeometry, type BufferGeometry, Color, type Material, MathUtils, SphereGeometry } from 'three';
+// What the last forms and poison do on the road, as it is seen: shots on the way, the fire they leave, snow about a tower,
+// the ice of who stands still and of who breaks easily, and the bubbles of who is poisoned; and a golden crown over each
+// tower that may take a form. It comes with their looks (forms.ts), so a game without them never loads it. All of it goes
+// by the steps of the game, so a pause holds it.
+import { type BufferGeometry, Color, type Material, MathUtils, SphereGeometry } from 'three';
 import { type FormId, formOf } from '../../content/forms.ts';
 import { canTake, type Fire, type Foe, type Shot, type State, standsStill } from '../../rules/game.ts';
 import { type Hex, sameHex, UNIT } from '../../rules/hex.ts';
 import type { GameMap } from '../../rules/map.ts';
 import { formsFor } from '../../rules/options.ts';
 import type { Eye } from './actors.ts';
+import { VENOM } from './colours.ts';
 import type { Crowd } from './crowd.ts';
 import { createFilm, type FilmOf } from './film.ts';
 import type { ShotLook } from './look.ts';
@@ -20,11 +22,15 @@ const SNOW = new Color('#eefaff');
 const EMBER = new Color('#ff8b3d');
 const GOLD = new Color('#ffc65c');
 /** Of each, the most in one picture; past it the rest is left out. */
-const MOST = { flames: 320, flakes: 160, darts: 260, balls: 120, crowns: 60 } as const;
+const MOST = { flames: 320, crowns: 60 } as const;
 /** How many flames one fire has, and in how many steps it comes up and dies down. */
 const [FLAMES, COMES, GOES] = [11, 5, 14] as const;
 /** How many flakes are about a tower that chills all around. */
 const FLAKES = 26;
+/** How many bubbles come out of one who is poisoned, and how many steps one is seen. */
+const [BUBBLES, RISES] = [2, 32] as const;
+/** How large the ball is that the shots, the snow and the bubbles are made of (actors.ts). */
+export const BALL = 0.13;
 /** From one of many to the next, so that they never stand in rows. */
 const GOLDEN = 2.4;
 
@@ -97,7 +103,8 @@ function crown(): BufferGeometry {
 export interface Workshop extends FilmOf {
   readonly map: GameMap;
   readonly stone: Material;
-  readonly flat: Material;
+  /** What flies, of every tower: one shape of each is drawn in one call, however many things are made of it. */
+  readonly shots: Readonly<Record<ShotLook['shape'], Crowd>>;
   readonly crowdOf: (shape: BufferGeometry, material: Material, most: number, poses?: boolean) => Crowd;
   /** Where a point in the rules' fixed point is, on the ground there. */
   readonly at: (point: Hex) => { readonly x: number; readonly y: number; readonly z: number };
@@ -115,14 +122,11 @@ type Sees = Eye['sees'];
 
 export type Workings = ReturnType<typeof createWorkings>;
 
-export function createWorkings({ stone, flat, at, dim, most, shotOf, ...more }: Workshop) {
+export function createWorkings({ stone, shots, at, dim, most, shotOf, ...more }: Workshop) {
   const { map, crowdOf, calm } = more;
   const flames = crowdOf(flame(), stone, MOST.flames);
   const blocks = crowdOf(block(), stone, most);
   const spikes = crowdOf(shards(), stone, most);
-  const flakes = crowdOf(new SphereGeometry(0.07, 6, 4), flat, MOST.flakes);
-  const darts = crowdOf(new BoxGeometry(0.05, 0.05, 0.55), flat, MOST.darts);
-  const balls = crowdOf(new SphereGeometry(0.13, 8, 6), flat, MOST.balls);
   const crowns = crowdOf(crown(), stone, MOST.crowns);
   /** The ground at a place that may be beside the road, or off the land. */
   const groundAt = (x: number, z: number) => surfaceAt(map, toHex(x, z));
@@ -162,7 +166,7 @@ export function createWorkings({ stone, flat, at, dim, most, shotOf, ...more }: 
         const turn = i * GOLDEN + (calm ? 0 : (time * 0.09) / (0.4 + far / reach));
         const [atX, atZ] = [x + Math.sin(turn) * far, z + Math.cos(turn) * far];
         const rise = 0.35 + 0.3 * chance(i, 3) + (calm ? 0 : 0.18 * Math.sin(time * 0.16 + i));
-        flakes.add(atX, groundAt(atX, atZ) + rise, atZ, SNOW, 0.8 + 0.7 * chance(i, 5));
+        shots.ball.add(atX, groundAt(atX, atZ) + rise, atZ, SNOW, 0.43 + 0.38 * chance(i, 5));
       }
     }
   }
@@ -205,13 +209,32 @@ export function createWorkings({ stone, flat, at, dim, most, shotOf, ...more }: 
       const z = MathUtils.lerp(from.z, toZ, t) - Math.sin(turn) * aside;
       // It is down where it meets the first of them, and stays so.
       const y = MathUtils.lerp(start, aimed.y + 0.4, Math.min(1, t * on)) + Math.sin(Math.PI * t) * arc;
-      (shape === 'bolt' ? darts : balls).add(x, y, z, colour, size, size, turn);
+      shots[shape].add(x, y, z, colour, size, size, turn);
       halos.add(x, y, z, dim(burst, 0.5), halo);
     }
   }
 
-  /** What a slowed enemy wears, if it is more than the frost of every day; false if it is not. */
-  function wear(foe: Foe, x: number, y: number, z: number, size: number, turn: number): boolean {
+  /**
+   * One rises at each side of it, a little behind, so its face stays free; and is gone before it comes to the bar of its
+   * health. A glint makes it a bubble and no leaf.
+   */
+  function drawBubbles({ id }: Foe, x: number, y: number, z: number, size: number, time: number): void {
+    for (let i = 0; i < BUBBLES; i++) {
+      const rounds = (calm ? 0 : time / RISES) + i / BUBBLES + id * 0.37;
+      const up = rounds - Math.floor(rounds);
+      const large = (0.05 + 0.18 * size) * Math.min(1, up * 4, (1 - up) * 9);
+      const atX = x + (i % 2 ? 1 : -1) * (0.95 * size + 0.07) + 0.03 * Math.sin(up * 9 + id);
+      const atY = y + MathUtils.lerp(0.4 * size, 1.75 * size - 0.1, up);
+      const atZ = z - 0.2 * size;
+      shots.ball.add(atX, atY, atZ, VENOM, large / BALL);
+      shots.ball.add(atX - 0.38 * large, atY + 0.62 * large, atZ + 0.62 * large, WHITE, (0.3 * large) / BALL);
+    }
+  }
+
+  /** What one wears who is poisoned or slowed. Whether it is another ice than the frost of every day. */
+  function wear(foe: Foe, x: number, y: number, z: number, size: number, turn: number, time: number): boolean {
+    if (foe.poison) drawBubbles(foe, x, y, z, size, time);
+    if (foe.slow === 0) return false;
     const isStill = standsStill(foe);
     if (isStill) blocks.add(x, y, z, WHITE, size, size, turn);
     if (foe.brittle) spikes.add(x, y, z, WHITE, size, size, turn);

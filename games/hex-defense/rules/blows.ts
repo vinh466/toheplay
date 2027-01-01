@@ -1,8 +1,8 @@
-// What falls on the enemies: shots where they come down, and what burns on the road. Whom it strikes, how hard, and what is
-// left of them. A part of the step (game.ts).
+// What falls on the enemies: shots where they come down, what burns on the road, and the poison that is in them. Whom it
+// strikes, how hard, and what is left of them. A part of the step (game.ts).
 import { CALM, formOf, type LastForm, statsOf } from '../content/forms.ts';
-import { ENEMIES, type Shooter } from '../content/units.ts';
-import type { Foe, GameEvent, Shot, State } from './game.ts';
+import { ENEMIES, type Poison, type Shooter } from '../content/units.ts';
+import type { Foe, GameEvent, Shot, State, Venom } from './game.ts';
 import { hexKey, isInTheWay, isNear, UNIT } from './hex.ts';
 import type { Level } from './level.ts';
 import { cellOn, inTheDark, isNight, litBy } from './light.ts';
@@ -13,18 +13,36 @@ import { noteFree, noteHit, noteIce } from './tally.ts';
 type By = Pick<Shot, 'kind' | 'player' | 'from' | 'fired' | 'form'>;
 /** What of a tower's numbers one who is struck feels. */
 type Blow = Pick<LastForm, 'damage' | 'onIce' | 'slow' | 'pierces' | 'stops' | 'brittle'>;
+/** A blow that no shot deals: nothing of its tower but this, and armour does not help. */
+const through = (damage: number): Blow => ({ damage, onIce: 100, slow: 0, pierces: true });
+
+/** What works in an enemy. */
+const poisonOf = (venom: Venom): Poison => (statsOf(venom) as Shooter).poison as Poison;
 
 /**
- * What burns strikes first, and then the shots whose time has come. So a fire that a shot leaves now burns for the first
- * time `every` steps later, and for the last time when it has burnt for as long as it lasts.
+ * A dart leaves its poison in the one it hits. There is never more than one in an enemy: the stronger stays, and of two
+ * that are as strong the later makes it last longer, and has what it does from then on.
+ */
+function envenom(foe: Foe, { kind, level, player, from, fired }: Shot, { damage, every, lasts }: Poison, step: number) {
+  const old = foe.poison;
+  if (old && poisonOf(old).damage > damage) return;
+  const ends = step + lasts;
+  // It goes on at the same moments, or darts that follow closely would put it off for ever.
+  const until = old ? old.until + every * Math.floor((ends - old.until) / every) : ends;
+  foe.poison = { kind, level, player, from, fired, until };
+}
+
+/**
+ * What is in them or burns strikes first, and then the shots whose time has come. So the poison or the fire that a shot
+ * leaves now works for the first time `every` steps later, and for the last time when it has for as long as it lasts.
  */
 export function fall({ map, look }: Level, state: State, events: GameEvent[]): void {
   const { fires = [], shots } = state;
-  if (shots.length === 0 && fires.length === 0) return;
+  if (shots.length === 0 && fires.length === 0 && !state.foes.some(({ poison }) => poison)) return;
   // By day and at dusk all of it is lit.
   const lit = isNight(look, state.wave) ? litBy(map, state.towers) : undefined;
 
-  const strike = (by: By, blow: Blow, foe: Foe, isFire = false): void => {
+  const strike = (by: By, blow: Blow, foe: Foe, how?: 'isFire' | 'isPoison'): void => {
     if (foe.health <= 0) return;
     const { kind, from, player, form } = by;
     const { hold, armour: plate, gold } = ENEMIES[foe.kind];
@@ -47,7 +65,7 @@ export function fall({ map, look }: Level, state: State, events: GameEvent[]): v
       ...{ type: 'hit', kind, from, player, id: foe.id, enemy: foe.kind, at, took, added },
       ...{ brokeIce, isBlunted, isDark, isFall },
       ...(form && { form }),
-      ...(isFire && { isFire }),
+      ...(how && { [how]: true }),
     });
     const slow = more(blow.slow, hold);
     const brittle = slow > 0 ? (blow.brittle ?? 0) : 0;
@@ -63,11 +81,19 @@ export function fall({ map, look }: Level, state: State, events: GameEvent[]): v
     events.push({ type: 'kill', id: foe.id, kind: foe.kind, at });
   };
 
+  for (const foe of state.foes) {
+    const { poison } = foe;
+    if (!poison) continue;
+    const left = poison.until - state.step;
+    const { damage, every } = poisonOf(poison);
+    if (left % every === 0) strike(poison, through(damage), foe, 'isPoison');
+    if (left <= 0) delete foe.poison;
+  }
   for (const fire of fires) {
     const { splash, fire: burns } = formOf(fire.form);
     if (!burns || (fire.until - state.step) % burns.every !== 0) continue;
-    const blow = { damage: burns.damage, onIce: 100, slow: 0, pierces: true } as const;
-    for (const foe of state.foes) if (isNear(placeOf(map, foe), fire.at, splash)) strike(fire, blow, foe, true);
+    for (const foe of state.foes)
+      if (isNear(placeOf(map, foe), fire.at, splash)) strike(fire, through(burns.damage), foe, 'isFire');
   }
   const burning = fires.filter(({ until }) => until > state.step);
 
@@ -75,7 +101,7 @@ export function fall({ map, look }: Level, state: State, events: GameEvent[]): v
   for (const shot of shots) {
     const target = byId.get(shot.target);
     const stats = statsOf(shot) as Shooter & Partial<LastForm>;
-    const { splash, line, fire } = stats;
+    const { splash, line, fire, poison } = stats;
     if (splash === 0 && target && target.health > 0) shot.at = placeOf(map, target);
     if (shot.lands > state.step) continue;
     const { kind, player, from, fired, form, at } = shot;
@@ -84,7 +110,9 @@ export function fall({ map, look }: Level, state: State, events: GameEvent[]): v
     const isHit = (place: ReturnType<typeof placeOf>) =>
       line ? isInTheWay(place, start, at, line, splash) : isNear(place, at, splash);
     const hit = splash > 0 ? state.foes.filter((foe) => isHit(placeOf(map, foe))) : target ? [target] : [];
-    for (const foe of hit) strike(shot, stats, foe);
+    for (const foe of hit)
+      if (poison) envenom(foe, shot, poison, state.step);
+      else strike(shot, stats, foe);
     if (fire && form) burning.push({ kind, form, player, from, at, fired, until: state.step + fire.lasts });
   }
   state.shots = shots.filter((shot) => shot.lands > state.step);

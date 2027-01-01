@@ -9,6 +9,7 @@ import {
   isShooter,
   LIGHT,
   lightOf,
+  type Poison,
   type Shooter,
   TOWERS,
   type TowerKind,
@@ -240,6 +241,50 @@ function chill(column: Column, stats: Shooter, seen: readonly number[], attentio
 /** The places on a road that are lit; none given: all of them. */
 type LitPlaces = ReadonlySet<number> | undefined;
 
+/** In the dark a blow is weaker, and armour takes its part of what is left; `inDark`: how often it falls there. */
+function blowOf(damage: number, armour: number, inDark: number): number {
+  const full = Math.max(1, damage - armour);
+  return inDark > 0 ? full - (full - Math.max(1, inTheDark(damage) - armour)) * inDark : full;
+}
+
+/** What one who gives a tower's poison to a column does there. */
+interface Dosing {
+  /** For how many steps its darts make it work, all in all, as if none fell on one who has some already. */
+  readonly steps: number;
+  /** What it takes in a step. */
+  readonly each: number;
+  /** How long it works in one who is hit when they leave: less near the keep, and never longer than one lives. */
+  readonly lasts: number;
+}
+
+/** `health`: of one of the column. `end`: how many places the road has. */
+function dosing(
+  column: Column,
+  { poison, wait, flight }: Shooter & { readonly poison: Poison },
+  all: readonly number[],
+  ice: readonly number[],
+  lit: LitPlaces,
+  { aimed }: Attention,
+  health: number,
+  end: number,
+): Dosing {
+  const { speed, count, gap } = column;
+  // Who would be at the keep before it has worked once is let pass (rules/shooting.ts).
+  const leftAt = (place: number) => ((end - 1 - place) * UNIT) / speed - flight;
+  const seen = all.filter((place) => leftAt(place) >= poison.every);
+  if (seen.length === 0) return { steps: 0, each: 0, lasts: 0 };
+  const cells = seen.reduce((sum, i) => sum + 1 + (ice[i] ?? 0), 0);
+  const stay = (cells * UNIT) / speed;
+  const darts = (aimed * Math.min(followers(count) * gap + stay, count * stay)) / (wait + 1);
+  const inDark = lit ? seen.filter((i) => !lit.has(i)).length / seen.length : 0;
+  const damage = blowOf(poison.damage, 0, inDark);
+  const most = Math.min(poison.lasts / poison.every, Math.ceil(health / damage));
+  // Who is hit close to the keep is there before it has worked often.
+  const from = (place: number) => poison.every * Math.min(most, Math.floor(leftAt(place) / poison.every));
+  const mean = seen.reduce((sum, i) => sum + from(i), 0) / seen.length;
+  return { steps: darts * mean, each: damage / poison.every, lasts: from(seen.at(-1) as number) };
+}
+
 /** How much health a tower takes from a column. `ice` is by place on the road. */
 function taken(
   column: Column,
@@ -266,12 +311,8 @@ function taken(
   const stay = (cells * UNIT) / column.speed;
   const shots = Math.min(followers(column.count) * column.gap + stay, column.count * stay) / (stats.wait + 1);
   const onIce = cold / cells;
-  const hit = (damage: number, inDark: number) => {
-    const full = Math.max(1, damage - column.armour);
-    return inDark > 0 ? full - (full - Math.max(1, inTheDark(damage) - column.armour)) * inDark : full;
-  };
-  const plain = hit(stats.damage, dark / Math.max(1, cells - cold));
-  const iced = hit((stats.damage * stats.onIce) / 100, cold > 0 ? coldDark / cold : 0);
+  const plain = blowOf(stats.damage, column.armour, dark / Math.max(1, cells - cold));
+  const iced = blowOf((stats.damage * stats.onIce) / 100, column.armour, cold > 0 ? coldDark / cold : 0);
   const each =
     struck(column, stats, attention, seen) * plain * (1 - onIce) +
     struck(column, stats, attention, seen, true) * iced * onIce;
@@ -294,6 +335,10 @@ export interface Judge {
   readonly onLine: (line: Line, next: Post, instead?: Post) => number;
 }
 
+/** It gives poison, and nothing else. */
+const poisons = (stats: TowerLevel): stats is Shooter & { readonly poison: Poison } =>
+  isShooter(stats) && stats.poison !== undefined;
+
 const KINDS = Object.keys(TOWERS);
 const NOWHERE: readonly number[] = [];
 const MOST_LEVELS = Math.max(...Object.values(TOWERS).map(({ length }) => length));
@@ -301,6 +346,8 @@ const MOST_LEVELS = Math.max(...Object.values(TOWERS).map(({ length }) => length
 const numberOf = ({ kind, level, form }: Post): number =>
   form ? KINDS.length * MOST_LEVELS + FORM_IDS.indexOf(form.id) : KINDS.indexOf(kind) * MOST_LEVELS + level;
 const NUMBERS = KINDS.length * MOST_LEVELS + FORM_IDS.length;
+/** Who of a column gets most of the poison has so much more of it than the middle one, and who gets least so much less. */
+const UNEVEN = 0.7;
 /** What a tower gives a column that comes alone. */
 const ALONE: Attention = { aimed: 1, crowded: 1 };
 
@@ -335,7 +382,7 @@ export function judge(field: Field, posts: readonly Post[], wave: number, ahead:
     (column.index * field.free.length + post.at) * NUMBERS + numberOf(post);
 
   /** A tower shoots while anybody is before it, and at each column as often as it is there. */
-  const attentionOf = (column: Column, post: Post, { range }: Shooter): Attention => {
+  const attentionOf = (column: Column, post: Post, { range, poison }: Shooter): Attention => {
     if (column.index < 0) return ALONE;
     const name = nameOf(column, post);
     const known = attentions.get(name);
@@ -345,7 +392,7 @@ export function judge(field: Field, posts: readonly Post[], wave: number, ahead:
     let crowd = pass.filled;
     let nobody = 1 - pass.filled;
     for (const other of field.columns[column.wave] ?? []) {
-      if (other === column) continue;
+      if (other === column || (poison && other.hold === 0)) continue;
       const seen = seenBy(post, other.road);
       if (seen.length === 0) continue;
       const theirs = passOf(other, seen);
@@ -380,12 +427,36 @@ export function judge(field: Field, posts: readonly Post[], wave: number, ahead:
   const partOf = (column: Column, post: Post, ice: readonly number[], lit: LitPlaces): number => {
     const stats = numbersOf(post);
     const seen = seenBy(post, column.road);
-    if (!isShooter(stats) || seen.length === 0) return 0;
+    if (!isShooter(stats) || stats.poison || seen.length === 0) return 0;
     const times = stats.slow > 0 ? 1 : (post.form?.times?.[column.line] ?? 1);
     return (times * taken(column, stats, seen, ice, lit, attentionOf(column, post, stats))) / healthOf(column);
   };
+  /**
+   * And which part all take together that poison: it is never twice in one enemy, so they count for no longer than one
+   * walks before them, and for as long as it works after that.
+   */
+  const byPoison = (column: Column, all: readonly Post[], ice: readonly number[], lit: LitPlaces): number => {
+    const places = new Set<number>();
+    const total = { steps: 0, health: 0, lasts: 0 };
+    for (const post of all) {
+      const stats = numbersOf(post);
+      const seen = seenBy(post, column.road);
+      if (!poisons(stats) || seen.length === 0 || column.hold === 0) continue;
+      const own = healthOf(column) / column.count;
+      const end = field.level.map.roads[column.road]?.cells.length ?? 0;
+      const given = dosing(column, stats, seen, ice, lit, attentionOf(column, post, stats), own, end);
+      total.steps += given.steps;
+      total.health += given.steps * given.each;
+      total.lasts = Math.max(total.lasts, given.lasts);
+      for (const i of seen) places.add(i);
+    }
+    if (total.steps === 0) return 0;
+    const walks = [...places].reduce((sum, i) => sum + ((1 + (ice[i] ?? 0)) * UNIT) / column.speed, 0);
+    const part = Math.min(1, (column.count * (walks + total.lasts)) / total.steps);
+    return (part * total.health) / healthOf(column);
+  };
   const byNumbers = (column: Column, all: readonly Post[], ice: readonly number[], lit: LitPlaces) =>
-    all.reduce((sum, post) => sum + partOf(column, post, ice, lit), 0);
+    all.reduce((sum, post) => sum + partOf(column, post, ice, lit), byPoison(column, all, ice, lit));
   const sumOf = (column: Column, all: readonly Post[], ice: readonly number[], lit: LitPlaces) => {
     const plain = byNumbers(column, all, ice, lit);
     if (!all.some(({ form }) => form)) return plain;
@@ -397,6 +468,23 @@ export function judge(field: Field, posts: readonly Post[], wave: number, ahead:
       return sum + (times - 1) * (plain - byNumbers(column, rest, iceOn(column, rest), lit));
     }, plain);
   };
+  /**
+   * How much of a column does not get through. Who strikes fells them one after the other, and poison makes them all
+   * weaker, some by more than others (`UNEVEN`). So half of their health taken by poison stops nobody, and yet spares
+   * the others half of their work.
+   */
+  const stopped = (column: Column, all: readonly Post[], ice: readonly number[], lit: LitPlaces): number => {
+    const sum = sumOf(column, all, ice, lit);
+    const poisoned = byPoison(column, all, ice, lit);
+    if (poisoned === 0) return sum;
+    const struck = sum - poisoned;
+    const [least, most] = [poisoned * (1 - UNEVEN), poisoned * (1 + UNEVEN)];
+    const felled = Math.max(0, Math.min(1, (most - 1) / (most - least)));
+    // What is left of each that poison does not fell, and of all of them.
+    const each = most <= 1 ? 1 - poisoned : Math.max(0, 1 - least) / 2;
+    const rest = (1 - felled) * each;
+    return struck < rest ? felled + struck / each : 1 + struck - rest + Math.max(0, least - 1);
+  };
   // The more of a column is stopped already, the less one more tower adds.
   const worth = (column: Column, sum: number) => (column.harm * sum) / (1 + sum);
 
@@ -404,7 +492,7 @@ export function judge(field: Field, posts: readonly Post[], wave: number, ahead:
   const now = columns.map((column) => {
     const ice = iceOn(column, posts);
     const lit = litNow(column);
-    return { column, ice, lit, sum: sumOf(column, posts, ice, lit) };
+    return { column, ice, lit, sum: stopped(column, posts, ice, lit) };
   });
   return {
     harm(all, line) {
@@ -416,6 +504,8 @@ export function judge(field: Field, posts: readonly Post[], wave: number, ahead:
     gain(next, instead) {
       const all = [...posts.filter((post) => post !== instead), next];
       const isCold = cools(next);
+      // So it is where somebody poisons.
+      const isShared = [next, ...posts].some((post) => poisons(numbersOf(post)));
       // Who lights changes what all the others do there.
       const lights = !isShooter(numbersOf(next)) || (instead !== undefined && !isShooter(numbersOf(instead)));
       const litThen = lights ? lightFrom(all) : litNow;
@@ -423,8 +513,8 @@ export function judge(field: Field, posts: readonly Post[], wave: number, ahead:
         const relit = lights && column.inNight;
         if (!relit && seenBy(next, column.road).length === 0) return gain;
         const after =
-          isCold || relit
-            ? sumOf(column, all, isCold ? iceOn(column, all) : ice, litThen(column))
+          isCold || relit || isShared
+            ? stopped(column, all, isCold ? iceOn(column, all) : ice, litThen(column))
             : sum + partOf(column, next, ice, lit) - (instead ? partOf(column, instead, ice, lit) : 0);
         return gain + worth(column, after) - worth(column, sum);
       }, 0);

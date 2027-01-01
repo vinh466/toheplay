@@ -12,12 +12,13 @@ import { formsFor } from '../../rules/options.ts';
 import { aimOf } from '../../rules/shooting.ts';
 import type { Trials } from '../../rules/trial.ts';
 import { waveAhead } from '../../rules/worth.ts';
+import { nameOf } from '../scene/formed.ts';
 import type { Copy } from '../ui/copy.ts';
 import { FORMS_WORDS, type FormsWords } from '../ui/forms-words.ts';
 import { type Action, calledOf, formIn, opening, type Panel, told } from './actions.ts';
 import { layAims, layForms } from './choices-lay.ts';
 import { drawAim, drawForm, drawSheet, drawTake } from './choices-paint.ts';
-import { type Looking, pictureOf, strengthsOf } from './chosen.ts';
+import { type Looking, strengthsOf } from './chosen.ts';
 import { closing, facts } from './facts.ts';
 import type { Thing } from './what.ts';
 
@@ -119,7 +120,7 @@ export function choosing(looking: Looking, picked: FormId | undefined, words: Fo
     ...choices.map(({ form, price, missing, isTaken }): Thing => {
       const isPicked = form === at.form;
       const why = isTaken ? words.taken : '';
-      const tile = { picture: pictureOf({ ...formIn(tower), form }), name: words.names[form], why };
+      const tile = { picture: nameOf({ ...formIn(tower), form }), name: words.names[form], why };
       const face = { ...tile, gold: String(price), isDear: missing > 0, isPicked };
       const says = [tile.name, why || copy.act.gold(price, false), ...(isPicked ? [words.picked] : [])].join(', ');
       return {
@@ -140,17 +141,19 @@ export function choosing(looking: Looking, picked: FormId | undefined, words: Fo
   ];
 }
 
-const isFrost = (tower: Tower): boolean => {
+/** Whom it takes first whatever its aim: who is not slow yet, or has no poison yet (rules/shooting.ts). */
+const whomFirst = (tower: Tower, { frost, poison }: FormsWords['aim']): string => {
   const stats = statsOf(tower);
-  return isShooter(stats) && stats.slow > 0;
+  if (!isShooter(stats)) return '';
+  return stats.poison ? poison : stats.slow > 0 ? frost : '';
 };
 
 export function aiming({ state, cell }: Looking, words: FormsWords, copy: Copy): Thing[] {
   const tower = towerAt(state, cell);
   if (!tower) return [];
-  const { title, names, about, frost, any, holds } = words.aim;
+  const { title, names, about, any, holds } = words.aim;
   const held = aimOf(tower);
-  const note = `${isFrost(tower) ? frost : ''} ${any}`.trim();
+  const note = `${whomFirst(tower, words.aim)} ${any}`.trim();
   const name = tower.form ? calledOf(formIn(tower), copy, words) : copy.towers[tower.kind];
   const sheet = { title: title(name), line: about[held], note, lines: AIMS.map((aim) => about[aim]) };
   return [

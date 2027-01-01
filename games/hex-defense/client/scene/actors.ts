@@ -47,6 +47,8 @@ const HEALTH_BACK = new Color('#141a30');
 const TINY = 0.3;
 /** A slowed enemy: more than white in blue, so it turns cold and keeps something of its own colour. */
 const COLD = new Color(0.75, 1.25, 1.9);
+/** One with poison in it: green, and paler than it is in every colour, so that it is seen without any. */
+const SICK = new Color(1.25, 1.9, 1.1);
 /** One who was just struck: brighter than it is. */
 const HURT = new Color(1.6, 1.5, 1.4);
 const HURT_COLD = new Color(1.2, 1.7, 2.3);
@@ -112,6 +114,12 @@ export function roomOn(map: GameMap): Readonly<Record<'towers' | 'foes' | 'shots
   // built again meanwhile. A burst is shorter than the rest between two shots, at any speed.
   return { towers, foes: MAX_WAVE, shots: 2 * towers, puffs: 2 * towers + MAX_WAVE };
 }
+
+/**
+ * Volleys, snow and bubbles are made of the same shapes as shots (workings.ts): four balls for each of a wave that is
+ * poisoned, and the rest beside them. Past it what is left is not drawn.
+ */
+const MORE_SHOTS = 4 * MAX_WAVE + 400;
 
 /** What the view adds to a picture. */
 export interface Eye {
@@ -206,8 +214,8 @@ export function createActors(
   const wayEdge = crowd(arrow(RIM), materials.flat, longest);
   const way = crowd(arrow(), materials.flat, longest);
   const shots: Record<ShotLook['shape'], Crowd> = {
-    ball: crowd(new SphereGeometry(0.13, 8, 6), materials.flat, room.shots),
-    bolt: crowd(new BoxGeometry(0.05, 0.05, 0.55), materials.flat, room.shots),
+    ball: crowd(new SphereGeometry(0.13, 8, 6), materials.flat, room.shots + MORE_SHOTS),
+    bolt: crowd(new BoxGeometry(0.05, 0.05, 0.55), materials.flat, room.shots + MORE_SHOTS),
   };
   // A light that runs over the ground: nobody is hidden by it.
   const puffs = crowd(wave(), materials.glowing, room.puffs);
@@ -264,6 +272,7 @@ export function createActors(
 
   function drawFoes(state: State, between: number, now: number, { sees }: Eye): void {
     looked.clear();
+    const time = state.step - 1 + between;
     const lit = night.dark.value > 0.5 ? litBy(map, state.towers) : undefined;
     for (const foe of state.foes) {
       const { size } = ENEMY_LOOKS[foe.kind];
@@ -279,12 +288,13 @@ export function createActors(
       shades.add(x, ground + 0.03, z, SHADE, size * 2.9);
       const y = ground + rise;
       const isCold = foe.slow > 0;
-      looked.set(foe.id, { turn, colour: isCold ? COLD : WHITE });
-      const isHurt = struck.has(foe.id);
-      const colour = isHurt ? (isCold ? HURT_COLD : HURT) : isCold ? COLD : WHITE;
+      const own = isCold ? COLD : foe.poison ? SICK : WHITE;
+      looked.set(foe.id, { turn, colour: own });
+      const colour = struck.has(foe.id) ? (isCold ? HURT_COLD : HURT) : own;
       foes[foe.kind].add(x, y, z, colour, size, height, turn, pose);
+      const isSpecial = workings?.wear(foe, x, ground, z, size, turn, time);
       if (isCold) {
-        if (!workings?.wear(foe, x, ground, z, size, turn)) ice.add(x, ground, z, WHITE, size, size, turn);
+        if (!isSpecial) ice.add(x, ground, z, WHITE, size, size, turn);
         halos.add(x, y + size, z + size, dim(ICE, 0.03), size * 4);
       }
       // The health of a boss stands on the glass, where all of it is seen from afar.
@@ -364,18 +374,21 @@ export function createActors(
         const y = surfaceAt(map, from) + shot.from;
         flashes = [...flashes, { ...toWorld(from.q, from.r), y, wide: shot.halo * 1.8, colour: lamp, born: now }];
         flashes = flashes.slice(-room.towers);
-      } else if (event.type === 'landed' && event.splash > 0) {
-        const { burst, chips, size } = shotOf(event.kind, event.form);
-        if (size === 0) continue;
-        const [place, wide] = [at(event.at), (event.splash / UNIT) * SQRT3 * 0.8];
+      } else if (event.type === 'landed') {
+        const { burst, chips, size, shape } = shotOf(event.kind, event.form);
+        // What strikes one is shown by the blow it deals; unless it deals none, and only leaves something there.
+        if (size === 0 || (event.splash === 0 && shape === 'bolt')) continue;
+        const [place, wide] = [at(event.at), (event.splash / UNIT) * SQRT3 * 0.8 || 0.7];
         alive.push({ ...place, size: wide, colour: burst, born: now });
         sparks.throw({ ...place, colour: burst, count: chips, wide: wide * 0.8, size: 0.16, at: now });
       } else if (event.type === 'hit') {
         const shot = shotOf(event.kind, event.form);
-        struck.set(event.id, now);
+        // What works in one from within tells of itself all the while, and does not flash each second.
+        if (!event.isPoison) struck.set(event.id, now);
         const place = at(event.at);
         const chest = { ...place, y: place.y + 0.35 };
-        if (event.brokeIce) sparks.throw({ ...chest, colour: ICE, count: 7, wide: 0.8, size: 0.17, at: now });
+        if (event.brokeIce && !event.isPoison)
+          sparks.throw({ ...chest, colour: ICE, count: 7, wide: 0.8, size: 0.17, at: now });
         else if (event.isBlunted) sparks.throw({ ...chest, colour: STEEL, count: 3, wide: 0.5, size: 0.1, at: now });
         else if (shot.shape === 'bolt')
           sparks.throw({ ...chest, colour: shot.burst, count: shot.chips, wide: 0.4, size: 0.1, at: now });
@@ -434,7 +447,7 @@ export function createActors(
     setSimple: sparks.setFew,
     learn(file) {
       workings ??= file.createWorkings({
-        ...{ ...materials, map, at, dim, calm, pieces, most: room.foes },
+        ...{ ...materials, map, at, dim, calm, pieces, shots, most: room.foes },
         ...{ show, own: (one) => owned.push(one) },
         crowdOf: crowd,
         shotOf: (form) => file.FORM_LOOKS[form].shot,

@@ -73,6 +73,16 @@ function line(list: readonly Size[], x: number, y: number, frame: Frame, most = 
   });
 }
 
+/** Several lines, one under the other. */
+function lines(lists: readonly (readonly Size[])[], x: number, top: number, frame: Frame, gap = GAP): Box[] {
+  let y = top;
+  return lists.flatMap((list) => {
+    const placed = line(list, x, y, frame, gap);
+    y += tallest(list) + GAP;
+    return placed;
+  });
+}
+
 /** Directions in degrees, clockwise from the right: those above the block, or their mirror below it. */
 const RING: readonly (readonly number[])[] = [[], [-90], [-125, -55], [-150, -90, -30]];
 function ring(list: readonly Size[], block: Block, isAbove: boolean): Box[] {
@@ -105,15 +115,20 @@ const into = (all: Frame, frame: Frame) => ({
   y: push(all.top, all.bottom, frame.top, frame.bottom),
 });
 
-/** At the lower edge, far from the block: the card over the buttons, or beside them where that is too high. */
+/**
+ * At the lower edge, far from the block: the card over the buttons, or beside them where that is too high. It is on no side
+ * of the block, so if that grows out of the room that is left, the card may go to any.
+ */
 function docked({ above, below, cards }: Parts, block: Block, frame: Frame): Near | undefined {
   const all = [...above, ...below];
-  const isWide = frame.right - frame.left > (frame.bottom - frame.top) * 1.3;
-  const high = tallest(all);
+  const room = frame.right - frame.left;
+  const isWide = room > (frame.bottom - frame.top) * 1.3;
+  const rows = widthOf(all, 0) > room ? [above, below] : [all];
+  const high = rows.reduce((sum, row) => sum + tallest(row) + GAP, -GAP);
   const tries = (cards.length > 0 ? cards : [undefined]).flatMap((card) => {
-    const wide = Math.max(widthOf(all), card?.w ?? 0);
+    const wide = Math.max(...rows.map((row) => widthOf(row)), card?.w ?? 0);
     const middle = isWide ? frame.right - wide / 2 : (frame.left + frame.right) / 2;
-    const boxes = line(all, middle, frame.bottom - high, frame);
+    const boxes = lines(rows, middle, frame.bottom - high, frame);
     const places = card
       ? [
           { x: middle - card.w / 2, y: frame.bottom - high - AWAY - card.h, ...card },
@@ -134,7 +149,6 @@ function docked({ above, below, cards }: Parts, block: Block, frame: Frame): Nea
     above: best.boxes.slice(0, above.length),
     below: best.boxes.slice(above.length),
     card: best.own,
-    side: 'below',
     shift: into(around(block, []), best.free),
   };
 }
@@ -143,26 +157,26 @@ function docked({ above, below, cards }: Parts, block: Block, frame: Frame): Nea
 const lined =
   (above: readonly Size[], below: readonly Size[], frame: Frame, gap = GAP): Boxes =>
   (block) => {
-    const lines = [below.slice(0, MOST_IN_LINE), below.slice(MOST_IN_LINE)].filter((list) => list.length > 0);
-    let y = block.low + AWAY;
+    const under = [below.slice(0, MOST_IN_LINE), below.slice(MOST_IN_LINE)].filter((list) => list.length > 0);
     return [
       ...line(above, block.x, block.top - AWAY - tallest(above), frame, gap),
-      ...lines.flatMap((list) => {
-        const placed = line(list, block.x, y, frame, gap);
-        y += tallest(list) + GAP;
-        return placed;
-      }),
+      ...lines(under, block.x, block.low + AWAY, frame, gap),
     ];
   };
 
 /** The ways to put the buttons, the wished one first and then those that need less of the glass. */
-function waysFor(way: Way, { above, below }: Parts, frame: Frame): Boxes[] {
+function waysFor(way: Way, { above, below, cards }: Parts, frame: Frame): Boxes[] {
   const all = [...above, ...below];
-  const over = [lined(all, [], frame), lined(all, [], frame, 0)];
+  const around: Boxes = (block) => [...ring(above, block, true), ...ring(below, block, false)];
+  // More than four in a line are too wide for some: then a ring. It is lower than two lines, for the corners of hexagons
+  // go into each other.
+  const isLow = frame.right - frame.left > frame.bottom - frame.top;
+  const wide = widthOf(all, 0) + (isLow ? AWAY + (cards[0]?.w ?? 0) : 0);
+  const isNarrow = all.length > MOST_IN_LINE && wide > frame.right - frame.left;
+  const over = [lined(all, [], frame), lined(all, [], frame, 0), ...(isNarrow ? [around] : [])];
   if (way === 'below') return [lined([], all, frame), ...over];
   const apart = lined(above, below, frame);
-  if (way === 'ring') return [(block) => [...ring(above, block, true), ...ring(below, block, false)], apart, ...over];
-  return [apart, ...over];
+  return way === 'ring' ? [around, apart, ...over] : [apart, ...over];
 }
 
 function cardAt(side: Side, { w, h }: Size, block: Block, boxes: readonly Box[], frame: Frame): Box {

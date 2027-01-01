@@ -13,10 +13,10 @@
 //   dropped there and stays in the save, and only such a game has the new version.
 // - All of it is at most `MOST_SAVED` letters. Of a longer save, only what is known here is kept.
 import type { JsonValue } from '@toheplay/game-sdk';
-import { AIMS, type Aim, CALM, type FormId, formOf, type LastForm } from '../content/forms.ts';
-import { ENEMIES, type EnemyKind, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
+import { AIMS, type Aim, CALM, type FormId, formOf, type LastForm, statsOf } from '../content/forms.ts';
+import { ENEMIES, type EnemyKind, isShooterKind, type Shooter, TOWERS, type TowerKind } from '../content/units.ts';
 import { timesOf } from '../rules/deeds.ts';
-import type { State } from '../rules/game.ts';
+import type { State, Venom } from '../rules/game.ts';
 import { isGrade } from '../rules/grade.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { type Level, RULES } from '../rules/level.ts';
@@ -80,6 +80,17 @@ function isHeld({ kind, slow, still, brittle }: Raw, forms: readonly LastForm[])
   );
 }
 
+/** Whether this is in an enemy, left there by a tower that this level has. */
+const isVenom = (value: unknown, step: number, isOpen: (kind: TowerKind) => boolean): boolean => {
+  if (!isRecord(value) || !isLevel(value.kind, value.level) || !isOpen(value.kind as TowerKind)) return false;
+  // No last form poisons.
+  if (value.form !== undefined) return false;
+  const { poison } = statsOf(value as unknown as Venom) as Partial<Shooter>;
+  const left = (value.until as number) - step;
+  const isWhole = [value.fired, value.until, left].every(whole);
+  return value.player === 0 && isHex(value.from) && isWhole && left < (poison?.lasts ?? 0);
+};
+
 /** Whether these burn, left by shots of these forms. An empty list is none of the game's. */
 const areFires = (value: unknown, step: number, forms: readonly LastForm[]): boolean =>
   every(value, ({ kind, form, player, from, at, fired, until }) => {
@@ -136,6 +147,10 @@ export function isState(value: unknown, level: Level): value is State {
         [foe.id, foe.road, foe.maxHealth, foe.health, foe.distance, foe.moved, foe.slow, foe.done ?? 0].every(whole) &&
         ((foe.done as number | undefined) ?? 0) <= timesOf(foe.kind as EnemyKind) &&
         isHeld(foe, forms) &&
+        (foe.poison === undefined ||
+          // What no frost holds no dart catches.
+          (ENEMIES[foe.kind as EnemyKind].hold > 0 &&
+            isVenom(foe.poison, value.step as number, (kind) => level.towers.includes(kind)))) &&
         (foe.health as number) > 0,
     ) &&
     every(

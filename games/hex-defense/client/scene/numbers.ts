@@ -165,6 +165,8 @@ interface One {
   isCold: boolean;
   /** Armour took more than half of every blow, or the dark its part. */
   isDull: boolean;
+  /** All of it is the work of poison, which goes on each second in each of a crowd: it is told, and calls for nobody. */
+  isFaint: boolean;
   /** Once it is written. */
   shown?: Shown;
 }
@@ -248,10 +250,10 @@ export function createNumbers({ family, calm, clock = () => performance.now() }:
 
   /** Writes it anew, in its place or in a free one. Whoever had that before is over, or gives way. */
   function write(one: One, isFall: boolean, now: number, at: Vector3Like, point: { x: number; y: number }): void {
-    const { isCold, isDull, colour } = one;
+    const { isCold, isDull, isFaint, colour } = one;
     const number = Math.min(10 ** MOST_DIGITS - 1, one.sum);
     const digits = String(number).length;
-    const size = sizeOf(number, { isFall, isDull });
+    const size = sizeOf(number, { isFall, isDull: isDull || isFaint });
     if (!one.shown) {
       const slot = next;
       next = (next + 1) % MOST_NUMBERS;
@@ -280,7 +282,7 @@ export function createNumbers({ family, calm, clock = () => performance.now() }:
     const known = open.get(id);
     const isMore = known && how !== 'each' && (now - known.since < ADDS_UP_MS || (how === 'sum' && !known.shown));
     if (isMore) return known;
-    const one = { id, since: now, sum: 0, hardest: 0, colour, isCold: false, isDull: true };
+    const one = { id, since: now, sum: 0, hardest: 0, colour, isCold: false, isDull: true, isFaint: true };
     open.set(id, one);
     return one;
   }
@@ -294,7 +296,7 @@ export function createNumbers({ family, calm, clock = () => performance.now() }:
       const now = clock();
       for (const event of events) {
         if (event.type !== 'hit') continue;
-        const { id, kind, enemy, at, took, added, isBlunted, isDark, isFall } = event;
+        const { id, kind, enemy, at, took, added, isBlunted, isDark, isFall, isPoison } = event;
         const cell: Hex = { q: at.q / UNIT, r: at.r / UNIT };
         const y = surfaceAt(map, cell) + ENEMY_LOOKS[enemy].size * HIGH + ABOVE;
         const { x, z } = toWorld(cell.q, cell.r);
@@ -305,6 +307,7 @@ export function createNumbers({ family, calm, clock = () => performance.now() }:
         if (took > one.hardest) [one.hardest, one.colour] = [took, TOWER_LOOKS[kind].number];
         one.isCold ||= added > 0;
         one.isDull &&= isBlunted || isDark;
+        one.isFaint &&= isPoison === true;
         if (how === 'sum' && !one.shown && one.sum >= LEAST) one.since = now;
         const isWritten = isFall || how === 'each' || (how === 'sum' && one.sum >= LEAST);
         if (isWritten) write(one, isFall, now, { x, y, z }, point);

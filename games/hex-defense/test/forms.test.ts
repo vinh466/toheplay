@@ -10,8 +10,6 @@ import {
   command,
   type Foe,
   fingerprint,
-  type GameEvent,
-  newGame,
   type State,
   sellValue,
   start,
@@ -23,77 +21,39 @@ import { placeOf } from '../rules/map.ts';
 import type { MapOptions } from '../rules/options.ts';
 import { createTrials } from '../rules/trial.ts';
 import { LINE_IDS } from '../rules/worth.ts';
-import { playBot, spots } from './bot.ts';
+import { playBot } from './bot.ts';
+import {
+  ALL,
+  at,
+  away,
+  FIRST,
+  field,
+  HEALTH,
+  type Hit,
+  hitsIn,
+  LEVEL,
+  nearest,
+  raise,
+  rich,
+  SPOTS,
+  until,
+} from './field.ts';
 import { CROSSROADS, WITH_FORMS } from './known.ts';
 
-const ALL: MapOptions = { forms: 3, each: 'any', aims: true, open: [] };
-const LEVEL: Level = { ...CROSSROADS, options: ALL };
 const { map: MAP } = LEVEL;
-const FIRST = MAP.roads[0]?.cells ?? [];
-const away = (a: Hex, b: Hex): number => lengthSquared(a.q - b.q, a.r - b.r);
-/** Where towers may stand, those beside the middle of the first road before the others. */
-const middle = FIRST[6] as Hex;
-const SPOTS: readonly Hex[] = spots(MAP).sort((a, b) => away(a, middle) - away(b, middle));
 const [spot, second, third, fourth] = SPOTS as [Hex, Hex, Hex, Hex];
+const HERE = nearest(spot);
 const of = <Deed extends keyof LastForm>(deed: Deed): (LastForm & Required<Pick<LastForm, Deed>>) & { id: FormId } => {
   const id = FORM_IDS.find((one) => formOf(one)[deed] !== undefined);
   if (!id) throw new Error(`no form with ${deed}`);
   return { ...formOf(id), id } as (LastForm & Required<Pick<LastForm, Deed>>) & { id: FormId };
 };
-const at = (hex: Hex, player = 0) => ({ player, q: hex.q, r: hex.r });
-
-const rich = (level = LEVEL, players = 1): State => {
-  const state = newGame(level, players);
-  state.gold = state.gold.map(() => 100_000);
-  return state;
-};
-/** A tower of the highest level, of a form if one is named. */
-function raise(state: State, hex: Hex, kind: TowerKind, form?: FormId, level = LEVEL): void {
-  command(level, state, { type: 'build', ...at(hex), kind });
-  for (let i = 1; i < TOWERS[kind].length; i++) command(level, state, { type: 'upgrade', ...at(hex) });
-  if (form && !command(level, state, { type: 'form', ...at(hex), form })) throw new Error(`${form} was refused`);
-}
-const HEALTH = 1_000_000;
-interface Standing {
-  readonly kind?: EnemyKind;
-  /** In cells along the first road. */
-  readonly along: number;
-  readonly health?: number;
-}
-/** A wave under way with these on the first road, and nobody else to come. */
-function field(foes: readonly Standing[], towers: readonly (readonly [Hex, FormId | ShooterKind])[] = []): State {
-  const state = rich();
-  Object.assign(state, { phase: 'wave', wave: 1, step: 100_000 });
-  state.foes = foes.map(({ kind = 'walker', along, health = HEALTH }, i) => ({
-    ...{ id: i + 1, kind, road: 0, maxHealth: health, health, moved: 0, slow: 0 },
-    distance: Math.round(along * UNIT),
-  }));
-  for (const [hex, what] of towers) {
-    const form = FORM_IDS.find((id) => id === what);
-    raise(state, hex, form ? formOf(form).of : (what as ShooterKind), form);
-  }
-  return state;
-}
-/** Steps until something of this kind happened, and what that step did. */
-function until(state: State, type: GameEvent['type'], most = 400): GameEvent[] {
-  for (let i = 0; i < most; i++) {
-    const events = step(LEVEL, state);
-    if (events.some((event) => event.type === type)) return events;
-  }
-  throw new Error(`no ${type}`);
-}
-type Hit = Extract<GameEvent, { type: 'hit' }>;
-const hitsIn = (events: readonly GameEvent[]) => events.filter((event): event is Hit => event.type === 'hit');
-/** Where along the first road the tower's cell is nearest to it. */
-const nearest = (hex: Hex): number =>
-  FIRST.reduce((best, cell, i) => (away(cell, hex) < away(FIRST[best] as Hex, hex) ? i : best), 0);
-const HERE = nearest(spot);
 
 describe('the forms', () => {
-  it('are three for each tower that shoots, at one price each, and none for one that lights', () => {
+  it('are three for each tower that strikes, at one price each, and none for one that lights or poisons', () => {
     for (const kind of Object.keys(TOWERS) as TowerKind[]) {
       const its = FORM_IDS.map(formOf).filter((form) => form.of === kind);
-      expect(its, kind).toHaveLength(kind === 'lamp' ? 0 : 3);
+      expect(its, kind).toHaveLength(kind === 'lamp' || kind === 'poison' ? 0 : 3);
       expect(new Set(its.map(({ cost }) => cost)).size, `${kind}: what they cost`).toBeLessThanOrEqual(1);
     }
   });

@@ -1,5 +1,6 @@
 // What an enemy does besides walking: bosses do. One function for each deed, asked once a step after the blows have
 // fallen; which enemy does what stands in content/units.ts, and nothing here knows one by name. Whole numbers, no chance.
+import { CALM } from '../content/forms.ts';
 import { type Deed, ENEMIES, type EnemyKind } from '../content/units.ts';
 import type { Foe } from './game.ts';
 
@@ -48,6 +49,14 @@ export function timesOf(kind: EnemyKind): number {
 export function paceOf({ kind, done }: Foe): number {
   const { speed, deed } = ENEMIES[kind];
   return done && deed?.does === 'runs' ? Math.floor((speed * deed.pace) / 100) : speed;
+}
+
+/** How far it comes in so many steps, if nothing more befalls it: where frost stopped it, then in ice, and then freely. */
+export function wayOf(foe: Foe, steps: number): number {
+  const pace = paceOf(foe);
+  const stands = Math.min(steps, Math.max(0, (foe.still ?? 0) - CALM));
+  const slow = Math.max(stands, Math.min(steps, foe.slow));
+  return (slow - stands) * (pace >> 1) + (steps - slow) * pace;
 }
 
 /** At which parts of its health, 0 to 1, something happens that its bar tells of beforehand. That it falls is known. */

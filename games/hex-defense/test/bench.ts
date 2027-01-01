@@ -8,7 +8,7 @@ import { CHOOSES } from '../bots/forms.ts';
 import { SKILLS } from '../bots/player.ts';
 import { FORMS } from '../content/forms.ts';
 import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
-import { ENEMIES, type EnemyKind, LIGHT, TOWERS } from '../content/units.ts';
+import { ENEMIES, type EnemyKind, LIGHT, TOWERS, type TowerKind } from '../content/units.ts';
 import type { Group, Level, Wave } from '../rules/level.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
@@ -100,6 +100,12 @@ export function tries(): Try[] {
   return [...own, ...bench().filter(({ id }) => !own.some((one) => one.id === id))];
 }
 
+/** The same level where these towers may be built too. */
+export const withTowers = (level: Level, more: readonly TowerKind[]): Level => ({
+  ...level,
+  towers: [...level.towers, ...more.filter((kind) => !level.towers.includes(kind))],
+});
+
 /** The large ones of the last wave give way to one who is larger. */
 const closedBy = (all: readonly Wave[], boss: EnemyKind): Wave[] =>
   all.map((wave, i) => {
@@ -118,9 +124,12 @@ export function playedWith(): string {
     const { hash: _hash, strength: _strength, grades: _grades, text: _text, ...level } = whole;
     return { ...rest, level };
   });
-  // The last forms, and how each player chooses one, only count where a level allows any.
+  // The last forms, and how each player chooses one, only count where a level allows any; and a tower where one may
+  // build it.
   const forms = levels.some(({ level }) => level.options) ? { FORMS, CHOOSES } : {};
-  const all = { TOWERS, LIGHT, ENEMIES, SKILLS, levels, ...forms };
+  const isOpen = (kind: string) => levels.some(({ level }) => level.towers.includes(kind as TowerKind));
+  const towers = Object.fromEntries(Object.entries(TOWERS).filter(([kind]) => isOpen(kind)));
+  const all = { TOWERS: towers, LIGHT, ENEMIES, SKILLS, levels, ...forms };
   return createHash('sha256').update(JSON.stringify(all)).digest('hex');
 }
 

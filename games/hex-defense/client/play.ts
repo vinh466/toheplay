@@ -9,6 +9,7 @@ import { isTouched } from './campaign.ts';
 import { createClock } from './clock.ts';
 import type { Late } from './menus.ts';
 import { boundsOf, type Room } from './scene/camera.ts';
+import { needsForms } from './scene/formed.ts';
 import type { Ground } from './scene/ground.ts';
 import { hourOf } from './scene/hours.ts';
 import { needsLight } from './scene/lightmap.ts';
@@ -85,7 +86,7 @@ export function createPlay({ renderer, level, pieces, ground, calm, isAwake, ...
   };
 
   const loadForms = async (of: LevelScene) => {
-    if (!level.options || !(await of.loadForms())) return;
+    if (!needsForms(level) || !(await of.loadForms())) return;
     // What may stand at the chosen cell is higher now.
     acting.arrange();
     page.changed();

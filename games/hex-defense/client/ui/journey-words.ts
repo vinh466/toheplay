@@ -6,6 +6,12 @@ import type { GradeId } from '../../content/grades.ts';
 import type { Lamp } from '../../content/lamps.ts';
 import { LIGHT } from '../../content/units.ts';
 
+/** Two that do it together come first, and count as one among those of whom any will do. */
+const anyOf = (towers: readonly string[], isPair: boolean, and: string, or: string): string => {
+  const first = isPair ? 2 : 1;
+  return [towers.slice(0, first).join(and), ...towers.slice(first)].join(or);
+};
+
 const vi = {
   /** A land without a name: one that is only tried. */
   land: (number: number) => `Đảo ${number}`,
@@ -43,16 +49,16 @@ const vi = {
   good: {
     large: (harm: number) => `Rất trâu, lọt là mất ${harm} mạng`,
     armoured: () => 'Giáp dày, đỡ bớt đòn',
-    fastAndFree: () => 'Nhanh, không sợ băng',
+    fastAndFree: (_harm: number, orPoison = false) => `Nhanh, không sợ băng${orPoison ? ' và độc' : ''}`,
     fast: () => 'Chạy nhanh',
-    free: () => 'Không sợ băng',
+    free: (_harm: number, orPoison = false) => `Không sợ băng${orPoison ? ' và độc' : ''}`,
     plain: () => 'Không có gì đặc biệt',
     calls: (harm: number, areArmoured = false) =>
       `Mất máu là đẻ con${areArmoured ? ' có giáp' : ''}. Lọt là mất ${harm} mạng`,
     runs: (harm: number) => `Giáp dày, mất nửa máu là chạy. Lọt là mất ${harm} mạng`,
   },
   stops: (towers: readonly string[], isPair: boolean) =>
-    towers.length === 0 ? 'Tháp nào cũng chặn được' : `Sợ ${towers.join(isPair ? ' đi với ' : ' hoặc ')}`,
+    towers.length === 0 ? 'Tháp nào cũng chặn được' : `Sợ ${anyOf(towers, isPair, ' đi với ', ' hoặc ')}`,
   close: 'Đóng',
   lesson: {
     grass: 'Chạm một ô cỏ để xây tháp.',
@@ -96,15 +102,15 @@ const en: JourneyWords = {
   good: {
     large: (harm) => `Tough, costs ${harm} lives`,
     armoured: () => 'Thick armour',
-    fastAndFree: () => 'Fast, frost cannot hold them',
+    fastAndFree: (_harm, orPoison) => (orPoison ? 'Fast, frost and poison miss them' : 'Fast, frost cannot hold them'),
     fast: () => 'Fast',
-    free: () => 'Frost cannot hold them',
+    free: (_harm, orPoison) => (orPoison ? 'Frost and poison miss them' : 'Frost cannot hold them'),
     plain: () => 'Nothing special',
     calls: (harm, areArmoured) => `Calls its ${areArmoured ? 'armoured ' : ''}young as it is hurt. Costs ${harm} lives`,
     runs: (harm) => `Thick armour, runs once half hurt. Costs ${harm} lives`,
   },
   stops: (towers, isPair) =>
-    towers.length === 0 ? 'Any tower stops them' : `Stopped by ${towers.join(isPair ? ' with ' : ' or ')}`,
+    towers.length === 0 ? 'Any tower stops them' : `Stopped by ${anyOf(towers, isPair, ' with ', ' or ')}`,
   close: 'Close',
   lesson: {
     grass: 'Tap a grass cell to build a tower.',

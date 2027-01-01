@@ -18,15 +18,25 @@ import { createActors, PUFF_MS } from '../client/scene/actors.ts';
 import { createBlock } from '../client/scene/block.ts';
 import { createCrowd } from '../client/scene/crowd.ts';
 import { PLAIN_TOP, plain } from '../client/scene/enemies/plain.ts';
+import { type FormsFile, seekForms } from '../client/scene/formed.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from '../client/scene/looks.ts';
 import { createMaterials } from '../client/scene/materials.ts';
+import type { Hit } from '../client/scene/numbers.ts';
 import { createPalette } from '../client/scene/paints.ts';
 import { alongRoad, RISE, surfaceAt, toHex, toWorld } from '../client/scene/place.ts';
 import { MOST_SPARKS } from '../client/scene/sparks.ts';
 import { LEVELS } from '../content/levels.ts';
-import { ENEMIES, type EnemyKind, isShooter, STEPS_PER_SECOND, TOWERS, type TowerKind } from '../content/units.ts';
+import {
+  ENEMIES,
+  type EnemyKind,
+  isShooter,
+  type ShooterKind,
+  STEPS_PER_SECOND,
+  TOWERS,
+  type TowerKind,
+} from '../content/units.ts';
 import { calledBy } from '../rules/deeds.ts';
-import { type Foe, newGame, type State } from '../rules/game.ts';
+import { type Foe, type GameEvent, newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../rules/hex.ts';
 import { MAX_CELLS } from '../rules/land.ts';
 import { MAX_WAVE } from '../rules/level.ts';
@@ -159,6 +169,87 @@ describe('the room in the picture', () => {
         if (splash > 0) expect(wait + 1, kind).toBeGreaterThan(seen);
       }
     }
+  });
+});
+
+describe('poison in the picture', () => {
+  const at = { q: 3 * UNIT, r: 3 * UNIT };
+  const own = { road: 0, maxHealth: 90, health: 90, moved: 0, slow: 0 } as const;
+  const poison = { kind: 'poison', level: 0, player: 0, from: { q: 0, r: 0 }, fired: 0, until: 999 } as const;
+  const blow: Hit = {
+    ...{ type: 'hit', kind: 'poison' },
+    ...{ from: { q: 0, r: 0 }, player: 0, id: 1, enemy: 'brute', at, took: 9, added: 0 },
+    ...{ brokeIce: false, isBlunted: false, isDark: false, isFall: false },
+  };
+  const light = (colour: Color) => 0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b;
+  /** What one on the road and the ground about it look like, 10 ms after something came about. */
+  const seen = (events: readonly GameEvent[], foe: Partial<Foe> = {}) => {
+    const { actors, crowds, walkers, materials } = actorsOn(LEVEL.map);
+    const state: State = newGame(LEVEL);
+    state.foes = [{ ...own, id: 1, kind: 'brute', distance: 3 * UNIT, ...foe }];
+    actors.draw(state, 1, 1000);
+    actors.show(events, 1010);
+    actors.draw(state, 1, 1020);
+    const colourOf = (mesh: InstancedMesh | undefined) => {
+      const colour = new Color();
+      mesh?.getColorAt(0, colour);
+      return colour;
+    };
+    const glowing = crowds().filter(({ material }) => material === materials[3]);
+    const [ring] = glowing.filter(({ count, geometry }) => count > 0 && geometry.type === 'RingGeometry');
+    const sparks = crowds().find(({ instanceMatrix }) => instanceMatrix.count === MOST_SPARKS);
+    return {
+      colour: colourOf(walkers().find(({ count }) => count > 0)),
+      ring: ring && light(colourOf(ring)),
+      chips: sparks?.count ?? 0,
+    };
+  };
+
+  it('makes each who has it paler in every colour, so that it is seen in grey, and frost is seen over it', () => {
+    for (const kind of Object.keys(ENEMIES) as EnemyKind[]) {
+      const [plain, sick] = [seen([], { kind }).colour, seen([], { kind, poison }).colour];
+      expect(Math.min(sick.r, sick.g, sick.b), kind).toBeGreaterThan(1);
+      expect(light(sick), kind).toBeGreaterThan(1.4 * light(plain));
+      expect(seen([], { kind, poison, slow: 9 }).colour, kind).toEqual(seen([], { kind, slow: 9 }).colour);
+    }
+  });
+
+  it('works without a flash or a chip of ice, for it does so each second in each of a crowd', () => {
+    const still = seen([], { poison });
+    expect(seen([{ ...blow, kind: 'poison', isPoison: true, added: 4, brokeIce: true }], { poison })).toEqual(still);
+    const struck = seen([{ ...blow, kind: 'cannon', added: 4, brokeIce: true }], { poison });
+    expect(struck.colour).not.toEqual(still.colour);
+    expect(struck.chips).toBeGreaterThan(still.chips);
+  });
+
+  it('has a ring where a dart lands, a quiet one, and none where an arrow does', () => {
+    const landed = (kind: ShooterKind, splash = 0) => seen([{ type: 'landed', kind, at, splash }]).ring;
+    expect(landed('arrow')).toBeUndefined();
+    const [dart, burst] = [landed('poison') ?? 0, landed('cannon', UNIT) ?? 0];
+    expect(dart).toBeGreaterThan(0);
+    expect(dart).toBeLessThan(0.75 * burst);
+  });
+
+  it('has room for the bubbles of a whole wave beside a shot from every tower', async () => {
+    const { actors, crowds } = actorsOn(LEVEL.map);
+    actors.learn((await seekForms()) as FormsFile);
+    const state: State = { ...newGame(LEVEL), step: 10 };
+    state.foes = Array.from({ length: MAX_WAVE }, (_, id) => ({ ...own, id, kind: 'shell', distance: 900, poison }));
+    const shot = { kind: 'poison', level: 2, player: 0, target: 1, at, fired: 8, lands: 14 } as const;
+    const balls = () =>
+      Math.max(...crowds().map(({ geometry, count }) => (geometry.type === 'SphereGeometry' ? count : 0)));
+    actors.draw(state, 1, 1000);
+    const bubbles = balls();
+    expect(bubbles).toBe(4 * MAX_WAVE);
+    state.shots = spots(LEVEL.map).flatMap(({ q, r }) => Array(2).fill({ ...shot, from: { q, r } }));
+    actors.draw(state, 1, 1050);
+    expect(balls()).toBe(bubbles + state.shots.length);
+  });
+
+  it('is no lamp: what falls around its tower is half as strong', () => {
+    const most = ({ r, g, b }: Color) => Math.max(r, g, b);
+    for (const kind of ['lamp', 'arrow', 'cannon'] as const)
+      expect(most(TOWER_LOOKS.poison.lamp), kind).toBeLessThanOrEqual(0.5 * most(TOWER_LOOKS[kind].lamp));
   });
 });
 

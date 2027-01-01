@@ -66,6 +66,17 @@
         "trader": 1431383132,
         "forms": 1618438920
       }
+    },
+    "crossroads-with-poison": {
+      "hash": "976507e39d05b119aa7522342ae4326a6fe6eaa8554f6f3e0c4f2399b683d026",
+      "games": {
+        "mixed": 739760430,
+        "bows": 134611383,
+        "cannons": 2723877346,
+        "trader": 3264263634,
+        "forms": 4267542418,
+        "poison": 3602445445
+      }
     }
   }
 }

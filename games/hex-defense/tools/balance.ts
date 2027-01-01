@@ -5,6 +5,7 @@
 //                                it into test/balance.json; then seal and write down the known games
 //   --try 'shell.armour=16,…'    the same with other numbers, for this run only
 //   --only first,nga-ba          these levels only
+//   --open poison                these towers may be built too, though no such land has them yet, for this run only
 //
 // At the end it names the levels of the game that their maker has not won as they are now: another strength or other
 // rules make another level, and only a person can win it (in the Studio, `pnpm lab studio`).
@@ -16,9 +17,9 @@ import { type Learnt, learn } from '../bots/practice.ts';
 import { findStrength, gradesFor, strengthFor, wonOf } from '../bots/strength.ts';
 import { type Measure, TARGETS } from '../bots/targets.ts';
 import { HEALTH } from '../content/grades.ts';
-import { isShooterKind, type TowerKind } from '../content/units.ts';
+import { isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { RULES } from '../rules/level.ts';
-import { playedWith, type Try } from '../test/bench.ts';
+import { playedWith, type Try, withTowers } from '../test/bench.ts';
 import { hire, TRIES } from './crew.ts';
 import { unwonIn } from './unwon.ts';
 
@@ -142,14 +143,18 @@ const tweak = Object.fromEntries(
     .map(([name, value]) => [name as string, Number(value)]),
 );
 const only = option('--only')?.split(',');
+const open = (option('--open')?.split(',') ?? []) as TowerKind[];
+const nobodys = open.filter((kind) => !Object.hasOwn(TOWERS, kind));
+if (nobodys.length > 0) throw new Error(`no tower ${nobodys.join(', ')}`);
 const write = process.argv.includes('--write');
-if (write && (only || Object.keys(tweak).length > 0))
-  throw new Error('--write takes all levels and the numbers as they are');
+if (write && (only || open.length > 0 || Object.keys(tweak).length > 0))
+  throw new Error('--write takes all levels, and they and the numbers as they are');
 const unknown = only?.filter((id) => !TRIES.some((one) => one.id === id)) ?? [];
 if (unknown.length > 0) throw new Error(`no level ${unknown.join(', ')}`);
 
-const crew = hire(tweak);
-const found = await Promise.all(TRIES.filter(({ id }) => !only || only.includes(id)).map((one) => measure(crew, one)));
+const crew = hire(tweak, open);
+const asked = TRIES.filter(({ id }) => !only || only.includes(id));
+const found = await Promise.all(asked.map((one) => measure(crew, { ...one, level: withTowers(one.level, open) })));
 await crew.dismiss();
 print(found);
 console.log('');

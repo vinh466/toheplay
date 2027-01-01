@@ -31,6 +31,8 @@ export function soundsOf(event: GameEvent): readonly { readonly name: EffectName
     case 'landed':
       return [{ name: `lands-${event.kind}`, place: cellOf(event.at) }];
     case 'hit':
+      // What works from within strikes no ice.
+      if (event.isPoison) return [];
       if (event.brokeIce) return [{ name: 'breaks-ice', place: cellOf(event.at) }];
       return event.isBlunted ? [{ name: 'off-armour', place: cellOf(event.at) }] : [];
     case 'kill':
