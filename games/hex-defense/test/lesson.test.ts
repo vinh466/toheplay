@@ -122,20 +122,16 @@ describe('what is new with a level', () => {
   const waveWith = (level: Level, kind: string) =>
     level.waves.findIndex(({ groups }) => groups.some(({ enemy }) => enemy === kind));
 
-  it('is one thing on each that has any, where one sees it, and nothing on the others', () => {
+  it('is said on the first level that has it, where one sees it, and nowhere again', () => {
     const [river, gorge, fork] = ['song-cau', 'hem-nui', 'nga-ba'].map(levelOf) as [Level, Level, Level];
     const night = (fork.look.hours.find(({ hour }) => hour === 'night')?.from ?? 0) - 1;
-    expect(Object.fromEntries(LEVELS.slice(1).map((level) => [level.id, saidOn(level)[0]]))).toEqual({
-      'ho-giua-lang': undefined,
-      'nga-ba': '0 gates by coming',
-      'mong-ngua': undefined,
-      'doi-bac-thang': '0 large by whole',
-      'song-cau': `${waveWith(river, 'shell')} poison by coming`,
-      'duong-tach': undefined,
-      'hem-nui': `${waveWith(gorge, 'boulder')} runs by coming`,
+    const said = LEVELS.slice(1).map((level) => [level.id, saidOn(level)] as const);
+    expect(Object.fromEntries(said.filter(([, lines]) => lines.length > 0))).toEqual({
+      'nga-ba': ['0 gates by coming', `${night} dark by coming`],
+      'doi-bac-thang': ['0 large by whole'],
+      'song-cau': [`${waveWith(river, 'shell')} poison by coming`],
+      'hem-nui': [`${waveWith(gorge, 'boulder')} runs by coming`],
     });
-    expect(saidOn(fork)).toEqual(['0 gates by coming', `${night} dark by coming`]);
-    for (const level of [levelOf('doi-bac-thang'), river, gorge]) expect(saidOn(level)).toHaveLength(1);
   });
 
   it('is gone when it is done or known, and while one looks at a cell', () => {

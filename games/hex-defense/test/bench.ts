@@ -114,23 +114,39 @@ const closedBy = (all: readonly Wave[], boss: EnemyKind): Wave[] =>
     return { ...wave, groups: [...others, g(boss, 1, 1, 200)] };
   });
 
+/** Who comes in a level's waves, and who those call. */
+function comers({ waves }: Level): EnemyKind[] {
+  const all = new Set(waves.flatMap(({ groups }) => groups.map(({ enemy }) => enemy)));
+  for (const kind of all) {
+    const deed = ENEMIES[kind].deed;
+    if (deed?.does === 'calls') all.add(deed.kind);
+  }
+  return [...all].sort();
+}
+
 /**
- * A name for all that a result of the lab depends on, but for the code itself: numbers, players, lands, waves, wishes. What
- * a level is called changes nothing in it.
+ * A name for all that a result of the lab on one level depends on, but for the code itself: its land, waves and wish, the
+ * players, and the numbers of those towers and enemies it has. So a new level, tower or enemy leaves the results of the
+ * others as they are. What a level is called, and how it is dressed, changes nothing in it.
  */
-export function playedWith(): string {
-  const levels = tries().map(({ level: whole, isByHand: _isByHand, ...rest }) => {
-    // Nor does what it found itself.
-    const { hash: _hash, strength: _strength, grades: _grades, text: _text, ...level } = whole;
-    return { ...rest, level };
-  });
-  // The last forms, and how each player chooses one, only count where a level allows any; and a tower where one may
-  // build it.
-  const forms = levels.some(({ level }) => level.options) ? { FORMS, CHOOSES } : {};
-  const isOpen = (kind: string) => levels.some(({ level }) => level.towers.includes(kind as TowerKind));
-  const towers = Object.fromEntries(Object.entries(TOWERS).filter(([kind]) => isOpen(kind)));
-  const all = { TOWERS: towers, LIGHT, ENEMIES, SKILLS, levels, ...forms };
-  return createHash('sha256').update(JSON.stringify(all)).digest('hex');
+export function playedWith({ level: whole, isByHand, place, wish }: Try): string {
+  // Nor does what the lab found itself.
+  const { hash: _hash, strength, grades: _grades, text: _text, look, ...level } = whole;
+  const only = <Kind extends string, What>(all: Readonly<Record<Kind, What>>, kinds: readonly Kind[]) =>
+    kinds.map((kind) => [kind, all[kind]]);
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        ...{ place, wish, level, SKILLS },
+        towers: only(TOWERS, [...level.towers].sort()),
+        enemies: only(ENEMIES, comers(whole)),
+        ...(isByHand && { strength }),
+        ...(look.hours.some(({ hour }) => hour === 'night') && { hours: look.hours, LIGHT }),
+        // The last forms, and how each player chooses one, only count where a level allows any.
+        ...(level.options && { FORMS, CHOOSES }),
+      }),
+    )
+    .digest('hex');
 }
 
 function bench(): Try[] {

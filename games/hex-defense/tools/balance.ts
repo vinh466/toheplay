@@ -1,10 +1,12 @@
 // The lab of the balance: `pnpm --filter @toheplay/game-hex-defense balance`. It finds how strong the enemies of each
 // level must be, lets the three players play it, and says which targets are missed.
 //
-//   --write                      writes what it found: the strength, "Dễ" and "Khó" into the game's own levels, all of
-//                                it into test/balance.json; then seal and write down the known games
+//   --write                      plays the levels that are new, or that changed since they were written down, and writes
+//                                what it found: the strength, "Dễ" and "Khó" into the game's own levels, all of it into
+//                                test/balance.json; then seal and write down the known games
+//   --write --all                every level, after a change of the players' or the rules' code, which it cannot see
 //   --try 'shell.armour=16,…'    the same with other numbers, for this run only
-//   --only first,nga-ba          these levels only
+//   --only first,nga-ba          these levels only; with --write they are played again, changed or not
 //   --open poison                these towers may be built too, though no such land has them yet, for this run only
 //
 // At the end it names the levels of the game that their maker has not won as they are now: another strength or other
@@ -33,7 +35,8 @@ const option = (name: string): string | undefined => {
 };
 const percent = (part: number): number => Math.round(100 * part);
 
-async function measure({ play }: Crew, { id, place, wish, level, isByHand }: Try): Promise<Measure> {
+async function measure({ play }: Crew, one: Try): Promise<Measure> {
+  const { id, place, wish, level, isByHand } = one;
   const kinds = level.towers;
   const strength = isByHand ? level.strength : await strengthFor((at, games) => play(id, at, 'ordinary', games), wish);
   const at = (id: keyof typeof HEALTH) => (percent: number) => ({ grade: { id, percent } });
@@ -81,6 +84,7 @@ async function measure({ play }: Crew, { id, place, wish, level, isByHand }: Try
   const lost = ordinary.filter((game) => !game.won);
   return {
     id,
+    with: playedWith(one),
     place,
     wish,
     strength,
@@ -147,19 +151,36 @@ const open = (option('--open')?.split(',') ?? []) as TowerKind[];
 const nobodys = open.filter((kind) => !Object.hasOwn(TOWERS, kind));
 if (nobodys.length > 0) throw new Error(`no tower ${nobodys.join(', ')}`);
 const write = process.argv.includes('--write');
-if (write && (only || open.length > 0 || Object.keys(tweak).length > 0))
-  throw new Error('--write takes all levels, and they and the numbers as they are');
+if (write && (open.length > 0 || Object.keys(tweak).length > 0))
+  throw new Error('--write takes the numbers as they are');
 const unknown = only?.filter((id) => !TRIES.some((one) => one.id === id)) ?? [];
 if (unknown.length > 0) throw new Error(`no level ${unknown.join(', ')}`);
 
+const record = fileURLToPath(new URL('../test/balance.json', import.meta.url));
+const before = JSON.parse(readFileSync(record, 'utf8')) as {
+  readonly rules: number;
+  readonly levels: readonly Measure[];
+};
+/** What is written down of a level, if it is still true. */
+const known = (one: Try): Measure | undefined =>
+  before.rules === RULES
+    ? before.levels.find(({ id, with: played }) => id === one.id && played === playedWith(one))
+    : undefined;
+const asked = TRIES.filter((one) =>
+  only ? only.includes(one.id) : !write || process.argv.includes('--all') || !known(one),
+);
+if (asked.length === 0) console.log('every level is written down as it is now');
+
 const crew = hire(tweak, open);
-const asked = TRIES.filter(({ id }) => !only || only.includes(id));
 const found = await Promise.all(asked.map((one) => measure(crew, { ...one, level: withTowers(one.level, open) })));
 await crew.dismiss();
 print(found);
 console.log('');
+// Some targets ask for all levels together: those that were not played count as they are written down.
+const all = TRIES.flatMap((one) => found.find(({ id }) => id === one.id) ?? known(one) ?? []);
+const others = all.filter((one) => !found.includes(one)).map(({ place, id }) => `${place} ${id}:`);
 for (const { name, missed } of TARGETS) {
-  const wrong = missed(found);
+  const wrong = missed(all).filter((line) => !others.some((other) => line.startsWith(other)));
   console.log(wrong.length === 0 ? `met: ${name}` : `MISSED: ${name}\n${wrong.map((line) => `  ${line}`).join('\n')}`);
 }
 console.log(`\n${Math.round((performance.now() - started) / 1000)} s`);
@@ -177,10 +198,7 @@ if (write) {
       .replace(/^ {2}"play": /m, `${own.length > 0 ? `  "grades": { ${own.join(', ')} },\n` : ''}$&`);
     writeFileSync(file, text);
   }
-  writeFileSync(
-    fileURLToPath(new URL('../test/balance.json', import.meta.url)),
-    `${JSON.stringify({ rules: RULES, with: playedWith(), levels: found }, null, 2)}\n`,
-  );
+  writeFileSync(record, `${JSON.stringify({ rules: RULES, levels: all }, null, 2)}\n`);
   for (const tool of ['seal', 'known']) {
     const { status } = spawnSync(process.execPath, [fileURLToPath(new URL(`${tool}.ts`, import.meta.url))], {
       stdio: 'inherit',

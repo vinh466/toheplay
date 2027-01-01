@@ -9,13 +9,17 @@ import { withIslets } from '../client/scene/land.ts';
 import { surfaceAt, toWorld } from '../client/scene/place.ts';
 import { createRig, type Rig } from '../client/scene/rig.ts';
 import { copyFor } from '../client/ui/copy.ts';
-import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
+import { FIRST_LEVEL } from '../content/levels.ts';
 import { newGame } from '../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../rules/hex.ts';
 import type { GameMap } from '../rules/map.ts';
 import { spots } from './bot.ts';
 import { landOf, sceneOn } from './drawing.ts';
+import { levelOn } from './lands.ts';
+import { sketches } from './sketches.ts';
 import { apart, GLASSES, widthOf } from './standing.ts';
+
+const LANDS = sketches().map(({ name, map }) => ({ name, map: levelOn(map).map }));
 
 afterEach(() => void vi.unstubAllGlobals());
 
@@ -334,17 +338,20 @@ describe('the view', () => {
     }
   });
 
-  it('has open sea under the words and buttons of the title, on every glass but a square window', () => {
-    const copy = copyFor('vi');
-    for (const { id, map } of LEVELS)
-      for (const [width, height, isTouch, insets] of GLASSES.filter(([w, h]) => w !== h)) {
+  // The lands that are to come as well.
+  it.each(LANDS)(
+    'has open sea under the words and buttons of the title on $name, but on a square window',
+    ({ map }) => {
+      const copy = copyFor('vi');
+      const words = title({ does: 'play', land: 'Ngã ba đêm', wave: 0, waves: 8, note: '' }, copy);
+      const islets = withIslets(map).cells.filter((cell) => !map.byKey.has(hexKey(cell)));
+          for (const [width, height, isTouch, insets] of GLASSES.filter(([w, h]) => w !== h)) {
         const glass = { width, height, insets, measure: measureOf(width, height, isTouch, 'auto') };
-        const words = title({ does: 'play', land: 'Ngã ba đêm', wave: 0, waves: 8, note: '' }, copy);
         const placed = stand(words, { glass, widthOf, copy, pages: new Map(), placers: [PLACE_TITLE] });
         const { scene } = sceneOn(map);
-        scene.resize(width, height, roomFor(glass), glass.measure);
-        scene.view.showTitle(true);
-        for (const { q, r } of withIslets(map).cells.filter((cell) => !map.byKey.has(hexKey(cell)))) {
+      scene.resize(width, height, roomFor(glass), glass.measure);
+      scene.view.showTitle(true);
+        for (const { q, r } of islets) {
           const { x, z } = toWorld(q, r);
           // All of it: its shore, and the tree on it.
           const spots = [-1.2, 1.2].flatMap((by) => [0, 1.6].map((up) => scene.onScreen(x + by, z + by, up)));
@@ -353,10 +360,11 @@ describe('the view', () => {
           const [left, top] = [Math.min(...xs) - 6, Math.min(...ys) - 6];
           const islet = { x: left, y: top, w: Math.max(...xs) + 6 - left, h: Math.max(...ys) + 6 - top };
           const under = placed.find(({ box }) => !apart(box, islet));
-          expect(under?.id, `an islet of ${id} at ${q},${r} on ${width} × ${height}`).toBeUndefined();
+          expect(under?.id, `an islet at ${q},${r} on ${width} × ${height}`).toBeUndefined();
         }
       }
-  });
+    },
+  );
 
   it('goes beyond the edge for a chosen cell only, and not after another game began or it went home', () => {
     for (const calm of [false, true])

@@ -1,9 +1,9 @@
 {
   "rules": 6,
-  "with": "7cba81831f5be60f522507989f8e95ff764d0ecdbfc1d48a056c220fbdf5d630",
   "levels": [
     {
       "id": "first",
+      "with": "b05eda30cbfd29af373ab7942a89429b2c75f846fd6c0bb40ba48cddb13eb4a5",
       "place": "1.1",
       "wish": 95,
       "strength": 49,
@@ -46,6 +46,7 @@
     },
     {
       "id": "ho-giua-lang",
+      "with": "e41dad245d50e4984210596e992f4ec273ce8fce735161aee305b030074874af",
       "place": "1.2",
       "wish": 90,
       "strength": 82,
@@ -88,6 +89,7 @@
     },
     {
       "id": "nga-ba",
+      "with": "452689565c4d027851a768726579643d13a4310c92c3a77364ad6aaa376f6d26",
       "place": "1.3",
       "wish": 85,
       "strength": 71,
@@ -134,6 +136,7 @@
     },
     {
       "id": "mong-ngua",
+      "with": "dd78d159d9d4c6aa8ab1b3817095605c8c5c7b8604cceaec8c1338f748f09e56",
       "place": "1.4",
       "wish": 75,
       "strength": 84,
@@ -176,6 +179,7 @@
     },
     {
       "id": "doi-bac-thang",
+      "with": "0852d1a7038d02add690bf7b353ed17f5748d06049bc861a27d2d02210b1bb07",
       "place": "2.1",
       "wish": 85,
       "strength": 129,
@@ -218,6 +222,7 @@
     },
     {
       "id": "song-cau",
+      "with": "94ac24a0a3e11667c37189b0bc1c7bcfe0e32d27fe64f5c535c25fc2d3541e38",
       "place": "2.2",
       "wish": 78,
       "strength": 71,
@@ -266,6 +271,7 @@
     },
     {
       "id": "duong-tach",
+      "with": "0eeab3379173ae45296d9f8f847665d5cd725f7f43bc36ea79cfc71eaa2e80cf",
       "place": "2.3",
       "wish": 70,
       "strength": 40,
@@ -313,6 +319,7 @@
     },
     {
       "id": "hem-nui",
+      "with": "2a98015a67a5363cf4d7d62a93e7e3e3a9c9a23b7bf631eb567eb2e37d92ba76",
       "place": "2.4",
       "wish": 60,
       "strength": 172,
@@ -360,6 +367,7 @@
     },
     {
       "id": "dao-nho",
+      "with": "2551757662f6f25e63a9b161bacf68b4fec3fb180055228fdedaffaf4b26b113",
       "place": "1.1",
       "wish": 95,
       "strength": 50,
@@ -402,6 +410,7 @@
     },
     {
       "id": "quan-dao",
+      "with": "251dbb928e9f13308b5d3899dfe43db91fe3e9defa04c70accf4cb8a7ef74fe9",
       "place": "3.1",
       "wish": 76,
       "strength": 42,
@@ -444,6 +453,7 @@
     },
     {
       "id": "bon-cua",
+      "with": "71342f586213056c934f631b85b5fb36c00e617495b80e8d5c6726980dce4698",
       "place": "3.2",
       "wish": 68,
       "strength": 26,
@@ -488,6 +498,7 @@
     },
     {
       "id": "cau-dai",
+      "with": "fd3bb4b88fe0924f8b58d2271ec16c9ba11533bc4d264e01585aebb4a3b70896",
       "place": "3.3",
       "wish": 60,
       "strength": 59,
@@ -530,6 +541,7 @@
     },
     {
       "id": "hai-cang",
+      "with": "2a2cf911f87e70aa1eff66035b98513132b5cfb9bbbd3c1d3c98d62c68cc3146",
       "place": "3.4",
       "wish": 50,
       "strength": 35,
@@ -572,6 +584,7 @@
     },
     {
       "id": "rung-ram",
+      "with": "7e01954c793e42516457e03e966c7c33ee98551881f97e05932239b866687914",
       "place": "4.1",
       "wish": 65,
       "strength": 57,
@@ -614,6 +627,7 @@
     },
     {
       "id": "thung-lung",
+      "with": "9b59b526ea3401ba2344c6b92bce7af82fcef8ba373ba38c6e6c94873fc166d3",
       "place": "4.2",
       "wish": 56,
       "strength": 68,
@@ -656,6 +670,7 @@
     },
     {
       "id": "dong-ho-cat",
+      "with": "b60dce854c7bb0b9e6dd39cad384ca535accc005b79b2e3096bd04db5349a811",
       "place": "4.3",
       "wish": 48,
       "strength": 69,
@@ -698,6 +713,7 @@
     },
     {
       "id": "ngoi-sao",
+      "with": "af980b3306381b552d6692fc5ac3897c97dd18126b00bf687b33c8510ecac832",
       "place": "4.4",
       "wish": 40,
       "strength": 68,
