@@ -104,3 +104,29 @@ What each level asks and how it felt to play; the table of the lab; what was dro
 - **Cost:** 1.2 kB of the first script, 211.0 of 220. Draws in the fullest picture 62 with every kind at once, 58 with the
   enemies the busiest lands really have; limit 60.
 - **Not tried:** a real phone, the sounds by ear, script time after the join.
+
+## As built: part C, three islands (2027-01-01)
+
+- **The second chapter is whole:** 2.1 and 2.2 before 2.3, 2.4 after it. Each has a land of its own look and waves of its
+  own, written for its question.
+
+| Level | Question, as it came out | Weak at "Dễ" | Ordinary and good at "Vừa" | Ordinary and good at "Khó" |
+| --- | --- | --- | --- | --- |
+| 2.1 Đồi bậc thang | inside is full by wave 4 or 5: raise, or go outside | 85 | 86, 100 | 18, 70 |
+| 2.2 Sông và ba cầu | one gate at a time until wave 5; shells come left, crowds in the middle, giants right; the bridge left for last leaks | 86 | 79, 100 | 18, 98 |
+| 2.4 Hẻm núi | the cells that see three bends: on them alone the ordinary bot wins 98, without them 44 | 85 | 60, 100 | 21, 99 |
+
+- **The three miss no target.** Poison is wanted most on 2.2 (14 wins without it). On 2.4 the ordinary bot needs poison and
+  cannon with frost; the good one does as well without poison, which is left.
+- **Played by hand,** each from the first wave to the last. That found what the bots do not: at "Dễ" the last wave of 2.1
+  took 15 of 20 lives after nine without a loss, and the first enemy took 56 s to reach a tower. Mended: wave 9 tells of
+  the last one, three runners open waves 1 and 2, and the same game now ends with 20 lives. From it comes
+  `tools/waves.ts`: the lab says how often a level is held, this says when it hurts.
+- **2.4 was hard first and empty after:** waves 2 and 3 took 6.9 of the 10.3 lives the weak bot loses at "Dễ"; now 3.8 of
+  7.8.
+- **C2:** arrows at the gates and one line on each level; the gates are told on 1.3, where there are first several.
+- **C3:** as decided.
+- **On the way:** five kinds on the wave's card ran under the camera's buttons; they stand in one row now.
+- **Cost, processor slowed six times:** 2.4's last wave with 96 enemies, Đá Tảng and five last forms: 40 draws of 60, 16 ms
+  of script in the middle and 30 at the slowest. Near by, the one picture that draws the shadows again has 378,000
+  triangles, over the 350,000 wished. First script 212.0 kB of 220.
