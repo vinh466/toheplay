@@ -300,6 +300,18 @@ describe('what they do on the road', () => {
     }
   });
 
+  it('has bubbles as large as the one they are about, so that a boss wears more than dots', async () => {
+    const poison = { kind: 'poison', level: 0, player: 0, from: at, fired: 0, until: 999 } as const;
+    const { workings, places } = await drawnOf(() => {});
+    const largest = (kind: EnemyKind) => {
+      const { size } = ENEMY_LOOKS[kind];
+      for (let time = 0; time < 70; time++) workings.wear({ id: 1, slow: 0, poison } as Foe, 0, 0, 0, size, 0, time);
+      return Math.max(...places.splice(0).map(([, , , , large = 1]) => BALL * large)) / size;
+    };
+    const kinds = Object.keys(ENEMIES) as EnemyKind[];
+    for (const kind of kinds) expect(largest(kind), kind).toBeGreaterThan(0.2);
+  });
+
   it('never lifts a bubble as high as the bar of health, as the camera sees it, over any enemy that has one', async () => {
     vi.stubGlobal('fetch', async (url: URL) => new Response(readFileSync(url)));
     const monsters = await loadMonsters(Object.keys(ENEMIES) as EnemyKind[]);

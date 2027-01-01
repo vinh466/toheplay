@@ -28,11 +28,14 @@ const plain: TowerForm = {
  */
 const FAINT = new Color('#a6f096').multiplyScalar(0.5);
 
+/** Where a dart lands: a dot would do, for what it does is seen on the one it hit. */
+const QUIET = VENOM.clone().multiplyScalar(0.5);
+
 export const poison: ShooterLook = {
   forms: [plain, plain, plain],
   lamp: FAINT,
   kick: { back: 0, dip: 0.12 },
-  shot: { shape: 'ball', size: 1, colour: VENOM, from: 1.6, arc: 0.5, halo: 1.3, burst: VENOM, chips: 5 },
-  number: new Color('#d3f58a'),
+  shot: { shape: 'ball', size: 1, colour: VENOM, from: 1.6, arc: 0.5, halo: 1.3, burst: QUIET, chips: 5 },
+  number: new Color('#b4c48c'),
   chart: ['#5f8f00', '#b9e34d'],
 };

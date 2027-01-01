@@ -83,6 +83,21 @@ describe('what a tower offers when no level is above its own', () => {
   });
 });
 
+describe('the sheet of the aims', () => {
+  it('says whom the tower takes first whatever its aim: who has no poison yet, or no frost, or nobody', () => {
+    for (const locale of ['vi', 'en'] as const) {
+      const { frost, poison, any } = FORMS_WORDS[locale].aim;
+      const noteOf = (kind: ShooterKind) => {
+        const face = at(look(gameWith({ kind }), locale).aims(), 'facts')?.face;
+        return face?.as === 'lent' ? (face.data as { note: string }).note : undefined;
+      };
+      expect(noteOf('poison')).toBe(`${poison} ${any}`);
+      expect(noteOf('frost')).toBe(`${frost} ${any}`);
+      for (const kind of ['arrow', 'cannon'] as const) expect(noteOf(kind), kind).toBe(any);
+    }
+  });
+});
+
 describe('the pictures of the last forms', () => {
   it('are the tower they are made of until their looks are here, and never a hole; then they are drawn', async () => {
     expect(nameOf({ kind: 'cannon', level: 2, form: 'oil' }), 'nobody asked for them yet').toBe('cannon2');

@@ -222,7 +222,7 @@ export function createWorkings({ stone, shots, at, dim, most, shotOf, ...more }:
     for (let i = 0; i < BUBBLES; i++) {
       const rounds = (calm ? 0 : time / RISES) + i / BUBBLES + id * 0.37;
       const up = rounds - Math.floor(rounds);
-      const large = Math.min(0.12, 0.05 + 0.18 * size) * Math.min(1, up * 4, (1 - up) * 9);
+      const large = (0.05 + 0.18 * size) * Math.min(1, up * 4, (1 - up) * 9);
       const atX = x + (i % 2 ? 1 : -1) * (0.95 * size + 0.07) + 0.03 * Math.sin(up * 9 + id);
       const atY = y + MathUtils.lerp(0.4 * size, 1.75 * size - 0.1, up);
       const atZ = z - 0.2 * size;

@@ -47,8 +47,8 @@ const HEALTH_BACK = new Color('#141a30');
 const TINY = 0.3;
 /** A slowed enemy: more than white in blue, so it turns cold and keeps something of its own colour. */
 const COLD = new Color(0.75, 1.25, 1.9);
-/** One with poison in it: paler, and green. */
-const SICK = new Color(0.72, 1.3, 0.62);
+/** One with poison in it: green, and paler than it is in every colour, so that it is seen without any. */
+const SICK = new Color(1.25, 1.9, 1.1);
 /** One who was just struck: brighter than it is. */
 const HURT = new Color(1.6, 1.5, 1.4);
 const HURT_COLD = new Color(1.2, 1.7, 2.3);
@@ -115,8 +115,11 @@ export function roomOn(map: GameMap): Readonly<Record<'towers' | 'foes' | 'shots
   return { towers, foes: MAX_WAVE, shots: 2 * towers, puffs: 2 * towers + MAX_WAVE };
 }
 
-/** Volleys, snow and bubbles are made of the same shapes as shots (workings.ts). Past it the rest is left out. */
-const MORE_SHOTS = 600;
+/**
+ * Volleys, snow and bubbles are made of the same shapes as shots (workings.ts): four balls for each of a wave that is
+ * poisoned, and the rest beside them. Past it what is left is not drawn.
+ */
+const MORE_SHOTS = 4 * MAX_WAVE + 400;
 
 /** What the view adds to a picture. */
 export interface Eye {
@@ -384,7 +387,8 @@ export function createActors(
         if (!event.isPoison) struck.set(event.id, now);
         const place = at(event.at);
         const chest = { ...place, y: place.y + 0.35 };
-        if (event.brokeIce) sparks.throw({ ...chest, colour: ICE, count: 7, wide: 0.8, size: 0.17, at: now });
+        if (event.brokeIce && !event.isPoison)
+          sparks.throw({ ...chest, colour: ICE, count: 7, wide: 0.8, size: 0.17, at: now });
         else if (event.isBlunted) sparks.throw({ ...chest, colour: STEEL, count: 3, wide: 0.5, size: 0.1, at: now });
         else if (shot.shape === 'bolt')
           sparks.throw({ ...chest, colour: shot.burst, count: shot.chips, wide: 0.4, size: 0.1, at: now });
