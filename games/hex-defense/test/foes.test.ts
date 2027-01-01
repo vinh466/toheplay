@@ -92,6 +92,17 @@ describe('the line that says what stops it', () => {
     for (const open of [before, all]) expect(lineOf('runner', open)).toBe('Sợ Cung');
     expect(lineOf('walker', all)).toBe('Tháp nào cũng chặn được');
   });
+
+  it('tells of who is too quick for poison too, where there is any', () => {
+    const goodOf = (open: readonly TowerKind[], locale: 'vi' | 'en' = 'vi') => {
+      const { trait, harm, escapesPoison } = natureOf('runner', open);
+      return JOURNEY_WORDS[locale].good[trait](harm, escapesPoison);
+    };
+    expect(goodOf(['arrow', 'frost'])).toBe('Nhanh, không sợ băng');
+    expect(goodOf(['arrow', 'frost', 'poison'])).toBe('Nhanh, không sợ băng và độc');
+    expect(goodOf(['arrow', 'frost', 'poison'], 'en')).toBe('Fast, frost and poison miss them');
+    expect(natureOf('shell', ['poison']).escapesPoison).toBe(false);
+  });
 });
 
 describe('a boss', () => {

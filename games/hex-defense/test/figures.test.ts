@@ -21,6 +21,8 @@ import { inTheThick, spots } from './bot.ts';
 import { faults, widthOf } from './standing.ts';
 
 const LEVEL = LEVELS[0] as Level;
+/** With every tower. */
+const ALL: Level = { ...LEVEL, towers: Object.keys(TOWERS) as TowerKind[] };
 type How = ValueOf<'meter'>;
 const copy = copyFor('vi');
 
@@ -498,8 +500,8 @@ describe('where the figures stand', () => {
             const words = copyFor(locale);
             const state = structuredClone(running);
             state.gold[0] = 100_000;
-            command(LEVEL, state, { type: 'build', player: 0, q: free.q, r: free.r, kind });
-            for (let i = 0; i < level; i++) command(LEVEL, state, { type: 'upgrade', player: 0, q: free.q, r: free.r });
+            command(ALL, state, { type: 'build', player: 0, q: free.q, r: free.r, kind });
+            for (let i = 0; i < level; i++) command(ALL, state, { type: 'upgrade', player: 0, q: free.q, r: free.r });
             const above = playing({ ...seenOf(state), isBook: true }, words);
             const things = [...above, ...atTower(state, free, true, words)];
             const at = (list: readonly Thing[]) => {

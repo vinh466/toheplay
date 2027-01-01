@@ -299,6 +299,7 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
   it('fits on small and low glasses too, in every size', () => {
     const glasses = [
       [320, 568, true],
+      [360, 640, true],
       [568, 320, true],
       [740, 285, true],
       [500, 500, false],

@@ -6,7 +6,15 @@ import { facts } from '../client/hud/facts.ts';
 import type { Thing } from '../client/hud/what.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
-import { isShooterKind, lightOf, TOWERS, type TowerKind } from '../content/units.ts';
+import {
+  isShooterKind,
+  lightOf,
+  type Poison,
+  type Shooter,
+  STEPS_PER_SECOND,
+  TOWERS,
+  type TowerKind,
+} from '../content/units.ts';
 import { allowed, command, newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -46,6 +54,16 @@ describe('what can be done at a cell', () => {
           expect(told.length).toBeGreaterThan(isShooterKind(kind) ? 3 : 0);
           for (const [name, value] of told) expect(name && value).not.toMatch(/undefined|NaN/);
         });
+  });
+
+  it('is for one that poisons what an enemy loses each second and for how long, for its dart takes nothing', () => {
+    const told = Object.fromEntries(factsOf({ kind: 'poison', level: 0 }, copy));
+    const { damage, every, lasts } = (TOWERS.poison[0] as Shooter).poison as Poison;
+    expect(told).toMatchObject({
+      'Mất máu': `${(damage * STEPS_PER_SECOND) / every}/giây`,
+      'Ngấm trong': `${lasts / STEPS_PER_SECOND} giây`,
+    });
+    expect(told).not.toHaveProperty('Mỗi phát');
   });
 
   it('is for one that lights how much of the road it lights, for it fells nobody', () => {

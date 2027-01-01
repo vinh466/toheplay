@@ -141,17 +141,19 @@ export function choosing(looking: Looking, picked: FormId | undefined, words: Fo
   ];
 }
 
-const isFrost = (tower: Tower): boolean => {
+/** Whom it takes first whatever its aim: who is not slow yet, or has no poison yet (rules/shooting.ts). */
+const whomFirst = (tower: Tower, { frost, poison }: FormsWords['aim']): string => {
   const stats = statsOf(tower);
-  return isShooter(stats) && stats.slow > 0;
+  if (!isShooter(stats)) return '';
+  return stats.poison ? poison : stats.slow > 0 ? frost : '';
 };
 
 export function aiming({ state, cell }: Looking, words: FormsWords, copy: Copy): Thing[] {
   const tower = towerAt(state, cell);
   if (!tower) return [];
-  const { title, names, about, frost, any, holds } = words.aim;
+  const { title, names, about, any, holds } = words.aim;
   const held = aimOf(tower);
-  const note = `${isFrost(tower) ? frost : ''} ${any}`.trim();
+  const note = `${whomFirst(tower, words.aim)} ${any}`.trim();
   const name = tower.form ? calledOf(formIn(tower), copy, words) : copy.towers[tower.kind];
   const sheet = { title: title(name), line: about[held], note, lines: AIMS.map((aim) => about[aim]) };
   return [

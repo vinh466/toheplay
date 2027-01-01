@@ -27,6 +27,8 @@ export interface Nature {
   readonly isPair: boolean;
   /** Those it calls wear armour: that is seen of them only when they are here. */
   readonly callsArmoured?: boolean;
+  /** What is too quick for frost is so for a dart of poison too: told where one can build a tower that poisons. */
+  readonly escapesPoison?: boolean;
 }
 
 /** What only lights stops nobody by itself. */
@@ -65,6 +67,7 @@ export function natureOf(enemy: EnemyKind, open: readonly TowerKind[] = KINDS): 
   const isLarge = harm > 1;
   const isFast = speed > 1.5 * middleSpeed;
   const isFree = hold === 0;
+  const escapesPoison = isFree && open.some((kind) => isShooterKind(kind) && highest(kind).poison);
   const trait: Trait = isLarge
     ? 'large'
     : isArmoured(enemy)
@@ -82,7 +85,7 @@ export function natureOf(enemy: EnemyKind, open: readonly TowerKind[] = KINDS): 
     const some = list.filter((kind) => open.includes(kind));
     return some.length > 0 ? some : list;
   };
-  if (good.length < KINDS.length) return { trait, harm, stops: here(good), isPair: false };
+  if (good.length < KINDS.length) return { trait, harm, stops: here(good), isPair: false, escapesPoison };
   if (!isLarge) return { trait, harm, stops: [], isPair: false };
   // Nothing fails, and yet one of a kind is not enough: what holds it, and what strikes harder what is held; or what
   // works in it all the long time it walks.

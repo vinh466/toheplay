@@ -38,9 +38,9 @@ const vi = {
   good: {
     large: (harm: number) => `Rất trâu, lọt là mất ${harm} mạng`,
     armoured: () => 'Giáp dày, đỡ bớt đòn',
-    fastAndFree: () => 'Nhanh, không sợ băng',
+    fastAndFree: (_harm: number, orPoison = false) => `Nhanh, không sợ băng${orPoison ? ' và độc' : ''}`,
     fast: () => 'Chạy nhanh',
-    free: () => 'Không sợ băng',
+    free: (_harm: number, orPoison = false) => `Không sợ băng${orPoison ? ' và độc' : ''}`,
     plain: () => 'Không có gì đặc biệt',
     calls: (harm: number, areArmoured = false) =>
       `Mất máu là đẻ con${areArmoured ? ' có giáp' : ''}. Lọt là mất ${harm} mạng`,
@@ -84,9 +84,9 @@ const en: JourneyWords = {
   good: {
     large: (harm) => `Tough, costs ${harm} lives`,
     armoured: () => 'Thick armour',
-    fastAndFree: () => 'Fast, frost cannot hold them',
+    fastAndFree: (_harm, orPoison) => (orPoison ? 'Fast, frost and poison miss them' : 'Fast, frost cannot hold them'),
     fast: () => 'Fast',
-    free: () => 'Frost cannot hold them',
+    free: (_harm, orPoison) => (orPoison ? 'Frost and poison miss them' : 'Frost cannot hold them'),
     plain: () => 'Nothing special',
     calls: (harm, areArmoured) => `Calls its ${areArmoured ? 'armoured ' : ''}young as it is hurt. Costs ${harm} lives`,
     runs: (harm) => `Thick armour, runs once half hurt. Costs ${harm} lives`,

@@ -182,10 +182,10 @@ export function ending(ended: Ended, copy: Copy): Thing[] {
 
 function knownOf(kind: EnemyKind, count: number, open: readonly TowerKind[], copy: Copy): Known {
   const words = JOURNEY_WORDS[copy.locale];
-  const { trait, harm, stops, isPair, callsArmoured } = natureOf(kind, open);
+  const { trait, harm, stops, isPair, callsArmoured, escapesPoison } = natureOf(kind, open);
   return {
     ...{ kind, name: copy.enemies[kind], count },
-    good: words.good[trait](harm, callsArmoured),
+    good: words.good[trait](harm, callsArmoured || escapesPoison),
     stops: stops
       ? words.stops(
           stops.map((tower) => copy.towers[tower]),
