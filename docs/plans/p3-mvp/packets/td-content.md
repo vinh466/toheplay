@@ -116,8 +116,9 @@ What each level asks and how it felt to play; the table of the lab; what was dro
 | 2.2 Sông và ba cầu | one gate at a time until wave 5; shells come left, crowds in the middle, giants right; the bridge left for last leaks | 86 | 79, 100 | 18, 98 |
 | 2.4 Hẻm núi | the cells that see three bends: on them alone the ordinary bot wins 98, without them 44 | 85 | 60, 100 | 21, 99 |
 
-- **The three miss no target.** Poison is wanted most on 2.2 (14 wins without it). On 2.4 the ordinary bot needs poison and
-  cannon with frost; the good one does as well without poison, which is left.
+- **No target of the lab is missed, but one is met only as a mean:** every tower should be wanted. For the ordinary bot all
+  are, poison most on 2.2 (14 wins without it instead of 79). The good bot holds as much on 2.4 without poison and on 2.2
+  without frost, and nearly as much there without cannon. Left, and for the owner's games to say.
 - **Played by hand,** each from the first wave to the last. That found what the bots do not: at "Dễ" the last wave of 2.1
   took 15 of 20 lives after nine without a loss, and the first enemy took 56 s to reach a tower. Mended: wave 9 tells of
   the last one, three runners open waves 1 and 2, and the same game now ends with 20 lives. From it comes
@@ -125,7 +126,10 @@ What each level asks and how it felt to play; the table of the lab; what was dro
 - **2.4 was hard first and empty after:** waves 2 and 3 took 6.9 of the 10.3 lives the weak bot loses at "Dễ"; now 3.8 of
   7.8.
 - **C2:** arrows at the gates and one line on each level; the gates are told on 1.3, where there are first several.
-- **C3:** as decided.
+- **C3:** an island is open when the one before it is held, or any later one. Who had held 1.4 and not 2.3 goes on with 2.1,
+  and 2.3 waits behind it, though it was open to them before; a game under way there goes on.
+- **The second reader found eight things.** The worst: a long save of 2.4's last wave was thrown away when the levels came
+  after the start, for it was longer than any before.
 - **On the way:** five kinds on the wave's card ran under the camera's buttons; they stand in one row now.
 - **Cost, processor slowed six times:** 2.4's last wave with 96 enemies, Đá Tảng and five last forms: 40 draws of 60, 16 ms
   of script in the middle and 30 at the slowest. Near by, the one picture that draws the shadows again has 378,000
