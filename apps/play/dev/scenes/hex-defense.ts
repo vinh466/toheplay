@@ -6,7 +6,7 @@ import { playerOf } from '../../../../games/hex-defense/bots/player.ts';
 import type { Lamps } from '../../../../games/hex-defense/client/campaign.ts';
 import { readSave, writeSave } from '../../../../games/hex-defense/client/save.ts';
 import { LEVELS } from '../../../../games/hex-defense/content/levels.ts';
-import { isBoss } from '../../../../games/hex-defense/content/units.ts';
+import { ENEMIES, isBoss } from '../../../../games/hex-defense/content/units.ts';
 import {
   type Command,
   command,
@@ -72,6 +72,9 @@ const levelWith = (isIt: (level: Level) => boolean): Level => {
   return found;
 };
 
+/** No level has the tower that poisons yet; the first that brings it makes this scene too. */
+const hasPoison = ({ towers }: Level): boolean => towers.includes('poison');
+
 /** Each scene by its name. */
 export const MOMENTS: Readonly<Record<string, () => unknown>> = {
   /** An island nobody has touched: no tower, no wave. */
@@ -129,6 +132,18 @@ export const MOMENTS: Readonly<Record<string, () => unknown>> = {
         4,
       ),
     ),
+
+  ...(LEVELS.some(hasPoison) && {
+    /** Enemies with poison in them, one of them in armour and one just before frost catches it, among six towers or more. */
+    'quai-trung-doc': () =>
+      saveOf(
+        playedTo(levelWith(hasPoison), ({ towers, foes }) => {
+          const sick = foes.filter(({ poison }) => poison);
+          const isArmoured = sick.some(({ kind }) => ENEMIES[kind].armour > 0);
+          return sick.length >= 4 && isArmoured && sick.some(({ slow }) => slow > 0) && towers.length >= 6;
+        }),
+      ),
+  }),
 };
 
 /** Why the game would not go on from this save, by the very reader it has; `undefined` when it does. */
