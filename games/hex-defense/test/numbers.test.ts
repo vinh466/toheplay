@@ -1,7 +1,7 @@
 // The numbers over the enemies (client/scene/numbers.ts), as far as they can be asked without a graphics card: that they
 // say what was dealt, that they can be told apart and read. How they look and what they cost: numbering.ts, costing.ts.
 import { contrastRatio } from '@toheplay/ui/contrast';
-import type { BufferAttribute, Mesh } from 'three';
+import type { BufferAttribute, Color, Mesh } from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TOWER_LOOKS } from '../client/scene/looks.ts';
 import {
@@ -140,6 +140,25 @@ describe('the numbers over the enemies', () => {
     expect(sizeOf({ isFall: true })).toBeGreaterThan(plain);
     expect(sizeOf({ isBlunted: true })).toBeLessThan(plain);
     expect(sizeOf({ took: 90_000, isFall: true })).toBeLessThanOrEqual(24);
+  });
+
+  it('are small and dull for poison, which works each second in each of a crowd, but for the fall of one', () => {
+    const own = { kind: 'poison', isPoison: true } as const;
+    for (const how of ['each', 'sum'] as const) {
+      const written = (...blows: Partial<Hit>[]) => {
+        const { hear, all, said } = open(how);
+        hear(blows.map(blow));
+        return { said: said(), size: [...all.values()].at(-1)?.size ?? 0 };
+      };
+      const [dart, poison] = [written({ kind: 'poison' }), written(own)];
+      expect(poison.said, 'it tells no less').toEqual(dart.said);
+      expect(poison.size).toBeLessThan(0.85 * dart.size);
+      expect(written({ ...own, isFall: true }).size).toBeGreaterThan(dart.size);
+      if (how === 'sum') expect(written(own, {}).size, 'another struck it too').toBeGreaterThanOrEqual(dart.size);
+    }
+    const strongOf = (colour: Color) => contrastRatio(`#${colour.getHexString()}`, `#${EDGE.getHexString()}`);
+    for (const kind of ['arrow', 'cannon', 'frost'] as const)
+      expect(strongOf(TOWER_LOOKS.poison.number), kind).toBeLessThan(strongOf(TOWER_LOOKS[kind].number));
   });
 
   it('take no more than their room, and nobody’s place out of sight', () => {

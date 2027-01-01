@@ -95,6 +95,10 @@ MVP, unless a line says otherwise.
 - **A hit** does its damage, times what the pair adds, times the light, each to a whole number, less the armour, and
   never less than 1.
 - **A cannonball falls where it was aimed** `[A]`; whoever is quick has left by then. An arrow follows its enemy.
+- **One poison at a time in an enemy** `[A]`: a later dart makes it last longer, a stronger one takes over, a weaker one
+  changes nothing. Added up it was worth no more to many towers together and more to poison alone. The tower lets pass
+  whoever would reach the keep before it works once. Frost keeps them longer in reach, brittle ice adds its percent, the
+  dark takes its part. Bosses take it like others; what Mẹ Nhầy calls is born without it.
 - **Frost cannot hold a runner** `[A]`. Held, runners would be easy for cannons, and nobody would need a bow.
 - Every number is in `games/hex-defense/content/`. The lab below decides them, not this page.
 
@@ -106,7 +110,7 @@ MVP, unless a line says otherwise.
 | **Pháo** (cannon) | Slow, a group; 60% more on an enemy slowed by frost `[A]` | crowds; brutes, with frost | MVP |
 | **Băng** (frost) | Slows a group to half its speed | crowds and what is strong, with cannons | MVP |
 | **Đèn** (lamp) | Does not shoot; lights the cells up to 2 around it, 2.7 at level 2, 3 at level 3; 30, 30 and 50 gold `[A]` | the dark, ghosts | MVP |
-| **Độc** (poison) | One enemy loses health for a while; armour does not help it `[A]` | shells, brutes | MVP |
+| **Độc** (poison) | One enemy loses 10, 17 or 27 health a second for 8 seconds; armour does not help it, and no dart catches a runner. 80, 80 and 130 gold `[A]` | shells, brutes | MVP; built, in no level before 2.2 |
 | **Chuông** (bell) | Does not shoot; the towers beside it shoot faster `[A]` | – | NEXT |
 | A last form after level 3, one of three `[A]` | [below](#last-forms) | | [Q-052](../../questions.md#q-052-does-a-tower-end-in-a-last-form-chosen-from-several) |
 | Nỏ lớn (ballista) | One shot through a whole line | long roads | IDEA; proposed as Nỏ Thần, a last form of the bow |
@@ -151,15 +155,14 @@ one, once the level is enough). Names and what each does are `[A]`.
   the Băng Giòn that made it. So one of them serves the whole road.
 - **Whom a tower aims at** a player may say where the map allows it: nearest to the keep, the strongest, nearest to the
   tower, last of the line ([Q-054](../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at)).
-- **Which level brings them** is not chosen: a level brings one new thing, and [the levels](#levels) do not name the
-  forms yet.
+- **Level 2.3 brings them** `[A]`, after the lab; the owner may choose another ([the levels](#levels)).
 
 ### Enemies
 
 | Enemy | What it does | Asks for | Tier |
 | --- | --- | --- | --- |
 | Walker | Nothing special | any tower | MVP |
-| Runner | Fast, weak; frost cannot hold it `[A]` | bows | MVP |
+| Runner | Fast, weak; frost cannot hold it, nor poison catch it `[A]` | bows | MVP |
 | Brute | Slow, strong; costs 3 lives | frost with cannons, poison | MVP |
 | Shell | Armour takes a part off every hit | cannons, poison | MVP |
 | Ghost | Can be hit only in the light `[A]` | lamps | MVP |
@@ -605,7 +608,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture, by `gzip -9` | 220 kB gz | 209.8 | 210 |
+| Script before the first picture, by `gzip -9` | 220 kB gz | 211.0 | 211 |
 | Script beside and after it | – | 81: what reads the models 21, all screens after the first with the small map, a tower's panel, what it is worth and the ways between screens 32, damage and its figures 9, the last forms 6, for a level that has them, the sound 4, what moves the title 3, what shows a night 3, the levels after the first 3 | – |
 | Models | 500 kB gz | 233: land and towers 152, four monsters 58, two bosses 23, near and far; a level asks only for those it has; 407 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.33: all short sounds 0.26, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |

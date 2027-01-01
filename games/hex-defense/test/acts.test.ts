@@ -6,7 +6,15 @@ import { facts } from '../client/hud/facts.ts';
 import type { Thing } from '../client/hud/what.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
-import { isShooterKind, lightOf, TOWERS, type TowerKind } from '../content/units.ts';
+import {
+  isShooterKind,
+  lightOf,
+  type Poison,
+  type Shooter,
+  STEPS_PER_SECOND,
+  TOWERS,
+  type TowerKind,
+} from '../content/units.ts';
 import { allowed, command, newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -46,6 +54,40 @@ describe('what can be done at a cell', () => {
           expect(told.length).toBeGreaterThan(isShooterKind(kind) ? 3 : 0);
           for (const [name, value] of told) expect(name && value).not.toMatch(/undefined|NaN/);
         });
+  });
+
+  it('is for one that poisons what an enemy loses each second and for how long, for its dart takes nothing', () => {
+    const told = Object.fromEntries(factsOf({ kind: 'poison', level: 0 }, copy));
+    const { damage, every, lasts } = (TOWERS.poison[0] as Shooter).poison as Poison;
+    expect(told).toMatchObject({
+      'Mất máu': `${(damage * STEPS_PER_SECOND) / every}/giây`,
+      'Ngấm trong': `${lasts / STEPS_PER_SECOND} giây`,
+    });
+    expect(told).not.toHaveProperty('Mỗi phát');
+  });
+
+  it('tells on the card set to numbers how long poison works, in one line with what it takes, before and after', () => {
+    const [low, high] = TOWERS.poison as unknown as readonly [Shooter, Shooter];
+    const each = ({ poison }: Shooter) => {
+      const { damage, every } = poison as Poison;
+      return (damage * STEPS_PER_SECOND) / every;
+    };
+    const state = { ...stateOf(FIRST_LEVEL, cell, true), gold: [900] };
+    state.towers = state.towers.map((one) => ({ ...one, kind: 'poison', level: 0 }));
+    for (const [words, line] of [
+      [copy, 'Ngấm 8 giây'],
+      [copyFor('en'), 'Drains for 8 s'],
+    ] as const) {
+      const numbersOf = (by?: string) => {
+        const looking = { ...lookingAt(FIRST_LEVEL, state, cell, by), says: 'numbers' } as const;
+        const face = around(looking, words).find(({ id }) => id === 'card')?.face;
+        return face?.as === 'card' ? face.numbers : undefined;
+      };
+      const unit = words.act.fact.each('').trim();
+      expect(numbersOf()?.[0]).toEqual([line, `${each(low)}${unit}`]);
+      expect(numbersOf('act-raise')?.[0]).toEqual([line, `${each(low)} → ${each(high)}${unit}`]);
+      expect(numbersOf()).toHaveLength(3);
+    }
   });
 
   it('is for one that lights how much of the road it lights, for it fells nobody', () => {

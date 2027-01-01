@@ -1,6 +1,6 @@
 // What would stand on the chosen cell: the tower itself, pale and without a shadow, for it is not there yet.
 import { Mesh, type Scene } from 'three';
-import { type Drawn, lookOf } from './formed.ts';
+import { type Drawn, lookOf, nameOf } from './formed.ts';
 import type { Materials } from './materials.ts';
 import type { Pieces } from './pieces.ts';
 
@@ -19,7 +19,7 @@ export function createGhost(scene: Scene, pieces: Pieces, material: Materials['p
   return {
     /** Shows it with its foot at a place, or none. */
     show(ghost: Ghost | undefined, x = 0, y = 0, z = 0): void {
-      const next = ghost ? `${ghost.kind}${ghost.level}${ghost.form ?? ''}` : '';
+      const next = ghost ? nameOf(ghost) : '';
       if (next !== shown) {
         clear();
         shown = next;

@@ -31,6 +31,10 @@ const GLOWS = {
   eye: lamp('#fff2c0', 0.4),
   /** A lantern with cloth about its flame: warmer, and no edge of it is white. */
   silk: lamp('#ff9a3a', 1.1),
+  /** What poisons, and what stands in its light; and the cap above it, which is never as dark as the night. */
+  venom: lamp('#c3e265', 1.25),
+  venomLit: lamp('#c3e265', 0.3),
+  plum: lamp('#c45cc8', 0.3),
 } as const;
 export type Glow = keyof typeof GLOWS;
 const glowNames = Object.keys(GLOWS) as Glow[];

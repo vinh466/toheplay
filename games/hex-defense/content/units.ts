@@ -7,7 +7,7 @@ import { UNIT } from '../rules/hex.ts';
 export const STEPS_PER_SECOND = 20;
 
 /** What strikes an enemy. */
-export type ShooterKind = 'arrow' | 'cannon' | 'frost';
+export type ShooterKind = 'arrow' | 'cannon' | 'frost' | 'poison';
 /** What never shoots: it lights the ground, so that others strike there with full force by night. */
 export type LighterKind = 'lamp';
 export type TowerKind = ShooterKind | LighterKind;
@@ -28,6 +28,15 @@ export interface Shooter {
   readonly slow: number;
   /** Steps a shot flies. One that hits a group falls where it was aimed, so who is quick enough has left by then. */
   readonly flight: number;
+  /** Its shot hurts nobody by itself: it leaves this in the one it hits. */
+  readonly poison?: Poison;
+}
+
+/** So much health is lost each `every` steps, for `lasts` steps, and armour does not help. */
+export interface Poison {
+  readonly damage: number;
+  readonly every: number;
+  readonly lasts: number;
 }
 
 /** One level of a tower that lights: whole cells whose middle is this close. */
@@ -45,6 +54,10 @@ export const rangeOf = (level: TowerLevel | undefined): number => (level && isSh
 export const lightOf = (level: TowerLevel | undefined): number => (level && !isShooter(level) ? level.light : 0);
 
 const cells = (n: number) => Math.round(n * UNIT);
+/** A dart hits one, and does no more than to leave its poison there. */
+const DART = { damage: 0, onIce: 100, splash: 0, slow: 0, flight: 6 } as const;
+/** At every level it works each second and for as long: a stronger one can take over from a weaker at the same moments. */
+const venom = (damage: number): Poison => ({ damage, every: STEPS_PER_SECOND, lasts: 8 * STEPS_PER_SECOND });
 
 export const TOWERS: Readonly<Record<ShooterKind, readonly Shooter[]> & Record<LighterKind, readonly Lighter[]>> = {
   arrow: [
@@ -61,6 +74,11 @@ export const TOWERS: Readonly<Record<ShooterKind, readonly Shooter[]> & Record<L
     { cost: 70, range: cells(1.8), wait: 24, damage: 4, onIce: 100, splash: cells(0.7), slow: 26, flight: 4 },
     { cost: 70, range: cells(2), wait: 22, damage: 8, onIce: 100, splash: cells(0.9), slow: 34, flight: 4 },
     { cost: 110, range: cells(2.3), wait: 20, damage: 14, onIce: 100, splash: cells(1.1), slow: 44, flight: 4 },
+  ],
+  poison: [
+    { ...DART, cost: 80, range: cells(2.2), wait: 36, poison: venom(10) },
+    { ...DART, cost: 80, range: cells(2.4), wait: 32, poison: venom(17) },
+    { ...DART, cost: 130, range: cells(2.7), wait: 28, poison: venom(27) },
   ],
   lamp: [
     { cost: 30, light: cells(2) },
@@ -99,7 +117,7 @@ export interface Enemy {
   readonly speed: number;
   /** Taken off each hit; a hit always does at least 1. */
   readonly armour: number;
-  /** How long frost holds it, in percent of what the tower says; 0 is not at all. */
+  /** How long frost holds it, in percent of what the tower says; 0 is not at all, and no dart of poison catches it. */
   readonly hold: number;
   readonly gold: number;
   /** Lives lost when it reaches the keep. */

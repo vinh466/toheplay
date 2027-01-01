@@ -1,14 +1,12 @@
 // The towers in the picture: what stands, what turns on it to where it aims, and the light around both. How one moves is
 // in stir.ts. The crowds of light are not only theirs, so they are given with each picture.
 import { type BufferGeometry, Color, type Material, MathUtils } from 'three';
-import type { FormId } from '../../content/forms.ts';
-import type { TowerKind } from '../../content/units.ts';
 import type { State } from '../../rules/game.ts';
 import { type Hex, hexKey, sameHex } from '../../rules/hex.ts';
 import type { GameMap } from '../../rules/map.ts';
 import type { Eye } from './actors.ts';
 import type { Crowd } from './crowd.ts';
-import { type Drawn, lookOf } from './formed.ts';
+import { lookOf } from './formed.ts';
 import type { Night } from './lightmap.ts';
 import type { TowerForm } from './look.ts';
 import { TOWER_LOOKS } from './looks.ts';
@@ -39,7 +37,6 @@ export function createStands({ map, pieces, material, stir, night, crowdOf, at, 
   const made = (look: TowerForm) => {
     const { stands, turns } = look;
     const crowds = {
-      look,
       stands: crowdOf(stands(pieces), material),
       turns: turns && crowdOf(turns.model(pieces), material),
     };
@@ -48,22 +45,16 @@ export function createStands({ map, pieces, material, stir, night, crowdOf, at, 
     return crowds;
   };
   type Made = ReturnType<typeof made>;
-  const towers = Object.fromEntries(
-    Object.entries(TOWER_LOOKS).map(([kind, { forms }]) => [kind, forms.map(made)]),
-  ) as Record<TowerKind, Made[]>;
-  /** A last form is made when the first of it stands: there are nine, and a game has a few. */
-  const formed = new Map<FormId, Made>();
-  function madeFor(tower: Drawn): Made | undefined {
-    const { kind, level, form } = tower;
-    const own = form && formed.get(form);
-    if (own) return own;
-    const plain = towers[kind][level];
-    const look = lookOf(tower);
-    if (!form || !look || look === plain?.look) return plain;
+  /** Those that came late are made when the first of each stands: there are many, and a game has a few. */
+  const all = new Map<TowerForm, Made>();
+  function madeFor(look: TowerForm): Made {
+    const known = all.get(look);
+    if (known) return known;
     const first = made(look);
-    formed.set(form, first);
+    all.set(look, first);
     return first;
   }
+  for (const { forms } of Object.values(TOWER_LOOKS)) forms.forEach(madeFor);
   /** Where each tower last aimed, by cell. */
   const aims = new Map<string, number>();
 
@@ -83,9 +74,9 @@ export function createStands({ map, pieces, material, stir, night, crowdOf, at, 
       }
       for (const tower of state.towers) {
         const look = TOWER_LOOKS[tower.kind];
-        const crowd = without && sameHex(tower, without) ? undefined : madeFor(tower);
-        if (!crowd) continue;
-        const { turns, lampAt } = crowd.look;
+        const own = without && sameHex(tower, without) ? undefined : lookOf(tower);
+        if (!own) continue;
+        const [crowd, { turns, lampAt }] = [madeFor(own), own];
         const { x, z } = toWorld(tower.q, tower.r);
         const y = surfaceAt(map, tower) + liftOf(tower);
         const { kick, tall } = stir.stanceOf(tower, now);

@@ -15,7 +15,7 @@ import {
   type TowerLevel,
 } from '../content/units.ts';
 import { fall } from './blows.ts';
-import { act, paceOf } from './deeds.ts';
+import { act, wayOf } from './deeds.ts';
 import { type Grade, gradeFor } from './grade.ts';
 import { type Hex, hexKey, sameHex } from './hex.ts';
 import type { Level } from './level.ts';
@@ -62,6 +62,8 @@ export type Foe = {
   still?: number;
   /** How much more every blow hurts it while it wears this ice, in percent. */
   brittle?: number;
+  /** What a dart left in it; only while it works. */
+  poison?: Venom;
 };
 
 export type Shot = {
@@ -79,6 +81,12 @@ export type Shot = {
   readonly lands: number;
   /** The form of the tower that shot it. */
   readonly form?: FormId;
+};
+
+/** The poison in an enemy: whose it is, and of which level of that tower. */
+export type Venom = Pick<Shot, 'kind' | 'level' | 'player' | 'from' | 'fired'> & {
+  /** The step in which it works for the last time. */
+  readonly until: number;
 };
 
 /** What a shot left burning on the road. */
@@ -166,6 +174,8 @@ export type GameEvent =
       readonly form?: FormId;
       /** No shot struck it: it stands in a fire. */
       readonly isFire?: true;
+      /** Nor did one now: the poison works that is in it. */
+      readonly isPoison?: true;
     }
   | { readonly type: 'kill'; readonly id: number; readonly kind: EnemyKind; readonly at: Hex }
   | { readonly type: 'leak'; readonly kind: EnemyKind }
@@ -338,9 +348,8 @@ export const standsStill = ({ still = 0 }: Foe): boolean => still > CALM;
 
 function walk(map: GameMap, state: State, events: GameEvent[]): void {
   for (const foe of state.foes) {
-    const pace = paceOf(foe);
     const isStill = standsStill(foe);
-    foe.moved = isStill ? 0 : foe.slow > 0 ? pace >> 1 : pace;
+    foe.moved = wayOf(foe, 1);
     foe.distance += foe.moved;
     if (foe.still) foe.still -= 1;
     if (foe.still === 0) delete foe.still;

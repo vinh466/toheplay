@@ -99,9 +99,9 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   towers and 400 enemies take 0.6 ms of the 50 ms a step has.
 - **A command** is data: its type, its player, its cell. The same function says whether it is allowed to a button, to
   the rules and to a friend's phone.
-- **The order of a step** is part of the rules: enemies come, walk, reach the keep; fires burn, shots land, hit, kill,
-  pay (`rules/blows.ts`); bosses do their deeds; towers aim and shoot (`rules/shooting.ts`); the wave ends. Commands go
-  in before the step.
+- **The order of a step** is part of the rules: enemies come, walk, reach the keep; poison works, fires burn,
+  shots land, hit, kill, pay (`rules/blows.ts`); bosses do their deeds; towers aim and shoot (`rules/shooting.ts`); the
+  wave ends. Commands go in before the step.
 - **No clock, no chance, no fractions in the rules.** What needs chance takes it from a seed in the state
   (`packages/rules`) *(td-content, endless)*.
 - **A last form is a record, not a kind** (`content/forms.ts`;
@@ -130,6 +130,9 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **How strong the enemies are is in the state,** with its number, from the start of a game (`rules/grade.ts`; the code
   says grade, for `strength` is the level's own). So game, save and replay agree, and a later run of the lab changes no
   game under way. At "Vừa" nothing is there, so such a game is the same byte for byte as before there was a choice.
+- **Poison is in the enemy it works in,** with whose it is and until when, and only while it works, so games without it
+  stay the same byte for byte. It strikes like any blow, in the order above, and its event says `isPoison`, for what one
+  sees and hears must not take it for a shot each second.
 - **A fingerprint** of the state tells whether two copies are the same game. Every change of rules or numbers changes it
   on purpose, in the same commit.
 - **Versions.** `RULES` is a whole number, raised with every change of rules or numbers that changes a game. A save
@@ -510,6 +513,10 @@ file and everything into `test/balance.json`; `--try 'shell.armour=16'` plays wi
 - **"Dễ" and "Khó" are searched for each level** (`bots/strength.ts`): the most health at which the weak bot wins 85 of
   100, and what leaves the ordinary one 10 to 25. Where a half and one and a half do, the level's file says nothing. A
   strength set by hand (`BY_HAND` in `test/bench.ts`) is not searched, `--write` or not.
+- **A tower that no level has yet** is opened in the lab for one run by `--open poison`. What poison takes, the judge
+  counts once for an enemy however many towers give it, and spreads it unevenly over a crowd (`UNEVEN` in
+  `bots/judge.ts`): half of everybody's health taken stops nobody. That one number decides how much the lab thinks of the
+  tower, so what is said of it was measured with .5 and with .7.
 - **No bot is tied to a person.** The ordinary one was set so that it wins the first level, as it was in December 2026,
   96 times of 100: the owner had played it then and found it good ("chơi ngon nha", it plays well). Everything else a
   bot says is a comparison.

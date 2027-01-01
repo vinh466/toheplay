@@ -201,6 +201,8 @@ describe('the sounds', () => {
       { name: 'breaks-ice', place: { q: 3, r: 0.5 } },
     ]);
     expect(soundsOf({ ...hit, isBlunted: true })[0]?.name).toBe('off-armour');
+    const within = { ...hit, kind: 'poison', isPoison: true } as const;
+    expect(soundsOf({ ...within, brokeIce: true }), 'poison works each second, and strikes no ice').toEqual([]);
     expect(soundsOf({ type: 'leak', kind: 'walker' })).toEqual([{ name: 'gets-through' }]);
     // A boss has three of its own, and one hears it come wherever one looks.
     const boss = { id: 1, kind: (Object.keys(ENEMIES) as EnemyKind[]).find(isBoss) as EnemyKind, at: hit.at };

@@ -822,3 +822,6 @@ Append-only. Newest last.
 - **2027-01-01. Three strengths stand** (`td-content` A): chosen on the island's plate, found for each level by the lab,
   with a third lamp at "Khó". On the five levels the weak bot wins 85 to 94 of 100 at "Dễ", the ordinary one 15 to 21 at
   "Khó" and the good one 96 to 100. Cannons alone still win 40 on 2.3 at "Khó"; more health does not mend that.
+- **2027-01-01. `uat` is at #89,** with the three strengths and the lamp for "Khó"; the master looked at the plate there.
+- **2027-01-01. Poison is built** (`td-content` B), for no level yet: one enemy, through armour, one poison at a time, no
+  runner. It comes to players with 2.2, which is being built with 2.1 and 2.4 (part C).

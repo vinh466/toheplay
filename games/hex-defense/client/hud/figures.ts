@@ -5,12 +5,12 @@ import { isShooterKind, STEPS_PER_SECOND, TOWERS } from '../../content/units.ts'
 import { type State, towerAt } from '../../rules/game.ts';
 import { type Hex, hexKey } from '../../rules/hex.ts';
 import type { Deeds, Work } from '../../rules/tally.ts';
+import { nameOf } from '../scene/formed.ts';
 import type { ValueOf } from '../settings/list.ts';
 import type { Copy } from '../ui/copy.ts';
 import { FIGURES_WORDS } from '../ui/figures-words.ts';
 import { FORMS_WORDS } from '../ui/forms-words.ts';
 import { calledOf, formIn } from './actions.ts';
-import { pictureOf } from './chosen.ts';
 import { drawHead, drawRow, drawSheet } from './figures-paint.ts';
 import type { Thing } from './what.ts';
 import type { Stand } from './where.ts';
@@ -208,7 +208,7 @@ export function createFigures({ me, copy, isHeld, clock = () => performance.now(
       const forms = FORMS_WORDS[copy.locale];
       const name = calledOf(formIn(tower), copy, forms);
       const short = tower.form ? name : copy.towers[tower.kind];
-      const row = { kind: tower.kind, picture: pictureOf(tower), name, short, count: told(wave), share: wave / most };
+      const row = { kind: tower.kind, picture: nameOf(tower), name, short, count: told(wave), share: wave / most };
       return [
         {
           id: `tower-${key}`,

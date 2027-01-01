@@ -5,9 +5,10 @@ import { isShooterKind, lightOf, rangeOf, TOWERS } from '../../content/units.ts'
 import { towerAt } from '../../rules/game.ts';
 import { formsFor } from '../../rules/options.ts';
 import { roadSeen, waveAhead } from '../../rules/worth.ts';
+import { nameOf } from '../scene/formed.ts';
 import type { Copy } from '../ui/copy.ts';
 import { calledOf, factsOf, formIn } from './actions.ts';
-import { aboutOf, canRise, type Looking, pictureOf, spoken, strengthsOf } from './chosen.ts';
+import { aboutOf, canRise, type Looking, spoken, strengthsOf } from './chosen.ts';
 import type { Thing } from './what.ts';
 
 export const closing = (copy: Copy): Thing => ({
@@ -36,14 +37,14 @@ export function facts({ level, state, cell, trials, forms }: Looking, copy: Copy
   const road = words.fact.cells(String(roadSeen(level, cell, far)));
   const rows = [...factsOf(own, copy, forms), [words.fact[does], road] as const];
   const levels = TOWERS[kind]
-    .map((_, at) => ({ at, picture: pictureOf({ kind, level: at }), name: words.levelAt(at + 1) }))
+    .map((_, at) => ({ at, picture: nameOf({ kind, level: at }), name: words.levelAt(at + 1) }))
     .filter(({ at }) => at > tower.level)
     .map(({ picture, name }) => ({ picture, name }));
   // After the last level come its last forms, where there are any.
   const final = canRise(own) || own.form || !forms ? [] : formsFor(kind, state.options);
   const ahead = [
     ...levels,
-    ...final.map((form) => ({ picture: pictureOf({ ...own, form }), name: forms?.names[form] ?? '' })),
+    ...final.map((form) => ({ picture: nameOf({ ...own, form }), name: forms?.names[form] ?? '' })),
   ];
   const aheadIs = levels.length > 0 ? words.ahead : final.length > 0 ? (forms?.ahead ?? '') : copy.highest;
   const worths = isShooting ? `${about} ${spoken(strengths, copy)}. ` : '';
