@@ -1,11 +1,13 @@
 // What stands at a chosen cell, as things of the HUD (what.ts): a button for each action, and a card that says what one
-// would get. The panels that some of them open come later (facts.ts, choices.ts). It is told what the player looks at; it gives no order itself.
+// would get. The panels that some of them open come later (facts.ts, choices.ts). It is told what the player looks at; it
+// gives no order itself.
 import { isShooterKind, lightOf, TOWERS } from '../../content/units.ts';
 import { type State, towerAt } from '../../rules/game.ts';
 import type { Hex } from '../../rules/hex.ts';
 import type { Level } from '../../rules/level.ts';
 import { litBy } from '../../rules/light.ts';
 import { formsFor } from '../../rules/options.ts';
+import { type Aiming, aimOf } from '../../rules/shooting.ts';
 import type { Trials } from '../../rules/trial.ts';
 import { LINE_IDS, LINES, roadSeen, type Worth, waveAhead } from '../../rules/worth.ts';
 import { hasForms } from '../scene/formed.ts';
@@ -91,8 +93,8 @@ function changed(form: Form, before: Form | undefined, copy: Copy): (readonly [s
 
 /** There is a level after its own. */
 export const canRise = ({ kind, level }: Form): boolean => level < TOWERS[kind].length - 1;
-export const aboutOf = ({ kind, form }: Form, copy: Copy, forms: FormsWords | undefined): string =>
-  (form && forms?.about[form]) ?? copy.about[kind];
+export const aboutOf = ({ kind, form, aim }: Form & Aiming, copy: Copy, forms: FormsWords | undefined): string =>
+  (form && forms?.does(form, aimOf({ form, aim }))) ?? copy.about[kind];
 
 function card(looking: Looking, copy: Copy): Thing | undefined {
   const { level, state, cell, actions, at, isReady, isPointed, says, trials, isMissing } = looking;
@@ -106,7 +108,7 @@ function card(looking: Looking, copy: Copy): Thing | undefined {
   // A free cell keeps the card's room until something is looked at.
   const isGone = !own && !action;
   const name = (form.form && looking.forms?.names[form.form]) ?? copy.towers[form.kind];
-  const about = aboutOf(form, copy, looking.forms);
+  const about = aboutOf({ ...form, aim: tower?.aim }, copy, looking.forms);
   const isNew = action?.form !== undefined;
   const before = isNew ? own : undefined;
 

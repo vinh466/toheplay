@@ -263,12 +263,12 @@ export function createActing(needs: ActingOf): Acting {
     stepBack() {
       if (!open && !touched) return false;
       const was = open;
-      // Who closes it with keys goes on from where it was opened.
-      const hadKeys = document.activeElement?.id === 'close';
+      // Who closes it with keys, from any part of it, goes on from where it was opened.
+      const hadKeys = was && things().some(({ id }) => id === document.activeElement?.id);
       [open, sheet, touched] = [undefined, undefined, undefined];
       if (was) arrange();
       changed();
-      if (was && hadKeys) hud.focus(`act-${was}`);
+      if (hadKeys) hud.focus(`act-${was}`);
       return true;
     },
     letGo,

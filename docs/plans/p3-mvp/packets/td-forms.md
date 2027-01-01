@@ -131,7 +131,8 @@ still begins a game without what was chosen. Q-055, no lamps with other rules, i
 
 - **One good bot, not two:** only `tools/forms.ts` lets it practise when to finish a tower; `tools/balance.ts` and the
   Studio do not. To be the same before a level's strength is found with forms.
-- **The panel shows the aim that holds:** a tower told "nearest to the keep" before it becomes Mắt Cú stays so.
+- **The panel shows the aim that holds:** a tower told "nearest to the keep" before it becomes Mắt Cú stays so, and the
+  sentence of Mắt Cú then names that aim.
 - **The card may promise too little for Nỏ Thần:** it watches the road as far as the tower reaches, not as far as the
   bolt flies; in the middle 0.97 of what the game does, at worst 0.76.
 - **`test/shaders.test.ts` sees only `new …Material(`:** a `Sprite` or `Points` without a material of its own would pass

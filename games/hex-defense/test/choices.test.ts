@@ -19,6 +19,7 @@ import type { ShooterKind } from '../content/units.ts';
 import { allowed, type Command, command, start, type Tower } from '../rules/game.ts';
 import type { Level } from '../rules/level.ts';
 import type { Options } from '../rules/options.ts';
+import { aimOf } from '../rules/shooting.ts';
 import { spots } from './bot.ts';
 import { apart, faults, GLASSES, inside, widthOf } from './standing.ts';
 
@@ -101,6 +102,28 @@ describe('the pictures of the last forms', () => {
 });
 
 describe('the sheet of the last forms', () => {
+  it('says whom Mắt Cú would aim at: the strongest, unless its player said otherwise before', () => {
+    for (const [aim, said] of [
+      [undefined, 'nhắm con mạnh nhất.'],
+      ['keep', 'nhắm con gần thành nhất.'],
+      ['last', 'nhắm con đi sau cùng.'],
+    ] as const) {
+      const { forms, looking, copy, words } = look(gameWith(aim && { aim }));
+      const [sheet, , ...tiles] = forms('owl');
+      for (const { says } of [sheet, at(tiles, 'act-form-owl')] as Thing[]) expect(says).toContain(said);
+      expect(sheet?.face).toMatchObject({ data: { line: `Bắn rất xa, xuyên giáp, ${said}` } });
+      expect(at(forms('rain'), 'act-form-rain')?.says).toContain('Bắn ba con một lượt.');
+      // And when it has it: on the card and on the panel.
+      const owl = look(gameWith({ form: 'owl', ...(aim && { aim }) }));
+      expect(around(owl.looking, copy).find(({ id }) => id === 'card')?.says).toContain(said);
+      expect(facts(owl.looking, copy)[0]?.says).toContain(said);
+      expect(aiming(owl.looking, words, copy).find(({ says = '' }) => says.includes('đang dùng'))?.id).toBe(
+        `act-aim-${aim ?? 'strongest'}`,
+      );
+      expect(looking.state.towers[0]?.aim).toBe(aim);
+    }
+  });
+
   it('says what the rules allow, and why not', () => {
     for (const kind of KINDS)
       for (const each of ['once', 'any'] as const)
@@ -136,9 +159,7 @@ describe('the sheet of the last forms', () => {
     const worthOf = (_: unknown, __: unknown, ___: unknown, ____: unknown, form?: FormId) =>
       form ? { crowd: 32, armour: 3.2, large: 1.6 } : { crowd: 16, armour: 3.2, large: 1.9 };
     const [sheet] = look(gameWith(), 'vi', { worthOf }).forms('rain');
-    expect(sheet?.says).toContain(
-      'đợt sau, đợt 1: Lính từ 16 lên 32, Mai cứng từ 3,2 lên 3,2, Khổng lồ từ 1,9 xuống 1,6.',
-    );
+    expect(sheet?.says).toContain('đợt sau, đợt 1: Lính từ 16 lên 32, Mai cứng giữ 3,2, Khổng lồ từ 1,9 xuống 1,6.');
   });
 
   it('asks about the same wave as the card', () => {
@@ -254,7 +275,10 @@ describe('where it stands', () => {
       for (const form of FORM_IDS) {
         const { looking, copy, words } = look(gameWith({ kind: FORMS[form].of, form }), locale);
         const panel = facts(looking, copy)[0];
-        expect(panel?.face).toMatchObject({ title: words.names[form], line: words.about[form] });
+        expect(panel?.face).toMatchObject({
+          title: words.names[form],
+          line: words.does(form, aimOf({ form })),
+        });
         expect(panel?.says).not.toMatch(/undefined|NaN/);
         for (const { glass } of glasses.filter(({ name }) => /^(360 × 740|390 × 844) auto/.test(name))) {
           const placed = show(facts(looking, copy), glass, copy).filter(({ place }) => place !== 'close');
@@ -351,6 +375,55 @@ describe('a touch on it', () => {
     expect(shown()).toEqual(['act-form', 'act-sell', 'act-aim', 'act-facts', 'card']);
     expect(one.preview()?.ghost, 'nothing is looked at').toBeUndefined();
     vi.unstubAllGlobals();
+  });
+
+  it('goes back to the button it was opened by from any part of the sheet, for who plays by keys', () => {
+    for (const [opens, tile] of [
+      ['form', 'act-form-owl'],
+      ['form', TAKE],
+      ['aim', 'act-aim-last'],
+      ['facts', 'close'],
+    ] as const) {
+      const { one, focus } = acting();
+      one.act(`act-${opens}`, false);
+      if (tile !== TAKE) one.act(tile, false);
+      vi.stubGlobal('document', { activeElement: { id: tile } });
+      one.stepBack();
+      expect(focus, tile).toHaveBeenLastCalledWith(`act-${opens}`);
+    }
+    // Who has the keys elsewhere keeps them there.
+    const { one, focus } = acting();
+    one.act('act-form', false);
+    vi.stubGlobal('document', { activeElement: { id: 'board' } });
+    one.stepBack();
+    expect(focus).toHaveBeenLastCalledWith('close');
+    vi.unstubAllGlobals();
+  });
+
+  it('shows a form at work between two waves only, and never under a screen', () => {
+    const { one, state, land } = acting();
+    one.act('act-form', false);
+    const hasFilm = () => one.preview()?.film !== undefined;
+    for (const phase of ['ready', 'wave'] as const)
+      for (const isOn of [true, false]) {
+        [state.phase, land.isOn] = [phase, isOn];
+        expect(hasFilm(), `${phase}, ${isOn ? 'on the land' : 'under a screen'}`).toBe(phase === 'ready' && isOn);
+        expect(one.preview()?.ghost, 'the pale tower stands there all the same').toMatchObject({ form: 'rain' });
+      }
+    [state.phase, land.isOn] = ['ready', true];
+    one.letGo();
+    expect(one.preview(), 'nor without its sheet').toBeUndefined();
+  });
+
+  it('asks again for looks that did not come: with a tower that is chosen, and with a sheet', () => {
+    const { one, seek } = acting();
+    expect(seek).toHaveBeenCalledTimes(1);
+    one.act('act-form', false);
+    expect(seek).toHaveBeenCalledTimes(2);
+    vi.useFakeTimers();
+    one.choose(OTHERS[4]);
+    vi.useRealTimers();
+    expect(seek, 'a free cell needs none').toHaveBeenCalledTimes(2);
   });
 
   it('waits for what comes after the first picture, and the card says so', () => {

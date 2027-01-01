@@ -1,12 +1,17 @@
 // Whom a tower takes, and its shot. A part of the step (game.ts).
-import { type Aim, formOf, type LastForm, statsOf } from '../content/forms.ts';
+import { type Aim, type FormId, formOf, type LastForm, statsOf } from '../content/forms.ts';
 import { ENEMIES, isShooterKind, type Shooter } from '../content/units.ts';
-import type { Foe, GameEvent, State, Tower } from './game.ts';
+import type { Foe, GameEvent, State } from './game.ts';
 import { type Hex, isNear, lengthSquared, UNIT } from './hex.ts';
 import { type GameMap, placeOf, roadOf } from './map.ts';
 
+/** What says whom a tower aims at. */
+export interface Aiming {
+  readonly aim?: Aim | undefined;
+  readonly form?: FormId | undefined;
+}
 /** Whom a tower takes first: as its player said, or else its form, or else who is nearest to the keep. */
-export const aimOf = ({ aim, form }: Pick<Tower, 'aim' | 'form'>): Aim => aim ?? (form && formOf(form).aim) ?? 'keep';
+export const aimOf = ({ aim, form }: Aiming): Aim => aim ?? (form && formOf(form).aim) ?? 'keep';
 
 interface Place {
   readonly foe: Foe;

@@ -30,7 +30,7 @@ export function facts({ level, state, cell, trials, forms }: Looking, copy: Copy
   const strengths = isShooting ? strengthsOf(undefined, worth(tower.level), [worth(last)]) : [];
   const stats = statsOf(own);
   const title = calledOf(own, copy, forms);
-  const line = aboutOf(own, copy, forms);
+  const line = aboutOf(tower, copy, forms);
   const about = isShooting ? words.worth(waveAhead(level, state)) : '';
   const [does, far] = isShooting ? (['sees', rangeOf(stats)] as const) : (['lights', lightOf(stats)] as const);
   const road = words.fact.cells(String(roadSeen(level, cell, far)));

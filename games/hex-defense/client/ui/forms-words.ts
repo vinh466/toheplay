@@ -5,6 +5,11 @@ import type { Aim, FormId, LastForm } from '../../content/forms.ts';
 
 type Row = readonly [name: string, value: string];
 type Length = (value: number) => string;
+/** What a form does, in one sentence. Where a star stands in it, whom the tower aims at: its player may have said. */
+const does =
+  (about: Readonly<Record<FormId, string>>, whom: Readonly<Record<Aim, string>>) =>
+  (form: FormId, aim: Aim): string =>
+    about[form].replace('*', whom[aim]);
 
 const vi = {
   names: {
@@ -12,17 +17,20 @@ const vi = {
     ...{ oil: 'Dầu Lửa', great: 'Thần Công', cluster: 'Pháo Chùm' },
     ...{ storm: 'Bão Tuyết', freeze: 'Đóng Băng', brittle: 'Băng Giòn' },
   } satisfies Record<FormId, string>,
-  about: {
-    rain: 'Bắn ba con một lượt.',
-    bolt: 'Một mũi xuyên qua cả hàng.',
-    owl: 'Bắn rất xa, xuyên giáp, nhắm con mạnh nhất.',
-    oil: 'Để lại lửa trên đường, giáp không đỡ được.',
-    great: 'Một phát rất mạnh, nổ rộng, nạp lâu.',
-    cluster: 'Nổ làm ba chỗ dọc theo đường.',
-    storm: 'Con nào trong tầm cũng đi chậm và bị đau.',
-    freeze: 'Làm cả nhóm đứng im một lúc.',
-    brittle: 'Con nào dính băng thì tháp nào đánh cũng đau hơn.',
-  } satisfies Record<FormId, string>,
+  does: does(
+    {
+      rain: 'Bắn ba con một lượt.',
+      bolt: 'Một mũi xuyên qua cả hàng.',
+      owl: 'Bắn rất xa, xuyên giáp, nhắm con *.',
+      oil: 'Để lại lửa trên đường, giáp không đỡ được.',
+      great: 'Một phát rất mạnh, nổ rộng, nạp lâu.',
+      cluster: 'Nổ làm ba chỗ dọc theo đường.',
+      storm: 'Con nào trong tầm cũng đi chậm và bị đau.',
+      freeze: 'Làm cả nhóm đứng im một lúc.',
+      brittle: 'Con nào dính băng thì tháp nào đánh cũng đau hơn.',
+    },
+    { keep: 'gần thành nhất', strongest: 'mạnh nhất', tower: 'gần tháp nhất', last: 'đi sau cùng' },
+  ),
   form: 'Dạng cuối',
   title: (tower: string) => `Dạng cuối của ${tower}`,
   note: 'Chọn một, giữ đến hết ván.',
@@ -30,6 +38,7 @@ const vi = {
   worth: (wave: number, isNext: boolean) => `Đủ hạ mấy con đợt ${isNext ? 'sau' : 'này'}, đợt ${wave}:`,
   /** Read aloud. */
   less: (now: string, next: string) => `từ ${now} xuống ${next}`,
+  stays: (now: string) => `giữ ${now}`,
   taken: 'Đã có rồi',
   once: 'Mỗi dạng chỉ một tháp',
   take: (name: string) => `Chọn ${name}`,
@@ -72,22 +81,26 @@ const en: FormsWords = {
     ...{ oil: 'Fire Oil', great: 'Big Gun', cluster: 'Cluster' },
     ...{ storm: 'Blizzard', freeze: 'Deep Ice', brittle: 'Thin Ice' },
   },
-  about: {
-    rain: 'Shoots three at once.',
-    bolt: 'One bolt through the whole line.',
-    owl: 'Shoots very far, through armour, at the strongest.',
-    oil: 'Leaves fire on the road; armour does not help.',
-    great: 'One very strong shot, wide, slow to load.',
-    cluster: 'Bursts in three places along the road.',
-    storm: 'All in reach walk slowly and are hurt.',
-    freeze: 'Makes a group stand still for a while.',
-    brittle: 'Who wears its ice is hurt more by every tower.',
-  },
+  does: does(
+    {
+      rain: 'Shoots three at once.',
+      bolt: 'One bolt through the whole line.',
+      owl: 'Shoots very far, through armour, at the *.',
+      oil: 'Leaves fire on the road; armour does not help.',
+      great: 'One very strong shot, wide, slow to load.',
+      cluster: 'Bursts in three places along the road.',
+      storm: 'All in reach walk slowly and are hurt.',
+      freeze: 'Makes a group stand still for a while.',
+      brittle: 'Who wears its ice is hurt more by every tower.',
+    },
+    { keep: 'one nearest to the keep', strongest: 'strongest', tower: 'nearest', last: 'last' },
+  ),
   form: 'Last form',
   title: (tower) => `Last form: ${tower}`,
   note: 'Choose one. It stays to the end.',
   worth: (wave, isNext) => `Can fell of ${isNext ? 'the next' : 'this'} wave, ${wave}:`,
   less: (now, next) => `from ${now} down to ${next}`,
+  stays: (now) => `stays ${now}`,
   taken: 'Taken',
   once: 'One of each form',
   take: (name) => `Take ${name}`,

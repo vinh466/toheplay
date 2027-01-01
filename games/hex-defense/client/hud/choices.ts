@@ -78,7 +78,9 @@ export function choosing(looking: Looking, picked: FormId | undefined, words: Fo
   const choices = tower ? choicesOf(level, state, tower) : [];
   const at = choices.find(({ form }) => form === picked) ?? choices[0];
   if (!tower || !at) return [];
-  const [name, about] = [words.names[at.form], words.about[at.form]];
+  // Whom its player told it to aim at stays so.
+  const does = (form: FormId) => words.does(form, aimOf({ ...tower, form }));
+  const [name, about] = [words.names[at.form], does(at.form)];
   const wave = waveAhead(level, state);
   const worth = trials && ((form?: FormId) => trials.worthOf(state, cell, tower.kind, tower.level, form));
   // The bars are as long for one as for another, so that one can compare from tile to tile.
@@ -94,14 +96,15 @@ export function choosing(looking: Looking, picked: FormId | undefined, words: Fo
   const take = at.isTaken ? words.once : at.missing > 0 ? missing : words.take(name);
   const changes = (strengths ?? [])
     .map(
-      ({ kind, now = 0, next, text }) => `${copy.enemies[kind]} ${(next < now ? words.less : copy.act.from)(...text)}`,
+      ({ kind, now = 0, next, text: [was, is] }) =>
+        `${copy.enemies[kind]} ${was === is ? words.stays(is) : (next < now ? words.less : copy.act.from)(was, is)}`,
     )
     .join(', ');
   const sheet = {
     title: words.title(copy.towers[tower.kind]),
     note: words.note,
     line: about,
-    lines: choices.map(({ form }) => words.about[form]),
+    lines: choices.map(({ form }) => does(form)),
     about: each,
     strengths,
   };
@@ -123,7 +126,7 @@ export function choosing(looking: Looking, picked: FormId | undefined, words: Fo
         id: `${FORM}${form}`,
         place: 'choice',
         face: { as: 'lent', data: face, draw: drawForm(face) },
-        says: `${says}. ${words.about[form]}`,
+        says: `${says}. ${does(form)}`,
         press: 'on',
       };
     }),
