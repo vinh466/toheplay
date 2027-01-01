@@ -13,6 +13,7 @@ import { gameFileHeaders } from '../packages/game-kit/src/headers.ts';
 import type { Installed, Keys } from './uat-plan.ts';
 
 const PROJECT = 'toheplay-uat-stand-in';
+const PUBLIC_ORIGIN = 'https://toheplay.io.vn';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** What the stand-in remembers. `up` and `db` are commits. */
@@ -150,12 +151,17 @@ async function machine(t: TestContext) {
     } else if (!door) {
       door = createServer((request, response) => {
         const host = request.headers.host ?? '';
+        const isPublic = host.endsWith('toheplay.io.vn');
         if (faults.silent?.includes(docker().up ?? '')) response.writeHead(502).end();
-        else if (host.startsWith('game-')) response.writeHead(200, gameFileHeaders(origin)).end();
+        else if (host.startsWith('game-'))
+          response.writeHead(200, gameFileHeaders(isPublic ? PUBLIC_ORIGIN : origin)).end();
         else if (host.startsWith('idp.')) response.end(JSON.stringify({ issuer: `http://${host}/tohe` }));
         else if (host.startsWith('localhost')) response.writeHead(302, { location: `${origin}/` }).end();
         else {
-          const frames = `frame-src http://game-cards.uat.toheplay.localhost:${port};`;
+          const game = isPublic
+            ? 'https://game-cards.toheplay.io.vn'
+            : `http://game-cards.uat.toheplay.localhost:${port}`;
+          const frames = `frame-src ${game};`;
           response.writeHead(200, { 'content-security-policy': frames }).end();
         }
       }).listen(port, '127.0.0.1');
@@ -170,7 +176,7 @@ async function machine(t: TestContext) {
 
   /** Runs `pnpm uat <name>`, on `ref` for an update; `until` is asked for the moment to interrupt it. */
   const uat = async (name: string, ref = 'HEAD', until?: () => boolean) => {
-    const child = spawn(process.execPath, [join(root, 'scripts/uat.ts'), name], {
+    const child = spawn(process.execPath, [join(root, 'scripts/uat.ts'), ...name.split(' ')], {
       env: {
         ...process.env,
         ...gitEnv,
@@ -178,6 +184,7 @@ async function machine(t: TestContext) {
         STAND_IN: folder,
         TMPDIR: folder,
         XDG_STATE_HOME: at('state'),
+        XDG_CONFIG_HOME: at('config'),
         TOHE_UAT_PROJECT: PROJECT,
         TOHE_UAT_PORT: String(port),
         TOHE_UAT_REF: ref,
@@ -190,7 +197,33 @@ async function machine(t: TestContext) {
     clearInterval(watch);
     return { code, said };
   };
+  /** An Infisical that gives `secrets`, and what this machine must know to ask it. */
+  const infisical = async (secrets: Record<string, string>) => {
+    const answers = (url: string) => {
+      if (url.startsWith('/api/v1/auth/')) return { accessToken: 'token' };
+      if (url === '/api/v1/projects') return { projects: [{ id: 'p', name: 'tohe', slug: 'tohe-x1' }] };
+      return { secrets: Object.entries(secrets).map(([secretKey, secretValue]) => ({ secretKey, secretValue })) };
+    };
+    const server = createServer((request, response) => void response.end(JSON.stringify(answers(request.url ?? ''))));
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const stop = () => {
+      server.close();
+      server.closeAllConnections();
+    };
+    t.after(stop);
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    mkdirSync(at('config/toheplay'), { recursive: true });
+    const lines = [
+      `INFISICAL_URL=${url}`,
+      'INFISICAL_CLIENT_ID=i',
+      'INFISICAL_CLIENT_SECRET=s',
+      'UAT_LISTEN=127.0.0.1',
+    ];
+    writeFileSync(at('config/toheplay/uat.env'), lines.join('\n'));
+    return stop;
+  };
   return {
+    infisical,
     old,
     next,
     docker,
@@ -212,6 +245,43 @@ async function freePort(): Promise<number> {
 
 // Side by side: each has a machine of its own, and mostly waits.
 describe('pnpm uat', { concurrency: true }, () => {
+  test('the public one: from Infisical, never with another code key, and it starts again without Infisical', async (t) => {
+    const m = await machine(t);
+    const before = await m.uat('public update', m.old);
+    assert.match(before.said, /not set up for it: pnpm uat public setup/);
+    assert.deepEqual([before.code, m.docker().hasVolume], [1, false]);
+
+    const secrets = {
+      'identity-code-key': Buffer.alloc(32, 1).toString('base64url'),
+      'oidc-client-id': 'the-client',
+      'oidc-client-secret': 'the-secret',
+    };
+    const stop = await m.infisical(secrets);
+    const first = await m.uat('public update', m.old);
+    assert.equal(first.code, 0, first.said);
+    assert.match(first.said, /https:\/\/toheplay\.io\.vn\/play\/\n/);
+    assert.equal(m.keys()?.clientSecret, 'the-secret');
+
+    secrets['oidc-client-secret'] = 'a-renewed-one';
+    assert.equal((await m.uat('public update', m.next)).code, 0);
+    assert.equal(m.keys()?.clientSecret, 'a-renewed-one');
+
+    const codeKey = secrets['identity-code-key'];
+    secrets['identity-code-key'] = Buffer.alloc(32, 2).toString('base64url');
+    const other = await m.uat('public update', m.old);
+    assert.equal(other.code, 1);
+    assert.match(other.said, /not the one this stack was made with/);
+    assert.deepEqual([m.docker().up, m.keys()?.codeKey], [m.next, codeKey]);
+
+    stop();
+    await m.uat('public down');
+    const up = await m.uat('public up');
+    assert.equal(up.code, 0, up.said);
+    for (const { said } of [first, other, up]) assert.doesNotMatch(said, /the-secret|a-renewed-one/);
+    assert.match((await m.uat('public update')).said, /Infisical does not answer/);
+    assert.equal(m.docker().up, m.next);
+  });
+
   test('from nothing to a second update: the data is copied before each, and keys stay as they were', async (t) => {
     const m = await machine(t);
     const first = await m.uat('update', m.old);

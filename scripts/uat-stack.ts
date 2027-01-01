@@ -91,9 +91,9 @@ export class UatStack {
     return readJson<Keys>(this.keysFile);
   }
 
-  /** Written once: without this file every account is lost. */
+  /** Without this file every account is lost. What is kept goes on (`keysFor`); only what Infisical gives may change. */
   keepKeys(keys: Keys): void {
-    if (!this.keys()) writeJson(this.keysFile, keys);
+    if (JSON.stringify(this.keys()) !== JSON.stringify(keys)) writeJson(this.keysFile, keys);
   }
 
   installed(): Installed | undefined {
@@ -105,7 +105,12 @@ export class UatStack {
     else rmSync(this.#installedFile, { force: true });
   }
 
-  /** A commit's compose file, its door and release.json. */
+  /** The compose files, the later one over the earlier. */
+  get #files(): string[] {
+    return this.#settings.place.isPublic ? ['uat.yaml', 'uat-public.yaml'] : ['uat.yaml'];
+  }
+
+  /** A commit's compose files, its door and release.json. */
   #releaseFolder(commit: string): string {
     return join(this.#settings.folder, 'releases', commit);
   }
@@ -117,7 +122,8 @@ export class UatStack {
   keepRelease(release: Release, composeFolder: string): void {
     const folder = this.#releaseFolder(release.commit);
     mkdirSync(folder, { recursive: true });
-    for (const file of ['uat.yaml', 'uat.Caddyfile']) copyFileSync(join(composeFolder, file), join(folder, file));
+    for (const file of [...this.#files, this.#settings.place.isPublic ? 'uat-public.Caddyfile' : 'uat.Caddyfile'])
+      copyFileSync(join(composeFolder, file), join(folder, file));
     writeJson(join(folder, 'release.json'), release);
   }
 
@@ -175,12 +181,12 @@ export class UatStack {
 
   /** `docker compose` with a release's file and variables. */
   #compose(release: Release, keys: Keys, ...args: string[]): void {
-    const { project } = this.#settings;
-    const file = join(this.#releaseFolder(release.commit), 'uat.yaml');
-    const { status, stdout, stderr, error } = spawnSync('docker', ['compose', '-p', project, '-f', file, ...args], {
+    const { project, place } = this.#settings;
+    const files = this.#files.flatMap((file) => ['-f', join(this.#releaseFolder(release.commit), file)]);
+    const { status, stdout, stderr, error } = spawnSync('docker', ['compose', '-p', project, ...files, ...args], {
       ...APART,
       encoding: 'utf8',
-      env: { ...APART.env, ...composeVariables(project, release, keys) },
+      env: { ...APART.env, ...composeVariables(project, release, keys, place) },
     });
     if (error) throw new Error(`cannot run docker: ${error.message}`);
     if (status !== 0) throw new Error(`${stdout}${stderr}`.trim());
@@ -222,7 +228,7 @@ export class UatStack {
     try {
       const wait = ['--wait', '--wait-timeout', String(HEALTHY_SECONDS)];
       this.#compose(release, keys, '--progress', 'quiet', 'up', '--detach', ...wait);
-      wrong = await prove(keys.port, pagesOf(release, keys.port), PROOF_SECONDS);
+      wrong = await prove(keys.port, pagesOf(release, keys.port, this.#settings.place), PROOF_SECONDS, keys.listen);
     } catch (error) {
       wrong = [(error as Error).message];
     }

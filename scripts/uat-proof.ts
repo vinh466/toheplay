@@ -2,7 +2,7 @@
 // Playing is not proved here; `pnpm agent uat` plays. Tests: scripts/uat-proof.test.ts.
 import { request } from 'node:http';
 import { gameHost, gameOrigins } from './games.ts';
-import { HOST, issuer, playersOrigin, type Release } from './uat-plan.ts';
+import { issuer, LOCAL, type Place, playersOrigin, type Release } from './uat-plan.ts';
 
 export interface Answer {
   readonly status: number;
@@ -12,6 +12,7 @@ export interface Answer {
 
 export interface Page {
   readonly name: string;
+  /** As the browser sends it, with the port where there is one. */
   readonly host: string;
   readonly path: string;
   /** What is wrong with an answer; nothing when it is right. */
@@ -20,13 +21,17 @@ export interface Page {
 
 const notOk = ({ status }: Answer) => (status === 200 ? undefined : `answers ${status}`);
 
-export function pagesOf(release: Release, port: number): Page[] {
-  const frames = `frame-src ${gameOrigins(release.games, playersOrigin(port))};`;
-  return [
-    { name: 'the API', host: HOST, path: '/api/health/ready', wrong: notOk },
+export function pagesOf(release: Release, port: number, place: Place = LOCAL): Page[] {
+  const { host } = place;
+  // What the browser names: behind the gateway there is no port.
+  const as = (name: string) => (place.isPublic ? name : `${name}:${port}`);
+  const origin = playersOrigin(port, place);
+  const frames = `frame-src ${gameOrigins(release.games, origin)};`;
+  const released: Page[] = [
+    { name: 'the API', host: as(host), path: '/api/health/ready', wrong: notOk },
     {
       name: 'the hub',
-      host: HOST,
+      host: as(host),
       path: '/play/',
       wrong: (answer) =>
         notOk(answer) ??
@@ -34,7 +39,7 @@ export function pagesOf(release: Release, port: number): Page[] {
     },
     ...release.games.map((game) => ({
       name: `the page of ${game.id}`,
-      host: gameHost(game.id, HOST),
+      host: as(gameHost(game.id, host)),
       path: `/${game.version}/${game.entry}`,
       wrong: (answer: Answer) =>
         notOk(answer) ??
@@ -42,9 +47,14 @@ export function pagesOf(release: Release, port: number): Page[] {
           .filter(([name, value]) => answer.headers[name.toLowerCase()] !== value)
           .map(([name]) => `has a wrong ${name}: ${answer.headers[name.toLowerCase()]}`)[0],
     })),
+  ];
+  // Google is not ours to prove, and nothing leads from localhost to the public one.
+  if (place.isPublic) return released;
+  return [
+    ...released,
     {
       name: 'the sign-in provider',
-      host: `idp.${HOST}`,
+      host: as(`idp.${host}`),
       path: `${new URL(issuer(port)).pathname}/.well-known/openid-configuration`,
       // It names itself after the address it was asked on, and the API takes no other name.
       wrong: (answer) =>
@@ -53,17 +63,17 @@ export function pagesOf(release: Release, port: number): Page[] {
     },
     {
       name: 'http://localhost',
-      host: 'localhost',
+      host: as('localhost'),
       path: '/',
-      wrong: ({ headers }) => (headers.location === `${playersOrigin(port)}/` ? undefined : 'does not lead to uat'),
+      wrong: ({ headers }) => (headers.location === `${origin}/` ? undefined : 'does not lead to uat'),
     },
   ];
 }
 
-/** Asks 127.0.0.1 for a page of `host`: Node need not know names under .localhost. */
-function ask(port: number, { host, path }: Page): Promise<Answer> {
+/** Asks the door at `address` for a page of `host`: Node need not know names under .localhost. */
+function ask(address: string, port: number, { host, path }: Page): Promise<Answer> {
   return new Promise((done, fail) => {
-    const asking = request({ host: '127.0.0.1', port, path, headers: { host: `${host}:${port}` }, timeout: 5000 });
+    const asking = request({ host: address, port, path, headers: { host }, timeout: 5000 });
     asking.on('response', (response) => {
       let body = '';
       response.setEncoding('utf8');
@@ -80,12 +90,17 @@ function ask(port: number, { host, path }: Page): Promise<Answer> {
 }
 
 /** What is still wrong after `seconds`; nothing when every page is right. The provider needs some to start. */
-export async function prove(port: number, pages: readonly Page[], seconds: number): Promise<string[]> {
+export async function prove(
+  port: number,
+  pages: readonly Page[],
+  seconds: number,
+  address = '127.0.0.1',
+): Promise<string[]> {
   const until = Date.now() + seconds * 1000;
   const found = await Promise.all(
     pages.map(async (page) => {
       for (;;) {
-        const wrong = await ask(port, page)
+        const wrong = await ask(address, port, page)
           .then(page.wrong)
           .catch((error: Error) => error.message);
         if (wrong === undefined) return undefined;

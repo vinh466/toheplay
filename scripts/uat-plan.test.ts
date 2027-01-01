@@ -10,17 +10,21 @@ import {
   installed,
   issuer,
   keysFor,
+  LOCAL,
   listed,
   makeKeys,
+  PUBLIC,
   playersOrigin,
   readSettings,
   takenPort,
+  withShared,
 } from './uat-plan.ts';
 
 const read = (path: string) => readFileSync(new URL(`../deploy/compose/${path}`, import.meta.url), 'utf8');
 
 test("the settings are the owner's stack unless another is named, and never another project", () => {
   assert.deepEqual(readSettings({}, '/home/me'), {
+    place: LOCAL,
     project: 'toheplay-uat',
     ref: 'origin/main',
     port: undefined,
@@ -36,6 +40,9 @@ test("the settings are the owner's stack unless another is named, and never anot
     assert.throws(() => readSettings({ TOHE_UAT_PROJECT: name }, '/h'), /TOHE_UAT_PROJECT/, name);
   }
   assert.throws(() => readSettings({ TOHE_UAT_PORT: '80' }, '/h'), /TOHE_UAT_PORT/);
+  // The public one shares neither containers nor keys with the local one.
+  assert.equal(readSettings({}, '/h', PUBLIC).folder, '/h/.local/state/toheplay-uat-public');
+  assert.equal(keysFor(undefined, undefined, false, 'keys.json', PUBLIC).port, 7610);
 });
 
 test('new keys are right for the API, and never the same twice', () => {
@@ -78,6 +85,42 @@ test('the compose file gets every variable it asks for, and asks for every one i
   assert.match(variables.UAT_GAME_ORIGINS ?? '', /^http:\/\/game-cards\.uat\.toheplay\.localhost:7600 http:/);
 });
 
+const shared = { codeKey: makeKeys().codeKey, clientId: 'from-google', clientSecret: 'a secret' };
+const publicKeys = withShared(makeKeys(7610), shared, '192.0.2.7', false);
+
+test('the public one takes its client and its code key from outside, and never another code key over its accounts', () => {
+  assert.deepEqual(
+    [publicKeys.codeKey, publicKeys.clientId, publicKeys.clientSecret, publicKeys.listen],
+    [shared.codeKey, 'from-google', 'a secret', '192.0.2.7'],
+  );
+  const renewed = withShared(publicKeys, { ...shared, clientSecret: 'a new one' }, '192.0.2.7', true);
+  assert.equal(renewed.clientSecret, 'a new one');
+  const other = { ...shared, codeKey: makeKeys().codeKey };
+  assert.throws(() => withShared(publicKeys, other, '192.0.2.7', true), /not the one this stack was made with/);
+  assert.equal(withShared(publicKeys, other, '192.0.2.7', false).codeKey, other.codeKey);
+});
+
+test('the public one: Google signs in, and its one port listens where it is told', () => {
+  const variables = composeVariables('toheplay-uat-public', release, publicKeys, PUBLIC);
+  const text = read('uat.yaml') + read('uat-public.yaml');
+  const asked = new Set([...text.matchAll(/\$\{(UAT_[A-Z_]+):\?\}/g)].map((match) => match[1]));
+  assert.deepEqual([...asked].sort(), Object.keys(variables).sort());
+  assert.doesNotMatch(text, /\$\{UAT_[A-Z_]+\}/);
+  assert.equal(variables.UAT_GAME_ORIGINS, 'https://game-cards.toheplay.io.vn https://game-towers.toheplay.io.vn');
+  const uat = services(['uat.yaml', 'uat-public.yaml'], variables);
+  assert.equal(uat.idp, undefined);
+  const { TOHE_OIDC_ISSUER, TOHE_OIDC_CLIENT_ID, TOHE_PLAYERS_ORIGIN } = uat.api?.environment ?? {};
+  assert.deepEqual(
+    [TOHE_OIDC_ISSUER, TOHE_OIDC_CLIENT_ID, TOHE_PLAYERS_ORIGIN],
+    ['https://accounts.google.com', 'from-google', 'https://toheplay.io.vn'],
+  );
+  const open = Object.values(uat).flatMap(({ ports = [] }) => ports);
+  assert.deepEqual(
+    open.map(({ host_ip, published, target }) => [host_ip, published, target]),
+    [['192.0.2.7', '7610', 7610]],
+  );
+});
+
 test('the addresses are those of the door', () => {
   const door = read('uat.Caddyfile').replaceAll('{$UAT_PORT}', '7600');
   assert.ok(door.includes(`\n${playersOrigin(7600)} {`));
@@ -98,9 +141,9 @@ interface Service {
 }
 
 /** A compose file as Docker reads it, which also says whether it can. No daemon is asked. */
-function services(path: string, variables: Readonly<Record<string, string>> = {}): Record<string, Service> {
-  const file = fileURLToPath(new URL(`../deploy/compose/${path}`, import.meta.url));
-  const args = ['compose', '-f', file, '--profile', 'migrate', 'config', '--format', 'json'];
+function services(paths: readonly string[], variables: Readonly<Record<string, string>> = {}): Record<string, Service> {
+  const files = paths.flatMap((path) => ['-f', fileURLToPath(new URL(`../deploy/compose/${path}`, import.meta.url))]);
+  const args = ['compose', ...files, '--profile', 'migrate', 'config', '--format', 'json'];
   const { status, stdout, stderr } = spawnSync('docker', args, {
     encoding: 'utf8',
     env: { ...process.env, ...variables },
@@ -110,7 +153,7 @@ function services(path: string, variables: Readonly<Record<string, string>> = {}
 }
 
 test('Docker reads the compose file, and finds the release locked down and one port on this machine alone', () => {
-  const uat = services('uat.yaml', composeVariables('toheplay-uat', release, makeKeys(7600)));
+  const uat = services(['uat.yaml'], composeVariables('toheplay-uat', release, makeKeys(7600)));
   for (const name of ['api', 'web', 'games', 'migrate']) {
     const { image, user, read_only, cap_drop, security_opt } = uat[name] as Service;
     assert.equal(image, `toheplay-uat-${name === 'migrate' ? 'api' : name}:abc123abc123`);
@@ -125,7 +168,7 @@ test('Docker reads the compose file, and finds the release locked down and one p
   const [name, port] = open[0] ?? [];
   assert.deepEqual([name, port?.host_ip, port?.published, port?.target], ['edge', '127.0.0.1', '7600', 7600]);
   // One pin for each: a new version goes into both files.
-  const dev = services('compose.yaml');
+  const dev = services(['compose.yaml']);
   const pins = (all: Record<string, Service>) => Object.values(all).map(({ image }) => image);
   assert.deepEqual(
     pins(uat)
@@ -155,7 +198,7 @@ function chartSettings(template: string): string[] {
 }
 
 test('each part has the limits and the settings that the chart gives it', () => {
-  const uat = services('uat.yaml', composeVariables('toheplay-uat', release, makeKeys(7600)));
+  const uat = services(['uat.yaml'], composeVariables('toheplay-uat', release, makeKeys(7600)));
   const templates = { api: 'api', web: 'web', games: 'games', migrate: 'migrate-job' };
   for (const [name, template] of Object.entries(templates)) {
     const { mem_limit, cpus, environment = {} } = uat[name] as Service;

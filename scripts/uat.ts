@@ -9,6 +9,11 @@
 //   pnpm uat status    which commit runs, how it does, and what main has more
 //   pnpm uat logs      follow the logs; a service's name for one: api, web, games, db, idp, edge
 //
+// `pnpm uat public <command>` does the same to the one on the internet (ADR-0021): Google signs in, and the sign-in
+// client and the code key are prod's, from Infisical. It has one command more:
+//
+//   pnpm uat public setup   ask for what this machine must know first
+//
 // TOHE_UAT_PORT        its port, chosen once, at the first `update` (7600)
 // TOHE_UAT_REF         another commit than origin/main: the way back
 // TOHE_UAT_PROJECT     another stack beside it, to try this script: toheplay-uat-<name>, with a port of its own
@@ -28,12 +33,16 @@ import {
   installed,
   type Keys,
   keysFor,
+  LOCAL,
   listed,
+  PUBLIC,
   playersOrigin,
   type Release,
   readSettings,
   takenPort,
+  withShared,
 } from './uat-plan.ts';
+import { keepOutside, missing, type Outside, outsideFile, readOutside, readShared, SETTINGS } from './uat-secrets.ts';
 import { UatStack } from './uat-stack.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,7 +57,9 @@ const describe = (commit: string): string => `${commit} (${git('log', '-1', '--f
 const between = (from: string, to: string): string[] =>
   git('log', '--format=%h %s', `${from}..${to}`).split('\n').filter(Boolean);
 
-const settings = readSettings(process.env, homedir());
+const isPublic = process.argv[2] === 'public';
+const place = isPublic ? PUBLIC : LOCAL;
+const settings = readSettings(process.env, homedir(), place);
 const stack = new UatStack(settings);
 
 /** One command at a time: two would swap each other's containers. */
@@ -94,9 +105,45 @@ function wantedCommit(): string {
 /** The keys to run with, once the port is ours to take. */
 async function readyKeys(): Promise<Keys> {
   const kept = stack.keys();
-  const keys = keysFor(kept, settings.port, stack.hasData(), stack.keysFile);
+  const keys = keysFor(kept, settings.port, stack.hasData(), stack.keysFile, place);
   if (stack.isUp() || !(await isBusy(keys.port))) return keys;
-  throw new Error(takenPort(keys.port, stack.holderOf(keys.port), !kept));
+  throw new Error(takenPort(keys.port, stack.holderOf(keys.port), !kept, place));
+}
+
+const outsideAt = outsideFile(process.env, homedir());
+
+/** The public one takes what it shares with prod anew at every update. */
+async function sharedKeys(keys: Keys): Promise<Keys> {
+  if (!isPublic) return keys;
+  const outside = readOutside(outsideAt);
+  if (missing(outside).length > 0) throw new Error('this machine is not set up for it: pnpm uat public setup');
+  const { UAT_LISTEN } = outside as Outside;
+  return withShared(keys, await readShared(outside as Outside), UAT_LISTEN, stack.hasData());
+}
+
+/** Asks for what is not known yet, and keeps it only when Infisical answers with all that is needed. */
+async function setup(): Promise<void> {
+  if (!isPublic) throw new Error('only the public one needs it: pnpm uat public setup');
+  const known: Record<string, string | undefined> = readOutside(outsideAt);
+  const asking = createInterface({ input: process.stdin, output: process.stdout, terminal: false });
+  const answers = asking[Symbol.asyncIterator]();
+  for (const name of missing(known)) {
+    process.stdout.write(`${SETTINGS[name]}: `);
+    const isSecret = name === 'INFISICAL_CLIENT_SECRET' && process.stdin.isTTY;
+    // The terminal shows what is typed; for a secret it is told not to.
+    if (isSecret) execFileSync('stty', ['-echo'], { stdio: 'inherit' });
+    try {
+      known[name] = (await answers.next()).value?.trim();
+    } finally {
+      if (isSecret) execFileSync('stty', ['echo'], { stdio: 'inherit' });
+    }
+    if (isSecret) console.log();
+    if (!known[name]) throw new Error('nothing was kept');
+  }
+  asking.close();
+  await readShared(known as Outside);
+  keepOutside(outsideAt, known as Outside);
+  console.log('uat: set up. Infisical gives the sign-in client and the code key. Next: pnpm uat public update');
 }
 
 /** Keeps what a commit runs with, its compose file, its door and what release.json says, and builds its images. */
@@ -104,7 +151,7 @@ async function prepare(commit: string, keys: Keys): Promise<Release> {
   const sources = unpack(root, commit);
   const headers = pathToFileURL(join(sources, 'packages/game-kit/src/headers.ts')).href;
   const kit = (await import(headers)) as typeof import('../packages/game-kit/src/headers.ts');
-  const gameHeaders = kit.gameFileHeaders(playersOrigin(keys.port));
+  const gameHeaders = kit.gameFileHeaders(playersOrigin(keys.port, place));
   const release = { commit, games: gamesIn(sources), gameHeaders };
   // First what fails in a second, then what takes a minute.
   stack.keepRelease(release, join(sources, 'deploy/compose'));
@@ -129,7 +176,7 @@ async function putBack(before: Release | undefined, keys: Keys, wasUp: boolean, 
 }
 
 async function update(): Promise<void> {
-  const keys = await readyKeys();
+  const keys = await sharedKeys(await readyKeys());
   const commit = wantedCommit();
   const last = stack.installed();
   const before = last && stack.release(last.current);
@@ -153,7 +200,7 @@ async function update(): Promise<void> {
     // A database of this very run holds nothing, and the next one may want another port.
     if (isNew) stack.dropData();
     throw new Error(
-      `${(error as Error).message}\n\n${commit} is not up; ${state}. Mend it on main, then: pnpm uat update`,
+      `${(error as Error).message}\n\n${commit} is not up; ${state}. Mend it on main, then: ${place.command} update`,
     );
   } finally {
     tidy();
@@ -175,7 +222,7 @@ function tidy(): void {
 function tell(commit: string, before: string | undefined, keys: Keys): void {
   sayWhere(commit, keys);
   if (before === undefined) {
-    console.log('uat: let the first player in with: pnpm uat invite');
+    console.log(`uat: let the first player in with: ${place.command} invite`);
     return;
   }
   if (before === commit) return;
@@ -183,26 +230,27 @@ function tell(commit: string, before: string | undefined, keys: Keys): void {
   console.log(news.length === 0 ? `uat: this is a way back from ${before}` : `uat: new since ${before}:`);
   for (const line of listed(news)) console.log(line);
   console.log("uat: the first visit still plays a game's old build, the second the new one (Game Contract §11)");
-  console.log(`uat: the way back, while no migration came between: TOHE_UAT_REF=${before} pnpm uat update`);
+  console.log(`uat: the way back, while no migration came between: TOHE_UAT_REF=${before} ${place.command} update`);
 }
 
 function sayWhere(commit: string, keys: Keys): void {
   console.log(`uat: ${describe(commit)} is up`);
-  console.log(`uat: ${playersOrigin(keys.port)}/play/ (http://localhost:${keys.port} leads there)`);
+  const also = isPublic ? '' : ` (http://localhost:${keys.port} leads there)`;
+  console.log(`uat: ${playersOrigin(keys.port, place)}/play/${also}`);
 }
 
 /** What was brought up last. */
 function current(): Release {
   const last = stack.installed();
   const release = last && stack.release(last.current);
-  if (!release) throw new Error('there is no uat yet: pnpm uat update');
+  if (!release) throw new Error(`there is no uat yet: ${place.command} update`);
   return release;
 }
 
 async function up(): Promise<void> {
   const release = current();
   const keys = await readyKeys();
-  if (!stack.hasData()) throw new Error('its accounts and saves are gone. Begin anew with: pnpm uat reset');
+  if (!stack.hasData()) throw new Error(`its accounts and saves are gone. Begin anew with: ${place.command} reset`);
   // No migrations: its own `update` ran them, and they refuse a database that a later one has been at.
   await stack.swapTo(release, keys);
   sayWhere(release.commit, keys);
@@ -210,7 +258,7 @@ async function up(): Promise<void> {
 
 function down(): void {
   stack.takeDown();
-  console.log('uat: down; accounts and saves stay. Start it again with: pnpm uat up');
+  console.log(`uat: down; accounts and saves stay. Start it again with: ${place.command} up`);
 }
 
 async function reset(): Promise<void> {
@@ -227,11 +275,11 @@ async function reset(): Promise<void> {
   stack.takeDown();
   stack.dropData();
   stack.forgetAll();
-  console.log('uat: all of it is gone. Begin anew with: pnpm uat update');
+  console.log(`uat: all of it is gone. Begin anew with: ${place.command} update`);
 }
 
 function invite(args: readonly string[]): number {
-  if (!stack.isUp()) throw new Error('uat is down: pnpm uat up');
+  if (!stack.isUp()) throw new Error(`uat is down: ${place.command} up`);
   const command = args[0] === 'list' || args[0] === 'revoke' ? args : ['create', ...args];
   return stack.attach('exec', 'api', 'node', 'dist/identity-cli.js', 'invite', ...command);
 }
@@ -239,10 +287,10 @@ function invite(args: readonly string[]): number {
 function status(): void {
   const commit = stack.commitUp() ?? current().commit;
   const isUp = stack.isUp();
-  console.log(`uat: ${describe(commit)} ${isUp ? 'runs' : 'is down: pnpm uat up'}`);
+  console.log(`uat: ${describe(commit)} ${isUp ? 'runs' : `is down: ${place.command} up`}`);
   for (const { name, status } of stack.services()) console.log(`  ${name.padEnd(6)} ${status}`);
   const port = stack.keys()?.port;
-  if (isUp && port) console.log(`uat: ${playersOrigin(port)}/play/`);
+  if (isUp && port) console.log(`uat: ${playersOrigin(port, place)}/play/`);
   let wanted: string;
   try {
     wanted = wantedCommit();
@@ -251,7 +299,7 @@ function status(): void {
     return;
   }
   const more = between(commit, wanted);
-  const brings = more.length === 0 ? 'nothing more' : `${more.length} more; pnpm uat update brings:`;
+  const brings = more.length === 0 ? 'nothing more' : `${more.length} more; ${place.command} update brings:`;
   console.log(`uat: ${settings.ref} has ${brings}`);
   for (const line of listed(more)) console.log(line);
 }
@@ -263,6 +311,7 @@ const commands: Record<string, (args: string[]) => unknown> = {
   reset,
   invite,
   status,
+  setup,
   logs: (args) => stack.attach('logs', '--follow', '--tail', '100', ...args),
 };
 /** Those that change what runs. */
@@ -271,10 +320,10 @@ const ALONE = new Set(['update', 'up', 'down', 'reset']);
 // Leaving by a signal is leaving: what waits for `exit` is done then too.
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(signal, () => process.exit(130));
 
-const [name = '', ...args] = process.argv.slice(2);
+const [name = '', ...args] = process.argv.slice(isPublic ? 3 : 2);
 const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
 if (!command) {
-  console.error(`usage: pnpm uat <${Object.keys(commands).join(' | ')}>`);
+  console.error(`usage: pnpm uat [public] <${Object.keys(commands).join(' | ')}>`);
   process.exit(2);
 }
 try {

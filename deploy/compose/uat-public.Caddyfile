@@ -1,0 +1,26 @@
+# The door of the public uat (ADR-0021; deploy/compose/uat-public.yaml). Plain HTTP on the home network: TLS ends at the
+# gateway before it, which passes on the name that was asked for.
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+http://{$UAT_HOST}:{$UAT_PORT} {
+	@api path /api/* /ws*
+	handle @api {
+		reverse_proxy api:7100
+	}
+	handle {
+		reverse_proxy web:8080
+	}
+}
+
+# Each game on its own origin (ADR-0010); the games server answers 404 for a host that names no game.
+http://*.{$UAT_HOST}:{$UAT_PORT} {
+	reverse_proxy games:8080
+}
+
+http://:{$UAT_PORT} {
+	respond 404
+}
