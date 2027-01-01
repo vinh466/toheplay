@@ -47,6 +47,23 @@ type Seen = (state: State, events: readonly GameEvent[], order?: Command) => boo
  * the bot may lose first; then somebody has to look at it.
  */
 function playedTo(level: Level, isIt: Seen, early = 0, seed = 1): State {
+  const found = soughtIn(level, isIt, early, seed);
+  if (!found) throw new Error(`${level.id} was over before the moment came`);
+  return found;
+}
+
+/** The last wave when most are on the road and the towers shoot. */
+function lastCrowd(level: Level): State {
+  const inLast = ({ wave, shots }: State) => wave === level.waves.length && shots.length > 0;
+  let most = 0;
+  soughtIn(level, (state) => {
+    if (inLast(state)) most = Math.max(most, state.foes.length);
+    return false;
+  });
+  return playedTo(level, (state) => inLast(state) && state.foes.length === most);
+}
+
+function soughtIn(level: Level, isIt: Seen, early = 0, seed = 1): State | undefined {
   const orders: [at: number, order: Command][] = [];
   playerOf(level)('good', seed, { tape: ({ step: at }, order) => orders.push([at, order]) });
   // The same game once more, by its orders: the bot's own keeps no tally, and the player's does.
@@ -63,7 +80,7 @@ function playedTo(level: Level, isIt: Seen, early = 0, seed = 1): State {
     past.push(structuredClone(state));
     if (isIt(state, step(level, state))) return past.at(-1 - early) as State;
     if (past.length > early) past.shift();
-    if (state.phase === 'won' || state.phase === 'lost') throw new Error(`${level.id} was over before the moment came`);
+    if (state.phase === 'won' || state.phase === 'lost') return undefined;
   }
 }
 
@@ -80,16 +97,7 @@ const canRun = (kind: EnemyKind): boolean => ENEMIES[kind].deed?.does === 'runs'
 /** Of every island but the first: nobody has touched it, `<id>`, and its last wave at its fullest, `<id>-dot-cuoi`. */
 const ofEach: readonly (readonly [string, () => unknown])[] = LEVELS.slice(1).flatMap((level) => [
   [level.id, () => saveOf(newGame(level))],
-  [
-    `${level.id}-dot-cuoi`,
-    () =>
-      saveOf(
-        playedTo(
-          level,
-          ({ wave, foes, shots }) => wave === level.waves.length && foes.length >= 10 && shots.length > 0,
-        ),
-      ),
-  ],
+  [`${level.id}-dot-cuoi`, () => saveOf(lastCrowd(level))],
 ]);
 
 /** Each scene by its name. */
