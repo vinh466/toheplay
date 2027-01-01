@@ -24,9 +24,9 @@ name in both languages. **Stop and say so** when
 
 ## 3. What it looks like
 
-1. `client/scene/towers/<kind>.ts`: begin with a copy of the tower that is nearest to yours (`arrow.ts` turns to where
-   it aims, `poison.ts` does not), and its line in `client/scene/looks.ts`. It stands on the stone foot of all
-   (`foot(to)`), and is built of the plain shapes in `client/scene/shapes.ts`. Its **outline** must be unlike the
+1. `client/scene/towers/<kind>.ts`: begin with a copy of the tower that is nearest to yours (`cannon.ts` turns to where
+   it aims, `arrow.ts` and `poison.ts` do not), and its line in `client/scene/looks.ts`. It stands on the stone foot of
+   all (`foot(to)`), and is built of the plain shapes in `client/scene/shapes.ts`. Its **outline** must be unlike the
    others'.
 2. Each level is a little more than the one before: higher, or with one part more. `top` is its height; a test says when
    that is wrong.
@@ -38,15 +38,18 @@ name in both languages. **Stop and say so** when
 
 1. `client/sound/effects.ts`: `shot-<kind>` and `lands-<kind>`, each `like` a sound that is there, at a `rate` of its
    own: 0.8 is heavier, 1.25 lighter. Make no recording.
-2. `client/ui/copy.ts`, in Vietnamese and in English: its name, one word, and one line about what it does, as short as
-   those beside it: on a small phone there is no room for more.
+2. `client/ui/copy.ts`, in Vietnamese and in English: its name, a single word; and one line about what it does, as short
+   as those beside it, for a small phone has no room for more.
 
 On the page its row becomes `MVP`, its English word in brackets behind the name. Where your tower stops an enemy too, a
-test names that enemy: add the word to its row, "Asks for". A last form is no part of this: a tower has three, or none.
+test names that enemy: add the word to its row, "Asks for", as the others stand there (`slings`), if that is what the
+page means too. Where your row says your tower is not for it, numbers and page are at odds: stop, and say it. A last
+form is no part of this: a tower has three, or none.
 
 ## 5. Check
 
 ```sh
+pnpm exec biome check --write games/hex-defense     # lays your files out
 pnpm check                                         # types, words, page, sounds, colours
 pnpm --filter @toheplay/game-hex-defense exec vitest run test/near.test.ts test/scene.test.ts test/figures.test.ts
 ```

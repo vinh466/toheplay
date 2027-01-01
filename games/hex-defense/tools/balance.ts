@@ -6,7 +6,7 @@
 //                                test/balance.json; then seal and write down the known games
 //   --write --all                every level, after a change of the players' or the rules' code, which it cannot see
 //   --quick                      a look at the levels that are new or changed, while their waves take shape: how strong, how
-//                                often won, and by one kind of tower alone. It judges nothing else and writes nothing
+//                                often won, and with or without one kind of tower. It marks what is OUT and writes nothing
 //   --try 'shell.armour=16,…'    the same with other numbers, for this run only
 //   --only first,nga-ba          these levels only; with --write they are played again, changed or not
 //   --open poison                these towers may be built too, though no such land has them yet, for this run only
@@ -18,8 +18,17 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Crew } from '../bots/crew.ts';
 import { type Learnt, learn } from '../bots/practice.ts';
-import { EASIEST, EASY_WINS, findStrength, gradesFor, roughStrengthFor, strengthFor, wonOf } from '../bots/strength.ts';
-import { type Measure, TARGETS } from '../bots/targets.ts';
+import {
+  EASIEST,
+  EASY_WINS,
+  findStrength,
+  gradesFor,
+  hardFor,
+  roughStrengthFor,
+  strengthFor,
+  wonOf,
+} from '../bots/strength.ts';
+import { AS_WISHED, type Measure, missesOf } from '../bots/targets.ts';
 import { HEALTH } from '../content/grades.ts';
 import { isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { RULES } from '../rules/level.ts';
@@ -122,28 +131,51 @@ async function glance({ play }: Crew, { id, place, wish, level, isByHand }: Try)
   const strength = isByHand
     ? level.strength
     : Math.round(await roughStrengthFor((at, games) => play(id, at, 'ordinary', games), wish, level.strength));
-  const rate = async (who: 'ordinary' | 'good', rules: Parameters<Crew['play']>[4]) =>
-    percent(wonOf(await play(id, strength, who, 10, rules)));
-  const hard = { grade: { id: 'hard', percent: level.grades?.hard ?? HEALTH.hard } } as const;
+  const rate = async (who: 'ordinary' | 'good', games: number, rules: Parameters<Crew['play']>[4]) =>
+    percent(wonOf(await play(id, strength, who, games, rules)));
+  // "Khó" comes with the waves as well: what is written in the level was found for those before.
+  const at = (percent: number) => ({ grade: { id: 'hard', percent } }) as const;
+  const hard = await hardFor(async (percent) => wonOf(await play(id, strength, 'ordinary', 20, at(percent))), 0.05);
   const each = async (ask: (kind: TowerKind) => Promise<number>) =>
-    (await Promise.all(level.towers.map(async (kind) => `${kind} ${await ask(kind)}`))).join(', ');
+    await Promise.all(level.towers.map(async (kind) => [kind, await ask(kind)] as const));
+  const but = (kind: TowerKind) => level.towers.filter((other) => other !== kind);
   const [all, weak, alone, aloneAtHard, lacking] = await Promise.all([
-    play(id, strength, 'ordinary', 30),
+    play(id, strength, 'ordinary', FEW),
     play(id, strength, 'weak', 30, { grade: { id: 'easy', percent: EASIEST } }),
-    each((kind) => rate('ordinary', { only: [kind] })),
-    each((kind) => rate('good', { ...hard, only: [kind] })),
-    each((kind) => rate('ordinary', { only: level.towers.filter((other) => other !== kind) })),
+    each((kind) => rate('ordinary', 20, { only: [kind] })),
+    // As often as the whole measure plays it: one game of these twenty is a miss.
+    each((kind) => rate('good', 20, { ...at(hard), only: [kind] })),
+    each((kind) => rate('ordinary', isShooterKind(kind) ? 20 : FEW, { only: but(kind) })),
   ]);
   const lost = all.filter(({ won }) => !won);
   const wins = percent(wonOf(all));
-  console.log(`${place} ${id}: strength ${strength}, of 100 games an ordinary player wins ${wins} (wished ${wish})`);
-  console.log(`  a weak player at the easiest "Dễ" there is: ${percent(wonOf(weak))}    (at least ${100 * EASY_WINS})`);
-  console.log(`  with one kind alone: ${alone}    (each at most ${Math.floor(wins / 2)})`);
-  console.log(`  a good player at "Khó" with one kind alone: ${aloneAtHard}    (each 0)`);
-  console.log(`  without one kind: ${lacking}    (a light: at most ${wins - 10})`);
-  console.log(`  lost to a boss: ${lost.filter(({ isBossThrough }) => isBossThrough).length} of ${lost.length}`);
+  const ofWeak = percent(wonOf(weak));
   const minutes = all.reduce((sum, { steps }) => sum + steps, 0) / all.length / 1200;
-  console.log(`  minutes: ${minutes.toFixed(1)}    (5 to 20)`);
+  const list = (found: readonly (readonly [TowerKind, number])[]) => found.map((one) => one.join(' ')).join(', ');
+  const say = (isOut: boolean, what: string, bounds: string) =>
+    console.log(`  ${isOut ? 'OUT ' : 'ok  '}${what}    (${bounds})`);
+  console.log(`${place} ${id}: strength ${strength}, "Khó" ${hard} percent of it`);
+  say(Math.abs(wins - wish) > AS_WISHED, `of 100 games an ordinary player wins ${wins}`, `wished ${wish}`);
+  say(ofWeak < 100 * EASY_WINS, `a weak player at the easiest "Dễ": ${ofWeak}`, `at least ${100 * EASY_WINS}`);
+  const half = wins / 2;
+  say(
+    alone.some(([, rate]) => rate > half),
+    `with one kind alone: ${list(alone)}`,
+    `each at most ${Math.floor(half)}`,
+  );
+  say(
+    aloneAtHard.some(([, rate]) => rate > 0),
+    `a good player at "Khó" with one kind alone: ${list(aloneAtHard)}`,
+    'each 0',
+  );
+  const most = (kind: TowerKind) => (isShooterKind(kind) ? 0.9 * wins : wins - 10);
+  say(
+    lacking.some(([kind, rate]) => rate > most(kind)),
+    `without one kind: ${list(lacking)}`,
+    `each at most ${Math.floor(0.9 * wins)}, a light ${wins - 10}`,
+  );
+  say(minutes < 5 || minutes > 20, `minutes: ${minutes.toFixed(1)}`, '5 to 20');
+  console.log(`  lost to a boss: ${lost.filter(({ isBossThrough }) => isBossThrough).length} of ${lost.length}`);
 }
 
 const row = (cells: readonly (string | number)[]): string => `| ${cells.join(' | ')} |`;
@@ -224,10 +256,16 @@ console.log('');
 // Some targets ask for all levels together: those that were not played count as they are written down.
 const all = TRIES.flatMap((one) => found.find(({ id }) => id === one.id) ?? known(one) ?? []);
 const others = all.filter((one) => !found.includes(one)).map(({ place, id }) => `${place} ${id}:`);
-for (const { name, missed } of TARGETS) {
-  const wrong = missed(all).filter((line) => !others.some((other) => line.startsWith(other)));
-  console.log(wrong.length === 0 ? `met: ${name}` : `MISSED: ${name}\n${wrong.map((line) => `  ${line}`).join('\n')}`);
-}
+const isOurs = (line: string) => !others.some((other) => line.startsWith(other));
+const { fresh, known: old } = missesOf(all);
+const [wrong, left] = [fresh.filter(isOurs), old.filter(isOurs)];
+for (const line of left) console.log(`known, and left: ${line}`);
+for (const line of wrong) console.log(`MISSED: ${line}`);
+console.log(
+  wrong.length === 0
+    ? 'no new miss'
+    : `${wrong.length} new: \`pnpm check\` is red until the waves, or who gave the work, settle it`,
+);
 console.log(`\n${Math.round((performance.now() - started) / 1000)} s`);
 
 if (write) {

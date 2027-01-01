@@ -1,14 +1,14 @@
 # Recipe: a new island for Hex Defense
 
 A level of the campaign, on a land that is drawn already. You change one file of data, `content/levels/<land>.json`, and
-write no code. Paths here are from `games/hex-defense/`; `balance` and `island` stand for
-`pnpm --filter @toheplay/game-hex-defense balance` and `… island`.
+write no code. Paths here are from `games/hex-defense/`; `balance` and `island` stand for `pnpm --filter
+@toheplay/game-hex-defense balance` and `… island`.
 
 ## 1. Before you begin
 
-Read your level's row in [the table of levels](../../product/games/hex-defense.md#levels): its question, hour, season and
-one new thing. **Stop and say so** when the row names an enemy that `content/units.ts` has not, or anything else the game
-cannot do yet: that is the work of a stronger agent. Ready today: 3.2 `bon-cua`, 3.3 `cau-dai`, 4.1 `rung-ram`, 4.2
+Read your level's row in [the table of levels](../../product/games/hex-defense.md#levels): its question, hour, season
+and one new thing. **Stop and say so** when the row names an enemy that `content/units.ts` has not, or anything else the
+game cannot do yet: that is the work of a stronger agent. Ready today: 3.2 `bon-cua`, 3.3 `cau-dai`, 4.1 `rung-ram`, 4.2
 `thung-lung`.
 
 ## 2. Begin
@@ -28,14 +28,14 @@ In the level's file you change `waves` and `gold`, and nothing else. A wave has 
 in gold. Look at `hem-nui.json` and `song-cau.json` first: waves with a character.
 
 - The first is one kind, few, slowly. Every kind comes alone once before it comes mixed.
-- Mild early, steep late: `health` about 90 for the first three, then a quarter to a third more from wave to wave. A peak
-  in the middle makes the lab weaken everybody, and then one kind of tower is enough. The last wave is told of by those
-  before it.
+- Mild early, steep late: `health` about 90 for the first three, then a quarter to a third more from wave to wave. A
+  peak in the middle makes the lab weaken everybody, and then one kind of tower is enough. The last wave is told of by
+  those before it.
 - Each tower is there for something: crowds for cannon and frost, shells for cannon and poison, runners for bows, brutes
   for poison, or frost with cannon. Ask for two things in the same wave, and no one kind can do it alone.
 - More than one gate: each has its own character. A boss closes the chapter's last level, and no other.
 
-After each change, a look of half a minute to two:
+After each change, a look of a minute or two. It marks each line `ok` or `OUT`:
 
 ```sh
 balance --quick                                           # the levels that changed; give or take 15 of 100
@@ -46,7 +46,7 @@ balance --quick                                           # the levels that chan
 | cannon alone wins too often | longer gaps in the crowds, brutes farther apart, runners in every hard wave |
 | frost alone wins too often | more runners, whom frost cannot hold, and brutes with them |
 | bows alone win too often | more shells, larger crowds |
-| a light is not missed | the hard waves come by night, and not in one dense file |
+| a light is not missed | the hard waves come by night, and not in one dense file; wider gaps alone did not do it |
 | without one kind nothing changes | no wave asks for it: give it one |
 | over 20 minutes, or under 5 | fewer waves or shorter gaps; or the other way |
 | a weak player wins less than 85 at the easiest "Dễ" | from 70 on it is the land, which has little room: leave it and say it. Under 70, fewer in the waves where the lives go: `node tools/waves.ts --only <land>` |
@@ -55,27 +55,32 @@ balance --quick                                           # the levels that chan
 brutes that was 0, but cannons alone had 50; with gaps of 8 to 22 in place of 4 to 14 that was 0 too, and the whole
 measure said the same. Three looks.
 
-Strength is not yours to set: the lab finds it. Stop when every line is within its bounds, or after ten looks: then go on
-with what was best, and say which line is still out.
+The weak player lost its lives there in waves 2 to 6 only, and changes of the late waves hardly moved a number: begin
+with the early ones.
+
+Strength is not yours to set: the lab finds it. Stop when every line is `ok`, or after ten looks: then go on with what
+was best.
 
 ## 4. Measure, look, check
 
 ```sh
-balance --write                                           # once, in the background: 5 to 15 minutes, this level alone
+balance --write                                           # in the background: 5 to 15 minutes, this level alone
 node apps/play/dev/scenes/make.ts hex-defense <land>      # from the root: the island untouched, and its last wave
 pnpm lab shots hex-defense-<land> hex-defense-<land>-dot-cuoi
 pnpm check
 ```
 
-- `MISSED` with your land's name: once more from 3. A miss that names no land, or another one, is not yours; say it.
+- `MISSED`: it is new, and comes of your level, also where it names a tower and no land. Once more from 3, five looks at
+  most, and a second measure. **Still missed: stop there.** Hand the better of the two over as it is, with `pnpm check`
+  red at `test/record.test.ts` and nowhere else, and name the line. Whether the land, the wish or the target gives way
+  is for whoever gave you the work. Change no test and no target.
 - Open the pictures, three sizes: the whole land is there, and the crowd of the last wave can be told apart.
-- Then play two waves: `pnpm dev`, and `pnpm agent dev "scene hex-defense/<land>" see …`
-  ([how](../development.md)).
+- Then play two waves: `pnpm dev`, and `pnpm agent dev "scene hex-defense/<land>" see …` ([how](../development.md)).
 
 ## 5. Your lane, and handing over
 
-`pnpm lane a-new-island <land>` says whether you left it. Of these you write the level's file; the commands write the rest. Not
-another level. If a test fails that is not about your numbers: stop, and say which.
+`pnpm lane a-new-island <land>` says whether you left it. Of these you write the level's file; the commands write the
+rest. Not another level. If a test fails that is not about your numbers: stop, and say which.
 
 ```lane
 games/hex-defense/content/levels/<land>.json

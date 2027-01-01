@@ -47,6 +47,7 @@ On the page its row becomes `MVP`, and the third column names the towers as the 
 ## 5. Check
 
 ```sh
+pnpm exec biome check --write games/hex-defense     # lays your files out
 pnpm check                                         # types, words, page, model
 pnpm --filter @toheplay/game-hex-defense exec vitest run test/models.test.ts test/scene.test.ts test/monsters.test.ts
 ```

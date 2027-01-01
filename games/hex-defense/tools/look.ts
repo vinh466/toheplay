@@ -33,7 +33,7 @@ const picture: Omit<Moment, 'hour'> = {
   ...(isEnemy
     ? { ...crowd(['walker', kind as EnemyKind, 'brute']), fire: 1, towers: [], cell: 190 }
     : {
-        ...{ ...crowd(['walker', 'walker', 'walker']), fire: 40, cell: 150 },
+        ...{ ...crowd(['walker', 'walker', 'walker']), fire: 40, cell: 215, x: 14.7, z: 18.9 },
         towers: ([1, 3, 4] as const).map((q, i) => [q, 12, kind as TowerKind, i + 1] as const),
       }),
   ...{ width: 900, height: 640, isExact: true },

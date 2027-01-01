@@ -82,14 +82,16 @@ const HARDEST = 300;
 export async function gradesFor(weak: Rate, ordinary: Rate): Promise<Readonly<Record<keyof typeof HEALTH, number>>> {
   const findEasy = async () =>
     (await weak(HEALTH.easy)) >= EASY_WINS ? HEALTH.easy : findStrength(weak, EASY_WINS, 0, EASIEST, HEALTH.easy);
-  const findHard = async () => {
-    const { least, most } = HARD_WINS;
-    const wins = await ordinary(HEALTH.hard);
-    // Otherwise as strong as the middle of the two still allows: nearer to an end, luck alone would leave them.
-    return wins >= least && wins <= most ? HEALTH.hard : findStrength(ordinary, (least + most) / 2, 0, 100, HARDEST);
-  };
-  const [easy, hard] = await Promise.all([findEasy(), findHard()]);
+  const [easy, hard] = await Promise.all([findEasy(), hardFor(ordinary)]);
   return { easy, hard };
+}
+
+/** "Khó" alone; for a look, `within` a part of itself. */
+export async function hardFor(ordinary: Rate, within = 0): Promise<number> {
+  const { least, most } = HARD_WINS;
+  const wins = await ordinary(HEALTH.hard);
+  // Otherwise as strong as the middle of the two still allows: nearer to an end, luck alone would leave them.
+  return wins >= least && wins <= most ? HEALTH.hard : findStrength(ordinary, (least + most) / 2, within, 100, HARDEST);
 }
 
 /** A whole number about as many times larger than one as it is smaller than the other. */
