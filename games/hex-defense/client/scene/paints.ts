@@ -94,10 +94,10 @@ const SEASONS: Readonly<Record<Season, Dress>> = {
   },
   /** Rice on terraces: green at the foot of the hill, ripe at its top. */
   harvest: {
-    32: ['#78b46e', '#575a50'],
+    32: ['#82bc74', '#575a50'],
     33: ['#97c95f', '#64574e'],
     34: ['#c2dc62', '#765b50'],
-    35: ['#e4ee74', '#866256'],
+    35: ['#dfe972', '#866256'],
     36: ['#5f9a62', '#2c5c52'],
     37: ['#f0b04e', '#a3602f'],
     38: ['#dd7147', '#8a403a'],
