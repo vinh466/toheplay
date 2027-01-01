@@ -40,7 +40,8 @@ name in both languages. **Stop and say so** when
 2. `client/ui/copy.ts`, in Vietnamese and in English: its name, one word, and one line about what it does, as short as
    those beside it: on a small phone there is no room for more.
 
-On the page its row becomes `MVP`. A last form is no part of this: a tower has three, or none.
+On the page its row becomes `MVP`, its English word in brackets behind the name. Where your tower stops an enemy too, a
+test names that enemy: add the word to its row, "Asks for". A last form is no part of this: a tower has three, or none.
 
 ## 5. Check
 

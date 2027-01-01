@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { natureOf, worstOf } from '../client/hud/foes.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { JOURNEY_WORDS } from '../client/ui/journey-words.ts';
-import { ENEMIES, type EnemyKind, isBoss, TOWERS, type TowerKind } from '../content/units.ts';
+import { ENEMIES, type EnemyKind, isBoss, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { calledBy } from '../rules/deeds.ts';
 
 const page = readFileSync(new URL('../../../docs/product/games/hex-defense.md', import.meta.url), 'utf8');
@@ -15,10 +15,12 @@ const bosses = [...page.matchAll(/^\| \*\*([^*]+)\*\* \| ([^|]+) \| ([^|]+) \| (
 );
 const ALL = Object.keys(ENEMIES) as EnemyKind[];
 const called = new Set(ALL.map((kind) => calledBy(kind)?.kind));
-/** The page's names of the towers there are. A lamp stops nobody by itself. */
-const NAMES: Readonly<Record<string, TowerKind>> = {
-  ...{ bows: 'arrow', cannons: 'cannon', frost: 'frost', poison: 'poison' },
-};
+/** The towers that shoot, each with the word the page has for it: `| **Cung** (bow) |`. */
+const NAMES = (Object.keys(TOWERS) as TowerKind[]).filter(isShooterKind).map((tower) => {
+  const [, name = `no row for ${tower}`] =
+    page.split(`| **${copyFor('vi').towers[tower]}** (`)[1]?.match(/^(\w+)\)/) ?? [];
+  return { name, tower };
+});
 const rows = [...page.matchAll(/^\| (\w+) \| ([^|]+) \| ([^|]+) \| MVP \|$/gm)].map(
   ([, name = '', does = '', asks = '']) => ({
     kind: name.toLowerCase() as EnemyKind,
@@ -32,14 +34,17 @@ describe('what stops an enemy', () => {
     const seen = rows.filter(({ kind }) => Object.hasOwn(ENEMIES, kind));
     const alone = ALL.filter((kind) => !isBoss(kind) && !called.has(kind));
     expect(seen.map(({ kind }) => kind).sort(), 'every enemy is on the page').toEqual(alone.sort());
-    for (const { kind, asks } of seen) {
-      const named = Object.entries(NAMES).flatMap(([name, tower]) => (asks.includes(name) ? [tower] : []));
+    const odds = seen.flatMap(({ kind, asks }) => {
+      const named = NAMES.filter(({ name }) => asks.includes(name)).map(({ name }) => name);
       const { stops = [], isPair } = natureOf(kind);
-      expect({ kind, stops: [...stops].sort(), isPair }).toEqual({
-        ...{ kind, stops: named.sort(), isPair: asks.includes(' with ') },
-      });
-      if (named.length === 0) expect(asks).toContain('any tower');
-    }
+      const counted = NAMES.filter(({ tower }) => stops.includes(tower)).map(({ name }) => name);
+      const isSame = named.join() === counted.join() && isPair === asks.includes(' with ');
+      if (isSame && (named.length > 0 || asks.includes('any tower'))) return [];
+      return [
+        `${kind}: its row asks for "${asks}", the numbers say ${counted.join(isPair ? ' with ' : ', ') || 'any tower'}`,
+      ];
+    });
+    expect(odds, 'docs/product/games/hex-defense.md, Enemies').toEqual([]);
   });
 
   it('and so is what it is good at', () => {
