@@ -1,7 +1,8 @@
 // The first level teaches by being played: one line at a time, beside what it speaks of, gone as soon as that is done.
 // Later a level says the one thing that is new with it, once. All is read off the game as it stands, so nothing of it is
 // in the save, no step can hold anybody up, and whoever knows the game already never sees more than what they have not
-// done yet. After the first lamp the flow no longer asks (game.ts).
+// done yet. Who has built in a game before is not told how one begins, and after the first lamp the flow no longer asks
+// (game.ts).
 import { ENEMIES, type EnemyKind, isShooterKind, type TowerKind } from '../content/units.ts';
 import { allowed, type State } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared } from '../rules/hex.ts';
@@ -25,6 +26,8 @@ export interface Learning {
   readonly chosen: Hex | undefined;
   /** The player has had the whole land on the glass. */
   readonly hasSeenAll: boolean;
+  /** The player has built a tower, in this game or before it. */
+  readonly isBuilder: boolean;
   /** What stands around the chosen cell now, by its id. */
   around(): readonly string[];
 }
@@ -53,11 +56,11 @@ export function lessonOf(learning: Learning): Lesson | undefined {
   return (level === levels[0] ? ofBuilding(learning) : undefined) ?? ofNews(learning);
 }
 
-function ofBuilding({ level, state, me, chosen, around }: Learning): Lesson | undefined {
+function ofBuilding({ level, state, me, chosen, isBuilder, around }: Learning): Lesson | undefined {
   const { towers, wave } = state;
   if (towers.length === 0 && wave === 0) {
     if (!chosen) {
-      const at = goodCell(level);
+      const at = isBuilder ? undefined : goodCell(level);
       return at && { step: 'grass', at };
     }
     // Once a tower is looked at, its card says what the next touch does.

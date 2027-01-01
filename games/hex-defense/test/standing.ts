@@ -234,8 +234,11 @@ export function faults(placed: readonly Placed[], glass: Glass): string[] {
     const button = things.find((thing) => thing.face.as === 'button');
     if (!inside(who, box)) found.push('those who come do not fit their plate');
     if (button && !apart(who, button.box)) found.push('those who come are under the button');
-    const named = 18 + widthOf(face.title, FONTS.wave) + ABOUT.x + ABOUT.size / 2;
+    const named = 18 + widthOf(row.title, FONTS.wave) + ABOUT.x + ABOUT.size / 2;
     if (row.name !== undefined && box.x + named > who.x) found.push('those who come lie on the name of their wave');
+    const name = { x: box.x + 18, y: (row.name ?? box.y + 17) - 9, w: named - 18, h: 18 };
+    if (!inside(name, box)) found.push('the name of the wave leaves the plate');
+    if (button && !apart(name, button.box)) found.push('the name of the wave is under the button');
     if (row.past === undefined) continue;
     const line = { x: box.x + 18, y: row.past - 8, w: widthOf(face.past ?? '', FONTS.about), h: 16 };
     if (!inside(line, box)) found.push('the line of the last wave leaves the plate');

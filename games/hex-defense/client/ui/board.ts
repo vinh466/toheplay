@@ -166,7 +166,9 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
     '0': () => asks.view().showWhole(),
     h: () => asks.view().goHome(),
   };
-  on('keydown', (event) => {
+  // Whatever has the keys: a player with a mouse has just pressed a button, and the land answers all the same. Nothing
+  // that stands on the land needs one of these for itself.
+  document.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || !asks.awake()) return;
     if (DRIVES.has(event.code)) {
       // A key that is still down after a pause goes on.
@@ -182,14 +184,16 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
     const from = asks.chosen();
     const next = from ? walk(asks.map(), from, event.key) : asks.middle();
     if (!next) return;
+    // Or Enter would press the button, and a screen reader would not know that one is on the map now.
+    canvas.focus();
     asks.choose(next);
     asks.reveal(next);
   });
-  on('keyup', (event) => {
+  document.addEventListener('keyup', (event) => {
     if (held.delete(event.code)) drive();
   });
-  // Also when the whole window is left with a key down.
-  on('focusout', release);
+  // Nobody hears a key let go after the window was left.
+  window.addEventListener('blur', release);
 
   const spoken = el('p', 'unseen');
   spoken.setAttribute('aria-live', 'polite');

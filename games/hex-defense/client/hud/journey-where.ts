@@ -9,6 +9,7 @@ import {
   type Font,
   type Glass,
   type Kit,
+  type Placed,
   type Placer,
   type Shape,
   type Sides,
@@ -402,15 +403,18 @@ function balanced(text: string, most: number, font: Font, widthOf: Kit['widthOf'
   return lines;
 }
 
-/** Beside what it speaks of, with a tail that points there; where there is no room, as near as there is. */
+/** How long its lines may be. With the shorter ones it has room between other things on a small phone. */
+const TIP_LINES = [218, 150] as const;
+
+/**
+ * Beside what it speaks of, with a tail that points there; where there is no room, as near as there is. The keep is what
+ * all of it is about, so it stands over that only where there is no other room.
+ */
 function standTip(kit: Kit): void {
   const [tip] = kit.of('tip');
   if (tip?.face.as !== 'tip') return;
   const { left, right, top, bottom, measure, widthOf, placed, put } = kit;
-  const lines = balanced(tip.face.text, 218, FONTS.note, widthOf);
-  const w = Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28;
-  const h = lines.length * 18 + 14;
-  const { at, by } = tip;
+  const { face, at, by, off } = tip;
   const of = placed.find(({ id }) => id === by)?.hit;
   // A block of the land is about so large where one can build.
   const it: Box | undefined = of ?? (at && { x: at.x / measure - 27, y: at.y / measure - 24, w: 54, h: 48 });
@@ -420,30 +424,53 @@ function standTip(kit: Kit): void {
   const [upper, lower] = [Math.min(it.y, plate.y), Math.max(it.y + it.h, plate.y + plate.h)];
   const middle = { x: it.x + it.w / 2, y: it.y + it.h / 2 };
   const held = (value: number, least: number, most: number) => Math.min(Math.max(least, most), Math.max(least, value));
-  const along = held(middle.x - w / 2, left, right - w);
-  const beside = held(middle.y - h / 2, top, bottom - h);
-  const [across, down] = [held(middle.x, along + 18, along + w - 18), held(middle.y, beside + 14, beside + h - 14)];
-  const tail = 9;
+  const shapes = TIP_LINES.map((most) => {
+    const lines = balanced(face.text, most, FONTS.note, widthOf);
+    const w = Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28;
+    const h = lines.length * 18 + 14;
+    const along = held(middle.x - w / 2, left, right - w);
+    const beside = held(middle.y - h / 2, top, bottom - h);
+    const [across, down] = [held(middle.x, along + 18, along + w - 18), held(middle.y, beside + 14, beside + h - 14)];
+    const tail = 9;
+    const above: Box = { x: along, y: upper - h - tail, w, h };
+    const sides = [
+      { box: above, tail: { x: across, y: upper - tail } },
+      { box: { ...above, y: lower + tail }, tail: { x: across, y: lower + tail } },
+      { box: { x: it.x - w - tail, y: beside, w, h }, tail: { x: it.x - tail, y: down } },
+      { box: { x: it.x + it.w + tail, y: beside, w, h }, tail: { x: it.x + it.w + tail, y: down } },
+    ];
+    return { lines, above, sides };
+  });
   const free: Box = { x: left, y: top, w: right - left, h: bottom - top };
-  const isFree = (box: Box) => inside(box, free) && placed.every(({ hit }) => apart(box, hit));
-  const above = { box: { x: along, y: upper - h - tail, w, h }, tail: { x: across, y: upper - tail } };
-  const found = [
-    above,
-    { box: { ...above.box, y: lower + tail }, tail: { x: across, y: lower + tail } },
-    { box: { x: it.x - w - tail, y: beside, w, h }, tail: { x: it.x - tail, y: down } },
-    { box: { x: it.x + it.w + tail, y: beside, w, h }, tail: { x: it.x + it.w + tail, y: down } },
-  ].find(({ box }) => isFree(box));
-  if (found) {
-    put(tip, found.box, { lines, tail: found.tail });
-    return;
+  const keep: Box | undefined = off && {
+    ...{ x: (off.x - off.half) / measure, y: off.top / measure },
+    ...{ w: (2 * off.half) / measure, h: (off.low - off.top) / measure },
+  };
+  /** As near as it gets without lying on anything, nor on any of `also`. */
+  function clearOf(also: readonly Box[]): Pick<Placed, 'box' | 'lines' | 'tail'> | undefined {
+    const isFree = (box: Box) =>
+      inside(box, free) && placed.every(({ hit }) => apart(box, hit)) && also.every((other) => apart(box, other));
+    for (const { lines, sides } of shapes) {
+      const side = sides.find(({ box }) => isFree(box));
+      if (side) return { lines, ...side };
+    }
+    const near = shapes.map(({ lines, above }) => {
+      const box = kit.clear(above, free, also);
+      return { lines, box, far: Math.hypot(box.x - above.x, box.y - above.y) };
+    });
+    const [best] = near.filter(({ box }) => isFree(box)).toSorted((a, b) => a.far - b.far);
+    return best && { lines: best.lines, box: best.box };
   }
-  let box = kit.clear(above.box, free);
+  const find = () => (keep && clearOf([keep])) ?? clearOf([]);
+  let found = find();
   for (const place of SPARE) {
-    if (isFree(box)) break;
+    if (found) break;
     kit.drop(place);
-    box = kit.clear(above.box, free);
+    found = find();
   }
-  put(tip, box, { lines });
+  const [{ lines, above }] = shapes as [(typeof shapes)[number]];
+  const { box, ...more } = found ?? { box: kit.clear(above, free), lines };
+  put(tip, box, more);
 }
 
 export const PLACE_JOURNEY: Placer = {

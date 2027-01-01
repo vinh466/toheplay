@@ -133,9 +133,9 @@ describe('the judge of the machine players', () => {
     for (const form of FORM_IDS) {
       const { of: kind } = formOf(form);
       const all: number[] = [];
-      // Not the gorge: in its densest waves a storm holds sixty at once and does four times what the card's line tells of,
-      // so a machine thinks too little of it there. It wins without, and a person sees what it does.
-      for (const id of ['first', 'nga-ba', 'thung-lung']) {
+      // Not the gorge: in its eighth wave Đóng Băng (`freeze`) does a little more than four times what the card's line tells
+      // of, so a machine thinks too little of it there. It wins without, and a person sees what it does.
+      for (const id of ['first', 'nga-ba', 'duong-tach']) {
         const { level } = tryOf(id);
         const options = { forms: 3, each: 'any', aims: false, open: [] } as const;
         const field = fieldOf({ ...level, options, look: DAY, strength: 10_000_000 });

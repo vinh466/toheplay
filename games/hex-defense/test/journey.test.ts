@@ -7,7 +7,7 @@ import { type Ended, ending, type Isle, islands, scouting, tip } from '../client
 import { PLACE_JOURNEY, seaRoom } from '../client/hud/journey-where.ts';
 import { PLACE_TITLE, title } from '../client/hud/title.ts';
 import { playing, type Seen, type Thing } from '../client/hud/what.ts';
-import { FONTS, type Glass, measureOf, type Placed, stand, standsUpright } from '../client/hud/where.ts';
+import { type Box, FONTS, type Glass, measureOf, type Placed, stand, standsUpright } from '../client/hud/where.ts';
 import { createIslands } from '../client/scene/islands.ts';
 import { createStock } from '../client/scene/isle.ts';
 import { standIns } from '../client/scene/pieces.ts';
@@ -445,4 +445,57 @@ describe('a step of the lesson', () => {
       ...playing(seen, copyFor(locale)),
       tip(words, { at: { x: across * width, y: down * height } }),
     ]);
+
+  it('stands right over the wave it speaks of on phones held upright, with shorter lines beside the small map', () => {
+    for (const locale of LANGUAGES)
+      for (const step of ['gates', 'dark', 'poison', 'runs'] as const)
+        for (const height of [640, 740, 800]) {
+          const glass = { width: 360, height, insets: none, measure: measureOf(360, height, true, 'auto') };
+          const beside = playing({ ...seen, view: SEEN.view }, copyFor(locale));
+          const placed = on([...beside, tip(JOURNEY_WORDS[locale].lesson[step], { by: 'coming' })], glass, locale);
+          const [it, wave] = ['tip', 'coming'].map((id) => placed.find((thing) => thing.id === id)?.box);
+          const air = (wave?.y ?? 0) - (it?.y ?? 0) - (it?.h ?? 0);
+          expect({ locale, step, height, isNear: air > 0 && air < 20 }).toEqual({ locale, step, height, isNear: true });
+        }
+  });
+  /** Where a box of this size has room on the glass, with a little air about it: tried in small steps. */
+  function roomFor({ w, h }: Box, others: readonly Box[], { width, height, insets, measure }: Glass): Box | undefined {
+    const [right, bottom] = [(width - insets.right) / measure - 8, (height - insets.bottom) / measure - 8];
+    for (let x = insets.left / measure + 8; x + w <= right; x += 6)
+      for (let y = insets.top / measure + 8; y + h <= bottom; y += 6)
+        if (others.every((one) => apart({ x: x - 8, y: y - 8, w: w + 16, h: h + 16 }, one))) return { x, y, w, h };
+    return undefined;
+  }
+  it('keeps off the keep wherever that is, as long as there is room elsewhere, and takes nothing away for it', () => {
+    const { gates, large, runs, horn, raise } = JOURNEY_WORDS.vi.lesson;
+    const found: string[] = [];
+    everyGlass((glass, locale, where) => {
+      if (locale !== 'vi') return;
+      const { width, height, measure } = glass;
+      const beside = playing({ ...seen, view: SEEN.view }, copyFor(locale));
+      for (const [says, of] of [
+        ...[gates, runs].map((line) => [line, { by: 'coming' }] as const),
+        [large, { by: 'whole' }],
+        [horn, { by: 'wave' }],
+        [raise, { at: { x: width * 0.5, y: height * 0.5 } }],
+      ] as const)
+        for (let i = 0; i < 25; i++) {
+          // As large as it is where one can choose a cell.
+          const [x, y] = [width * (0.1 + 0.2 * (i % 5)), height * (0.1 + 0.2 * Math.floor(i / 5))];
+          const off = { x, top: y - 50 * measure, low: y + 30 * measure, half: 28 * measure };
+          const keep = { x: x / measure - 28, y: y / measure - 50, w: 56, h: 80 };
+          const placed = on([...beside, tip(says, { ...of, off })], glass, locale);
+          const it = `${where}, keep ${i}, "${says}"`;
+          const bare = on([...beside, tip(says, of)], glass, locale);
+          if (placed.length < bare.length) found.push(`${it}: something is gone`);
+          const box = placed.find(({ id }) => id === 'tip')?.box;
+          // On some glasses what it speaks of has no room, and then it says nothing.
+          if (!box || apart(box, keep)) continue;
+          const others = [keep, ...placed.flatMap(({ id, hit }) => (id === 'tip' ? [] : [hit]))];
+          const room = roomFor(box, others, glass);
+          if (room) found.push(`${it}: there is room at ${room.x} × ${room.y}`);
+        }
+    });
+    expect(found.slice(0, 10)).toEqual([]);
+  });
 });

@@ -16,7 +16,7 @@ import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { roadPoint } from '../rules/map.ts';
 import { copy, FULL, free, lookingAt, stateOf } from './cell.ts';
-import { sceneOn } from './drawing.ts';
+import { pieces, sceneOn } from './drawing.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
 import { apart, faults, inside, widthOf } from './standing.ts';
@@ -417,6 +417,34 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
         expect(panel.parts?.rows, 'the numbers are always there').toBeDefined();
       }
     }
+  });
+
+  it('knows how large the keep is on the glass, by its real model', () => {
+    const { scene } = sceneOn(FIRST_LEVEL.map);
+    scene.resize(360, 640, roomFor({ width: 360, height: 640, insets, measure: 1 }), 1);
+    scene.view.open(false);
+    for (let i = 0; i < 200 && scene.view.moving; i++) scene.view.step(50);
+    const { keep } = FIRST_LEVEL.map;
+    const { x, z } = toWorld(keep.q, keep.r);
+    const { places } = pieces.get('castle');
+    // As it is put on the land (client/scene/land.ts).
+    const [ground, size] = [surfaceAt(FIRST_LEVEL.map, keep) + 0.1, 0.84];
+    const seen = Array.from({ length: places.length / 3 }, (_, i) => {
+      const [right, up, near] = [0, 1, 2].map((axis) => (places[i * 3 + axis] as number) * size) as [
+        number,
+        number,
+        number,
+      ];
+      return scene.onScreen(x + right, z + near, ground + up);
+    });
+    const block = scene.blockAt(keep, []);
+    const over = {
+      left: block.x - block.half - Math.min(...seen.map((at) => at.x)),
+      right: Math.max(...seen.map((at) => at.x)) - block.x - block.half,
+      top: block.top - Math.min(...seen.map((at) => at.y)),
+      low: Math.max(...seen.map((at) => at.y)) - block.low,
+    };
+    for (const [side, by] of Object.entries(over)) expect(Math.abs(by), `${side}: ${by}`).toBeLessThan(6);
   });
 
   it('hides no more of the road in reach than the trial did', () => {

@@ -5,7 +5,7 @@ import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { isPressed } from './hud/what.ts';
 import type { Box } from './hud/where.ts';
-import { surfaceAt, toWorld } from './scene/place.ts';
+import { type Block, surfaceAt, toWorld } from './scene/place.ts';
 import type { LevelScene } from './scene/scene.ts';
 
 /** A finger may be on its way to press again what leads to the whole land, so it goes only this long after one is there. */
@@ -19,6 +19,8 @@ export interface Point {
 export interface Seeing {
   /** In the picture's points. It may lie outside. */
   placeOf(hex: Hex): Point;
+  /** The keep, in the same points. `isAdrift`: the land is being moved, and what keeps off the keep waits for its rest. */
+  keepAt(isAdrift: boolean): Block;
   isSeen(hex: Hex): boolean;
   /** The free cell nearest to the middle of what is not covered. */
   middle(): Hex | undefined;
@@ -63,6 +65,7 @@ export function createSeeing({ level, scene, warn }: SeeingOf): Seeing {
   let wentWhole = false;
   /** The wave whose danger has been told. */
   let warned = 0;
+  let keep: Block | undefined;
 
   const placeOf = ({ q, r }: Hex): Point => {
     const { x, z } = toWorld(q, r);
@@ -70,6 +73,10 @@ export function createSeeing({ level, scene, warn }: SeeingOf): Seeing {
   };
   return {
     placeOf,
+    keepAt(isAdrift) {
+      if (!keep || !isAdrift) keep = scene().blockAt(map.keep, []);
+      return keep;
+    },
     isSeen(hex) {
       const { x, y } = placeOf(hex);
       const { width, height } = scene().view;

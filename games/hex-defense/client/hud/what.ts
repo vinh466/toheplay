@@ -7,6 +7,7 @@ import type { Entry } from '../../rules/entry.ts';
 import type { Phase, State } from '../../rules/game.ts';
 import { UNIT } from '../../rules/hex.ts';
 import type { Hour, Level } from '../../rules/level.ts';
+import type { Block } from '../scene/place.ts';
 import type { Copy } from '../ui/copy.ts';
 import type { Boss } from './boss.ts';
 import type { Icon } from './icons.ts';
@@ -184,6 +185,8 @@ export interface Thing {
   readonly by?: string;
   /** Where what it speaks of or points at would be, in the page's points from the picture's upper left corner. */
   readonly at?: { readonly x: number; readonly y: number };
+  /** For a tip: what of the land it keeps off where there is room elsewhere, in the same points. */
+  readonly off?: Block | undefined;
 }
 
 export interface Seen {

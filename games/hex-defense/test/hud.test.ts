@@ -10,7 +10,7 @@ import { type Glass, MORE, measureOf, roomFor, stand } from '../client/hud/where
 import { SETTING_IDS, SETTINGS } from '../client/settings/list.ts';
 import { createSettings, readSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
-import { FIRST_LEVEL, levelById } from '../content/levels.ts';
+import { FIRST_LEVEL, LEVELS, levelById } from '../content/levels.ts';
 import { entryOf } from '../rules/entry.ts';
 import { type Foe, newGame, type State } from '../rules/game.ts';
 import { UNIT } from '../rules/hex.ts';
@@ -280,6 +280,7 @@ describe('the gates of a wave that comes', () => {
   const seenOf = (level: Level, wave: number): Seen => ({
     ...{ ...FIRST, wave: wave - 1, waves: level.waves.length, coming: level.waves[wave - 1]?.groups ?? [] },
     entryOf: (n) => entryOf(level, n),
+    leaderOf: (n) => leaderOf(level, n),
   });
   const cardOf = (seen: Seen, locale: 'vi' | 'en') => {
     const card = playing(seen, copyFor(locale)).find(({ id }) => id === 'coming');
@@ -294,6 +295,29 @@ describe('the gates of a wave that comes', () => {
     ],
   });
   const [two, three] = ['nga-ba', 'song-cau'].map((id) => levelById(id) as Level) as [Level, Level];
+
+  it('have room in the name of every wave there is, beside those who come and the button, in both languages', () => {
+    const found: string[] = [];
+    const past = {
+      vi: 'Đợt 5: tháp đánh 2154, không con nào lọt',
+      en: 'Wave 5: towers dealt 2154, no one got through',
+    };
+    for (const level of LEVELS)
+      for (let wave = 1; wave <= level.waves.length; wave++)
+        for (const locale of ['vi', 'en'] as const)
+          for (const isTold of [false, true]) {
+            const list = playing({ ...seenOf(level, wave), view: near }, copyFor(locale)).map((thing) =>
+              isTold && thing.face.as === 'coming' ? { ...thing, face: { ...thing.face, past: past[locale] } } : thing,
+            );
+            for (const [width, height, isTouch, insets] of GLASSES)
+              for (const size of ['small', 'auto', 'large'] as const) {
+                const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
+                for (const fault of faults(stand(list, { ...of(glass), pages: new Map() }), glass))
+                  found.push(`${level.id} ${wave}, ${locale}, ${width} × ${height}, ${size}: ${fault}`);
+              }
+          }
+    expect(found).toEqual([]);
+  });
 
   it('are called as one sees them, from the left to the right, in both languages', () => {
     const across = ({ map }: Level) => map.gates.map(({ q, r }) => q + r / 2);

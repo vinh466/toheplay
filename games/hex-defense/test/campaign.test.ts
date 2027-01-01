@@ -5,6 +5,7 @@ import { inspectSaveData, manifestSchema } from '@toheplay/contract';
 import { describe, expect, it } from 'vitest';
 import {
   frontier,
+  hasBuilt,
   isFirstTime,
   islandsOf,
   type Lamps,
@@ -132,6 +133,23 @@ describe('the very first time', () => {
     expect(isFirstTime({ ...none, game: begun() })).toBe(false);
     expect(isFirstTime({ ...none, lamps: held('first') })).toBe(false);
     expect(isFirstTime({ ...none, dropped: true }), 'who loses a game is told so on the title').toBe(false);
+  });
+});
+
+describe('who has built before', () => {
+  it('is told by a lamp or a tower in the save, also in a game that cannot go on', () => {
+    const none = { lamps: {}, game: null };
+    const [bare, built] = [
+      { ...newGame(FIRST_LEVEL), wave: 1 },
+      { ...newGame(FIRST_LEVEL), towers: begun().towers },
+    ];
+    expect(hasBuilt(none)).toBe(false);
+    expect(hasBuilt({ lamps: { first: [] }, game: bare, stranded: { game: { towers: [] } } }), 'a wave alone').toBe(
+      false,
+    );
+    expect(hasBuilt({ ...none, lamps: held('first') })).toBe(true);
+    expect(hasBuilt({ ...none, game: built })).toBe(true);
+    expect(hasBuilt({ ...none, stranded: { game: { towers: [...built.towers] } } })).toBe(true);
   });
 });
 
@@ -342,7 +360,7 @@ describe('a save of a version to come', () => {
     expect(at({ share: 0.5, deep: { of: [1, { by: 1e300 }] }, best: 7 })).toMatchObject({ best: 7 });
     expect(Object.keys(at({ share: 0.5, deep: { of: [1, { by: 1e300 }] } }))).toHaveLength(7);
     // Far too much for this game's share: then only what is known here is kept, and that is whole.
-    const much = at({ log: 'x'.repeat(17_000) });
+    const much = at({ log: 'x'.repeat(50_000) });
     expect(much).toMatchObject({ version: 3, game: null, speed: 4, settings: later.settings, lamps: later.lamps });
     expect(much).not.toHaveProperty('log');
   });
