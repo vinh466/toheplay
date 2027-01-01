@@ -107,6 +107,19 @@ function openWalls(scenery: Scenery, cell: Cell, top = edgeOf(cell)): number {
   return walls;
 }
 
+/** A land this high is a hill of terraces, and not only uneven. */
+const TERRACED = 4;
+/**
+ * Which of its season's four shades the grass of a cell has, 0 to 1. On a hill of terraces it tells how high one is, the
+ * lowest first; elsewhere neighbours only differ a little.
+ */
+export function shadesOf({ cells }: Pick<Scenery, 'cells'>): (cell: Cell) => number {
+  const top = Math.max(...cells.map(({ height }) => height));
+  if (top < TERRACED) return ({ q, r }) => chance(q, r, 2);
+  // The foot of it has a shade of its own, and the steps share the other three.
+  return ({ height }) => (height === 0 ? 0 : Math.min(0.25 + (0.75 * (height - 1)) / (top - 1), 0.99));
+}
+
 /** The shapes a cell is laid into. Without near ones the land is only for a view from afar. */
 type Shapes = (hex: Hex) => { readonly near?: Builder; readonly far: Builder };
 /** So many cells are laid at a step. */
@@ -123,6 +136,7 @@ export function* layGround(roads: GameMap['roads'], scenery: Scenery, pieces: Pi
     return sides;
   };
 
+  const shadeOf = shadesOf(scenery);
   for (const [i, cell] of scenery.cells.entries()) {
     if (i % AT_A_STEP === AT_A_STEP - 1) yield;
     const { near, far } = shapesAt(cell);
@@ -135,12 +149,13 @@ export function* layGround(roads: GameMap['roads'], scenery: Scenery, pieces: Pi
     }
     const y = cell.height * RISE;
     const roll = chance(cell.q, cell.r, 2);
+    const shade = shadeOf(cell);
     const { name, turn } = tileOf(scenery, cell, road, roll);
     /** A tile of the pack with only the walls that can be seen. */
     const tile = (piece: string, top: number) => {
       const [sides, walls] = [sided(piece, turn), openWalls(scenery, cell, top)];
       const keep = (i: number) => sides[i] === ALWAYS || (walls & (1 << (sides[i] as number)) & 0b111111) !== 0;
-      const part = { x, y: top, z, turn: [0, -turn * SIXTH, 0], size: PACK_SIZE, roll, keep } as const;
+      const part = { x, y: top, z, turn: [0, -turn * SIXTH, 0], size: PACK_SIZE, roll: shade, keep } as const;
       for (const to of both) to.put(pieces.get(piece), part);
     };
     tile(name, y);
@@ -149,7 +164,8 @@ export function* layGround(roads: GameMap['roads'], scenery: Scenery, pieces: Pi
     for (let top = y - PACK_SIZE; top > lowest - ROUNDED; top -= PACK_SIZE) tile('grass_bottom', top);
 
     if (road && cell.river) {
-      const part = { x, y, z, turn: [0, -turn * SIXTH, 0], size: PACK_SIZE } as const;
+      // Lighter than the road: from afar a bridge is what one looks for on a land with a river.
+      const part = { x, y, z, turn: [0, -turn * SIXTH, 0], size: PACK_SIZE, paint: 'stone' } as const;
       const bridge = name.endsWith('A') ? 'bridge_A' : 'bridge_B';
       near?.put(pieces.get(bridge), part);
       far.put(pieces.get(bridge, true), part);
@@ -273,7 +289,7 @@ export function buildBlock(scenery: Scenery, pieces: Pieces, hex: Hex): BufferGe
     const roll = chance(cell.q, cell.r, 2);
     const { x, z } = toWorld(cell.q, cell.r);
     const y = cell.height * RISE;
-    to.put(pieces.get('grass'), { x, y, z, size: PACK_SIZE, roll });
+    to.put(pieces.get('grass'), { x, y, z, size: PACK_SIZE, roll: shadesOf(scenery)(cell) });
     if (tileOf(scenery, cell, 0, roll).name === 'grass') blades(to, cell, x, y, z);
   }
   return to.build();

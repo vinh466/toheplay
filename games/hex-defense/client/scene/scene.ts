@@ -148,13 +148,15 @@ export interface SceneOf {
   readonly ground?: Ground | undefined;
   /** Without motion: the view is at once where it would fly to. */
   readonly calm?: boolean;
+  /** The roads that are shown as those the next enemies come by. */
+  readonly leads?: (state: State) => readonly number[];
   /** Told the sky's colour whenever it changes, so the page around the canvas can take it. */
   readonly onSky: (colour: string) => void;
 }
 
 export function createScene(
   renderer: WebGLRenderer,
-  { map, season, pieces, ground, calm = false, onSky }: SceneOf,
+  { map, season, pieces, ground, calm = false, leads, onSky }: SceneOf,
 ): LevelScene {
   const scene = new Scene();
   const camera = createCamera();
@@ -313,6 +315,7 @@ export function createScene(
       ghost.show(next, place.x, foot, place.z);
       actors.draw(state, between, now, {
         isNear,
+        leads: leads?.(state),
         liftOf: block.liftOf,
         film: next && preview?.film,
         head: ghost.head,

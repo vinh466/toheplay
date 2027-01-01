@@ -2,6 +2,7 @@
 // it holds of the graphics card; the page, the HUD and the sound outlive it (game.ts).
 import type { WebGLRenderer } from 'three';
 import type { GradeId } from '../content/grades.ts';
+import { leadsOf } from '../rules/entry.ts';
 import { type Command, command, type GameEvent, type State, start, step } from '../rules/game.ts';
 import type { Hour, Level } from '../rules/level.ts';
 import { type Acting, type ActingLate, type ActingOf, createActing } from './acting.ts';
@@ -98,6 +99,7 @@ export function createPlay({ renderer, level, pieces, ground, calm, isAwake, ...
       pieces: from,
       ground: made,
       calm,
+      leads: (state) => leadsOf(level, state),
       onSky: (sky) => {
         document.documentElement.style.setProperty('--land-sky', sky);
       },

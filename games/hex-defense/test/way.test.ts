@@ -4,8 +4,9 @@ import { Color, type InstancedMesh, Matrix4, MeshBasicMaterial, Scene, type Text
 import { describe, expect, it } from 'vitest';
 import { createActors } from '../client/scene/actors.ts';
 import { alongRoad, surfaceAt, toHex } from '../client/scene/place.ts';
-import { arrow, arrowAt, LEADS, RIM, WAY, WAY_EDGE } from '../client/scene/way.ts';
+import { arrow, arrowAt, COMES, COMES_EDGE, comesAt, FEW, LEADS, RIM, WAY, WAY_EDGE } from '../client/scene/way.ts';
 import { levelById } from '../content/levels.ts';
+import { leadsOf } from '../rules/entry.ts';
 import { type Foe, newGame, type State } from '../rules/game.ts';
 import { UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -110,5 +111,77 @@ describe('a boss in the picture', () => {
     // Its health stands on the glass, not over its head.
     expect(show({ ...boss, distance: LEADS })).toEqual([]);
     expect(show({ ...boss, kind: 'walker', distance: LEADS }).length).toBe(1);
+  });
+});
+
+describe('the arrows at the gates of the next wave', () => {
+  const level = levelById('song-cau') as Level;
+  const { map } = level;
+  const [pale, edge] = [COMES, COMES_EDGE].map((colour) => `#${colour.getHexString()}`) as [string, string];
+
+  it('are a few, each smaller than the one before, and none lies on a gate or the keep', () => {
+    const sizes = Array.from({ length: 12 }, (_, i) => comesAt(i, 30 * UNIT));
+    expect(sizes.filter((size) => size > 0)).toHaveLength(FEW);
+    expect(sizes[0]).toBe(0);
+    for (let i = 2; i <= FEW; i++) expect(sizes[i]).toBeLessThan(sizes[i - 1] as number);
+    expect(comesAt(2, 2 * UNIT)).toBe(0);
+  });
+
+  it('are pale in violet, far from the red of a boss, and seen on a road of any colour', () => {
+    for (let grey = 0; grey <= 255; grey++) {
+      const road = `#${grey.toString(16).padStart(2, '0').repeat(3)}`;
+      expect(Math.max(contrastRatio(pale, road), contrastRatio(edge, road)), road).toBeGreaterThanOrEqual(2.4);
+    }
+    const { r, g, b } = COMES_EDGE;
+    expect(b).toBeGreaterThan(r);
+    expect(contrastRatio(edge, `#${WAY.getHexString()}`)).toBeGreaterThan(1.3);
+    expect(g).toBeGreaterThan(WAY.g);
+  });
+
+  const [flat, other] = [new MeshBasicMaterial(), new MeshBasicMaterial()];
+  const materials = { stone: other, smooth: other, flat, glowing: other, shade: other, showNight: () => {} };
+  const walking = (_: Texture) => new MeshBasicMaterial();
+  const placesIn = (of: Level, state: State, calm: boolean, now: number) => {
+    const root = new Scene();
+    const actors = createActors(root, of.map, pieces, { ...materials, walking }, { value: 1 }, calm);
+    actors.draw(state, 1, now, { liftOf: () => 0, sees: () => true, isNear: true, leads: leadsOf(of, state) });
+    const meshes = (root.children as InstancedMesh[]).filter(({ material, count }) => material === flat && count > 0);
+    return meshes.map((mesh) =>
+      Array.from({ length: mesh.count }, (_, i) => {
+        const [place, colour] = [new Matrix4(), new Color()];
+        mesh.getMatrixAt(i, place);
+        mesh.getColorAt(i, colour);
+        const { x, z } = new Vector3().setFromMatrixPosition(place);
+        return { cell: toHex(x, z), colour: `#${colour.getHexString()}`, place: place.elements.join() };
+      }),
+    );
+  };
+  const at = (wave: number, more: Partial<State> = {}): State => ({ ...newGame(level), wave, ...more });
+  const gatesOf = (wave: number) => [...new Set(level.waves[wave - 1]?.groups.map(({ gate }) => gate))].sort();
+
+  it('lie on the roads from the gates of that wave alone, as long as the game waits for the horn', () => {
+    for (let wave = 0; wave < level.waves.length; wave++) {
+      const [edges, arrows] = placesIn(level, at(wave), false, 1000);
+      expect(edges?.map(({ cell }) => cell)).toEqual(arrows?.map(({ cell }) => cell));
+      expect(new Set(arrows?.map(({ colour }) => colour))).toEqual(new Set([pale]));
+      expect(new Set(edges?.map(({ colour }) => colour))).toEqual(new Set([edge]));
+      const gates = gatesOf(wave + 1);
+      const roads = gates.map((gate) => map.roads[map.gates[gate]?.roads[0] as number] as Road);
+      for (const { cells } of roads)
+        for (const cell of cells.slice(1, FEW + 1)) expect(arrows?.map((one) => one.cell)).toContainEqual(cell);
+      expect(arrows).toHaveLength(roads.length * FEW);
+    }
+    expect(placesIn(level, at(1, { phase: 'wave' }), false, 1000)).toEqual([]);
+    expect(placesIn(level, at(level.waves.length, { phase: 'won' }), false, 1000)).toEqual([]);
+  });
+
+  it('do not move, for whoever wants motion too', () => {
+    const lie = (calm: boolean, now: number) => placesIn(level, at(0), calm, now);
+    expect(lie(false, 5000)).toEqual(lie(false, 1000));
+    expect(lie(true, 0)).toEqual(lie(false, 1000));
+  });
+
+  it('are not there on a land with one gate', () => {
+    expect(placesIn(LEVEL, newGame(LEVEL), false, 1000)).toEqual([]);
   });
 });

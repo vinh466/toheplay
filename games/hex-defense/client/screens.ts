@@ -2,6 +2,7 @@
 // the rules and the words into the lists of hud/journey.ts. Pure. In the late file (late.ts).
 import type { GradeId } from '../content/grades.ts';
 import { lampsAt } from '../content/lamps.ts';
+import { entryOf } from '../rules/entry.ts';
 import type { State } from '../rules/game.ts';
 import { gradeIn } from '../rules/grade.ts';
 import type { Hex } from '../rules/hex.ts';
@@ -86,7 +87,11 @@ export function ended({ levels, isAll, level, state }: Over, isCounted: boolean,
 
 /** What the next wave brings, in full. */
 export function scouted(level: Level, { wave }: State, copy: Copy): Thing[] {
-  const of = { hourOf: (n: number) => hourOf(level.look, n), leaderOf: (n: number) => leaderOf(level, n) };
+  const of = {
+    hourOf: (n: number) => hourOf(level.look, n),
+    leaderOf: (n: number) => leaderOf(level, n),
+    entryOf: (n: number) => entryOf(level, n),
+  };
   return scouting(level.waves[wave]?.groups ?? [], wave + 1, level.towers, copy, of);
 }
 

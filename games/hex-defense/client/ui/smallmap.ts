@@ -34,7 +34,14 @@ export interface Seeing {
   readonly seen: Place & { readonly across: number; readonly down: number };
 }
 
-const GRASS: Readonly<Record<Season, string>> = { green: '#5d9a5a', autumn: '#a8894a', snow: '#dfe3f0' };
+const GRASS: Readonly<Record<Season, string>> = {
+  green: '#5d9a5a',
+  'early-autumn': '#8fae58',
+  harvest: '#b9a552',
+  autumn: '#a8894a',
+  'late-autumn': '#8d8f8c',
+  snow: '#dfe3f0',
+};
 const GROUND: Readonly<Record<Exclude<Ground, 'grass'>, string>> = {
   road: '#e8c9b2',
   tree: '#2c6b55',

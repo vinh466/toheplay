@@ -56,6 +56,8 @@ export interface Part extends Where {
 export interface PackPart extends Where {
   /** 0 to 1: which of the greens its grass and leaves have. */
   readonly roll?: number;
+  /** All of it in this colour, and not in those it comes with. */
+  readonly paint?: Paint;
   /** Whether a triangle is wanted. */
   readonly keep?: (triangle: number) => boolean;
 }
@@ -142,14 +144,15 @@ export function builder({ round = false } = {}): Builder {
       const to = corners.room(count);
       for (let i = 0; i < count; i++) corners.list[to + i] = first + (order?.[i] ?? i);
     },
-    put(piece, { roll = 0, keep, ...where } = {}) {
+    put(piece, { roll = 0, paint, keep, ...where } = {}) {
       if (round) throw new Error("the pack's pieces have flat faces");
       placed(where);
       const count = piece.places.length / 3;
       const first = putPlaces(piece.places, count);
       const at = tones.room(count * 4);
+      const column = paint && columnOf(paint);
       for (let i = 0; i < count; i++) {
-        tones.list[at + i * 4] = packColumn(piece.tones[i * 2] as number, roll);
+        tones.list[at + i * 4] = column ?? packColumn(piece.tones[i * 2] as number, roll);
         tones.list[at + i * 4 + 1] = piece.tones[i * 2 + 1] as number;
         tones.list[at + i * 4 + 2] = tones.list[at + i * 4 + 3] = 0;
       }

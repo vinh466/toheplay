@@ -1,5 +1,6 @@
 // The way a boss will go: while it comes in, red arrows run once along its road, from its gate to the keep. Read off how
-// far it has walked and nothing else: so they stand still in a pause, and are the same after a save.
+// far it has walked and nothing else: so they stand still in a pause, and are the same after a save. And the gates of the
+// wave that comes, on a land with more than one: a few pale arrows lie there as long as the game waits for the horn.
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import { UNIT } from '../../rules/hex.ts';
 
@@ -9,6 +10,10 @@ import { UNIT } from '../../rules/hex.ts';
  */
 export const WAY = new Color('#8e0a24');
 export const WAY_EDGE = new Color('#fffaf5');
+
+/** Pale, in the violet of a gate: a boss alone is red. */
+export const COMES = new Color('#fff6e8');
+export const COMES_EDGE = new Color('#65519e');
 
 /** They have run through when it has come so far. */
 export const LEADS = 2.5 * UNIT;
@@ -27,6 +32,15 @@ export function arrowAt(cell: number, length: number, distance: number, calm: bo
   // It comes quickly and goes slowly.
   return Math.max(0, Math.min(1, 2 * behind, 2 * (1 - behind / LONG)));
 }
+
+/** So many of them lie before a gate. */
+export const FEW = 5;
+/**
+ * How large the one so many cells from its gate is: each is a little smaller than the one before. They only lie there, for
+ * whoever wants motion too: between waves nothing is drawn.
+ */
+export const comesAt = (cell: number, length: number): number =>
+  cell < 1 || cell > FEW || cell * UNIT >= length ? 0 : 1 - 0.11 * (cell - 1);
 
 /** Half of how thick a stroke is, and how far the pale edge reaches beyond it. */
 const THICK = 0.12;

@@ -76,9 +76,32 @@ const OWN_FIRST = 40;
 
 /** What is dressed otherwise than usual, by its square. */
 export type Dress = Readonly<Record<number, Two>>;
-/** What another season dresses otherwise. */
+/**
+ * What another season dresses otherwise. On a hill of terraces the four of grass are its steps, the lowest first
+ * (`shadesOf` in land.ts).
+ */
 const SEASONS: Readonly<Record<Season, Dress>> = {
   green: {},
+  /** Straw in the grass, the first yellow leaves, and much that is green still. */
+  'early-autumn': {
+    32: ['#a5c869', '#655850'],
+    33: ['#b6d070', '#6d5d52'],
+    34: ['#c6d87a', '#746254'],
+    35: ['#98bf68', '#5f544e'],
+    36: ['#5ea765', '#2a655a'],
+    37: ['#f2cb52', '#b0763a'],
+    38: ['#eda345', '#9a5a38'],
+  },
+  /** Rice on terraces: green at the foot of the hill, ripe at its top. */
+  harvest: {
+    32: ['#78b46e', '#575a50'],
+    33: ['#97c95f', '#64574e'],
+    34: ['#c2dc62', '#765b50'],
+    35: ['#e4ee74', '#866256'],
+    36: ['#5f9a62', '#2c5c52'],
+    37: ['#f0b04e', '#a3602f'],
+    38: ['#dd7147', '#8a403a'],
+  },
   autumn: {
     32: ['#b3a45c', '#57404f'],
     33: ['#a89a56', '#523d4c'],
@@ -87,6 +110,16 @@ const SEASONS: Readonly<Record<Season, Dress>> = {
     36: ['#e58b3d', '#8c3a34'],
     37: ['#efb046', '#a3552f'],
     38: ['#d35f3c', '#7c2f36'],
+  },
+  /** The last of it: moss on the ground, straw on the ledges, rock the colour of heather, and red maples. */
+  'late-autumn': {
+    32: ['#94e084', '#56605e'],
+    33: ['#cadc88', '#655e66'],
+    34: ['#b9a9a6', '#675a80'],
+    35: ['#d2bdb8', '#786890'],
+    36: ['#d2404f', '#742848'],
+    37: ['#ec7452', '#98404a'],
+    38: ['#ab2f50', '#5c2242'],
   },
   snow: {
     32: ['#eef3fb', '#77729c'],

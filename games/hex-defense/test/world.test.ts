@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { boundsOf } from '../client/scene/camera.ts';
 import { dress } from '../client/scene/dress.ts';
-import { buildLand, withIslets } from '../client/scene/land.ts';
-import { COLUMNS, createPalette, packColumn, ROWS } from '../client/scene/paints.ts';
+import { buildBlock, buildLand, shadesOf, withIslets } from '../client/scene/land.ts';
+import { COLUMNS, columnOf, createPalette, packColumn, ROWS } from '../client/scene/paints.ts';
 import { loadPieces, standIns } from '../client/scene/pieces.ts';
 import { alongRoad, RISE, SEA, surfaceAt, toHex, toWorld } from '../client/scene/place.ts';
 import { readPieces } from '../client/scene/reader.ts';
@@ -141,6 +141,68 @@ describe.each(LANDS)('the land of $name', ({ map }) => {
   });
 });
 
+describe('a river', () => {
+  const { map } = LANDS.find(({ name }) => name === 'song-cau') as (typeof LANDS)[number];
+
+  it('runs into the sea without an edge: as deep as the shallows all the way, and surf breaks only at its mouths', () => {
+    const { dots, wide, left, top, each } = shoreOf(withIslets(map), real, boundsOf(map));
+    const depthAt = ({ x, z }: { x: number; z: number }) =>
+      ((dots[Math.round((z - top) * each - 0.5) * wide + Math.round((x - left) * each - 0.5)] ?? 0) / 255) * DEEP;
+    const water = map.cells.filter((cell) => cell.river && cell.ground === 'river');
+    expect(water.length).toBeGreaterThan(20);
+    for (const cell of water) {
+      const depth = depthAt(toWorld(cell.q, cell.r));
+      const isMouth = DIRECTIONS.some((side) => !map.byKey.has(hexKey({ q: cell.q + side.q, r: cell.r + side.r })));
+      // The line of surf is drawn up to one cell off the land (water.ts).
+      expect(depth, hexKey(cell)).toBeGreaterThan(isMouth ? 0.5 : 1.1);
+      expect(depth, hexKey(cell)).toBeLessThan(2);
+    }
+  });
+
+  it('has bridges lighter than any road, near and far', () => {
+    const tonesOf = (shape: 'near' | 'far') =>
+      buildLand(map, withIslets(map), real).flatMap((square) => {
+        const tone = square[shape].getAttribute('tone');
+        return Array.from({ length: tone.count }, (_, i) => tone.getX(i));
+      });
+    for (const shape of ['near', 'far'] as const) expect(tonesOf(shape), shape).toContain(columnOf('stone'));
+  });
+});
+
+describe('the grass', () => {
+  const landNamed = (name: string) =>
+    withIslets((LANDS.find((one) => one.name === name) as (typeof LANDS)[number]).map);
+
+  it('tells by its shade how high one is on a hill of terraces, and only there', () => {
+    const hill = landNamed('doi-bac-thang');
+    const shadeOf = shadesOf(hill);
+    const columns = new Map<number, Set<number>>();
+    for (const cell of hill.cells) {
+      const own = columns.get(cell.height) ?? new Set();
+      columns.set(cell.height, own.add(packColumn(16, shadeOf(cell))));
+    }
+    const steps = [...columns].sort(([a], [b]) => a - b).map(([, own]) => [...own]);
+    expect(steps.map((own) => own.length)).toEqual(steps.map(() => 1));
+    const shades = steps.map(([own]) => own as number);
+    expect(shades).toEqual(shades.toSorted((a, b) => a - b));
+    expect(new Set(shades).size).toBe(4);
+    const flat = landNamed('mong-ngua');
+    const mixed = shadesOf(flat);
+    const low = flat.cells.filter(({ height }) => height === 0);
+    expect(new Set(low.map((cell) => packColumn(16, mixed(cell)))).size).toBe(4);
+  });
+
+  it('keeps its shade when its cell is chosen', () => {
+    const hill = landNamed('doi-bac-thang');
+    const top = hill.cells.find(
+      ({ height, ground }) => height === 5 && ground === 'grass',
+    ) as (typeof hill.cells)[number];
+    const tone = buildBlock(hill, real, top).getAttribute('tone');
+    const columns = new Set(Array.from({ length: tone.count }, (_, i) => tone.getX(i)));
+    expect(columns).toContain(packColumn(16, shadesOf(hill)(top)));
+  });
+});
+
 describe('the pieces', () => {
   it('that the land asks for are there, and as stand-ins too', () => {
     const plain = standIns();
@@ -228,7 +290,7 @@ describe('the picture of colours', () => {
       return dotsOf(palette);
     };
     const all = SEASONS.flatMap((season) => HOURS.map((hour) => painted(hour, hour, 1, season).join()));
-    expect(new Set(all).size).toBe(9);
+    expect(new Set(all).size).toBe(SEASONS.length * HOURS.length);
     // The pack's own grass goes with the hour, not only what is ours.
     const grass = (hour: (typeof HOURS)[number]) =>
       painted(hour, hour, 1, 'green').slice(...[0, 4].map((n) => packColumn(16, 0) * 4 + n));
