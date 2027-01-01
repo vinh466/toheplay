@@ -21,6 +21,8 @@ and where to stop. When your task is one of these, go there and skip the read or
 | --- | --- |
 | A new small game | [docs/guides/recipes/a-new-game.md](docs/guides/recipes/a-new-game.md) |
 | A new island (level) for Hex Defense | [docs/guides/recipes/a-new-island.md](docs/guides/recipes/a-new-island.md) |
+| A new enemy for Hex Defense | [docs/guides/recipes/a-new-enemy.md](docs/guides/recipes/a-new-enemy.md) |
+| A new tower for Hex Defense | [docs/guides/recipes/a-new-tower.md](docs/guides/recipes/a-new-tower.md) |
 
 ## Read order
 

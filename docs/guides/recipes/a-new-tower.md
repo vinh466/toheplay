@@ -1,0 +1,63 @@
+# Recipe: a new tower for Hex Defense
+
+A tower that shoots and differs by its numbers and its look. You write six short pieces; the types and the tests name
+each place that waits for one. Paths are from `games/hex-defense/`; a command in `code` stands for
+`pnpm --filter @toheplay/game-hex-defense <command>`.
+
+## 1. Before you begin
+
+Its row in [Towers](../../product/games/hex-defense.md#towers) must say, in numbers for each of its three levels: cost,
+reach, seconds between two shots, damage, and what its hit does (a group, frost, poison); what it is best against; its
+name in both languages. **Stop and say so** when
+
+- a number is missing: you do not make one up;
+- it does something no tower does yet (makes others faster, blocks the road). That is a rule, and the work of a stronger
+  agent;
+- there are six towers already. More do not fit on a small phone.
+
+## 2. Numbers first
+
+1. `content/units.ts`: its name in `ShooterKind`, its three rows in `TOWERS`. A second is 20 steps: `wait` and `flight`
+   are in steps.
+2. `pnpm check`. It fails, and that is your list: `looks.ts`, `effects.ts`, `copy.ts` and `sounds.ts`, each with the
+   line. Every error is yours.
+
+## 3. What it looks like
+
+1. `client/scene/towers/<kind>.ts`: begin with a copy of the tower that is nearest to yours (`arrow.ts` turns to where
+   it aims, `poison.ts` does not), and its line in `client/scene/looks.ts`. It stands on the stone foot of all
+   (`foot(to)`), and is built of the plain shapes in `client/scene/shapes.ts`. Its **outline** must be unlike the others'.
+2. Each level is a little more than the one before: higher, or with one part more. `top` is its height; a test says when
+   that is wrong.
+3. `chart` are two colours, for a light plate and a dark one. A test says when somebody who sees few colours would take
+   them for another tower's. Violet is free: `#7361e4` for the dark one, a darker one for the light.
+4. `look <kind>` takes two pictures in a few seconds, by day and by night, of all three levels shooting. Open them.
+
+## 4. What it sounds like, and what is said of it
+
+1. `tools/sounds.ts`: `shot-<kind>` and `lands-<kind>`, of the recordings that are there; begin with those of the tower
+   nearest to yours and change the `rate`. Their loudness is in `client/sound/effects.ts`. Then
+   `node tools/bake-sounds.ts`.
+2. `client/ui/copy.ts`, in Vietnamese and in English: its name, one word, and one line about what it does, as short as
+   those beside it: on a small phone there is no room for more.
+
+On the page its row becomes `MVP`. A last form is no part of this: a tower has three, or none.
+
+## 5. Check
+
+```sh
+pnpm check                                         # types, words, page, sounds, colours
+pnpm --filter @toheplay/game-hex-defense exec vitest run test/near.test.ts test/scene.test.ts test/figures.test.ts
+```
+
+No level has it yet, and none has to: a level names its towers, and it comes to players with an island
+([recipe](a-new-island.md)). Do not put it into a level that is there; that changes a game people have won. Whether it
+is worth its price, the lab says then.
+
+## 6. Your lane, and handing over
+
+Yours: `content/units.ts` (your rows), `client/scene/towers/<kind>.ts`, `looks.ts`, `client/sound/` (your two sounds and
+what the command wrote), `tools/sounds.ts`, `client/ui/copy.ts`, its row on the page. Not yours: `rules/`, `bots/`,
+`client/hud/`, other towers' numbers, a test. If a test fails that is not about your tower: stop, and say which.
+
+Say what one builds it for, in one sentence; the two pictures; what you did not check.
