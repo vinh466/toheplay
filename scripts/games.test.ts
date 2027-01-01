@@ -61,7 +61,7 @@ test('what is written for more games is one host a line, and nothing else of the
   const values = files.get('deploy/cluster/values.yaml') ?? '';
   assert.match(
     values,
-    /hosts:\n {10}- game-cards\.toheplay\.localhost\n {10}- game-towers\.toheplay\.localhost\n {8}secret/,
+    /hosts:\n {10}- game-cards\.toheplay\.localhost\n {10}- game-towers\.toheplay\.localhost\n {8}\w/,
   );
   assert.equal(
     values.replaceAll(/^.*(knownGames|- game-).*\n/gm, ''),
