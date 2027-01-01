@@ -21,14 +21,6 @@ import { gameBuilds, gamesToCheck, type Request, readRequest, selfTestReason } f
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const kit = join(root, 'packages/game-kit');
 
-/** The element the kit taps to make each game save. A game that declares `save` needs one. */
-const TAPS: Readonly<Record<string, string>> = {
-  hello: '#tap',
-  'hello-whole': '#tap',
-  'tap-merge': '#board',
-  'hex-defense': '#speed',
-};
-
 function fail(message: string): never {
   console.error(`conformance: ${message}`);
   process.exit(2);
@@ -72,7 +64,7 @@ if (parts.includes('self-test')) {
 
 if (parts.includes('games')) {
   const builds = games.flatMap((id) => gameBuilds(root, id));
-  const taps = builds.flatMap(({ id }) => (TAPS[id] ? ['--tap', `${id}=${TAPS[id]}`] : []));
+  const taps = builds.flatMap(({ id, savesAt }) => (savesAt ? ['--tap', `${id}=${savesAt}`] : []));
   run('src/cli.ts', [...taps, ...builds.map(({ dist }) => dist), ...passThrough]);
 }
 

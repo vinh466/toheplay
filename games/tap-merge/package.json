@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "toheplay": {
+    "savesAt": "#board"
+  },
   "scripts": {
     "build": "vite build && tohe-game-sw dist",
     "typecheck": "tsc -p tsconfig.json",

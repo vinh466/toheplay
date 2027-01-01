@@ -37,19 +37,48 @@ export function gamesToCheck(root: string, named: readonly string[]): string[] {
 }
 
 /**
+ * The element the kit taps to make a game save, `toheplay.savesAt` of its package.json; a variant has its game's. The
+ * kit taps it three times in a row, so it stays there and takes a touch whatever the first one did.
+ */
+export function savesAt(root: string, id: string): string | undefined {
+  const own = JSON.parse(readFileSync(join(root, 'games', id, 'package.json'), 'utf8')) as {
+    toheplay?: { savesAt?: string };
+  };
+  const { capabilities } = JSON.parse(readFileSync(join(root, 'games', id, 'game.json'), 'utf8')) as {
+    capabilities?: readonly string[];
+  };
+  const selector = own.toheplay?.savesAt;
+  if (!selector && capabilities?.includes('save')) {
+    throw new Error(
+      `games/${id} saves, and nothing says how: give its package.json "toheplay": { "savesAt": "#<id>" }, an element ` +
+        'that makes it save when it is tapped, and can be tapped three times in a row',
+    );
+  }
+  return selector;
+}
+
+export interface Build {
+  readonly id: string;
+  /** From the root. */
+  readonly dist: string;
+  readonly savesAt: string | undefined;
+}
+
+/**
  * The builds to check for one game, as paths from the root: its own, and each variant of it that only tests use
  * (`games/<id>/variants/<name>/`, such as the hello that holds the whole screen). A variant with no build is an error.
  */
-export function gameBuilds(root: string, id: string): { readonly id: string; readonly dist: string }[] {
+export function gameBuilds(root: string, id: string): Build[] {
   const variants = join('games', id, 'variants');
   const names = existsSync(join(root, variants)) ? readdirSync(join(root, variants)).sort() : [];
+  const selector = savesAt(root, id);
   return [
-    { id, dist: join('games', id, 'dist') },
+    { id, dist: join('games', id, 'dist'), savesAt: selector },
     ...names.map((name) => {
       const dist = join(variants, name, 'dist');
       const manifest = join(root, dist, 'game.json');
       if (!existsSync(manifest)) throw new Error(`${dist} has no game.json: build it first (pnpm build)`);
-      return { id: (JSON.parse(readFileSync(manifest, 'utf8')) as { id: string }).id, dist };
+      return { id: (JSON.parse(readFileSync(manifest, 'utf8')) as { id: string }).id, dist, savesAt: selector };
     }),
   ];
 }

@@ -4,13 +4,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { type Git, gameBuilds, gamesToCheck, PARTS, readRequest, selfTestReason } from './conformance-plan.ts';
+import { type Git, gameBuilds, gamesToCheck, PARTS, readRequest, savesAt, selfTestReason } from './conformance-plan.ts';
 
 function repository(games: Readonly<Record<string, boolean>>): string {
   const root = mkdtempSync(join(tmpdir(), 'toheplay-plan-'));
   for (const [id, built] of Object.entries(games)) {
     mkdirSync(join(root, 'games', id, 'dist'), { recursive: true });
-    writeFileSync(join(root, 'games', id, 'game.json'), JSON.stringify({ id }));
+    writeFileSync(join(root, 'games', id, 'game.json'), JSON.stringify({ id, capabilities: ['save'] }));
+    writeFileSync(join(root, 'games', id, 'package.json'), JSON.stringify({ toheplay: { savesAt: `#${id}` } }));
     if (built) writeFileSync(join(root, 'games', id, 'dist/game.json'), '{}');
   }
   return root;
@@ -49,10 +50,19 @@ test("a game's variants are checked with it, and one with no build stops the run
   assert.throws(() => gameBuilds(root, 'one'), /games\/one\/variants\/whole\/dist has no game\.json/);
   writeFileSync(join(variant, 'dist/game.json'), '{"id":"one-whole"}');
   assert.deepEqual(gameBuilds(root, 'one'), [
-    { id: 'one', dist: 'games/one/dist' },
-    { id: 'one-whole', dist: 'games/one/variants/whole/dist' },
+    { id: 'one', dist: 'games/one/dist', savesAt: '#one' },
+    { id: 'one-whole', dist: 'games/one/variants/whole/dist', savesAt: '#one' },
   ]);
-  assert.deepEqual(gameBuilds(root, 'two'), [{ id: 'two', dist: 'games/two/dist' }]);
+  assert.deepEqual(gameBuilds(root, 'two'), [{ id: 'two', dist: 'games/two/dist', savesAt: '#two' }]);
+});
+
+test('a game that saves and does not say how is told what to write; one that does not save need not say', (t) => {
+  const root = repository({ one: true });
+  t.after(() => rmSync(root, { recursive: true }));
+  writeFileSync(join(root, 'games/one/package.json'), '{}');
+  assert.throws(() => savesAt(root, 'one'), /games\/one saves, and nothing says how: give its package\.json/);
+  writeFileSync(join(root, 'games/one/game.json'), JSON.stringify({ id: 'one', capabilities: [] }));
+  assert.equal(savesAt(root, 'one'), undefined);
 });
 
 test('the self-test runs in CI, when something it depends on changed, and when git cannot tell', () => {

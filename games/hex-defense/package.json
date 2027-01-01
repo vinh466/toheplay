@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "toheplay": {
+    "savesAt": "#speed"
+  },
   "scripts": {
     "build": "vite build && tohe-game-sw dist",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.pure.json",
