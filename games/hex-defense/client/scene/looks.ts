@@ -13,13 +13,13 @@ import { arrow } from './towers/arrow.ts';
 import { cannon } from './towers/cannon.ts';
 import { frost } from './towers/frost.ts';
 import { lamp } from './towers/lamp.ts';
+import { poison } from './towers/poison.ts';
 
 export const TOWER_LOOKS: Readonly<Record<ShooterKind, ShooterLook> & Record<LighterKind, TowerLook>> = {
   arrow,
   cannon,
   frost,
-  // Until it has its own.
-  poison: frost,
+  poison,
   lamp,
 };
 export const ENEMY_LOOKS: Readonly<Record<EnemyKind, EnemyLook>> = {

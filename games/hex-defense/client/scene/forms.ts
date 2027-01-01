@@ -3,10 +3,11 @@
 import { Color } from 'three';
 import type { FormId } from '../../content/forms.ts';
 import { ICE } from './colours.ts';
-import type { FormLook, ShotLook } from './look.ts';
+import type { FormLook, ShotLook, TowerForm } from './look.ts';
 import { bolt, owl, rain } from './towers/forms/arrow.ts';
 import { cluster, great, oil } from './towers/forms/cannon.ts';
 import { brittle, freeze, storm } from './towers/forms/frost.ts';
+import { poison } from './towers/forms/poison.ts';
 import { BLAST } from './towers/parts.ts';
 
 export { createWorkings } from './workings.ts';
@@ -45,3 +46,9 @@ const SHAPES = { ...{ rain, bolt, owl }, ...{ oil, great, cluster }, ...{ storm,
 export const FORM_LOOKS = Object.fromEntries(
   Object.entries(SHAPES).map(([id, shape]) => [id, { ...shape, shot: SHOTS[id as FormId] }]),
 ) as Readonly<Record<FormId, FormLook>>;
+
+/** All looks of this file by the names that formed.ts asks for. */
+export const LATE: Readonly<Record<string, TowerForm | undefined>> = {
+  ...FORM_LOOKS,
+  ...Object.fromEntries(poison.map((form, level) => [`poison-${level}`, form])),
+};

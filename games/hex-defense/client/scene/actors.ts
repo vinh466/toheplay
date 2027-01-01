@@ -47,6 +47,8 @@ const HEALTH_BACK = new Color('#141a30');
 const TINY = 0.3;
 /** A slowed enemy: more than white in blue, so it turns cold and keeps something of its own colour. */
 const COLD = new Color(0.75, 1.25, 1.9);
+/** One with poison in it: paler, and green. */
+const SICK = new Color(0.72, 1.3, 0.62);
 /** One who was just struck: brighter than it is. */
 const HURT = new Color(1.6, 1.5, 1.4);
 const HURT_COLD = new Color(1.2, 1.7, 2.3);
@@ -264,6 +266,7 @@ export function createActors(
 
   function drawFoes(state: State, between: number, now: number, { sees }: Eye): void {
     looked.clear();
+    const time = state.step - 1 + between;
     const lit = night.dark.value > 0.5 ? litBy(map, state.towers) : undefined;
     for (const foe of state.foes) {
       const { size } = ENEMY_LOOKS[foe.kind];
@@ -279,12 +282,13 @@ export function createActors(
       shades.add(x, ground + 0.03, z, SHADE, size * 2.9);
       const y = ground + rise;
       const isCold = foe.slow > 0;
-      looked.set(foe.id, { turn, colour: isCold ? COLD : WHITE });
-      const isHurt = struck.has(foe.id);
-      const colour = isHurt ? (isCold ? HURT_COLD : HURT) : isCold ? COLD : WHITE;
+      const own = isCold ? COLD : foe.poison ? SICK : WHITE;
+      looked.set(foe.id, { turn, colour: own });
+      const colour = struck.has(foe.id) ? (isCold ? HURT_COLD : HURT) : own;
       foes[foe.kind].add(x, y, z, colour, size, height, turn, pose);
+      const isSpecial = workings?.wear(foe, x, ground, z, size, turn, time);
       if (isCold) {
-        if (!workings?.wear(foe, x, ground, z, size, turn)) ice.add(x, ground, z, WHITE, size, size, turn);
+        if (!isSpecial) ice.add(x, ground, z, WHITE, size, size, turn);
         halos.add(x, y + size, z + size, dim(ICE, 0.03), size * 4);
       }
       // The health of a boss stands on the glass, where all of it is seen from afar.
@@ -364,15 +368,17 @@ export function createActors(
         const y = surfaceAt(map, from) + shot.from;
         flashes = [...flashes, { ...toWorld(from.q, from.r), y, wide: shot.halo * 1.8, colour: lamp, born: now }];
         flashes = flashes.slice(-room.towers);
-      } else if (event.type === 'landed' && event.splash > 0) {
-        const { burst, chips, size } = shotOf(event.kind, event.form);
-        if (size === 0) continue;
-        const [place, wide] = [at(event.at), (event.splash / UNIT) * SQRT3 * 0.8];
+      } else if (event.type === 'landed') {
+        const { burst, chips, size, shape } = shotOf(event.kind, event.form);
+        // What strikes one is shown by the blow it deals; unless it deals none, and only leaves something there.
+        if (size === 0 || (event.splash === 0 && shape === 'bolt')) continue;
+        const [place, wide] = [at(event.at), (event.splash / UNIT) * SQRT3 * 0.8 || 0.7];
         alive.push({ ...place, size: wide, colour: burst, born: now });
         sparks.throw({ ...place, colour: burst, count: chips, wide: wide * 0.8, size: 0.16, at: now });
       } else if (event.type === 'hit') {
         const shot = shotOf(event.kind, event.form);
-        struck.set(event.id, now);
+        // What works in one from within tells of itself all the while, and does not flash each second.
+        if (!event.isPoison) struck.set(event.id, now);
         const place = at(event.at);
         const chest = { ...place, y: place.y + 0.35 };
         if (event.brokeIce) sparks.throw({ ...chest, colour: ICE, count: 7, wide: 0.8, size: 0.17, at: now });

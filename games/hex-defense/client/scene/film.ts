@@ -97,7 +97,7 @@ export function createFilm({ map, pieces, calm, smooth, walking, crowdOf, show, 
     const { x, y, z } = place;
     const colour = foe.slow > 0 ? COLD : WHITE;
     crowdFor(foe.kind).add(x, y, z, colour, size, size, turn, monster ? pose(monster) : 0);
-    if (foe.slow > 0) wear(foe, x, y, z, size, turn);
+    wear(foe, x, y, z, size, turn, film ? film.state.step - 1 + between : 0);
     return place;
   }
 

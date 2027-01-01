@@ -12,12 +12,13 @@ import { formsFor } from '../../rules/options.ts';
 import { aimOf } from '../../rules/shooting.ts';
 import type { Trials } from '../../rules/trial.ts';
 import { waveAhead } from '../../rules/worth.ts';
+import { nameOf } from '../scene/formed.ts';
 import type { Copy } from '../ui/copy.ts';
 import { FORMS_WORDS, type FormsWords } from '../ui/forms-words.ts';
 import { type Action, calledOf, formIn, opening, type Panel, told } from './actions.ts';
 import { layAims, layForms } from './choices-lay.ts';
 import { drawAim, drawForm, drawSheet, drawTake } from './choices-paint.ts';
-import { type Looking, pictureOf, strengthsOf } from './chosen.ts';
+import { type Looking, strengthsOf } from './chosen.ts';
 import { closing, facts } from './facts.ts';
 import type { Thing } from './what.ts';
 
@@ -119,7 +120,7 @@ export function choosing(looking: Looking, picked: FormId | undefined, words: Fo
     ...choices.map(({ form, price, missing, isTaken }): Thing => {
       const isPicked = form === at.form;
       const why = isTaken ? words.taken : '';
-      const tile = { picture: pictureOf({ ...formIn(tower), form }), name: words.names[form], why };
+      const tile = { picture: nameOf({ ...formIn(tower), form }), name: words.names[form], why };
       const face = { ...tile, gold: String(price), isDear: missing > 0, isPicked };
       const says = [tile.name, why || copy.act.gold(price, false), ...(isPicked ? [words.picked] : [])].join(', ');
       return {

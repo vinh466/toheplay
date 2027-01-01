@@ -10,7 +10,7 @@ import { formsFor } from '../../rules/options.ts';
 import { type Aiming, aimOf } from '../../rules/shooting.ts';
 import type { Trials } from '../../rules/trial.ts';
 import { LINE_IDS, LINES, roadSeen, type Worth, waveAhead } from '../../rules/worth.ts';
-import { hasForms } from '../scene/formed.ts';
+import { nameOf } from '../scene/formed.ts';
 import type { ValueOf } from '../settings/list.ts';
 import type { Copy } from '../ui/copy.ts';
 import type { FormsWords } from '../ui/forms-words.ts';
@@ -42,9 +42,6 @@ const ICON: Readonly<Record<string, Icon>> = {
   ...{ 'act-raise': 'raise', 'act-sell': 'sell', 'act-facts': 'facts' },
   ...{ 'act-form': 'form', 'act-aim': 'aim' },
 };
-/** The name of its picture (portraits.ts). Until the look of a last form is here, that of the tower it is made of. */
-export const pictureOf = ({ kind, level, form }: Form): string => (hasForms() && form) || `${kind}${level}`;
-
 export function spoken(strengths: readonly Strength[], copy: Copy): string {
   const { from } = copy.act;
   return strengths
@@ -186,7 +183,7 @@ export function around(looking: Looking, copy: Copy): Thing[] {
       place: side,
       face: {
         as: 'act',
-        ...(isTower ? { picture: pictureOf(form) } : { icon: ICON[id] ?? 'facts' }),
+        ...(isTower ? { picture: nameOf(form) } : { icon: ICON[id] ?? 'facts' }),
         name: isTower ? '' : isSure ? copy.act.sure : name,
         ...(amount !== undefined && { gold: `${gain === undefined ? '' : '+'}${amount}` }),
         is: isAt ? (can === 'dear' ? 'locked' : isReady ? (action.asks ? 'sure' : 'ready') : 'plain') : 'plain',

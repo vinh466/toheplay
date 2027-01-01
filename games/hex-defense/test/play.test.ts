@@ -100,6 +100,17 @@ describe('the looks of the last forms', () => {
   const LEVEL = levelById('duong-tach') as Level;
   const [cell, other] = LEVEL.map.cells.filter(({ ground }) => ground === 'grass') as unknown as [Hex, Hex];
 
+  it('are asked for on a land with poison too, whose look comes with them, and on no other', () => {
+    for (const [level, times] of [
+      [FIRST_LEVEL, 0],
+      [{ ...FIRST_LEVEL, towers: [...FIRST_LEVEL.towers, 'poison'] as const }, 1],
+    ] as const) {
+      loadForms.mockClear();
+      open(level);
+      expect(loadForms).toHaveBeenCalledTimes(times);
+    }
+  });
+
   it('are asked for with the land, with each wave, and again when a tower is chosen', () => {
     loadForms.mockClear();
     const { play } = open(LEVEL);

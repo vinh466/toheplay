@@ -8,7 +8,7 @@ import { facts } from '../client/hud/facts.ts';
 import { playing, type Thing } from '../client/hud/what.ts';
 import { FONTS, type Glass, measureOf, type Placed, stand } from '../client/hud/where.ts';
 import * as late from '../client/late.ts';
-import { hasForms, seekForms } from '../client/scene/formed.ts';
+import { nameOf, seekForms } from '../client/scene/formed.ts';
 import type { LevelScene } from '../client/scene/scene.ts';
 import type { Settings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
@@ -85,7 +85,7 @@ describe('what a tower offers when no level is above its own', () => {
 
 describe('the pictures of the last forms', () => {
   it('are the tower they are made of until their looks are here, and never a hole; then they are drawn', async () => {
-    expect(hasForms(), 'nobody asked for them yet').toBe(false);
+    expect(nameOf({ kind: 'cannon', level: 2, form: 'oil' }), 'nobody asked for them yet').toBe('cannon2');
     const pictures = () => {
       const { forms, looking, copy } = look(gameWith({ kind: 'cannon' }));
       const tiles = forms().flatMap(({ id, face }) =>
