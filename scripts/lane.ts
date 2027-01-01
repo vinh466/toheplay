@@ -1,4 +1,4 @@
-// `pnpm lane <recipe> <name>`: whether what changed is what the recipe may touch (packet easy-to-extend, E6). Each page
+// `pnpm check-lane <recipe> <name>`: whether what changed is what the recipe may touch (packet easy-to-extend, E6). Each page
 // in docs/guides/recipes/ ends with its lane, a fenced block of paths; `<word>` in one stands for the name of what is
 // built. Compared is all that differs from `main`, or from the commit after `--since`: committed or not, new and gone.
 import { spawnSync } from 'node:child_process';
@@ -45,7 +45,7 @@ if (import.meta.main) {
     !/^[a-z][a-z0-9-]*$/.test(name) ||
     (flag !== undefined && (flag !== '--since' || !since))
   ) {
-    console.error(`usage: pnpm lane <recipe> <name> [--since <commit>], the recipe one of ${RECIPES.join(', ')}`);
+    console.error(`usage: pnpm check-lane <recipe> <name> [--since <commit>], the recipe one of ${RECIPES.join(', ')}`);
     process.exit(2);
   }
   const base = since ?? git('merge-base', 'HEAD', 'origin/main')[0]?.trim() ?? 'main';

@@ -34,13 +34,19 @@ Again, each from its recipe, one sentence and nothing else. What they said was c
 | The game | Sonnet | 84,000, before 150,000 | 30, before 48 | 6, before 14 | The same |
 | The enemy Hopper, made up for the trial | Sonnet | 63,000 | 16 | 4 | Green, eight files, all in its lane; told apart by day and by night |
 | The tower Ná, made up for the trial | Sonnet | 81,000 | 22 | 10 | Green, six files, all in its lane; three levels one can tell apart. It found that the row given to it was at odds with its own numbers |
-| The island 3.3 | Sonnet | 126,000, before 203,000 | 59, before 117 | 63, before 71; about 45 of them the lab's | Plays, no file outside its lane, and **not green**: three targets are still missed, and it said so itself. Before, it was not finished |
+| The island 3.3, first | Sonnet | 126,000, before 203,000 | 59, before 117 | 63, before 71; about 45 of them the lab's | Plays, no file outside its lane, and **not green**: three targets are still missed, and it said so itself. Before, it was not finished |
 
-The island is the one of the five that a weaker agent does not bring home alone. Its quick look had called good what the
-whole measure then refused, because it took "Khó" from the waves before and played too few games. Mended since: the look
-finds "Khó" itself, marks what is out, and named two of those three misses on that very level in 52 seconds; `pnpm check`
-names all three in one, where only CI did; the recipe says when to stop and hand over. That an island is green by this
-way is **not shown yet** `[A]`.
+The first island by recipe was not brought home. Its quick look had called good what the whole measure then refused,
+because it took "Khó" from the waves before and played too few games. Mended: the look finds "Khó" itself and marks what
+is out, `pnpm check` names every new miss, and the recipe says when to stop. Then once more, from nothing, by another:
+
+| Thing | Who | Tokens | Calls | Minutes | Outcome |
+| --- | --- | --- | --- | --- | --- |
+| The island 3.3 (commit 645219a) | Sonnet | 109,000 | 51 | 37 | In its lane. One miss, "poison: 0.90", where 0.90 is allowed: the lab held 0.9033 against 0.9, finer than it measures. With that mended the same files are green, the 592 slow tests too |
+
+It also found that `pnpm lane` is a command of pnpm's own; ours is `pnpm check-lane` now. **Open, for a stronger agent:**
+on 2.4 the good bot holds 18 percent more without poison than with it, so the poison of every new level has to make up
+for that one `[A]`.
 
 What stood in the way the first time was ours: games named by hand in six places, and a test that told of them one by one; a line that
 the formatter wants broken and a test wants whole; a rule of the conformance suite that no document tells; twelve files
@@ -55,7 +61,7 @@ to copy; no recipe for anything; ideas without numbers in the spec, which a weak
 | E3 | An island | One command from a sketch to a level that only lacks its waves; a look of a minute while they take shape; one that finds the strengths, writes the records and the known games for that level alone. Two scenes of every island by themselves: untouched, and its last wave. |
 | E4 | An enemy, a tower | Every list of kinds is asked for by its type or by a test over all kinds. No command of its own: `pnpm check` says what is missing, and where. `look <kind>` pictures it without a level, `models` lists the free monsters. |
 | E5 | Recipes | `docs/guides/recipes/<thing>.md`, one page: what must be decided before, the steps, each with its command and what it says when it is right, when to stop and ask. `AGENTS.md` leads there first: whoever has a recipe reads nothing else. |
-| E6 | Lanes | A recipe names the paths it may touch. A change of rules, kit, contract, scripts or another game's files is not the weak agent's: it stops and says what the base lacks. `pnpm lane <recipe> <name>` says what left it. |
+| E6 | Lanes | A recipe names the paths it may touch. A change of rules, kit, contract, scripts or another game's files is not the weak agent's: it stops and says what the base lacks. `pnpm check-lane <recipe> <name>` says what left it. |
 | E7 | Ideas get numbers first | A recipe begins only from a row in the spec that says what the thing does, in numbers. The strong agent or the owner writes that row. |
 | E8 | Who checks | Machines first. The strong agent reads the change once, and the pictures; what it finds twice becomes a test. |
 | E9 | The look | The template brings colours, letters, motion and the ways between screens that the owner likes; pictures at four sizes come with the report. |

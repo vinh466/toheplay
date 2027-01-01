@@ -69,8 +69,8 @@ writes the save to `scenes/peek.json`: read the answer there, and delete the fil
 
 ## 6. Your lane
 
-`pnpm lane a-new-game <id>` says whether you left it. You write in your game's folder and on its page; `pnpm new-game`
-and `pnpm install` wrote the rest. If you need more, or a test elsewhere fails: stop, and say what is missing.
+`pnpm check-lane a-new-game <id>` says whether you left it. You write in your game's folder and on its page; `pnpm
+new-game` and `pnpm install` wrote the rest. If you need more, or a test elsewhere fails: stop, and say what is missing.
 
 ```lane
 games/<id>/**

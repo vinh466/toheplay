@@ -2,7 +2,7 @@
 
 An enemy that walks like the others and differs by its numbers and its look. You write five short pieces; the types and
 the tests name each place that waits for one. Paths are from `games/hex-defense/`. `models`, `bake` and `look` stand for
-`pnpm --filter @toheplay/game-hex-defense models`, and so on; `pnpm check` and `pnpm lane` run at the root.
+`pnpm --filter @toheplay/game-hex-defense models`, and so on; `pnpm check` and `pnpm check-lane` run at the root.
 
 ## 1. Before you begin
 
@@ -57,8 +57,8 @@ Do not put it into a level that is there; that changes a game people have won.
 
 ## 6. Your lane, and handing over
 
-`pnpm lane a-new-enemy <kind>` says whether you left it. In these files only what is about your enemy is yours. If a
-test fails that is not about it: stop, and say which.
+`pnpm check-lane a-new-enemy <kind>` says whether you left it. In these files only what is about your enemy is yours. If
+a test fails that is not about it: stop, and say which.
 
 ```lane
 docs/product/games/hex-defense.md

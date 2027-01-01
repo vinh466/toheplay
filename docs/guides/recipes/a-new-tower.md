@@ -2,7 +2,7 @@
 
 A tower that shoots and differs by its numbers and its look. You write five short pieces; the types and the tests name
 each place that waits for one. Paths are from `games/hex-defense/`. `look` stands for `pnpm --filter
-@toheplay/game-hex-defense look`; `pnpm check` and `pnpm lane` run at the root.
+@toheplay/game-hex-defense look`; `pnpm check` and `pnpm check-lane` run at the root.
 
 ## 1. Before you begin
 
@@ -60,8 +60,8 @@ is worth its price, the lab says then.
 
 ## 6. Your lane, and handing over
 
-`pnpm lane a-new-tower <kind>` says whether you left it. In these files only what is about your tower is yours. If a
-test fails that is not about it: stop, and say which.
+`pnpm check-lane a-new-tower <kind>` says whether you left it. In these files only what is about your tower is yours. If
+a test fails that is not about it: stop, and say which.
 
 ```lane
 docs/product/games/hex-defense.md

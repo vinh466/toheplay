@@ -74,6 +74,9 @@ const opened = (all: readonly Measure[]): readonly (readonly [TowerKind, readonl
     all.filter(({ without }) => without[kind] !== undefined),
   ]);
 
+/** In hundredths, as it is told and written down: the search behind it is no finer than five of them. */
+const isOverNine = (part: number): boolean => Math.round(100 * part) > 90;
+
 export const TARGETS: readonly Target[] = [
   {
     name: `the ordinary player wins as often as wished, give or take ${AS_WISHED}`,
@@ -126,7 +129,7 @@ export const TARGETS: readonly Target[] = [
     missed: (all) =>
       opened(all).flatMap(([kind, where]) => {
         const mean = where.reduce((sum, { without }) => sum + (without[kind] ?? 0), 0) / where.length;
-        return mean > 0.9 ? [`${kind}: ${mean.toFixed(2)}`] : [];
+        return isOverNine(mean) ? [`${kind}: ${mean.toFixed(2)}`] : [];
       }),
   },
   {
@@ -135,7 +138,7 @@ export const TARGETS: readonly Target[] = [
       opened(all).flatMap(([kind, where]) => {
         const sum = (rate: (one: Measure) => number) => where.reduce((total, one) => total + rate(one), 0);
         const part = sum(({ lacking }) => lacking[kind] ?? 0) / sum(({ wins }) => wins.ordinary);
-        return part > 0.9 ? [`${kind}: ${part.toFixed(2)}`] : [];
+        return isOverNine(part) ? [`${kind}: ${part.toFixed(2)}`] : [];
       }),
   },
   {

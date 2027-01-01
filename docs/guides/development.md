@@ -35,7 +35,7 @@ pinned once, in the `catalog:` of `pnpm-workspace.yaml`; a package refers to it 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev`, `pnpm dev new`, `pnpm dev stop` | The whole app of this worktree on one address, built as you change it; see [The agent's loop](#the-agents-loop). |
-| `pnpm lane <recipe> <name>` | Whether all you changed is what [the recipe](recipes/) lets you touch. |
+| `pnpm check-lane <recipe> <name>` | Whether all you changed is what [the recipe](recipes/) lets you touch. |
 | `pnpm agent <dev \| uat> <step>...` | Look at it and play it, many steps in one call; see the same section. |
 | `pnpm check` | What `verify` runs without the slow tests and the builds; what did not change comes from the cache. Run it before every commit. |
 | `pnpm verify` | What CI's job `verify` runs; see [below](#what-verify-runs). |

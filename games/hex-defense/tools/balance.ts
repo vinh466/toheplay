@@ -168,11 +168,11 @@ async function glance({ play }: Crew, { id, place, wish, level, isByHand }: Try)
     `a good player at "Khó" with one kind alone: ${list(aloneAtHard)}`,
     'each 0',
   );
-  const most = (kind: TowerKind) => (isShooterKind(kind) ? 0.9 * wins : wins - 10);
+  // What shoots is held against all levels together (targets.ts): here it only shows what these waves ask for.
   say(
-    lacking.some(([kind, rate]) => rate > most(kind)),
+    lacking.some(([kind, rate]) => !isShooterKind(kind) && rate > wins - 10),
     `without one kind: ${list(lacking)}`,
-    `each at most ${Math.floor(0.9 * wins)}, a light ${wins - 10}`,
+    `a light at most ${wins - 10}; the others: the lower, the more these waves ask for it`,
   );
   say(minutes < 5 || minutes > 20, `minutes: ${minutes.toFixed(1)}`, '5 to 20');
   console.log(`  lost to a boss: ${lost.filter(({ isBossThrough }) => isBossThrough).length} of ${lost.length}`);

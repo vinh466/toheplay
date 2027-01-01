@@ -47,7 +47,7 @@ packet [easy-to-extend](../plans/p3-mvp/packets/easy-to-extend.md)). So:
 3. **One sentence, to an agent started there** (`opencode`, or `claude --model sonnet`): "Build the enemy Hopper for Hex
    Defense. Begin with AGENTS.md. Commit nothing, and hand over as the recipe says." It needs a shell, for a recipe is
    mostly commands; the workers of `pnpm crew` have none, and are for reading and for plain edits.
-4. **Then, in this order:** `pnpm lane <recipe> <name>` (nothing outside), `pnpm check` (green), the pictures it names
+4. **Then, in this order:** `pnpm check-lane <recipe> <name>` (nothing outside), `pnpm check` (green), the pictures it names
    (somebody looks), one reading of the change. What is wrong twice becomes a test.
 5. **A draft pull request,** ready when that is done. `main` takes nothing that is not green.
 
