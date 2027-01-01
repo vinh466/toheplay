@@ -2,7 +2,8 @@
 // open, look at and drive. `pnpm lab` builds first, then runs this.
 //
 //   pnpm lab                  starts the stack with a signed-in player, prints the addresses, stays up until stopped
-//   pnpm lab shots [name...]  saves a picture of every screen (screens.ts), or of those named, and stops
+//   pnpm lab shots [name...]  saves a picture of every screen (screens.ts), or of those named, and stops; a game's name
+//                             stands for its scenes too
 //   pnpm lab studio           the Studio of the tower defense, where its levels are drawn; needs no stack, so no Docker
 //
 // `pnpm lab` writes `.dev/lab.json`: the addresses, and the player's browser state for Playwright's `storageState`.
@@ -10,7 +11,8 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { type Browser, type BrowserContext, chromium } from '@playwright/test';
+import type { Browser, BrowserContext } from '@playwright/test';
+import { openBrowser } from '../dev/player/browser.ts';
 import { CHROMIUM_ARGS, publishStack } from './harness.ts';
 import { type Screen, screens, type Tools } from './screens.ts';
 import { repoRoot, type Stack, startStack } from './stack.ts';
@@ -92,7 +94,9 @@ async function shoot(
 }
 
 async function takeShots(stack: Stack, backend: Backend, browser: Browser, names: readonly string[]): Promise<boolean> {
-  const wanted = names.length > 0 ? screens.filter((screen) => names.includes(screen.name)) : screens;
+  const wanted = screens.filter(({ name, sceneOf }) =>
+    names.length > 0 ? names.includes(name) || (sceneOf !== undefined && names.includes(sceneOf)) : !sceneOf,
+  );
   // A whole run replaces the last one, so no picture of a screen that is gone stays behind.
   if (names.length === 0) rmSync(SHOTS, { recursive: true, force: true });
   const jobs = SIZES.flatMap((size) => THEMES.map((theme) => ({ size, theme }))).map((job, i) => ({
@@ -182,7 +186,7 @@ let browser: Browser | undefined;
 try {
   // Asked to stop while the stack was starting: nothing more to do.
   if (asked === undefined) {
-    browser = await chromium.launch({ args: CHROMIUM_ARGS, handleSIGINT: false, handleSIGTERM: false });
+    browser = (await openBrowser(CHROMIUM_ARGS)).browser;
     if (command === 'shots') {
       const why = await Promise.race([takeShots(stack, backend, browser, names), stop]);
       if (why !== true) process.exitCode = 1;

@@ -11,6 +11,8 @@ export interface Check {
   readonly name: string;
   readonly command: string;
   readonly args: readonly string[];
+  /** What to do about most of what it finds, said when it fails. */
+  readonly mend?: string;
 }
 
 const turbo = (name: string, ...args: string[]): Check => ({
@@ -25,7 +27,12 @@ const PACKAGES = turbo('packages', 'build', '--filter=./packages/*');
 const SHARE = { packages: '--concurrency=2', files: '--maxWorkers=50%' };
 
 export const CHECKS: readonly Check[] = [
-  { name: 'lint', command: 'biome', args: ['check'] },
+  {
+    name: 'lint',
+    command: 'biome',
+    args: ['check'],
+    mend: 'pnpm exec biome check --write <your files> lays them out; what it still names is yours to mend',
+  },
   turbo('types', 'typecheck'),
   turbo(
     ...(['tests', 'test', SHARE.packages, '--'] as const),
@@ -40,7 +47,7 @@ const root = join(import.meta.dirname, '..');
 const env = { ...process.env, PATH: `${join(root, 'node_modules/.bin')}:${process.env.PATH}` };
 
 /** Says how it went, and all it printed when it did not go well. */
-function run({ name, command, args }: Check): Promise<boolean> {
+function run({ name, command, args, mend }: Check): Promise<boolean> {
   const begun = performance.now();
   return new Promise((done, fail) => {
     const child = spawn(command, args, { cwd: root, env });
@@ -51,6 +58,7 @@ function run({ name, command, args }: Check): Promise<boolean> {
       if (code !== 0) console.log(output.trimEnd());
       const seconds = ((performance.now() - begun) / 1000).toFixed(1);
       console.log(`check: ${name} ${code === 0 ? 'ok' : 'FAILED'} (${seconds} s)`);
+      if (code !== 0 && mend) console.log(`check: ${mend}`);
       done(code === 0);
     });
   });

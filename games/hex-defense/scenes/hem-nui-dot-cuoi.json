@@ -1,0 +1,1145 @@
+{
+  "version": 3,
+  "rules": 6,
+  "speed": 1,
+  "settings": { "all": { "picture.touch": "fine", "picture.mouse": "fine" }, "maps": {} },
+  "lamps": {
+    "first": ["held"],
+    "ho-giua-lang": ["held"],
+    "nga-ba": ["held"],
+    "mong-ngua": ["held"],
+    "doi-bac-thang": ["held"],
+    "song-cau": ["held"],
+    "duong-tach": ["held"]
+  },
+  "hash": "6dfd2f472ba0786b33eee21a6cd93f05bd82c9a7a1a3cfc21a73c903e2fb7841",
+  "game": {
+    "level": "hem-nui",
+    "step": 11894,
+    "phase": "wave",
+    "lives": 20,
+    "gold": [66],
+    "wave": 10,
+    "waveStep": 11119,
+    "nextId": 384,
+    "towers": [
+      { "q": 3, "r": 14, "kind": "arrow", "player": 0, "level": 2, "spent": 420, "cooldown": 0, "form": "bolt" },
+      { "q": 2, "r": 19, "kind": "arrow", "player": 0, "level": 0, "spent": 50, "cooldown": 0 },
+      { "q": 3, "r": 19, "kind": "poison", "player": 0, "level": 0, "spent": 80, "cooldown": 0 },
+      { "q": 3, "r": 16, "kind": "arrow", "player": 0, "level": 0, "spent": 50, "cooldown": 0 },
+      { "q": 0, "r": 16, "kind": "cannon", "player": 0, "level": 2, "spent": 550, "cooldown": 0, "form": "oil" },
+      { "q": 1, "r": 16, "kind": "frost", "player": 0, "level": 2, "spent": 410, "cooldown": 0, "form": "storm" },
+      { "q": 1, "r": 14, "kind": "poison", "player": 0, "level": 0, "spent": 80, "cooldown": 35 },
+      { "q": 0, "r": 14, "kind": "cannon", "player": 0, "level": 2, "spent": 550, "cooldown": 22, "form": "cluster" },
+      { "q": 2, "r": 12, "kind": "frost", "player": 0, "level": 2, "spent": 410, "cooldown": 18, "form": "brittle" },
+      { "q": 3, "r": 12, "kind": "cannon", "player": 0, "level": 1, "spent": 190, "cooldown": 29 }
+    ],
+    "foes": [
+      {
+        "id": 289,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 1114,
+        "health": 345,
+        "distance": 22842,
+        "moved": 18,
+        "slow": 27,
+        "brittle": 60
+      },
+      {
+        "id": 290,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 1114,
+        "health": 129,
+        "distance": 22194,
+        "moved": 18,
+        "slow": 27,
+        "brittle": 60
+      },
+      {
+        "id": 291,
+        "kind": "boulder",
+        "road": 0,
+        "maxHealth": 11145,
+        "health": 11145,
+        "distance": 13100,
+        "moved": 20,
+        "slow": 0
+      },
+      {
+        "id": 292,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 1114,
+        "health": 577,
+        "distance": 22338,
+        "moved": 18,
+        "slow": 27,
+        "brittle": 60
+      },
+      {
+        "id": 293,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 1114,
+        "health": 772,
+        "distance": 21690,
+        "moved": 18,
+        "slow": 27,
+        "brittle": 60
+      },
+      {
+        "id": 294,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 1114,
+        "health": 1022,
+        "distance": 21762,
+        "moved": 18,
+        "slow": 27,
+        "brittle": 60
+      },
+      {
+        "id": 295,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 1114,
+        "health": 1022,
+        "distance": 21114,
+        "moved": 18,
+        "slow": 27,
+        "brittle": 60
+      },
+      {
+        "id": 296,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 1114,
+        "health": 1022,
+        "distance": 20466,
+        "moved": 18,
+        "slow": 27,
+        "brittle": 60
+      },
+      {
+        "id": 297,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 1114,
+        "health": 1114,
+        "distance": 20124,
+        "moved": 36,
+        "slow": 0
+      },
+      {
+        "id": 298,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 1114,
+        "health": 1114,
+        "distance": 19476,
+        "moved": 36,
+        "slow": 0
+      },
+      {
+        "id": 299,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 1114,
+        "health": 1114,
+        "distance": 18828,
+        "moved": 36,
+        "slow": 0
+      },
+      {
+        "id": 300,
+        "kind": "shell",
+        "road": 0,
+        "maxHealth": 1114,
+        "health": 1114,
+        "distance": 18180,
+        "moved": 36,
+        "slow": 0
+      },
+      {
+        "id": 301,
+        "kind": "brute",
+        "road": 0,
+        "maxHealth": 3219,
+        "health": 3219,
+        "distance": 12870,
+        "moved": 26,
+        "slow": 0
+      },
+      {
+        "id": 302,
+        "kind": "brute",
+        "road": 0,
+        "maxHealth": 3219,
+        "health": 3219,
+        "distance": 11570,
+        "moved": 26,
+        "slow": 0
+      },
+      {
+        "id": 303,
+        "kind": "brute",
+        "road": 0,
+        "maxHealth": 3219,
+        "health": 3219,
+        "distance": 10270,
+        "moved": 26,
+        "slow": 0
+      },
+      {
+        "id": 304,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 15000,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 305,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 14840,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 306,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 14680,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 307,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 14520,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 308,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 14360,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 309,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 14200,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 310,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 14040,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 311,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 13880,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 312,
+        "kind": "brute",
+        "road": 0,
+        "maxHealth": 3219,
+        "health": 3219,
+        "distance": 8970,
+        "moved": 26,
+        "slow": 0
+      },
+      {
+        "id": 313,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 13720,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 314,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 13560,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 315,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 13400,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 316,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 13240,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 317,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 13080,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 318,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 12920,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 319,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 12760,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 320,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 12600,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 321,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 12440,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 322,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 12280,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 323,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 12120,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 324,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 11960,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 325,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 11800,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 326,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 11640,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 327,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 11480,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 328,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 11320,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 329,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 11160,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 330,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 11000,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 331,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 10840,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 332,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 10680,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 333,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 10520,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 334,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 10360,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 335,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 10200,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 336,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 10040,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 337,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 9880,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 338,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 9720,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 339,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 9560,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 340,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 9400,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 341,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 9240,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 342,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 9080,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 343,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 8920,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 344,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 8760,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 345,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 8600,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 346,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 8440,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 347,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 8280,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 348,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 8120,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 349,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 7960,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 350,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 7800,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 351,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 7640,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 352,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 7480,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 353,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 7320,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 354,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 7160,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 355,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 7000,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 356,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 6840,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 357,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 6680,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 358,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 6520,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 359,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 6360,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 360,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 6200,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 361,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 6040,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 362,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 5880,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 363,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 5720,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 364,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 5560,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 365,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 5400,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 366,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 11880,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 367,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 5240,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 368,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 5080,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 369,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 11088,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 370,
+        "kind": "walker",
+        "road": 0,
+        "maxHealth": 495,
+        "health": 495,
+        "distance": 4920,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 371,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 10296,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 372,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 9504,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 373,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 8712,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 374,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 7920,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 375,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 7128,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 376,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 6336,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 377,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 5544,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 378,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 4752,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 379,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 3960,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 380,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 3168,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 381,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 2376,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 382,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 1584,
+        "moved": 88,
+        "slow": 0
+      },
+      {
+        "id": 383,
+        "kind": "runner",
+        "road": 0,
+        "maxHealth": 321,
+        "health": 321,
+        "distance": 792,
+        "moved": 88,
+        "slow": 0
+      }
+    ],
+    "shots": [
+      {
+        "kind": "cannon",
+        "level": 2,
+        "player": 0,
+        "from": { "q": 0, "r": 14 },
+        "target": 289,
+        "at": { "q": 1024, "r": 10904 },
+        "fired": 11884,
+        "lands": 11898,
+        "form": "cluster"
+      },
+      {
+        "kind": "cannon",
+        "level": 2,
+        "player": 0,
+        "from": { "q": 0, "r": 14 },
+        "target": 289,
+        "at": { "q": 1024, "r": 12440 },
+        "fired": 11884,
+        "lands": 11898,
+        "form": "cluster"
+      },
+      {
+        "kind": "cannon",
+        "level": 2,
+        "player": 0,
+        "from": { "q": 0, "r": 14 },
+        "target": 289,
+        "at": { "q": 1688, "r": 13312 },
+        "fired": 11884,
+        "lands": 11898,
+        "form": "cluster"
+      },
+      {
+        "kind": "cannon",
+        "level": 1,
+        "player": 0,
+        "from": { "q": 3, "r": 12 },
+        "target": 289,
+        "at": { "q": 1024, "r": 12512 },
+        "fired": 11888,
+        "lands": 11902
+      },
+      {
+        "kind": "poison",
+        "level": 0,
+        "player": 0,
+        "from": { "q": 1, "r": 14 },
+        "target": 289,
+        "at": { "q": 1024, "r": 12602 },
+        "fired": 11892,
+        "lands": 11898
+      },
+      {
+        "kind": "frost",
+        "level": 2,
+        "player": 0,
+        "from": { "q": 2, "r": 12 },
+        "target": 289,
+        "at": { "q": 1024, "r": 12584 },
+        "fired": 11892,
+        "lands": 11896,
+        "form": "brittle"
+      }
+    ],
+    "options": { "forms": 3, "each": "once", "aims": true },
+    "tally": {
+      "waves": [
+        { "through": {}, "players": [{ "dealt": { "arrow": 732 }, "felled": 12, "held": 0, "added": 0 }] },
+        { "through": {}, "players": [{ "dealt": { "arrow": 297 }, "felled": 9, "held": 0, "added": 0 }] },
+        {
+          "through": {},
+          "players": [{ "dealt": { "arrow": 225, "poison": 441 }, "felled": 6, "held": 0, "added": 0 }]
+        },
+        { "through": {}, "players": [{ "dealt": { "arrow": 1532 }, "felled": 13, "held": 0, "added": 0 }] },
+        {
+          "through": {},
+          "players": [{ "dealt": { "arrow": 1636, "cannon": 1568 }, "felled": 36, "held": 0, "added": 0 }]
+        },
+        {
+          "through": {},
+          "players": [
+            { "dealt": { "arrow": 850, "cannon": 4042, "frost": 324 }, "felled": 32, "held": 259, "added": 300 }
+          ]
+        },
+        {
+          "through": {},
+          "players": [
+            { "dealt": { "arrow": 2479, "frost": 5909, "cannon": 7604 }, "felled": 47, "held": 3125, "added": 1894 }
+          ]
+        },
+        {
+          "through": {},
+          "players": [
+            {
+              "dealt": { "arrow": 10343, "poison": 530, "frost": 11484, "cannon": 16207 },
+              "felled": 68,
+              "held": 5203,
+              "added": 3417
+            }
+          ]
+        },
+        {
+          "through": {},
+          "players": [
+            {
+              "dealt": { "frost": 7445, "cannon": 18079, "arrow": 3470, "poison": 550 },
+              "felled": 60,
+              "held": 1785,
+              "added": 5344
+            }
+          ]
+        },
+        {
+          "through": {},
+          "players": [
+            {
+              "dealt": { "frost": 5234, "cannon": 3063, "poison": 20, "arrow": 162 },
+              "felled": 5,
+              "held": 971,
+              "added": 4484
+            }
+          ]
+        }
+      ],
+      "towers": {
+        "3,14": { "wave": 162, "all": 20090, "felled": 105 },
+        "2,19": { "wave": 0, "all": 48, "felled": 2 },
+        "3,19": { "wave": 0, "all": 441, "felled": 4 },
+        "3,16": { "wave": 0, "all": 975, "felled": 9 },
+        "0,16": { "wave": 0, "all": 29900, "felled": 102 },
+        "1,16": { "wave": 0, "all": 18599, "felled": 16, "since": 6717, "held": 8590, "added": 5611 },
+        "1,14": { "wave": 20, "all": 1100, "felled": 1 },
+        "0,14": { "wave": 2888, "all": 20440, "felled": 30 },
+        "2,12": { "wave": 5234, "all": 11797, "felled": 3, "held": 2753, "added": 9828 },
+        "3,12": { "wave": 175, "all": 223, "felled": 0 }
+      },
+      "ice": {
+        "289": ["frost", 0, "2,12"],
+        "290": ["frost", 0, "2,12"],
+        "292": ["frost", 0, "2,12"],
+        "293": ["frost", 0, "2,12"],
+        "294": ["frost", 0, "2,12"],
+        "295": ["frost", 0, "2,12"],
+        "296": ["frost", 0, "2,12"]
+      }
+    }
+  }
+}

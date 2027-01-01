@@ -57,11 +57,22 @@ export const strengthFor = (
   wish: number,
 ): Promise<number> => findStrength(async (strength) => wonOf(await play(strength, GAMES)), wish / 100, WITHIN);
 
+/**
+ * About the same, for a look: with fewer games, and between half of `near` and twice that, where it is when the waves
+ * changed a little. At an end of this it is not found: then look again from there.
+ */
+export const roughStrengthFor = (
+  play: (strength: number, games: number) => Promise<readonly Outcome[]>,
+  wish: number,
+  near: number,
+): Promise<number> =>
+  findStrength(async (strength) => wonOf(await play(strength, 20)), wish / 100, 0.08, near / 2, near * 2);
+
 /** How often the weak player must win at "Dễ", and the ordinary one at "Khó" at least and at most; parts of a whole. */
 export const EASY_WINS = 0.85;
 export const HARD_WINS = { least: 0.1, most: 0.25 } as const;
 /** Where the search stops looking: below a quarter a level is no game any more, above three times it is another one. */
-const EASIEST = 25;
+export const EASIEST = 25;
 const HARDEST = 300;
 
 /**

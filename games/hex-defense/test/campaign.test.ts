@@ -233,7 +233,9 @@ describe('a save of this version', () => {
 });
 
 describe('a save from before the second chapter was whole', () => {
-  // The game had five levels then: three came in before the last of them, and one after it.
+  // The game had five levels then: three came in before the last of them, and one after it. Those that came later still
+  // change nothing here.
+  const EIGHT = LEVELS.slice(0, 8);
   const FIVE = ['first', 'ho-giua-lang', 'nga-ba', 'mong-ngua', 'duong-tach'].map((id) => {
     const level = LEVELS.find((one) => one.id === id);
     if (!level) throw new Error(`no level ${id}`);
@@ -243,9 +245,9 @@ describe('a save from before the second chapter was whole', () => {
   const [split] = FIVE.slice(-1) as [(typeof FIVE)[number]];
   const settings = { all: {}, maps: {} };
   const come = (lamps: Lamps, game: State | null = null) =>
-    readSave(again(writeSave({ speed: 2, settings, lamps, game }, FIVE)), LEVELS);
+    readSave(again(writeSave({ speed: 2, settings, lamps, game }, FIVE)), EIGHT);
   const open = ({ lamps, game }: Save) =>
-    islandsOf(LEVELS, lamps, game ?? undefined).flatMap(({ level, isOpen }) => (isOpen ? [level.id] : []));
+    islandsOf(EIGHT, lamps, game ?? undefined).flatMap(({ level, isOpen }) => (isOpen ? [level.id] : []));
 
   it('keeps all its lamps and every island it had held, and opens the new ones', () => {
     const lamps = { ...held(...FIVE.map(({ id }) => id)), 'nga-ba': ['held', 'whole', 'hard'] };
@@ -262,12 +264,12 @@ describe('a save from before the second chapter was whole', () => {
     ]);
     // The one in the middle opens as soon as the one before it is held, like any other.
     expect(open({ ...save, lamps: withLamps(save.lamps, 'doi-bac-thang', ['held']) })).toEqual(
-      LEVELS.map(({ id }) => id),
+      EIGHT.map(({ id }) => id),
     );
     // It was at the end, and has somewhere to go on again: the first of the new ones, and then each after it.
     const went: string[] = [];
     let now: Lamps = save.lamps;
-    for (let next = frontier(LEVELS, now); next; next = frontier(LEVELS, now)) {
+    for (let next = frontier(EIGHT, now); next; next = frontier(EIGHT, now)) {
       went.push(next.id);
       now = withLamps(now, next.id, ['held']);
     }
@@ -279,9 +281,9 @@ describe('a save from before the second chapter was whole', () => {
     const save = come(held('first', 'ho-giua-lang', 'nga-ba', 'mong-ngua'), game);
     expect([save.game, save.dropped]).toEqual([game, false]);
     expect(open(save)).toEqual(['first', 'ho-giua-lang', 'nga-ba', 'mong-ngua', 'doi-bac-thang', 'duong-tach']);
-    expect(offerOf(LEVELS, save.lamps, split, save.game)).toEqual({ does: 'on', level: split });
+    expect(offerOf(EIGHT, save.lamps, split, save.game)).toEqual({ does: 'on', level: split });
     const won = { ...save, lamps: withLamps(save.lamps, split.id, ['held']), game: null };
-    expect(nextAfter(LEVELS, split.id)?.id).toBe('hem-nui');
+    expect(nextAfter(EIGHT, split.id)?.id).toBe('hem-nui');
     expect(open(won)).toContain('hem-nui');
   });
 });

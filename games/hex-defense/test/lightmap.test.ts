@@ -221,9 +221,11 @@ describe('what paints it', () => {
   });
 
   it('is sought beforehand for a land that has a night, or a lamp to build', async () => {
-    const [night, ...others] = [...LEVELS].sort((a, b) => Number(needsLight(b)) - Number(needsLight(a)));
-    expect(night?.look.hours.some(({ hour }) => hour === 'night')).toBe(true);
-    expect(others.map(needsLight)).toEqual(others.map(() => false));
+    for (const level of LEVELS) {
+      const isDark = level.look.hours.some(({ hour }) => hour === 'night');
+      expect([level.id, needsLight(level)]).toEqual([level.id, isDark || level.towers.includes('lamp')]);
+    }
+    expect(needsLight(FIRST_LEVEL)).toBe(false);
     expect(needsLight({ ...FIRST_LEVEL, towers: ['arrow', 'lamp'] })).toBe(true);
 
     vi.resetModules();

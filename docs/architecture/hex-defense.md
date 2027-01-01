@@ -491,9 +491,11 @@ fewer pixels; then smaller lands.
 ### The lab
 
 `pnpm --filter @toheplay/game-hex-defense balance` lets machines play every level of the game and nine trial lands
-(`test/bench.ts`), and prints a table and the targets that are missed. `--write` puts each level's strength into its
-file and everything into `test/balance.json`; `--try 'shell.armour=16'` plays with other numbers and writes nothing;
-`--only first,nga-ba` takes a few levels.
+(`test/bench.ts`), and prints a table and the targets that are missed. `--write` plays the levels that are new or changed
+since they were written down, puts each one's strength into its file and what was found into `test/balance.json`;
+`--write --all` plays every level, which a change in how a bot judges asks for. `--quick` is a look of about a minute
+while a level's waves take shape, and writes nothing. `--try 'shell.armour=16'` plays with other numbers and writes
+nothing; `--only first,nga-ba` takes a few levels. To add a level: [the recipe](../guides/recipes/a-new-island.md).
 
 - **One way of judging, three skills** (`bots/judge.ts`, `bots/player.ts`). A bot asks of every tower it could build or
   raise how much of the coming waves it would stop for its price, by the tables of `content/`. Good, ordinary and weak
@@ -526,9 +528,10 @@ file and everything into `test/balance.json`; `--try 'shell.armour=16'` plays wi
 - **What makes a player worse must weigh on every kind of tower alike.** The ordinary one forgets a third of its gold.
   Made worse by liking one kind too much instead, it won more often with bows alone than with everything, for with one
   kind there is nothing to like better: a fault of the measure, not of the towers.
-- **What was written down knows what it was played with:** the version of the rules and a fingerprint of the numbers,
-  the skills, the lands, the waves and the wishes. A test fails once any of them has changed. It does not see a change
-  in how a bot judges.
+- **What was written down knows what it was played with:** the version of the rules, and for each level a fingerprint of
+  its land, waves and wish, the skills, and the numbers of those towers and enemies it has. A test fails once any of
+  them has changed, and names the levels. So a new level, tower or enemy leaves the results of the others true. It does
+  not see a change in how a bot judges.
 - **The same seed is the same game,** on any worker and in any order, so two runs with different numbers differ by the
   numbers alone.
 

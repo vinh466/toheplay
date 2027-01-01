@@ -33,8 +33,9 @@ export interface LandSquare {
 export type Scenery = Pick<GameMap, 'cells' | 'byKey'>;
 
 /**
- * Small islands beside the land, for a screen wider than it. The same map has the same ones. They lie at its right: over
- * and under it, or at its left, the title has its words.
+ * Small islands beside the land, for a screen wider than it. The same map has the same ones. They lie at its right, and
+ * none as high as its upper end: over it, or at its left, the title has its words. The taller the land, the smaller it is
+ * on an upright phone and the nearer are the buttons under it, so the fewer go on below its lower end.
  */
 export function withIslets({ cells, byKey }: GameMap): Scenery {
   const all = new Map(byKey);
@@ -49,7 +50,8 @@ export function withIslets({ cells, byKey }: GameMap): Scenery {
         if (all.has(hexKey({ q: q + dq, r: r + dr }))) return false;
     return true;
   };
-  for (let r = top - 8; r <= bottom + 8; r++) {
+  const last = bottom + Math.min(8, 30 - (bottom - top));
+  for (let r = top + 3; r <= last; r++) {
     for (let column = Math.floor(right) + 4; column <= right + 8; column++) {
       const at = { q: column - Math.floor(r / 2), r };
       if (chance(at.q, at.r, 90) > 0.05 || !alone(at)) continue;

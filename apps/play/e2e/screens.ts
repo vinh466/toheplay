@@ -1,11 +1,15 @@
 // Every screen of the app, for `pnpm lab shots` (packet local-loop, L2). This is the one list: a new page or a new state
-// worth seeing adds its lines here; every game as it opens is there by itself, under its id. A screen opens itself from any page, waits until it is ready to be
-// looked at, and changes nothing another screen depends on: each run of the list has a browser context of its own.
+// worth seeing adds its lines here. Every game as it opens is there by itself, under its id, and so is each of its
+// scenes, as `<id>-<scene>`. A screen opens itself from any page, waits until it is ready to be looked at, and changes
+// nothing another screen depends on: each run of the list has a browser context of its own.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { gameFolders, savesAt } from '../../../scripts/games.ts';
+import { hearGame } from '../dev/player/browser.ts';
+import { whyNotGiven } from '../dev/player/scenes.ts';
 import { repoRoot } from './stack.ts';
-import { type Backend, expect, url } from './support.ts';
+import { type Backend, deleteDeviceRecord, deviceProfile, expect, seedSave, url } from './support.ts';
 
 export interface Tools {
   readonly backend: Backend;
@@ -16,6 +20,8 @@ export interface Tools {
 export interface Screen {
   /** The picture's file name: `<name>.png`. */
   readonly name: string;
+  /** A scene of this game: taken when the game is asked for by its name, and not with all the others. */
+  readonly sceneOf?: string;
   /** Who looks at it: the lab's player, or somebody this browser does not know. */
   readonly as: 'player' | 'guest';
   open(page: Page, tools: Tools): Promise<void>;
@@ -36,8 +42,47 @@ const games: readonly Screen[] = gameFolders(repoRoot).map((id) => ({
   open: async (page) => void (await openGame(page, id, savesAt(repoRoot, join('games', id)) ?? 'body > *')),
 }));
 
+/** Where a game goes on from a save of games/<id>/scenes/: in the middle, or one move before its end. */
+const scenes: readonly Screen[] = gameFolders(repoRoot).flatMap((id) => {
+  const folder = join(repoRoot, 'games', id, 'scenes');
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder).map(
+    (file): Screen => ({
+      name: `${id}-${file.replace('.json', '')}`,
+      sceneOf: id,
+      as: 'player',
+      open: async (page, { backend }) => {
+        await hearGame(page);
+        await page.goto(url(''));
+        const profile = await expect
+          .poll(() => deviceProfile(page))
+          .toBeDefined()
+          .then(() => deviceProfile(page));
+        if (!profile) throw new Error('nobody is signed in');
+        const save: unknown = JSON.parse(readFileSync(join(folder, file), 'utf8'));
+        await backend.query('delete from tohe_saves.saves where profile_id = $1 and game_id = $2', [profile.id, id]);
+        await seedSave(backend, profile.id, id, save);
+        await deleteDeviceRecord(page, profile.id, id);
+        await page.goto(url(id));
+        // Not at the element that makes it save: a game may greet who comes back with its title.
+        const inGame = page.frameLocator('iframe.game-frame').locator('html');
+        const heard = () =>
+          inGame.evaluate(() => {
+            const { toheGiven, toheIsReady } = globalThis as { toheGiven?: { save: unknown }; toheIsReady?: boolean };
+            return { given: toheGiven?.save, isReady: toheIsReady === true };
+          });
+        await expect.poll(async () => (await heard()).isReady, { timeout: 60_000 }).toBe(true);
+        const { given } = await heard();
+        const missed = whyNotGiven(given, save);
+        if (missed) throw new Error(missed);
+      },
+    }),
+  );
+});
+
 export const screens: readonly Screen[] = [
   ...games,
+  ...scenes,
   {
     name: 'entry',
     as: 'guest',

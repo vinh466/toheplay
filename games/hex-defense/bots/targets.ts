@@ -16,6 +16,8 @@ type ByKind = Readonly<Partial<Record<TowerKind, number>>>;
 /** What was measured on one level. Wins are of 100 games. */
 export interface Measure {
   readonly id: string;
+  /** All it was measured with, in one name (test/bench.ts): another one means that it has to be measured again. */
+  readonly with: string;
   /** Chapter and level, as "2.4". */
   readonly place: string;
   readonly wish: number;
