@@ -172,7 +172,7 @@ export function startGame(given: GameOf): Roaming | undefined {
       ways = createWays({
         ...{ renderer, calm, isDouble, hud, menus, models, settings, now, make, ground: board.element },
         isAwake: () => !paused,
-        late: () => board.say(copy.loading),
+        late: (isLate, here) => (isLate ? board.say(copy.loading) : board.sayInstead(here, copy.loading)),
         play: () => play,
       });
       ({ voyage, veil } = ways);

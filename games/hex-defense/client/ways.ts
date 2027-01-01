@@ -12,7 +12,7 @@ import type { Play } from './play.ts';
 import { hourOf } from './scene/hours.ts';
 import { needsLight, seekLight } from './scene/lightmap.ts';
 import type { Pieces } from './scene/pieces.ts';
-import { createVeil, type Veil, type VeilOf } from './veil.ts';
+import { createVeil, type Veil } from './veil.ts';
 import { createVoyage, type Voyage, type VoyageOf } from './voyage.ts';
 
 export interface Ways {
@@ -28,10 +28,7 @@ export interface Ways {
   /** The game on this land if it was made meanwhile, with the shapes there are now; any other is given back. */
   take(land: Level | undefined): Play | undefined;
 }
-export interface WaysOf
-  extends Pick<VoyageOf, 'calm' | 'isDouble'>,
-    Pick<VeilOf, 'late'>,
-    Pick<MenusOf, 'now' | 'settings'> {
+export interface WaysOf extends Pick<VoyageOf, 'calm' | 'isDouble'>, Pick<MenusOf, 'now' | 'settings'> {
   readonly renderer: WebGLRenderer;
   readonly hud: Hud;
   /** What holds the picture of the land. */
@@ -43,14 +40,24 @@ export interface WaysOf
   play(): Play;
   /** A new game on a land, beside the one that is played. */
   make(land: Level): Play;
+  /** One waits for what is under the cloud; and then it is there. `here`: what is told of it, for who only hears it. */
+  late(isLate: boolean, here: string): void;
 }
 
 export function createWays(of: WaysOf): Ways {
   const { renderer, calm, hud, menus, models, now, play, make } = of;
   /** The game on the next land, made while the cloud closes, and what of. */
   let made: { readonly play: Play; readonly pieces: Pieces } | undefined;
+  /** The title has shown its land from high above since one last was on it. */
+  let isFromAbove = menus.screen === 'title';
 
-  const veil = createVeil({ calm, picture: renderer.domElement, hud: hud.element, late: of.late });
+  const veil = createVeil({
+    ...{ calm, picture: renderer.domElement, hud: hud.element },
+    late(isLate) {
+      const isle = menus.screen === 'islands' ? menus.things('')?.find(({ id }) => id === 'harbour') : undefined;
+      of.late(isLate, isle?.says ?? '');
+    },
+  });
   // Over the land and the HUD.
   of.ground.parentElement?.append(veil.element);
   const voyage = createVoyage({
@@ -65,6 +72,11 @@ export function createWays(of: WaysOf): Ways {
     },
   });
 
+  /** Nobody wants it any longer. */
+  function giveBack(): void {
+    made?.play.dispose();
+    made = undefined;
+  }
   function ahead(): Level | undefined {
     const { screen, picked } = menus;
     const { level, levels, lamps, state } = now();
@@ -77,9 +89,10 @@ export function createWays(of: WaysOf): Ways {
     const land = ahead();
     voyage.lookAt(land === now().level ? undefined : land);
     const { screen } = menus;
-    // Under a cloud it goes once that is closed. The settings lie over what was there, which waits as it is.
+    // Under a cloud that closes it goes once that is closed; one that opens has done so already. The settings lie over
+    // what was there, which waits as it is.
     if (screen === 'title') living?.begin();
-    else if (screen === 'play' && !veil.isOn) living?.leave(false);
+    else if (screen === 'play' && !veil.isShut) living?.leave(false);
   }
 
   let living: Living | undefined;
@@ -109,8 +122,10 @@ export function createWays(of: WaysOf): Ways {
       if (screen === 'play') voyage.rest();
       const { view } = play().scene;
       if (screen === 'title' && from !== 'settings') view.showTitle(from === 'islands');
-      // A new land is seen from high above first.
-      if (screen === 'play' && (from === 'islands' || from === 'end') && !isUnderWay(state)) view.goHome();
+      // A new land is seen from high above first, and so is one that lay behind the title.
+      const isAbove = isFromAbove || !isUnderWay(state);
+      if (screen === 'play' && (from === 'islands' || from === 'end') && isAbove) view.goHome();
+      isFromAbove = screen === 'title' || (isFromAbove && screen !== 'play');
       heed();
     },
     step(elapsed) {
@@ -131,6 +146,7 @@ export function createWays(of: WaysOf): Ways {
         at: way === 'down' ? voyage.middle() : undefined,
         make() {
           if (!to || to === level) return;
+          giveBack();
           made = { play: make(to), pieces: models.pieces };
           const { scene, camera } = made.play.scene.parts;
           renderer.compile(scene, camera);
@@ -144,11 +160,10 @@ export function createWays(of: WaysOf): Ways {
       });
     },
     take(land) {
-      const was = made;
+      if (made?.play.level !== land || made?.pieces !== models.pieces) giveBack();
+      const next = made?.play;
       made = undefined;
-      if (was && was.play.level === land && was.pieces === models.pieces) return was.play;
-      was?.play.dispose();
-      return undefined;
+      return next;
     },
   };
 }

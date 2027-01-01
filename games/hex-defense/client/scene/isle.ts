@@ -42,6 +42,8 @@ export interface Isle {
   finish(): void;
   /** Before each picture: whether it lies in mist, and how far that has drifted, in seconds. */
   wear(isMisty: boolean, time: number): void;
+  /** The graphics card has forgotten: its next picture draws the shadows again. */
+  castAgain(): void;
   /** Gives back what the graphics card holds. What it was made of stays, so it need not be made again. */
   rest(): void;
   dispose(): void;
@@ -256,6 +258,7 @@ function makeIsle(of: Made, pieces: Pieces, isFine: () => boolean, changed: () =
   let mist: Mesh<BufferGeometry, ShaderMaterial> | undefined;
   let halo: Mesh<BufferGeometry, ShaderMaterial> | undefined;
   let sky: Sky | undefined;
+  let hasShadows = false;
 
   function paint(): void {
     palette.paint(hour, hour, 1, season);
@@ -263,9 +266,13 @@ function makeIsle(of: Made, pieces: Pieces, isFine: () => boolean, changed: () =
   }
   /** Its sun, which goes with all else that the graphics card holds. */
   function wake(): void {
+    const isShaded = isFine();
+    // The player may choose another picture while it waits. Told only then, for its shadows are drawn anew with it.
+    if (sky && isShaded !== hasShadows) sky.setShadows(isShaded);
+    hasShadows = isShaded;
     if (sky) return;
     sky = createSky(scene, bounds, lamps, () => {}, SHADOW_DOTS);
-    sky.setShadows(isFine());
+    sky.setShadows(hasShadows);
     sky.setHour(hour);
     // The sea is one for all of them, and drawn before.
     scene.background = null;
@@ -337,6 +344,7 @@ function makeIsle(of: Made, pieces: Pieces, isFine: () => boolean, changed: () =
       mist.visible = isMisty = next;
       paint();
     },
+    castAgain: () => sky?.castAgain(),
     rest() {
       sky?.dispose();
       sky = undefined;
@@ -373,6 +381,8 @@ export interface Stock {
   makeReady(road: readonly Land[], at: number, forMs: number): boolean;
   /** Those around one of a road of islands, the nearest first, are made: nothing until all of them are. */
   ready(road: readonly Land[], at: number): readonly Isle[] | undefined;
+  /** The graphics card has forgotten what it held. */
+  castAgain(): void;
   /** The sea closes: the graphics card is another's. */
   rest(): void;
 }
@@ -431,6 +441,9 @@ export function createStock({ pieces, isFine, changed }: StockOf): Stock {
         isMore ||= next.isReady;
       } while (performance.now() < until);
       return isMore;
+    },
+    castAgain() {
+      for (const isle of made.values()) isle.castAgain();
     },
     rest() {
       for (const isle of made.values()) isle.rest();

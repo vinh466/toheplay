@@ -63,9 +63,6 @@ const SPEED_MS = 90;
 export function createVoyage({ renderer, calm, pieces, isFine, isAwake, isDouble, pick, meet }: VoyageOf): Voyage {
   const element = el('div', 'sea');
   let islands: Islands | undefined;
-  /** The sky of the land, for the page around the picture, while the sea has its own. */
-  let sky = '';
-  let ownSky = '';
   let stale = false;
   const stock = createStock({
     ...{ pieces, isFine },
@@ -133,8 +130,19 @@ export function createVoyage({ renderer, calm, pieces, isFine, isAwake, isDouble
   }
 
   /** Islands that were drawn once, so that they are on the glass at once when the sea opens; and who has their turn. */
-  const warmed = new WeakSet<Isle>();
+  let warmed = new WeakSet<Isle>();
   let warming: { readonly isles: readonly Isle[]; readonly parts: Warming } | undefined;
+  /** Without shadows the islands have other shaders. */
+  let wasFine = isFine();
+  function forget(): void {
+    [warmed, warming] = [new WeakSet(), undefined];
+  }
+  // A phone may take the graphics memory back at any time. Three.js fills it again, but for the shadows, which are kept.
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    stock.castAgain();
+    forget();
+    stale = true;
+  });
   /** A sea that nobody sees keeps the shaders for all that come. */
   let first: OpenSea | undefined;
   /** One part more; true if the glass has another picture now. */
@@ -186,6 +194,8 @@ export function createVoyage({ renderer, calm, pieces, isFine, isAwake, isDouble
       return stale || (islands?.busy ?? false);
     },
     makeReady(road, at) {
+      if (wasFine !== isFine()) forget();
+      wasFine = isFine();
       const near = stock.ready(road, at);
       if (!near) stock.makeReady(road, at, MAKING_MS);
       else if (warming || near.some((isle) => !warmed.has(isle))) return makeWarm(near);
@@ -206,12 +216,8 @@ export function createVoyage({ renderer, calm, pieces, isFine, isAwake, isDouble
     },
     open(shores, picked, glass) {
       if (islands) return;
-      const { style } = document.documentElement;
-      sky = style.getPropertyValue('--sky');
-      const onSky = (own: string) => {
-        ownSky = own;
-        style.setProperty('--sky', own);
-      };
+      // Before that of the land, which may turn to its own hour meanwhile (ui/style.css).
+      const onSky = (own: string) => document.documentElement.style.setProperty('--sea-sky', own);
       islands = createIslands(renderer, shores, { calm, stock, onSky });
       islands.goTo(picked);
       chosen = picked;
@@ -220,9 +226,7 @@ export function createVoyage({ renderer, calm, pieces, isFine, isAwake, isDouble
     close() {
       if (!islands) return;
       islands.dispose();
-      // The land one goes to may have told its own already.
-      const { style } = document.documentElement;
-      if (style.getPropertyValue('--sky') === ownSky) style.setProperty('--sky', sky);
+      document.documentElement.style.removeProperty('--sea-sky');
       [islands, finger] = [undefined, undefined];
     },
     fit,

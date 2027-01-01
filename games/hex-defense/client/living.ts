@@ -2,7 +2,7 @@
 // night with lamps to a fresh morning, after each night in another season. It comes after the first picture, in a file of
 // its own, and never to who wants no motion. What drifts and falls the page moves by itself; the land is drawn anew only
 // while its light turns, for most of the day costs nothing then.
-import { Color, Mesh, type WebGLRenderer } from 'three';
+import { Color, type DataTexture, Mesh, type WebGLRenderer } from 'three';
 import type { Hour, Season } from '../rules/level.ts';
 import { CLOUD, cloudOf, createCloudPicture, type Dye, dyeOf, paintCloud } from './cloud.ts';
 import type { Play } from './play.ts';
@@ -20,7 +20,8 @@ export interface Living {
   readonly element: HTMLElement;
   /** What its light is like now, while it lives. */
   readonly hour: Hour | undefined;
-  /** The title is on the glass, or is no longer. `isAtOnce`: something else lies over it, so nobody sees it go. */
+  /** The title is on the glass, or is no longer. `isAtOnce`: something else lies over it, so nobody sees it go, also if
+   * it was going softly already. */
   begin(): void;
   leave(isAtOnce: boolean): void;
   /** Lets so many milliseconds pass. True: the land must be drawn anew. */
@@ -202,8 +203,9 @@ export function createLiving({ renderer, ground, play }: LivingOf): Living {
   let scene: LevelScene | undefined;
   let halo: ReturnType<typeof haloFor> | undefined;
   let preparing: Warming | undefined;
-  /** Its night can be shown: until then the first hour stays. */
+  /** Its night can be shown: until it could for the first time the first hour stays. */
   let isReady = false;
+  let isHeld = true;
   let readyAt = 0;
   /** How brightly the lights along the roads burn. */
   let burns = 0;
@@ -256,16 +258,15 @@ export function createLiving({ renderer, ground, play }: LivingOf): Living {
     yield* warm(renderer, [on.parts]);
   }
 
+  function paint(image: DataTexture, dots: Uint8Array): void {
+    (image.image.data as Uint8Array).set(dots);
+    image.needsUpdate = true;
+  }
   function wear(): void {
     if (!scene) return;
     const { sky, palette: colours } = scene.parts;
-    for (const [image, dots] of [
-      [colours.image, worn.now],
-      [colours.byDay, worn.byDay],
-    ] as const) {
-      (image.image.data as Uint8Array).set(dots);
-      image.needsUpdate = true;
-    }
+    paint(colours.image, worn.now);
+    paint(colours.byDay, worn.byDay);
     sky.wear(worn.light);
     if (halo) {
       halo.mesh.visible = worn.light.dark * burns > 0;
@@ -338,11 +339,15 @@ export function createLiving({ renderer, ground, play }: LivingOf): Living {
     putOut();
     [scene, shown, preparing, isReady, burns] = [next, '', prepare(next), false, 0];
     if (on === level) return;
-    [level, hours, first, season] = [on, 0, hour, on.look.season];
+    [level, hours, first, season, isHeld] = [on, 0, hour, on.look.season, true];
   }
   function rest(): void {
     putOut();
-    scene?.parts.sky.wear();
+    if (scene) {
+      // The scene paints this one only when its season is another, and knows nothing of ours.
+      paint(scene.parts.palette.byDay, coloursOf('day', season));
+      scene.parts.sky.wear();
+    }
     ground.style.transform = '';
     element.hidden = true;
     [isOn, scene, level, preparing, gone] = [false, undefined, undefined, undefined, undefined];
@@ -368,7 +373,7 @@ export function createLiving({ renderer, ground, play }: LivingOf): Living {
       move(moment, 0);
     },
     leave(isAtOnce) {
-      if (!isOn || gone !== undefined) return;
+      if (!isOn || (gone !== undefined && !isAtOnce)) return;
       if (isAtOnce) {
         // It may be another by now, and was never dressed.
         if (play().scene !== scene) scene = undefined;
@@ -383,7 +388,8 @@ export function createLiving({ renderer, ground, play }: LivingOf): Living {
     step(elapsed) {
       if (!isOn) return false;
       since += Math.min(elapsed, MOST_MS);
-      if (since < PICTURE_MS && gone === undefined) return false;
+      // Another scene has the light of its own hour, and nobody is to see that.
+      if (since < PICTURE_MS && gone === undefined && play().scene === scene) return false;
       const passed = since;
       since = 0;
       time += passed / 1000;
@@ -406,10 +412,10 @@ export function createLiving({ renderer, ground, play }: LivingOf): Living {
         return true;
       }
       const isDrawn = preparing?.next();
-      if (isDrawn?.done) [preparing, isReady, readyAt] = [undefined, true, time];
+      if (isDrawn?.done) [preparing, isReady, isHeld, readyAt] = [undefined, true, false, time];
       const stays = DAY.find(({ look }) => look === first)?.stays ?? 0;
       hours += passed / 1000;
-      if (!isReady) hours = Math.min(hours, stays);
+      if (isHeld) hours = Math.min(hours, stays);
       colourClouds(moment, false);
       move(moment, smooth(time / COMES_S));
       return light(moment) || isDrawn?.value === true;

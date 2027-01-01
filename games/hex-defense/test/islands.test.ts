@@ -1,17 +1,30 @@
 // The sea of islands without a graphics card: what it costs a picture, where things are, and that all of it goes away.
-import { type BufferGeometry, type Camera, type Material, Mesh, type Scene, type WebGLRenderer } from 'three';
+import {
+  type BufferGeometry,
+  type Camera,
+  type Material,
+  Mesh,
+  type Scene,
+  type ShaderMaterial,
+  Texture,
+  type WebGLRenderer,
+} from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { seaRoom } from '../client/hud/journey-where.ts';
 import { createIslands } from '../client/scene/islands.ts';
 import { createStock, mainHour } from '../client/scene/isle.ts';
 import { standIns } from '../client/scene/pieces.ts';
 import { LEVELS } from '../content/levels.ts';
+import type { Level } from '../rules/level.ts';
 import { campaignOf } from './lands.ts';
 import { sketches } from './sketches.ts';
 
 const PHONE = { width: 390, height: 844, insets: { top: 0, right: 0, bottom: 0, left: 0 }, measure: 1 };
 const SIDE = { ...PHONE, width: 844, height: 390 };
-afterEach(() => void vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 function sail(count: number, glass = PHONE, calm = true) {
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
@@ -36,9 +49,14 @@ function sail(count: number, glass = PHONE, calm = true) {
     for (let now = 20; islands.busy && now < 100_000; now += 20) islands.draw(now);
   };
   rest();
-  return { islands, stock, rest, seen: () => last };
+  return { islands, stock, rest, seen: () => last, isle: (index: number) => stock.of(shores[index]?.land as Level) };
 }
 const meshesOf = (scene: Scene) => scene.children.filter((one): one is Mesh => one instanceof Mesh && one.visible);
+/** What lies over the water of an island: the one thing of it that drifts. */
+const mistOf = (scene: Scene) =>
+  scene.children.find((one) => 'drift' in (((one as Mesh).material as ShaderMaterial | undefined)?.uniforms ?? {})) as
+    | Mesh<BufferGeometry, ShaderMaterial>
+    | undefined;
 const all = (seen: readonly { readonly scene: Scene }[]) => seen.flatMap(({ scene }) => meshesOf(scene));
 
 describe('the sea of islands', () => {
@@ -90,6 +108,39 @@ describe('the sea of islands', () => {
     expect(waiting.size).toBeGreaterThanOrEqual(8);
     islands.dispose();
     expect(waiting.size).toBe(0);
+  });
+
+  it('gives back the pictures of each island too', () => {
+    const { islands, seen } = sail(16);
+    const [, ...isles] = seen();
+    const gone = vi.spyOn(Texture.prototype, 'dispose').mock.contexts;
+    islands.dispose();
+    for (const { scene } of isles) {
+      // Its shader is told of them when it is made.
+      const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '', fragmentShader: '' };
+      const [land] = meshesOf(scene);
+      (land?.material as Material | undefined)?.onBeforeCompile(shader as never, {} as never);
+      expect(gone, 'its colours').toContain(shader.uniforms.palette?.value);
+      expect(gone, 'those that lamplight shows').toContain(shader.uniforms.byDay?.value);
+      expect(gone, 'the way to its shore').toContain(mistOf(scene)?.material.uniforms.shore?.value);
+    }
+  });
+
+  it('lays mist over what is closed, and only there; without motion it does not drift', () => {
+    for (const calm of [true, false]) {
+      const { islands, isle, rest, seen } = sail(16, PHONE, calm);
+      islands.goTo(2);
+      rest();
+      islands.drift(200_000);
+      islands.drift(201_000);
+      // The first three are open.
+      const misty = (index: number) => mistOf(isle(index).scene);
+      expect(seen().length).toBeGreaterThan(3);
+      expect([1, 2, 3].map((index) => misty(index)?.visible)).toEqual([false, false, true]);
+      const drifted = misty(3)?.material.uniforms.drift?.value;
+      if (calm) expect(drifted).toBe(0);
+      else expect(drifted).toBeGreaterThan(0);
+    }
   });
 
   it('shows each land at the hour most of its waves are fought in', () => {

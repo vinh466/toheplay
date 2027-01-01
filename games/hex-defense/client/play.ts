@@ -96,7 +96,7 @@ export function createPlay({ renderer, level, pieces, ground, calm, isAwake, ...
       ground: made,
       calm,
       onSky: (sky) => {
-        document.documentElement.style.setProperty('--sky', sky);
+        document.documentElement.style.setProperty('--land-sky', sky);
       },
     });
     opened.setQuality(page.settings.get('picture'));
