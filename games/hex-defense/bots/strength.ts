@@ -72,7 +72,7 @@ export const roughStrengthFor = (
 export const EASY_WINS = 0.85;
 export const HARD_WINS = { least: 0.1, most: 0.25 } as const;
 /** Where the search stops looking: below a quarter a level is no game any more, above three times it is another one. */
-const EASIEST = 25;
+export const EASIEST = 25;
 const HARDEST = 300;
 
 /**

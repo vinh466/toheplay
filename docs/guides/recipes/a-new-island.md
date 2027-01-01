@@ -14,6 +14,7 @@ cannot do yet: that is the work of a stronger agent. Ready today: 3.2 `bon-cua`,
 ## 2. Begin
 
 ```sh
+pnpm install --offline                                    # once, in a new checkout
 island                                                    # names the lands that wait
 island <land> --season <season> --hours <hours>           # as in the row; "dusk,night:3": night from the fourth wave on
 ```
@@ -30,12 +31,11 @@ in gold. Look at `hem-nui.json` and `song-cau.json` first: waves with a characte
 - Mild early, steep late: `health` about 90 for the first three, then a quarter to a third more from wave to wave. A peak
   in the middle makes the lab weaken everybody, and then one kind of tower is enough. The last wave is told of by those
   before it.
-- Each tower is there for something: many close together for cannon and frost, shells for the cannon, runners for bows
-  and frost, brutes for poison. Ask for two things in the same wave, and no one kind can do it alone.
-- More than one gate: each has its own character. A light needs a crowd that comes by night.
-- A boss closes the chapter's last level, and no other.
+- Each tower is there for something: crowds for cannon and frost, shells for cannon and poison, runners for bows, brutes
+  for poison, or frost with cannon. Ask for two things in the same wave, and no one kind can do it alone.
+- More than one gate: each has its own character. A boss closes the chapter's last level, and no other.
 
-After each change, about a minute:
+After each change, a look of half a minute to two:
 
 ```sh
 balance --quick                                           # the levels that changed; give or take 15 of 100
@@ -49,13 +49,14 @@ balance --quick                                           # the levels that chan
 | a light is not missed | the hard waves come by night, and not in one dense file |
 | without one kind nothing changes | no wave asks for it: give it one |
 | over 20 minutes, or under 5 | fewer waves or shorter gaps; or the other way |
+| a weak player wins less than 85 at the easiest "Dễ" | from 70 on it is the land, which has little room: leave it and say it. Under 70, fewer in the waves where the lives go: `node tools/waves.ts --only <land>` |
 
-**An example that was tried:** on `cau-dai` by night the waves it began with were won by frost alone in 70 of 100 games
-at "Khó". With six runners and more in most waves, and brutes, that was 0, but cannons alone had 50; with gaps of 8 to 22
-in place of 4 to 14 that was 0 too, and every line was within its bounds. Three looks.
+**Tried on `cau-dai` by night:** frost alone won 70 of 100 at "Khó" with the waves it began with. With more runners and
+brutes that was 0, but cannons alone had 50; with gaps of 8 to 22 in place of 4 to 14 that was 0 too, and the whole
+measure said the same. Three looks.
 
-Strength is not yours to set: the lab finds it. Stop when every line is within its bounds, or after ten looks: then hand
-over what is best, and say which line is still out.
+Strength is not yours to set: the lab finds it. Stop when every line is within its bounds, or after ten looks: then go on
+with what was best, and say which line is still out.
 
 ## 4. Measure, look, check
 
@@ -67,8 +68,7 @@ pnpm check
 ```
 
 - `MISSED` with your land's name: once more from 3. A miss that names no land, or another one, is not yours; say it.
-- Open the pictures, three sizes by two themes: the whole land is there, nothing lies under the title or the buttons,
-  the crowd of the last wave can be told apart, by night too.
+- Open the pictures, three sizes: the whole land is there, and the crowd of the last wave can be told apart.
 - Then play two waves: `pnpm dev`, and `pnpm agent dev "scene hex-defense/<land>" see …`
   ([how](../development.md)).
 

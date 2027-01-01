@@ -18,7 +18,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Crew } from '../bots/crew.ts';
 import { type Learnt, learn } from '../bots/practice.ts';
-import { findStrength, gradesFor, roughStrengthFor, strengthFor, wonOf } from '../bots/strength.ts';
+import { EASIEST, EASY_WINS, findStrength, gradesFor, roughStrengthFor, strengthFor, wonOf } from '../bots/strength.ts';
 import { type Measure, TARGETS } from '../bots/targets.ts';
 import { HEALTH } from '../content/grades.ts';
 import { isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
@@ -127,8 +127,9 @@ async function glance({ play }: Crew, { id, place, wish, level, isByHand }: Try)
   const hard = { grade: { id: 'hard', percent: level.grades?.hard ?? HEALTH.hard } } as const;
   const each = async (ask: (kind: TowerKind) => Promise<number>) =>
     (await Promise.all(level.towers.map(async (kind) => `${kind} ${await ask(kind)}`))).join(', ');
-  const [all, alone, aloneAtHard, lacking] = await Promise.all([
+  const [all, weak, alone, aloneAtHard, lacking] = await Promise.all([
     play(id, strength, 'ordinary', 30),
+    play(id, strength, 'weak', 30, { grade: { id: 'easy', percent: EASIEST } }),
     each((kind) => rate('ordinary', { only: [kind] })),
     each((kind) => rate('good', { ...hard, only: [kind] })),
     each((kind) => rate('ordinary', { only: level.towers.filter((other) => other !== kind) })),
@@ -136,6 +137,7 @@ async function glance({ play }: Crew, { id, place, wish, level, isByHand }: Try)
   const lost = all.filter(({ won }) => !won);
   const wins = percent(wonOf(all));
   console.log(`${place} ${id}: strength ${strength}, of 100 games an ordinary player wins ${wins} (wished ${wish})`);
+  console.log(`  a weak player at the easiest "Dễ" there is: ${percent(wonOf(weak))}    (at least ${100 * EASY_WINS})`);
   console.log(`  with one kind alone: ${alone}    (each at most ${Math.floor(wins / 2)})`);
   console.log(`  a good player at "Khó" with one kind alone: ${aloneAtHard}    (each 0)`);
   console.log(`  without one kind: ${lacking}    (a light: at most ${wins - 10})`);
