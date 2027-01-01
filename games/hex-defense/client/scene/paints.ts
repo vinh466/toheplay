@@ -7,7 +7,7 @@ import type { Hour, Season } from '../../rules/level.ts';
 export const COLUMNS = 128;
 export const ROWS = 32;
 
-/** Our own paints: by day, at dusk, at night. */
+/** Our own paints: by day, at dusk, at night. A new one goes to the end: a model knows them by their number. */
 const OWN = {
   earth: ['#6b4a52', '#51344f', '#2a2740'],
   road: ['#d9b8a6', '#dba491', '#8a7aa2'],

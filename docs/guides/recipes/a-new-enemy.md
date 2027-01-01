@@ -22,8 +22,8 @@ Its row in [Enemies](../../product/games/hex-defense.md#enemies) must say, in nu
 ## 3. What it looks like
 
 1. `models` prints the free models, each with a row for `tools/monsters.ts`. Take one whose **outline** is unlike the
-   others': it must be known at 25 px and without colour. Give each part a paint. Its own colour is a new line in
-   `client/scene/paints.ts`, by day, at dusk and by night, like the ones beside it.
+   others': it must be known at 25 px and without colour. Give each part a paint. Its own colour is a new line at
+   the **end** of `OWN` in `client/scene/paints.ts`, by day, at dusk and by night (elsewhere it changes every model).
 2. `client/scene/enemies/<kind>.ts`, like `shell.ts`: `size` is its radius on the road (a walker 0.34, a shell 0.38, a
    brute 0.58), and its line in `client/scene/looks.ts`.
 3. `bake` makes its model. It stops at a part without a paint, and says which.
