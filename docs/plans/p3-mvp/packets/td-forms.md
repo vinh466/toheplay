@@ -143,7 +143,7 @@ still begins a game without what was chosen. Q-055, no lamps with other rules, i
   crown over a tower says that it can take one; the sheet shows each form at work before it is paid for. "Luật của ván"
   under Cài đặt lets one play without forms, with two of each three, or with any number of each; such a game gives no
   lamps and says so.
-- **What it costs:** 1.2 kB of the first script (limit 220 kB); script for a picture at a sixth of the speed 14.5 ms
+- **What it costs:** 1.3 kB of the first script (limit 220 kB); script for a picture at a sixth of the speed 14.5 ms
   with nine forms, 40 towers and 114 enemies (at most 30); 57 draws with nine forms and six kinds of enemy (at most 60).
   A boss on the busiest land with forms may pass 60: not counted, and `tools/measure.ts` has no forms, so CI would not
   see it. For `td-content`.

@@ -41,7 +41,10 @@ export function facts({ level, state, cell, trials, forms }: Looking, copy: Copy
     .map(({ picture, name }) => ({ picture, name }));
   // After the last level come its last forms, where there are any.
   const final = canRise(own) || own.form || !forms ? [] : formsFor(kind, state.options);
-  const ahead = [...levels, ...final.map((form) => ({ picture: form, name: forms?.names[form] ?? '' }))];
+  const ahead = [
+    ...levels,
+    ...final.map((form) => ({ picture: pictureOf({ ...own, form }), name: forms?.names[form] ?? '' })),
+  ];
   const aheadIs = levels.length > 0 ? words.ahead : final.length > 0 ? (forms?.ahead ?? '') : copy.highest;
   const worths = isShooting ? `${about} ${spoken(strengths, copy)}. ` : '';
   return [

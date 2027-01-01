@@ -12,7 +12,6 @@ import { formsFor } from '../../rules/options.ts';
 import { aimOf } from '../../rules/shooting.ts';
 import type { Trials } from '../../rules/trial.ts';
 import { waveAhead } from '../../rules/worth.ts';
-import { hasForms } from '../scene/formed.ts';
 import type { Copy } from '../ui/copy.ts';
 import { FORMS_WORDS, type FormsWords } from '../ui/forms-words.ts';
 import { type Action, calledOf, formIn, opening, type Panel, told } from './actions.ts';
@@ -73,14 +72,7 @@ export function firstOf(level: Level, state: State, tower: Tower): FormId | unde
   return (choices.find(({ can }) => can) ?? choices.find(({ isTaken }) => !isTaken) ?? choices[0])?.form;
 }
 
-/** `hasLooks`: their pictures are here. */
-export function choosing(
-  looking: Looking,
-  picked: FormId | undefined,
-  hasLooks: boolean,
-  words: FormsWords,
-  copy: Copy,
-): Thing[] {
+export function choosing(looking: Looking, picked: FormId | undefined, words: FormsWords, copy: Copy): Thing[] {
   const { level, state, cell, trials } = looking;
   const tower = towerAt(state, cell);
   const choices = tower ? choicesOf(level, state, tower) : [];
@@ -124,7 +116,7 @@ export function choosing(
     ...choices.map(({ form, price, missing, isTaken }): Thing => {
       const isPicked = form === at.form;
       const why = isTaken ? words.taken : '';
-      const tile = { picture: pictureOf({ ...formIn(tower), form }), hasLooks, name: words.names[form], why };
+      const tile = { picture: pictureOf({ ...formIn(tower), form }), name: words.names[form], why };
       const face = { ...tile, gold: String(price), isDear: missing > 0, isPicked };
       const says = [tile.name, why || copy.act.gold(price, false), ...(isPicked ? [words.picked] : [])].join(', ');
       return {
@@ -195,7 +187,7 @@ export function openSheet(as: Panel, level: Level, state: State, tower: Tower, c
   return {
     things(looking) {
       if (as === 'facts') return facts(looking, copy);
-      return as === 'aim' ? aiming(looking, words, copy) : choosing(looking, form, hasForms(), words, copy);
+      return as === 'aim' ? aiming(looking, words, copy) : choosing(looking, form, words, copy);
     },
     press(id, { player, q, r, ...held }) {
       const aim = AIMS.find((one) => id === AIM + one);

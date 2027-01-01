@@ -72,8 +72,11 @@ export interface LevelScene {
   setHour(hour: Hour, now?: number): void;
   /** Asks for what shows where it is light by night, unless it is here. Without it a night is the same all over. */
   loadLight(): Promise<void>;
-  /** Asks for the looks of the last forms, for a land that opens them. Without them a form looks like the highest level. */
-  loadForms(): Promise<void>;
+  /**
+   * Asks for the looks of the last forms, for a land that opens them, unless they are here. Without them a form looks like
+   * the highest level. Whether they came with this.
+   */
+  loadForms(): Promise<boolean>;
   show(events: readonly GameEvent[], now: number): void;
   /** An order was taken: what it built grows. */
   answer(order: Command, now: number): void;
@@ -192,6 +195,8 @@ export function createScene(
   let isNear = true;
   let over: Overlay | undefined;
   let isGone = false;
+  /** Those of the last forms are here. */
+  let hasLooks = false;
 
   /** Goes down the ray through a point of the screen until `meets` finds something there, or to the sea. */
   function descend<T>(
@@ -252,9 +257,11 @@ export function createScene(
     loadLight: light.load,
     async loadForms() {
       const file = await seekForms();
-      if (!file || isGone) return;
+      if (!file || isGone || hasLooks) return false;
+      hasLooks = true;
       actors.learn(file);
       shaded = '';
+      return true;
     },
     show: actors.show,
     answer: actors.answer,

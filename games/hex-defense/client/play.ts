@@ -44,7 +44,7 @@ export interface Play {
 }
 
 /** What acting on a cell needs and only the page has. */
-type FromPage = Omit<ActingOf, 'level' | 'state' | 'scene' | 'late'>;
+type FromPage = Omit<ActingOf, 'level' | 'state' | 'scene' | 'late' | 'seek'>;
 
 export interface PlayOf extends FromPage {
   readonly renderer: WebGLRenderer;
@@ -78,8 +78,11 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
     if (needsLight(level)) void of.loadLight().then(page.changed);
   };
 
-  const loadForms = (of: LevelScene) => {
-    if (level.options) void of.loadForms().then(page.changed);
+  const loadForms = async (of: LevelScene) => {
+    if (!level.options || !(await of.loadForms())) return;
+    // What may stand at the chosen cell is higher now.
+    acting.arrange();
+    page.changed();
   };
 
   const open = (from: Pieces): LevelScene => {
@@ -95,7 +98,7 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
     opened.setQuality(page.settings.get('picture'));
     opened.setHour(hourOf(look, state.wave));
     loadLight(opened);
-    loadForms(opened);
+    void loadForms(opened);
     page.opened?.(opened, state);
     return opened;
   };
@@ -105,7 +108,10 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
   let isOpen = false;
 
   const seeing = createSeeing({ level, scene: () => scene, warn: () => page.say(page.copy.look.danger) });
-  const acting = createActing({ ...page, level, state: () => state, scene: () => scene });
+  const acting = createActing({
+    ...{ ...page, level, state: () => state, scene: () => scene },
+    seek: () => void loadForms(scene),
+  });
   const { left, right, top, bottom } = boundsOf(map);
   const wide = right - left + 2 * SMALL_EDGE;
   const high = bottom - top + 2 * SMALL_EDGE;
@@ -149,7 +155,7 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
       // Once with each wave, for a network that was gone only for a moment.
       if (order.type === 'wave') {
         loadLight(scene);
-        loadForms(scene);
+        void loadForms(scene);
       }
       return true;
     },

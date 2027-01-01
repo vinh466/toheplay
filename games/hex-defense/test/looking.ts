@@ -14,6 +14,7 @@ import { tryPage } from '../tools/try.ts';
 import type { Trying } from '../tools/trying.ts';
 import {
   atOnce,
+  beforeTheRest,
   byDoubleClick,
   byFinger,
   byNumbers,
@@ -438,6 +439,7 @@ try {
               ['first', 'acts where the block is', {}, staysAtItsBlock],
               ['thung-lung&late=1', 'acts when models come', {}, staysWhenModelsCome],
               ['first&forms=1&gold=900', 'takes a last form', {}, takesAForm],
+              ['whole&bare=1', 'acts before the rest has come', {}, beforeTheRest],
             ] as const)
           : ([
               ['first', 'acts not by a double click', { viewport: { width: 1000, height: 560 } }, byDoubleClick],

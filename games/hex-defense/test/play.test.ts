@@ -2,13 +2,23 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createPlay, type PlayOf } from '../client/play.ts';
 import { standIns } from '../client/scene/pieces.ts';
-import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
-import { newGame } from '../rules/game.ts';
+import { createSettings } from '../client/settings/store.ts';
+import { copyFor } from '../client/ui/copy.ts';
+import { FIRST_LEVEL, LEVELS, levelById } from '../content/levels.ts';
+import { newGame, type State, start } from '../rules/game.ts';
+import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 
-const loadLight = vi.hoisted(() => vi.fn(async () => {}));
+const { loadLight, loadForms, arrange } = vi.hoisted(() => ({
+  loadLight: vi.fn(async () => {}),
+  loadForms: vi.fn(async () => false),
+  arrange: vi.fn(),
+}));
 vi.mock('../client/scene/scene.ts', () => ({
-  createScene: () => ({ loadLight, setQuality: () => {}, setHour: () => {}, answer: () => {} }),
+  createScene: () => ({
+    ...{ loadLight, loadForms, arrange, setQuality: () => {}, setHour: () => {}, answer: () => {}, clear: () => {} },
+    view: { open: () => {} },
+  }),
 }));
 
 const open = (level: Level) =>
@@ -35,6 +45,94 @@ describe('what shows a night', () => {
     loadLight.mockClear();
     expect(open(FIRST_LEVEL).give({ type: 'wave', player: 0 })).toBe(true);
     expect(loadLight).not.toHaveBeenCalled();
+  });
+});
+
+describe('the rules that were chosen for a map', () => {
+  const LEVEL = levelById('duong-tach') as Level;
+  const openWith = (kept: Record<string, string> = {}, state?: State) => {
+    const settings = createSettings({ all: {}, maps: { [LEVEL.id]: kept } }, LEVEL.id, 'touch');
+    const play = createPlay({
+      ...{ level: LEVEL, me: 0, state, pieces: standIns(), calm: true, isAwake: () => true, settings },
+      ...{ isOnLand: () => false, changed: () => {}, late: () => undefined, copy: copyFor('vi') },
+    } as unknown as PlayOf);
+    return { play, settings };
+  };
+  const [cell] = LEVEL.map.cells.filter(({ ground }) => ground === 'grass');
+  const build = { type: 'build', player: 0, q: cell?.q ?? 0, r: cell?.r ?? 0, kind: 'arrow' } as const;
+
+  it('are those of the game that begins, and of the next one', () => {
+    const { play, settings } = openWith({ forms: '2', aims: 'false' });
+    expect(play.state.options).toEqual({ forms: 2, each: 'once', aims: false });
+    play.give(build);
+    settings.rule('each', 'any');
+    play.heed();
+    expect(play.state.options, 'one under way keeps its own').toEqual({ forms: 2, each: 'once', aims: false });
+    expect(play.state.towers).toHaveLength(1);
+    play.restart();
+    expect(play.state.options).toEqual({ forms: 2, each: 'any', aims: false });
+  });
+
+  it('hold at once in a game in which nothing was done yet', () => {
+    const { play, settings } = openWith();
+    const { state } = play;
+    play.heed();
+    expect(play.state, 'nothing was chosen').toBe(state);
+    settings.rule('forms', '0');
+    play.heed();
+    expect(play.state).toEqual(start(LEVEL, { forms: 0 }));
+    // Also in one that was opened from a save.
+    const kept = openWith({ aims: 'false' }, start(LEVEL, {}));
+    kept.play.heed();
+    expect(kept.play.state.options?.aims).toBe(false);
+  });
+});
+
+describe('the looks of the last forms', () => {
+  const open = (level: Level, changed = vi.fn()) => {
+    const play = createPlay({
+      ...{ level, me: 0, state: newGame(level), pieces: standIns(), calm: true, isAwake: () => true, changed },
+      ...{ settings: { get: () => 'fine' }, isOnLand: () => true, late: () => undefined, copy: copyFor('vi') },
+      ...{ hud: { boxOf: () => undefined }, all: () => [], say: () => {}, ring: () => {} },
+    } as unknown as PlayOf);
+    return { play, changed };
+  };
+  const LEVEL = levelById('duong-tach') as Level;
+  const [cell, other] = LEVEL.map.cells.filter(({ ground }) => ground === 'grass') as unknown as [Hex, Hex];
+
+  it('are asked for with the land, with each wave, and again when a tower is chosen', () => {
+    loadForms.mockClear();
+    const { play } = open(LEVEL);
+    expect(loadForms).toHaveBeenCalledTimes(1);
+    play.give({ type: 'build', player: 0, q: cell.q, r: cell.r, kind: 'arrow' });
+    play.acting.choose(other);
+    expect(loadForms, 'a free cell shows none').toHaveBeenCalledTimes(1);
+    play.acting.choose(cell);
+    expect(loadForms).toHaveBeenCalledTimes(2);
+    play.give({ type: 'wave', player: 0 });
+    expect(loadForms).toHaveBeenCalledTimes(3);
+    loadForms.mockClear();
+    open(FIRST_LEVEL);
+    expect(loadForms, 'a land without them').not.toHaveBeenCalled();
+  });
+
+  it('are drawn when they come, and what stands at a chosen cell gets the room it needs then', async () => {
+    loadForms.mockResolvedValueOnce(false);
+    const { play, changed } = open(LEVEL);
+    await Promise.resolve();
+    play.acting.choose(other);
+    for (const isNew of [false, true]) {
+      changed.mockClear();
+      arrange.mockClear();
+      loadForms.mockResolvedValueOnce(isNew);
+      play.give({ type: 'build', player: 0, q: cell.q, r: cell.r, kind: 'arrow' });
+      play.acting.choose(cell);
+      const before = [changed.mock.calls.length, arrange.mock.calls.length] as const;
+      await new Promise((resolve) => setTimeout(resolve));
+      const after = [changed.mock.calls.length - before[0], arrange.mock.calls.length - before[1]];
+      expect(after, isNew ? 'they came' : 'they are here, or did not come').toEqual(isNew ? [1, 1] : [0, 0]);
+      play.acting.choose(undefined);
+    }
   });
 });
 

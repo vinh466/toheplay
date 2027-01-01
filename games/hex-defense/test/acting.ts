@@ -1,7 +1,10 @@
 // Acts on a cell in a real browser, run by looking.ts: a tower is built, raised, read about and sold by finger, by mouse
 // and by keys alone. What can be done is in acts.test.ts, where it stands in near.test.ts; here it is tied to the page.
 import type { Page } from '@playwright/test';
+import { levelById } from '../content/levels.ts';
 import type { Hex } from '../rules/hex.ts';
+import type { Level } from '../rules/level.ts';
+import READY_TO_FORM from '../scenes/truoc-dang-cuoi.json' with { type: 'json' };
 import type { Trying } from '../tools/trying.ts';
 import { spots } from './bot.ts';
 import {
@@ -97,6 +100,42 @@ export async function byFinger(page: Page): Promise<void> {
   await page.waitForTimeout(600);
   await tap('sell');
   await expect.poll(() => towers(page)).toEqual([]);
+}
+
+/**
+ * What else a tower offers comes a little after the first picture, perhaps while it is chosen: a last form takes a row of
+ * its own then, and all that stands there still has its place.
+ */
+export async function beforeTheRest(page: Page): Promise<void> {
+  const { game } = READY_TO_FORM;
+  const highest = game.towers.find(({ level }) => level === 2);
+  const cells = spots((levelById(game.level) as Level).map);
+  const upper = cells.toSorted((a, b) => a.r - b.r).slice(0, cells.length / 2);
+  const save = { ...READY_TO_FORM, game: { ...game, towers: upper.map(({ q, r }) => ({ ...highest, q, r })) } };
+  // The page asks for it by a timer. Without that the first touch on the land does, and it comes right after.
+  await page.addInitScript(
+    ({ after, save }) => {
+      const real = window.setTimeout;
+      window.setTimeout = ((run: () => void, ms = 0, ...more: unknown[]) =>
+        real(run, ms === after ? 1e8 : ms, ...more)) as typeof window.setTimeout;
+      localStorage.setItem('thu-thanh/try', save);
+    },
+    { after: 600, save: JSON.stringify(save) },
+  );
+  await page.reload();
+  await page.waitForFunction(() => 'trying' in window);
+  await page.locator('#go').click();
+  await rests(page);
+  const seen: Hex[] = [];
+  for (const cell of upper) if (await isInSight(page, cell)) seen.push(cell);
+  const [cell] = seen;
+  if (!cell) throw new Error('no tower in sight');
+  const at = await where(page, cell);
+  await page.touchscreen.tap(at.x, at.y);
+  await rests(page);
+  await page.waitForTimeout(200);
+  for (const id of ['form', 'sell', 'aim', 'facts']) await expect(act(page, id), id).toBeInViewport({ ratio: 0.9 });
+  await expect(card(page)).toBeInViewport({ ratio: 0.9 });
 }
 
 /** A last form: a tile only shows it, at work on the road between two waves, and the amber button takes it. */

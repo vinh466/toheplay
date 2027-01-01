@@ -67,6 +67,8 @@ export interface ActingOf {
   late(): ActingLate | undefined;
   /** That did not come, and nobody waits for it. */
   isMissing(): boolean;
+  /** Asks for the looks of the last forms again, if they did not come. */
+  seek(): void;
   give(order: Command): void;
   say(text: string): void;
   ring(sound: 'press' | 'refused' | 'tile'): void;
@@ -75,7 +77,7 @@ export interface ActingOf {
 }
 
 export function createActing(needs: ActingOf): Acting {
-  const { level, me, copy, settings, hud, state, scene, all, isOnLand, late, isMissing } = needs;
+  const { level, me, copy, settings, hud, state, scene, all, isOnLand, late, isMissing, seek } = needs;
   const { give, say, ring, changed } = needs;
   let chosen: Hex | undefined;
   /** What was touched first, and when: the next touch does it. */
@@ -160,6 +162,7 @@ export function createActing(needs: ActingOf): Acting {
     if (action.opens) {
       const tower = chosen && towerAt(state(), chosen);
       if (isDouble || !tower) return;
+      seek();
       sheet = late()?.openSheet(action.opens, level, state(), tower, copy);
       ring(sheet ? 'press' : 'refused');
       if (!sheet) {
@@ -232,6 +235,7 @@ export function createActing(needs: ActingOf): Acting {
       arrange();
       if (cell) {
         const tower = towerAt(state(), cell);
+        if (tower) seek();
         say(tower ? calledOf(formIn(tower), copy, wordsNow()) : copy.cell[cell.ground]);
       }
       changed();

@@ -8,6 +8,7 @@ import { facts } from '../client/hud/facts.ts';
 import { playing, type Thing } from '../client/hud/what.ts';
 import { FONTS, type Glass, measureOf, type Placed, stand } from '../client/hud/where.ts';
 import * as late from '../client/late.ts';
+import { hasForms, seekForms } from '../client/scene/formed.ts';
 import type { LevelScene } from '../client/scene/scene.ts';
 import type { Settings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
@@ -53,7 +54,7 @@ const look = (state = gameWith(), locale: 'vi' | 'en' = 'vi', trials: Looking['t
   };
   return {
     ...{ copy, words, looking, actions },
-    forms: (picked?: FormId) => choosing(looking, picked, true, words, copy),
+    forms: (picked?: FormId) => choosing(looking, picked, words, copy),
     aims: () => aiming(looking, words, copy),
   };
 };
@@ -78,6 +79,24 @@ describe('what a tower offers when no level is above its own', () => {
     expect(buttonOf({ gold: 200 })).toMatchObject({ can: 'yes', missing: 0 });
     // All are taken: one may still read why.
     expect(buttonOf({ gold: 0, taken: ['rain', 'bolt', 'owl'] })).toMatchObject({ can: 'yes', missing: 0 });
+  });
+});
+
+describe('the pictures of the last forms', () => {
+  it('are the tower they are made of until their looks are here, and never a hole; then they are drawn', async () => {
+    expect(hasForms(), 'nobody asked for them yet').toBe(false);
+    const pictures = () => {
+      const { forms, looking, copy } = look(gameWith({ kind: 'cannon' }));
+      const tiles = forms().flatMap(({ id, face }) =>
+        id.startsWith('act-form-') && face.as === 'lent' ? [(face.data as { picture: string }).picture] : [],
+      );
+      const [panel] = facts(looking, copy);
+      return [tiles, panel?.face.as === 'facts' && panel.face.ahead.map(({ picture }) => picture)];
+    };
+    expect(pictures()).toEqual([Array(3).fill('cannon2'), Array(3).fill('cannon2')]);
+    await seekForms();
+    const own = ['oil', 'great', 'cluster'];
+    expect(pictures()).toEqual([own, own]);
   });
 });
 
@@ -229,7 +248,8 @@ describe('where it stands', () => {
       }
   });
 
-  it('names a tower by its form on the panel too, with what only that form does', () => {
+  it('names a tower by its form on the panel too, with what only that form does', async () => {
+    await seekForms();
     for (const locale of ['vi', 'en'] as const)
       for (const form of FORM_IDS) {
         const { looking, copy, words } = look(gameWith({ kind: FORMS[form].of, form }), locale);
@@ -252,17 +272,20 @@ describe('where it stands', () => {
 describe('a touch on it', () => {
   function acting(ask: Ask = {}, isHere = true) {
     const state = gameWith(ask);
+    const land = { isOn: false };
+    const seek = vi.fn();
     const orders: Command[] = [];
     const rings: string[] = [];
     const said: string[] = [];
     const focus = vi.fn(() => true);
     const one: Acting = createActing({
-      ...{ level: LEVEL, me: 0, copy: copyFor('vi'), state: () => state, all: () => [], isOnLand: () => false },
+      ...{ level: LEVEL, me: 0, copy: copyFor('vi'), state: () => state, all: () => [], isOnLand: () => land.isOn },
       settings: {
         get: (id: string) => ({ says: 'worth', touches: 'two', where: 'updown' })[id],
       } as unknown as Settings,
       hud: { boxOf: () => ({ x: 0, y: 0, w: 1, h: 1 }), focus, glide: () => ({ x: 0, y: 0 }) },
-      scene: () => ({}) as LevelScene,
+      scene: () => ({ arrange: () => {} }) as unknown as LevelScene,
+      seek,
       ...{ late: () => (isHere ? late : undefined), isMissing: () => !isHere },
       give(order) {
         orders.push(order);
@@ -273,7 +296,7 @@ describe('a touch on it', () => {
     vi.useFakeTimers();
     one.choose(CELL);
     vi.useRealTimers();
-    return { one, state, orders, rings, said, focus, shown: () => idsOf(one.things()) };
+    return { one, state, orders, rings, said, focus, land, seek, shown: () => idsOf(one.things()) };
   }
   const order = { player: 0, q: CELL.q, r: CELL.r };
 

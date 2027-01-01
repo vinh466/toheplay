@@ -159,6 +159,8 @@ export function startGame(given: GameOf): Roaming | undefined {
       adoptMap();
       hud.adopt('sea', voyage.element);
       hud.learn(PLACES, lateFaces);
+      // There is more at a chosen cell now, and it needs room.
+      play.acting.arrange();
       // The lesson was waiting for it.
       render();
     },

@@ -8,6 +8,7 @@ import { litBy } from '../../rules/light.ts';
 import { formsFor } from '../../rules/options.ts';
 import type { Trials } from '../../rules/trial.ts';
 import { LINE_IDS, LINES, roadSeen, type Worth, waveAhead } from '../../rules/worth.ts';
+import { hasForms } from '../scene/formed.ts';
 import type { ValueOf } from '../settings/list.ts';
 import type { Copy } from '../ui/copy.ts';
 import type { FormsWords } from '../ui/forms-words.ts';
@@ -39,7 +40,8 @@ const ICON: Readonly<Record<string, Icon>> = {
   ...{ 'act-raise': 'raise', 'act-sell': 'sell', 'act-facts': 'facts' },
   ...{ 'act-form': 'form', 'act-aim': 'aim' },
 };
-export const pictureOf = ({ kind, level, form }: Form): string => form ?? `${kind}${level}`;
+/** The name of its picture (portraits.ts). Until the look of a last form is here, that of the tower it is made of. */
+export const pictureOf = ({ kind, level, form }: Form): string => (hasForms() && form) || `${kind}${level}`;
 
 export function spoken(strengths: readonly Strength[], copy: Copy): string {
   const { from } = copy.act;
