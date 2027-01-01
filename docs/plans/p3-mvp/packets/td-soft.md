@@ -80,7 +80,11 @@ green and no longer olive. How it works is in the [architecture](../../../archit
 - **More than asked:** on a glass that lies, the title's land stands beside its words and no longer under them. Islets
   lie at the right of a land only, also in play, so none is under a word.
 
-**What it costs**
+- **The second reader** found nine faults, for instance: the title lived on over the land of who pressed while a cloud
+  opened, its season stayed on lamplit ground, and a game under way was seen from high above by way of the islands. All
+  are mended, each has a test that was seen red with the fault put back, and no way takes longer for it.
+
+**What it costs**, by itself. Joined with the last forms the first script is 209.0 kB, the file after it 32.5.
 
 | | Before | After |
 | --- | --- | --- |

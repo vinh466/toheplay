@@ -1,43 +1,9 @@
 // The cloud between two pictures, without a browser: what is done when, and that nothing of it stays.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Crossing, createVeil } from '../client/veil.ts';
+import { element, page, withoutBrowser } from './elements.ts';
 
-/** The browser's own movements, on a clock of the test's. */
-let now = 0;
-const under = new Set<object>();
-function element(): HTMLElement {
-  const children: HTMLElement[] = [];
-  const own = {
-    ...{ style: {}, children, hidden: false, setAttribute: () => {}, getContext: () => null },
-    append: (...more: HTMLElement[]) => void children.push(...more),
-    replaceChildren: (...all: HTMLElement[]) => void children.splice(0, children.length, ...all),
-    animate(_: Keyframe[], { duration, delay = 0 }: { duration: number; delay?: number }) {
-      let from = now;
-      const one = {
-        get currentTime() {
-          return now - from;
-        },
-        set currentTime(time: number) {
-          from = now - time;
-        },
-        effect: { getTiming: () => ({ duration }) },
-        get playState() {
-          return now - from - delay >= duration ? 'finished' : 'running';
-        },
-        cancel: () => under.delete(one),
-      };
-      under.add(one);
-      return one;
-    },
-  };
-  return own as unknown as HTMLElement;
-}
-beforeEach(() => {
-  now = 0;
-  under.clear();
-  vi.stubGlobal('document', { createElement: element });
-  vi.spyOn(performance, 'now').mockImplementation(() => now);
-});
+beforeEach(withoutBrowser);
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -45,19 +11,20 @@ afterEach(() => {
 
 function hang(calm = false) {
   const told: string[] = [];
-  const veil = createVeil({ calm, picture: element(), hud: element(), late: () => told.push('late') });
+  const picture = element();
+  const veil = createVeil({ calm, picture, hud: element(), late: (isLate) => told.push(isLate ? 'late' : 'there') });
   const way = (name: string, more: Partial<Crossing> = {}): Crossing => ({
     ...{ way: 'down', hour: 'night', make: () => told.push(`${name} made`), change: () => told.push(name) },
     ...more,
   });
   /** Pictures for so long, one every 16 ms. */
   const pictures = (long: number) => {
-    for (const end = now + long; now < end; ) {
-      now += 16;
-      veil.step(now);
+    for (const end = page.now + long; page.now < end; ) {
+      page.now += 16;
+      veil.step(page.now);
     }
   };
-  return { veil, told, way, pictures };
+  return { veil, picture, told, way, pictures };
 }
 
 describe('the veil between two pictures', () => {
@@ -78,7 +45,7 @@ describe('the veil between two pictures', () => {
     pictures(700);
     expect(veil.isOn).toBe(false);
     expect(veil.element.hidden).toBe(true);
-    expect(under.size, 'nothing still moves').toBe(0);
+    expect(page.held.size, 'nothing still moves').toBe(0);
   });
 
   it('puts there early what draws nothing, once the old words are gone, and puts away at the end', () => {
@@ -119,6 +86,17 @@ describe('the veil between two pictures', () => {
     await Promise.resolve();
     pictures(32);
     expect(veil.isShut).toBe(false);
+    expect(told, 'and that it is there').toEqual(['land made', 'land', 'late', 'there']);
+
+    // Also to who did not wait for the end, or went on from there.
+    const hasty = [hang(), hang()] as const;
+    for (const { veil: one, way: to, pictures: pass } of hasty) {
+      one.cross(to('land', { wait: new Promise(() => {}) }));
+      pass(800);
+    }
+    hasty[0].veil.finish();
+    hasty[1].veil.cross(hasty[1].way('title'));
+    for (const { told: lines } of hasty) expect(lines).toEqual(['land made', 'land', 'late', 'there']);
 
     // And no longer than a moment.
     const other = hang();
@@ -132,7 +110,7 @@ describe('the veil between two pictures', () => {
     veil.cross(way('islands'));
     veil.finish();
     expect(told).toEqual(['islands made', 'islands']);
-    expect([veil.isOn, veil.element.hidden, under.size]).toEqual([false, true, 0]);
+    expect([veil.isOn, veil.element.hidden, page.held.size]).toEqual([false, true, 0]);
     veil.finish();
     expect(told).toHaveLength(2);
 
@@ -146,12 +124,28 @@ describe('the veil between two pictures', () => {
     expect(veil.isOn).toBe(false);
   });
 
-  it('is shorter for who wants no motion', () => {
-    const { veil, told, way, pictures } = hang(true);
+  it('takes the finger only until it opens', () => {
+    const { veil, way, pictures } = hang();
+    const takes = () => veil.element.style.pointerEvents;
     veil.cross(way('land'));
-    pictures(180);
-    expect(told).toEqual(['land made', 'land']);
-    pictures(320);
-    expect(veil.isOn).toBe(false);
+    expect(takes()).toBe('auto');
+    pictures(208);
+    expect([veil.isShut, takes()]).toEqual([true, 'auto']);
+    pictures(64);
+    expect([veil.isOn, veil.isShut, takes()]).toEqual([true, false, 'none']);
+  });
+
+  it('is shorter for who wants no motion, and nothing scales or drifts', () => {
+    const { veil, picture, told, way, pictures } = hang(true);
+    for (const to of ['down', 'up', 'over'] as const) {
+      veil.cross(way('land', { way: to }));
+      pictures(180);
+      expect(told.splice(0)).toEqual(['land made', 'land']);
+      pictures(320);
+      expect(veil.isOn).toBe(false);
+    }
+    expect(page.moved.length).toBeGreaterThan(0);
+    expect(page.moved.filter(({ on }) => on === picture)).toEqual([]);
+    for (const { frames } of page.moved) for (const frame of frames) expect(frame).not.toHaveProperty('transform');
   });
 });

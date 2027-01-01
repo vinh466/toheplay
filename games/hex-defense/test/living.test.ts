@@ -8,6 +8,7 @@ import { noNight } from '../client/scene/lightmap.ts';
 import { createPalette } from '../client/scene/paints.ts';
 import { LEVELS } from '../content/levels.ts';
 import { SEASONS } from '../rules/level.ts';
+import { element, withoutBrowser } from './elements.ts';
 
 const HOURS = ['day', 'dusk', 'night'] as const;
 
@@ -56,33 +57,38 @@ describe('the day of the title', () => {
 });
 
 describe('the title', () => {
-  function element(): HTMLElement {
-    const children: HTMLElement[] = [];
-    const style = { setProperty: () => {}, transform: '' };
-    const own = { style, children, hidden: false, setAttribute: () => {}, getContext: () => null };
-    return Object.assign(own, {
-      append: (...more: HTMLElement[]) => void children.push(...more),
-    }) as unknown as HTMLElement;
-  }
-  beforeEach(() => vi.stubGlobal('document', { createElement: element }));
-  afterEach(() => vi.unstubAllGlobals());
+  beforeEach(withoutBrowser);
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   function stand(index: number) {
     const level = LEVELS[index];
     if (!level) throw new Error('no level');
-    const lights: (Light | undefined)[] = [];
-    const palette = createPalette();
-    const parts = {
-      ...{ scene: new Scene(), camera: new PerspectiveCamera(), palette },
-      sky: { wear: (light?: Light) => void lights.push(light) },
-      light: { night: noNight(), show: vi.fn() },
-      lit: undefined as unknown,
-    };
-    const draws = vi.fn();
-    const renderer = { compile: () => {}, render: draws, info: { programs: [] } };
-    const ground = element();
     const hour = level.look.hours[0]?.hour ?? 'day';
-    const play = { level, state: { towers: [] }, hour, scene: { parts, loadLight: () => Promise.resolve() } };
+    /** A scene of this land, as it is when nobody turns its day. */
+    function open() {
+      const palette = createPalette();
+      const lights: (Light | undefined)[] = [];
+      const own = () => palette.paint(hour, hour, 1, level?.look.season ?? 'green');
+      own();
+      const parts = {
+        ...{ scene: new Scene(), camera: new PerspectiveCamera(), palette },
+        sky: {
+          wear(light?: Light) {
+            lights.push(light);
+            if (!light) own();
+          },
+        },
+        light: { night: noNight(), show: vi.fn() },
+        lit: undefined as unknown,
+      };
+      return { parts, lights, palette, loadLight: () => Promise.resolve() };
+    }
+    const renderer = { compile: () => {}, render: () => {}, info: { programs: [] } };
+    const ground = element();
+    const play = { level, state: { towers: [] }, hour, scene: open() };
     const living = createLiving({ renderer, ground, play: () => play } as unknown as Parameters<
       typeof createLiving
     >[0]);
@@ -95,7 +101,7 @@ describe('the title', () => {
       }
       return drawn;
     };
-    return { living, parts, lights, ground, pass, palette };
+    return { living, play, ...play.scene, ground, pass, open };
   }
 
   it('draws the land only while its light turns, and at most fifteen times a second', async () => {
@@ -110,7 +116,7 @@ describe('the title', () => {
   });
 
   it('gives the land back as it is played, softly or at once', async () => {
-    const { living, lights, ground, pass, parts, palette } = stand(0);
+    const { living, lights, ground, pass, parts } = stand(0);
     living.begin();
     await pass(50);
     expect(lights.at(-1)?.dark).toBeGreaterThan(0.9);
@@ -123,10 +129,6 @@ describe('the title', () => {
     // Just before that all was as it will be.
     const close = lights.at(-2);
     expect(close?.sunPower).toBeCloseTo(LIGHTS.day.sunPower, 1);
-    const own = createPalette();
-    own.paint('day', 'day', 1, 'green');
-    const [has, wants] = [palette, own].map(({ image }) => image.image.data as Uint8Array) as [Uint8Array, Uint8Array];
-    expect(Math.max(...has.map((value, i) => Math.abs(value - (wants[i] as number))))).toBeLessThan(4);
     expect([living.element.hidden, ground.style.transform, parts.lit]).toEqual([true, '', undefined]);
     expect(parts.scene.children).toHaveLength(0);
     expect(await pass(1)).toBe(0);
@@ -135,5 +137,49 @@ describe('the title', () => {
     await pass(2);
     living.leave(true);
     expect([living.element.hidden, lights.at(-1)]).toEqual([true, undefined]);
+  });
+
+  it('leaves nothing of another season on the land, by lamplight too', async () => {
+    for (const isAtOnce of [false, true]) {
+      const { living, pass, palette, open } = stand(0);
+      const off = (which: 'image' | 'byDay') => {
+        const [has, wants] = [palette, open().palette].map((one) => one[which].image.data as Uint8Array);
+        return Math.max(...(has as Uint8Array).map((value, i) => Math.abs(value - (wants?.[i] as number))));
+      };
+      living.begin();
+      // Past nightfall, so that it is autumn.
+      await pass(62);
+      expect(off('byDay')).toBeGreaterThan(100);
+      living.leave(isAtOnce);
+      // Just before the end of a soft way all is nearly as it will be.
+      if (!isAtOnce) await pass(1.05);
+      expect(off('byDay'), `at once: ${isAtOnce}`).toBeLessThan(isAtOnce ? 1 : 4);
+      if (!isAtOnce) await pass(0.5);
+      expect([off('image'), off('byDay')], `at once: ${isAtOnce}`).toEqual([0, 0]);
+    }
+  });
+
+  it('is gone at once also when it was leaving softly', async () => {
+    const { living, lights, ground, pass } = stand(0);
+    living.begin();
+    await pass(8);
+    living.leave(false);
+    await pass(0.3);
+    expect([living.element.hidden, ground.style.transform === '']).toEqual([false, false]);
+    living.leave(true);
+    expect([living.element.hidden, ground.style.transform, lights.at(-1)]).toEqual([true, '', undefined]);
+  });
+
+  it('goes on with its night when better models come, and no picture of another hour is between', async () => {
+    const { living, play, pass, open } = stand(0);
+    living.begin();
+    await pass(50);
+    play.scene = open();
+    // The very next picture, however soon it comes.
+    expect(living.step(8)).toBe(true);
+    expect(play.scene.lights.at(-1)?.dark).toBeGreaterThan(0.9);
+    await pass(4);
+    for (const light of play.scene.lights) expect(light?.dark).toBeGreaterThan(0.9);
+    expect(play.scene.parts.lit, 'and its lamps burn again').toBeDefined();
   });
 });

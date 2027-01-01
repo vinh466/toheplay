@@ -48,8 +48,8 @@ export interface VeilOf {
   /** What goes nearer and farther under it, and what fades. */
   readonly picture: HTMLElement;
   readonly hud: HTMLElement;
-  /** It takes longer than one notices. */
-  late(): void;
+  /** It takes longer than one notices; and then what one waited for is there. */
+  late(isLate: boolean): void;
 }
 
 /** How long it takes to close. The way to the islands is short, for they are ready. */
@@ -192,7 +192,13 @@ export function createVeil({ calm, picture, hud, late }: VeilOf): Veil {
     }
   }
 
+  /** Who was told to wait is told once that it is over. */
+  function arrive(): void {
+    if (isToldLate) late(false);
+    isToldLate = false;
+  }
   function open({ way }: Crossing): void {
+    arrive();
     still();
     element.style.pointerEvents = 'none';
     const long = calm ? 2 * CALM_MS : OPENS_MS;
@@ -223,6 +229,7 @@ export function createVeil({ calm, picture, hud, late }: VeilOf): Veil {
     drifting = [];
   }
   function rest(): void {
+    arrive();
     still();
     settle();
     element.hidden = true;
@@ -273,9 +280,10 @@ export function createVeil({ calm, picture, hud, late }: VeilOf): Veil {
       // One way at a time: the first is at its end before the next begins.
       if (to && !isChanged) change();
       if (to && phase === 'shuts') to.shut?.();
+      arrive();
       to = next;
       shut(next, from);
-      [phase, pictures, isMade, isChanged, isToldLate, since] = ['shuts', 0, false, false, false, performance.now()];
+      [phase, pictures, isMade, isChanged, since] = ['shuts', 0, false, false, performance.now()];
     },
     step(now) {
       if (!to) return;
@@ -287,7 +295,7 @@ export function createVeil({ calm, picture, hud, late }: VeilOf): Veil {
       const waited = now - since - shutsMs(to.way);
       if (waited > LATE_MS && !isToldLate) {
         isToldLate = true;
-        late();
+        late(true);
       }
       if (phase === 'shuts') {
         // With its first picture it is on its way; from then on it needs this thread no more.

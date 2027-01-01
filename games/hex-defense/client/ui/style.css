@@ -3,7 +3,8 @@
 @import "./letters/letters.css";
 
 :root {
-  --sky: #0c1830;
+  /* Around the picture: the sea's while the islands are open (client/voyage.ts), else the land's (client/play.ts). */
+  --sky: var(--sea-sky, var(--land-sky, #0c1830));
   --measure: 1;
   --finger: 44px;
 }

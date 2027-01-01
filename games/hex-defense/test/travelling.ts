@@ -426,6 +426,106 @@ async function standsStill(page: Page): Promise<void> {
   expect(await page.evaluate(() => (document.querySelector('.board') as HTMLElement).style.transform)).toBe('');
 }
 
+/** Presses one after another in the page, from the first picture on in which it is time: from outside it would come too
+ * late. Says whether the title was still seen at the last of them. */
+const onceIn = (page: Page, when: 'the cloud opens' | 'the title moves', ids: readonly string[]) =>
+  page.evaluate(
+    async ([isCloud, pressed]) => {
+      const picture = () => new Promise(requestAnimationFrame);
+      const isTime = () => {
+        const { hidden, style } = document.querySelector('.veil') as HTMLElement;
+        const { transform } = (document.querySelector('.board') as HTMLElement).style;
+        // So far that one would see it jump.
+        return isCloud
+          ? !hidden && style.pointerEvents === 'none'
+          : Number(transform.match(/scale\((.+)\)/)?.[1]) > 1.02;
+      };
+      while (!isTime()) await picture();
+      let isSeen = false;
+      for (const id of pressed) {
+        isSeen = !(document.querySelector('.living') as HTMLElement).hidden;
+        document.getElementById(id)?.click();
+        for (let i = 0; i < 2; i++) await picture();
+      }
+      return isSeen;
+    },
+    [when === 'the cloud opens', ids] as const,
+  );
+
+/** Who presses while a cloud still opens, or goes on before the title has gone: nothing of it stays over the land or the sea. */
+async function inAHurry(page: Page): Promise<void> {
+  const title = page.locator('.living');
+  const board = () => page.evaluate(() => (document.querySelector('.board') as HTMLElement).style.transform);
+  await expect(title).toBeVisible();
+  await press(page, 'islands');
+  await has(page, 'harbour');
+  await clears(page);
+  await press(page, 'back');
+  await onceIn(page, 'the cloud opens', ['go']);
+  await has(page, 'pause');
+  await expect(title).toBeHidden();
+  expect(await board()).toBe('');
+
+  await press(page, 'pause');
+  await press(page, 'islands');
+  await has(page, 'harbour');
+  await clears(page);
+  await press(page, 'back');
+  await has(page, 'go');
+  await clears(page);
+  expect(await onceIn(page, 'the title moves', ['go', 'pause', 'islands']), 'it was still going').toBe(true);
+  await has(page, 'harbour');
+  await clears(page);
+  await expect(title).toBeHidden();
+  expect(await board()).toBe('');
+  // And the page around it is the sea's, not that of the land's hour.
+  const around = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const atSea = await around();
+  await press(page, 'sail');
+  await rests(page);
+  expect(await around()).not.toBe(atSea);
+}
+
+/** A game under way is as near by way of the islands as straight from the title; and who waits hears what came of it. */
+async function goesOnFromTheSea(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 360, height: 780 });
+  const cell = () => page.evaluate(() => roaming.game.scene.view.view.cell);
+  await press(page, 'go');
+  await rests(page);
+  const near = await cell();
+  expect(near).toBeGreaterThan(40);
+  await press(page, 'pause');
+  await press(page, 'islands');
+  await has(page, 'harbour');
+  await clears(page);
+  await press(page, 'back');
+  await has(page, 'go');
+  await clears(page);
+  expect(await cell(), 'the title has all of the land').toBeLessThan(near * 0.7);
+  const heard = await page.evaluateHandle(async () => {
+    const lines: string[] = [];
+    const voice = document.querySelector('[aria-live]');
+    // Each of them, for both may be said with one picture.
+    const hear = (all: MutationRecord[]) => {
+      for (const { addedNodes } of all) for (const { textContent } of addedNodes) lines.push(textContent ?? '');
+    };
+    if (voice) new MutationObserver(hear).observe(voice, { childList: true });
+    document.getElementById('islands')?.click();
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    // A slow phone: nothing goes on for longer than one waits without a word.
+    for (const until = performance.now() + 900; performance.now() < until; );
+    return lines;
+  });
+  await has(page, 'harbour');
+  await clears(page);
+  expect(await heard.jsonValue()).toEqual([LOADING, expect.stringMatching(/^Đảo 4 trên 16/)]);
+  await expect(page.locator('#sail')).toHaveText(/^Chơi tiếp/);
+  await press(page, 'sail');
+  await has(page, 'pause');
+  await rests(page);
+  expect(await cell()).toBeCloseTo(near, 1);
+}
+
 /** A game from a newer version is still there for the phone that knows it, until something is done here. */
 async function strandedOne(page: Page, hand: Hand): Promise<void> {
   const { game } = await kept(page);
@@ -629,6 +729,8 @@ const TRAVELS: readonly Walk[] = [
   ['stopped on the way', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, stoppedOnTheWay],
   ['a title that lives', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, lives],
   ['a title without motion', { levels: 16, save: held(IDS.slice(0, 3)) }, { reducedMotion: 'reduce' }, standsStill],
+  ['in a hurry', { levels: 16, save: FAR }, {}, inAHurry],
+  ['a game that goes on from the sea', { levels: 16, save: FAR }, {}, goesOnFromTheSea],
   ['a game that cannot go on', { levels: 16, save: NEWER }, {}, strandedOne],
   ['a land that comes late', { levels: 16, save: FAR, isLate: true }, {}, comesLate],
   ['lands that do not come', { levels: 16, save: FAR, isLate: true }, {}, neverComes],

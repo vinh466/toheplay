@@ -246,7 +246,12 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   made before the old one goes, so the programs they share stay.
 - **The title lives in a file of its own** (`living.ts`), asked for after the first picture and never by who wants no
   motion. One clock moves it, at most 30 times a second; the land is drawn anew only while its light turns, at most 15
-  times. Spring and the morning's light are of the title alone. Who plays gets the level's own hour and season back.
+  times. Spring and the morning's light are of the title alone. Who plays gets the level's own hour and season back:
+  softly from the title, at once under a cloud, which also ends a soft way already begun.
+- **The page around the picture** has the colour of the land's sky, and that of the sea while the islands are open
+  (`--land-sky`, `--sea-sky`), so neither has to know what the other told last.
+- **Shadows are kept from picture to picture,** so the islands draw theirs again only when the player chose another
+  quality or the graphics card lost what it held; then their shaders are made ahead once more too.
 - **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
   best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
 - **One look for each tower and enemy,** a file each in `scene/towers/` and `scene/enemies/`: for a tower what stands
@@ -465,6 +470,7 @@ fewer pixels; then smaller lands.
 | Models | Each source has its credit and its fingerprint; baking again gives the same file (`test/models.test.ts`) | every commit |
 | The cost of a picture | `tools/measure.ts`, run by `pnpm conformance` | every pull request |
 | The parts of the page | The borders, a look for each level, room for the fullest picture (`test/borders.test.ts`, `test/scene.test.ts`) | every commit |
+| The ways between screens | Which may begin while another is under way, for whom a land was made, what of the title stays, what who only hears it is told (`test/ways.test.ts`, `test/voyage.test.ts`, `test/veil.test.ts`, `test/living.test.ts`); in a real page also by who presses while a cloud opens (`test/travelling.ts`, run by `pnpm conformance`) | every commit; every pull request |
 | A level or a HUD that is left leaves nothing | Ten times in Chromium and WebKit, counted at WebGL (`test/leaving.ts`, run by `test/engines.ts`) | every pull request |
 | Balance | [The lab](#the-lab): each level by three kinds of bot at three strengths, against the targets of the game's page | by hand after a change of `content` or `rules` |
 | What the lab wrote down | It is of these rules and meets the targets; the first level is won as often as it says; what a bot expects of a tower is what the tower does (`test/bots.test.ts`) | every commit |

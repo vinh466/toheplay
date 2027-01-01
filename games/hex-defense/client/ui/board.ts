@@ -11,6 +11,8 @@ export interface Board {
   readonly voices: readonly HTMLElement[];
   /** Tells a screen reader. */
   say(text: string): void;
+  /** The same in the place of another text, unless something was said after that. */
+  sayInstead(text: string, of: string): void;
   /** What the HUD's line says now, or nothing: a screen reader hears it. */
   note(text: string): void;
   /** Lets go of every finger and key: the game stands still. */
@@ -200,6 +202,9 @@ export function createBoard(canvas: HTMLCanvasElement, copy: Copy, asks: BoardAs
     voices: [note, spoken],
     say(text) {
       spoken.textContent = text;
+    },
+    sayInstead(text, of) {
+      if (spoken.textContent === of) spoken.textContent = text;
     },
     note: (text) => write(note, text),
     letGo() {
