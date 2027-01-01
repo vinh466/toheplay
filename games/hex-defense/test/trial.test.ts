@@ -1,16 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { FIRST_LEVEL as LEVEL } from '../content/levels.ts';
-import { isShooterKind, rangeOf, TOWERS, type TowerKind } from '../content/units.ts';
+import { FORM_IDS, FORMS, type FormId } from '../content/forms.ts';
+import { FIRST_LEVEL as LEVEL, levelById } from '../content/levels.ts';
+import { ENEMIES, isShooterKind, rangeOf, TOWERS, type TowerKind } from '../content/units.ts';
 import { command, fingerprint, healthOf, newGame, type State, step } from '../rules/game.ts';
-import { type Hex, hexKey, sameHex } from '../rules/hex.ts';
+import { type Hex, hexKey, lengthSquared, sameHex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { createTrials } from '../rules/trial.ts';
-import { LINE_IDS, roadSeen, waveAhead } from '../rules/worth.ts';
+import { LINE_IDS, LINES, roadSeen, waveAhead } from '../rules/worth.ts';
 import { spots } from './bot.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
 
 const KINDS = (Object.keys(TOWERS) as TowerKind[]).filter(isShooterKind);
+/** Its one gate has two roads. */
+const SPLIT = levelById('duong-tach') as Level;
+/** Every tower of the highest level, without a last form and with each. */
+const STANDS: readonly { readonly kind: TowerKind; readonly level: number; readonly form?: FormId }[] = [
+  ...KINDS.map((kind) => ({ kind, level: 2 })),
+  ...FORM_IDS.map((form) => ({ kind: FORMS[form].of, level: 2, form })),
+];
 const [best, second] = spots(LEVEL.map) as [Hex, Hex];
 const rich = (level: Level = LEVEL): State => ({ ...newGame(level), gold: [100_000] });
 const free = (level: Level) => level.map.cells.filter(({ ground }) => ground === 'grass');
@@ -80,6 +88,58 @@ describe('what a tower is worth at a cell', () => {
     expect(told).toBeGreaterThan(0);
     // The trial begins a little before the reach and not at the gate, so one shot may fall otherwise.
     expect(Math.abs((health - least) / health - told) * health).toBeLessThanOrEqual(TOWERS.cannon[0]?.damage ?? 0);
+  });
+
+  it('is what a wave loses, for every tower and form: past one road, on the arms of a road that splits, and at its neck', () => {
+    for (const { land, near } of [
+      { land: LEVEL, near: [[0]] },
+      { land: SPLIT, near: [[0], [1], [0, 1]] },
+    ]) {
+      const { cells, gates, roads } = land.map;
+      const far = ({ q, r }: Hex, road: number) =>
+        Math.min(...(roads[road]?.cells ?? []).map((on) => lengthSquared(on.q - q, on.r - r)));
+      for (const beside of near) {
+        // Beside these roads, and out of reach of the others.
+        const free = cells.filter(
+          (cell) =>
+            cell.ground === 'grass' &&
+            roads.every((_, i) => (beside.includes(i) ? far(cell, i) <= 1 : far(cell, i) > 5 * 5)),
+        );
+        const found: number[] = [];
+        for (const { q, r } of [free[1], free.at(-2)] as Hex[])
+          for (const stand of STANDS)
+            for (const line of LINE_IDS) {
+              const { enemy, count, apart } = LINES[line];
+              const group = { enemy, count, gap: Math.round(apart / ENEMIES[enemy].speed) || 1, after: 0, gate: 0 };
+              // Too strong to fall. The first of them takes each of the gate's roads once.
+              const games = (gates[0]?.roads ?? []).map((_, i, all): Level => {
+                const turned = { ...gates[0], roads: [...all.slice(i), ...all.slice(0, i)] } as (typeof gates)[number];
+                const waves = [{ ...(land.waves[0] as Level['waves'][number]), groups: [group] }];
+                return { ...land, strength: 100_000, waves, map: { ...land.map, gates: [turned] } };
+              });
+              let took = 0;
+              for (const level of games) {
+                const state = rich(level);
+                state.towers = [{ q, r, player: 0, spent: 0, cooldown: 0, ...stand }];
+                command(level, state, { type: 'wave', player: 0 });
+                for (let i = 0; i < 20_000 && state.phase === 'wave'; i++)
+                  for (const event of step(level, state))
+                    if (event.type === 'hit') took += event.took / healthOf(level, 1, enemy) / games.length;
+              }
+              const [level] = games as [Level];
+              const told = createTrials(level).worthOf(rich(level), { q, r }, stand.kind, 2, stand.form)[line];
+              found.push(told / took);
+              expect(told / took, `${land.id} ${hexKey({ q, r })} ${stand.form ?? stand.kind} ${line}`).toBeGreaterThan(
+                0.7,
+              );
+              expect(told / took, `${land.id} ${hexKey({ q, r })} ${stand.form ?? stand.kind} ${line}`).toBeLessThan(
+                1.4,
+              );
+            }
+        const middle = found.toSorted((a, b) => a - b)[found.length >> 1] ?? 0;
+        expect(Math.abs(middle - 1), `${land.id} beside ${beside}: ${middle}`).toBeLessThan(0.03);
+      }
+    }
   });
 
   it('changes nothing in the game', () => {

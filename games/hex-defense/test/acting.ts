@@ -1,7 +1,10 @@
 // Acts on a cell in a real browser, run by looking.ts: a tower is built, raised, read about and sold by finger, by mouse
 // and by keys alone. What can be done is in acts.test.ts, where it stands in near.test.ts; here it is tied to the page.
 import type { Page } from '@playwright/test';
+import { levelById } from '../content/levels.ts';
 import type { Hex } from '../rules/hex.ts';
+import type { Level } from '../rules/level.ts';
+import READY_TO_FORM from '../scenes/truoc-dang-cuoi.json' with { type: 'json' };
 import type { Trying } from '../tools/trying.ts';
 import { spots } from './bot.ts';
 import {
@@ -22,7 +25,10 @@ import {
 declare const trying: Trying;
 
 interface Kept {
-  readonly game: { readonly gold: readonly number[]; readonly towers: readonly { kind: string; level: number }[] };
+  readonly game: {
+    readonly gold: readonly number[];
+    readonly towers: readonly { kind: string; level: number; form?: string; aim?: string }[];
+  };
 }
 /** What the rules say there is; nothing is kept before the first order. */
 const built = (page: Page) =>
@@ -94,6 +100,86 @@ export async function byFinger(page: Page): Promise<void> {
   await page.waitForTimeout(600);
   await tap('sell');
   await expect.poll(() => towers(page)).toEqual([]);
+}
+
+/**
+ * What else a tower offers comes a little after the first picture, perhaps while it is chosen: a last form takes a row of
+ * its own then, and all that stands there still has its place.
+ */
+export async function beforeTheRest(page: Page): Promise<void> {
+  const { game } = READY_TO_FORM;
+  const highest = game.towers.find(({ level }) => level === 2);
+  const cells = spots((levelById(game.level) as Level).map);
+  const upper = cells.toSorted((a, b) => a.r - b.r).slice(0, cells.length / 2);
+  const save = { ...READY_TO_FORM, game: { ...game, towers: upper.map(({ q, r }) => ({ ...highest, q, r })) } };
+  // The page asks for it by a timer. Without that the first touch on the land does, and it comes right after.
+  await page.addInitScript(
+    ({ after, save }) => {
+      const real = window.setTimeout;
+      window.setTimeout = ((run: () => void, ms = 0, ...more: unknown[]) =>
+        real(run, ms === after ? 1e8 : ms, ...more)) as typeof window.setTimeout;
+      localStorage.setItem('thu-thanh/try', save);
+    },
+    { after: 600, save: JSON.stringify(save) },
+  );
+  await page.reload();
+  await page.waitForFunction(() => 'trying' in window);
+  await page.locator('#go').click();
+  await rests(page);
+  const seen: Hex[] = [];
+  for (const cell of upper) if (await isInSight(page, cell)) seen.push(cell);
+  const [cell] = seen;
+  if (!cell) throw new Error('no tower in sight');
+  const at = await where(page, cell);
+  await page.touchscreen.tap(at.x, at.y);
+  await rests(page);
+  await page.waitForTimeout(200);
+  for (const id of ['form', 'sell', 'aim', 'facts']) await expect(act(page, id), id).toBeInViewport({ ratio: 0.9 });
+  await expect(card(page)).toBeInViewport({ ratio: 0.9 });
+}
+
+/** A last form: a tile only shows it, at work on the road between two waves, and the amber button takes it. */
+export async function takesAForm(page: Page): Promise<void> {
+  const tap = async (name: string | RegExp) => {
+    const box = await named(page, name).boundingBox({ timeout: 5000 });
+    if (!box) throw new Error(`no ${name}`);
+    const { x, y } = middleOf(box);
+    await page.touchscreen.tap(x, y);
+  };
+  const choose = async () => {
+    const { x, y } = await where(page, FIRST_CELL);
+    await page.touchscreen.tap(x, y);
+    await rests(page);
+  };
+  /** Of the tower there. */
+  const kept = () =>
+    page.evaluate(() => {
+      const [tower] = (trying.kept as unknown as Kept | null)?.game.towers ?? [];
+      return `${tower?.form ?? 'plain'} ${tower?.aim ?? 'by itself'}`;
+    });
+  await choose();
+  for (let i = 0; i < 2; i++) await tap(/^Cung, 50 vàng/);
+  await choose();
+  for (let i = 0; i < 4; i++) await tap(/^Nâng/);
+  await expect(act(page, 'raise')).toBeHidden();
+  // It has come where the finger still is: so soon after the last touch it would be one that slipped.
+  await page.waitForTimeout(600);
+  await tap('Dạng cuối');
+  await tap(/^Mắt Cú, 200 vàng/);
+  await expect(page.locator('#facts')).toContainText('Bắn rất xa');
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => trying.scene.busy), 'it is seen at work').toBe(true);
+  expect(await kept(), 'looking changes nothing').toBe('plain by itself');
+  await tap(/^Chọn Mắt Cú/);
+  await expect.poll(kept).toBe('owl by itself');
+  await expect.poll(() => page.evaluate(() => trying.scene.busy), 'then all is still').toBe(false);
+  await choose();
+  await expect(act(page, 'form'), 'a tower takes one').toBeHidden();
+  await tap('Ngắm');
+  await tap(/^Cuối hàng/);
+  await expect.poll(kept).toBe('owl last');
+  await named(page, 'Đóng').click();
+  await expect(act(page, 'aim')).toBeVisible();
 }
 
 /** A mouse shows by pointing, so one press does it; but for selling. */

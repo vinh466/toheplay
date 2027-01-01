@@ -3,97 +3,46 @@
 // and once without, beside those that stand near; what they lose more, divided by the health of one, is the number. So a
 // bend of the road, armour, and what frost does for its neighbours all count, and no number of a tower is written twice.
 // It says what a tower does here, not which one is best for a whole game.
-import { type FormId, statsOf } from '../content/forms.ts';
-import { ENEMIES, lightOf, rangeOf, TOWERS, type TowerKind } from '../content/units.ts';
-import { healthOf, newGame, type State, step, type Tower, towerAt } from './game.ts';
+import { type FormId, formOf, statsOf } from '../content/forms.ts';
+import { lightOf, rangeOf, type TowerKind } from '../content/units.ts';
+import { type Film, filmOf } from './film.ts';
+import { healthOf, type State, towerAt } from './game.ts';
 import { type Hex, lengthSquared, UNIT } from './hex.ts';
 import type { Level } from './level.ts';
-import { type Road, roadPoint } from './map.ts';
+import { type Stand, type Stretch, tableOf, WATCHED, waysOf } from './table.ts';
 import { LINES, type Line, type Worth, waveAhead } from './worth.ts';
 
 /** Towers this near have a part in what one is worth, in cells. */
 const NEIGHBOURS = 4;
-/** The stretch of road on which a line is watched: what the farthest tower of all reaches from the cell, but for forms. */
-const WATCHED = Math.max(...Object.values(TOWERS).flat().map(rangeOf));
 /** How far off a tower may have a part in it: one that lights has, as soon as its light may fall on that road. */
 const partFrom = (tower: Stand): number => {
   const light = lightOf(statsOf(tower));
   return Math.max(NEIGHBOURS * UNIT, light > 0 ? WATCHED + light : 0);
 };
-/** How finely a road is looked at. */
-const PACE = UNIT / 8;
-/** They walk a little before and after it, for shots that are still in the air. */
-const [BEFORE, AFTER] = [300, 700];
 /** No line takes so long; it only stops what could never end. */
 const MOST_STEPS = 6000;
-
-type Stand = Readonly<Pick<Tower, 'q' | 'r' | 'kind' | 'level' | 'player' | 'form' | 'aim'>>;
-interface Stretch {
-  readonly road: number;
-  readonly from: number;
-  readonly to: number;
-}
-
-/** The road a tower sees most of, and the stretch of it to watch; none, if it reaches no road. */
-function stretchOf({ map }: Level, { q, r }: Hex, range: number): Stretch | undefined {
-  const middle = { q: q * UNIT, r: r * UNIT };
-  // A form may reach farther than any tower without one.
-  const watched = Math.max(WATCHED, range);
-  let best: (Stretch & { readonly seen: number }) | undefined;
-  map.roads.forEach((road, i) => {
-    let [from, to, seen] = [-1, -1, 0];
-    for (let distance = 0; distance <= road.length; distance += PACE) {
-      const at = roadPoint(road, distance);
-      const away = lengthSquared(at.q - middle.q, at.r - middle.r);
-      if (away <= range * range) seen += 1;
-      if (away > watched * watched) continue;
-      if (from < 0) from = distance;
-      to = distance;
-    }
-    if (seen > (best?.seen ?? 0)) best = { road: i, from, to, seen };
-  });
-  return best;
-}
 
 /** What a line loses on its way past these towers. Who falls stands up again at once: a blow counts for what it took. */
 function lost(
   level: Level,
   wave: number,
   towers: readonly Stand[],
-  { road, from, to }: Stretch,
+  ways: readonly Stretch[],
   line: Line,
   health: number,
 ): number {
   if (towers.length === 0) return 0;
-  const { enemy, count, apart } = LINES[line];
-  const state: State = newGame(level, Math.max(...towers.map(({ player }) => player)) + 1, false);
-  // Nobody here loses a life, and between waves the rules end nothing.
-  state.lives = Number.MAX_SAFE_INTEGER;
-  // Its hour: by night they take less in the dark.
-  state.wave = wave;
-  state.towers = towers.map((tower) => ({ ...tower, spent: 0, cooldown: 0 }));
-  const start = Math.max(0, from - BEFORE);
-  const end = Math.min(to + AFTER, (level.map.roads[road] as Road).length - ENEMIES[enemy].speed);
-  const walkers = Array.from({ length: count }, (_, i) => ({
-    ...{ id: i + 1, kind: enemy, road, maxHealth: health, health, moved: 0, slow: 0 },
-    distance: start - i * apart,
-  }));
-  // Who has not come through the gate yet waits outside.
-  let outside = walkers.filter(({ distance }) => distance < 0);
-  state.foes = walkers.filter(({ distance }) => distance >= 0);
+  const table = tableOf(level, wave, towers, ways, line, health);
+  const healths = new Map<number, number>();
   let sum = 0;
-  for (let i = 0; i < MOST_STEPS && outside.length + state.foes.length > 0; i++) {
-    for (const foe of outside) foe.distance += ENEMIES[enemy].speed;
-    state.foes.push(...outside.filter(({ distance }) => distance >= 0));
-    outside = outside.filter(({ distance }) => distance < 0);
-    const here = [...state.foes];
-    const before = here.map((foe) => foe.health);
-    step(level, state);
-    here.forEach((foe, n) => {
-      sum += (before[n] as number) - Math.max(0, foe.health);
+  for (let i = 0; i < MOST_STEPS && !table.isOver; i++) {
+    const { walked } = table.next();
+    for (const foe of walked) {
+      sum += (healths.get(foe.id) ?? health) - Math.max(0, foe.health);
       if (foe.health <= 0) foe.health = health;
-    });
-    state.foes = here.filter(({ distance }) => distance <= end);
+      healths.set(foe.id, foe.health);
+    }
+    table.keep(walked);
   }
   return sum;
 }
@@ -104,13 +53,26 @@ export interface Trials {
    * whatever stands there. It aims as what stands there does.
    */
   worthOf(state: State, hex: Hex, kind: TowerKind, towerLevel: number, form?: FormId): Worth;
+  /** What the tower that stands there would do with this last form: the same film until one asks for another. */
+  filmOf(state: State, hex: Hex, form: FormId): Film | undefined;
 }
 
 /** Keeps each answer until the wave or a neighbour is another. */
 export function createTrials(level: Level): Trials {
   const kept = new Map<string, number>();
   let keptFor = 0;
+  let shown: { readonly of: string; readonly film: Film | undefined } | undefined;
   return {
+    filmOf(state, hex, form) {
+      const tower = towerAt(state, hex);
+      if (!tower) return undefined;
+      const wave = waveAhead(level, state);
+      const { kind, level: towerLevel, aim } = tower;
+      const stand: Stand = { q: hex.q, r: hex.r, kind, level: towerLevel, player: 0, form, ...(aim && { aim }) };
+      const of = JSON.stringify([wave, stand]);
+      if (shown?.of !== of) shown = { of, film: filmOf(level, wave, stand) };
+      return shown.film;
+    },
     worthOf(state, hex, kind, towerLevel, form) {
       const wave = waveAhead(level, state);
       if (wave !== keptFor) kept.clear();
@@ -132,8 +94,10 @@ export function createTrials(level: Level): Trials {
         ...(form && { form }),
         ...(aim && { aim }),
       };
-      const stretch = stretchOf(level, hex, rangeOf(statsOf(mine)));
-      const past = (towers: readonly Stand[], line: Line, on: Stretch, health: number) => {
+      const range = rangeOf(statsOf(mine));
+      // A form may reach farther than any tower without one, or its shot may fly on.
+      const ways = waysOf(level, hex, range, Math.max(WATCHED, range, (form && formOf(form).line) ?? 0));
+      const past = (towers: readonly Stand[], line: Line, on: readonly Stretch[], health: number) => {
         const key = JSON.stringify([line, on, towers]);
         const known = kept.get(key);
         if (known !== undefined) return known;
@@ -142,10 +106,20 @@ export function createTrials(level: Level): Trials {
         return loss;
       };
       const count = (line: Line) => {
-        if (!stretch) return 0;
+        if (!ways) return 0;
         const health = healthOf(level, wave, LINES[line].enemy);
+        // Where a gate has several roads nobody knows which one the first of a line takes: each as often as another.
+        const gains = ways.map((_, i) => {
+          const on = [...ways.slice(i), ...ways.slice(0, i)];
+          return past([...others, mine], line, on, health) - past(others, line, on, health);
+        });
         return (
-          Math.max(0, past([...others, mine], line, stretch, health) - past(others, line, stretch, health)) / health
+          Math.max(
+            0,
+            gains.reduce((sum, gain) => sum + gain, 0),
+          ) /
+          ways.length /
+          health
         );
       };
       return { crowd: count('crowd'), armour: count('armour'), large: count('large') };

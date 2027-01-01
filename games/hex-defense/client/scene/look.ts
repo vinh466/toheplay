@@ -8,7 +8,12 @@ import type { Pieces } from './pieces.ts';
 export interface TowerForm {
   readonly stands: (pieces: Pieces) => BufferGeometry;
   /** What turns to where the tower aims, and how high its middle is. It points along z. */
-  readonly turns?: { readonly model: (pieces: Pieces) => BufferGeometry; readonly at: number };
+  readonly turns?: {
+    readonly model: (pieces: Pieces) => BufferGeometry;
+    readonly at: number;
+    /** It circles by itself, so many rounds in a step, and does not aim. */
+    readonly spins?: number | undefined;
+  };
   readonly top: number;
   /** Where its lamp hangs. */
   readonly lampAt: number;
@@ -16,6 +21,7 @@ export interface TowerForm {
 
 export interface ShotLook {
   readonly shape: 'bolt' | 'ball';
+  /** 0 for none: nothing flies, and nothing bursts. */
   readonly size: number;
   readonly colour: Color;
   /** Where it leaves the tower. */
@@ -28,6 +34,11 @@ export interface ShotLook {
   readonly burst: Color;
   /** How many pieces fly off. */
   readonly chips: number;
+}
+
+/** A last form: one more look for its tower, and a shot of its own. */
+export interface FormLook extends TowerForm {
+  readonly shot: ShotLook;
 }
 
 export interface TowerLook {

@@ -54,6 +54,7 @@ export interface Kit {
   slab(shape: Shape, fill: Fill, high: number): void;
   ring(shape: Shape): void;
   portrait(key: string, x: number, y: number, size: number): void;
+  coin(x: number, y: number, radius: number): void;
   pressed(
     thing: Placed,
     shape: Shape,
@@ -87,6 +88,7 @@ const FROM: Readonly<Partial<Record<Place, readonly [number, number]>>> = {
   below: [0, -16],
   card: [0, 12],
   facts: [0, 50],
+  choice: [0, 50],
   close: [0, 50],
   scout: [0, 50],
   tip: [0, 10],
@@ -199,7 +201,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
   }
 
   const kit: Kit = {
-    ...{ brush, motion, slab, ring, portrait, pressed, plateIn, barIn },
+    ...{ brush, motion, slab, ring, portrait, coin, pressed, plateIn, barIn },
     get skin() {
       return skin;
     },
@@ -342,10 +344,12 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
             brush.text(line, x, at, FONTS.name, ink, 'center');
           });
           if (!gold) return;
-          const wide = brush.widthOf(gold, FONTS.gold);
+          // What a dear tower gives back is a long number.
+          const font = gold.length > 3 ? FONTS.small : FONTS.gold;
+          const wide = brush.widthOf(gold, font);
           const at = y + radius * 0.54;
           coin(x - wide / 2 - 1, at, 6);
-          brush.text(gold, x - wide / 2 + 8, at, FONTS.gold, ink);
+          brush.text(gold, x - wide / 2 + 8, at, font, ink);
         });
         if (is === 'ready') badge('check', x + radius * 0.68, y - radius * 0.66);
         if (is === 'locked') badge('lock', x + radius * 0.68, y - radius * 0.66);
@@ -390,7 +394,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       brush.text(hint, left, y + 10, FONTS.hint, isTrouble ? skin.bad : skin.gold);
     },
 
-    facts({ title, about, strengths, instead, rows, aheadIs, ahead, did }, { box, lines = [], parts = {} }) {
+    facts({ title, about, strengths, rows, aheadIs, ahead, did }, { box, lines = [], parts = {} }) {
       const { ink } = stuffOf('plate');
       slab(plateIn(box, 24), stuffOf('plate'), 8);
       const [left, right] = [box.x + FACTS.x, box.x + box.w - FACTS.x];
@@ -410,7 +414,7 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
           const middle = y + i * FACTS.strength + 12;
           portrait(strength.kind, left + 11, middle, 26);
           strengthBar(strength, left + 32, middle - 3, right - left - 78);
-          brush.text(instead ?? told(strength.next, copy), right, middle, FONTS.strength, ink, 'right');
+          brush.text(told(strength.next, copy), right, middle, FONTS.strength, ink, 'right');
         });
       });
       const table = (list: typeof rows, y: number) => {

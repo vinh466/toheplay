@@ -54,7 +54,16 @@ export const optionsFor = (
   map: MapOptions | undefined,
   chosen: Readonly<Partial<Record<OptionId, unknown>>> = {},
 ): Options | undefined =>
-  map && eachOf((id) => (map.open.includes(id) ? OPTIONS[id].find((one) => one === chosen[id]) : undefined) ?? map[id]);
+  map &&
+  eachOf(
+    (id) =>
+      // A save has words, a state the values themselves.
+      (map.open.includes(id) ? OPTIONS[id].find((one) => String(one) === String(chosen[id])) : undefined) ?? map[id],
+  );
+
+/** Other rules than the map's own: free play. A map's strength is found with its own. */
+export const isFree = (options: Options | undefined, map: MapOptions | undefined): boolean =>
+  options !== undefined && OPTION_IDS.some((id) => options[id] !== map?.[id]);
 
 /** The last forms that a tower of this kind may choose from. */
 export const formsFor = (kind: TowerKind, options: Options | undefined): FormId[] =>

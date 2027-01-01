@@ -66,6 +66,8 @@ const isGround = ({ id, place, face }: Placed) =>
   place === 'head' ||
   face.as === 'coming' ||
   face.as === 'scout' ||
+  // A panel of a choice, with its tiles.
+  (place === 'facts' && face.as === 'lent') ||
   id === 'meter-sheet';
 
 /** What is wrong with where the things of the HUD stand. */

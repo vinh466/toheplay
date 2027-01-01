@@ -1,7 +1,8 @@
 // What can be done at a chosen cell, and how it is told. Where it stands is asked in near.test.ts, about every land.
 import { describe, expect, it } from 'vitest';
 import { actionsOf, factsOf } from '../client/hud/actions.ts';
-import { around, facts } from '../client/hud/chosen.ts';
+import { around } from '../client/hud/chosen.ts';
+import { facts } from '../client/hud/facts.ts';
 import type { Thing } from '../client/hud/what.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';

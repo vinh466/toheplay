@@ -12,7 +12,7 @@ import type { Icon } from './icons.ts';
 import type { JourneyFace } from './journey.ts';
 import type { Lent } from './paint.ts';
 import type { Tone } from './skins.ts';
-import type { Stand } from './where.ts';
+import type { Lay, Stand } from './where.ts';
 
 /**
  * Q-068: what the keep has; the waves; the boss; time; people and the meter; the camera; what is next. Then the small map,
@@ -29,11 +29,12 @@ export type Place =
   | 'map'
   | 'note'
   | 'edge'
-  /** At the chosen cell: its buttons, its card; and the panel, with what closes it. */
+  /** At the chosen cell: its buttons, its card; and the panel, with what there is to choose on it and what closes it. */
   | 'above'
   | 'below'
   | 'card'
   | 'facts'
+  | 'choice'
   | 'close'
   | 'ground'
   | 'head'
@@ -134,8 +135,6 @@ export type Face =
       /** Both empty for one that fells nobody. */
       readonly about: string;
       readonly strengths: readonly Strength[];
-      /** Written for each of them while they are not known: their room is kept, so that no button moves. */
-      readonly instead?: string | undefined;
       readonly rows: readonly (readonly [name: string, value: string])[];
       /** What the next levels are called, or that there is none. */
       readonly aheadIs: string;
@@ -145,9 +144,15 @@ export type Face =
     }
   /**
    * Drawn by a function that came with it, after the first picture. `data` is what it shows: another one, another
-   * picture. The first of a list may place the whole list.
+   * picture. The first of a list may place the whole list, and a panel what is on it.
    */
-  | { readonly as: 'lent'; readonly data: unknown; readonly draw: Lent; readonly stand?: Stand }
+  | {
+      readonly as: 'lent';
+      readonly data: unknown;
+      readonly draw: Lent;
+      readonly stand?: Stand;
+      readonly lay?: Lay;
+    }
   | { readonly as: 'veil' }
   /** An element of the page itself, which stands where the list says. */
   | { readonly as: 'page' };

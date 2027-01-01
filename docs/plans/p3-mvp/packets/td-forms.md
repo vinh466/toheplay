@@ -35,8 +35,44 @@ note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-for
 | F4 | The look | A foot, a head that turns, a height and a golden ring for each. Shape first, colour second. |
 | F5 | The film | The trial table run for ever, between waves only, never among real enemies. |
 | F6 | The aim | Nearest the keep, the strongest, nearest the tower, the last of the line. Who never opens it plays as before. |
-| F7 | Which level brings them | **Open.** Proposed with the levels of `td-content`, since a level brings one new thing. |
+| F7 | Which level brings them | 2.3, Đường tách đôi, now the game's fifth level: all nine, each once, and all three rules open to whoever starts the game. The master's choice after the lab; the owner may change it. Why is [below](#f7-why-the-road-that-splits). |
 | F8 | Left out | Forms for lamp, poison and bell; changing a form; more than one. |
+
+### F7: why the road that splits
+
+Measured on the levels before it and on the thirteen lands of the trial (2027-01-01):
+
+- **It is the only land where every form is worth something:** all nine were taken in every game of the good bot, and
+  each let it hold 5.7 to 12.9% stronger enemies. Elsewhere two or three forms of a tower lie idle.
+- **It is a new level.** On 1.2, 1.4 and 2.1 forms let the enemies be 3, 11 and 5 points stronger, so an old level would
+  become another one, and its games under way be lost. This one stood at 43 with forms and without, with the trial's waves.
+- **They come early enough to be played with:** the ordinary bot takes its first in wave 5 of ten, and one at least in 86
+  games of a hundred. The weak bot takes one in 55, not in the 75 one would wish, and wins 30.
+- **What it costs:** the level brings two new things, a road that splits and last forms, where the plan asks for one. A
+  road that splits needs no lesson `[A]`: it is seen on the land.
+
+**Its waves are its own from the sixth on** (master, 2027-01-01): with the trial's, bows alone won 64 of 100, nearly as
+often as all kinds together (75), and there was nothing to choose. Each of three tries put more shells close together:
+
+| Waves | Strength | All kinds | Bows alone | Cannons alone | Frost alone |
+| --- | --- | --- | --- | --- | --- |
+| Of the trial | 43 | 75 | 64 | 16 | 6 |
+| 1: more shells and giants | 40 | 77 | 47 | 24 | 46 |
+| 2: mostly shells | 39 | 73 | 23 | 38 | 46 |
+| 3: shells close together, then runners | 39 | 79 | 30 | 32 | 46 |
+| **3, with a card that knows both roads** | **40** | **77** | **18** | **26** | **46** |
+
+- **Missed, and in the list of known ones** (`test/bots.test.ts`): frost alone wins 46 where 40 is the most; at "Khó",
+  which no level has yet, the good bot wins 40 of 100 with cannons alone and 20 with frost alone. `td-content` searches
+  this level again with its neighbours.
+- **The card promised twice too much on an arm** until the review: its line went down one road, where a gate sends its
+  enemies down all of its roads in turn. The bots choose by the card, so with the true one they play better here: at 39
+  the ordinary one won 81. **40 was set by hand** `[A]`: the lab's own search looks at 50 games, stops at 39 again and
+  would miss the wish of 70 by 11; of 300 games it wins 79 at 39, 76 at 40, 73 at 41.
+- **No number of a tower or a form was changed for it:** those hold on seventeen lands.
+
+The three levels of chapter 2 that belong before it come with
+`td-content`; an island that was held or is being played stays open when they are put in.
 
 ## Paths you may change
 
@@ -46,6 +82,8 @@ note](../../../research/2026-12-29-acting-on-a-cell-and-last-forms.md#5-last-for
 - The lab of `td-balance`: bots that choose a form by the card, and at random. `games/hex-defense/test/`,
   `apps/play/e2e`.
 - `docs/product/games/hex-defense.md`, `docs/architecture/hex-defense.md`, this packet, the plan's log.
+- For F7: `content/levels/duong-tach.json`, `content/order.json`, and scenes of it in
+  `apps/play/dev/scenes/hex-defense.ts`.
 
 ## Done when
 
@@ -93,8 +131,24 @@ still begins a game without what was chosen. Q-055, no lamps with other rules, i
 
 - **One good bot, not two:** only `tools/forms.ts` lets it practise when to finish a tower; `tools/balance.ts` and the
   Studio do not. To be the same before a level's strength is found with forms.
-- **The panel shows the aim that holds:** a tower told "nearest to the keep" before it becomes Mắt Cú stays so.
+- **The panel shows the aim that holds:** a tower told "nearest to the keep" before it becomes Mắt Cú stays so, and the
+  sentence of Mắt Cú then names that aim.
 - **The card may promise too little for Nỏ Thần:** it watches the road as far as the tower reaches, not as far as the
   bolt flies; in the middle 0.97 of what the game does, at worst 0.76.
 - **`test/shaders.test.ts` sees only `new …Material(`:** a `Sprite` or `Points` without a material of its own would pass
   it and stay unseen in the build.
+
+## As built: the second half (2027-01-01)
+
+- **What a player meets:** the fifth island, Đường tách đôi, with all nine forms, each once, and the choice of aim. A
+  crown over a tower says that it can take one; the sheet shows each form at work before it is paid for. "Luật của ván"
+  under Cài đặt lets one play without forms, with two of each three, or with any number of each; such a game gives no
+  lamps and says so.
+- **What it costs:** 1.3 kB of the first script (limit 220 kB); script for a picture at a sixth of the speed 14.5 ms
+  with nine forms, 40 towers and 114 enemies (at most 30); 57 draws with nine forms and six kinds of enemy (at most 60).
+  A boss on the busiest land with forms may pass 60: not counted, and `tools/measure.ts` has no forms, so CI would not
+  see it. For `td-content`.
+- **Missed** `[A]`: weak players take a form in 55 of 100 games, 75 were wished; the film shows the one tower without
+  its neighbours; the panel comes after the first picture and says that it is loading if it is asked for sooner.
+- **Left for `td-soft` or later:** the rules open from Cài đặt only, not yet from the island's plate; a free game that
+  is won offers no next island.

@@ -231,8 +231,9 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **One look for each tower and enemy,** a file each in `scene/towers/` and `scene/enemies/`: for a tower what stands
   and what turns at each level, how high it is, its lamp and its shot; for an enemy its size, its paint and its file. `scene/looks.ts`
   lists them, required by the type: a kind without a look does not compile, and nothing in the picture asks for a kind
-  by name. A last form *(td-forms)* has a look of its own too: a foot, a head that turns where it aims, how high it
-  stands and where its shot leaves.
+  by name. A last form has a look of its own too: a foot, a head that turns where it aims, how high it stands and where
+  its shot leaves. Looks and work of the forms (`scene/forms.ts`) load only for a level with `options`; the panel of a
+  tower, its sheets and the film's rules come after the first picture, in `client/late.ts`.
 - **Enemies walk and fall without a skeleton** (`scene/monsters.ts`): a texture holds where each bone is at each moment,
   and the graphics card looks it up (`walking` in `scene/materials.ts`). One draw for each kind, however many. The step
   follows the way gone, not the clock, so feet do not slide, frost slows them and a pause stops them.
@@ -373,7 +374,7 @@ and spoken labels never disagree.
 | What can be done here? | `actionsOf(level, state, me, cell)` | A list: which side of the block, name, picture, price or gain, too dear or not and by how much; the command it gives, or none if it opens the panel |
 | What is this tower? | `factsOf(form)` | A list of name and number, in order, only those that apply |
 | What is it worth here? | the trial table, `rules/trial.ts` | How many of a crowd, of those with armour, of the large ones |
-| What is there to choose or read? | one list for each panel: `facts`; `forms` and `aim` *(td-forms)* | Options with picture, name, line, price and why not; notes; what comes next; the one button |
+| What is there to choose or read? | one list for each panel: `facts`; `forms` and `aim` | Options with picture, name, line, price and why not; notes; what comes next; the one button |
 | Where does all of it stand? | `placeNear(way, parts, block, free part of the screen)` | A box for each button and for the card, and how far the map must glide |
 
 - **One panel draws every such list.** A fourth use is a new list, not a new panel. A sheet at the bottom upright on a
@@ -389,10 +390,11 @@ and spoken labels never disagree.
 - **The trial table** plays the real rules on a few cells: this tower, the towers within four cells, one road, and a
   line of enemies as strong as those of the next wave. Who falls stands up again at once, so a blow larger than what was
   left is not counted. Run to its end twice, with the tower and without, it gives the three numbers of the card. Run for
-  ever it is the film of a last form, drawn by the same scene in pale figures *(td-forms)*. So what is shown before paying is what
-  one gets, and nobody keeps a second set of numbers. A last form is asked about the last wave, everything else about
-  the next. It lives in `rules/`, and each answer is kept until the wave or a neighbour changes. Those of a chosen cell
-  are found one between two pictures, before they are asked; only the first card of one's own tower waits for its own.
+  ever, with only the tower one looks at, it is the film of a last form, drawn by the same scene in pale figures. So what
+  is shown before paying is what one gets, and nobody keeps a second set of numbers. All of it is asked about one wave:
+  the next, or during a wave the one under way, and the sheet of the last forms says in words which. It lives in
+  `rules/`, and each answer is kept until the wave or a neighbour changes. Those of a chosen cell are found one between
+  two pictures, before they are asked; only the first card of one's own tower waits for its own.
 - **A preview is no command.** It stays on one phone, never enters the state, and never goes through the room.
 
 ## 10. Together
@@ -518,8 +520,9 @@ packet adds its own.
 
 - **The rules get values, never settings:** `start(level, chosen)` puts the game's settings into the state once
   (`rules/options.ts`: last forms, how many of each, aims). A locked one ignores what is chosen, and a save in which it
-  is otherwise is refused. Nothing in the game asks for them yet *(td-forms, second half)*. So they are in the save, in
-  the first line of a room, and the same for all. A preference never enters the state or a room.
+  is otherwise is refused. `client/hud/rules.ts` asks for them; the choice is kept for each map in the settings, and
+  `isFree` says that such a game gives no lamps. So they are in the save, in the first line of a room, and the same for
+  all. A preference never enters the state or a room.
 - **Where they are kept:** a player's in the save, at most 6 kB with every setting to come `[A]`. A game may keep
   nothing elsewhere, and saves travel, so the picture is kept once for touch and once for mouse: a weak phone does not
   make the computer's picture simple.

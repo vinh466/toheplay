@@ -167,12 +167,15 @@ export interface Trying extends Playing {
 Promise.all([readPieces(bytes), everyMonster()]).then(([world, monsters]) => {
   const pieces = { ...world, monsters };
   const drawn = levelOn(land.map, { season, hours: [{ from: 0, hour }] });
-  // For tests: how much the keep bears, how many come in each group, and who comes alone in the first wave.
+  // For tests: how much the keep bears, how much gold there is, whether towers have last forms, how many come in each
+  // group, and who comes alone in the first wave.
   const foes = asked.get('foes');
   const alone = (Object.keys(ENEMIES) as EnemyKind[]).find((kind) => kind === asked.get('alone'));
   const level = {
     ...drawn,
     lives: Number(asked.get('lives') ?? drawn.lives),
+    gold: Number(asked.get('gold') ?? drawn.gold),
+    ...(asked.has('forms') && { options: { forms: 3, each: 'once', aims: true, open: [] } as const }),
     waves: drawn.waves.map((wave, i) => ({
       ...wave,
       groups:

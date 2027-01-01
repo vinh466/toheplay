@@ -1,9 +1,10 @@
 // One game on one level: its state, its picture, its clock, and what is chosen in it. It can go away and gives back what
 // it holds of the graphics card; the page, the HUD and the sound outlive it (game.ts).
 import type { WebGLRenderer } from 'three';
-import { type Command, command, type GameEvent, newGame, type State, step } from '../rules/game.ts';
+import { type Command, command, type GameEvent, type State, start, step } from '../rules/game.ts';
 import type { Hour, Level } from '../rules/level.ts';
-import { type Acting, type ActingOf, createActing } from './acting.ts';
+import { type Acting, type ActingLate, type ActingOf, createActing } from './acting.ts';
+import { isTouched } from './campaign.ts';
 import { createClock } from './clock.ts';
 import type { Late } from './menus.ts';
 import { boundsOf, type Room } from './scene/camera.ts';
@@ -30,6 +31,8 @@ export interface Play {
   give(order: Command): boolean;
   /** The same level from its start. */
   restart(): void;
+  /** Something was set. If it was the rules, a game in which nothing was done yet begins anew by them. */
+  heed(): void;
   /** Lets time go on, `rate` times as fast as on the wall, and says how many steps that was. What each did is told. */
   advance(now: number, elapsed: number, rate: number, tell: (events: readonly GameEvent[]) => void): number;
   /** Draws the land. `isStanding`: as after the last whole step, with nothing under way. */
@@ -41,7 +44,7 @@ export interface Play {
 }
 
 /** What acting on a cell needs and only the page has. */
-type FromPage = Omit<ActingOf, 'level' | 'state' | 'scene' | 'late'>;
+type FromPage = Omit<ActingOf, 'level' | 'state' | 'scene' | 'late' | 'seek'>;
 
 export interface PlayOf extends FromPage {
   readonly renderer: WebGLRenderer;
@@ -53,7 +56,7 @@ export interface PlayOf extends FromPage {
   /** The hub lets the game go on. */
   isAwake(): boolean;
   /** What came after the first picture, once it did. */
-  late(): Pick<Late, 'createTrials' | 'createSmallMap'> | undefined;
+  late(): (ActingLate & Pick<Late, 'createSmallMap'>) | undefined;
   /** Told of each scene of this game: the first, and the one with the models that came late. The game is not here yet. */
   opened?(scene: LevelScene, state: State): void;
 }
@@ -63,7 +66,9 @@ const SMALL_EDGE = 0.34;
 
 export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: PlayOf): Play {
   const { map, look } = level;
-  let state = page.state ?? newGame(level);
+  /** By the rules that were chosen for this map, where it leaves some open. */
+  const begin = () => start(level, page.settings.here);
+  let state = page.state ?? begin();
   const clock = createClock();
   /** How far the picture is between the last step and the next. */
   let between = 1;
@@ -71,6 +76,13 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
   // Asked for when the land is opened, so that the lamps burn when the night comes, and one sees before what they light.
   const loadLight = (of: LevelScene) => {
     if (needsLight(level)) void of.loadLight().then(page.changed);
+  };
+
+  const loadForms = async (of: LevelScene) => {
+    if (!level.options || !(await of.loadForms())) return;
+    // What may stand at the chosen cell is higher now.
+    acting.arrange();
+    page.changed();
   };
 
   const open = (from: Pieces): LevelScene => {
@@ -86,6 +98,7 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
     opened.setQuality(page.settings.get('picture'));
     opened.setHour(hourOf(look, state.wave));
     loadLight(opened);
+    void loadForms(opened);
     page.opened?.(opened, state);
     return opened;
   };
@@ -95,7 +108,10 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
   let isOpen = false;
 
   const seeing = createSeeing({ level, scene: () => scene, warn: () => page.say(page.copy.look.danger) });
-  const acting = createActing({ ...page, level, state: () => state, scene: () => scene });
+  const acting = createActing({
+    ...{ ...page, level, state: () => state, scene: () => scene },
+    seek: () => void loadForms(scene),
+  });
   const { left, right, top, bottom } = boundsOf(map);
   const wide = right - left + 2 * SMALL_EDGE;
   const high = bottom - top + 2 * SMALL_EDGE;
@@ -137,11 +153,18 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
       if (!calm) scene.answer(order, performance.now());
       acting.done(order);
       // Once with each wave, for a network that was gone only for a moment.
-      if (order.type === 'wave') loadLight(scene);
+      if (order.type === 'wave') {
+        loadLight(scene);
+        void loadForms(scene);
+      }
       return true;
     },
+    heed() {
+      const next = begin();
+      if (!isTouched(state) && JSON.stringify(next.options) !== JSON.stringify(state.options)) state = next;
+    },
     restart() {
-      state = newGame(level);
+      state = begin();
       scene.clear();
       acting.letGo();
       scene.view.open(true);

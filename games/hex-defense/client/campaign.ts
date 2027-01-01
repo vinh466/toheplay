@@ -6,15 +6,16 @@
 import { LAMPS, type Lamp } from '../content/lamps.ts';
 import type { State } from '../rules/game.ts';
 import type { Level } from '../rules/level.ts';
+import { isFree } from '../rules/options.ts';
 
 /** Each level's lamps by its id. A lamp that a newer game gave is carried along, and not shown. */
 export type Lamps = Readonly<Record<string, readonly string[]>>;
 
-type Ending = Pick<State, 'phase' | 'lives'>;
+type Ending = Pick<State, 'phase' | 'lives'> & { readonly options?: State['options'] | undefined };
 
-/** What a game won: nothing before its end, and nothing when it was lost. */
-export const lampsOf = ({ phase, lives }: Ending, level: Pick<Level, 'lives'>): Lamp[] =>
-  phase !== 'won' ? [] : lives >= level.lives ? ['held', 'whole'] : ['held'];
+/** What a game won: nothing before its end, nothing when it was lost, and nothing in free play. */
+export const lampsOf = ({ phase, lives, options }: Ending, level: Pick<Level, 'lives' | 'options'>): Lamp[] =>
+  phase !== 'won' || isFree(options, level.options) ? [] : lives >= level.lives ? ['held', 'whole'] : ['held'];
 
 /** The lamps with those of one more game. None is ever taken away: the best game of a level stays. */
 export function withLamps(lamps: Lamps, id: string, won: readonly string[]): Lamps {

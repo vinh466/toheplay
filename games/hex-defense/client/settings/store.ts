@@ -29,6 +29,10 @@ export interface Settings {
   readonly changed: boolean;
   /** For every map also lets go of this map's own, or the choice would seem to do nothing. */
   choose(id: SettingId, value: string, scope: Scope): void;
+  /** What this map has of its own, among it the rules that were chosen for its next game (rules/options.ts). */
+  readonly here: Values;
+  /** Chooses one of them; without a value the map's own holds again. */
+  rule(id: string, value: string | undefined): void;
   /** Everything as it was at first, for every map and every device. */
   reset(): void;
   keep(): KeptSettings;
@@ -96,6 +100,13 @@ export function createSettings(kept: KeptSettings, map: string, device: Device):
         all.set(keyOf(id), value);
         here.delete(keyOf(id));
       }
+    },
+    get here() {
+      return Object.fromEntries(here);
+    },
+    rule(id, value) {
+      if (value === undefined) here.delete(id);
+      else here.set(id, value);
     },
     reset() {
       all.clear();

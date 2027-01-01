@@ -1,7 +1,7 @@
 // Writes the list of the levels that are built into the game: node tools/list.ts. Which they are and in which order is
 // content/order.json, a list of ids; content/files.ts loads their files, for a build takes only what a file names.
-// `pnpm --filter @toheplay/game-hex-defense list` runs this after someone changed the order. The Studio does it when it
-// puts a new level at the end (shelf.ts).
+// `pnpm --filter @toheplay/game-hex-defense run list` runs this after someone changed the order (without `run`, pnpm
+// lists its packages). The Studio does it when it puts a new level at the end (shelf.ts).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { tidy } from './tidy.ts';
@@ -21,7 +21,7 @@ export function listOf(order: readonly string[]): string {
   const imports = order.map((id) => `import ${nameOf(id)} from './levels/${id}.json' with { type: 'json' };`);
   return tidy(
     'content/files.ts',
-    `// Generated from order.json by \`pnpm --filter @toheplay/game-hex-defense list\`. Do not edit it.
+    `// Generated from order.json by \`pnpm --filter @toheplay/game-hex-defense run list\`. Do not edit it.
 ${imports.join('\n')}
 
 /** The files of the levels built into the game, in the order they are played. */

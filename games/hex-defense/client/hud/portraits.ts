@@ -11,8 +11,10 @@ import {
   Scene,
   type WebGLRenderer,
 } from 'three';
-import { ENEMIES, type EnemyKind, TOWERS, type TowerKind } from '../../content/units.ts';
+import { ENEMIES, type EnemyKind, type TowerKind } from '../../content/units.ts';
 import { plain } from '../scene/enemies/plain.ts';
+import { formLook } from '../scene/formed.ts';
+import type { TowerForm } from '../scene/look.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from '../scene/looks.ts';
 import { createMaterials } from '../scene/materials.ts';
 import { createPalette } from '../scene/paints.ts';
@@ -28,8 +30,8 @@ const seenBy = (size: number) => Math.max(1.42, 1.05 / (0.24 + size));
 
 export interface Studio {
   /**
-   * An enemy by its kind, a tower by its kind and level (`arrow0`). Before the models are there: nothing for a tower, and
-   * a plain shape for an enemy.
+   * An enemy by its kind, a tower by its kind and level (`arrow0`), or by its last form (`owl`). Before the models are
+   * there: nothing for a tower, nor for a form before its look is, and a plain shape for an enemy.
    */
   of(key: string): HTMLCanvasElement | undefined;
   /** The models to take towers from. */
@@ -48,6 +50,10 @@ interface Sitter {
   /** To be given back with it. */
   readonly done?: { dispose(): void };
 }
+
+/** `arrow0` */
+const towerAt = (key: string): TowerForm | undefined =>
+  TOWER_LOOKS[key.slice(0, -1) as TowerKind]?.forms[Number(key.slice(-1))];
 
 export function createStudio(renderer: WebGLRenderer): Studio {
   const scene = new Scene();
@@ -77,10 +83,8 @@ export function createStudio(renderer: WebGLRenderer): Studio {
       model.setDrawRange(0, monster.near);
       return { ...look, parts: [{ model, at: 0 }], material, done: moves };
     }
-    const [kind, level] = [key.slice(0, -1), Number(key.slice(-1))];
-    if (!(kind in TOWERS) || !pieces) return undefined;
-    const form = TOWER_LOOKS[kind as TowerKind].forms[level];
-    if (!form) return undefined;
+    const form = formLook(key) ?? towerAt(key);
+    if (!pieces || !form) return undefined;
     const parts = [{ model: form.stands(pieces), at: 0 }];
     if (form.turns) parts.push({ model: form.turns.model(pieces), at: form.turns.at });
     return { parts, material: materials.stone, turn: 0.6, half: Math.max(0.95, 0.35 + form.top * 0.52) };

@@ -3,6 +3,7 @@
 import type { Session } from '@toheplay/game-sdk';
 import type { State } from '../rules/game.ts';
 import type { Level } from '../rules/level.ts';
+import { isFree, OPTION_IDS } from '../rules/options.ts';
 import { frontier, islandsOf, isUnderWay, type Lamps, nextAfter, offerOf, waveAt } from './campaign.ts';
 import { SURE_MS } from './hud/double.ts';
 import type { Hud } from './hud/hud.ts';
@@ -119,6 +120,8 @@ export function createMenus(needs: MenusOf): Menus {
   let late: Late | undefined;
   /** The island whose plate is open. */
   let picked = 0;
+  /** The rules of the next game lie over the settings. */
+  let isRuling = false;
 
   let loading: Promise<void> | undefined;
   /** Once at a time; what did not come is asked for again the next time. */
@@ -174,6 +177,14 @@ export function createMenus(needs: MenusOf): Menus {
 
   function turnTo(next: Screen): void {
     const from = screen;
+    // Out of the rules one comes back to the settings they were opened from.
+    if (isRuling && next === settingsFrom) {
+      isRuling = false;
+      changed();
+      hud.focus('rules');
+      return;
+    }
+    isRuling = false;
     // The end of a game is told on the title if the page for it did not come.
     const isBare = next === 'end' && !late;
     screen = isBare ? 'title' : next;
@@ -221,7 +232,7 @@ export function createMenus(needs: MenusOf): Menus {
   /** The next island after a level that was won. */
   function nextOf(): Level | undefined {
     const { level, state, levels } = now();
-    return state.phase === 'won' ? nextAfter(levels, level.id) : undefined;
+    return state.phase === 'won' && !isFree(state.options, level.options) ? nextAfter(levels, level.id) : undefined;
   }
 
   function begin(): void {
@@ -246,7 +257,9 @@ export function createMenus(needs: MenusOf): Menus {
     const { level, state, lamps, pace, levels, isAll } = now();
     const waves = level.waves.length;
     const text = trouble ?? line;
-    if (late && screen === 'settings') return late.settings(settings, scope, copy, pace);
+    if (late && isRuling) return late.ruling(level, settings, state, copy);
+    if (late && screen === 'settings')
+      return late.settings(settings, scope, copy, pace, late.rulesRow(level, settings, state, copy));
     if (late && screen === 'islands') {
       const isSure = askedAt !== undefined;
       return late.sailing({ levels, lamps, level, state, picked, isSure, places: sea.places(), note: text }, copy);
@@ -310,6 +323,11 @@ export function createMenus(needs: MenusOf): Menus {
       scope = scope === 'all' ? 'map' : 'all';
       changed();
     },
+    rules: () => {
+      isRuling = true;
+      changed();
+      hud.focus('back');
+    },
     reset: () => {
       settings.reset();
       adjusted();
@@ -321,6 +339,16 @@ export function createMenus(needs: MenusOf): Menus {
           if (late) settings.choose(id, late.nextOf(settings, id), scope);
           adjusted();
           say(saidOf(`set-${id}`));
+        },
+      ]),
+    ),
+    ...Object.fromEntries(
+      [...OPTION_IDS, 'own'].map((id) => [
+        `rule-${id}`,
+        () => {
+          late?.rule(now().level, settings, id);
+          adjusted();
+          say(saidOf(`rule-${id}`));
         },
       ]),
     ),

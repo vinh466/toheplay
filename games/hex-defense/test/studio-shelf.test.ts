@@ -45,7 +45,9 @@ const fresh = (id: string) =>
 describe('the levels in the repository', () => {
   it('are all in the list that is generated from their order', () => {
     const order = readOrder(read(join(content, 'order.json')));
-    expect(read(join(content, 'files.ts')), 'run: pnpm --filter @toheplay/game-hex-defense list').toBe(listOf(order));
+    expect(read(join(content, 'files.ts')), 'run: pnpm --filter @toheplay/game-hex-defense run list').toBe(
+      listOf(order),
+    );
     expect(order.map((id) => `${id}.json`).sort()).toEqual(readdirSync(join(content, 'levels')).sort());
     expect(FILES.map(({ id }) => id)).toEqual(order);
     for (const bad of ['{}', '[]', '["../x"]', '["a","a"]']) expect(() => readOrder(bad)).toThrow();

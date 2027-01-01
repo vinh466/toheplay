@@ -6,14 +6,16 @@ import {
   Color,
   type Material,
   MathUtils,
+  type Object3D,
   PlaneGeometry,
   RingGeometry,
   type Scene,
   SphereGeometry,
 } from 'three';
-import { type EnemyKind, isBoss, type TowerKind } from '../../content/units.ts';
+import { type EnemyKind, isBoss } from '../../content/units.ts';
+import type { Film } from '../../rules/film.ts';
 import type { Command, Foe, GameEvent, State } from '../../rules/game.ts';
-import { type Hex, hexKey, sameHex, UNIT } from '../../rules/hex.ts';
+import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import { MAX_WAVE } from '../../rules/level.ts';
 import { cellOn, litBy } from '../../rules/light.ts';
 import type { GameMap, Road } from '../../rules/map.ts';
@@ -22,16 +24,19 @@ import { ICE } from './colours.ts';
 import { type Crowd, createCrowd } from './crowd.ts';
 import { frozen } from './enemies/frozen.ts';
 import { PLAIN_TOP, plain } from './enemies/plain.ts';
+import { type FormsFile, shotOf } from './formed.ts';
 import { type Night, noNight } from './lightmap.ts';
 import type { ShotLook } from './look.ts';
 import { ENEMY_LOOKS, TOWER_LOOKS } from './looks.ts';
 import type { Lamps, Materials } from './materials.ts';
-import type { Clip, Monster } from './monsters.ts';
+import { type Monster, momentOf } from './monsters.ts';
 import type { Pieces } from './pieces.ts';
 import { alongRoad, SQRT3, surfaceAt, toWorld } from './place.ts';
 import { createSparks } from './sparks.ts';
+import { createStands } from './stands.ts';
 import { createStir } from './stir.ts';
 import { arrow, arrowAt, LEADS, RIM, WAY, WAY_EDGE } from './way.ts';
+import type { Workings } from './workings.ts';
 
 const WHITE = new Color('#ffffff');
 const HEALTH = new Color('#5be07a');
@@ -50,9 +55,6 @@ const HURT_MS = 110;
 const DUST = new Color('#b9a78c');
 const STEEL = new Color('#e8eef7');
 const BRASS = new Color('#ffc65c');
-const STILL = { back: 0, dip: 0 };
-/** How wide the pool of light under a tower is; by night no wider than its own cell, for beyond that it is dark. */
-const [POOL, POOL_BY_NIGHT] = [4.4, 2.3];
 /** How long the light of a shot is seen where it leaves. */
 const FLASH_MS = 120;
 /** How long a burst is seen. */
@@ -74,9 +76,6 @@ interface Fallen {
   readonly colour: Color;
   readonly born: number;
 }
-
-/** The moment of a clip, as the table of moves counts them; `share` of 0 is its first, 1 its last. */
-const momentOf = ({ from, count }: Clip, share: number) => from + Math.min(share * count, count - 0.001);
 
 interface Puff {
   readonly x: number;
@@ -116,6 +115,9 @@ export function roomOn(map: GameMap): Readonly<Record<'towers' | 'foes' | 'shots
 
 /** What the view adds to a picture. */
 export interface Eye {
+  /** What a last form would do, while one looks at it, and what turns on the pale tower. */
+  readonly film?: Film | undefined;
+  readonly head?: Object3D | undefined;
   /** How far a cell is out of the land. */
   liftOf(hex: Hex): number;
   /** The tower of this cell is not drawn: something else is shown in its place. */
@@ -134,6 +136,8 @@ export interface Actors {
   answer(order: Command, now: number): void;
   /** For weak devices: fewer pieces fly. */
   setSimple(isSimple: boolean): void;
+  /** What shows the last forms at work has come. */
+  learn(file: FormsFile): void;
   /** Forgets what is left of a game. */
   clear(): void;
   draw(state: State, between: number, now: number, eye?: Eye): void;
@@ -167,20 +171,20 @@ export function createActors(
     made.mesh.receiveShadow = true;
     return made;
   };
-  const eachLook = <K extends string, L, R>(looks: Readonly<Record<K, L>>, make: (look: L) => R) =>
-    Object.fromEntries(Object.entries<L>(looks).map(([kind, look]) => [kind, make(look)])) as Record<K, R>;
+  const tint = new Color();
+  const dim = (colour: Color, power: number) => tint.copy(colour).multiplyScalar(power * lamps.value);
+  /** Where a point in the rules' fixed point is, on the ground there. */
+  const at = (point: Hex) => {
+    const here = { q: point.q / UNIT, r: point.r / UNIT };
+    return { ...toWorld(here.q, here.r), y: surfaceAt(map, here) };
+  };
 
-  const towers: Record<TowerKind, { stands: Crowd; turns: Crowd | undefined }[]> = eachLook(TOWER_LOOKS, ({ forms }) =>
-    forms.map(({ stands, turns }) => {
-      const made = {
-        stands: standing(stands(pieces), materials.stone, room.towers),
-        turns: turns && standing(turns.model(pieces), materials.stone, room.towers),
-      };
-      // Shadows are kept from picture to picture (sky.ts), so what turns throws none. That a tower dips is not seen in one.
-      made.stands.mesh.castShadow = true;
-      return made;
-    }),
-  );
+  const stir = createStir();
+  const stands = createStands({
+    ...{ map, pieces, stir, night, at, dim },
+    material: materials.stone,
+    crowdOf: (shape, material) => standing(shape, material, room.towers),
+  });
   /** What only those who walk need, to be given back. */
   const owned: { dispose(): void }[] = [];
   const foes = Object.fromEntries(
@@ -210,18 +214,11 @@ export function createActors(
   const pools = crowd(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), materials.glowing, room.towers + room.puffs);
   const ice = standing(frozen(), materials.stone, room.foes);
   const sparks = createSparks(scene, materials.flat);
-  const stir = createStir();
   const lights = 2 * room.towers + room.foes + room.shots;
   const halos = crowd(new PlaneGeometry(1, 1).rotateX(-TILT), materials.glowing, lights);
   for (const { mesh } of [shades, pools, puffs, halos]) mesh.renderOrder = 1;
 
-  const tint = new Color();
-  const dim = (colour: Color, power: number) => tint.copy(colour).multiplyScalar(power * lamps.value);
-  /** Where a point in the rules' fixed point is, on the ground there. */
-  const at = (point: Hex) => {
-    const here = { q: point.q / UNIT, r: point.r / UNIT };
-    return { ...toWorld(here.q, here.r), y: surfaceAt(map, here) };
-  };
+  let workings: Workings | undefined;
   let alive: Puff[] = [];
   let flashes: Flash[] = [];
   /** When each enemy was last struck. */
@@ -231,40 +228,6 @@ export function createActors(
   let seenAt = 0;
   /** Which way each enemy looked in the last picture, and whether it was cold. */
   const looked = new Map<number, { turn: number; colour: Color }>();
-  /** Where each tower last aimed, by cell. */
-  const aims = new Map<string, number>();
-
-  function drawTowers(state: State, now: number, { liftOf, sees, without }: Eye): void {
-    for (const shot of state.shots) {
-      const from = toWorld(shot.from.q, shot.from.r);
-      const to = at(shot.at);
-      aims.set(hexKey(shot.from), Math.atan2(to.x - from.x, to.z - from.z));
-    }
-    for (const tower of state.towers) {
-      const look = TOWER_LOOKS[tower.kind];
-      const form = look.forms[tower.level];
-      const crowd = towers[tower.kind][tower.level];
-      if (!form || !crowd || (without && sameHex(tower, without))) continue;
-      const { x, z } = toWorld(tower.q, tower.r);
-      const y = surfaceAt(map, tower) + liftOf(tower);
-      const { kick, tall } = stir.stanceOf(tower, now);
-      // One that never shoots is never kicked.
-      const { back, dip } = 'kick' in look ? look.kick : STILL;
-      const high = tall * (1 - dip * kick);
-      // Out of sight too: its shadow is kept for when the view gets there.
-      crowd.stands.add(x, y, z, WHITE, 1, high);
-      if (!sees(x, z)) continue;
-      if (form.turns) {
-        const aim = aims.get(hexKey(tower)) ?? 0;
-        const [atX, atZ] = [x - Math.sin(aim) * back * kick, z - Math.cos(aim) * back * kick];
-        crowd.turns?.add(atX, y + form.turns.at * high, atZ, WHITE, 1, tall, aim);
-      }
-      pools.add(x, y + 0.03, z + 0.15, dim(look.lamp, 0.17), MathUtils.lerp(POOL, POOL_BY_NIGHT, night.dark.value));
-      const glow = look.glow ?? 1;
-      halos.add(x, y + form.lampAt, z + 0.5, dim(look.lamp, 0.2 * glow), (2.2 + tower.level * 0.3) * glow);
-    }
-  }
-
   /** How it stands on its way: a monster walks as far as it has come, so its feet hold the ground, and frost slows them. */
   function stanceOf({ kind, id }: Foe, distance: number, now: number) {
     const { size } = ENEMY_LOOKS[kind];
@@ -321,7 +284,7 @@ export function createActors(
       const colour = isHurt ? (isCold ? HURT_COLD : HURT) : isCold ? COLD : WHITE;
       foes[foe.kind].add(x, y, z, colour, size, height, turn, pose);
       if (isCold) {
-        ice.add(x, ground, z, WHITE, size, size, turn);
+        if (!workings?.wear(foe, x, ground, z, size, turn)) ice.add(x, ground, z, WHITE, size, size, turn);
         halos.add(x, y + size, z + size, dim(ICE, 0.03), size * 4);
       }
       // The health of a boss stands on the glass, where all of it is seen from afar.
@@ -353,6 +316,7 @@ export function createActors(
 
   function drawShots(state: State, between: number): void {
     for (const shot of state.shots) {
+      if (shot.form && workings) continue;
       const look = TOWER_LOOKS[shot.kind];
       const { shape, size, colour, from: muzzle, arc, halo } = look.shot;
       const from = toWorld(shot.from.q, shot.from.r);
@@ -389,72 +353,93 @@ export function createActors(
     }
   }
 
-  return {
-    show(events, now) {
-      for (const event of events) {
-        if (event.type === 'shot') {
-          const { from, kind } = event;
-          const { lamp, shot } = TOWER_LOOKS[kind];
-          stir.fired(from, now);
-          const y = surfaceAt(map, from) + shot.from;
-          flashes = [...flashes, { ...toWorld(from.q, from.r), y, wide: shot.halo * 1.8, colour: lamp, born: now }];
-          flashes = flashes.slice(-room.towers);
-        } else if (event.type === 'landed' && event.splash > 0) {
-          const { burst, chips } = TOWER_LOOKS[event.kind].shot;
-          const [place, wide] = [at(event.at), (event.splash / UNIT) * SQRT3 * 0.8];
-          alive.push({ ...place, size: wide, colour: burst, born: now });
-          sparks.throw({ ...place, colour: burst, count: chips, wide: wide * 0.8, size: 0.16, at: now });
-        } else if (event.type === 'hit') {
-          const { shot } = TOWER_LOOKS[event.kind];
-          struck.set(event.id, now);
-          const place = at(event.at);
-          const chest = { ...place, y: place.y + 0.35 };
-          if (event.brokeIce) sparks.throw({ ...chest, colour: ICE, count: 7, wide: 0.8, size: 0.17, at: now });
-          else if (event.isBlunted) sparks.throw({ ...chest, colour: STEEL, count: 3, wide: 0.5, size: 0.1, at: now });
-          else if (shot.shape === 'bolt')
-            sparks.throw({ ...chest, colour: shot.burst, count: shot.chips, wide: 0.4, size: 0.1, at: now });
-        } else if (event.type === 'leak') {
-          alive.push({
-            ...at({ q: map.keep.q * UNIT, r: map.keep.r * UNIT }),
-            size: 1.6,
-            colour: HEALTH_LOW,
-            born: now,
+  function show(events: readonly GameEvent[], now: number): void {
+    for (const event of events) {
+      if (event.type === 'shot') {
+        const { from, kind, form } = event;
+        const { lamp } = TOWER_LOOKS[kind];
+        const shot = shotOf(kind, form);
+        if (shot.size === 0) continue;
+        stir.fired(from, now);
+        const y = surfaceAt(map, from) + shot.from;
+        flashes = [...flashes, { ...toWorld(from.q, from.r), y, wide: shot.halo * 1.8, colour: lamp, born: now }];
+        flashes = flashes.slice(-room.towers);
+      } else if (event.type === 'landed' && event.splash > 0) {
+        const { burst, chips, size } = shotOf(event.kind, event.form);
+        if (size === 0) continue;
+        const [place, wide] = [at(event.at), (event.splash / UNIT) * SQRT3 * 0.8];
+        alive.push({ ...place, size: wide, colour: burst, born: now });
+        sparks.throw({ ...place, colour: burst, count: chips, wide: wide * 0.8, size: 0.16, at: now });
+      } else if (event.type === 'hit') {
+        const shot = shotOf(event.kind, event.form);
+        struck.set(event.id, now);
+        const place = at(event.at);
+        const chest = { ...place, y: place.y + 0.35 };
+        if (event.brokeIce) sparks.throw({ ...chest, colour: ICE, count: 7, wide: 0.8, size: 0.17, at: now });
+        else if (event.isBlunted) sparks.throw({ ...chest, colour: STEEL, count: 3, wide: 0.5, size: 0.1, at: now });
+        else if (shot.shape === 'bolt')
+          sparks.throw({ ...chest, colour: shot.burst, count: shot.chips, wide: 0.4, size: 0.1, at: now });
+      } else if (event.type === 'leak') {
+        alive.push({
+          ...at({ q: map.keep.q * UNIT, r: map.keep.r * UNIT }),
+          size: 1.6,
+          colour: HEALTH_LOW,
+          born: now,
+        });
+      } else if (event.type === 'kill') {
+        const { id, kind } = event;
+        const monster = pieces.monsters[kind];
+        const place = at(event.at);
+        const was = looked.get(id);
+        // One that was not in the picture falls unseen. A plain shape has no fall, so it leaves a burst.
+        if (monster && was) {
+          fallen = [...fallen, { ...place, ...was, kind, monster, born: now }].slice(-FALLEN);
+          // Dust, when it comes to lie.
+          const { size } = ENEMY_LOOKS[kind];
+          sparks.throw({
+            ...place,
+            colour: DUST,
+            count: 6,
+            rim: size,
+            wide: size * 1.5,
+            size: 0.14,
+            at: now + monster.fallMs * 0.75,
           });
-        } else if (event.type === 'kill') {
-          const { id, kind } = event;
-          const monster = pieces.monsters[kind];
-          const place = at(event.at);
-          const was = looked.get(id);
-          // One that was not in the picture falls unseen. A plain shape has no fall, so it leaves a burst.
-          if (monster && was) {
-            fallen = [...fallen, { ...place, ...was, kind, monster, born: now }].slice(-FALLEN);
-            // Dust, when it comes to lie.
-            const { size } = ENEMY_LOOKS[kind];
-            sparks.throw({
-              ...place,
-              colour: DUST,
-              count: 6,
-              rim: size,
-              wide: size * 1.5,
-              size: 0.14,
-              at: now + monster.fallMs * 0.75,
-            });
-          } else if (!monster) {
-            alive.push({ ...place, size: ENEMY_LOOKS[kind].size * 1.7, colour: WHITE, born: now });
-          }
+        } else if (!monster) {
+          alive.push({ ...place, size: ENEMY_LOOKS[kind].size * 1.7, colour: WHITE, born: now });
         }
       }
-    },
+    }
+  }
+
+  return {
+    show,
     answer(order, now) {
       if (order.type === 'wave' || order.type === 'aim') return;
       const place = { ...toWorld(order.q, order.r), y: surfaceAt(map, order) + 0.1, at: now };
       const isRaised = order.type === 'upgrade' || order.type === 'form';
       if (order.type !== 'sell') stir.grows(order, isRaised ? 'upgrade' : 'build', now);
       if (isRaised)
-        sparks.throw({ ...place, y: place.y + 0.8, colour: BRASS, count: 9, rim: 0.4, wide: 0.8, size: 0.13 });
+        sparks.throw({
+          ...place,
+          y: place.y + 0.8,
+          colour: BRASS,
+          count: order.type === 'form' ? 24 : 9,
+          rim: 0.4,
+          wide: 0.8,
+          size: 0.13,
+        });
       else sparks.throw({ ...place, colour: DUST, count: 14, rim: 0.7, wide: 0.7, size: 0.2 });
     },
     setSimple: sparks.setFew,
+    learn(file) {
+      workings ??= file.createWorkings({
+        ...{ ...materials, map, at, dim, calm, pieces, most: room.foes },
+        ...{ show, own: (one) => owned.push(one) },
+        crowdOf: crowd,
+        shotOf: (form) => file.FORM_LOOKS[form].shot,
+      });
+    },
     clear() {
       alive = [];
       fallen = [];
@@ -463,7 +448,7 @@ export function createActors(
       sparks.clear();
       stir.clear();
       looked.clear();
-      aims.clear();
+      stands.clear();
     },
     draw(state, between, now, eye = ALL) {
       // Drawn without a time (a new size, a pause), all is as in the last picture, but for the rings, which are left out.
@@ -471,7 +456,7 @@ export function createActors(
       stir.rest(seenAt);
       for (const [id, since] of struck) if (seenAt - since >= HURT_MS) struck.delete(id);
       for (const each of crowds) each.clear();
-      drawTowers(state, seenAt, eye);
+      stands.draw(state, calm ? 0 : state.step + between, seenAt, eye, { pools, halos });
       for (const [kind, { near }] of nearShapes) {
         const { geometry } = foes[kind].mesh;
         if (eye.isNear) geometry.setDrawRange(0, near);
@@ -480,13 +465,21 @@ export function createActors(
       drawFoes(state, between, now, eye);
       drawFallen(seenAt);
       drawShots(state, between);
+      workings?.draw(state, between, now, eye, { pools, halos, bars });
       drawPuffs(now);
       drawFlashes(seenAt);
       sparks.draw(seenAt, eye.sees);
       for (const each of crowds) each.commit();
     },
     get busy() {
-      return alive.length > 0 || fallen.length > 0 || flashes.length > 0 || sparks.busy || stir.busy;
+      return (
+        alive.length > 0 ||
+        fallen.length > 0 ||
+        flashes.length > 0 ||
+        sparks.busy ||
+        stir.busy ||
+        (workings?.busy ?? false)
+      );
     },
     isLow: (tower, now) => stir.isLow(tower, now || seenAt),
     get isGrowing() {

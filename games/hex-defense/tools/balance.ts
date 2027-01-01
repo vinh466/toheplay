@@ -12,8 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Crew } from '../bots/crew.ts';
-import type { Lean } from '../bots/player.ts';
-import { practise } from '../bots/practice.ts';
+import { type Learnt, learn } from '../bots/practice.ts';
 import { findStrength, strengthFor, wonOf } from '../bots/strength.ts';
 import { EASY, HARD, type Measure, TARGETS } from '../bots/targets.ts';
 import { isShooterKind, type TowerKind } from '../content/units.ts';
@@ -43,11 +42,11 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
    * judges by itself: much below that every way wins, much above it none does, and it would learn nothing.
    */
   const good = async (only: readonly TowerKind[]): Promise<number> => {
-    const holds = (lean: Lean, games: number, within: number) =>
-      findStrength(async (at) => wonOf(await play(id, at, 'good', games, { only, lean })), 0.5, within);
-    const match = await holds({}, 6, 0.15);
-    const lean = await practise(level, only, (one) => play(id, match, 'good', 6, { only, lean: one }));
-    return holds(lean, 10, 0.05);
+    const holds = (known: Learnt, games: number, within: number) =>
+      findStrength(async (at) => wonOf(await play(id, at, 'good', games, { only, ...known })), 0.5, within);
+    const match = await holds({ lean: {} }, 6, 0.15);
+    const known = await learn(level, only, (one) => play(id, match, 'good', 6, { only, ...one }));
+    return holds(known, 10, 0.05);
   };
   const byKind = async (ask: (kind: TowerKind) => Promise<number>) =>
     Object.fromEntries(await Promise.all(kinds.map(async (kind) => [kind, await ask(kind)]))) as Partial<
@@ -70,7 +69,7 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
     byKind(async (kind) => await good(but(kind))),
   ]);
   // Whoever wins every time has played this level at this strength before, too.
-  const known = await practise(level, kinds, (lean) => play(id, strength, 'good', 6, { lean }));
+  const known = await learn(level, kinds, (one) => play(id, strength, 'good', 6, one));
   const won = ordinary.filter((game) => game.won);
   const lost = ordinary.filter((game) => !game.won);
   return {
@@ -83,7 +82,7 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
       weak: percent(wonOf(weak)),
       ordinary: percent(wonOf(ordinary)),
       ordinaryAtHard: percent(wonOf(ordinaryAtHard)),
-      good: percent(wonOf(await play(id, strength, 'good', GAMES, { lean: known }))),
+      good: percent(wonOf(await play(id, strength, 'good', GAMES, known))),
     },
     clean: percent(won.filter(({ livesLost }) => livesLost === 0).length / Math.max(1, won.length)),
     toBoss: percent(lost.filter(({ isBossThrough }) => isBossThrough).length / Math.max(1, lost.length)),
@@ -91,7 +90,7 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
     lacking,
     aloneAtHard,
     without: await byKind(async (kind) => Math.round((100 * (less[kind] ?? 0)) / all) / 100),
-    lean: known,
+    ...known,
     minutes: Math.round((10 * ordinary.reduce((sum, { steps }) => sum + steps, 0)) / ordinary.length / 1200) / 10,
   };
 }

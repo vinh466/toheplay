@@ -2,6 +2,7 @@
 // cannons together are worth more than each looks; it finds out by trying, and leans towards what did best.
 import type { TowerKind } from '../content/units.ts';
 import type { Level } from '../rules/level.ts';
+import { formsFor } from '../rules/options.ts';
 import type { Hurry, Lean, Outcome } from './player.ts';
 
 /** How much more or less it tries to think of one kind. */
@@ -41,3 +42,25 @@ export const practise = (
   kinds: readonly TowerKind[],
   play: (lean: Lean) => Promise<readonly Outcome[]>,
 ): Promise<Lean> => bestOf(level, leaningsFor(kinds), play);
+
+/** What it knows of a level it has played: what to lean towards, and where there are last forms, what to finish first. */
+export interface Learnt {
+  readonly lean: Lean;
+  readonly hurry?: Hurry;
+}
+/** The good player of the lab and of the Studio learns this way, so that both speak of the same one. */
+export async function learn(
+  level: Level,
+  kinds: readonly TowerKind[],
+  play: (known: Learnt) => Promise<readonly Outcome[]>,
+): Promise<Learnt> {
+  const lean = await practise(level, kinds, (one) => play({ lean: one }));
+  const formed = kinds.filter((kind) => formsFor(kind, level.options).length > 0);
+  if (formed.length === 0) return { lean };
+  const { hurry = {} } = await bestOf<Learnt>(
+    level,
+    hurriesFor(formed).map((one) => ({ lean, hurry: one })),
+    play,
+  );
+  return { lean, hurry };
+}

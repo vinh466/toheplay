@@ -232,7 +232,7 @@ order are `[A]`.
 | 1.4 | Vịnh móng ngựa | one road around a bay | dusk | *Mẹ Nhầy* |
 | 2.1 | Đồi bậc thang | the inside or the outside of the spiral | dusk, autumn | a land larger than the screen |
 | 2.2 | Sông và ba cầu | which bridge first | day, autumn | several gates; shells, and poison |
-| 2.3 | Đường tách đôi | the neck, or both arms | day, autumn | a road that splits |
+| 2.3 | Đường tách đôi | the neck, or both arms | day, autumn | a road that splits; last forms |
 | 2.4 | Hẻm núi | which cell sees three bends | dusk, autumn | brutes; *Đá Tảng* |
 | 3.1 | Quần đảo | early on many islands, or late on one | night | ghosts |
 | 3.2 | Bốn cửa | which side do I leave thin | night | enemies from all around |
@@ -279,13 +279,13 @@ none by luck, none that a friend pays for.
 A level goes in when bots of three kinds, weak, ordinary and good, say `[A]`. A machine looks for the enemies' health
 that gives the ordinary one its share of wins.
 
-| | Target | Now, on the four levels, the third with night and lamps, the fourth with a boss, and on thirteen trial lands by day, the gorge with a boss |
+| | Target | Now, on the five levels, the third with night and lamps, the fourth with a boss, the fifth with last forms, and on twelve trial lands by day, the gorge with a boss |
 | --- | --- | --- |
 | The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one; give or take 10 | 98 to 40 |
-| The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 86 to 94 on three lands, 73 to 83 on six, 52 to 67 on four where enemies come by two to four roads |
+| The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 86 to 94 on three lands, 73 to 83 on eight, 43 to 63 on six, most of them where enemies come by two to four roads |
 | The good bot at "Vừa" | always | 100, but for 3.4: 96 and 3.2: **66** |
-| One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half; at "Khó" none |
-| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 33% less, without cannons 36%, without frost 30%; the ordinary one keeps 8, 34 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less. **Cannons on 1.4:** without them 44 instead of 72, with bows alone 2; the good one with bows alone 17 |
+| One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half, but for **2.3, where frost alone wins 46 against 77**; at "Khó" none, but on 2.3 cannons alone 40 and frost alone 20 |
+| Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 32% less, without cannons 34%, without frost 29%; the ordinary one keeps 12, 39 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less. **Cannons on 1.4:** without them 44 instead of 72, with bows alone 2; the good one with bows alone 17 |
 | Wins without losing a life, last chapter | at most 40 of 100 | 0 to 25 |
 | How long a game takes | 5 to 20 minutes at 1× | 5 to 13, but for two small lands: 4.1 and 4.9 |
 | Every last form, if they come | worth its price: a good bot with it alone does better than with none | the six of bow and cannon: 8 to 11% more health of the enemies held, give or take 2.5; those of frost 4 to 6%. If only the waves from the seventh on are stronger, cannon and frost forms add 17 to 31%, those of the bow 1 to 3%. None leads on more than 3 of 17 lands, and choosing by the card is not shown to beat choosing blindly |
@@ -294,8 +294,8 @@ that gives the ordinary one its share of wins.
 were still won; Đá Tảng in 85 on his gorge, 34 of them won.
 
 **"Khó" is not balanced yet** `[A]`: nothing in the game lets one choose a strength so far. In the lab, at one and a
-half times the health, the ordinary bot wins 20 of 100 on 1.3, 2 on 1.2 and none on 1.4, where the good one wins 38 of
-50. Fourteen small changes to 1.4 did not bring it near 15 without breaking another target. The packet that brings the
+half times the health, the ordinary bot wins 20 of 100 on 1.3, 14 on 2.3, 2 on 1.2 and none on 1.4, where the good one
+wins 38 of 50. Fourteen small changes to 1.4 did not bring it near 15 without breaking another target. The packet that brings the
 choice (`td-content`) looks at it again, perhaps with less than 1.5.
 
 Bots compare; people decide. A level is done when someone has lost it once and wanted to try again. If last forms come,
@@ -355,8 +355,11 @@ stand, how often one touches and what the card says are [settings](#settings) of
   picture of an enemy. Each says how many of the next wave it is good for at this very cell, beside the towers around
   it: of a crowd, of those with armour, of the large ones. Raising shows the new number and, in the bar below it, what is
   gained.
-- **A last form is weighed against the last wave,** not the next, because it stays to the end; in endless against the
-  fifth wave from now `[A]`.
+- **A last form is weighed against the same wave as every card,** the next one, and the sheet says which `[A]`. A loss
+  is shown as plainly as a gain, in grey.
+- **A last form is seen at work before it is paid for:** between two waves the chosen tower shoots at pale figures on
+  the real road, as the form that is looked at. A touch on a form shows it, the amber button takes it. A golden crown
+  stands over a tower that can take one and pay for it.
 - **Too dear can still be looked at;** the card says how much gold is missing.
 - **One panel for whatever needs a choice:** the last forms, the aim, and under "Chi tiết" the plain numbers and what
   comes next. Each later setting of a tower is one more list in it. Upright on a phone it is a sheet at the bottom,
@@ -373,7 +376,6 @@ stand, how often one touches and what the card says are [settings](#settings) of
 - **The card says what a tower does here, not which one is best:** for a whole game the rows are no measure.
 - **After building the buttons close, after raising they stay.** The block itself, a touch elsewhere or Esc lets go. Moved
   far away by the player, the buttons wait: a touch on the block brings them back `[A]`.
-- **Not built yet:** "Ngắm", "Dạng cuối" and what goes with them come with `td-forms`.
 
 ## Screens
 
@@ -458,8 +460,9 @@ the player's.**
 - **A player's setting** holds for every map, or, with "Chỉ map này" (only this map), for the one being played. It
   can be changed at any time, also in the middle of a wave, and the next touch follows it. With friends each has their
   own.
-- **The map's** are chosen before the game starts, by whoever opens it, and only where the map leaves them open. A
-  locked one is shown with its reason: "Màn đầu chưa có dạng cuối" (the first level has no last forms yet).
+- **The map's** are chosen before the game starts, by whoever opens it, under Cài đặt, "Luật của ván" (the rules of the
+  game), which is there only where the map leaves something open. What is chosen holds at once if nothing was done in the
+  game yet, and from the next game on that map otherwise; a game under way keeps its own. The sheet says which.
 - **With other rules than the map's own** the game is "Chơi tự do" (free play) and gives no lamps
   ([Q-055](../../questions.md#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps)).
 - **"Về như cũ"** (back as it was) sets all of a player's back to the base.

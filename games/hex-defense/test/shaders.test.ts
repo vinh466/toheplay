@@ -45,6 +45,11 @@ describe('the shaders in the build', () => {
     expect([...made].sort()).toEqual(Object.keys(SHADER_OF).sort());
   });
 
+  it('are not needed for what Three.js gives a material of its own when it gets none', () => {
+    const own = /\bnew (Sprite|Points|Line\w*)\(/g;
+    expect(sources.flatMap((text) => [...text.matchAll(own)].map(([, name]) => name))).toEqual([]);
+  });
+
   it('have all their parts', () => {
     const library = [...Object.values(SHADER_OF).filter((name) => name !== 'own'), ...ALWAYS].map((name) => ({
       name: name as string,

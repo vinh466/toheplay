@@ -13,6 +13,9 @@ export interface Clip {
   readonly count: number;
 }
 
+/** The moment of a clip, as the table of moves counts them; `share` of 0 is its first, 1 its last. */
+export const momentOf = ({ from, count }: Clip, share: number) => from + Math.min(share * count, count - 0.001);
+
 export interface Monster {
   /** A new one each time, for whoever asks gives it back. The near shape comes first in it, then the far one. */
   shape(): BufferGeometry;

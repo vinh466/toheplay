@@ -11,7 +11,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import type { TowerKind } from '../../content/units.ts';
+import type { Film } from '../../rules/film.ts';
 import type { Command, GameEvent, State, Tower } from '../../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../../rules/hex.ts';
 import type { Hour, Season } from '../../rules/level.ts';
@@ -19,10 +19,10 @@ import type { Cell, GameMap } from '../../rules/map.ts';
 import { createActors } from './actors.ts';
 import { type Chosen, createBlock, LIFT } from './block.ts';
 import { boundsOf, createCamera, leaveRoom, lookAt, NO_ROOM, type Room, seenAt, type View } from './camera.ts';
+import { type Drawn, HIGHEST, lookOf, seekForms } from './formed.ts';
 import { createGhost, type Ghost } from './ghost.ts';
 import { buildBlock, buildLand, landMesh, withIslets } from './land.ts';
 import { createLight } from './lightmap.ts';
-import { TOWER_LOOKS } from './looks.ts';
 import { createMaterials, type Lamps } from './materials.ts';
 import { createPalette } from './paints.ts';
 import type { Pieces } from './pieces.ts';
@@ -42,6 +42,8 @@ export interface Preview {
   readonly lightsWider?: number | undefined;
   /** What would stand there. */
   readonly ghost?: Ghost | undefined;
+  /** What it would do there. */
+  readonly film?: Film | undefined;
   /** What one can do there. */
   readonly as: Chosen;
 }
@@ -70,6 +72,11 @@ export interface LevelScene {
   setHour(hour: Hour, now?: number): void;
   /** Asks for what shows where it is light by night, unless it is here. Without it a night is the same all over. */
   loadLight(): Promise<void>;
+  /**
+   * Asks for the looks of the last forms, for a land that opens them, unless they are here. Without them a form looks like
+   * the highest level. Whether they came with this.
+   */
+  loadForms(): Promise<boolean>;
   show(events: readonly GameEvent[], now: number): void;
   /** An order was taken: what it built grows. */
   answer(order: Command, now: number): void;
@@ -107,8 +114,7 @@ export function createRenderer(): WebGLRenderer {
 /** Dots for each point of the screen. Past 2 the eye gains little and a phone's chip pays for every one. */
 const MOST_DOTS: Readonly<Record<Quality, number>> = { fine: 2, simple: 1.5 };
 
-const topOf = ({ kind, level }: { kind: TowerKind; level: number }): number => TOWER_LOOKS[kind].forms[level]?.top ?? 0;
-const HIGHEST = Math.max(...Object.values(TOWER_LOOKS).flatMap(({ forms }) => forms.map(({ top }) => top)));
+const topOf = (tower: Drawn): number => lookOf(tower)?.top ?? 0;
 
 /**
  * Where one can choose a cell, one sees near shapes. They come a little later than they go, or they would flicker under
@@ -188,6 +194,9 @@ export function createScene(
   let quality: Quality = 'fine';
   let isNear = true;
   let over: Overlay | undefined;
+  let isGone = false;
+  /** Those of the last forms are here. */
+  let hasLooks = false;
 
   /** Goes down the ray through a point of the screen until `meets` finds something there, or to the sea. */
   function descend<T>(
@@ -246,6 +255,14 @@ export function createScene(
     },
     setHour: sky.setHour,
     loadLight: light.load,
+    async loadForms() {
+      const file = await seekForms();
+      if (!file || isGone || hasLooks) return false;
+      hasLooks = true;
+      actors.learn(file);
+      shaded = '';
+      return true;
+    },
     show: actors.show,
     answer: actors.answer,
     clear() {
@@ -278,13 +295,15 @@ export function createScene(
       actors.draw(state, between, now, {
         isNear,
         liftOf: block.liftOf,
+        film: next && preview?.film,
+        head: ghost.head,
         without: next && preview?.hex,
         // What stands high is seen from farther down.
         sees: (atX, atZ) =>
           Math.abs(atX - x) < across + AROUND && atZ > z - down - AROUND && atZ < z + down + AROUND + bounds.highest,
       });
       // Once more when they have grown.
-      const standing = `${actors.isGrowing} ${state.towers.map(({ q, r, kind, level }) => `${q},${r} ${kind} ${level}`)}`;
+      const standing = `${actors.isGrowing} ${state.towers.map(({ q, r, kind, level, form }) => `${q},${r} ${kind} ${level} ${form}`)}`;
       if (standing !== shaded) sky.castAgain();
       shaded = standing;
       materials.ground.wider.value = ((preview?.wider ?? 0) / UNIT) * SQRT3;
@@ -329,6 +348,7 @@ export function createScene(
       });
     },
     dispose() {
+      isGone = true;
       for (const { mesh } of land) {
         scene.remove(mesh);
         mesh.geometry.dispose();

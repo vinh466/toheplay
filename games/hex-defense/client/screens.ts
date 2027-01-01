@@ -4,6 +4,7 @@ import type { State } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { hourOf } from '../rules/light.ts';
+import { isFree } from '../rules/options.ts';
 import { gotThrough } from '../rules/tally.ts';
 import { islandsOf, isUnderWay, type Lamps, lampsOf, nextAfter, waveAt } from './campaign.ts';
 import { leaderOf } from './hud/boss.ts';
@@ -14,6 +15,7 @@ import type { Thing } from './hud/what.ts';
 import { type Learning, lessonOf } from './lesson.ts';
 import type { Copy } from './ui/copy.ts';
 import { JOURNEY_WORDS } from './ui/journey-words.ts';
+import { RULES_WORDS } from './ui/rules-words.ts';
 
 /** So many kinds of those who got through are named at the end. */
 const MOST_THROUGH = 3;
@@ -52,7 +54,8 @@ export interface Over extends Omit<Way, 'lamps'> {
 export function ended({ levels, isAll, level, state }: Over, isCounted: boolean, copy: Copy): Thing[] {
   const { lives, wave, phase, tally } = state;
   const isWon = phase === 'won';
-  const next = isWon ? nextAfter(levels, level.id) : undefined;
+  const isFreely = isFree(state.options, level.options);
+  const next = isWon && !isFreely ? nextAfter(levels, level.id) : undefined;
   return ending(
     {
       ...{ isWon, lives, wave, waves: level.waves.length, towers: level.towers, lamps: lampsOf(state, level) },
@@ -60,6 +63,7 @@ export function ended({ levels, isAll, level, state }: Over, isCounted: boolean,
       through: tally ? worstOf(gotThrough(tally), MOST_THROUGH) : [],
       // The first is the last to go where there is no room for all.
       more: isCounted ? chartsOf(state, copy) : [],
+      free: isFreely ? RULES_WORDS[copy.locale].now : undefined,
       isLast: isAll && !next,
       next: next && { name: next.text?.name[copy.locale], number: levels.indexOf(next) + 1 },
     },
