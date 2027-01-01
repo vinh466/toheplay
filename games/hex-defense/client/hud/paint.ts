@@ -276,13 +276,13 @@ export function createPainter(renderer: WebGLRenderer, motion: Motion, copy: Pic
       }
     },
 
-    coming({ title, foes, past }, { box, row }) {
+    coming({ foes, past }, { box, row }) {
       if (!row) return;
       const { ink } = stuffOf('plate');
       slab(plateIn(box, 21), stuffOf('plate'), 5);
       const name = row.name ?? box.y + 17;
-      brush.text(title, box.x + 18, name, FONTS.wave, skin.soft);
-      brush.icon('about', box.x + 18 + brush.widthOf(title, FONTS.wave) + ABOUT.x, name, ABOUT.size, skin.soft);
+      brush.text(row.title, box.x + 18, name, FONTS.wave, skin.soft);
+      brush.icon('about', box.x + 18 + brush.widthOf(row.title, FONTS.wave) + ABOUT.x, name, ABOUT.size, skin.soft);
       foes.forEach(({ kind, count, leads }, i) => {
         const { x, y } = row.at[i] as Pick<Box, 'x' | 'y'>;
         portrait(kind, x, y, FOE);

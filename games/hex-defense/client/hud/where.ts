@@ -39,9 +39,10 @@ export interface Placed extends Thing {
   /** Where a sign points, in degrees from the right, clockwise. */
   readonly turn?: number;
   /**
-   * Those who come: the middle of each one's picture, and how high the wave's name stands if it is in their row.
+   * Those who come: the middle of each one's picture, and the wave's name, with how high it stands if it is in their row.
    */
   readonly row?: {
+    readonly title: string;
     readonly at: readonly { readonly x: number; readonly y: number }[];
     readonly name?: number;
     /** The line about the last wave, where there is room for it. */
@@ -508,7 +509,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const buttonWide = (thing: Thing) => 58 + (thing.face.as === 'button' ? widthOf(thing.face.text, FONTS.button) : 0);
   const coming = next.find(({ face }) => face.as === 'coming');
   if (coming?.face.as === 'coming' && button) {
-    const { foes, title, past = '' } = coming.face;
+    const { foes, past = '' } = coming.face;
     const wides = foes.map(
       ({ count, leads }) => FOE / 2 + COUNT + (leads ? WIDER : 0) + widthOf(`×${count}`, FONTS.foes) + 4,
     );
@@ -516,13 +517,17 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     const told = past === '' ? 0 : widthOf(past, FONTS.about) + PAST.beside;
     // On its side it is as wide as what it tells, and for the line a little wider than its column. Not on a low glass
     // where the towers' numbers stand beside it.
-    const beside = 18 + widthOf(title, FONTS.wave) + ABOUT.x + ABOUT.size / 2 + 2;
+    const endOf = (name: string) => 18 + widthOf(name, FONTS.wave) + ABOUT.x + ABOUT.size / 2 + 2;
+    // Large letters on the smallest phone: then it is the wave's number, without its gates.
+    const title =
+      endOf(coming.face.title) <= dock.w ? coming.face.title : (coming.face.title.split(' · ')[0] as string);
+    const beside = endOf(title);
     // On a low glass all stand in one row, or the plate would reach the camera's.
     const column = Math.min(Math.max(PLATE, who + 8, beside + 10), shape === 'low' ? PAST.most : dock.w);
     const isShared = shape === 'low' && of('meter').length > 0;
     const canWiden = told <= (isShared ? dock.w : Math.min(PAST.most, right - left));
     const wide = shape === 'upright' ? Math.min(430, dock.w) : Math.max(column, canWiden ? told : 0);
-    const isRow = shape === 'upright' && who + buttonWide(button) + 20 <= wide;
+    const isRow = shape === 'upright' && Math.max(who, beside) + buttonWide(button) + 20 <= wide;
     // Many of them: the button goes below, and the wave's name beside them, or the plate would hide too much.
     const isNamed = shape === 'upright' && !isRow && beside + who <= wide;
     // Each as wide as it is where all stand in one row, otherwise one below the other.
@@ -541,6 +546,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     const first = { x: x + (isNamed ? beside : 10) + FOE / 2, y: y + (isNamed ? 28 : 45) - closer };
     let along = 0;
     const row = {
+      title,
       ...(hasPast && { past: low + 2 }),
       ...(isNamed && { name: first.y }),
       at: wides.map((each, i) => {
