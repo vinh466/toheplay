@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "toheplay": {
+    "savesAt": "#tap"
+  },
   "scripts": {
     "build": "vite build && tohe-game-sw dist && TOHE_HELLO_VARIANT=whole vite build && tohe-game-sw variants/whole/dist",
     "typecheck": "tsc -p tsconfig.json",
@@ -15,6 +18,7 @@
   },
   "devDependencies": {
     "@toheplay/contract": "workspace:*",
+    "@toheplay/game-kit": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

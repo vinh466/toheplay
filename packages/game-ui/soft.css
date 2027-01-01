@@ -1,0 +1,269 @@
+/*
+ * The soft look of a small game, with its shell (src/shell): one import for colours, letters, buttons, the menu and the
+ * card at the end, by day and by night. A game chooses one number, `--hue` (0 to 360), and every colour here belongs to
+ * it; test/soft.test.ts holds the words readable for every hue. The one warm colour, of lamps and of the action to take,
+ * is the same in every game. Each token is `light-dark(by day, by night)`.
+ */
+@import "@toheplay/ui/fonts.css";
+
+:root {
+  color-scheme: light dark;
+  --hue: 250;
+
+  --tohe-page: light-dark(oklch(0.955 0.022 var(--hue)), oklch(0.245 0.045 var(--hue)));
+  --tohe-page-end: light-dark(oklch(0.905 0.045 calc(var(--hue) + 30)), oklch(0.185 0.045 calc(var(--hue) + 30)));
+  --tohe-surface: light-dark(oklch(0.99 0.008 var(--hue)), oklch(0.315 0.05 var(--hue)));
+  --tohe-soft: light-dark(oklch(0.925 0.03 var(--hue)), oklch(0.365 0.055 var(--hue)));
+  --tohe-line: light-dark(oklch(0.865 0.035 var(--hue)), oklch(0.43 0.055 var(--hue)));
+  --tohe-line-ink: light-dark(oklch(0.56 0.06 var(--hue)), oklch(0.68 0.05 var(--hue)));
+  --tohe-ink: light-dark(oklch(0.31 0.06 var(--hue)), oklch(0.955 0.015 var(--hue)));
+  --tohe-ink-soft: light-dark(oklch(0.46 0.05 var(--hue)), oklch(0.8 0.03 var(--hue)));
+  --tohe-accent: light-dark(oklch(0.44 0.11 var(--hue)), oklch(0.84 0.08 var(--hue)));
+  --tohe-brand: light-dark(oklch(0.81 0.14 75), oklch(0.83 0.135 78));
+  --tohe-brand-strong: light-dark(oklch(0.76 0.145 70), oklch(0.78 0.14 73));
+  --tohe-on-brand: light-dark(oklch(0.31 0.07 60), oklch(0.27 0.06 60));
+  --tohe-danger: light-dark(oklch(0.5 0.17 25), oklch(0.8 0.1 25));
+  --tohe-notice: light-dark(oklch(0.93 0.07 85), oklch(0.4 0.07 75));
+  --tohe-notice-ink: light-dark(oklch(0.38 0.08 60), oklch(0.93 0.06 85));
+  --tohe-focus: light-dark(oklch(0.5 0.14 var(--hue)), oklch(0.84 0.1 var(--hue)));
+  --tohe-scrim: light-dark(oklch(0.3 0.06 var(--hue) / 0.35), oklch(0.12 0.03 var(--hue) / 0.6));
+  /* Under what lies on the page, and under what floats over it. */
+  --tohe-lift: 0 2px 6px light-dark(oklch(0.4 0.08 var(--hue) / 0.12), oklch(0.1 0.03 var(--hue) / 0.35));
+  --tohe-float: 0 12px 40px light-dark(oklch(0.4 0.08 var(--hue) / 0.2), oklch(0.08 0.03 var(--hue) / 0.55));
+  /* A lamp that is lit, and the light it throws. */
+  --tohe-lamp: light-dark(oklch(0.86 0.14 82), oklch(0.88 0.13 85));
+  --tohe-glow: light-dark(oklch(0.84 0.14 75 / 0.55), oklch(0.82 0.14 75 / 0.6));
+
+  --tohe-font: "Be Vietnam Pro", system-ui, sans-serif;
+  --tohe-radius-card: 28px;
+  --tohe-radius-button: 18px;
+  --tohe-border: 0px;
+  --tohe-target: 48px;
+  /* Comes quickly and settles; a press answers at once. */
+  --tohe-settle: 320ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  --tohe-press: 120ms ease-out;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: calc(12px + var(--top, 0px)) calc(16px + var(--right, 0px)) calc(16px + var(--bottom, 0px))
+    calc(16px + var(--left, 0px));
+  background: linear-gradient(170deg, var(--tohe-page), var(--tohe-page-end)) fixed;
+  color: var(--tohe-ink);
+  font-family: var(--tohe-font);
+  line-height: 1.5;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--tohe-focus);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+.tohe-top {
+  display: grid;
+  grid-template-columns: var(--tohe-target) 1fr var(--tohe-target);
+  align-items: center;
+}
+
+.tohe-place {
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tohe-pause {
+  width: var(--tohe-target);
+  height: var(--tohe-target);
+  border: 0;
+  border-radius: 50%;
+  background: var(--tohe-surface);
+  box-shadow: var(--tohe-lift);
+  cursor: pointer;
+  transition: scale var(--tohe-press);
+}
+
+/* Two bars, drawn: the button has its name in words for who listens. */
+.tohe-pause::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 16px;
+  margin: auto;
+  border: solid var(--tohe-accent);
+  border-width: 0 5px;
+  border-radius: 2px;
+}
+
+.tohe-stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  container: stage / size;
+}
+
+.tohe-line {
+  min-height: 3em;
+  max-width: 32ch;
+  margin-inline: auto;
+  color: var(--tohe-ink-soft);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.tohe-button {
+  min-height: var(--tohe-target);
+  padding: 0.5rem 1.5rem;
+  border: 0;
+  border-radius: var(--tohe-radius-button);
+  background: var(--tohe-soft);
+  color: var(--tohe-accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    scale var(--tohe-press),
+    background-color var(--tohe-press);
+}
+
+.tohe-button.is-main {
+  min-height: 56px;
+  background: var(--tohe-brand);
+  color: var(--tohe-on-brand);
+  font-size: 1.125rem;
+}
+
+.tohe-pause:active,
+.tohe-button:active {
+  scale: 0.96;
+}
+
+.tohe-button.is-main:active {
+  background: var(--tohe-brand-strong);
+}
+
+.tohe-sheet {
+  width: min(22rem, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px - var(--top, 0px) - var(--bottom, 0px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--tohe-radius-card);
+  background: var(--tohe-surface);
+  color: inherit;
+  box-shadow: var(--tohe-float);
+  overflow: auto;
+}
+
+.tohe-sheet::backdrop {
+  background: var(--tohe-scrim);
+  backdrop-filter: blur(6px);
+}
+
+.tohe-sheet-body {
+  display: grid;
+  gap: 10px;
+  padding: 24px;
+}
+
+.tohe-sheet h2,
+.tohe-finish h2 {
+  font-size: 1.375rem;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.tohe-how {
+  display: grid;
+  gap: 6px;
+  padding: 0 0 10px;
+  color: var(--tohe-ink-soft);
+  list-style: none;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.tohe-finish {
+  position: fixed;
+  right: calc(16px + var(--right, 0px));
+  bottom: calc(16px + var(--bottom, 0px));
+  left: calc(16px + var(--left, 0px));
+  display: grid;
+  gap: 8px;
+  max-width: 26rem;
+  margin-inline: auto;
+  padding: 20px 24px 24px;
+  border-radius: var(--tohe-radius-card);
+  background: var(--tohe-surface);
+  box-shadow: var(--tohe-float);
+  text-align: center;
+}
+
+.tohe-finish p {
+  padding-bottom: 8px;
+  color: var(--tohe-ink-soft);
+}
+
+.tohe-failed {
+  place-self: center;
+  grid-row: 2;
+  max-width: 28ch;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tohe-sheet[open],
+  .tohe-finish {
+    animation: tohe-come var(--tohe-settle);
+  }
+
+  .tohe-sheet[open]::backdrop {
+    animation: tohe-fade 200ms ease-out;
+  }
+}
+
+@keyframes tohe-come {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.97);
+  }
+}
+
+@keyframes tohe-fade {
+  from {
+    opacity: 0;
+  }
+}

@@ -6,8 +6,9 @@
 // run then, in Chromium only (playwright.config.ts); the stack must be on this machine (`*.localhost`), and on port
 // 443 Chromium connects to `TOHE_E2E_CONNECT_TO` (deploy/cluster/run.sh sets all four).
 import { GAME_HOST_PREFIX } from '@toheplay/contract';
+import { gameFolders } from '../../../scripts/games.ts';
 import { BASE_URL_ENV, deployedChromiumArgs, deployedOrigin, refuseNonLocal } from './deployed.ts';
-import { type Stack, startStack } from './stack.ts';
+import { repoRoot, type Stack, startStack } from './stack.ts';
 
 /**
  * Chromium's own flag to accept the self-signed certificate. Playwright's `ignoreHTTPSErrors` lets pages load, but
@@ -61,9 +62,6 @@ export function publishStack(stack: Stack): void {
   process.env[CODE_KEY_ENV] = stack.codeKey;
 }
 
-/** The games a deployed stack knows, in the order of the chart's `knownGames` (deploy/cluster/values.yaml). */
-const DEPLOYED_GAMES = ['hello', 'tap-merge', 'hex-defense'];
-
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const baseUrl = process.env[BASE_URL_ENV];
   if (baseUrl) {
@@ -74,7 +72,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     process.env[PLAY_ENV] = origin;
     const { host } = new URL(origin);
     process.env[GAMES_ENV] = JSON.stringify(
-      Object.fromEntries(DEPLOYED_GAMES.map((id) => [id, `https://${GAME_HOST_PREFIX}${id}.${host}`])),
+      Object.fromEntries(gameFolders(repoRoot).map((id) => [id, `https://${GAME_HOST_PREFIX}${id}.${host}`])),
     );
     return async () => {};
   }

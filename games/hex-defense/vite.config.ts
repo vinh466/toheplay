@@ -1,37 +1,12 @@
-// Builds Hex Defense into dist/, as games/hello does: a self-contained static folder with relative URLs (base './') and
-// its game.json, which is validated against the contract first. Spec: docs/architecture/contracts/game-contract.md §2.
+// Builds Hex Defense into dist/, as every game is built (packages/game-kit/src/vite.ts), and leaves out what no phone
+// needs of it.
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { manifestSchema } from '@toheplay/contract';
-import { defineConfig, type Plugin } from 'vite';
+import { gameBuild } from '@toheplay/game-kit/vite';
+import { mergeConfig, type Plugin } from 'vite';
 
 const LICENCES = 'licenses.md';
-const manifestFile = fileURLToPath(new URL('./game.json', import.meta.url));
-
-/** Emits game.json next to the entry, after checking it against the contract and the bundle. */
-function gameManifest(): Plugin {
-  return {
-    name: 'toheplay-game-manifest',
-    apply: 'build',
-    // After Vite's own HTML plugin, which adds index.html to the bundle in this same hook.
-    enforce: 'post',
-    generateBundle(_options, bundle) {
-      const source = readFileSync(manifestFile, 'utf8');
-      const result = manifestSchema.safeParse(JSON.parse(source));
-      if (!result.success) this.error(`game.json does not parse: ${result.error.message}`);
-      else if (!(result.data.entry in bundle)) this.error(`game.json names entry "${result.data.entry}", not built`);
-      this.emitFile({ type: 'asset', fileName: 'game.json', source });
-      // The pictures the hub shows (ADR-0013) are files of the game's folder, next to the entry.
-      const { cover, poster, logo } = result.success ? result.data : {};
-      for (const picture of [cover, poster, logo]) {
-        if (picture === undefined) continue;
-        const file = fileURLToPath(new URL(`./client/${picture}`, import.meta.url));
-        this.emitFile({ type: 'asset', fileName: picture, source: readFileSync(file) });
-      }
-    },
-  };
-}
 
 /** What comes with the game and has an author of its own, beside the packages that Vite lists. */
 const OTHERS = {
@@ -234,18 +209,18 @@ function withoutUnusedParts(): Plugin {
   };
 }
 
-export default defineConfig({
-  root: fileURLToPath(new URL('./client', import.meta.url)),
-  base: './',
-  publicDir: false,
-  plugins: [withoutSketches(), withoutUnusedShaders(), withoutUnusedParts(), gameManifest(), otherLicences()],
-  build: {
-    outDir: fileURLToPath(new URL('./dist', import.meta.url)),
-    emptyOutDir: true,
-    // The first script in one file. Otherwise what a later part shares with it is cut out into small files, which cost
-    // more than they carry: 1.5 kB of what a phone waits for before the first picture.
-    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'first', tags: ['$initial'] }] } } },
-    // Three.js asks for its licence in every copy.
-    license: { fileName: LICENCES },
+export default mergeConfig(
+  gameBuild({
+    at: import.meta.url,
+    plugins: [withoutSketches(), withoutUnusedShaders(), withoutUnusedParts(), otherLicences()],
+  }),
+  {
+    build: {
+      // The first script in one file. Otherwise what a later part shares with it is cut out into small files, which
+      // cost more than they carry: 1.5 kB of what a phone waits for before the first picture.
+      rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'first', tags: ['$initial'] }] } } },
+      // Three.js asks for its licence in every copy.
+      license: { fileName: LICENCES },
+    },
   },
-});
+);

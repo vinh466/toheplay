@@ -1,10 +1,12 @@
 // The one list of games (packet uat-stack, U1): a folder of `games/` with a `game.json` is a game, as the hub's build
-// counts them (apps/play/scripts/hub-games.ts). uat, the lab, conformance and CI take it from here; what names games
-// by hand, such as the chart's values, is held to it by scripts/games.test.ts. It reads files only, with no import but
-// Node's: CI plans its suites before anything is installed. Whether a manifest is right is the hub's build to say.
+// counts them (apps/play/scripts/hub-games.ts). uat, the lab, conformance and CI take it from here. No file names a game
+// by hand: the few that cannot read the folder, such as the chart's values, are written by `--write`, and
+// scripts/games.test.ts says when they are out of date. It imports nothing but Node's own: CI plans its suites before
+// anything is installed. Whether a manifest is right is the hub's build to say.
 //
 //   node scripts/games.ts [players' origin]   the lines a stack needs, such as TOHE_KNOWN_GAMES
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+//   node scripts/games.ts --write             after a game was added or taken away
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -58,8 +60,78 @@ export function gameOrigins(games: readonly ListedGame[], playersOrigin: string)
   return games.map(({ id }) => `${protocol}//${gameHost(id, host)}`).join(' ');
 }
 
+/**
+ * The element the kit taps to make a game save, `toheplay.savesAt` of its package.json; a variant has its game's. The
+ * kit taps it three times in a row, so it stays there and takes a touch whatever the first one did.
+ */
+export function savesAt(root: string, folder: string): string | undefined {
+  const own = JSON.parse(readFileSync(join(root, folder, 'package.json'), 'utf8')) as {
+    toheplay?: { savesAt?: string };
+  };
+  const { capabilities } = JSON.parse(readFileSync(join(root, folder, 'game.json'), 'utf8')) as {
+    capabilities?: readonly string[];
+  };
+  const selector = own.toheplay?.savesAt;
+  if (!selector && capabilities?.includes('save')) {
+    throw new Error(
+      `${folder} saves, and nothing says how: give its package.json "toheplay": { "savesAt": "#<id>" }, an element ` +
+        'that makes it save when it is tapped, and can be tapped three times in a row',
+    );
+  }
+  return selector;
+}
+
+/** A list of games in a file that cannot read the folder: what finds it, and how it reads for these games. */
+interface Written {
+  readonly file: string;
+  readonly finds: RegExp;
+  readonly reads: (games: readonly ListedGame[]) => string;
+}
+
+const inValues = (games: readonly ListedGame[]) => `knownGames: ${knownGames(games)}`;
+const WRITTEN: readonly Written[] = [
+  {
+    file: '.env.example',
+    finds: /^TOHE_KNOWN_GAMES=.*$/m,
+    reads: (games) => `TOHE_KNOWN_GAMES=${knownGames(games)}`,
+  },
+  { file: 'deploy/helm/toheplay/ci/values.yaml', finds: /^knownGames: .*$/m, reads: inValues },
+  { file: 'deploy/cluster/values.yaml', finds: /^knownGames: .*$/m, reads: inValues },
+  {
+    // One host a line: on one line the fourth game would pass the width the formatter allows.
+    file: 'deploy/cluster/values.yaml',
+    finds: /(?<= {2}games:\n {4}tls:\n {6}- hosts:\n)( {10}- .*\n)+/,
+    reads: (games) => games.map(({ id }) => `          - ${gameHost(id, 'toheplay.localhost')}\n`).join(''),
+  },
+];
+
+/** Each of those files as it should be. */
+export function writtenFiles(root: string): Map<string, string> {
+  const games = gamesIn(root);
+  const files = new Map<string, string>();
+  for (const { file, finds, reads } of WRITTEN) {
+    const text = files.get(file) ?? readFileSync(join(root, file), 'utf8');
+    if (!finds.test(text)) throw new Error(`${file} has no place for the games like ${finds}`);
+    files.set(
+      file,
+      text.replace(finds, () => reads(games)),
+    );
+  }
+  return files;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const games = gamesIn(resolve(dirname(fileURLToPath(import.meta.url)), '..'));
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const games = gamesIn(root);
+  if (process.argv[2] === '--write') {
+    for (const [file, text] of writtenFiles(root)) {
+      if (readFileSync(join(root, file), 'utf8') === text) continue;
+      writeFileSync(join(root, file), text);
+      console.log(`games: wrote ${file}`);
+    }
+    console.log(`games: ${games.map(({ id }) => id).join(', ')}`);
+    process.exit(0);
+  }
   console.log(`TOHE_KNOWN_GAMES=${knownGames(games)}`);
   console.log(`TOHE_GAME_ORIGINS=${gameOrigins(games, process.argv[2] ?? 'https://toheplay.localhost:8443')}`);
 }

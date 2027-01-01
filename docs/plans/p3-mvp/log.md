@@ -833,3 +833,9 @@ Append-only. Newest last.
   option 2, a name under our domain; it waits for the owner's word and a key that may change DNS.
 - **2027-01-01. `main` takes nothing that is not green.** Until now GitHub asked only for a pull request; a red one could
   be merged. With weaker agents to come the owner had the rule switched on: `ci-green` and `delivery-green`.
+- **2027-01-01. The second chapter is on `main` and on `uat`** (#91). From here no new content until the base is ready for
+  weaker agents and the owner has played the first two chapters.
+- **2027-01-01. Strong agents build the base, weaker ones extend it** (owner; packet `easy-to-extend`). Two trials first: Haiku
+  and Sonnet each made the same small game from one paragraph. Both finished; what stood in their way was ours.
+- **2027-01-01. A new game is one command** (`pnpm new-game`): the template is a game that conformance checks, its shell and
+  its colours are imports, and no file outside its folder names it by hand.

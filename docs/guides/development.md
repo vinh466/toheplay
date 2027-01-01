@@ -152,7 +152,8 @@ too.
 
 - **`pnpm lab shots`** saves `.dev/shots/<width>x<height>-<light or dark>/<screen>.png` at 412 × 800, 360 × 640 and
   1280 × 800. Look at them: a test says that a button is there, a picture says that it looks right. The screens are one
-  list, `apps/play/e2e/screens.ts`; a new page, a new game or a new state worth seeing adds its lines there. A screen
+  list, `apps/play/e2e/screens.ts`; a new page or a new state worth seeing adds its lines there; every
+  game as it opens is in it by itself. A screen
   that does not open fails the command, and its picture shows what was there instead.
 - **`pnpm lab`** starts the same stack and stays up: the app, the entry page, every built game and the database, with a
   player signed in. It prints the addresses and writes them to `.dev/lab.json` with the player's browser state, so a
@@ -383,9 +384,14 @@ merge there and says what to try. `scripts/uat.ts` wraps `deploy/compose/uat.yam
 
 ### A new game
 
-A folder of `games/` with a `game.json` is a game, and the folder has the game's id as its name (`scripts/games.ts`).
-The hub, `uat`, the lab, conformance and CI find it by themselves. What still names games by hand is the chart's values,
-the dev settings and two lists of the suites: `pnpm check:scripts` fails and names the file and the game it lacks.
+[The recipe](recipes/a-new-game.md). A folder of `games/` with a `game.json` is a game, and the folder has the game's id
+as its name (`scripts/games.ts`). The hub, `uat`, the lab, conformance, the suites and CI find it by themselves. Three
+files cannot read the folder, the chart's two sets of values and `.env.example`: after taking a game away, or adding one
+by hand, run `node scripts/games.ts --write`.
+
+`pnpm new-game` copies `templates/game`, a whole small game that is checked as one: by its tests, and by conformance. Its
+build, its shell and its colours are not copies but imports (`@toheplay/game-kit/vite`, `@toheplay/game-ui/shell`,
+`@toheplay/game-ui/soft.css`), so what is made better there reaches every game.
 
 ## API
 
@@ -628,9 +634,10 @@ The browser checks: the pinned Mulberry32 vectors of `packages/rules`, and probe
 CORS, the `#hub=` fragment, self-navigation and a transferred `MessagePort`, the hub's document out of reach, a
 same-origin `fetch` and a worker from the game's folder. A probe prints its findings as `[fact]` lines.
 
-- **`--tap <id>=<selector>`** names the element the kit taps to make a game save; a new game adds its own to `TAPS` in
-  `scripts/conformance.ts`.
-  A game that declares `save` fails the save check when no save happens.
+- **What makes a game save** is `"toheplay": { "savesAt": "#<id>" }` in its `package.json`: an element that the kit taps
+  three times in a row, so it stays there and takes each touch, also where the second one does nothing. A game that
+  declares `save` and does not say it stops the run; one that does not save when tapped fails. The kit itself is told by
+  `--tap <id>=<selector>`.
 - **A variant of a game** in `games/<id>/variants/<name>/`, with a `game.json` and a `dist/` of its own, is checked with
   the game. There is one, the `hello` that holds the whole screen (`TOHE_HELLO_VARIANT=whole`, in its `build` script);
   only tests use it, and no player's shelf has it.

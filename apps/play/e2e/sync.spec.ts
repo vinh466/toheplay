@@ -4,7 +4,9 @@
 // deployed stack
 // (TOHE_E2E_BASE_URL, TOHE_E2E_DATABASE_URL, TOHE_E2E_IDENTITY_CODE_KEY; harness.ts).
 import type { BrowserContext, Page } from '@playwright/test';
+import { gameFolders } from '../../../scripts/games.ts';
 import { PUSH_SPACING_MS } from '../src/sync/numbers.ts';
+import { repoRoot } from './stack.ts';
 import {
   type Backend,
   deleteDeviceRecord,
@@ -117,7 +119,7 @@ test('(8) a new device gets every save of the profile in one pass, before any ga
   backend,
 }) => {
   const profile = await join(page, backend);
-  const games = ['hello', 'tap-merge', 'hex-defense'];
+  const games = gameFolders(repoRoot);
   for (const game of games) await seedSave(backend, profile.id, game, { of: game });
 
   const other = await newContext(context);

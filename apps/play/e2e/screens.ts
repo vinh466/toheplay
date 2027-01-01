@@ -1,7 +1,10 @@
-// Every screen of the app, for `pnpm lab shots` (packet local-loop, L2). This is the one list: a new page, a new state
-// worth seeing or a new game adds its lines here. A screen opens itself from any page, waits until it is ready to be
+// Every screen of the app, for `pnpm lab shots` (packet local-loop, L2). This is the one list: a new page or a new state
+// worth seeing adds its lines here; every game as it opens is there by itself, under its id. A screen opens itself from any page, waits until it is ready to be
 // looked at, and changes nothing another screen depends on: each run of the list has a browser context of its own.
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import { gameFolders, savesAt } from '../../../scripts/games.ts';
+import { repoRoot } from './stack.ts';
 import { type Backend, expect, url } from './support.ts';
 
 export interface Tools {
@@ -26,7 +29,15 @@ async function openGame(page: Page, id: string, ready: string) {
   return game;
 }
 
+/** Every game as it opens: it is ready when the element that makes it save is there. */
+const games: readonly Screen[] = gameFolders(repoRoot).map((id) => ({
+  name: id,
+  as: 'player',
+  open: async (page) => void (await openGame(page, id, savesAt(repoRoot, join('games', id)) ?? 'body > *')),
+}));
+
 export const screens: readonly Screen[] = [
+  ...games,
   {
     name: 'entry',
     as: 'guest',
@@ -89,15 +100,6 @@ export const screens: readonly Screen[] = [
     },
   },
   {
-    name: 'hello',
-    as: 'player',
-    open: async (page) => {
-      const game = await openGame(page, 'hello', '#tap');
-      for (let i = 0; i < 3; i++) await game.locator('#tap').click();
-    },
-  },
-  { name: 'tap-merge', as: 'player', open: async (page) => void (await openGame(page, 'tap-merge', '#board')) },
-  {
     name: 'tap-merge-options',
     as: 'player',
     open: async (page) => {
@@ -136,7 +138,6 @@ export const screens: readonly Screen[] = [
       await expect(game.getByRole('radio')).toHaveCount(5);
     },
   },
-  { name: 'hex-defense', as: 'player', open: async (page) => void (await openGame(page, 'hex-defense', '#board')) },
   {
     name: 'hex-defense-build',
     as: 'player',

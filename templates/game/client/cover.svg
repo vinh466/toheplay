@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <title>Thắp đèn</title>
+  <style>
+    :root { --hue: 275; }
+    .sky { fill: oklch(0.27 0.06 var(--hue)); }
+    .dark { fill: oklch(0.38 0.06 var(--hue)); }
+    .glow { fill: oklch(0.82 0.14 75); opacity: 0.18; }
+    .lit { fill: oklch(0.88 0.13 85); }
+  </style>
+  <rect class="sky" width="1600" height="900"/>
+  <g class="glow"><circle cx="800" cy="450" r="190"/><circle cx="800" cy="190" r="170"/><circle cx="540" cy="450" r="170"/></g>
+  <g class="dark">
+    <circle cx="540" cy="190" r="100"/><circle cx="1060" cy="190" r="100"/><circle cx="1060" cy="450" r="100"/>
+    <circle cx="540" cy="710" r="100"/><circle cx="800" cy="710" r="100"/><circle cx="1060" cy="710" r="100"/>
+  </g>
+  <g class="lit"><circle cx="800" cy="450" r="100"/><circle cx="800" cy="190" r="100"/><circle cx="540" cy="450" r="100"/></g>
+</svg>

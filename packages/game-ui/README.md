@@ -1,7 +1,7 @@
 # @toheplay/game-ui
 
-The game kit (REQ-GAMES-009): what every game uses, with no framework and no engine; its one dependency is
-`@toheplay/rules`, for the seeded PRNG. Packet:
+The game kit (REQ-GAMES-009): what every game uses, with no framework and no engine. It stands on `@toheplay/rules`,
+for the seeded PRNG, and its shell on `@toheplay/game-sdk`. Packet:
 [game-ui](../../docs/plans/p3-mvp/packets/game-ui.md).
 
 ```ts
@@ -66,6 +66,9 @@ loop.start();
 - **Pictures** are drawn with `textures.draw(ctx, key, x, y, w, h, paint)`: `paint` runs when the picture is not
   kept, so one dropped from the cache comes back. Put everything it depends on (value, theme, size) in the key.
 - **`./hud.css`:** the HUD on the look's tokens.
+- **`./shell` and `./soft.css`:** all of a small game that is not the game (the hub, the whole screen, menu, pause, sound,
+  saves, the card at the end), and a soft look by day and by night from one number, `--hue`. `templates/game` shows both;
+  [the recipe](../../docs/guides/recipes/a-new-game.md) begins with them. A game that wants more of its own goes without.
 
 Players who prefer reduced motion get no count-up, particles, shake or bump, read from the system unless a game says
 otherwise. A muted game leaves the audio alone, since on iOS starting Web Audio pauses the player's own music.

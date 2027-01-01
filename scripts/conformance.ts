@@ -1,7 +1,8 @@
 // The Game Contract's browser suite for this repository's games (packet K10; packet local-loop, L7). Build first:
 // `pnpm conformance` does.
 //
-//   node scripts/conformance.ts                 every built game; the kit's self-test when it is due (below)
+//   node scripts/conformance.ts                 every built game, the template of a new one (templates/game), and the kit's
+//                                               self-test when it is due (below)
 //   node scripts/conformance.ts hello ...       only the games named, and never the self-test
 //   node scripts/conformance.ts --self-test     every built game, and always the self-test
 //   node scripts/conformance.ts --part <part>   one part alone, as CI runs them side by side: `self-test`, `games` (the
@@ -16,18 +17,17 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gameBuilds, gamesToCheck, type Request, readRequest, selfTestReason } from './conformance-plan.ts';
+import {
+  gameBuilds,
+  gamesToCheck,
+  type Request,
+  readRequest,
+  selfTestReason,
+  templateBuild,
+} from './conformance-plan.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const kit = join(root, 'packages/game-kit');
-
-/** The element the kit taps to make each game save. A game that declares `save` needs one. */
-const TAPS: Readonly<Record<string, string>> = {
-  hello: '#tap',
-  'hello-whole': '#tap',
-  'tap-merge': '#board',
-  'hex-defense': '#speed',
-};
 
 function fail(message: string): never {
   console.error(`conformance: ${message}`);
@@ -71,8 +71,8 @@ if (parts.includes('self-test')) {
 }
 
 if (parts.includes('games')) {
-  const builds = games.flatMap((id) => gameBuilds(root, id));
-  const taps = builds.flatMap(({ id }) => (TAPS[id] ? ['--tap', `${id}=${TAPS[id]}`] : []));
+  const builds = [...games.flatMap((id) => gameBuilds(root, id)), ...(named.length > 0 ? [] : [templateBuild(root)])];
+  const taps = builds.flatMap(({ id, savesAt }) => (savesAt ? ['--tap', `${id}=${savesAt}`] : []));
   run('src/cli.ts', [...taps, ...builds.map(({ dist }) => dist), ...passThrough]);
 }
 

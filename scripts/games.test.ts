@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { gameHost, gameOrigins, gamesIn, knownGames } from './games.ts';
+import { gameOrigins, gamesIn, knownGames, savesAt, writtenFiles } from './games.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
@@ -44,56 +44,39 @@ test("a game under another name than its folder's is refused", (t) => {
   assert.throws(() => gamesIn(folder), /games\/towers\/game\.json has the id "tower"/);
 });
 
-// The places that name each game by hand. A game missing in one would be built and shown, and then not open or not save
-// there; the message says which and where.
-const games = gamesIn(root);
-const wanted = knownGames(games).split(',');
+test('the files that cannot read the folder of games name every game', () => {
+  const stale = [...writtenFiles(root)].filter(([file, text]) => read(file) !== text).map(([file]) => file);
+  assert.deepEqual(stale, [], `out of date: ${stale.join(', ')}. Run: node scripts/games.ts --write`);
+});
 
-/** Fails with the entries `place` lacks, and those it has for no game. */
-function holds(place: string, found: readonly string[], expected: readonly string[] = wanted): void {
-  const missing = expected.filter((entry) => !found.includes(entry));
-  const unknown = found.filter((entry) => !expected.includes(entry));
-  assert.ok(missing.length === 0, `${place} lacks ${missing.join(', ')}`);
-  assert.ok(unknown.length === 0, `${place} names ${unknown.join(', ')}, which games/ does not have`);
-}
-
-/** The list a file has on the one line that `pattern` finds. */
-function listIn(path: string, pattern: RegExp): string[] {
-  const list = pattern.exec(read(path))?.[1];
-  assert.ok(list, `${path} has no line like ${pattern}`);
-  return list.split(',').map((entry) => entry.trim().replaceAll("'", ''));
-}
-
-test("the chart's values name every game", () => {
-  for (const path of ['deploy/helm/toheplay/ci/values.yaml', 'deploy/cluster/values.yaml']) {
-    holds(`knownGames of ${path}`, listIn(path, /^knownGames: (.+)$/m));
+test('what is written for more games is one host a line, and nothing else of the file moves', (t) => {
+  const more = repository({ cards: { id: 'cards', version: '1.0.0', entry: 'a.html' }, towers: { id: 'towers' } });
+  t.after(() => rmSync(more, { recursive: true }));
+  for (const file of writtenFiles(root).keys()) {
+    mkdirSync(dirname(join(more, file)), { recursive: true });
+    writeFileSync(join(more, file), read(file));
   }
-  const hosts = games.map(({ id }) => gameHost(id, 'toheplay.localhost'));
-  holds(
-    'the TLS hosts of deploy/cluster/values.yaml',
-    listIn('deploy/cluster/values.yaml', /hosts: \[(game-.+)\]/),
-    hosts,
+  const files = writtenFiles(more);
+  assert.match(files.get('.env.example') ?? '', /^TOHE_KNOWN_GAMES=cards,towers$/m);
+  const values = files.get('deploy/cluster/values.yaml') ?? '';
+  assert.match(
+    values,
+    /hosts:\n {10}- game-cards\.toheplay\.localhost\n {10}- game-towers\.toheplay\.localhost\n {8}\w/,
+  );
+  assert.equal(
+    values.replaceAll(/^.*(knownGames|- game-).*\n/gm, ''),
+    read('deploy/cluster/values.yaml').replaceAll(/^.*(knownGames|- game-).*\n/gm, ''),
   );
 });
 
-test('the dev settings and the suites name every game', () => {
-  holds('TOHE_KNOWN_GAMES of .env.example', listIn('.env.example', /^TOHE_KNOWN_GAMES=(.+)$/m));
-  const ids = games.map(({ id }) => id);
-  holds(
-    'DEPLOYED_GAMES of apps/play/e2e/harness.ts',
-    listIn('apps/play/e2e/harness.ts', /DEPLOYED_GAMES = \[(.+)\]/),
-    ids,
-  );
-});
-
-test('conformance knows what to tap in every game that saves', () => {
-  const taps = /const TAPS[^{]*\{([^}]*)\}/.exec(read('scripts/conformance.ts'))?.[1] ?? '';
-  const named = [...taps.matchAll(/^\s*'?([a-z0-9-]+)'?:/gm)].map((match) => match[1]);
-  const saving = games.filter(({ id }) => {
-    const { capabilities } = JSON.parse(read(`games/${id}/game.json`)) as { capabilities: string[] };
-    return capabilities.includes('save');
+test('every game that saves says what to tap', () => {
+  const silent = gamesIn(root).flatMap(({ id }) => {
+    try {
+      savesAt(root, join('games', id));
+      return [];
+    } catch (error) {
+      return [(error as Error).message];
+    }
   });
-  // It may name more: a game's variants, which only tests use.
-  const missing = saving.map(({ id }) => id).filter((id) => !named.includes(id));
-  assert.ok(missing.length === 0, `TAPS of scripts/conformance.ts lacks ${missing.join(', ')}`);
+  assert.deepEqual(silent, []);
 });

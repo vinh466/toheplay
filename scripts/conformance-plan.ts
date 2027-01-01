@@ -2,7 +2,7 @@
 // due. Kept apart from scripts/conformance.ts, which runs when it is loaded. Tests: scripts/conformance-plan.test.ts.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gamesIn } from './games.ts';
+import { gamesIn, savesAt } from './games.ts';
 
 /**
  * What the self-test's answer depends on: the kit, what it checks against, and the game it breaks, with what that game
@@ -36,22 +36,40 @@ export function gamesToCheck(root: string, named: readonly string[]): string[] {
   return [...wanted];
 }
 
+export interface Build {
+  readonly id: string;
+  /** From the root. */
+  readonly dist: string;
+  readonly savesAt: string | undefined;
+}
+
 /**
  * The builds to check for one game, as paths from the root: its own, and each variant of it that only tests use
  * (`games/<id>/variants/<name>/`, such as the hello that holds the whole screen). A variant with no build is an error.
  */
-export function gameBuilds(root: string, id: string): { readonly id: string; readonly dist: string }[] {
+export function gameBuilds(root: string, id: string): Build[] {
   const variants = join('games', id, 'variants');
   const names = existsSync(join(root, variants)) ? readdirSync(join(root, variants)).sort() : [];
+  const selector = savesAt(root, join('games', id));
   return [
-    { id, dist: join('games', id, 'dist') },
+    { id, dist: join('games', id, 'dist'), savesAt: selector },
     ...names.map((name) => {
       const dist = join(variants, name, 'dist');
       const manifest = join(root, dist, 'game.json');
       if (!existsSync(manifest)) throw new Error(`${dist} has no game.json: build it first (pnpm build)`);
-      return { id: (JSON.parse(readFileSync(manifest, 'utf8')) as { id: string }).id, dist };
+      return { id: (JSON.parse(readFileSync(manifest, 'utf8')) as { id: string }).id, dist, savesAt: selector };
     }),
   ];
+}
+
+/** What `pnpm new-game` copies (scripts/new-game.ts): checked as a game, so that a new one begins green. */
+export const TEMPLATE = 'templates/game';
+
+export function templateBuild(root: string): Build {
+  const dist = join(TEMPLATE, 'dist');
+  if (!existsSync(join(root, dist, 'game.json')))
+    throw new Error(`${dist} has no game.json: build it first (pnpm build)`);
+  return { id: 'template', dist, savesAt: savesAt(root, TEMPLATE) };
 }
 
 /** What `pnpm conformance` runs, in this order. */

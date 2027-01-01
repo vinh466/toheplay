@@ -1,0 +1,60 @@
+/* The game's own look. The colours, letters, buttons, menu and motion come from @toheplay/game-ui/soft.css; here are the
+   one number they follow and what is only this game's. */
+:root {
+  --hue: 275;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(var(--side), 1fr);
+  gap: 4cqmin;
+  /* As large as the stage has room for: 1cqmin is a hundredth of its shorter side. */
+  width: min(92cqmin, 30rem);
+  aspect-ratio: 1;
+}
+
+.lamp {
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, var(--tohe-surface), var(--tohe-soft) 75%);
+  box-shadow: var(--tohe-lift);
+  cursor: pointer;
+  transition:
+    scale var(--tohe-press),
+    box-shadow 260ms ease-out;
+  position: relative;
+  isolation: isolate;
+}
+
+/* The light is a layer of its own that comes and goes: colours in a gradient cannot move by themselves. */
+.lamp::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 42%, oklch(0.97 0.05 95), var(--tohe-lamp) 55%, var(--tohe-brand));
+  box-shadow: 0 0 6cqmin 1cqmin var(--tohe-glow);
+  opacity: 0;
+  scale: 0.7;
+  transition:
+    opacity 260ms ease-out,
+    scale var(--tohe-settle);
+  transition-delay: inherit;
+}
+
+.lamp[aria-pressed="true"]::before {
+  opacity: 1;
+  scale: 1;
+}
+
+.lamp:active {
+  scale: 0.94;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp,
+  .lamp::before {
+    transition-duration: 0ms;
+  }
+}

@@ -12,6 +12,15 @@ is its rebuild on full-stack Node.js / TypeScript (owner, 2026-12-07). The v1 pr
 
 **Current phase:** see [docs/plans/roadmap.md](docs/plans/roadmap.md). Do not infer status from anywhere else.
 
+## A recipe first
+
+What is added again and again has one page that is enough by itself: it says what to decide, each step with its command,
+and where to stop. When your task is one of these, go there and skip the read order below.
+
+| Task | Recipe |
+| --- | --- |
+| A new small game | [docs/guides/recipes/a-new-game.md](docs/guides/recipes/a-new-game.md) |
+
 ## Read order
 
 1. This file.
