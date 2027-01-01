@@ -4,6 +4,7 @@ import type { WebGLRenderer } from 'three';
 import { type Command, command, type GameEvent, type State, start, step } from '../rules/game.ts';
 import type { Hour, Level } from '../rules/level.ts';
 import { type Acting, type ActingLate, type ActingOf, createActing } from './acting.ts';
+import { isTouched } from './campaign.ts';
 import { createClock } from './clock.ts';
 import type { Late } from './menus.ts';
 import { boundsOf, type Room } from './scene/camera.ts';
@@ -30,6 +31,8 @@ export interface Play {
   give(order: Command): boolean;
   /** The same level from its start. */
   restart(): void;
+  /** Something was set. If it was the rules, a game in which nothing was done yet begins anew by them. */
+  heed(): void;
   /** Lets time go on, `rate` times as fast as on the wall, and says how many steps that was. What each did is told. */
   advance(now: number, elapsed: number, rate: number, tell: (events: readonly GameEvent[]) => void): number;
   /** Draws the land. `isStanding`: as after the last whole step, with nothing under way. */
@@ -149,6 +152,10 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
         loadForms(scene);
       }
       return true;
+    },
+    heed() {
+      const next = begin();
+      if (!isTouched(state) && JSON.stringify(next.options) !== JSON.stringify(state.options)) state = next;
     },
     restart() {
       state = begin();

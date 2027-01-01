@@ -257,9 +257,9 @@ export function createMenus(needs: MenusOf): Menus {
     const { level, state, lamps, pace, levels, isAll } = now();
     const waves = level.waves.length;
     const text = trouble ?? line;
-    if (late && isRuling) return late.ruling(level, settings, copy);
+    if (late && isRuling) return late.ruling(level, settings, state, copy);
     if (late && screen === 'settings')
-      return late.settings(settings, scope, copy, pace, late.rulesRow(level, settings, copy));
+      return late.settings(settings, scope, copy, pace, late.rulesRow(level, settings, state, copy));
     if (late && screen === 'islands') {
       const isSure = askedAt !== undefined;
       return late.sailing({ levels, lamps, level, state, picked, isSure, places: sea.places(), note: text }, copy);

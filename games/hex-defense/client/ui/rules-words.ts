@@ -5,8 +5,6 @@ import type { OptionId } from '../../rules/options.ts';
 
 export interface RulesWords {
   readonly title: string;
-  /** Of the row that leads there. */
-  readonly about: string;
   readonly mapsOwn: string;
   readonly free: string;
   readonly list: {
@@ -15,8 +13,10 @@ export interface RulesWords {
   readonly locked: string;
   readonly back: string;
   readonly reset: string;
-  /** What the next game is with what is chosen now. */
-  readonly next: { readonly own: string; readonly free: string };
+  /** For which game that holds, and what that one is then: the one that is open, or the next. */
+  readonly holds: {
+    readonly [When in 'now' | 'next']: { readonly about: string; readonly own: string; readonly free: string };
+  };
   /** Of the game that is open. */
   readonly now: string;
 }
@@ -25,7 +25,6 @@ export interface RulesWords {
 export const RULES_WORDS: Readonly<Record<Locale, RulesWords>> = {
   vi: {
     title: 'Luật của ván',
-    about: 'Cho ván sau trên map này.',
     mapsOwn: 'Của map',
     free: 'Tự do',
     list: {
@@ -40,12 +39,22 @@ export const RULES_WORDS: Readonly<Record<Locale, RulesWords>> = {
     locked: 'Map này giữ nguyên.',
     back: 'Như luật của map',
     reset: 'Đặt lại',
-    next: { own: 'Ván sau có đèn như thường.', free: 'Ván sau là chơi tự do: không có đèn.' },
+    holds: {
+      now: {
+        about: 'Từ ván này, trên map này.',
+        own: 'Ván này có đèn như thường.',
+        free: 'Ván này là chơi tự do: không có đèn.',
+      },
+      next: {
+        about: 'Từ ván sau, trên map này.',
+        own: 'Ván sau có đèn như thường.',
+        free: 'Ván sau là chơi tự do: không có đèn.',
+      },
+    },
     now: 'Chơi tự do: ván này không có đèn.',
   },
   en: {
     title: 'Game rules',
-    about: 'For the next game on this map.',
     mapsOwn: "The map's",
     free: 'Free play',
     list: {
@@ -56,7 +65,18 @@ export const RULES_WORDS: Readonly<Record<Locale, RulesWords>> = {
     locked: 'This map keeps it as it is.',
     back: 'As the map has it',
     reset: 'Reset',
-    next: { own: 'The next game gives lamps as always.', free: 'The next game is free play: no lamps.' },
+    holds: {
+      now: {
+        about: 'From this game on, on this map.',
+        own: 'This game gives lamps as always.',
+        free: 'This game is free play: no lamps.',
+      },
+      next: {
+        about: 'From the next game on, on this map.',
+        own: 'The next game gives lamps as always.',
+        free: 'The next game is free play: no lamps.',
+      },
+    },
     now: 'Free play: this game gives no lamps.',
   },
 };

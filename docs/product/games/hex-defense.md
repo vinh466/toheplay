@@ -461,8 +461,8 @@ the player's.**
   can be changed at any time, also in the middle of a wave, and the next touch follows it. With friends each has their
   own.
 - **The map's** are chosen before the game starts, by whoever opens it, under Cài đặt, "Luật của ván" (the rules of the
-  game), which is there only where the map leaves something open. What is chosen holds from the next game on that map; a
-  game under way keeps its own.
+  game), which is there only where the map leaves something open. What is chosen holds at once if nothing was done in the
+  game yet, and from the next game on that map otherwise; a game under way keeps its own. The sheet says which.
 - **With other rules than the map's own** the game is "Chơi tự do" (free play) and gives no lamps
   ([Q-055](../../questions.md#q-055-does-a-game-with-other-rules-than-the-maps-give-lamps)).
 - **"Về như cũ"** (back as it was) sets all of a player's back to the base.

@@ -448,6 +448,7 @@ export function startGame(given: GameOf): Roaming | undefined {
   }
   /** The player set something. */
   function adjust(): void {
+    play.heed();
     heed();
     keep();
   }

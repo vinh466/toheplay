@@ -1,6 +1,8 @@
 // The rules of a game that its map leaves to whoever starts one, as a sheet of its own, so that more than one screen can
-// open it. What is chosen lies with the settings of this map, holds from the next game on, and makes that one free play,
-// which gives no lamps. Where the map leaves nothing open there is no way here.
+// open it. What is chosen lies with the settings of this map. It holds from the next game on, or at once if nothing was
+// done in this one yet, and makes that game free play, which gives no lamps. Where the map leaves nothing open there is
+// no way here.
+import type { State } from '../../rules/game.ts';
 import type { Level } from '../../rules/level.ts';
 import { isFree, OPTION_IDS, OPTIONS, optionsFor } from '../../rules/options.ts';
 import type { Settings } from '../settings/store.ts';
@@ -14,14 +16,21 @@ type Rules = Pick<Settings, 'here' | 'rule'>;
 const willBeFree = (level: Level, { here }: Pick<Settings, 'here'>): boolean =>
   isFree(optionsFor(level.options, here), level.options);
 
-/** The row that leads there, where there is something to choose. */
-export function rulesRow(level: Level, rules: Pick<Settings, 'here'>, copy: Copy): Thing[] {
+type Now = Pick<State, 'wave' | 'towers'>;
+/** What is chosen holds for this game, for nothing was done in it yet; or for the next one. */
+const wordsFor = ({ wave, towers }: Now, { locale }: Copy) =>
+  RULES_WORDS[locale].holds[wave === 0 && towers.length === 0 ? 'now' : 'next'];
+
+/** The row that leads there, where there is something to choose. `state`: of the game that is open. */
+export function rulesRow(level: Level, rules: Pick<Settings, 'here'>, state: Now, copy: Copy): Thing[] {
   const words = RULES_WORDS[copy.locale];
   if (!level.options?.open.length) return [];
-  return [row('rules', words.title, words.about, willBeFree(level, rules) ? words.free : words.mapsOwn)];
+  return [
+    row('rules', words.title, wordsFor(state, copy).about, willBeFree(level, rules) ? words.free : words.mapsOwn),
+  ];
 }
 
-export function ruling(level: Level, rules: Pick<Settings, 'here'>, copy: Copy): Thing[] {
+export function ruling(level: Level, rules: Pick<Settings, 'here'>, state: Now, copy: Copy): Thing[] {
   const words = RULES_WORDS[copy.locale];
   const chosen = optionsFor(level.options, rules.here);
   if (!level.options || !chosen) return [];
@@ -35,7 +44,7 @@ export function ruling(level: Level, rules: Pick<Settings, 'here'>, copy: Copy):
       const isOpen = open.includes(id);
       return row(`rule-${id}`, name, isOpen ? about : words.locked, value, !isOpen);
     }),
-    row('rule-own', words.back, isOther ? words.next.free : words.next.own, words.reset, !isOther),
+    row('rule-own', words.back, wordsFor(state, copy)[isOther ? 'free' : 'own'], words.reset, !isOther),
   ];
 }
 

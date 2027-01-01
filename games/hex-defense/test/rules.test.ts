@@ -24,14 +24,19 @@ const LEVEL = levelById('duong-tach') as Level;
 const copy = copyFor('vi');
 const storeOf = (kept?: unknown) => createSettings(readSettings(kept), LEVEL.id, 'touch');
 const chosenBy = (store: ReturnType<typeof storeOf>) => start(LEVEL, store.here).options;
+/** Of the game that is open: nothing was done in it yet, or something was. */
+const [NEW, DONE] = [
+  { wave: 0, towers: [] },
+  { wave: 1, towers: [] },
+];
 const at = (list: readonly Thing[], id: string) => list.find((thing) => thing.id === id);
 
 describe('the rules of the next game', () => {
   it('are asked for only where the map leaves one open', () => {
-    expect(rulesRow(FIRST_LEVEL, storeOf(), copy)).toEqual([]);
+    expect(rulesRow(FIRST_LEVEL, storeOf(), DONE, copy)).toEqual([]);
     const locked: Level = { ...LEVEL, options: { ...(LEVEL.options as NonNullable<Level['options']>), open: [] } };
-    expect(rulesRow(locked, storeOf(), copy)).toEqual([]);
-    expect(rulesRow(LEVEL, storeOf(), copy)).toMatchObject([{ id: 'rules', face: { value: 'Của map' } }]);
+    expect(rulesRow(locked, storeOf(), DONE, copy)).toEqual([]);
+    expect(rulesRow(LEVEL, storeOf(), DONE, copy)).toMatchObject([{ id: 'rules', face: { value: 'Của map' } }]);
   });
 
   it('go through all values one after another, and come back to the map without a trace', () => {
@@ -39,7 +44,7 @@ describe('the rules of the next game', () => {
       const store = storeOf();
       const seen = OPTIONS[id].map(() => {
         const now = chosenBy(store)?.[id];
-        const row = at(ruling(LEVEL, store, copy), `rule-${id}`);
+        const row = at(ruling(LEVEL, store, DONE, copy), `rule-${id}`);
         const value = RULES_WORDS.vi.list[id].values[(OPTIONS[id] as readonly unknown[]).indexOf(now)];
         expect(row?.face).toMatchObject({ value });
         rule(LEVEL, store, id);
@@ -55,22 +60,38 @@ describe('the rules of the next game', () => {
     const map = { ...LEVEL, options: { ...LEVEL.options, open: ['forms'] } } as Level;
     const store = storeOf({ maps: { [LEVEL.id]: { aims: 'false' } } });
     expect(start(map, store.here).options?.aims).toBe(true);
-    const row = at(ruling(map, store, copy), 'rule-aims');
+    const row = at(ruling(map, store, DONE, copy), 'rule-aims');
     expect(row).toMatchObject({ press: 'off', face: { line: 'Map này giữ nguyên.', value: 'Có' } });
   });
 
   it('say before it starts that such a game gives no lamps, and lead back to the map', () => {
     const store = storeOf();
-    expect(at(ruling(LEVEL, store, copy), 'rule-own')).toMatchObject({ press: 'off' });
+    expect(at(ruling(LEVEL, store, DONE, copy), 'rule-own')).toMatchObject({ press: 'off' });
     rule(LEVEL, store, 'each');
     rule(LEVEL, store, 'aims');
-    const own = at(ruling(LEVEL, store, copy), 'rule-own');
+    const own = at(ruling(LEVEL, store, DONE, copy), 'rule-own');
     expect(own?.press).toBe('on');
     expect(own?.says).toContain('không có đèn');
-    expect(rulesRow(LEVEL, store, copy)).toMatchObject([{ face: { value: 'Tự do' } }]);
+    expect(rulesRow(LEVEL, store, DONE, copy)).toMatchObject([{ face: { value: 'Tự do' } }]);
     rule(LEVEL, store, 'own');
     expect(chosenBy(store)).toEqual(start(LEVEL, {}).options);
     expect(store.keep()).toEqual({ all: {}, maps: {} });
+  });
+
+  it('say for which game they hold: the one that is open, if nothing was done in it yet', () => {
+    const store = storeOf();
+    for (const isFreeNow of [false, true]) {
+      for (const [state, game] of [
+        [NEW, 'ván này'],
+        [DONE, 'ván sau'],
+      ] as const) {
+        const own = at(ruling(LEVEL, store, state, copy), 'rule-own');
+        for (const says of [own?.says, rulesRow(LEVEL, store, state, copy)[0]?.says])
+          expect(says?.toLowerCase()).toContain(game);
+        expect(own?.says?.includes('không có đèn')).toBe(isFreeNow);
+      }
+      rule(LEVEL, store, 'aims');
+    }
   });
 
   it('are of this map only, stay in the save, and go with "back as it was"', () => {
@@ -92,7 +113,10 @@ describe('the rules of the next game', () => {
       const store = storeOf();
       const words = copyFor(locale);
       for (const id of OPTION_IDS) {
-        const lists = [ruling(LEVEL, store, words), settings(store, 'all', words, 60, rulesRow(LEVEL, store, words))];
+        const lists = [DONE, NEW].flatMap((state) => [
+          ruling(LEVEL, store, state, words),
+          settings(store, 'all', words, 60, rulesRow(LEVEL, store, state, words)),
+        ]);
         rule(LEVEL, store, id);
         for (const list of lists)
           for (const [width, height, isTouch, insets] of GLASSES)
@@ -110,13 +134,15 @@ describe('the way there', () => {
   it('is a row of the settings, and out of it one is in the settings again', async () => {
     const store = storeOf();
     const focus = vi.fn(() => true);
-    const state = start(LEVEL, {});
+    const state = { ...start(LEVEL, {}), wave: 1 };
+    /** The page keeps the save then, and tells the game. */
+    const adjusted = vi.fn();
     const menus = createMenus({
       ...{ copy, session: { muted: false, setMuted: () => {} }, first: 'pause', settings: store, hud: { focus } },
       now: () => ({ level: LEVEL, state, lamps: {}, pace: undefined, levels: [LEVEL], isAll: true, isShort: false }),
       ...{ more: async () => {}, settle: () => {}, play: () => {}, say: () => {}, changed: () => {} },
       sea: { places: () => [], goTo: () => {}, dive: () => {} },
-      ...{ learned: () => {}, turned: () => {}, adjusted: () => {} },
+      ...{ learned: () => {}, turned: () => {}, adjusted },
     });
     const has = (id: string) => at(menus.things('') ?? [], id) !== undefined;
     await menus.load();
@@ -127,6 +153,10 @@ describe('the way there', () => {
     menus.presses['rule-aims']?.();
     expect(chosenBy(store)?.aims).toBe(false);
     expect(state.options?.aims, 'the game under way keeps its own').toBe(true);
+    expect(adjusted, 'it is saved').toHaveBeenCalledTimes(1);
+    menus.presses['rule-own']?.();
+    expect(chosenBy(store)?.aims).toBe(true);
+    expect(adjusted).toHaveBeenCalledTimes(2);
     // By its button or by the way back of the device.
     menus.presses.back?.();
     expect([menus.screen, has('rules'), focus.mock.lastCall]).toEqual(['settings', true, ['rules']]);
