@@ -1,14 +1,14 @@
 // What the balance is held against (docs/product/games/hex-defense.md, Balance). A level is measured once; each target
-// reads the measure and says whether it is met. "Dễ" and "Khó" are the enemies' health times 0.5 and 1.5.
+// reads the measure and says whether it is met.
 import { isShooterKind, type TowerKind } from '../content/units.ts';
 import type { Hurry, Lean } from './player.ts';
-
-export const EASY = 0.5;
-export const HARD = 1.5;
+import { EASY_WINS, HARD_WINS } from './strength.ts';
 
 /** How far from the wish the ordinary player's wins may be, and how often the good one wins at least; of 100 games. */
 export const AS_WISHED = 10;
 export const NEARLY_ALWAYS = 98;
+/** How often who is good wins at "Khó" at least. */
+const MOSTLY = 60;
 
 /** For each kind that a level opens. */
 type ByKind = Readonly<Partial<Record<TowerKind, number>>>;
@@ -20,12 +20,15 @@ export interface Measure {
   readonly place: string;
   readonly wish: number;
   readonly strength: number;
+  /** "Dễ" and "Khó", in percent of that strength. */
+  readonly grades: { readonly easy: number; readonly hard: number };
   readonly wins: {
     readonly weakAtEasy: number;
     readonly weak: number;
     readonly ordinary: number;
     readonly ordinaryAtHard: number;
     readonly good: number;
+    readonly goodAtHard: number;
   };
   /** Of the ordinary player's wins, those without a life lost. */
   readonly clean: number;
@@ -80,7 +83,20 @@ export const TARGETS: readonly Target[] = [
   },
   {
     name: 'the weak player wins 85 at "Dễ", but for the last chapter',
-    missed: each((one) => chapter(one) < LAST_CHAPTER && one.wins.weakAtEasy < 85 && `${one.wins.weakAtEasy}`),
+    missed: each(
+      (one) => chapter(one) < LAST_CHAPTER && one.wins.weakAtEasy < 100 * EASY_WINS && `${one.wins.weakAtEasy}`,
+    ),
+  },
+  {
+    name: 'the ordinary player wins 10 to 25 of 100 at "Khó"',
+    missed: each(
+      ({ wins: { ordinaryAtHard: wins } }) =>
+        (wins < 100 * HARD_WINS.least || wins > 100 * HARD_WINS.most) && `${wins}`,
+    ),
+  },
+  {
+    name: `the good player wins at least ${MOSTLY} of 100 at "Khó"`,
+    missed: each(({ wins }) => wins.goodAtHard < MOSTLY && `${wins.goodAtHard}`),
   },
   {
     name: 'good wins at least as often as ordinary, and ordinary as weak',

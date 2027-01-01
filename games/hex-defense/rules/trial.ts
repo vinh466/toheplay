@@ -69,8 +69,8 @@ export function createTrials(level: Level): Trials {
       const wave = waveAhead(level, state);
       const { kind, level: towerLevel, aim } = tower;
       const stand: Stand = { q: hex.q, r: hex.r, kind, level: towerLevel, player: 0, form, ...(aim && { aim }) };
-      const of = JSON.stringify([wave, stand]);
-      if (shown?.of !== of) shown = { of, film: filmOf(level, wave, stand) };
+      const of = JSON.stringify([wave, stand, state.grade]);
+      if (shown?.of !== of) shown = { of, film: filmOf(level, wave, stand, state.grade) };
       return shown.film;
     },
     worthOf(state, hex, kind, towerLevel, form) {
@@ -98,7 +98,7 @@ export function createTrials(level: Level): Trials {
       // A form may reach farther than any tower without one, or its shot may fly on.
       const ways = waysOf(level, hex, range, Math.max(WATCHED, range, (form && formOf(form).line) ?? 0));
       const past = (towers: readonly Stand[], line: Line, on: readonly Stretch[], health: number) => {
-        const key = JSON.stringify([line, on, towers]);
+        const key = JSON.stringify([line, on, towers, health]);
         const known = kept.get(key);
         if (known !== undefined) return known;
         const loss = lost(level, wave, towers, on, line, health);
@@ -107,7 +107,7 @@ export function createTrials(level: Level): Trials {
       };
       const count = (line: Line) => {
         if (!ways) return 0;
-        const health = healthOf(level, wave, LINES[line].enemy);
+        const health = healthOf(level, wave, LINES[line].enemy, state.grade);
         // Where a gate has several roads nobody knows which one the first of a line takes: each as often as another.
         const gains = ways.map((_, i) => {
           const on = [...ways.slice(i), ...ways.slice(0, i)];

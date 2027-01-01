@@ -8,6 +8,7 @@
     "name": { "vi": "Đảo nhỏ", "en": "Little island" },
     "hint": { "vi": "Bắt đầu từ đâu?", "en": "Where to start?" }
   },
+  "grades": { "easy": 48, "hard": 204 },
   "play": {
     "land": [
       ".#..t..",

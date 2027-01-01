@@ -123,7 +123,7 @@ export async function openAndLeave(times: number, models: string): Promise<Leavi
       hud: { boxOf: () => undefined, focus: () => false, glide: () => ({ x: 0, y: 0 }) },
       ...{ all: () => [], isOnLand: () => true, isAwake: () => true, late: () => late },
       isMissing: () => false,
-      ...{ give: () => {}, say: () => {}, ring: () => {}, changed: () => {} },
+      ...{ give: () => {}, say: () => {}, ring: () => {}, changed: () => {}, grade: () => 'middle' },
     });
     const { acting } = play;
     // It lies over the scene, and over the next one when the models come: whoever made it gives it back.

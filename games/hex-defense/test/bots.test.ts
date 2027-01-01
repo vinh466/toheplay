@@ -8,7 +8,8 @@ import { howFar, practise } from '../bots/practice.ts';
 import { findStrength } from '../bots/strength.ts';
 import { type Measure, TARGETS } from '../bots/targets.ts';
 import { FORM_IDS, formOf } from '../content/forms.ts';
-import { FIRST_LEVEL } from '../content/levels.ts';
+import { HEALTH } from '../content/grades.ts';
+import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
 import { type EnemyKind, type ShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { type Command, command, newGame, step, type Tower } from '../rules/game.ts';
 import { type Hex, lengthSquared } from '../rules/hex.ts';
@@ -330,17 +331,11 @@ describe('the search for a strength', () => {
 const MISSED = {
   'the good player always wins (98 of 100)': ['3.2 bon-cua: 66', '3.4 hai-cang: 96'],
   'the weak player wins 85 at "Dễ", but for the last chapter': [
-    '1.1 first: 79',
-    '1.3 nga-ba: 78',
-    '2.3 duong-tach: 81',
-    '2.1 doi-bac-thang: 83',
-    '2.2 song-cau: 63',
-    '2.4 hem-nui: 73',
-    '3.1 quan-dao: 77',
-    '3.2 bon-cua: 52',
-    '3.3 cau-dai: 73',
-    '3.4 hai-cang: 58',
+    '2.2 song-cau: 82',
+    '3.2 bon-cua: 65',
+    '3.4 hai-cang: 75',
   ],
+  'the good player wins at least 60 of 100 at "Khó"': ['3.2 bon-cua: 25'],
   'good wins at least as often as ordinary, and ordinary as weak': ['3.2 bon-cua: 66, 70, 4'],
   // The waves of the first level with last forms are for a third time what bows alone hold in fewer than half of the games;
   // now frost alone does in more, and cannons alone hold it at "Khó", which comes with the level's neighbours.
@@ -360,7 +355,10 @@ describe('what the lab wrote down (test/balance.json)', () => {
     expect(found.levels.map(({ id, place, wish }) => [id, place, wish])).toEqual(
       TRIES.map(({ id, place, wish }) => [id, place, wish]),
     );
-    expect(found.levels.find(({ id }) => id === FIRST_LEVEL.id)?.strength, again).toBe(FIRST_LEVEL.strength);
+    for (const { id, strength, grades } of LEVELS) {
+      const own = found.levels.find((one) => one.id === id);
+      expect([id, own?.strength, own?.grades], again).toEqual([id, strength, { ...HEALTH, ...grades }]);
+    }
   });
 
   it('misses no target but those we know of', () => {

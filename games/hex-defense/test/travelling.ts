@@ -230,6 +230,26 @@ async function theEnd(page: Page, hand: Hand): Promise<void> {
   expect(await leaves(), 'settings, title, out').toBe(2);
 }
 
+/** "Khó" is chosen on the plate: it is remembered, the game is that strong, and its lamp burns when the keep was held. */
+async function atHard(page: Page, hand: Hand): Promise<void> {
+  const isOn = (id: string) => page.locator(`#grade-${id}`).getAttribute('aria-pressed');
+  await press(page, 'pause');
+  await press(page, 'islands');
+  await has(page, 'harbour');
+  await clears(page);
+  expect([await isOn('easy'), await isOn('middle'), await isOn('hard')]).toEqual(['false', 'true', 'false']);
+  await press(page, 'grade-hard');
+  await expect.poll(() => isOn('hard')).toBe('true');
+  expect(await isOn('middle')).toBe('false');
+  await press(page, 'sail');
+  // One more than holds this wave at "Vừa".
+  for (let i = 0; i < 3; i++) await build(page, hand);
+  expect(await kept(page)).toMatchObject({ grade: 'hard', game: { level: 'first', grade: { id: 'hard' } } });
+  await press(page, 'wave');
+  await expect(page.locator('#next'), 'it was won').toHaveCount(1, A_WALK);
+  expect((await kept(page)).lamps).toEqual({ first: ['held', 'whole', 'hard'] });
+}
+
 async function lost(page: Page): Promise<void> {
   await press(page, 'wave');
   await expect(page.locator('#again')).toHaveCount(1, A_WALK);
@@ -292,7 +312,8 @@ async function overTheSea(page: Page, hand: Hand): Promise<void> {
   const box = await page.locator('.sea').boundingBox();
   if (!box) throw new Error('no sea');
   const isUpright = box.height > box.width;
-  const from = { x: box.width * 0.3, y: box.height * (isUpright ? 0.2 : 0.3) };
+  // Beside the names, which are buttons.
+  const from = { x: box.width * (isUpright ? 0.1 : 0.3), y: box.height * (isUpright ? 0.2 : 0.3) };
   // Upright the way goes up, so the sea is drawn down for what comes next; lying to the left for what was before.
   const ways = [0.05, 0.1, 0.16, 0.22].map((by) =>
     isUpright ? { x: from.x, y: from.y + by * box.height } : { x: from.x + by * box.width, y: from.y },
@@ -722,6 +743,7 @@ const TRAVELS: readonly Walk[] = [
   ['a level that goes on', { levels: 16, save: held(['first']) }, {}, goesOn],
   ['the first time', { levels: 16 }, {}, theFirstTime],
   ['the end of a level', { levels: 16, waves: 1 }, {}, theEnd],
+  ['at another strength', { levels: 16, waves: 1 }, {}, atHard],
   ['a level that is lost', { levels: 16, waves: 2, lives: 2 }, {}, lost],
   ['the islands by keys', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, byKeysAlone],
   ['over the sea', { levels: 16, save: held(IDS.slice(0, 11)) }, {}, overTheSea],

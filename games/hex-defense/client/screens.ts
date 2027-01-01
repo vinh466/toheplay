@@ -1,6 +1,9 @@
 // What the screens that come after the first picture show of the open game and of the way so far: it joins the campaign,
 // the rules and the words into the lists of hud/journey.ts. Pure. In the late file (late.ts).
+import type { GradeId } from '../content/grades.ts';
+import { lampsAt } from '../content/lamps.ts';
 import type { State } from '../rules/game.ts';
+import { gradeIn } from '../rules/grade.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { hourOf } from '../rules/light.ts';
@@ -32,18 +35,21 @@ export interface Sailed extends Way {
   readonly picked: number;
   /** To leave the game under way was asked for, and asked back. */
   readonly isSure: boolean;
+  /** The strength that is chosen for this island. */
+  readonly grade: GradeId;
   /** Where each name belongs on the glass, and where the sea goes on. */
   readonly places: readonly Thing['at'][];
   readonly note: string;
 }
-export function sailing({ levels, lamps, level, state, picked, isSure, places, note }: Sailed, copy: Copy): Thing[] {
+export function sailing(sailed: Sailed, copy: Copy): Thing[] {
+  const { levels, lamps, level, state, picked, isSure, grade, places, note } = sailed;
   const { locale } = copy;
   const isles = islandsOf(levels, lamps, state).map(({ level: { text }, isOpen, lamps: own }, i) => ({
     ...{ name: text?.name[locale], hint: text?.hint[locale] ?? '', isOpen, lamps: own, at: places[i] },
   }));
-  const wave = { wave: waveAt(level, state), waves: level.waves.length };
+  const wave = { wave: waveAt(level, state), waves: level.waves.length, grade: gradeIn(state) };
   const under = isUnderWay(state) ? { index: levels.indexOf(level), ...wave } : undefined;
-  return islands({ isles, picked, under, isSure, beyond: places[isles.length], note }, copy);
+  return islands({ isles, picked, under, isSure, grade, beyond: places[isles.length], note }, copy);
 }
 
 export interface Over extends Omit<Way, 'lamps'> {
@@ -59,6 +65,7 @@ export function ended({ levels, isAll, level, state }: Over, isCounted: boolean,
   return ending(
     {
       ...{ isWon, lives, wave, waves: level.waves.length, towers: level.towers, lamps: lampsOf(state, level) },
+      winnable: lampsAt(gradeIn(state)),
       // A game without a tally does not know who it was.
       through: tally ? worstOf(gotThrough(tally), MOST_THROUGH) : [],
       // The first is the last to go where there is no room for all.

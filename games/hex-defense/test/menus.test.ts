@@ -29,9 +29,9 @@ function open(first: Screen) {
     hud: { focus: () => true },
     now: () => ({
       ...{ level, state, lamps: { first: ['held'] }, pace: undefined },
-      ...{ levels, isAll: true, isShort: false },
+      ...{ levels, isAll: true, isShort: false, grade: 'middle' },
     }),
-    ...{ more: async () => {}, settle: () => {} },
+    ...{ more: async () => {}, settle: () => {}, choose: () => {} },
     sea: { places: () => [], goTo: () => {} },
     cross: (way, act, to) => {
       crossed.push(to ? `${way} to ${to.id}` : way);

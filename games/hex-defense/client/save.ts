@@ -15,6 +15,7 @@ import { AIMS, type Aim, CALM, type FormId, formOf, type LastForm } from '../con
 import { ENEMIES, type EnemyKind, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { timesOf } from '../rules/deeds.ts';
 import type { State } from '../rules/game.ts';
+import { isGrade } from '../rules/grade.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { type Level, RULES } from '../rules/level.ts';
 import { formsFor, OPTION_IDS, type Options, optionsFor } from '../rules/options.ts';
@@ -34,6 +35,8 @@ export interface Save {
   /** A speed that only a newer game has. It is played at the usual one, and stays in the save until one is chosen. */
   readonly otherSpeed?: number | undefined;
   readonly settings: KeptSettings;
+  /** The strength that was chosen last (content/grades.ts), as it lay in the save: a newer game may have others. */
+  readonly grade?: string | undefined;
   readonly lamps: Lamps;
   readonly game: State | null;
   /** What a newer game added, by its name in the save. */
@@ -49,6 +52,7 @@ export interface Kept extends Save {
 
 type Raw = Record<string, unknown>;
 const isRecord = (value: unknown): value is Raw => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isName = (value: unknown): value is string => typeof value === 'string' && /^[a-z-]{1,20}$/.test(value);
 const whole = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 const isHex = (value: unknown): boolean =>
   isRecord(value) && Number.isSafeInteger(value.q) && Number.isSafeInteger(value.r);
@@ -105,6 +109,7 @@ export function isState(value: unknown, level: Level): value is State {
     value.gold.length === 1 &&
     value.gold.every(whole) &&
     areOptions(value.options, options) &&
+    (value.grade === undefined || isGrade(value.grade)) &&
     (options?.each !== 'once' || new Set(taken).size === taken.length) &&
     every(
       value.towers,
@@ -188,7 +193,7 @@ const MOST_LETTERS = 8000;
 /** The game's own share of what the hub takes (docs/product/games/hex-defense.md, budgets). */
 const MOST_SAVED = 16 * 1024;
 
-const OWN: readonly string[] = ['version', 'rules', 'speed', 'settings', 'lamps', 'hash', 'game'];
+const OWN: readonly string[] = ['version', 'rules', 'speed', 'settings', 'grade', 'lamps', 'hash', 'game'];
 /** As this save may hold: no number but whole ones, however deep it lies. */
 const isPlain = (value: unknown): boolean =>
   typeof value === 'number'
@@ -219,6 +224,7 @@ export function readSave(raw: unknown, levels: readonly Level[]): Kept {
   const own = {
     ...{ speed: speed ?? 1, settings, beside },
     ...(speed === undefined && Number.isFinite(raw.speed) && { otherSpeed: raw.speed as number }),
+    ...(isName(raw.grade) && { grade: raw.grade }),
   };
   const lamps = readLamps(raw.lamps);
   const old = isRecord(raw.game) ? raw.game : undefined;
@@ -236,6 +242,7 @@ export function readSave(raw: unknown, levels: readonly Level[]): Kept {
             options: isRecord(old.options) ? (old.options as unknown as Options) : undefined,
             phase: 'won',
             lives: old.lives,
+            grade: old.grade,
           },
           level,
         )
@@ -252,11 +259,12 @@ export function readSave(raw: unknown, levels: readonly Level[]): Kept {
 }
 
 export function writeSave(save: Save, levels: readonly Level[]): JsonValue {
-  const { speed, otherSpeed, settings, lamps, game, beside, stranded } = save;
+  const { speed, otherSpeed, settings, grade, lamps, game, beside, stranded } = save;
   const hash = game && levels.find(({ id }) => id === game.level)?.hash;
   return {
     ...beside,
     ...{ version: 3, rules: RULES, speed: otherSpeed ?? speed, settings, lamps, hash: hash ?? null, game },
+    ...(grade !== undefined && { grade }),
     ...stranded,
   } as unknown as JsonValue;
 }

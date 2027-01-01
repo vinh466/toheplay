@@ -48,6 +48,8 @@ export type Place =
   | 'tip'
   | 'isle'
   | 'more'
+  /** How strong the enemies shall be, on the plate of an island. */
+  | 'grade'
   /** What one's towers do (figures.ts), over the small map. */
   | 'meter';
 
@@ -166,6 +168,8 @@ export interface Thing {
   readonly says?: string;
   /** It can be pressed; `off`: it is there, but leads nowhere now. */
   readonly press?: 'on' | 'off';
+  /** Of several of which one holds: whether it is this one. */
+  readonly isOn?: boolean;
   /** It is not there, and its place stays free, so that its neighbours do not move under a finger. */
   readonly isGone?: boolean;
   /** Another number than before is bad news: it turns red for a moment. */
@@ -338,6 +342,8 @@ export function playing(now: Seen, copy: Copy): Thing[] {
 export interface Resting {
   readonly wave: number;
   readonly waves: number;
+  /** The strength of the game, as it follows the wave; nothing where it goes without saying. */
+  readonly named?: string;
   readonly isMuted: boolean;
   /** The player asked for a new game, and was asked back whether this one may go. */
   readonly isSure: boolean;
@@ -345,9 +351,9 @@ export interface Resting {
   readonly trouble?: string | undefined;
 }
 
-export function pause({ wave, waves, isMuted, isSure, trouble }: Resting, copy: Copy): Thing[] {
+export function pause({ wave, waves, named = '', isMuted, isSure, trouble }: Resting, copy: Copy): Thing[] {
   const words = copy.pause;
-  const at = wave > 0 ? `${copy.waveOf(wave, waves)}. ` : '';
+  const at = wave > 0 ? `${copy.waveOf(wave, waves)}${named}. ` : '';
   const cell = (id: string, icon: Icon, name: string, tone: Tone = 'tile'): Thing => ({
     id,
     place: 'around',

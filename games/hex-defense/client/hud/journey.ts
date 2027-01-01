@@ -1,10 +1,12 @@
 // The screens around a game, each a list of things as in what.ts: the islands, the end of a level, what the next wave
 // brings, and a step of the lesson. They come after the first picture, with where they stand (journey-where.ts) and how
 // they look (journey-paint.ts). Pure: they are told what there is, and know no save and no flow.
+import { GRADES, type GradeId } from '../../content/grades.ts';
 import { LAMPS, type Lamp } from '../../content/lamps.ts';
 import type { EnemyKind, TowerKind } from '../../content/units.ts';
 import type { Copy } from '../ui/copy.ts';
 import { JOURNEY_WORDS } from '../ui/journey-words.ts';
+import { TITLE_WORDS } from '../ui/title-words.ts';
 import { natureOf } from './foes.ts';
 import type { Icon } from './icons.ts';
 import type { Tone } from './skins.ts';
@@ -35,8 +37,10 @@ export type JourneyFace =
       readonly isPicked: boolean;
     }
   | { readonly as: 'sum'; readonly text: string }
-  /** The plate of the chosen island. */
-  | { readonly as: 'harbour'; readonly name: string; readonly hint: string }
+  /** The plate of the chosen island. `about`: what the chosen strength means; nothing where there is none to choose. */
+  | { readonly as: 'harbour'; readonly name: string; readonly hint: string; readonly about: string }
+  /** One of the strengths, side by side: which of how many, and the one that is chosen, both from 0. */
+  | { readonly as: 'grade'; readonly text: string; readonly at: number; readonly of: number; readonly chosen: number }
   /** How it ended. */
   | { readonly as: 'ending'; readonly title: string; readonly lines: readonly string[]; readonly about: string }
   /** `order`: they light one after the other. */
@@ -77,15 +81,20 @@ export interface Sailing {
   readonly isles: readonly Isle[];
   readonly picked: number;
   /** The game that is under way, and on which of them. */
-  readonly under: { readonly index: number; readonly wave: number; readonly waves: number } | undefined;
+  readonly under:
+    | { readonly index: number; readonly wave: number; readonly waves: number; readonly grade: GradeId }
+    | undefined;
   /** To leave that game was asked for, and asked back. */
   readonly isSure: boolean;
+  /** The strength that is chosen for the picked one: of the game under way, or of the next. */
+  readonly grade: GradeId;
   /** Where the sea goes on after the last one. */
   readonly beyond: Thing['at'];
   readonly note: string;
 }
 
-export function islands({ isles, picked, under, isSure, beyond, note }: Sailing, copy: Copy): Thing[] {
+export function islands(sailing: Sailing, copy: Copy): Thing[] {
+  const { isles, picked, under, isSure, grade, beyond, note } = sailing;
   const words = JOURNEY_WORDS[copy.locale];
   const nameOf = (index: number) => isles[index]?.name ?? words.land(index + 1);
   const here = isles[picked];
@@ -96,7 +105,7 @@ export function islands({ isles, picked, under, isSure, beyond, note }: Sailing,
 
   let sail: Thing = button('sail', 'play', words.enter);
   if (!here.isOpen) sail = button('sail', 'lock', words.closed, { tone: 'off', isOff: true });
-  else if (under?.index === picked)
+  else if (under?.index === picked && under.grade === grade)
     sail = button('sail', 'play', words.on, { line: words.wave(under.wave, under.waves) });
   else if (under && isSure) {
     const line = words.dropped(nameOf(under.index), under.wave, under.waves);
@@ -104,6 +113,18 @@ export function islands({ isles, picked, under, isSure, beyond, note }: Sailing,
   } else if (here.lamps.length > 0) sail = button('sail', 'again', words.again);
 
   const hint = here.isOpen ? here.hint : words.opens(nameOf(picked - 1));
+  const isHardLit = here.lamps.includes('hard');
+  const names = TITLE_WORDS[copy.locale].grades;
+  const grades = GRADES.map(
+    (id, at): Thing => ({
+      id: `grade-${id}`,
+      place: 'grade',
+      face: { as: 'grade', text: names[id], at, of: GRADES.length, chosen: GRADES.indexOf(grade) },
+      says: `${names[id]}. ${words.grade[id](isHardLit)}`,
+      press: 'on',
+      isOn: id === grade,
+    }),
+  );
   const told = [words.place(picked + 1, isles.length), nameOf(picked), hint, lampsOf(here)]
     .filter(Boolean)
     .join('. ')
@@ -123,13 +144,19 @@ export function islands({ isles, picked, under, isSure, beyond, note }: Sailing,
       return [{ id: `isle-${i}`, place: 'isle', face, says, press: 'on', at }];
     }),
     ...(beyond ? [{ id: 'soon', place: 'isle', face: SOON(words.soon), at: beyond } as const] : []),
-    { id: 'harbour', place: 'head', face: { as: 'harbour', name: nameOf(picked), hint }, says: told },
+    {
+      id: 'harbour',
+      place: 'head',
+      face: { as: 'harbour', name: nameOf(picked), hint, about: here.isOpen ? words.grade[grade](isHardLit) : '' },
+      says: told,
+    },
     ...(isles.length > 1
       ? [
           small('before', 'corner', 'back', words.before, picked === 0 ? 'off' : 'on'),
           small('after', 'corner', 'next', words.after, picked === isles.length - 1 ? 'off' : 'on'),
         ]
       : []),
+    ...(here.isOpen ? grades : []),
     sail,
   ];
 }
@@ -141,6 +168,8 @@ export interface Ended {
   readonly wave: number;
   readonly waves: number;
   readonly lamps: readonly Lamp[];
+  /** Those this game could have won. */
+  readonly winnable: readonly Lamp[];
   /** Who got through, the worst first. */
   readonly through: readonly { readonly kind: EnemyKind; readonly count: number }[];
   readonly towers: readonly TowerKind[];
@@ -155,7 +184,7 @@ export interface Ended {
 }
 
 export function ending(ended: Ended, copy: Copy): Thing[] {
-  const { isWon, lives, wave, waves, lamps, free, through, towers, isLast, next, more = [] } = ended;
+  const { isWon, lives, wave, waves, lamps, winnable, free, through, towers, isLast, next, more = [] } = ended;
   const words = JOURNEY_WORDS[copy.locale];
   const title = isWon ? copy.won : copy.lost;
   const line = isWon ? copy.wonLine(lives, waves) : copy.lostLine(wave);
@@ -166,7 +195,7 @@ export function ending(ended: Ended, copy: Copy): Thing[] {
   return [
     { id: 'ending', place: 'head', face: { as: 'ending', title, lines, about }, says: [title, ...lines].join(' ') },
     ...(isWon
-      ? (free ? [] : LAMPS).map((lamp, order): Thing => {
+      ? (free ? [] : winnable).map((lamp, order): Thing => {
           const isLit = lamps.includes(lamp);
           const says = `${words.lamp[lamp]}: ${isLit ? words.lit : words.unlit}`;
           return {

@@ -8,6 +8,7 @@
     "name": { "vi": "Ngã ba đêm", "en": "Fork by night" },
     "hint": { "vi": "Trước chỗ hai đường nhập một, hay sau?", "en": "Before two roads join, or after?" }
   },
+  "grades": { "easy": 32 },
   "play": {
     "land": [
       "                 ",

@@ -106,8 +106,8 @@ export function openText(text: string): Opened | { readonly trouble: Trouble } {
 }
 
 const KNOWN = ['format', 'version', 'rules', 'id', 'hash', 'play', 'draft'];
-/** Known to the game, and not edited here: what a level is called for its players. */
-const UNEDITED = ['text'];
+/** Known to the game, and not edited here: what a level is called for its players, and how strong "Dễ" and "Khó" are. */
+const UNEDITED = ['text', 'grades'];
 function besideIn(raw: Readonly<Record<string, unknown>>): Pick<Document, 'beside'> {
   const all = Object.entries(raw);
   if (all.every(([name]) => KNOWN.includes(name))) return {};

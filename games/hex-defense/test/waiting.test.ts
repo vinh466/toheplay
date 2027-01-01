@@ -38,8 +38,9 @@ function open(first: Screen, sea = { ...nothing }) {
     hud: { focus: (id) => focused.push(id) > 0 },
     now: () => ({
       ...{ level, state: newGame(level), lamps: {}, pace: undefined },
-      ...{ levels: sea.isHere ? levels : [level], isAll: sea.isHere, isShort: sea.isShort },
+      ...{ levels: sea.isHere ? levels : [level], isAll: sea.isHere, isShort: sea.isShort, grade: 'middle' },
     }),
+    choose: () => {},
     more: async () => {
       sea.asked += 1;
       await sea.comes;

@@ -3,6 +3,7 @@
 // to whoever shows them. The form is explained in docs/architecture/packs-and-studio.md §2.
 import { ENEMIES, type EnemyKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { calledBy } from './deeds.ts';
+import { type Grades, readGrades } from './grade.ts';
 import { type LandFault, readMap } from './land.ts';
 import type { GameMap, Gate } from './map.ts';
 import { type MapOptions, readOptions } from './options.ts';
@@ -50,6 +51,8 @@ export interface Level {
   readonly look: Look;
   /** Last forms and aims, and who chooses; without it there are none. */
   readonly options?: MapOptions;
+  /** How strong "Dễ" and "Khó" are here, where not as everywhere (content/grades.ts). The lab finds these too. */
+  readonly grades?: Grades;
   /** What people call it. A level that is only tried has none yet. */
   readonly text?: LevelText;
 }
@@ -99,7 +102,7 @@ export function readLevel(raw: unknown): Read {
   if ((raw.version as number) > FORM) return { faults: [{ code: 'newer-form' }] };
   const faults: LandFault[] = [];
   const read = reader((path) => faults.push({ code: 'field', path }));
-  const top = read.record(raw, '', ['format', 'version', 'rules', 'id', 'hash', 'play'], ['draft', 'text']);
+  const top = read.record(raw, '', ['format', 'version', 'rules', 'id', 'hash', 'play'], ['draft', 'text', 'grades']);
   read.whole(top.version, 'version', 1, FORM);
   // Nor are rules this game does not have yet.
   if (read.whole(top.rules, 'rules', 1, 1_000_000) > RULES) {
@@ -122,8 +125,9 @@ export function readLevel(raw: unknown): Read {
   const look = readLook(read, play.look);
   const options = play.options === undefined ? {} : { options: readOptions(read, play.options) };
   const text = top.text === undefined ? {} : { text: readText(read, top.text) };
+  const grades = top.grades === undefined ? {} : { grades: readGrades(read, top.grades) };
   if (faults.length > 0) return { faults };
-  return { level: { id, hash, map, waves, strength, gold, lives, towers, look, ...options, ...text } };
+  return { level: { id, hash, map, waves, strength, gold, lives, towers, look, ...options, ...grades, ...text } };
 }
 
 function readText(read: Reader, value: unknown): LevelText {
@@ -174,11 +178,11 @@ function readLook(read: Reader, value: unknown): Look {
 }
 
 /**
- * What a level's hash is taken of: the whole file but the hash itself, the draft and the words, names in order, no
- * spaces. Another name for a land changes no game on it.
+ * What a level's hash is taken of: the whole file but the hash itself, the draft, the words and the numbers of "Dễ" and
+ * "Khó", names in order, no spaces. Another name for a land changes no game on it, and a game has its number with it.
  */
 export function canonical(file: Readonly<Record<string, unknown>>): string {
-  const { hash: _hash, draft: _draft, text: _text, ...rest } = file;
+  const { hash: _hash, draft: _draft, text: _text, grades: _grades, ...rest } = file;
   return JSON.stringify(rest, (_name, value: unknown) =>
     isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value,
   );
