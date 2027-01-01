@@ -136,3 +136,6 @@ As fast as the machine is, nothing but cloud:
   stand-ins that throw, as for the parts left out by S1, takes the script from 218.6 to 210.8 kB (measured before S1);
   first see which of them it touches with our files.
 - **On a square window** an islet may still lie under the title.
+
+**S11, done by the master:** `poster` and `cover` are taken from the game's own scene by `node tools/pictures.ts`: the
+night level, lamps, a crowd on two roads, two last forms. To be taken again when the look changes.
