@@ -130,3 +130,18 @@ jobs:
           name: results ${{ matrix.name }}
           path: /tmp/toheplay-*-results
           if-no-files-found: ignore
+
+  # The one name the rule on main asks for: which suites run goes with the change, so their own names cannot be asked
+  # for. `always`, for a job that is skipped counts as passed: after a failure or a cancelled run this one says no.
+  ci-green:
+    needs: [plan, verify, stack, suites]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "$RESULTS"
+          [ "$PLAN" = success ] && ! grep -qE 'failure|cancelled' <<<"$RESULTS"
+        env:
+          PLAN: ${{ needs.plan.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}

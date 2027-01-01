@@ -210,11 +210,16 @@ checks.
 | `ci.yml` | `verify`; the compose file and both Caddyfiles; conformance: the games, the self-test in each browser; each game's own checks, a machine for each of its scripts `engines:<name>`; the hub's end-to-end suite in four: each browser in two halves |
 | `delivery.yml` | the images, the chart, what a release would push; then the release on a throwaway cluster |
 
+- **Nothing comes into `main` before it is green** (owner, 2027-01-01: "ok bật quy tắc CI xanh cho main đi", switch on
+  the rule of a green CI for main). GitHub's rule on `main` asks for a pull request and for two checks, `ci-green` and
+  `delivery-green`, each of which says yes only when nothing in its workflow failed or was stopped. Nobody is excepted.
+  A new job goes into the `needs` of one of them, or nobody waits for it.
 - **Which suites a change needs** is `scripts/ci-plan.ts`; `DRAFT=true node scripts/ci-plan.ts origin/main` prints it.
 - **A job that is not done after 20 minutes** is stopped and counts as failed; the longest takes 9. A machine of
   GitHub's that hangs would otherwise hold the answer for hours.
 - **A newer commit** of a pull request stops the checks of the older one, and so does marking it ready. Where both came
-  at once, a red `matrix.name` stays in the list: the run that was stopped, not a check that failed.
+  at once, a red `matrix.name` or `ci-green` stays in the list: the run that was stopped, not a check that failed.
+  `gh run rerun <run>` mends it.
 - **All open pull requests at once:** `gh workflow run ci.yml --ref main -f together=true` joins them and runs what they
   can break. What it is for: [Side by side](working-with-agents.md#side-by-side).
 - **A test that is not steady:** `gh workflow run ci.yml --ref <branch> -f repeat=5` runs each end-to-end test five
