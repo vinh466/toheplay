@@ -1,6 +1,6 @@
 // node --test scripts/uat-secrets.test.ts
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -39,5 +39,9 @@ test('what this machine knows is kept for its owner alone', (t) => {
   };
   keepOutside(file, outside);
   assert.deepEqual(readOutside(file), outside);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  // Also when somebody had begun the file by hand.
+  chmodSync(file, 0o664);
+  keepOutside(file, outside);
   assert.equal(statSync(file).mode & 0o777, 0o600);
 });

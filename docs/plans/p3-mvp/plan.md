@@ -181,6 +181,7 @@ Decided on 2026-12-28 ([ADR-0014](../../decisions/0014-a-frame-for-many-games.md
 | --- | --- | --- | --- |
 | [`easy-to-extend`](packets/easy-to-extend.md) | T2 | — | REQ-GAMES-017. A weaker agent adds a game, an island, an enemy or a tower, cheaply: nothing named by hand, `pnpm new-game`, commands that say what is missing, short recipes, lanes. Was `game-frame`; asked for by the owner on 2027-01-01. |
 | [`uat-stack`](packets/uat-stack.md) | T3 (decided) | — | What is merged, on a Docker stack that stays, as prod would run it ([ADR-0020](../../decisions/0020-uat-and-dev-on-this-machine.md)); with it the one list of games of `game-frame`. |
+| [`uat-public`](packets/uat-public.md) | T3 (decided) | `uat-stack` | `uat` on the internet at `toheplay.io.vn`, with prod's Google client and secrets ([ADR-0021](../../decisions/0021-uat-at-the-main-domain.md)). |
 | [`dev-form`](packets/dev-form.md) | T3 (decided) | — | A change seen in seconds in the real hub, a tool with which an agent plays there and on `uat`, scenes to begin at, a quick check. |
 | `game-delivery` | T2 | — | The SDK keeps `pause` and `settings` until the game listens; the games host compresses; a pull request runs conformance only for the games it can change, `main` for all. |
 | `hub-stage` | T3 for the manifest (decided) | — | The hub's new look ([Q-031](../../questions.md#q-031-which-look-does-the-hub-take)) and the first part of flow A: the last game on the stage, the others as tiles; `poster` and `logo` in the manifest; the look's standard as a test. |

@@ -1,7 +1,7 @@
 // What the public uat takes from outside this machine (ADR-0021): prod's sign-in client and identity code key, from
 // Infisical. They are kept in the stack's keys.json too, so it starts again while Infisical cannot be reached. No value
 // is ever printed. Tests: scripts/uat-secrets.test.ts.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /** What this machine must know first, one line each in a file outside git: `pnpm uat public setup` asks for it. */
@@ -29,6 +29,8 @@ export const missing = (outside: Partial<Outside>): (keyof Outside)[] =>
 export function keepOutside(file: string, outside: Outside): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const lines = Object.entries(outside).map(([name, value]) => `${name}=${value}\n`);
+  // A file that is there keeps its mode when it is written.
+  if (existsSync(file)) chmodSync(file, 0o600);
   writeFileSync(file, lines.join(''), { mode: 0o600 });
 }
 

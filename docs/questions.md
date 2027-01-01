@@ -1132,8 +1132,8 @@ lists those still open.
   to this machine's private address, with a public certificate; 3. Tailscale's own certificate, with a port for each game
   and a hub built for it; 4. our own certificate installed on the phone.
 - **Proposal** `[A]`: 2, after `uat` stands. It needs from the owner a DNS record and a key that may change DNS.
-- **Resolution:** with [Q-073](#q-073-is-there-a-uat-on-this-machine-after-all), by the same words. The record and the
-  key are asked for when `uat` stands.
+- **Resolution:** with [Q-073](#q-073-is-there-a-uat-on-this-machine-after-all), by the same words. On 2027-01-02 the owner
+  went further: `uat` is on the internet, at the main domain ([ADR-0021](decisions/0021-uat-at-the-main-domain.md)).
 
 ### Q-075: May the server side stand on Temporal and RabbitMQ?
 

@@ -3,6 +3,17 @@
 > **On hold.** The owner decides when this runs (2026-12-27, [log](../plans/p3-mvp/log.md)). It was written on 2026-12-19
 > for chart `0.2.0`: read every step again against `main` first, and give `knownGames` in infra pull request #537 every
 > game the release ships.
+>
+> **Since 2027-01-02** steps 3 and 4 and the cluster's row of step 9 are done: v1, its database and its role are gone, and so
+> is everything of it in `vinetic-spaces/infra` (pull request #565). `uat` runs at `toheplay.io.vn` with this runbook's Google
+> client and secrets ([ADR-0021](../decisions/0021-uat-at-the-main-domain.md)). So at go-live:
+>
+> - keep the Google client and the three keys of Infisical, `oidc-client-id` with them: do not make or delete any;
+> - the role, its password and an empty database are made anew in `infra`, as for any app, and so is the namespace with the
+>   credentials of its Infisical identity; then bring over the data of `uat` instead of beginning empty;
+> - the names leave the group of the home gateway in `infra`, and the DNS records are proxied again.
+>
+> The steps below are not rewritten for that yet.
 
 Packet [prod-cutover](../plans/p3-mvp/packets/prod-cutover.md) (M2 of the [P3 plan](../plans/p3-mvp/plan.md)). The
 owner runs every step on prod, Google, Cloudflare, Infisical and GitHub; the master only opens the two pull requests
