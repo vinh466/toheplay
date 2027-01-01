@@ -76,9 +76,9 @@ export const TOWERS: Readonly<Record<ShooterKind, readonly Shooter[]> & Record<L
     { cost: 110, range: cells(2.3), wait: 20, damage: 14, onIce: 100, splash: cells(1.1), slow: 44, flight: 4 },
   ],
   poison: [
-    { ...DART, cost: 80, range: cells(2.2), wait: 36, poison: venom(12) },
-    { ...DART, cost: 80, range: cells(2.4), wait: 32, poison: venom(20) },
-    { ...DART, cost: 130, range: cells(2.7), wait: 28, poison: venom(32) },
+    { ...DART, cost: 80, range: cells(2.2), wait: 36, poison: venom(10) },
+    { ...DART, cost: 80, range: cells(2.4), wait: 32, poison: venom(17) },
+    { ...DART, cost: 130, range: cells(2.7), wait: 28, poison: venom(27) },
   ],
   lamp: [
     { cost: 30, light: cells(2) },
