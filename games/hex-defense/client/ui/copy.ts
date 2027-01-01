@@ -3,6 +3,9 @@ import type { Locale } from '@toheplay/game-sdk';
 import type { EnemyKind, TowerKind } from '../../content/units.ts';
 import type { Side } from '../../rules/entry.ts';
 
+/** A word for each kind there is: a new one without its word is one error here, and not one wherever it is said. */
+const ofEach = <Kind extends string>(words: Readonly<Record<Kind, string>>) => words;
+
 const vi = {
   locale: 'vi' as Locale,
   gold: 'Vàng',
@@ -15,10 +18,10 @@ const vi = {
       : `cổng ${sides.map((side) => ({ left: 'trái', middle: 'giữa', right: 'phải' })[side]).join(' và ')}`,
   counts: (lives: number, gold: number) => `${lives} mạng, ${gold} vàng`,
   waveOf: (wave: number, waves: number) => `Đợt ${wave} trên ${waves}`,
-  enemies: {
+  enemies: ofEach<EnemyKind>({
     ...{ walker: 'Lính', runner: 'Chạy nhanh', brute: 'Khổng lồ', shell: 'Mai cứng' },
     ...{ slime: 'Nhầy con', mother: 'Mẹ Nhầy', boulder: 'Đá Tảng' },
-  } satisfies Record<EnemyKind, string>,
+  }),
   bossComes: (name: string) => `${name} đang tới.`,
   bossFalls: (name: string) => `${name} đã gục.`,
   bossLeft: (name: string, percent: number) => `${name}, còn ${percent} phần trăm máu`,
@@ -27,17 +30,14 @@ const vi = {
   waveOn: (wave: number) => `Đợt ${wave} đang tới. Vẫn xây thêm được.`,
   speed: 'Tốc độ',
   pickCell: 'Chạm một ô cỏ để xây tháp.',
-  towers: { arrow: 'Cung', cannon: 'Pháo', frost: 'Băng', poison: 'Độc', lamp: 'Đèn' } satisfies Record<
-    TowerKind,
-    string
-  >,
-  about: {
+  towers: ofEach<TowerKind>({ arrow: 'Cung', cannon: 'Pháo', frost: 'Băng', poison: 'Độc', lamp: 'Đèn' }),
+  about: ofEach<TowerKind>({
     arrow: 'Bắn nhanh, từng con một.',
     cannon: 'Bắn chậm, trúng cả nhóm, đau hơn khi quái bị băng.',
     frost: 'Làm chậm cả nhóm, trừ quái chạy nhanh.',
     poison: 'Một con mất máu dần dù có giáp, trừ quái chạy nhanh.',
     lamp: 'Soi đường ban đêm, để tháp khác đánh đủ sức.',
-  } satisfies Record<TowerKind, string>,
+  }),
   level: (name: string, level: number) => `${name}, cấp ${level}`,
   highest: 'Cấp cao nhất rồi.',
   /** Between a whole number and what is behind it. */
