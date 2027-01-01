@@ -46,11 +46,10 @@ const isBlunt = (enemy: EnemyKind, { damage, poison }: Shooter) => !poison && 2 
 const isArmoured = (enemy: EnemyKind) => KINDS.some((kind) => isBlunt(enemy, highest(kind)));
 /** Who is there only because another calls. */
 const CALLED = new Set(Object.values(ENEMIES).map(({ deed }) => deed?.does === 'calls' && deed.kind));
-/** Who runs on is out of the hit by the time it falls, or out of reach long before the poison has done its work. */
-const isLate = (enemy: EnemyKind, { splash, flight, poison, range }: Shooter) =>
-  poison ? ENEMIES[enemy].speed * poison.lasts > 2 * range : splash > 0 && ENEMIES[enemy].speed * flight > splash;
-/** It is built to slow, and this one cannot be slowed. */
-const isIdle = (enemy: EnemyKind, { slow }: Shooter) => slow > 0 && ENEMIES[enemy].hold === 0;
+/** Who runs on is out of the hit by the time it falls. */
+const isLate = (enemy: EnemyKind, { splash, flight }: Shooter) => splash > 0 && ENEMIES[enemy].speed * flight > splash;
+/** It is built to slow or to poison, and this one is too quick for it. */
+const isIdle = (enemy: EnemyKind, { slow, poison }: Shooter) => (slow > 0 || poison) && ENEMIES[enemy].hold === 0;
 
 /** `open`: what may be built on this land. Where nothing of that helps, it tells what would. */
 export function natureOf(enemy: EnemyKind, open: readonly TowerKind[] = KINDS): Nature {

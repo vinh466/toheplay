@@ -4,9 +4,9 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { type Crew, crewOf, type Hand, type Job } from '../bots/crew.ts';
 import { type Outcome, playerOf, SKILLS } from '../bots/player.ts';
 import { FORMS } from '../content/forms.ts';
-import { ENEMIES, LIGHT, TOWERS } from '../content/units.ts';
+import { ENEMIES, LIGHT, TOWERS, type TowerKind } from '../content/units.ts';
 import type { Level } from '../rules/level.ts';
-import { tries } from '../test/bench.ts';
+import { tries, withTowers } from '../test/bench.ts';
 
 export const TRIES = tries();
 
@@ -41,7 +41,8 @@ if (!isMainThread && workerData?.role === ROLE) {
   apply(workerData.tweak);
   const players = new Map<string, ReturnType<typeof playerOf>>();
   parentPort?.on('message', ({ id, strength, who, rules, from, count }: Job) => {
-    const player = players.get(id) ?? playerOf(TRIES.find((one) => one.id === id)?.level as Level);
+    const land = TRIES.find((one) => one.id === id)?.level as Level;
+    const player = players.get(id) ?? playerOf(withTowers(land, workerData.open));
     players.set(id, player);
     parentPort?.postMessage(Array.from({ length: count }, (_, i) => player(who, from + i, { ...rules, strength })));
   });
@@ -60,12 +61,16 @@ const handOf =
       worker.postMessage(job);
     });
 
-export function hire(tweak: Tweak = {}): Crew & { readonly dismiss: () => Promise<void> } {
+/** `open`: towers that may be built on every land, though it does not have them. */
+export function hire(
+  tweak: Tweak = {},
+  open: readonly TowerKind[] = [],
+): Crew & { readonly dismiss: () => Promise<void> } {
   // What others on this machine are using is left to them.
   const free = Math.floor(availableParallelism() - (loadavg()[0] ?? 0)) - 2;
   const workers = Array.from(
     { length: Math.max(4, free) },
-    () => new Worker(new URL(import.meta.url), { workerData: { role: ROLE, tweak } }),
+    () => new Worker(new URL(import.meta.url), { workerData: { role: ROLE, tweak, open } }),
   );
   return {
     ...crewOf(workers.map(handOf)),

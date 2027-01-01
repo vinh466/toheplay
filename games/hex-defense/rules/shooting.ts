@@ -30,6 +30,8 @@ const RANKS: Readonly<Record<Aim, (place: Place, from: Hex) => number>> = {
 
 /** Whether frost would change how this one walks. */
 const holds = (foe: Foe): boolean => foe.slow === 0 && ENEMIES[foe.kind].hold > 0;
+/** Who is too quick for frost is so for a dart too: it lets them pass. */
+const escapes = (foe: Foe, { poison }: Shooter): boolean => poison !== undefined && ENEMIES[foe.kind].hold === 0;
 /** In whom there is poison, or soon will be: of two towers that loaded together one would else waste its dart. */
 const poisonedIn = ({ foes, shots }: State): Set<number> =>
   new Set([
@@ -72,6 +74,7 @@ export function shoot(map: GameMap, state: State, events: GameEvent[]): void {
       let bestFresh = false;
       for (const place of places) {
         if (!isNear(place.at, middle, stats.range) || (n > 0 && taken.includes(place))) continue;
+        if (escapes(place.foe, stats)) continue;
         // Whatever its aim, frost first takes those who still walk at full speed and that it can hold, and poison those
         // in whom there is none.
         const fresh = stats.poison ? !poisoned?.has(place.foe.id) : stats.slow > 0 && holds(place.foe);

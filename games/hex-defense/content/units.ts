@@ -57,7 +57,7 @@ const cells = (n: number) => Math.round(n * UNIT);
 /** A dart hits one, and does no more than to leave its poison there. */
 const DART = { damage: 0, onIce: 100, splash: 0, slow: 0, flight: 6 } as const;
 /** At every level it works each second and for as long: a stronger one can take over from a weaker at the same moments. */
-const venom = (damage: number): Poison => ({ damage, every: STEPS_PER_SECOND, lasts: 5 * STEPS_PER_SECOND });
+const venom = (damage: number): Poison => ({ damage, every: STEPS_PER_SECOND, lasts: 8 * STEPS_PER_SECOND });
 
 export const TOWERS: Readonly<Record<ShooterKind, readonly Shooter[]> & Record<LighterKind, readonly Lighter[]>> = {
   arrow: [
@@ -76,9 +76,9 @@ export const TOWERS: Readonly<Record<ShooterKind, readonly Shooter[]> & Record<L
     { cost: 110, range: cells(2.3), wait: 20, damage: 14, onIce: 100, splash: cells(1.1), slow: 44, flight: 4 },
   ],
   poison: [
-    { ...DART, cost: 70, range: cells(2.2), wait: 36, poison: venom(9) },
-    { ...DART, cost: 70, range: cells(2.4), wait: 32, poison: venom(16) },
-    { ...DART, cost: 120, range: cells(2.7), wait: 28, poison: venom(28) },
+    { ...DART, cost: 80, range: cells(2.2), wait: 36, poison: venom(12) },
+    { ...DART, cost: 80, range: cells(2.4), wait: 32, poison: venom(20) },
+    { ...DART, cost: 130, range: cells(2.7), wait: 28, poison: venom(32) },
   ],
   lamp: [
     { cost: 30, light: cells(2) },
@@ -117,7 +117,7 @@ export interface Enemy {
   readonly speed: number;
   /** Taken off each hit; a hit always does at least 1. */
   readonly armour: number;
-  /** How long frost holds it, in percent of what the tower says; 0 is not at all. */
+  /** How long frost holds it, in percent of what the tower says; 0 is not at all, and no dart of poison catches it. */
   readonly hold: number;
   readonly gold: number;
   /** Lives lost when it reaches the keep. */

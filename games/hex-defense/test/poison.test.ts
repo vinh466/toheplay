@@ -154,6 +154,17 @@ describe('a dart', () => {
     until(all, 'shot');
     expect(all.shots[0]?.target, 'all have some: then as it aims').toBe(3);
   });
+
+  it('lets those pass who are too quick for frost, and takes who walks behind them', () => {
+    const quick = [{ along: HERE + 1, kind: 'runner' as const }, { along: HERE }];
+    const state = field(quick, [[spot, 'poison']]);
+    still(state);
+    until(state, 'shot');
+    expect(state.shots.map(({ target }) => target)).toEqual([2]);
+    const alone = field(quick.slice(0, 1), [[spot, 'poison']]);
+    still(alone);
+    for (let i = 0; i < 100; i++) expect(step(LEVEL, alone)).toEqual([]);
+  });
 });
 
 describe('poison at work', () => {
