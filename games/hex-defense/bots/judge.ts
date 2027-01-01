@@ -261,7 +261,7 @@ interface Dosing {
 function dosing(
   column: Column,
   { poison, wait, flight }: Shooter & { readonly poison: Poison },
-  seen: readonly number[],
+  all: readonly number[],
   ice: readonly number[],
   lit: LitPlaces,
   { aimed }: Attention,
@@ -269,17 +269,18 @@ function dosing(
   end: number,
 ): Dosing {
   const { speed, count, gap } = column;
+  // Who would be at the keep before it has worked once is let pass (rules/shooting.ts).
+  const leftAt = (place: number) => ((end - 1 - place) * UNIT) / speed - flight;
+  const seen = all.filter((place) => leftAt(place) >= poison.every);
+  if (seen.length === 0) return { steps: 0, each: 0, lasts: 0 };
   const cells = seen.reduce((sum, i) => sum + 1 + (ice[i] ?? 0), 0);
   const stay = (cells * UNIT) / speed;
   const darts = (aimed * Math.min(followers(count) * gap + stay, count * stay)) / (wait + 1);
   const inDark = lit ? seen.filter((i) => !lit.has(i)).length / seen.length : 0;
   const damage = blowOf(poison.damage, 0, inDark);
   const most = Math.min(poison.lasts / poison.every, Math.ceil(health / damage));
-  // Who is hit close to the keep is there before it has worked often, or at all.
-  const from = (place: number) => {
-    const left = ((end - 1 - place) * UNIT) / speed - flight;
-    return poison.every * Math.max(0, Math.min(most, Math.floor(left / poison.every)));
-  };
+  // Who is hit close to the keep is there before it has worked often.
+  const from = (place: number) => poison.every * Math.min(most, Math.floor(leftAt(place) / poison.every));
   const mean = seen.reduce((sum, i) => sum + from(i), 0) / seen.length;
   return { steps: darts * mean, each: damage / poison.every, lasts: from(seen.at(-1) as number) };
 }

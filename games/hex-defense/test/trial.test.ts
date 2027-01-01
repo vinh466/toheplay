@@ -38,14 +38,10 @@ describe('what a tower is worth at a cell', () => {
 
   it('grows with its level at every cell from which it reaches a road', () => {
     const { worthOf } = createTrials(LEVEL);
-    for (const cell of free(LEVEL).filter((_, i) => i % 5 === 0))
+    for (const cell of free(LEVEL))
       for (const kind of KINDS) {
         const worths = [0, 1, 2].map((level) => all(worthOf(rich(), cell, kind, level)));
-        // Poison comes in whole doses: where a stronger one is more than the last of a line needs, a cell in twenty may
-        // promise a little less than before.
-        const least = TOWERS[kind].some((stats) => 'poison' in stats) ? 0.93 : 1;
-        for (const [i, worth] of worths.entries())
-          expect(worth, `${kind} ${i} on ${hexKey(cell)}`).toBeGreaterThanOrEqual(least * (worths[i - 1] ?? 0));
+        expect(worths, `${kind} on ${hexKey(cell)}`).toEqual(worths.toSorted((a, b) => a - b));
       }
   });
 
@@ -92,6 +88,24 @@ describe('what a tower is worth at a cell', () => {
     expect(told).toBeGreaterThan(0);
     // The trial begins a little before the reach and not at the gate, so one shot may fall otherwise.
     expect(Math.abs((health - least) / health - told) * health).toBeLessThanOrEqual(TOWERS.cannon[0]?.damage ?? 0);
+  });
+
+  it('counts no more than one for each dart where all fall at once, for poison is gone with the one it was in', () => {
+    const waves = [{ ...(LEVEL.waves[0] as Level['waves'][number]), groups: [] }];
+    const [weakest, strongest]: [Level, Level] = [
+      { ...LEVEL, strength: 1, waves },
+      { ...LEVEL, strength: 1_000_000, waves },
+    ];
+    // Less than the poison takes when it first works.
+    expect(healthOf(weakest, 1, 'brute')).toBeLessThan(5);
+    const state: State = { ...rich(strongest), phase: 'wave', wave: 1 };
+    state.towers = [{ ...best, kind: 'poison', level: 2, player: 0, spent: 0, cooldown: 0 }];
+    state.foes = [{ id: 1, kind: 'brute', road: 0, maxHealth: 1e6, health: 1e6, distance: 0, moved: 0, slow: 0 }];
+    let darts = 0;
+    while (state.foes.length > 0) darts += step(strongest, state).filter(({ type }) => type === 'shot').length;
+    const { large } = createTrials(weakest).worthOf(rich(weakest), best, 'poison', 2);
+    expect(large).toBeGreaterThan(1);
+    expect(large).toBeLessThanOrEqual(darts);
   });
 
   it('is what a wave loses, for every tower and form: past one road, on the arms of a road that splits, and at its neck', () => {

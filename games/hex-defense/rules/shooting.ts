@@ -1,6 +1,7 @@
 // Whom a tower takes, and its shot. A part of the step (game.ts).
 import { type Aim, type FormId, formOf, type LastForm, statsOf } from '../content/forms.ts';
 import { ENEMIES, isShooterKind, type Shooter } from '../content/units.ts';
+import { wayOf } from './deeds.ts';
 import type { Foe, GameEvent, State } from './game.ts';
 import { type Hex, isNear, lengthSquared, UNIT } from './hex.ts';
 import { type GameMap, placeOf, roadOf } from './map.ts';
@@ -30,8 +31,12 @@ const RANKS: Readonly<Record<Aim, (place: Place, from: Hex) => number>> = {
 
 /** Whether frost would change how this one walks. */
 const holds = (foe: Foe): boolean => foe.slow === 0 && ENEMIES[foe.kind].hold > 0;
-/** Who is too quick for frost is so for a dart too: it lets them pass. */
-const escapes = (foe: Foe, { poison }: Shooter): boolean => poison !== undefined && ENEMIES[foe.kind].hold === 0;
+/**
+ * Whom a tower that poisons lets pass: who is too quick for frost is so for a dart too, and in who is at the keep before
+ * it worked once it would be wasted.
+ */
+const escapes = ({ foe, left }: Place, { poison, flight }: Shooter): boolean =>
+  poison !== undefined && (ENEMIES[foe.kind].hold === 0 || wayOf(foe, flight + poison.every) >= left);
 /** In whom there is poison, or soon will be: of two towers that loaded together one would else waste its dart. */
 const poisonedIn = ({ foes, shots }: State): Set<number> =>
   new Set([
@@ -74,7 +79,7 @@ export function shoot(map: GameMap, state: State, events: GameEvent[]): void {
       let bestFresh = false;
       for (const place of places) {
         if (!isNear(place.at, middle, stats.range) || (n > 0 && taken.includes(place))) continue;
-        if (escapes(place.foe, stats)) continue;
+        if (escapes(place, stats)) continue;
         // Whatever its aim, frost first takes those who still walk at full speed and that it can hold, and poison those
         // in whom there is none.
         const fresh = stats.poison ? !poisoned?.has(place.foe.id) : stats.slow > 0 && holds(place.foe);

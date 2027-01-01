@@ -15,7 +15,7 @@ import {
   type TowerLevel,
 } from '../content/units.ts';
 import { fall } from './blows.ts';
-import { act, paceOf } from './deeds.ts';
+import { act, wayOf } from './deeds.ts';
 import { type Grade, gradeFor } from './grade.ts';
 import { type Hex, hexKey, sameHex } from './hex.ts';
 import type { Level } from './level.ts';
@@ -348,9 +348,8 @@ export const standsStill = ({ still = 0 }: Foe): boolean => still > CALM;
 
 function walk(map: GameMap, state: State, events: GameEvent[]): void {
   for (const foe of state.foes) {
-    const pace = paceOf(foe);
     const isStill = standsStill(foe);
-    foe.moved = isStill ? 0 : foe.slow > 0 ? pace >> 1 : pace;
+    foe.moved = wayOf(foe, 1);
     foe.distance += foe.moved;
     if (foe.still) foe.still -= 1;
     if (foe.still === 0) delete foe.still;

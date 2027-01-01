@@ -83,6 +83,8 @@ function isHeld({ kind, slow, still, brittle }: Raw, forms: readonly LastForm[])
 /** Whether this is in an enemy, left there by a tower that this level has. */
 const isVenom = (value: unknown, step: number, isOpen: (kind: TowerKind) => boolean): boolean => {
   if (!isRecord(value) || !isLevel(value.kind, value.level) || !isOpen(value.kind as TowerKind)) return false;
+  // No last form poisons.
+  if (value.form !== undefined) return false;
   const { poison } = statsOf(value as unknown as Venom) as Partial<Shooter>;
   const left = (value.until as number) - step;
   const isWhole = [value.fired, value.until, left].every(whole);
@@ -146,7 +148,9 @@ export function isState(value: unknown, level: Level): value is State {
         ((foe.done as number | undefined) ?? 0) <= timesOf(foe.kind as EnemyKind) &&
         isHeld(foe, forms) &&
         (foe.poison === undefined ||
-          isVenom(foe.poison, value.step as number, (kind) => level.towers.includes(kind))) &&
+          // What no frost holds no dart catches.
+          (ENEMIES[foe.kind as EnemyKind].hold > 0 &&
+            isVenom(foe.poison, value.step as number, (kind) => level.towers.includes(kind)))) &&
         (foe.health as number) > 0,
     ) &&
     every(

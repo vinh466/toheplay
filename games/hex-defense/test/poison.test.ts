@@ -1,7 +1,7 @@
 // What a dart leaves in an enemy (content/units.ts, `poison`): so much health each second, for so long, armour or not.
 import { describe, expect, it } from 'vitest';
 import { isState } from '../client/save.ts';
-import { statsOf } from '../content/forms.ts';
+import { CALM, statsOf } from '../content/forms.ts';
 import { ENEMIES, type Poison, rangeOf, type Shooter, TOWERS, type TowerKind } from '../content/units.ts';
 import { command, type Foe, fingerprint, type GameEvent, type State, start, step, type Venom } from '../rules/game.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
@@ -9,8 +9,8 @@ import type { Level } from '../rules/level.ts';
 import { inTheDark, isNight } from '../rules/light.ts';
 import { createTrials } from '../rules/trial.ts';
 import { LINE_IDS } from '../rules/worth.ts';
-import { playBot } from './bot.ts';
-import { at, field, HEALTH, hitsIn, LEVEL, nearest, raise, rich, SPOTS, until } from './field.ts';
+import { playBot, spots } from './bot.ts';
+import { at, away, FIRST, field, HEALTH, hitsIn, LEVEL, nearest, raise, rich, SPOTS, until } from './field.ts';
 import { WITH_POISON } from './known.ts';
 
 const [spot, second, third] = SPOTS as [Hex, Hex, Hex];
@@ -165,6 +165,44 @@ describe('a dart', () => {
     still(alone);
     for (let i = 0; i < 100; i++) expect(step(LEVEL, alone)).toEqual([]);
   });
+
+  it('is for nobody who is at the keep before it worked once, by the pace each really has', () => {
+    const end = FIRST.at(-1) as Hex;
+    const [last] = spots(LEVEL.map).sort((a, b) => away(a, end) - away(b, end)) as [Hex];
+    const { length } = LEVEL.map.roads[0] as { length: number };
+    const { flight } = strong;
+    const ways: Readonly<Record<string, Partial<Foe>>> = {
+      'one who walks freely': {},
+      'one in ice for a while': { slow: 11 },
+      'one in ice all the way': { slow: 90 },
+      'one whom frost stopped': { slow: 90, still: CALM + 9 },
+      'a boss that runs': { kind: 'boulder', done: 1 },
+    };
+    for (const [who, more] of Object.entries(ways)) {
+      const stand = (distance: number, towers: Parameters<typeof field>[1]) => {
+        const state = field([{ along: 0 }], towers);
+        Object.assign(state.foes[0] as Foe, { ...more, distance });
+        return state;
+      };
+      // It walks before the tower looks; then the dart flies, and the poison works for the first time.
+      const walked = stand(0, []);
+      for (let i = 0; i < 1 + flight + every; i++) step(LEVEL, walked);
+      const way = walked.foes[0]?.distance ?? 0;
+      const seen = [way, way + 1].map((left) => {
+        const state = stand(length - left, [[last, 'poison']]);
+        const events = Array.from({ length: 200 }, () => step(LEVEL, state)).flat();
+        return {
+          shots: events.filter(({ type }) => type === 'shot').length,
+          bites: hitsIn(events).length,
+          isThrough: events.some(({ type }) => type === 'leak'),
+        };
+      });
+      expect(seen, who).toEqual([
+        { shots: 0, bites: 0, isThrough: true },
+        { shots: 1, bites: 1, isThrough: true },
+      ]);
+    }
+  });
 });
 
 describe('poison at work', () => {
@@ -265,8 +303,13 @@ describe('a save', () => {
       "of somebody else's": { player: 1 },
       'from nowhere': { from: { q: 0.5, r: 0 } },
       'shot at no time': { fired: null },
+      'of a last form': { form: 'oil' },
+      'of a form nobody knows': { form: 'zzz' },
+      'of a form that is no word': { form: 7 },
     }))
       expect(of(wrong), what).toBe(false);
+    const quick = { ...foe, kind: 'runner', poison };
+    expect(isState({ ...state, foes: [quick] }, LEVEL), 'in one whom no dart catches').toBe(false);
     for (const nothing of [null, 0, [], 'yes'])
       expect(isState({ ...state, foes: [{ ...foe, poison: nothing }] }, LEVEL), `${nothing}`).toBe(false);
     const without: Level = { ...LEVEL, towers: LEVEL.towers.filter((kind) => kind !== 'poison') };
