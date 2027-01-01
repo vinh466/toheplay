@@ -130,6 +130,12 @@ describe('workers', () => {
     expect(parsed.errors).toEqual(['denied']);
   });
 
+  it('tells what the provider said when opencode fails, for it says so nowhere else', () => {
+    const error = { type: 'provider.auth', message: 'Invalid credential', status: 401 };
+    const parsed = parseOpencodeEvents(JSON.stringify({ type: 'error', error }));
+    expect(parsed.errors).toEqual(['Invalid credential (401); `opencode auth login` signs in again']);
+  });
+
   it('gives a Claude scout read tools only, and a build edit tools but never a shell', () => {
     expect(claudeTools('scout')).toEqual(['Read', 'Grep', 'Glob']);
     expect(claudeTools('review')).toEqual(['Read', 'Grep', 'Glob']);

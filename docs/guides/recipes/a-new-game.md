@@ -69,9 +69,17 @@ writes the save to `scenes/peek.json`: read the answer there, and delete the fil
 
 ## 6. Your lane
 
-You change `games/<id>/` and `docs/product/games/<id>.md`; `pnpm new-game` and `pnpm install` wrote the rest. If you need
-a change in `packages/`, `apps/`, `scripts/` or another game, or a test there fails: stop, and say what is missing. Never
-change a check so that it passes.
+`pnpm lane a-new-game <id>` says whether you left it. You write in your game's folder and on its page; `pnpm new-game` and
+`pnpm install` wrote the rest. If you need more, or a test elsewhere fails: stop, and say what is missing.
+
+```lane
+games/<id>/**
+docs/product/games/<id>.md
+pnpm-lock.yaml
+.env.example
+deploy/helm/toheplay/ci/values.yaml
+deploy/cluster/values.yaml
+```
 
 Hand over in at most fifteen lines: what the game is; the last lines of the two checks; the pictures' paths; what you
 decided by yourself; what you did not check.

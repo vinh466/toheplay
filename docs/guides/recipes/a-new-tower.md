@@ -56,8 +56,16 @@ is worth its price, the lab says then.
 
 ## 6. Your lane, and handing over
 
-Yours: `content/units.ts` (your rows), `client/scene/towers/<kind>.ts`, `looks.ts`,
-`client/sound/effects.ts` (your two sounds), `client/ui/copy.ts`, its row on the page. Not yours: `rules/`, `bots/`,
-`client/hud/`, other towers' numbers, a test. If a test fails that is not about your tower: stop, and say which.
+`pnpm lane a-new-tower <kind>` says whether you left it. In these files only what is about your tower is yours. If a test fails
+that is not about it: stop, and say which.
+
+```lane
+docs/product/games/hex-defense.md
+games/hex-defense/content/units.ts
+games/hex-defense/client/scene/towers/<kind>.ts
+games/hex-defense/client/scene/looks.ts
+games/hex-defense/client/sound/effects.ts
+games/hex-defense/client/ui/copy.ts
+```
 
 Say what one builds it for, in one sentence; the two pictures; what you did not check.

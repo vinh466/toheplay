@@ -51,8 +51,18 @@ Do not put it into a level that is there; that changes a game people have won.
 
 ## 6. Your lane, and handing over
 
-Yours: `content/units.ts` (your row), `client/scene/enemies/`, `looks.ts`, `paints.ts`, `tools/monsters.ts`,
-`client/scene/models/monsters/<kind>.glb`, `client/ui/copy.ts`, its row on the page. Not yours: `rules/`, `bots/`,
-`client/hud/`, other enemies' numbers, a test. If a test fails that is not about your enemy: stop, and say which.
+`pnpm lane a-new-enemy <kind>` says whether you left it. In these files only what is about your enemy is yours. If a test fails
+that is not about it: stop, and say which.
+
+```lane
+docs/product/games/hex-defense.md
+games/hex-defense/content/units.ts
+games/hex-defense/client/scene/enemies/<kind>.ts
+games/hex-defense/client/scene/looks.ts
+games/hex-defense/client/scene/paints.ts
+games/hex-defense/client/scene/models/monsters/<kind>.glb
+games/hex-defense/client/ui/copy.ts
+games/hex-defense/tools/monsters.ts
+```
 
 Say what it asks of the player, in one sentence; the two pictures; what you did not check.

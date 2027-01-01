@@ -74,9 +74,19 @@ pnpm check
 
 ## 5. Your lane, and handing over
 
-Yours: the level's file, and what the commands wrote (`content/order.json`, `content/files.ts`, `test/balance.json`,
-`test/known.json`, `scenes/`, a sketch that is gone). Nothing in `rules/`, `client/`, `bots/`, `tools/`, or another
-level. If a test fails that is not about your numbers: stop, and say which. Never change a test to make it pass.
+`pnpm lane a-new-island <land>` says whether you left it. Of these you write the level's file; the commands write the rest. Not
+another level. If a test fails that is not about your numbers: stop, and say which.
+
+```lane
+games/hex-defense/content/levels/<land>.json
+games/hex-defense/content/order.json
+games/hex-defense/content/files.ts
+games/hex-defense/scenes/<land>.json
+games/hex-defense/scenes/<land>-dot-cuoi.json
+games/hex-defense/test/balance.json
+games/hex-defense/test/known.json
+games/hex-defense/test/sketches/<land>.json
+```
 
 Say what the waves ask of the player, in one sentence; the lab's row for the level; what is still out; what you did not
 check. The level goes to people after somebody has lost it once and wanted to try again.

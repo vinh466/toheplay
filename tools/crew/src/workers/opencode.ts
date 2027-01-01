@@ -18,6 +18,14 @@ interface Part {
   readonly state?: { status?: string; error?: string };
 }
 
+// What a provider said of a failure, in its own words, and what the master does about the one that is theirs to mend.
+function saidBy(error: unknown): string {
+  const { type, message, status } = (error ?? {}) as { type?: string; message?: string; status?: number };
+  if (typeof message !== 'string') return JSON.stringify(error).slice(0, 500);
+  const hint = type === 'provider.auth' ? '; `opencode auth login` signs in again' : '';
+  return `${message}${status === undefined ? '' : ` (${status})`}${hint}`.slice(0, 500);
+}
+
 // Reads opencode's JSON lines: text parts make the answer; step-finish parts carry tokens and cost.
 export function parseOpencodeEvents(stdout: string): Omit<WorkerResult, 'ok' | 'model' | 'durationMs' | 'error'> & {
   errors: string[];
@@ -38,7 +46,7 @@ export function parseOpencodeEvents(stdout: string): Omit<WorkerResult, 'ok' | '
       continue;
     }
     const part = event.part;
-    if (event.type === 'error') errors.push(JSON.stringify(event.error ?? event).slice(0, 500));
+    if (event.type === 'error') errors.push(saidBy(event.error ?? event));
     if (part === undefined) continue;
     if (part.type === 'text' && typeof part.text === 'string') texts.push(part.text);
     if (part.type === 'tool') {
@@ -88,7 +96,7 @@ export const opencodeWorker: Worker = {
     const error = ran.timedOut
       ? `timed out after ${request.timeoutSeconds} s`
       : ran.code !== 0
-        ? `exit ${ran.code}: ${ran.stderr.trim().slice(-500)}`
+        ? `exit ${ran.code}: ${[...parsed.errors, ran.stderr.trim().slice(-500)].filter(Boolean).join('; ') || 'it did not say why'}`
         : parsed.text === ''
           ? `no answer${parsed.errors.length > 0 ? `: ${parsed.errors.join('; ')}` : ''}`
           : undefined;
