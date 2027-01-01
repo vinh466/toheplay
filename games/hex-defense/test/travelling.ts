@@ -202,6 +202,14 @@ async function theFirstTime(page: Page, hand: Hand): Promise<void> {
   await expect.poll(() => status(page)).toContain('Xây thêm, hoặc thổi tù và gọi đợt đầu.');
   await press(page, 'wave');
   await expect.poll(() => status(page)).not.toContainEqual(expect.stringMatching(/^Xây thêm/));
+  // Who begins anew has built before.
+  await press(page, 'pause');
+  await press(page, 'again');
+  await page.waitForTimeout(700);
+  await press(page, 'again');
+  await expect.poll(async () => (await kept(page)).game).toMatchObject({ wave: 0, towers: [] });
+  await rests(page);
+  expect(await status(page)).not.toContain('Chạm một ô cỏ để xây tháp.');
 }
 
 /** A level that is won lights its lamps and leads on; what is lost tells who got through. Back is never more than three. */

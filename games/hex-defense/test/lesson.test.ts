@@ -12,7 +12,7 @@ import type { Level } from '../rules/level.ts';
 import { spots } from './bot.ts';
 
 const at = (state: State, chosen?: Hex, around: readonly string[] = []): Learning => ({
-  ...{ levels: LEVELS, level: LEVEL, state, me: 0, chosen, hasSeenAll: true, around: () => around },
+  ...{ levels: LEVELS, level: LEVEL, state, me: 0, chosen, hasSeenAll: true, isBuilder: false, around: () => around },
 });
 const cell = goodCell(LEVEL) as Hex;
 const towers = ['act-arrow', 'act-cannon', 'act-frost'];
@@ -28,6 +28,7 @@ describe('the lesson', () => {
   it('goes from the grass to a tower, to the horn, and to raising it', () => {
     const state = newGame(LEVEL);
     expect(lessonOf(at(state))).toEqual({ step: 'grass', at: cell });
+    expect(lessonOf({ ...at(state), isBuilder: true }), 'who has built before begins without it').toBeUndefined();
     expect(lessonOf(at(state, cell, towers))).toEqual({ step: 'tower', by: 'act-arrow' });
     expect(lessonOf(at(state, cell, [...towers, 'card'])), 'the card says the rest').toBeUndefined();
     command(LEVEL, state, { type: 'build', player: 0, ...cell, kind: 'arrow' });
@@ -78,7 +79,7 @@ describe('before the first night', () => {
   const dark = LEVELS.find(({ look: { hours } }) => hours.some(({ hour }) => hour === 'night')) as Level;
   const falls = (dark.look.hours.find(({ hour }) => hour === 'night')?.from ?? 0) - 1;
   const at = (state: State, level = dark, levels: readonly Level[] = LEVELS, chosen?: Hex): Learning => ({
-    ...{ levels, level, state, me: 0, chosen, hasSeenAll: true, around: () => [] },
+    ...{ levels, level, state, me: 0, chosen, hasSeenAll: true, isBuilder: true, around: () => [] },
   });
   const after = (wave: number): State => ({ ...newGame(dark), wave, gold: [500] });
 
@@ -111,7 +112,7 @@ describe('what is new with a level', () => {
   const levelOf = (id: string) => LEVELS.find((level) => level.id === id) as Level;
   const now = (level: Level, wave: number, more: Partial<Learning> = {}): Learning => ({
     ...{ levels: LEVELS, level, state: { ...newGame(level), wave }, me: 0, chosen: undefined },
-    ...{ hasSeenAll: false, around: () => [], ...more },
+    ...{ hasSeenAll: false, isBuilder: true, around: () => [], ...more },
   });
   /** The steps a level says over all its waves, to who does none of them. */
   const saidOn = (level: Level) =>

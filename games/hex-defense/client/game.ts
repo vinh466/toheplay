@@ -11,7 +11,7 @@ import type { Command, GameEvent } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { stepOut } from './back.ts';
-import { frontier, hasLamp, isFirstTime, isTouched, isUnderWay, lampsOf, withLamps } from './campaign.ts';
+import { frontier, hasBuilt, hasLamp, isFirstTime, isTouched, isUnderWay, lampsOf, withLamps } from './campaign.ts';
 import { MAX_FRAME_MS, READING_PACE } from './clock.ts';
 import { createCounting } from './counting.ts';
 import { createFrames } from './frames.ts';
@@ -113,6 +113,8 @@ export function startGame(given: GameOf): Roaming | undefined {
   const pace = createPace();
   const hearing = createHearing(session.muted);
   const downs = createPresses();
+  /** The player has built a tower, in this game or before it. */
+  let isBuilder = hasBuilt(saved);
   let speed: Speed = saved.speed;
   /** The hub let the game stand still; nothing is drawn and nothing answers. */
   let paused = false;
@@ -226,6 +228,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     ...{ me: PLAYER, copy, settings, menus, hud, board, counting, isReading, lesson, changed: render },
     play: () => play,
     speed: () => speed,
+    isBuilder: () => isBuilder,
   });
   if (saved.dropped && !isWaiting) showing.say(copy.dropped);
   hud.wear(settings.get('palette'));
@@ -268,7 +271,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     const around = () => acting.things().flatMap(({ id, isGone }) => (isGone ? [] : [id]));
     const isAtOnce = device === 'mouse' || settings.get('touches') === 'one';
     const { hasSeenAll } = seeing;
-    const learning = { levels, level: on, state, me: PLAYER, chosen: acting.chosen, hasSeenAll, around };
+    const learning = { levels, level: on, state, me: PLAYER, chosen: acting.chosen, hasSeenAll, isBuilder, around };
     return late.taught(learning, isAtOnce, seeing.placeOf, copy, seeing.keepAt(isAdrift));
   }
   /** Time runs slower while the player looks at a cell during a wave, if they want it so. */
@@ -369,6 +372,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     if (paused) return;
     const before = play.hour;
     if (!play.give(order)) return;
+    isBuilder ||= order.type === 'build';
     showing.say('');
     if (order.type === 'wave') {
       // Once with each wave, for a network that was gone only for a moment.

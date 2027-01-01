@@ -53,6 +53,8 @@ export interface ShowingOf {
   speed(): Speed;
   /** Time runs slower, for the player reads. */
   isReading(): boolean;
+  /** The player has built a tower, in this game or before it, and is not told how any more. */
+  isBuilder(): boolean;
   /**
    * The step of the lesson that holds now, with its words: a level teaches as long as it was never won. `isAdrift`: the
    * land is being moved.
@@ -63,7 +65,7 @@ export interface ShowingOf {
 }
 
 export function createShowing(needs: ShowingOf): Showing {
-  const { me, copy, settings, play, menus, hud, board, speed, isReading, lesson, changed, counting } = needs;
+  const { me, copy, settings, play, menus, hud, board, speed, isReading, isBuilder, lesson, changed, counting } = needs;
   let message = '';
   /** Until when a line stays that goes by itself. */
   let goes: ReturnType<typeof setTimeout> | undefined;
@@ -89,7 +91,7 @@ export function createShowing(needs: ShowingOf): Showing {
     const { state, acting, level } = play();
     const isNew = state.wave === 0 && state.towers.length === 0 && !acting.chosen;
     const free = isFree(state.options, level.options) && menus.late?.RULES_WORDS[copy.locale].now;
-    return isNew && state.phase === 'ready' ? free || copy.pickCell : '';
+    return isNew && state.phase === 'ready' ? free || (isBuilder() ? '' : copy.pickCell) : '';
   }
 
   function things(): readonly Thing[] {

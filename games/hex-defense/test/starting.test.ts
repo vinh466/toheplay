@@ -6,7 +6,7 @@ import { startGame } from '../client/game.ts';
 import { readSave, type Save, writeSave } from '../client/save.ts';
 import { standIns } from '../client/scene/pieces.ts';
 import { FIRST_LEVEL, LEVELS, levelById } from '../content/levels.ts';
-import { type State, start } from '../rules/game.ts';
+import { command, type State, start } from '../rules/game.ts';
 import type { Level } from '../rules/level.ts';
 import type { Options } from '../rules/options.ts';
 import { element, withoutBrowser } from './elements.ts';
@@ -137,5 +137,36 @@ describe('the rules of the next game', () => {
     press('pause');
     press('speed');
     expect(saved().game).toEqual(start(LEVEL, { ...own, grade: 'easy' }));
+  });
+});
+
+describe('how one builds', () => {
+  const CALL = 'Chạm một ô cỏ để xây tháp.';
+  const lines = () =>
+    page.things.flatMap((thing) => (thing.id === 'note' || thing.id === 'tip' ? [lineOf(thing)] : []));
+  const lineOf = (thing: object) => (thing as { face: { text: string } }).face.text;
+
+  it('is said until the first tower of all, and on no later land', async () => {
+    begin();
+    await vi.waitFor(() => expect(lines()).toEqual([CALL]));
+    const { press } = begin(savedWith({ lamps: { first: ['held'] } }));
+    press('go');
+    expect(lines(), 'who has held a level').toEqual([]);
+  });
+
+  it('is not said again to who began anew', async () => {
+    const game = start(FIRST_LEVEL, {});
+    const [free] = FIRST_LEVEL.map.cells.filter(({ ground }) => ground === 'grass');
+    const { q, r } = free as { q: number; r: number };
+    expect(command(FIRST_LEVEL, game, { type: 'build', player: 0, q, r, kind: 'arrow' })).toBe(true);
+    const { press, saved } = begin(savedWith({ game }));
+    press('go');
+    press('pause');
+    press('again');
+    // It is asked back, and a double tap is no answer.
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 2000);
+    press('again');
+    expect(saved().game).toMatchObject({ wave: 0, towers: [] });
+    expect(lines()).not.toContain(CALL);
   });
 });

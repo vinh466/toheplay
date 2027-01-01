@@ -25,7 +25,15 @@ function open() {
     ...{ acting: { isBook: false, chosen: undefined, things: () => [], placed: () => {} } },
   };
   const showing = createShowing({
-    ...{ me: 0, copy, play: () => play, speed: () => 1, isReading: () => false, changed: () => {} },
+    ...{
+      me: 0,
+      copy,
+      play: () => play,
+      speed: () => 1,
+      isReading: () => false,
+      isBuilder: () => true,
+      changed: () => {},
+    },
     menus: {
       ...{ screen: 'play', things: () => undefined, isStill: false, isLooking: false },
       get trouble() {

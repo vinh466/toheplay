@@ -5,6 +5,7 @@ import { inspectSaveData, manifestSchema } from '@toheplay/contract';
 import { describe, expect, it } from 'vitest';
 import {
   frontier,
+  hasBuilt,
   isFirstTime,
   islandsOf,
   type Lamps,
@@ -132,6 +133,23 @@ describe('the very first time', () => {
     expect(isFirstTime({ ...none, game: begun() })).toBe(false);
     expect(isFirstTime({ ...none, lamps: held('first') })).toBe(false);
     expect(isFirstTime({ ...none, dropped: true }), 'who loses a game is told so on the title').toBe(false);
+  });
+});
+
+describe('who has built before', () => {
+  it('is told by a lamp or a tower in the save, also in a game that cannot go on', () => {
+    const none = { lamps: {}, game: null };
+    const [bare, built] = [
+      { ...newGame(FIRST_LEVEL), wave: 1 },
+      { ...newGame(FIRST_LEVEL), towers: begun().towers },
+    ];
+    expect(hasBuilt(none)).toBe(false);
+    expect(hasBuilt({ lamps: { first: [] }, game: bare, stranded: { game: { towers: [] } } }), 'a wave alone').toBe(
+      false,
+    );
+    expect(hasBuilt({ ...none, lamps: held('first') })).toBe(true);
+    expect(hasBuilt({ ...none, game: built })).toBe(true);
+    expect(hasBuilt({ ...none, stranded: { game: { towers: [...built.towers] } } })).toBe(true);
   });
 });
 

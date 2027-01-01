@@ -54,6 +54,15 @@ export interface Been {
 export const isFirstTime = ({ lamps, game, dropped }: Been): boolean =>
   !dropped && !(game && isTouched(game)) && Object.values(lamps).every((list) => list.length === 0);
 
+interface Builder extends Pick<Been, 'lamps' | 'game'> {
+  /** The game that cannot go on here, as it lay in the save. */
+  readonly stranded?: { readonly game: { readonly towers?: unknown } } | undefined;
+}
+/** Who has a lamp, or a tower in the game that was kept, knows how one builds. */
+export const hasBuilt = ({ lamps, game, stranded }: Builder): boolean =>
+  [game?.towers, stranded?.game.towers].some((towers) => Array.isArray(towers) && towers.length > 0) ||
+  Object.values(lamps).some((list) => list.length > 0);
+
 export interface Island {
   readonly level: Level;
   readonly lamps: readonly Lamp[];
