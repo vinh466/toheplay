@@ -135,7 +135,7 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **Versions.** `RULES` is a whole number, raised with every change of rules or numbers that changes a game. A save
   names it, and the hash of its level, so a changed level alone needs no new version. A game under way from other rules
   or from a changed level is dropped with one line on the title; the speed, the settings and the lamps won are kept
-  (save version 3). It stays in the save until something is done in a new game, so a phone with an older version of the
+  (save version 3, and 4 where the game under way has a strength, for an older game would play it on at "Vừa"). It stays in the save until something is done in a new game, so a phone with an older version of the
   game does not take it away; what a newer version adds beside comes back as it was (`client/save.ts`). A save that
   cannot come from these rules is refused, such as a boss that did more than its kind can do. The strength chosen last is
   in the save as a word; one that only a newer version knows is carried along and played as "Vừa".

@@ -82,7 +82,8 @@ MVP, unless a line says otherwise.
 - **Money** comes from each enemy that falls and from each wave cleared. There is no interest and no other currency.
 - **Lives:** 20. A level is won after its last wave, lost at 0.
 - **Three strengths** `[A]`: "Dễ", "Vừa" and "Khó", chosen on the island's plate before the start, each with one line on
-  what it means. "Vừa" at first, then what was chosen or played last; a game under way keeps its own. They give the
+  what it means. "Vừa" at first, then what was chosen or played last, and going on with a game counts as playing it; a
+  game under way keeps its own. They give the
   enemies half, all and one and a half of the level's health, or what [the lab](#balance) finds for that level. Any of
   them opens the next level.
 - **Three lamps for a level:** the keep held; no life lost; held at "Khó". Where a game cannot win the third, its end does
@@ -400,7 +401,9 @@ design](../../research/2026-12-30-a-hud-of-its-own.md) is accepted
 - **The first opening goes straight into level 1;** from then on one meets the title, with "Chơi tiếp" (go on).
 - **Levels are islands in one sea,** each the land itself in its season and at its hour: by night its lanterns burn. The
   name stands in the sea under it, with a small light for each lamp; only the chosen one has a plate. A line of light
-  goes from island to island as far as one has come, and what is closed lies in drifting mist. If the other islands have
+  goes from island to island as far as one has come, and what is closed lies in drifting mist. The plate has one size for
+  all islands, so what one presses stays under the finger; that of a closed island says there what opens it. A drag may
+  begin on a name. If the other islands have
   not come yet, the title says so in one line and the first level can be played; no game under way and no lamp is lost.
 - **From screen to screen the view travels:** down from the title to its land; through a soft cloud, in the light of
   where one goes, between islands, title and another land. If what comes is not built 0.4 s after the cloud has closed,
@@ -602,7 +605,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture, by `gzip -9` | 220 kB gz | 209.7 | 210 |
+| Script before the first picture, by `gzip -9` | 220 kB gz | 209.8 | 210 |
 | Script beside and after it | – | 81: what reads the models 21, all screens after the first with the small map, a tower's panel, what it is worth and the ways between screens 32, damage and its figures 9, the last forms 6, for a level that has them, the sound 4, what moves the title 3, what shows a night 3, the levels after the first 3 | – |
 | Models | 500 kB gz | 233: land and towers 152, four monsters 58, two bosses 23, near and far; a level asks only for those it has; 407 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.33: all short sounds 0.26, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |
