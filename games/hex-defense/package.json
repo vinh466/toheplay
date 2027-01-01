@@ -14,6 +14,7 @@
     "seal": "node tools/seal.ts",
     "balance": "node tools/seal.ts > /dev/null && node tools/balance.ts",
     "bake": "node tools/bake-all.ts",
+    "models": "node tools/models.ts",
     "list": "node tools/list.ts",
     "island": "node tools/island.ts",
     "studio": "node tools/studio.ts",
