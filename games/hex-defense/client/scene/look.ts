@@ -56,7 +56,7 @@ export interface ShooterLook extends TowerLook {
   readonly shot: ShotLook;
   /** What it took from an enemy is written so, on a dark edge. */
   readonly number: Color;
-  /** Its part of a chart, on a light plate and on a dark one: all of them are told apart by who sees few colours. */
+  /** Its part of a chart, on a light plate and on a dark one. Who sees few colours tells all of them apart (a test). */
   readonly chart: readonly [light: string, dark: string];
 }
 

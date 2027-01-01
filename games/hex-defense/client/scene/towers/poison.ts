@@ -37,5 +37,5 @@ export const poison: ShooterLook = {
   kick: { back: 0, dip: 0.12 },
   shot: { shape: 'ball', size: 1, colour: VENOM, from: 1.6, arc: 0.5, halo: 1.3, burst: QUIET, chips: 5 },
   number: new Color('#b4c48c'),
-  chart: ['#5f8f00', '#b9e34d'],
+  chart: ['#137d41', '#8cd19e'],
 };

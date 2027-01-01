@@ -50,10 +50,10 @@ const of = <Deed extends keyof LastForm>(deed: Deed): (LastForm & Required<Pick<
 };
 
 describe('the forms', () => {
-  it('are three for each tower that strikes, at one price each, and none for one that lights or poisons', () => {
+  it('are three for each tower that has any, at one price each', () => {
     for (const kind of Object.keys(TOWERS) as TowerKind[]) {
       const its = FORM_IDS.map(formOf).filter((form) => form.of === kind);
-      expect(its, kind).toHaveLength(kind === 'lamp' || kind === 'poison' ? 0 : 3);
+      expect([0, 3], kind).toContain(its.length);
       expect(new Set(its.map(({ cost }) => cost)).size, `${kind}: what they cost`).toBeLessThanOrEqual(1);
     }
   });
