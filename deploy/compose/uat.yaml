@@ -73,7 +73,7 @@ services:
       TOHE_IDENTITY_CODE_KEY: ${UAT_CODE_KEY:?}
       TOHE_KNOWN_GAMES: ${UAT_KNOWN_GAMES:?}
       TOHE_OIDC_ISSUER: ${UAT_ISSUER:?}
-      TOHE_OIDC_CLIENT_ID: toheplay-uat
+      TOHE_OIDC_CLIENT_ID: ${UAT_CLIENT_ID:?}
       TOHE_OIDC_CLIENT_SECRET: ${UAT_CLIENT_SECRET:?}
     depends_on:
       db:

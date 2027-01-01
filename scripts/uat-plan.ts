@@ -5,13 +5,36 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { gameOrigins, knownGames, type ListedGame } from './games.ts';
 
-/** The players' host; the provider and each game sit one level below it. */
-export const HOST = 'uat.toheplay.localhost';
-const DEFAULT_PORT = 7600;
+/** Where a stack stands. The names of games, and here the mock provider's, sit one level below its host. */
+export interface Place {
+  /** The local one is this machine's own, with the mock provider; the public one is on the internet (ADR-0021). */
+  readonly isPublic: boolean;
+  readonly host: string;
+  readonly defaultPort: number;
+  readonly project: string;
+  /** How its commands begin. */
+  readonly command: string;
+}
+
+export const LOCAL: Place = {
+  isPublic: false,
+  host: 'uat.toheplay.localhost',
+  defaultPort: 7600,
+  project: 'toheplay-uat',
+  command: 'pnpm uat',
+};
+export const PUBLIC: Place = {
+  isPublic: true,
+  host: 'toheplay.io.vn',
+  defaultPort: 7610,
+  project: 'toheplay-uat-public',
+  command: 'pnpm uat public',
+};
 /** The images built for each commit: deploy/docker/<name>.Dockerfile. */
 export const IMAGES = ['api', 'web', 'games'] as const;
 
 export interface Settings {
+  readonly place: Place;
   /** The Compose project; every container, volume, network and image has its name. */
   readonly project: string;
   /** What `update` brings. Another than origin/main is for trying this script, and for the way back. */
@@ -25,8 +48,8 @@ export interface Settings {
   readonly folder: string;
 }
 
-export function readSettings(env: NodeJS.ProcessEnv, home: string): Settings {
-  const project = env.TOHE_UAT_PROJECT || 'toheplay-uat';
+export function readSettings(env: NodeJS.ProcessEnv, home: string, place: Place = LOCAL): Settings {
+  const project = env.TOHE_UAT_PROJECT || place.project;
   // Docker is shared on this machine: no name can point these commands at another project.
   if (!/^toheplay-uat(-[a-z0-9]+)*$/.test(project)) {
     throw new Error('TOHE_UAT_PROJECT is toheplay-uat, or begins with it, such as toheplay-uat-test');
@@ -36,6 +59,7 @@ export function readSettings(env: NodeJS.ProcessEnv, home: string): Settings {
     throw new Error('TOHE_UAT_PORT is a port from 1024 to 65535');
   }
   return {
+    place,
     project,
     ref: env.TOHE_UAT_REF || 'origin/main',
     port,
@@ -50,9 +74,12 @@ export interface Keys {
   readonly adminPassword: string;
   readonly databasePassword: string;
   readonly clientSecret: string;
+  /** The public one's alone: the client at the provider, and the address on which the door listens. */
+  readonly clientId?: string;
+  readonly listen?: string;
 }
 
-export function makeKeys(port: number = DEFAULT_PORT): Keys {
+export function makeKeys(port: number = LOCAL.defaultPort): Keys {
   const secret = () => randomBytes(24).toString('hex');
   return {
     port,
@@ -64,21 +91,44 @@ export function makeKeys(port: number = DEFAULT_PORT): Keys {
 }
 
 /** The keys to go on with, or new ones for a stack without data. */
-export function keysFor(kept: Keys | undefined, asked: number | undefined, hasData: boolean, file: string): Keys {
+export function keysFor(
+  kept: Keys | undefined,
+  asked: number | undefined,
+  hasData: boolean,
+  file: string,
+  { command, defaultPort }: Place = LOCAL,
+): Keys {
   if (kept) {
     if (asked === undefined || asked === kept.port) return kept;
     throw new Error(
       `this stack stands on port ${kept.port}, and an account belongs to the address it was made on: on ${asked} nobody would ` +
-        'be found.\nLeave TOHE_UAT_PORT out, or give every account up first with: pnpm uat reset',
+        'be found.\nLeave TOHE_UAT_PORT out, or give every account up first with: ' +
+        `${command} reset`,
     );
   }
   if (hasData) {
     throw new Error(
       `the accounts are there, but their keys are not: ${file} is gone.\n` +
-        'Put it back; without it nobody can sign in. To begin anew instead: pnpm uat reset',
+        `Put it back; without it nobody can sign in. To begin anew instead: ${command} reset`,
     );
   }
-  return makeKeys(asked);
+  return makeKeys(asked ?? defaultPort);
+}
+
+/** The keys with what the public one shares with prod. Every account hangs on the code key: it never changes by itself. */
+export function withShared(
+  keys: Keys,
+  shared: Pick<Keys, 'codeKey' | 'clientSecret' | 'clientId'>,
+  listen: string,
+  hasData: boolean,
+): Keys {
+  if (hasData && keys.codeKey !== shared.codeKey) {
+    throw new Error(
+      'identity-code-key in Infisical is not the one this stack was made with: with it nobody would find their ' +
+        'account again.\nPut the old one back there; nothing was changed',
+    );
+  }
+  return { ...keys, ...shared, listen };
 }
 
 /** One commit, ready to run: its images, and what the stack must know of it. */
@@ -89,23 +139,33 @@ export interface Release {
   readonly gameHeaders: Readonly<Record<string, string>>;
 }
 
-export const playersOrigin = (port: number): string => `http://${HOST}:${port}`;
-export const issuer = (port: number): string => `http://idp.${HOST}:${port}/tohe`;
+export const playersOrigin = (port: number, { isPublic, host }: Place = LOCAL): string =>
+  isPublic ? `https://${host}` : `http://${host}:${port}`;
+export const issuer = (port: number, { isPublic, host }: Place = LOCAL): string =>
+  isPublic ? 'https://accounts.google.com' : `http://idp.${host}:${port}/tohe`;
 
-/** The variables of deploy/compose/uat.yaml. */
-export function composeVariables(project: string, release: Release, keys: Keys): Record<string, string> {
+/** The variables of deploy/compose/uat.yaml, and for the public one those of uat-public.yaml. */
+export function composeVariables(
+  project: string,
+  release: Release,
+  keys: Keys,
+  place: Place = LOCAL,
+): Record<string, string> {
+  const origin = playersOrigin(keys.port, place);
   return {
     UAT_PROJECT: project,
     UAT_COMMIT: release.commit,
     UAT_PORT: String(keys.port),
-    UAT_PLAYERS_ORIGIN: playersOrigin(keys.port),
-    UAT_ISSUER: issuer(keys.port),
+    UAT_PLAYERS_ORIGIN: origin,
+    UAT_ISSUER: issuer(keys.port, place),
+    UAT_CLIENT_ID: keys.clientId ?? 'toheplay-uat',
     UAT_KNOWN_GAMES: knownGames(release.games),
-    UAT_GAME_ORIGINS: gameOrigins(release.games, playersOrigin(keys.port)),
+    UAT_GAME_ORIGINS: gameOrigins(release.games, origin),
     UAT_CODE_KEY: keys.codeKey,
     UAT_ADMIN_PASSWORD: keys.adminPassword,
     UAT_DATABASE_PASSWORD: keys.databasePassword,
     UAT_CLIENT_SECRET: keys.clientSecret,
+    ...(place.isPublic && { UAT_HOST: place.host, UAT_LISTEN: keys.listen ?? '' }),
   };
 }
 
@@ -126,12 +186,17 @@ export function imagesToForget(present: readonly string[], keep: readonly (strin
 }
 
 /** What to do about a port somebody else holds. `isNew`: no account belongs to the address yet. */
-export function takenPort(port: number, holder: string | undefined, isNew: boolean): string {
+export function takenPort(
+  port: number,
+  holder: string | undefined,
+  isNew: boolean,
+  { command }: Place = LOCAL,
+): string {
   return [
     `127.0.0.1:${port} is taken by ${holder ? `the container ${holder}` : 'another program'}; nothing was started.`,
     ...(holder ? [] : [`To see which: ss -ltnp 'sport = :${port}'`]),
     isNew
-      ? `Stop it and run this again, or give uat another port for good: TOHE_UAT_PORT=${port + 1} pnpm uat update`
+      ? `Stop it and run this again, or give uat another port for good: TOHE_UAT_PORT=${port + 1} ${command} update`
       : 'Stop it and run this again. uat cannot move: its accounts belong to this address.',
   ].join('\n');
 }

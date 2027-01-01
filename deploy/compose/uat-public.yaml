@@ -1,0 +1,14 @@
+# The public uat (ADR-0021): uat.yaml with Google in place of the mock provider, and a door for the gateway that holds the
+# certificates. Run it through `pnpm uat public`.
+services:
+  # Google signs in. A profile that nobody asks for: never started.
+  idp:
+    profiles: [never]
+
+  edge:
+    environment:
+      UAT_HOST: ${UAT_HOST:?}
+    ports: !override
+      - "${UAT_LISTEN:?}:${UAT_PORT:?}:${UAT_PORT:?}"
+    volumes:
+      - ./uat-public.Caddyfile:/etc/caddy/Caddyfile:ro

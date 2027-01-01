@@ -343,8 +343,8 @@ the tag there.
 ## uat
 
 What is merged on `main`, run on this machine the way prod would run it, with accounts and saves that stay
-([ADR-0020](../decisions/0020-uat-and-dev-on-this-machine.md)). It is the owner's to play on; an agent brings each
-merge there and says what to try. `scripts/uat.ts` wraps `deploy/compose/uat.yaml` and `uat.Caddyfile`. Compose project
+([ADR-0020](../decisions/0020-uat-and-dev-on-this-machine.md)). Players have [one on the internet](#uat-on-the-internet).
+This one is the owner's and the agents' to play on; an agent brings each merge there and says what to try. `scripts/uat.ts` wraps `deploy/compose/uat.yaml` and `uat.Caddyfile`. Compose project
 `toheplay-uat`; it needs Docker, `git` and `tar`, and no Node modules.
 
 | Command | What it does | Costs about |
@@ -384,6 +384,23 @@ merge there and says what to try. `scripts/uat.ts` wraps `deploy/compose/uat.yam
   `pnpm uat reset` with the same name at the end.
 - **It takes** about 280 MB of memory, and 0.9 GB of disk for each of the two commits it keeps. Building side by side
   loads every core: run `update` under the browsers' lock when suites run here (`flock /tmp/toheplay-browsers.lock`).
+
+### uat on the internet
+
+`https://toheplay.io.vn` is `uat` too, for players ([ADR-0021](../decisions/0021-uat-at-the-main-domain.md)). Every command
+above works on it as `pnpm uat public <command>`. It is a stack of its own beside the local one: Compose project
+`toheplay-uat-public`, folder `~/.local/state/toheplay-uat-public/`, port 7610.
+
+- **Once for each machine:** `pnpm uat public setup` asks for Infisical's address and an identity that may read the project
+  `tohe`, and for the address the gateway finds this machine on. It keeps them in `~/.config/toheplay/uat.env` once
+  Infisical has answered. To change one, take its line out and run it again.
+- **Its secrets** are read at every `update`, by the names in the ADR. After that it starts without Infisical. An `update`
+  refuses another `identity-code-key` while there are accounts.
+- **Google must know** the redirect `https://toheplay.io.vn/play/auth`.
+- **The way in** is the infrastructure's: the gateway's list names every game's host, so **a new game needs its host there**
+  (`vinetic-spaces/infra-fleet`, `inventory/host_vars/home-gw.yml`).
+- **Players are on it.** Bring there what was tried on the local one first. `pnpm agent uat` plays on the local one only:
+  an agent has no Google account.
 
 ### A new game
 

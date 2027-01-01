@@ -851,3 +851,8 @@ Append-only. Newest last.
   played.
 - **2027-01-01. `uat` is at #95.** The master opened it there and let three last waves run for some seconds; no
   level was played through.
+- **2027-01-02. v1 is gone from the cluster,** at the owner's word: the application, the namespace, the database and its role.
+  The owner kept one dump. What is left of the runbook is marked there.
+- **2027-01-02. `uat` goes on the internet at the main domain** ([ADR-0021](../../decisions/0021-uat-at-the-main-domain.md),
+  packet [`uat-public`](packets/uat-public.md)), with prod's Google client and Infisical's prod. Built, and tried under a
+  project of its own; it opens when the owner has given the keys and the DNS records.
