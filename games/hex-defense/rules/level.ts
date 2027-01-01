@@ -70,7 +70,8 @@ export interface LevelText {
 
 export const HOURS = ['day', 'dusk', 'night'] as const;
 export type Hour = (typeof HOURS)[number];
-export const SEASONS = ['green', 'autumn', 'snow'] as const;
+/** In the order of the year. Autumn has four, so that a chapter of it is not one brown (client/scene/paints.ts). */
+export const SEASONS = ['green', 'early-autumn', 'harvest', 'autumn', 'late-autumn', 'snow'] as const;
 export type Season = (typeof SEASONS)[number];
 
 /** How the land is dressed, which is for the picture only, and how it is lit, which counts by night (light.ts). */

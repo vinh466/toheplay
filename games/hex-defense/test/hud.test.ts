@@ -10,7 +10,8 @@ import { type Glass, MORE, measureOf, roomFor, stand } from '../client/hud/where
 import { SETTING_IDS, SETTINGS } from '../client/settings/list.ts';
 import { createSettings, readSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
-import { FIRST_LEVEL, levelById } from '../content/levels.ts';
+import { FIRST_LEVEL, LEVELS, levelById } from '../content/levels.ts';
+import { entryOf } from '../rules/entry.ts';
 import { type Foe, newGame, type State } from '../rules/game.ts';
 import { UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
@@ -44,6 +45,10 @@ const STATES: Readonly<Record<string, Seen>> = {
     waves: 40,
     coming: all.map((enemy) => ({ enemy, count: 24 })),
     view: near,
+  },
+  'the last wave of a chapter, with a boss and all the rest': {
+    ...{ ...FIRST, wave: 9, waves: 10, view: near },
+    coming: [...all.map((enemy) => ({ enemy, count: 64 })), { enemy: 'boulder', count: 1 }],
   },
   'a wave with a danger out of sight': {
     ...FIRST,
@@ -268,6 +273,78 @@ describe('the bar of a boss', () => {
     };
     expect(title(last)).toBe(`Đợt ${last} · Mẹ Nhầy`);
     expect(title(last - 1)).toBe(`Đợt ${last - 1}`);
+  });
+});
+
+describe('the gates of a wave that comes', () => {
+  const seenOf = (level: Level, wave: number): Seen => ({
+    ...{ ...FIRST, wave: wave - 1, waves: level.waves.length, coming: level.waves[wave - 1]?.groups ?? [] },
+    entryOf: (n) => entryOf(level, n),
+    leaderOf: (n) => leaderOf(level, n),
+  });
+  const cardOf = (seen: Seen, locale: 'vi' | 'en') => {
+    const card = playing(seen, copyFor(locale)).find(({ id }) => id === 'coming');
+    if (card?.face.as !== 'coming') throw new Error('no card');
+    return { title: card.face.title, says: card.says };
+  };
+  /** The same level with a wave through these gates. */
+  const through = (level: Level, ...gates: number[]): Level => ({
+    ...level,
+    waves: [
+      { groups: gates.map((gate) => ({ enemy: 'walker', count: 2, gap: 9, after: 0, gate })), health: 9, reward: 0 },
+    ],
+  });
+  const [two, three] = ['nga-ba', 'song-cau'].map((id) => levelById(id) as Level) as [Level, Level];
+
+  it('have room in the name of every wave there is, beside those who come and the button, in both languages', () => {
+    const found: string[] = [];
+    const past = {
+      vi: 'Đợt 5: tháp đánh 2154, không con nào lọt',
+      en: 'Wave 5: towers dealt 2154, no one got through',
+    };
+    for (const level of LEVELS)
+      for (let wave = 1; wave <= level.waves.length; wave++)
+        for (const locale of ['vi', 'en'] as const)
+          for (const isTold of [false, true]) {
+            const list = playing({ ...seenOf(level, wave), view: near }, copyFor(locale)).map((thing) =>
+              isTold && thing.face.as === 'coming' ? { ...thing, face: { ...thing.face, past: past[locale] } } : thing,
+            );
+            for (const [width, height, isTouch, insets] of GLASSES)
+              for (const size of ['small', 'auto', 'large'] as const) {
+                const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
+                for (const fault of faults(stand(list, { ...of(glass), pages: new Map() }), glass))
+                  found.push(`${level.id} ${wave}, ${locale}, ${width} × ${height}, ${size}: ${fault}`);
+              }
+          }
+    expect(found).toEqual([]);
+  });
+
+  it('are called as one sees them, from the left to the right, in both languages', () => {
+    const across = ({ map }: Level) => map.gates.map(({ q, r }) => q + r / 2);
+    for (const level of [two, three]) expect(across(level)).toEqual(across(level).toSorted((a, b) => a - b));
+    const titles = (level: Level, ...gates: number[]) =>
+      (['vi', 'en'] as const).map((locale) => cardOf(seenOf(through(level, ...gates), 1), locale).title);
+    expect(titles(two, 0)).toEqual(['Đợt 1 · cổng trái', 'Wave 1 · left gate']);
+    expect(titles(two, 1)).toEqual(['Đợt 1 · cổng phải', 'Wave 1 · right gate']);
+    expect(titles(two, 1, 0)).toEqual(['Đợt 1 · mọi cổng', 'Wave 1 · all gates']);
+    expect(titles(three, 1)).toEqual(['Đợt 1 · cổng giữa', 'Wave 1 · middle gate']);
+    expect(titles(three, 2, 0)).toEqual(['Đợt 1 · cổng trái và phải', 'Wave 1 · left and right gates']);
+    // By where they stand, whatever their order in the file.
+    const turned = { ...three, map: { ...three.map, gates: three.map.gates.toReversed() } };
+    expect(titles(turned, 0)).toEqual(['Đợt 1 · cổng phải', 'Wave 1 · right gate']);
+  });
+
+  it('are always said, and written where no boss or nightfall is', () => {
+    const led = { ...seenOf(through(two, 0), 1), leaderOf: () => 'mother' as const };
+    expect(cardOf(led, 'vi')).toEqual({
+      title: 'Đợt 1 · Mẹ Nhầy',
+      says: 'Đợt 1 · Mẹ Nhầy · cổng trái: 2 Lính',
+    });
+  });
+
+  it('are not spoken of on a land with one', () => {
+    expect(cardOf(seenOf(FIRST_LEVEL, 1), 'vi').title).toBe('Đợt 1');
+    expect(entryOf(FIRST_LEVEL, 1)).toBeUndefined();
   });
 });
 

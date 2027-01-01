@@ -1,0 +1,31 @@
+{
+  "version": 3,
+  "rules": 6,
+  "speed": 1,
+  "settings": { "all": { "picture.touch": "fine", "picture.mouse": "fine" }, "maps": {} },
+  "lamps": {
+    "first": ["held"],
+    "ho-giua-lang": ["held"],
+    "nga-ba": ["held"],
+    "mong-ngua": ["held"],
+    "doi-bac-thang": ["held"],
+    "song-cau": ["held"],
+    "duong-tach": ["held"]
+  },
+  "hash": "6dfd2f472ba0786b33eee21a6cd93f05bd82c9a7a1a3cfc21a73c903e2fb7841",
+  "game": {
+    "level": "hem-nui",
+    "step": 0,
+    "phase": "ready",
+    "lives": 20,
+    "gold": [220],
+    "wave": 0,
+    "waveStep": 0,
+    "nextId": 1,
+    "towers": [],
+    "foes": [],
+    "shots": [],
+    "options": { "forms": 3, "each": "once", "aims": true },
+    "tally": { "waves": [], "towers": {}, "ice": {} }
+  }
+}

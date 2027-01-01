@@ -5,6 +5,7 @@ import { inspectSaveData, manifestSchema } from '@toheplay/contract';
 import { describe, expect, it } from 'vitest';
 import {
   frontier,
+  hasBuilt,
   isFirstTime,
   islandsOf,
   type Lamps,
@@ -135,6 +136,23 @@ describe('the very first time', () => {
   });
 });
 
+describe('who has built before', () => {
+  it('is told by a lamp or a tower in the save, also in a game that cannot go on', () => {
+    const none = { lamps: {}, game: null };
+    const [bare, built] = [
+      { ...newGame(FIRST_LEVEL), wave: 1 },
+      { ...newGame(FIRST_LEVEL), towers: begun().towers },
+    ];
+    expect(hasBuilt(none)).toBe(false);
+    expect(hasBuilt({ lamps: { first: [] }, game: bare, stranded: { game: { towers: [] } } }), 'a wave alone').toBe(
+      false,
+    );
+    expect(hasBuilt({ ...none, lamps: held('first') })).toBe(true);
+    expect(hasBuilt({ ...none, game: built })).toBe(true);
+    expect(hasBuilt({ ...none, stranded: { game: { towers: [...built.towers] } } })).toBe(true);
+  });
+});
+
 describe('a save of the released version 2', () => {
   const settings = {
     all: { reading: 'same', palette: 'candy', 'picture.touch': 'simple' },
@@ -214,6 +232,60 @@ describe('a save of this version', () => {
   });
 });
 
+describe('a save from before the second chapter was whole', () => {
+  // The game had five levels then: three came in before the last of them, and one after it.
+  const FIVE = ['first', 'ho-giua-lang', 'nga-ba', 'mong-ngua', 'duong-tach'].map((id) => {
+    const level = LEVELS.find((one) => one.id === id);
+    if (!level) throw new Error(`no level ${id}`);
+    return level;
+  });
+  const NEW = ['doi-bac-thang', 'song-cau', 'hem-nui'];
+  const [split] = FIVE.slice(-1) as [(typeof FIVE)[number]];
+  const settings = { all: {}, maps: {} };
+  const come = (lamps: Lamps, game: State | null = null) =>
+    readSave(again(writeSave({ speed: 2, settings, lamps, game }, FIVE)), LEVELS);
+  const open = ({ lamps, game }: Save) =>
+    islandsOf(LEVELS, lamps, game ?? undefined).flatMap(({ level, isOpen }) => (isOpen ? [level.id] : []));
+
+  it('keeps all its lamps and every island it had held, and opens the new ones', () => {
+    const lamps = { ...held(...FIVE.map(({ id }) => id)), 'nga-ba': ['held', 'whole', 'hard'] };
+    const save = come(lamps);
+    expect(save.lamps).toEqual(lamps);
+    expect(open(save)).toEqual([
+      'first',
+      'ho-giua-lang',
+      'nga-ba',
+      'mong-ngua',
+      'doi-bac-thang',
+      'duong-tach',
+      'hem-nui',
+    ]);
+    // The one in the middle opens as soon as the one before it is held, like any other.
+    expect(open({ ...save, lamps: withLamps(save.lamps, 'doi-bac-thang', ['held']) })).toEqual(
+      LEVELS.map(({ id }) => id),
+    );
+    // It was at the end, and has somewhere to go on again: the first of the new ones, and then each after it.
+    const went: string[] = [];
+    let now: Lamps = save.lamps;
+    for (let next = frontier(LEVELS, now); next; next = frontier(LEVELS, now)) {
+      went.push(next.id);
+      now = withLamps(now, next.id, ['held']);
+    }
+    expect(went).toEqual(NEW);
+  });
+
+  it('goes on with its game on an island that is farther now, and from there to the next', () => {
+    const game = begun(split);
+    const save = come(held('first', 'ho-giua-lang', 'nga-ba', 'mong-ngua'), game);
+    expect([save.game, save.dropped]).toEqual([game, false]);
+    expect(open(save)).toEqual(['first', 'ho-giua-lang', 'nga-ba', 'mong-ngua', 'doi-bac-thang', 'duong-tach']);
+    expect(offerOf(LEVELS, save.lamps, split, save.game)).toEqual({ does: 'on', level: split });
+    const won = { ...save, lamps: withLamps(save.lamps, split.id, ['held']), game: null };
+    expect(nextAfter(LEVELS, split.id)?.id).toBe('hem-nui');
+    expect(open(won)).toContain('hem-nui');
+  });
+});
+
 describe('a save whose level is not here yet', () => {
   const [, , , fourth] = ALL;
   if (!fourth) throw new Error('no fourth level');
@@ -288,7 +360,7 @@ describe('a save of a version to come', () => {
     expect(at({ share: 0.5, deep: { of: [1, { by: 1e300 }] }, best: 7 })).toMatchObject({ best: 7 });
     expect(Object.keys(at({ share: 0.5, deep: { of: [1, { by: 1e300 }] } }))).toHaveLength(7);
     // Far too much for this game's share: then only what is known here is kept, and that is whole.
-    const much = at({ log: 'x'.repeat(17_000) });
+    const much = at({ log: 'x'.repeat(50_000) });
     expect(much).toMatchObject({ version: 3, game: null, speed: 4, settings: later.settings, lamps: later.lamps });
     expect(much).not.toHaveProperty('log');
   });

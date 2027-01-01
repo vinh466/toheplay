@@ -129,7 +129,8 @@ export async function keysAndWheel(page: Page): Promise<void> {
     await expect.poll(async () => Math.abs((await view(page)).x - x), what).toBeGreaterThan(0.2);
   };
 
-  // A held key goes on until it is let go, the map loses the keys, or the game is paused; after a pause it goes on.
+  // A held key goes on until it is let go, the window is left, or the game is paused; after a pause it goes on. Which
+  // button has the keys is all the same.
   await board.focus();
   await page.keyboard.down('KeyA');
   await runs('a held key');
@@ -146,7 +147,9 @@ export async function keysAndWheel(page: Page): Promise<void> {
   await page.keyboard.down('KeyA');
   await runs('a key still held when the models come');
   await named(page, 'Lại gần').focus();
-  await still('the map has lost the keys');
+  await runs('a button has the keys');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await still('the window was left');
   await page.keyboard.up('KeyA');
 
   // Only the first button of a mouse drags.

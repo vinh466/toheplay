@@ -3,9 +3,11 @@
 // takes touches and keys (press.ts). All read this list, so what is seen, pressed and spoken cannot differ. It knows no
 // picture and no page. A new thing is a line here; what happens when it is pressed is a line in game.ts, by its id.
 import type { EnemyKind } from '../../content/units.ts';
+import type { Entry } from '../../rules/entry.ts';
 import type { Phase, State } from '../../rules/game.ts';
 import { UNIT } from '../../rules/hex.ts';
 import type { Hour, Level } from '../../rules/level.ts';
+import type { Block } from '../scene/place.ts';
 import type { Copy } from '../ui/copy.ts';
 import type { Boss } from './boss.ts';
 import type { Icon } from './icons.ts';
@@ -183,6 +185,8 @@ export interface Thing {
   readonly by?: string;
   /** Where what it speaks of or points at would be, in the page's points from the picture's upper left corner. */
   readonly at?: { readonly x: number; readonly y: number };
+  /** For a tip: what of the land it keeps off where there is room elsewhere, in the same points. */
+  readonly off?: Block | undefined;
 }
 
 export interface Seen {
@@ -196,6 +200,8 @@ export interface Seen {
   readonly hourOf: (wave: number) => Hour;
   /** The boss that leads a wave, if one does. */
   readonly leaderOf?: (wave: number) => EnemyKind | undefined;
+  /** Through which gates a wave comes, where the land has more than one. */
+  readonly entryOf?: (wave: number) => Entry | undefined;
   /** Who comes with the next wave, group by group. */
   readonly coming: readonly { readonly enemy: EnemyKind; readonly count: number }[];
   /** The boss of the wave under way. */
@@ -258,13 +264,26 @@ export function foesOf(groups: Seen['coming']): Foes[] {
   return [...counts].map(([kind, count]) => ({ kind, count }));
 }
 
-/** What a wave that comes is called. Nothing on the land tells beforehand that it will be dark, or who leads it. */
-export function nameOf(wave: number, { hourOf, leaderOf }: Pick<Seen, 'hourOf' | 'leaderOf'>, copy: Copy): string {
+/** What is known of a wave before it comes, but for who is in it. */
+export type Ahead = Pick<Seen, 'hourOf' | 'leaderOf' | 'entryOf'>;
+/**
+ * What a wave that comes is called. Nothing on the land tells beforehand that it will be dark, or who leads it. Of its gates
+ * the land tells: they are always said, and written only where nothing else is.
+ */
+export function nameOf(
+  wave: number,
+  { hourOf, leaderOf, entryOf }: Ahead,
+  copy: Copy,
+): { title: string; says: string } {
   const isNightfall = hourOf(wave) === 'night' && hourOf(wave - 1) !== 'night';
   const leader = leaderOf?.(wave);
-  return [`${copy.wave} ${wave}`, isNightfall && copy.nightfall, leader && copy.enemies[leader]]
-    .filter(Boolean)
-    .join(' · ');
+  const entry = entryOf?.(wave);
+  const gates = entry && entry.sides.length > 0 && copy.gates(entry.sides, entry.isAll);
+  const written = [`${copy.wave} ${wave}`, isNightfall && copy.nightfall, leader && copy.enemies[leader]].filter(
+    Boolean,
+  );
+  const all = [...written, ...(gates ? [gates] : [])].join(' · ');
+  return { title: written.length > 1 ? written.join(' · ') : all, says: all };
 }
 
 const hornOf = (wave: number, copy: Copy): Thing => ({
@@ -331,10 +350,10 @@ export function playing(now: Seen, copy: Copy): Thing[] {
   } else if (phase === 'ready') {
     const leader = now.leaderOf?.(wave + 1);
     const foes = foesOf(now.coming).map((one) => ({ ...one, leads: one.kind === leader }));
-    const title = nameOf(wave + 1, now, copy);
+    const { title, says } = nameOf(wave + 1, now, copy);
     const who = foes.map(({ kind, count }) => `${count} ${copy.enemies[kind]}`).join(', ');
     list.push(
-      { id: 'coming', place: 'next', face: { as: 'coming', title, foes }, says: `${title}: ${who}`, press: 'on' },
+      { id: 'coming', place: 'next', face: { as: 'coming', title, foes }, says: `${says}: ${who}`, press: 'on' },
       hornOf(wave + 1, copy),
     );
   }

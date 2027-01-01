@@ -10,7 +10,7 @@ import { TITLE_WORDS } from '../ui/title-words.ts';
 import { natureOf } from './foes.ts';
 import type { Icon } from './icons.ts';
 import type { Tone } from './skins.ts';
-import { foesOf, ISLE, nameOf, type Seen, type Thing } from './what.ts';
+import { type Ahead, foesOf, ISLE, nameOf, type Seen, type Thing } from './what.ts';
 
 /** Someone who comes, or who got through: the picture, how many, what it is good at and what stops it. */
 export interface Known {
@@ -268,11 +268,11 @@ export function scouting(
   wave: number,
   towers: readonly TowerKind[],
   copy: Copy,
-  of: Pick<Seen, 'hourOf' | 'leaderOf'> = { hourOf: () => 'day' },
+  of: Ahead = { hourOf: () => 'day' },
 ): Thing[] {
   const foes = foesOf(groups).map(({ kind, count }) => knownOf(kind, count, towers, copy));
-  const title = nameOf(wave, of, copy);
-  const says = `${title}. ${foes.map(tell).join(' ')}`;
+  const { title, says: name } = nameOf(wave, of, copy);
+  const says = `${name}. ${foes.map(tell).join(' ')}`;
   return [
     { id: 'scout', place: 'scout', face: { as: 'scout', title, foes }, says },
     small('seen', 'scout', 'close', JOURNEY_WORDS[copy.locale].close),
@@ -280,7 +280,7 @@ export function scouting(
 }
 
 /** One line of the lesson, at a place of the land or at another thing of the list. */
-export const tip = (text: string, where: Pick<Thing, 'at' | 'by'>): Thing => ({
+export const tip = (text: string, where: Pick<Thing, 'at' | 'by' | 'off'>): Thing => ({
   id: 'tip',
   place: 'tip',
   face: { as: 'tip', text },

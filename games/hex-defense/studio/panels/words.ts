@@ -67,7 +67,10 @@ export const WORDS = {
   bridges: 'Cho cầu qua biển',
   scene: 'Cảnh',
   season: 'Mùa',
-  seasons: { green: 'Xanh', autumn: 'Thu', snow: 'Tuyết' } satisfies Record<Season, string>,
+  seasons: {
+    ...{ green: 'Xanh', 'early-autumn': 'Chớm thu', harvest: 'Lúa chín' },
+    ...{ autumn: 'Thu', 'late-autumn': 'Cuối thu', snow: 'Tuyết' },
+  } satisfies Record<Season, string>,
   hours: { day: 'Ngày', dusk: 'Chiều', night: 'Đêm' } satisfies Record<Hour, string>,
   fromWave: 'từ đợt',
   addHour: 'Thêm giờ',

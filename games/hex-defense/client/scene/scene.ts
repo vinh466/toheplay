@@ -130,6 +130,8 @@ export function createRenderer(): WebGLRenderer {
 const MOST_DOTS: Readonly<Record<Quality, number>> = { fine: 2, simple: 1.5 };
 
 const topOf = (tower: Drawn): number => lookOf(tower)?.top ?? 0;
+/** The keep's highest roof, as high as `topOf` tells it of a tower. */
+const ROOF = 3;
 
 /**
  * Where one can choose a cell, one sees near shapes. They come a little later than they go, or they would flicker under
@@ -148,13 +150,15 @@ export interface SceneOf {
   readonly ground?: Ground | undefined;
   /** Without motion: the view is at once where it would fly to. */
   readonly calm?: boolean;
+  /** The roads that are shown as those the next enemies come by. */
+  readonly leads?: (state: State) => readonly number[];
   /** Told the sky's colour whenever it changes, so the page around the canvas can take it. */
   readonly onSky: (colour: string) => void;
 }
 
 export function createScene(
   renderer: WebGLRenderer,
-  { map, season, pieces, ground, calm = false, onSky }: SceneOf,
+  { map, season, pieces, ground, calm = false, leads, onSky }: SceneOf,
 ): LevelScene {
   const scene = new Scene();
   const camera = createCamera();
@@ -189,11 +193,12 @@ export function createScene(
 
   const ghost = createGhost(scene, pieces, materials.pale);
 
-  /** Its middle, its ends and half its width, with the highest of the towers that stand there or may. */
+  /** Its middle, its ends and half its width, with the highest of the towers that stand there or may, or the keep. */
   function blockIn(hex: Hex, forms: readonly Ghost[], where: (place: Vector3) => { x: number; y: number }): Block {
     const { x, z } = toWorld(hex.q, hex.r);
     const top = surfaceAt(map, hex) + LIFT;
-    const { x: middle, y: high } = where(new Vector3(x, top + Math.max(0, ...forms.map(topOf)), z));
+    const tall = hexKey(hex) === hexKey(map.keep) ? ROOF : Math.max(0, ...forms.map(topOf));
+    const { x: middle, y: high } = where(new Vector3(x, top + tall, z));
     return {
       x: middle,
       // The far corner of the block itself is higher than a low tower.
@@ -313,6 +318,7 @@ export function createScene(
       ghost.show(next, place.x, foot, place.z);
       actors.draw(state, between, now, {
         isNear,
+        leads: leads?.(state),
         liftOf: block.liftOf,
         film: next && preview?.film,
         head: ghost.head,

@@ -202,6 +202,14 @@ async function theFirstTime(page: Page, hand: Hand): Promise<void> {
   await expect.poll(() => status(page)).toContain('Xây thêm, hoặc thổi tù và gọi đợt đầu.');
   await press(page, 'wave');
   await expect.poll(() => status(page)).not.toContainEqual(expect.stringMatching(/^Xây thêm/));
+  // Who begins anew has built before.
+  await press(page, 'pause');
+  await press(page, 'again');
+  await page.waitForTimeout(700);
+  await press(page, 'again');
+  await expect.poll(async () => (await kept(page)).game).toMatchObject({ wave: 0, towers: [] });
+  await rests(page);
+  expect(await status(page)).not.toContain('Chạm một ô cỏ để xây tháp.');
 }
 
 /** A level that is won lights its lamps and leads on; what is lost tells who got through. Back is never more than three. */
@@ -300,6 +308,56 @@ async function byKeysAlone(page: Page): Promise<void> {
   await expect.poll(focused).toBe('seen');
   await page.keyboard.press('Escape');
   await expect.poll(focused).toBe('coming');
+}
+
+/** The land answers to its keys as soon as it stands there, whoever has them: nobody clicks on it first. */
+async function keysAtOnce(page: Page): Promise<void> {
+  const focused = () => page.evaluate(() => document.activeElement?.id);
+  const seen = () =>
+    page.evaluate(() => {
+      const { view } = roaming.game.scene;
+      return { x: view.goal.x, cell: view.goal.cell, isWhole: view.isWhole };
+    });
+  const answers = async (when: string) => {
+    await rests(page);
+    const before = await seen();
+    await page.keyboard.press('+');
+    await expect.poll(async () => (await seen()).cell, `${when}: nearer`).toBeGreaterThan(before.cell * 1.05);
+    await rests(page);
+    const { x, cell } = await seen();
+    await page.keyboard.down('KeyA');
+    await expect.poll(async () => Math.abs((await seen()).x - x), `${when}: along`).toBeGreaterThan(0.2);
+    await page.keyboard.up('KeyA');
+    await page.keyboard.press('-');
+    await expect.poll(async () => (await seen()).cell, `${when}: farther`).toBeLessThan(cell);
+    await page.keyboard.press('0');
+    await expect.poll(async () => (await seen()).isWhole, `${when}: all of it`).toBe(true);
+    await rests(page);
+  };
+  // Who listens hears a button's name there, and the first Tab goes on from it.
+  await press(page, 'go');
+  await expect.poll(focused).toBe('pause');
+  await answers('from the title by mouse');
+  await press(page, 'speed');
+  expect(await focused()).toBe('speed');
+  await answers('after a button');
+  await press(page, 'pause');
+  await expect.poll(focused).toBe('on');
+  await page.keyboard.press('Enter');
+  await expect.poll(focused).toBe('pause');
+  await answers('after a pause by keys');
+  // An arrow is on the map from then on: Enter shall not press what was pressed before.
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => page.locator('[id^=act-]').count()).toBeGreaterThan(0);
+  expect(await focused()).toBe('board');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.locator('[id^=act-]').count()).toBe(0);
+  const next = [];
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('Tab');
+    next.push(await focused());
+  }
+  expect(next, 'the pause is near').toContain('pause');
 }
 
 /** The sea by a finger or a mouse: a drag leads to the next island, also one that begins on a name; a tap chooses the one
@@ -774,6 +832,7 @@ const TRAVELS: readonly Walk[] = [
   ['at another strength', { levels: 16, waves: 1 }, {}, atHard],
   ['a level that is lost', { levels: 16, waves: 2, lives: 2 }, {}, lost],
   ['the islands by keys', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, byKeysAlone],
+  ['the land by its keys', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, keysAtOnce],
   ['over the sea', { levels: 16, save: held(IDS.slice(0, 11)) }, {}, overTheSea],
   ['two taps at once', { levels: 16, save: held(IDS.slice(0, 8)) }, {}, twiceAtOnce],
   ['stopped on the way', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, stoppedOnTheWay],

@@ -2,6 +2,7 @@
 // the rules and the words into the lists of hud/journey.ts. Pure. In the late file (late.ts).
 import type { GradeId } from '../content/grades.ts';
 import { lampsAt } from '../content/lamps.ts';
+import { entryOf } from '../rules/entry.ts';
 import type { State } from '../rules/game.ts';
 import { gradeIn } from '../rules/grade.ts';
 import type { Hex } from '../rules/hex.ts';
@@ -86,20 +87,25 @@ export function ended({ levels, isAll, level, state }: Over, isCounted: boolean,
 
 /** What the next wave brings, in full. */
 export function scouted(level: Level, { wave }: State, copy: Copy): Thing[] {
-  const of = { hourOf: (n: number) => hourOf(level.look, n), leaderOf: (n: number) => leaderOf(level, n) };
+  const of = {
+    hourOf: (n: number) => hourOf(level.look, n),
+    leaderOf: (n: number) => leaderOf(level, n),
+    entryOf: (n: number) => entryOf(level, n),
+  };
   return scouting(level.waves[wave]?.groups ?? [], wave + 1, level.towers, copy, of);
 }
 
-/** The line of the lesson that holds now, and where it stands. `isAtOnce`: one touch builds. */
+/** The line of the lesson that holds now, and where it stands. `isAtOnce`: one touch builds. `off`: it keeps off that. */
 export function taught(
   learning: Learning,
   isAtOnce: boolean,
   placeOf: (hex: Hex) => { readonly x: number; readonly y: number },
   copy: Copy,
+  off?: Thing['off'],
 ): { readonly text: string; readonly thing: Thing } | undefined {
   const lesson = lessonOf(learning);
   if (!lesson) return undefined;
   const { step, at, by } = lesson;
   const text = JOURNEY_WORDS[copy.locale].lesson[isAtOnce && step === 'tower' ? 'towerAtOnce' : step];
-  return { text, thing: tip(text, at ? { at: placeOf(at) } : by ? { by } : {}) };
+  return { text, thing: tip(text, { ...(at ? { at: placeOf(at) } : by ? { by } : {}), off }) };
 }

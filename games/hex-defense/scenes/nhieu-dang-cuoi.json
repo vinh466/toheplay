@@ -3,7 +3,14 @@
   "rules": 6,
   "speed": 1,
   "settings": { "all": { "picture.touch": "fine", "picture.mouse": "fine" }, "maps": {} },
-  "lamps": { "first": ["held"], "ho-giua-lang": ["held"], "nga-ba": ["held"], "mong-ngua": ["held"] },
+  "lamps": {
+    "first": ["held"],
+    "ho-giua-lang": ["held"],
+    "nga-ba": ["held"],
+    "mong-ngua": ["held"],
+    "doi-bac-thang": ["held"],
+    "song-cau": ["held"]
+  },
   "hash": "b5187aa45a5bd0d59af9810ee29f5bef830c10189f34832cfd5de0d4505af7ba",
   "game": {
     "level": "duong-tach",

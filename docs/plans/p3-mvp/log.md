@@ -825,6 +825,12 @@ Append-only. Newest last.
 - **2027-01-01. `uat` is at #89,** with the three strengths and the lamp for "Khó"; the master looked at the plate there.
 - **2027-01-01. Poison is built** (`td-content` B), for no level yet: one enemy, through armour, one poison at a time, no
   runner. It comes to players with 2.2, which is being built with 2.1 and 2.4 (part C).
+- **2027-01-01. The second chapter is whole** (`td-content` C): 2.1, 2.2 and 2.4 with Đá Tảng, eight levels in order. Each
+  was also played by hand, which changed 2.1 and 2.4 more than the lab did. After the merge comes the *Stop*: the owner
+  plays the first two chapters.
+- **2027-01-01. The owner asked to reach `uat` from other machines by Tailscale.** By the machine's bare name it cannot
+  work: each game needs a name of its own, and browsers ask for HTTPS off this machine. Proposed again is Q-074's
+  option 2, a name under our domain; it waits for the owner's word and a key that may change DNS.
 - **2027-01-01. `main` takes nothing that is not green.** Until now GitHub asked only for a pull request; a red one could
   be merged. With weaker agents to come the owner had the rule switched on: `ci-green` and `delivery-green`.
 - **2027-01-01. The second chapter is on `main` and on `uat`** (#91). From here no new content until the base is ready for

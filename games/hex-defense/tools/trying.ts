@@ -39,7 +39,10 @@ const hour = HOURS.find((one) => one === asked.get('hour')) ?? 'day';
 
 const WORDS: Readonly<Record<Season | Hour, string>> = {
   green: 'Mùa xanh',
+  'early-autumn': 'Chớm thu',
+  harvest: 'Mùa lúa chín',
   autumn: 'Mùa thu',
+  'late-autumn': 'Cuối thu',
   snow: 'Mùa tuyết',
   day: 'Ngày',
   dusk: 'Chiều',

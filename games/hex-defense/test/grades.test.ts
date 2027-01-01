@@ -363,13 +363,13 @@ describe('choosing on the plate of an island', () => {
     expect(lit()).toEqual([]);
     expect(find('harbour')?.face).toMatchObject({ about: '', hint: '' });
     expect(find('shut')?.face).toMatchObject({ text: 'Giữ được Đảo nhỏ thì mở.' });
-    expect(find('harbour')?.says).toBe('Đảo 2 trên 5. Hồ giữa làng. Giữ được Đảo nhỏ thì mở.');
+    expect(find('harbour')?.says).toBe(`Đảo 2 trên ${LEVELS.length}. Hồ giữa làng. Giữ được Đảo nhỏ thì mở.`);
   });
 
   it('is told of an open island to who only hears it', async () => {
     for (const [locale, text] of [
-      ['vi', 'Đảo 1 trên 5. Đảo nhỏ. Bắt đầu từ đâu? Mức Khó. Giữ được thành'],
-      ['en', 'Island 1 of 5. Little island. Where to start? Strength: Hard. The keep held'],
+      ['vi', `Đảo 1 trên ${LEVELS.length}. Đảo nhỏ. Bắt đầu từ đâu? Mức Khó. Giữ được thành`],
+      ['en', `Island 1 of ${LEVELS.length}. Little island. Where to start? Strength: Hard. The keep held`],
     ] as const) {
       const { press, said } = await open({ locale, grade: 'hard', lamps: { first: ['held'] } });
       press('before');

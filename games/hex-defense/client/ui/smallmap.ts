@@ -20,6 +20,8 @@ export interface SmallMapOf {
   readonly wide: number;
   readonly high: number;
   place(hex: Hex): Place;
+  /** The roads of the wave that comes, on a land with several gates: the same that have arrows on the land. */
+  leads(state: State): readonly number[];
   /** Someone wants to see a place; `isFirst`: a touch, and not one that goes on. */
   go(place: Place, isFirst: boolean): void;
 }
@@ -34,7 +36,14 @@ export interface Seeing {
   readonly seen: Place & { readonly across: number; readonly down: number };
 }
 
-const GRASS: Readonly<Record<Season, string>> = { green: '#5d9a5a', autumn: '#a8894a', snow: '#dfe3f0' };
+const GRASS: Readonly<Record<Season, string>> = {
+  green: '#5d9a5a',
+  'early-autumn': '#8fae58',
+  harvest: '#b9a552',
+  autumn: '#b8934e',
+  'late-autumn': '#87986a',
+  snow: '#dfe3f0',
+};
 const GROUND: Readonly<Record<Exclude<Ground, 'grass'>, string>> = {
   road: '#e8c9b2',
   tree: '#2c6b55',
@@ -133,7 +142,15 @@ export function createSmallMap(map: GameMap, season: Season, asks: SmallMapOf): 
         else pen.rect(atX - radius, atY - radius, 2 * radius, 2 * radius);
         pen.fill();
       };
-      for (const gate of map.gates) mark(asks.place(gate), 3, INK.gate);
+      const leads = asks.leads(state);
+      for (const gate of map.gates) {
+        // The next wave's has a pale ring, for its arrows may lie far from what one sees of the land.
+        if (gate.roads.some((road) => leads.includes(road))) {
+          mark(asks.place(gate), 6, INK.edge);
+          mark(asks.place(gate), 5, INK.view);
+        }
+        mark(asks.place(gate), 3, INK.gate);
+      }
       mark(asks.place(map.keep), 3.5, INK.keep, false);
       for (const tower of state.towers) mark(asks.place(tower), 1.6, INK.tower, false);
       for (const { kind, road, distance } of state.foes) {

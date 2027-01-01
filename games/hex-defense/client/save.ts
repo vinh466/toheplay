@@ -207,8 +207,11 @@ const isMissed = ({ phase, wave, towers }: Raw): boolean =>
 
 /** More than all levels to come need. A save with more was not written by the game. */
 const MOST_LETTERS = 8000;
-/** The game's own share of what the hub takes (docs/product/games/hex-defense.md, budgets). */
-const MOST_SAVED = 16 * 1024;
+/**
+ * The hub takes 64 KiB, and what the player changes meanwhile has room in the rest. The longest game there can be, with a
+ * tower on every free cell of the largest level, has 40,000 letters (test/starting.test.ts).
+ */
+const MOST_SAVED = 48 * 1024;
 
 /** The state of a game is the same in all: 2 had no lamps yet, and 4 is that of a game with a strength (`state.grade`). */
 const VERSIONS: readonly unknown[] = [2, 3, 4];

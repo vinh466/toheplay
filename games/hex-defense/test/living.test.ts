@@ -29,6 +29,13 @@ describe('the day of the title', () => {
     }
   });
 
+  it('has one autumn in the year, whichever of them the level has', () => {
+    for (const own of ['early-autumn', 'harvest', 'autumn', 'late-autumn'] as const) {
+      const seasons = [0, 90, 180, 270, 360].map((at) => momentAt(at, 'day', own).season);
+      expect(seasons).toEqual([own, 'snow', 'spring', 'green', 'autumn']);
+    }
+  });
+
   it('changes the season only in the dark, and never jumps', () => {
     /** What is seen: how much of each hour, and how much of each season. */
     const seen = ({ look, next, turned, season, nextSeason, dressed }: Moment) => {

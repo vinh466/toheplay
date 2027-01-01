@@ -4,11 +4,13 @@ import { createPlay, type PlayOf } from '../client/play.ts';
 import { standIns } from '../client/scene/pieces.ts';
 import { createSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
+import { createSmallMap } from '../client/ui/smallmap.ts';
 import type { GradeId } from '../content/grades.ts';
 import { FIRST_LEVEL, LEVELS, levelById } from '../content/levels.ts';
 import { newGame, type State, start } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
+import { element } from './elements.ts';
 
 const { loadLight, loadForms, arrange } = vi.hoisted(() => ({
   loadLight: vi.fn(async () => {}),
@@ -179,5 +181,38 @@ describe('the small map', () => {
     expect(small).toBeDefined();
     expect(play.small).toBe(small);
     expect(late.createSmallMap).toHaveBeenCalledTimes(1);
+  });
+
+  it('has a ring about the gates of the wave that comes, until it is on its way', () => {
+    const level = levelById('nga-ba') as Level;
+    /** How far across the land each ring stands, and how far each gate. */
+    const rings: number[] = [];
+    const pen = new Proxy({} as Record<string, unknown>, {
+      get: (own, name) =>
+        name === 'arc'
+          ? (x: number, _y: number, radius: number) => void (radius === 5 && rings.push(x))
+          : (own[name as string] ?? (() => {})),
+    });
+    vi.stubGlobal('window', { devicePixelRatio: 1 });
+    vi.stubGlobal('document', {
+      createElement: () => Object.assign(element(), { clientWidth: 100, getContext: () => pen }),
+    });
+    const play = createPlay({
+      ...{ level, me: 0, state: newGame(level), pieces: standIns(), calm: true, isAwake: () => true },
+      ...{ settings: { get: () => 'fine' }, isOnLand: () => false, changed: () => {}, grade: () => 'middle' },
+      late: () => ({ createSmallMap }),
+    } as unknown as PlayOf);
+    const { small } = play;
+    if (!small) throw new Error('no small map');
+    small.element.hidden = false;
+    const seen = { seen: { x: 0, z: 0, across: 1, down: 1 } };
+    small.show(play.state, seen);
+    expect(rings, 'one of the two').toHaveLength(1);
+    expect(rings[0], 'the left one').toBeLessThan(50);
+    rings.length = 0;
+    play.give({ type: 'wave', player: 0 });
+    small.show(play.state, seen);
+    expect(rings).toEqual([]);
+    vi.unstubAllGlobals();
   });
 });

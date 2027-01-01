@@ -1,12 +1,18 @@
 // The game's words (look §1), in Vietnamese and English. What only one later screen says stands in a file that comes with it.
 import type { Locale } from '@toheplay/game-sdk';
 import type { EnemyKind, TowerKind } from '../../content/units.ts';
+import type { Side } from '../../rules/entry.ts';
 
 const vi = {
   locale: 'vi' as Locale,
   gold: 'Vàng',
   wave: 'Đợt',
   nightfall: 'đêm xuống',
+  /** Where a wave comes from, on a land with several gates: two or three of them have a name. */
+  gates: (sides: readonly Side[], isAll: boolean): string =>
+    isAll
+      ? 'mọi cổng'
+      : `cổng ${sides.map((side) => ({ left: 'trái', middle: 'giữa', right: 'phải' })[side]).join(' và ')}`,
   counts: (lives: number, gold: number) => `${lives} mạng, ${gold} vàng`,
   waveOf: (wave: number, waves: number) => `Đợt ${wave} trên ${waves}`,
   enemies: {
@@ -122,6 +128,7 @@ const en: Copy = {
   gold: 'Gold',
   wave: 'Wave',
   nightfall: 'night falls',
+  gates: (sides, isAll) => (isAll ? 'all gates' : `${sides.join(' and ')} gate${sides.length > 1 ? 's' : ''}`),
   counts: (lives, gold) => `${lives} lives, ${gold} gold`,
   waveOf: (wave, waves) => `Wave ${wave} of ${waves}`,
   enemies: {

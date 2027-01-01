@@ -92,6 +92,10 @@ export function faults(placed: readonly Placed[], glass: Glass): string[] {
       if (!apart(a.press ? a.hit : a.box, b.press ? b.hit : b.box)) found.push(`${a.id} lies on ${b.id}`);
     }
   });
+  // Who comes next is a ground for its button alone.
+  const coming = things.find(({ face }) => face.as === 'coming');
+  for (const { id, place, box } of coming ? tops : [])
+    if (place !== 'next' && coming && !apart(box, coming.box)) found.push(`${id} lies on who comes next`);
   // A row's words end before its value, and before the next row.
   for (const { id, face, title = [], lines = [], box } of things) {
     if (face.as !== 'row') continue;
@@ -217,17 +221,24 @@ export function faults(placed: readonly Placed[], glass: Glass): string[] {
   // Those who come next, with their counts, end before the plate does, and before the button beside them.
   for (const { face, row, box } of things) {
     if (face.as !== 'coming' || !row) continue;
-    const { x, y, pitch, most } = row;
-    const across = Math.min(face.foes.length, most) - 1;
-    const wide = ({ count, leads }: Foes) => (leads ? WIDER : 0) + widthOf(`×${count}`, FONTS.foes);
-    const end = x + across * pitch + COUNT + Math.max(...face.foes.map(wide));
-    const rows = Math.ceil(face.foes.length / most);
-    const who = { x: x - FOE / 2, y: y - FOE / 2, w: end - x + FOE / 2, h: FOE * rows };
+    const wide = ({ count, leads }: Foes) => FOE / 2 + COUNT + (leads ? WIDER : 0) + widthOf(`×${count}`, FONTS.foes);
+    const each = face.foes.map((foes, i) => {
+      const { x, y } = row.at[i] as Pick<Box, 'x' | 'y'>;
+      return { x: x - FOE / 2, y: y - FOE / 2, w: wide(foes), h: FOE };
+    });
+    if (each.some((a, i) => each.slice(i + 1).some((b) => !apart(a, b))))
+      found.push('those who come lie on each other');
+    const [x, y] = [Math.min(...each.map((one) => one.x)), Math.min(...each.map((one) => one.y))];
+    const [end, low] = [Math.max(...each.map((one) => one.x + one.w)), Math.max(...each.map((one) => one.y + one.h))];
+    const who = { x, y, w: end - x, h: low - y };
     const button = things.find((thing) => thing.face.as === 'button');
     if (!inside(who, box)) found.push('those who come do not fit their plate');
     if (button && !apart(who, button.box)) found.push('those who come are under the button');
-    const named = 18 + widthOf(face.title, FONTS.wave) + ABOUT.x + ABOUT.size / 2;
-    if (row.isBeside && box.x + named > who.x) found.push('those who come lie on the name of their wave');
+    const named = 18 + widthOf(row.title, FONTS.wave) + ABOUT.x + ABOUT.size / 2;
+    if (row.name !== undefined && box.x + named > who.x) found.push('those who come lie on the name of their wave');
+    const name = { x: box.x + 18, y: (row.name ?? box.y + 17) - 9, w: named - 18, h: 18 };
+    if (!inside(name, box)) found.push('the name of the wave leaves the plate');
+    if (button && !apart(name, button.box)) found.push('the name of the wave is under the button');
     if (row.past === undefined) continue;
     const line = { x: box.x + 18, y: row.past - 8, w: widthOf(face.past ?? '', FONTS.about), h: 16 };
     if (!inside(line, box)) found.push('the line of the last wave leaves the plate');
