@@ -151,17 +151,18 @@ describe('what flies', () => {
 });
 
 describe('the sounds', () => {
-  const takes = EFFECT_NAMES.flatMap((name) => EFFECTS[name].takes.map((take) => ({ name, take })));
+  const recorded = EFFECT_NAMES.filter((name) => RECIPES[name]);
+  const takes = recorded.flatMap((name) => EFFECTS[name].takes.map((take) => ({ name, take })));
 
   it('lie one after another in the one file, as they were mixed', () => {
     let end = 0;
     for (const { name, take } of takes) {
       if (!(typeof take === 'object' && 'from' in take)) throw new Error('a file of its own');
       expect(take.from, name).toBeGreaterThan(end);
-      expect(take.lasts, name).toBe(RECIPES[name].lasts);
+      expect(take.lasts, name).toBe(RECIPES[name]?.lasts);
       end = take.from + take.lasts;
     }
-    for (const name of EFFECT_NAMES) expect(EFFECTS[name].takes).toHaveLength(RECIPES[name].takes ?? 1);
+    for (const name of recorded) expect(EFFECTS[name].takes).toHaveLength(RECIPES[name]?.takes ?? 1);
     const { size } = statSync(new URL('../client/sound/effects.mp3', import.meta.url));
     expect(size / 8000, 'the file ends after the last').toBeGreaterThan(end);
   });

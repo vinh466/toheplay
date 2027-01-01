@@ -147,6 +147,7 @@ function open({ muted = false } = {}) {
       shot: { takes: ['shot-1', 'shot-2', 'shot-3'], most: 2, gain: 0.5, everyMs: 50 },
       many: { takes: ['many'], most: 99, everyMs: 0 },
       part: { takes: [{ file: 'many', from: 2, lasts: 0.5 }], most: 1, isKept: true },
+      deep: { takes: ['many'], rate: 0.5 },
     },
     loops: { day: { file: 'day', lasts: 40 }, night: { file: 'night', lasts: 50, gain: 0.8 } },
   });
@@ -168,6 +169,15 @@ describe('recorded sounds', () => {
     expect(heard()[0]?.level?.gain.value).toBe(0.25);
     expect(heard()[0]?.rate).toBe(1.1);
     expect(asked).toHaveLength(3);
+  });
+
+  it('may be another one at a speed of its own', async () => {
+    const { sound, tap, heard } = open();
+    sound.load(['deep']);
+    tap();
+    await settled();
+    sound.playRecorded('deep', { rate: 1.5 });
+    expect(heard()[0]?.rate).toBe(0.75);
   });
 
   it('never play the same take twice running', async () => {

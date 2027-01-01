@@ -1,6 +1,6 @@
 # Recipe: a new tower for Hex Defense
 
-A tower that shoots and differs by its numbers and its look. You write six short pieces; the types and the tests name
+A tower that shoots and differs by its numbers and its look. You write five short pieces; the types and the tests name
 each place that waits for one. Paths are from `games/hex-defense/`; a command in `code` stands for
 `pnpm --filter @toheplay/game-hex-defense <command>`.
 
@@ -19,8 +19,8 @@ name in both languages. **Stop and say so** when
 
 1. `content/units.ts`: its name in `ShooterKind`, its three rows in `TOWERS`. A second is 20 steps: `wait` and `flight`
    are in steps.
-2. `pnpm check`. It fails, and that is your list: `looks.ts`, `effects.ts`, `copy.ts` and `sounds.ts`, each with the
-   line. Every error is yours.
+2. `pnpm check`. It fails, and that is your list: `looks.ts`, `effects.ts` and `copy.ts`, each with the line. Every
+   error is yours.
 
 ## 3. What it looks like
 
@@ -35,9 +35,8 @@ name in both languages. **Stop and say so** when
 
 ## 4. What it sounds like, and what is said of it
 
-1. `tools/sounds.ts`: `shot-<kind>` and `lands-<kind>`, of the recordings that are there; begin with those of the tower
-   nearest to yours and change the `rate`. Their loudness is in `client/sound/effects.ts`. Then
-   `node tools/bake-sounds.ts`.
+1. `client/sound/effects.ts`: `shot-<kind>` and `lands-<kind>`, each `like` a sound that is there, at a `rate` of its own:
+   0.8 is heavier, 1.25 lighter. Make no recording.
 2. `client/ui/copy.ts`, in Vietnamese and in English: its name, one word, and one line about what it does, as short as
    those beside it: on a small phone there is no room for more.
 
@@ -56,8 +55,8 @@ is worth its price, the lab says then.
 
 ## 6. Your lane, and handing over
 
-Yours: `content/units.ts` (your rows), `client/scene/towers/<kind>.ts`, `looks.ts`, `client/sound/` (your two sounds and
-what the command wrote), `tools/sounds.ts`, `client/ui/copy.ts`, its row on the page. Not yours: `rules/`, `bots/`,
+Yours: `content/units.ts` (your rows), `client/scene/towers/<kind>.ts`, `looks.ts`,
+`client/sound/effects.ts` (your two sounds), `client/ui/copy.ts`, its row on the page. Not yours: `rules/`, `bots/`,
 `client/hud/`, other towers' numbers, a test. If a test fails that is not about your tower: stop, and say which.
 
 Say what one builds it for, in one sentence; the two pictures; what you did not check.

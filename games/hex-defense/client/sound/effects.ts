@@ -4,7 +4,6 @@ import type { Recording } from '@toheplay/game-ui';
 import type { ShooterKind } from '../../content/units.ts';
 import places from './effects.json' with { type: 'json' };
 
-/** A new tower that shoots needs a sound of its shot and of where it lands, or this does not compile. */
 export type EffectName =
   | `shot-${ShooterKind}`
   | `lands-${ShooterKind}`
@@ -27,12 +26,19 @@ export type EffectName =
   | 'won'
   | 'lost';
 
-/** Where each take lies in the one file, in seconds: from, and how long. */
-const PLACES: Readonly<Record<EffectName, readonly (readonly number[])[]>> = places;
+/** What lies in the one file. */
+export type Recorded = keyof typeof places;
+/** Where each take lies in it, in seconds: from, and how long. */
+const PLACES: Readonly<Record<Recorded, readonly (readonly number[])[]>> = places;
 const FILE = new URL('./effects.mp3', import.meta.url);
 
-/** How loud each is, and how many of it at once: what happens all the time is the quietest. */
-const HEARD: Readonly<Record<EffectName, Pick<Recording, 'gain' | 'most' | 'everyMs' | 'isKept'>>> = {
+type Heard = Omit<Recording, 'takes'> & { readonly like?: Recorded };
+/**
+ * How loud each is, and how many of it at once: what happens all the time is the quietest. What has no recording of its
+ * own says which one it is `like`, and at which `rate`. So a new tower needs no new recording, but does not compile
+ * without a sound of its shot and of where it lands.
+ */
+const HEARD: { readonly [Name in EffectName]: Name extends Recorded ? Heard : Heard & { readonly like: Recorded } } = {
   'shot-arrow': { gain: 0.22, everyMs: 70 },
   'shot-cannon': { gain: 0.5, everyMs: 90 },
   'shot-frost': { gain: 0.3, everyMs: 90 },
@@ -64,7 +70,8 @@ export const EFFECT_NAMES = Object.keys(HEARD) as EffectName[];
 
 export const EFFECTS = Object.fromEntries(
   EFFECT_NAMES.map((name) => {
-    const takes = PLACES[name].map(([from = 0, lasts = 0]) => ({ file: FILE, from, lasts }));
-    return [name, { ...HEARD[name], takes }];
+    const { like = name as Recorded, ...heard }: Heard = HEARD[name];
+    const takes = PLACES[like].map(([from = 0, lasts = 0]) => ({ file: FILE, from, lasts }));
+    return [name, { ...heard, takes }];
   }),
 ) as unknown as Readonly<Record<EffectName, Recording>>;
