@@ -19,7 +19,8 @@ island                                                    # names the lands that
 island <land> --season <season> --hours <hours>           # as in the row; "dusk,night:3": night from the fourth wave on
 ```
 
-It plays at once, at its place in the campaign, with waves that are the same on every land. Yours are still to come.
+It plays at once, at its place in the campaign, with waves that are the same on every land. They are no example:
+yours are still to come.
 
 ## 3. Shape the waves
 
@@ -48,6 +49,7 @@ balance --quick                                           # the levels that chan
 | bows alone win too often | more shells, larger crowds |
 | a light is not missed | the hard waves come by night, and not in one dense file; wider gaps alone did not do it |
 | without one kind nothing changes | no wave asks for it: give it one |
+| `MISSED: poison`, "without it the good player …", which the look cannot see | more brutes, in the early and the middle waves |
 | over 20 minutes, or under 5 | fewer waves or shorter gaps; or the other way |
 | a weak player wins less than 85 at the easiest "Dễ" | from 70 on it is the land, which has little room: leave it and say it. Under 70, fewer in the waves where the lives go: `node tools/waves.ts --only <land>` |
 
@@ -74,13 +76,15 @@ pnpm check
   most, and a second measure. **Still missed: stop there.** Hand the better of the two over as it is, with `pnpm check`
   red at `test/record.test.ts` and nowhere else, and name the line. Whether the land, the wish or the target gives way
   is for whoever gave you the work. Change no test and no target.
-- Open the pictures, three sizes: the whole land is there, and the crowd of the last wave can be told apart.
-- Then play two waves: `pnpm dev`, and `pnpm agent dev "scene hex-defense/<land>" see …` ([how](../development.md)).
+- Open the pictures, three sizes: the whole land is there.
+- Then play ([how](../development.md)): `pnpm dev`, and two waves from `pnpm agent dev "scene hex-defense/<land>" see …`.
+  The last wave from near: `"scene hex-defense/<land>-dot-cuoi" "tap Chơi tiếp" "run 3" shot`, then tap the red on the
+  small map, by its pixels, and `shot` again. Can each kind be told from the others?
 
 ## 5. Your lane, and handing over
 
-`pnpm lane a-new-island <land>` says whether you left it. Of these you write the level's file; the commands write the
-rest. Not another level. If a test fails that is not about your numbers: stop, and say which.
+`pnpm check-lane a-new-island <land>` says whether you left it. Of these you write the level's file; the commands write
+the rest. Not another level. If a test fails that is not about your numbers: stop, and say which.
 
 ```lane
 games/hex-defense/content/levels/<land>.json

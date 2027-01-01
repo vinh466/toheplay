@@ -35,7 +35,7 @@
     "stack:ca": "node scripts/stack.ts ca",
     "uat": "node scripts/uat.ts",
     "crew": "node tools/crew/src/cli.ts",
-    "lane": "node scripts/lane.ts"
+    "check-lane": "node scripts/lane.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

@@ -845,3 +845,8 @@ Append-only. Newest last.
   were still missed: that one is not cheap yet. What misled it is mended; whether it is enough, a next trial shows.
 - **2027-01-01. A new miss of the balance is found by `pnpm check`,** no longer by CI alone. What is known and left stands
   beside the targets (`bots/targets.ts`), and only who answers for the balance writes there.
+- **2027-01-01. All four things have been made by a weaker agent from one sentence:** a game, an enemy, a tower and now an
+  island, the last for 109,000 tokens in 37 minutes. It was red at hand-over by one miss that was the lab's own rounding;
+  with that mended the same files are green. None of the trials is kept: the stop for content holds until the owner has
+  played.
+- **2027-01-01. `uat` is at #95.** The master opened it there and played a wave.
