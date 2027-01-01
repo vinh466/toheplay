@@ -5,11 +5,11 @@ import { createClock, MAX_FRAME_MS, READING_PACE, STEP_MS } from '../client/cloc
 import { isState, readSave as read, type Save, writeSave as write } from '../client/save.ts';
 import type { KeptSettings } from '../client/settings/store.ts';
 import { walk } from '../client/ui/board.ts';
-import { FIRST_LEVEL as LEVEL, LEVELS } from '../content/levels.ts';
+import { FIRST_LEVEL as LEVEL, LEVELS, levelById } from '../content/levels.ts';
 import manifest from '../game.json' with { type: 'json' };
-import { command, newGame, type State, step } from '../rules/game.ts';
+import { command, newGame, type State, start, step } from '../rules/game.ts';
 import { fromOffset, hexKey } from '../rules/hex.ts';
-import { RULES } from '../rules/level.ts';
+import { type Level, RULES } from '../rules/level.ts';
 import type { Cell, GameMap } from '../rules/map.ts';
 import { spots } from './bot.ts';
 
@@ -50,6 +50,25 @@ describe('the save', () => {
       game,
       dropped: false,
     });
+  });
+
+  it('never throws, whatever lies where in it, and a keep that was held stays held', () => {
+    const level = levelById('duong-tach') as Level;
+    const won = { ...start(level, {}), phase: 'won' as const, wave: 10 };
+    const good = JSON.parse(JSON.stringify(writeSave({ speed: 1, settings: NONE, lamps: {}, game: won })));
+    const junk = [null, true, -1, 0.5, 'x', [], [null], [[]], {}, { q: null }, [{}], [{ kind: 'arrow', form: 'x' }]];
+    for (const value of junk) {
+      for (const key of Object.keys(good)) expect(() => readSave({ ...good, [key]: value }), key).not.toThrow();
+      for (const phase of ['ready', 'wave', 'won', 'lost'])
+        for (const key of [...Object.keys(good.game), 'fires', 'tally', 'options']) {
+          const game = { ...good.game, phase, [key]: value };
+          expect(() => readSave({ ...good, game }), `${phase}, ${key}: ${JSON.stringify(value)}`).not.toThrow();
+        }
+    }
+    // Where it says nothing that reads of its rules, it was won by those of the map.
+    for (const options of [null, undefined, 'x', []])
+      expect(readSave({ ...good, game: { ...good.game, options } }).lamps).toEqual({ [level.id]: ['held', 'whole'] });
+    expect(readSave({ ...good, game: { ...good.game, options: { ...won.options, forms: 0 } } }).lamps).toEqual({});
   });
 
   it('drops a game that does not read, and keeps the speed', () => {

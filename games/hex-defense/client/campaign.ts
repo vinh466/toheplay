@@ -11,7 +11,7 @@ import { isFree } from '../rules/options.ts';
 /** Each level's lamps by its id. A lamp that a newer game gave is carried along, and not shown. */
 export type Lamps = Readonly<Record<string, readonly string[]>>;
 
-type Ending = Pick<State, 'phase' | 'lives' | 'options'>;
+type Ending = Pick<State, 'phase' | 'lives'> & { readonly options?: State['options'] | undefined };
 
 /** What a game won: nothing before its end, nothing when it was lost, and nothing in free play. */
 export const lampsOf = ({ phase, lives, options }: Ending, level: Pick<Level, 'lives' | 'options'>): Lamp[] =>

@@ -231,7 +231,14 @@ export function readSave(raw: unknown, levels: readonly Level[]): Kept {
   // A keep that was held stays held, by whatever rules.
   const won =
     level && old.phase === 'won' && whole(old.lives)
-      ? lampsOf({ ...(old as Pick<State, 'options'>), phase: 'won', lives: old.lives }, level)
+      ? lampsOf(
+          {
+            options: isRecord(old.options) ? (old.options as unknown as Options) : undefined,
+            phase: 'won',
+            lives: old.lives,
+          },
+          level,
+        )
       : [];
   const dropped = game === null && isMissed(old);
   const { version = null, rules = null, hash = null } = raw;
