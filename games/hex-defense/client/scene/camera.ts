@@ -22,7 +22,7 @@ export interface Bounds {
   readonly highest: number;
 }
 
-export function boundsOf(map: GameMap): Bounds {
+export function boundsOf(map: Pick<GameMap, 'cells' | 'byKey'>): Bounds {
   const centres = map.cells.map((cell) => toWorld(cell.q, cell.r));
   const left = Math.min(...centres.map((p) => p.x)) - SQRT3 / 2;
   const right = Math.max(...centres.map((p) => p.x)) + SQRT3 / 2;

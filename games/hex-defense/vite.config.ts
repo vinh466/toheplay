@@ -115,6 +115,8 @@ export const LEFT_OUT = [
   'linedashed_vert',
   'linedashed_frag',
 ];
+/** The file with the renderer and all its shaders. */
+const THREE = /\/three\/build\/three\.module\.js$/;
 /** A table of numbers that packs badly, and that only the standard and the physical material look into. */
 const TABLE = /^const DATA = new Uint16Array\( \[[\s\dxa-f,]*\] \);$/m;
 
@@ -125,7 +127,7 @@ function withoutUnusedShaders(): Plugin {
     apply: 'build',
     enforce: 'pre',
     transform: {
-      filter: { id: /\/three\/build\/three\.module\.js$/ },
+      filter: { id: THREE },
       handler(source) {
         let code = source;
         const replace = (what: string, part: RegExp, by: string) => {
@@ -150,11 +152,93 @@ function withoutUnusedShaders(): Plugin {
   };
 }
 
+/** Whole parts of Three.js the game has no use for. */
+export interface Part {
+  readonly name: string;
+  /** What stands in its place. */
+  readonly by: string;
+  /** What in the game's own text would need the real one. */
+  readonly asked: RegExp;
+}
+const GONE = "throw new Error('left out of this build, see PARTS_LEFT_OUT in vite.config.ts');";
+const gone = (name: string, asked: RegExp): Part => ({
+  name,
+  asked,
+  by: `class ${name} { constructor() { ${GONE} } }`,
+});
+/**
+ * Headsets; light and skies that are pictures; a picture worked over once it is drawn; shapes that turn into others;
+ * numbers that several shaders share. What the renderer asks in every picture answers here as the real one does where
+ * there is nothing of its kind; everything else says that it is gone. `test/parts.test.ts` draws with and without them.
+ */
+export const PARTS_LEFT_OUT: readonly Part[] = [
+  {
+    name: 'WebXRManager',
+    asked: /\bxr\b|XR[A-Z]/,
+    by: `class WebXRManager extends EventDispatcher {
+  enabled = false;
+  isPresenting = false;
+  getEnvironmentBlendMode() {}
+  setAnimationLoop() {}
+  dispose() {}
+}`,
+  },
+  {
+    name: 'WebGLEnvironments',
+    asked: /\benvMap|\benvironment\b|(?:Reflection|Refraction)Mapping|\bCube\w*Texture/,
+    by: `function WebGLEnvironments() {
+  return { get(texture) { if (texture) ${GONE} return null; }, dispose() {} };
+}`,
+  },
+  gone('PMREMGenerator', /PMREM/),
+  gone('BackgroundBlurGenerator', /backgroundBlur/),
+  // Only the two before it ask for it.
+  gone('CubeMapGenerator', /CubeMapGenerator/),
+  gone('WebGLOutput', /outputBufferType|setEffects/),
+  {
+    name: 'WebGLMorphtargets',
+    asked: /\bmorph/i,
+    by: `function WebGLMorphtargets() { return { update() { ${GONE} } }; }`,
+  },
+  {
+    name: 'WebGLUniformsGroups',
+    asked: /[uU]niformsGroup/,
+    by: `function WebGLUniformsGroups() { return { update() { ${GONE} }, dispose() {} }; }`,
+  },
+];
+
+/** The renderer's text without them. `fail` is told of one that is not there: a new Three.js may name it otherwise. */
+export function withoutParts(source: string, fail: (name: string) => never): string {
+  return PARTS_LEFT_OUT.reduce((code, { name, by }) => {
+    // A part begins and ends at the edge of the text.
+    const part = new RegExp(`^(?:class|function) ${name}\\b.*\\{\\n[\\s\\S]*?^\\}$`, 'm');
+    return part.test(code) ? code.replace(part, () => by) : fail(name);
+  }, source);
+}
+
+/** Leaves them out, 11 kB more of what a phone waits for before the first picture. */
+function withoutUnusedParts(): Plugin {
+  return {
+    name: 'toheplay-without-unused-parts',
+    apply: 'build',
+    enforce: 'pre',
+    transform: {
+      filter: { id: THREE },
+      handler(source) {
+        const code = withoutParts(source, (name) =>
+          this.error(`three has no part "${name}" any more: see PARTS_LEFT_OUT in vite.config.ts`),
+        );
+        return { code, map: null };
+      },
+    },
+  };
+}
+
 export default defineConfig({
   root: fileURLToPath(new URL('./client', import.meta.url)),
   base: './',
   publicDir: false,
-  plugins: [withoutSketches(), withoutUnusedShaders(), gameManifest(), otherLicences()],
+  plugins: [withoutSketches(), withoutUnusedShaders(), withoutUnusedParts(), gameManifest(), otherLicences()],
   build: {
     outDir: fileURLToPath(new URL('./dist', import.meta.url)),
     emptyOutDir: true,

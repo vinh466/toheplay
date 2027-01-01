@@ -50,6 +50,8 @@ export interface Hud {
   glide(things: readonly Thing[], block: Block, way: Way, isNew: boolean): { readonly x: number; readonly y: number };
   /** The models to take the pictures of the towers from. */
   dress(pieces: Pieces): void;
+  /** These will be on the glass soon: takes a picture of one that has none yet. */
+  meet(keys: readonly string[]): void;
   /** Draws what has changed, if anything has. */
   draw(now: number): void;
   focus(id: string): boolean;
@@ -247,6 +249,9 @@ export function createHud({ copy, calm, press, point, lost }: HudOf): Hud {
     dress(pieces) {
       painter?.dress(pieces);
       stale = true;
+    },
+    meet(keys) {
+      if (painter?.meet(keys)) stale = true;
     },
     draw(now) {
       if (!painter || isLost || (!stale && !painter.moving)) {

@@ -74,8 +74,10 @@ const GRASS = { square: 16, first: 32, count: 4 } as const;
 const LEAVES = { square: 17, first: 36, count: 3 } as const;
 const OWN_FIRST = 40;
 
+/** What is dressed otherwise than usual, by its square. */
+export type Dress = Readonly<Record<number, Two>>;
 /** What another season dresses otherwise. */
-const SEASONS: Readonly<Record<Season, Readonly<Record<number, Two>>>> = {
+const SEASONS: Readonly<Record<Season, Dress>> = {
   green: {},
   autumn: {
     32: ['#b3a45c', '#57404f'],
@@ -112,7 +114,7 @@ const GRADES: Readonly<Record<Hour, readonly number[]>> = {
 /** White shows the light's own colour, and the lights are coloured: what snow covers gives a part of it back. */
 const SNOW: Readonly<Record<Hour, readonly [number, number, number]>> = {
   day: [1, 1, 1],
-  dusk: [0.8, 0.98, 0.95],
+  dusk: [0.8, 0.83, 0.86],
   night: [1.2, 1.08, 0.62],
 };
 const PLACE: Readonly<Record<Hour, 0 | 1 | 2>> = { day: 0, dusk: 1, night: 2 };
@@ -146,7 +148,7 @@ export interface Palette {
   /** The same by day, whatever the hour: what lamplight brings back by night. */
   readonly byDay: DataTexture;
   /** Paints the image for a moment between two hours. */
-  paint(from: Hour, to: Hour, share: number, season: Season): void;
+  paint(from: Hour, to: Hour, share: number, season: Season | Dress): void;
   dispose(): void;
 }
 
@@ -164,9 +166,10 @@ function createImage() {
   };
   return {
     image,
-    paint(from: Hour, to: Hour, share: number, season: Season) {
+    paint(from: Hour, to: Hour, share: number, season: Season | Dress) {
+      const dress = typeof season === 'string' ? SEASONS[season] : season;
       for (const [column, usual] of Object.entries(PACK)) {
-        const dressed = SEASONS[season][Number(column)];
+        const dressed = dress[Number(column)];
         const [light, dark] = dressed ?? usual;
         const [before, after] = dressed && season === 'snow' ? [SNOW[from], SNOW[to]] : [SNOW.day, SNOW.day];
         graded(top, light, from, before).lerp(graded(other, light, to, after), share);
@@ -185,7 +188,7 @@ function createImage() {
 
 export function createPalette(): Palette {
   const [now, day] = [createImage(), createImage()];
-  let dressed: Season | undefined;
+  let dressed: Season | Dress | undefined;
   return {
     image: now.image,
     byDay: day.image,

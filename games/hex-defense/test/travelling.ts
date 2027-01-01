@@ -59,9 +59,14 @@ async function roam(browser: Browser, file: string, given: Given, options: Param
   return { page, complaints, context };
 }
 
+/** Nothing under the cloud between two pictures is touched before it has gone. */
+const clears = (page: Page) => expect(page.locator('.veil:not([hidden])')).toHaveCount(0);
+
 /** A land that is new shows itself whole and then comes nearer; until it has, a tap leads there and chooses nothing. */
-const rests = (page: Page) =>
-  expect.poll(() => page.evaluate(() => roaming.game.scene.view.moving || roaming.game.scene.busy)).toBe(false);
+async function rests(page: Page): Promise<void> {
+  await clears(page);
+  await expect.poll(() => page.evaluate(() => roaming.game.scene.view.moving || roaming.game.scene.busy)).toBe(false);
+}
 
 /** Builds a tower on the best free cell of the open level that can be seen. */
 async function build(page: Page, hand: Hand): Promise<void> {
@@ -120,7 +125,8 @@ async function tenLevels(page: Page, hand: Hand): Promise<void> {
   };
   const found: Awaited<ReturnType<typeof measure>>[] = [];
   let isUnderWay = false;
-  for (const [change, index] of [0, 13, 0, 8, 0, 3, 0, 15, 0, 10, 0].entries()) {
+  // The last one first: beside it lies the land that is still to come, with the one light no other island has.
+  for (const [change, index] of [0, 15, 0, 8, 0, 3, 0, 13, 0, 10, 0].entries()) {
     const level = levels[index];
     if (!level) throw new Error('no level');
     if (change > 0) await sailTo(page, index, isUnderWay);
@@ -282,6 +288,7 @@ async function overTheSea(page: Page, hand: Hand): Promise<void> {
   await has(page, 'harbour');
   const picked = () => says(page, 'harbour');
   await expect.poll(picked).toMatch(/^Đảo 12 trên 16\. Hải cảng/);
+  await clears(page);
   const box = await page.locator('.sea').boundingBox();
   if (!box) throw new Error('no sea');
   const isUpright = box.height > box.width;
@@ -307,11 +314,13 @@ async function overTheSea(page: Page, hand: Hand): Promise<void> {
 async function tapTwice(page: Page, hand: Hand, id: string): Promise<string> {
   const box = await page.locator(`#${id}`).boundingBox();
   if (!box) throw new Error(`no ${id}`);
+  await clears(page);
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
   const heard = await page.evaluateHandle(() => {
     const told = { downs: [] as number[], clicks: [] as string[] };
     addEventListener('pointerdown', () => told.downs.push(performance.now()), true);
-    addEventListener('click', ({ target }) => told.clicks.push((target as Element).id), true);
+    const nameOf = (what: Element) => (what.closest('.veil') ? 'veil' : what.id);
+    addEventListener('click', ({ target }) => told.clicks.push(nameOf(target as Element)), true);
     return told;
   });
   if (hand.tap === byMouse.tap) await page.mouse.dblclick(x, y);
@@ -359,9 +368,9 @@ async function twiceAtOnce(page: Page, hand: Hand): Promise<void> {
   await has(page, 'seen');
   await page.waitForTimeout(400);
   expect((await kept(page)).game.wave, found.join(', ')).toBe(0);
-  // Else this walk proves nothing. On the glass that lies it is the sea, or an island's name on it.
+  // Else this walk proves nothing. On the way to the islands the cloud takes it.
   if (!found.some((one) => one.endsWith('nothing')))
-    expect(found).toEqual(expect.arrayContaining(['360 islands: sail', 'coming: wave']));
+    expect(found).toEqual(expect.arrayContaining(['360 islands: veil', 'coming: wave']));
   const horn = await page.locator('#wave').boundingBox();
   if (!horn) throw new Error('no horn');
   await hand.tap(page, { x: horn.x + horn.width / 2, y: horn.y + horn.height / 2 });
@@ -387,6 +396,34 @@ async function stoppedOnTheWay(page: Page): Promise<void> {
   await page.evaluate(() => roaming.resume());
   await has(page, 'pause');
   await has(page, 'wave');
+}
+
+/** The title drifts, but not while the hub has it stand still; and who plays has the land as it is, and no cloud on it. */
+async function lives(page: Page): Promise<void> {
+  const board = () => page.evaluate(() => (document.querySelector('.board') as HTMLElement).style.transform);
+  const passes = page.locator('.living');
+  await expect(passes).toBeVisible();
+  await expect.poll(board).toMatch(/translate.*scale/);
+  const before = await board();
+  await expect.poll(board).not.toBe(before);
+  await page.evaluate(() => roaming.pause());
+  await page.waitForTimeout(100);
+  const stopped = await board();
+  await page.waitForTimeout(400);
+  expect(await board(), 'nobody sees it').toBe(stopped);
+  await page.evaluate(() => roaming.resume());
+  await expect.poll(board).not.toBe(stopped);
+  await press(page, 'go');
+  await has(page, 'pause');
+  await expect(passes).toBeHidden();
+  expect(await board()).toBe('');
+}
+/** Who wants no motion has the title of always. */
+async function standsStill(page: Page): Promise<void> {
+  await has(page, 'islands');
+  await page.waitForTimeout(700);
+  await expect(page.locator('.living')).toHaveCount(0);
+  expect(await page.evaluate(() => (document.querySelector('.board') as HTMLElement).style.transform)).toBe('');
 }
 
 /** A game from a newer version is still there for the phone that knows it, until something is done here. */
@@ -590,6 +627,8 @@ const TRAVELS: readonly Walk[] = [
   ['over the sea', { levels: 16, save: held(IDS.slice(0, 11)) }, {}, overTheSea],
   ['two taps at once', { levels: 16, save: held(IDS.slice(0, 8)) }, {}, twiceAtOnce],
   ['stopped on the way', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, stoppedOnTheWay],
+  ['a title that lives', { levels: 16, save: held(IDS.slice(0, 3)) }, {}, lives],
+  ['a title without motion', { levels: 16, save: held(IDS.slice(0, 3)) }, { reducedMotion: 'reduce' }, standsStill],
   ['a game that cannot go on', { levels: 16, save: NEWER }, {}, strandedOne],
   ['a land that comes late', { levels: 16, save: FAR, isLate: true }, {}, comesLate],
   ['lands that do not come', { levels: 16, save: FAR, isLate: true }, {}, neverComes],

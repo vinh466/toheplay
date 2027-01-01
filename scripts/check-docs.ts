@@ -20,7 +20,7 @@ const problems: string[] = [];
 
 const FRONT_MATTER_DIRS = ['product', 'architecture', 'decisions', 'research'].map((d) => `docs/${d}/`);
 const STATUSES = new Set(['draft', 'proposed', 'accepted', 'superseded', 'closed']);
-const SKIP_DIRS = new Set(['.git', '.claude', 'node_modules', 'archive', 'templates']);
+const SKIP_DIRS = new Set(['.git', '.claude', '.dev', 'dist', 'node_modules', 'archive', 'templates']);
 const ADR_INDEX = 'docs/decisions/README.md';
 
 function walk(dir: string, out: string[] = []): string[] {

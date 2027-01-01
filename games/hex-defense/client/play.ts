@@ -8,6 +8,7 @@ import { isTouched } from './campaign.ts';
 import { createClock } from './clock.ts';
 import type { Late } from './menus.ts';
 import { boundsOf, type Room } from './scene/camera.ts';
+import type { Ground } from './scene/ground.ts';
 import { hourOf } from './scene/hours.ts';
 import { needsLight } from './scene/lightmap.ts';
 import type { Pieces } from './scene/pieces.ts';
@@ -52,6 +53,8 @@ export interface PlayOf extends FromPage {
   /** A game under way; without one a new one begins. */
   readonly state: State | undefined;
   readonly pieces: Pieces;
+  /** The land of this level, if it was made with these pieces before it was wanted. */
+  readonly ground?: Ground | undefined;
   readonly calm: boolean;
   /** The hub lets the game go on. */
   isAwake(): boolean;
@@ -64,7 +67,7 @@ export interface PlayOf extends FromPage {
 /** How far the small map goes beyond the land. */
 const SMALL_EDGE = 0.34;
 
-export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: PlayOf): Play {
+export function createPlay({ renderer, level, pieces, ground, calm, isAwake, ...page }: PlayOf): Play {
   const { map, look } = level;
   /** By the rules that were chosen for this map, where it leaves some open. */
   const begin = () => start(level, page.settings.here);
@@ -85,11 +88,12 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
     page.changed();
   };
 
-  const open = (from: Pieces): LevelScene => {
+  const open = (from: Pieces, made?: Ground): LevelScene => {
     const opened = createScene(renderer, {
       map,
       season: look.season,
       pieces: from,
+      ground: made,
       calm,
       onSky: (sky) => {
         document.documentElement.style.setProperty('--sky', sky);
@@ -102,7 +106,7 @@ export function createPlay({ renderer, level, pieces, calm, isAwake, ...page }: 
     page.opened?.(opened, state);
     return opened;
   };
-  let scene = open(pieces);
+  let scene = open(pieces, ground);
   let size: Parameters<LevelScene['resize']> | undefined;
   /** The view was opened: only when the glass is measured is it known how much of the land there is room for. */
   let isOpen = false;

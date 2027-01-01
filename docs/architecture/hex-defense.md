@@ -76,7 +76,10 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `campaign.ts` | Which levels are open, and what was won in each |
 | `later.ts` | The levels after the first, when they come |
 | `back.ts` | The way out: what "back" closes in each state |
-| `voyage.ts` | The sea between the islands under a finger |
+| `ways.ts` | One way between all screens: which one is gone, what is made for the next meanwhile, when the title lives |
+| `veil.ts` | The cloud between two pictures; `cloud.ts` paints it |
+| `voyage.ts` | The sea between the islands under a finger, and the ground of the land one looks at, laid ahead |
+| `living.ts` | The title's day: what drifts, passes and falls, its light and its season |
 | `lesson.ts` | Which line helps now |
 | `models.ts` | The models a level needs |
 
@@ -223,9 +226,27 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   built, changed or sold, a block rises or sinks, the screen has a new size, or the view leaves that part or is much
   smaller than it. They are always those of the far shapes. The sun stands still, so a new hour needs none. Enemies, and
   the part of a tower that turns, throw none; enemies have a soft disc instead. The islets around the land lie outside
-  that part: they are scenery, and side by side nobody sees the difference.
+  that part: they are scenery, and side by side nobody sees the difference. They lie at its right only, for the title has
+  its words over, under or at the left of the land; a test asks every level on every glass but a square one.
 - **Who is off the screen is not drawn,** neither enemies nor a tower's head and lamplight. A tower's foot is, for its
   shadow must be there when the view arrives.
+- **The islands are the lands themselves** (`scene/isle.ts`), each a scene of its own at its real size, with its season,
+  its own light and the hour most of its waves have. One picture is the open sea (`scene/open-sea.ts`) and then each
+  island in sight, drawn over it with the one camera moved to where that island sees it. So a new level needs no picture
+  and costs nothing until one comes near it: only three at each side of the middle are made. They are made in slices
+  while the title stands, and what the graphics card holds of them goes when the sea closes.
+- **One way between all screens** (`ways.ts`): the old picture goes nearer or farther, a cloud closes over it, the next
+  is put there, the cloud opens. The browser moves the cloud by itself, with `transform` and `opacity` alone, so this
+  thread may build meanwhile. The cloud changes the picture when it hides all, and opens with the first picture after
+  that. If the next is not built 400 ms after it has closed, it lights its lamps and says that one waits; the drawing of
+  that first picture does not count. From the title to its land there is no cloud: it is the same scene, and the view
+  comes down.
+- **What comes next is made ahead:** the ground of the land one looks at is laid in slices (`scene/ground.ts`) and
+  given up when one looks at another; its shaders are made and used once off the glass (`scene/warm.ts`). A new land is
+  made before the old one goes, so the programs they share stay.
+- **The title lives in a file of its own** (`living.ts`), asked for after the first picture and never by who wants no
+  motion. One clock moves it, at most 30 times a second; the land is drawn anew only while its light turns, at most 15
+  times. Spring and the morning's light are of the title alone. Who plays gets the level's own hour and season back.
 - **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
   best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
 - **One look for each tower and enemy,** a file each in `scene/towers/` and `scene/enemies/`: for a tower what stands
@@ -303,7 +324,8 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
 - **The first picture waits for little script.** What a land at rest does not show, and the game can do without if it
   does not come, is a file of its own, asked for after it: all other screens and their words, the sound. Acting on a
   cell is not such a thing. Parts of Three.js's shaders that no material of the game takes in are left out of the build
-  (`vite.config.ts`), 11 kB; `test/shaders.test.ts` looks into the shader of each material the game makes, and the
+  (`vite.config.ts`), 11 kB, and so is what it brings for headsets and for light from pictures, 11 kB;
+  `test/shaders.test.ts` looks into the shader of each material the game makes, and the
   build fails if Three.js names a part otherwise.
 - **The levels after the first are one file of their own,** asked for at once beside the models; nobody waits for it, and
   a new level adds nothing to the first script. The first is in it (`content/first.ts`), so a first-time player needs no
@@ -349,8 +371,9 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   finger meanwhile was not meant.
 - **Real buttons lie under what is drawn,** without colour. A touch is seen for 80 ms at least. Without WebGL for the
   layer, or when the phone takes it away, they show themselves (`.plain`), and the game goes on.
-- **Loaded after the first picture:** one file, `client/late.ts`: the settings, the islands, the end of a level, the
-  coming wave in full, the lesson. Without it the title, the land and the pause still work, and whoever asks for more is
+- **Loaded after the first picture:** one file, `client/late.ts`: the settings, the islands, the ways between
+  screens, the end of a level, the coming wave in full, the lesson. Without it the title, the land and the pause still
+  work, and whoever asks for more is
   told. **Loaded beside the first picture:** what reads the models (`scene/reader.ts`), for the game can begin with
   plain shapes.
 - **What shows a night is a late file too** (`scene/lighting.ts` with `scene/night.ts`): it paints the light and writes

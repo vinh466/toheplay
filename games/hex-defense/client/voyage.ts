@@ -3,7 +3,14 @@
 import type { WebGLRenderer } from 'three';
 import { seaRoom } from './hud/journey-where.ts';
 import { type Glass, standsUpright } from './hud/where.ts';
-import { createIslands, type Islands, type Shore } from './scene/islands.ts';
+import { createCamera } from './scene/camera.ts';
+import { type Ground, layGroundOf } from './scene/ground.ts';
+import { createIslands, type Islands, MAKING_MS, type Shore } from './scene/islands.ts';
+import { createStock, type Isle, type StockOf } from './scene/isle.ts';
+import { BETWEEN, createOpenSea, type OpenSea } from './scene/open-sea.ts';
+import type { Pieces } from './scene/pieces.ts';
+import { atOnce, type Steps } from './scene/steps.ts';
+import { cameraOver, type Warming, warm } from './scene/warm.ts';
 import { el } from './ui/dom.ts';
 
 export interface Voyage {
@@ -12,17 +19,30 @@ export interface Voyage {
   readonly isOpen: boolean;
   /** Another picture is needed. */
   readonly busy: boolean;
+  /** It may be opened soon, at this island: makes a little more of what is seen then. Costs nothing once it is made. True:
+   * something of it was drawn, so the land must be drawn once more before anyone sees it. */
+  makeReady(road: readonly Shore['land'][], at: number): boolean;
+  /** One plays: the graphics card is the land's. */
+  rest(): void;
+  /** One may go down to this land next: its ground is made a little at a time, whenever nothing moves. */
+  lookAt(land: Shore['land'] | undefined): void;
+  /** The ground of a land, if it was begun with the shapes there are now: what is left of it is done at once. It is for
+   * one scene only. */
+  groundOf(land: Shore['land']): Ground | undefined;
   open(shores: readonly Shore[], picked: number, glass: Glass): void;
   close(): void;
   fit(glass: Glass): void;
   draw(now: number): void;
+  /** Nothing else moves, but the mist does. */
+  drift(now: number): void;
   /** Draws it as it is, and nothing moves on. */
   show(): void;
   places(): readonly { readonly x: number; readonly y: number }[];
   goTo(index: number): void;
-  dive(index: number, done: () => void): void;
+  /** The middle of the chosen island on the glass. */
+  middle(): { readonly x: number; readonly y: number } | undefined;
 }
-export interface VoyageOf {
+export interface VoyageOf extends Pick<StockOf, 'pieces' | 'isFine'> {
   readonly renderer: WebGLRenderer;
   readonly calm: boolean;
   /** The hub lets the game go on. */
@@ -31,6 +51,8 @@ export interface VoyageOf {
   isDouble(): boolean;
   /** An island was touched, or the sea came to rest at one. */
   pick(index: number): void;
+  /** One will be on this land, or on the one that is there: who comes first may have a picture taken, one at a time. */
+  meet(land: Shore['land'] | undefined): void;
 }
 
 /** A finger that went no farther than this has tapped. */
@@ -38,13 +60,19 @@ const TAP = 9;
 /** Its speed is that of the last moments. */
 const SPEED_MS = 90;
 
-export function createVoyage({ renderer, calm, isAwake, isDouble, pick }: VoyageOf): Voyage {
+export function createVoyage({ renderer, calm, pieces, isFine, isAwake, isDouble, pick, meet }: VoyageOf): Voyage {
   const element = el('div', 'sea');
   let islands: Islands | undefined;
   /** The sky of the land, for the page around the picture, while the sea has its own. */
   let sky = '';
-  let isDiving = false;
+  let ownSky = '';
   let stale = false;
+  const stock = createStock({
+    ...{ pieces, isFine },
+    changed: () => {
+      stale = true;
+    },
+  });
   let finger: { readonly id: number; readonly from: Spot; last: Spot; way: Spot[]; isDrag: boolean } | undefined;
 
   const spotOf = ({ clientX, clientY, timeStamp }: MouseEvent): Spot => {
@@ -53,7 +81,7 @@ export function createVoyage({ renderer, calm, isAwake, isDouble, pick }: Voyage
   };
   // Listened to on the sea's own element, which is there once for the whole page.
   element.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || !isAwake() || isDiving || finger) return;
+    if (event.button !== 0 || !isAwake() || finger) return;
     element.setPointerCapture(event.pointerId);
     const from = spotOf(event);
     finger = { id: event.pointerId, from, last: from, way: [from], isDrag: false };
@@ -87,7 +115,7 @@ export function createVoyage({ renderer, calm, isAwake, isDouble, pick }: Voyage
     'wheel',
     (event) => {
       event.preventDefault();
-      if (!islands || !isAwake() || isDiving) return;
+      if (!islands || !isAwake()) return;
       islands.drag(-event.deltaX, -event.deltaY);
       const now = ++turned;
       // It comes to rest at an island once the wheel does.
@@ -104,6 +132,51 @@ export function createVoyage({ renderer, calm, isAwake, isDouble, pick }: Voyage
     stale = true;
   }
 
+  /** Islands that were drawn once, so that they are on the glass at once when the sea opens; and who has their turn. */
+  const warmed = new WeakSet<Isle>();
+  let warming: { readonly isles: readonly Isle[]; readonly parts: Warming } | undefined;
+  /** A sea that nobody sees keeps the shaders for all that come. */
+  let first: OpenSea | undefined;
+  /** One part more; true if the glass has another picture now. */
+  function makeWarm(near: readonly Isle[]): boolean {
+    // Better models came, or the player is elsewhere: those islands are gone.
+    if (!warming?.isles.every((isle) => near.includes(isle))) warming = undefined;
+    const isles = near.filter((isle) => !warmed.has(isle));
+    if (!warming && isles.length > 0) {
+      const staged = isles.map((isle) => {
+        isle.wear(false, 0);
+        return { scene: isle.scene, camera: cameraOver(isle.bounds) };
+      });
+      const camera = createCamera();
+      first ??= createOpenSea([{ x: 0, z: 0 }], [BETWEEN], () => true);
+      warming = { isles, parts: warm(renderer, [{ scene: first.scene, camera }, ...staged]) };
+      for (const isle of isles) warmed.add(isle);
+    }
+    if (!warming) return false;
+    const { done, value } = warming.parts.next();
+    if (done) warming = undefined;
+    return value === true;
+  }
+
+  /** The land one looks at, its ground so far, and what it is made of. */
+  let next: { readonly land: Shore['land']; readonly get: Pieces['get']; readonly steps: Steps<Ground> } | undefined;
+  let ground: Ground | undefined;
+  let chosen = 0;
+  function lookAt(land: Shore['land'] | undefined): void {
+    const { get } = pieces();
+    if (land === next?.land && get === next?.get) return;
+    [next, ground] = [land && { land, get, steps: layGroundOf(land.map, pieces()) }, undefined];
+  }
+  function layMore(): void {
+    if (!next || ground) {
+      meet(next?.land);
+      return;
+    }
+    const until = performance.now() + MAKING_MS;
+    do ground = next.steps.next().value ?? undefined;
+    while (!ground && performance.now() < until);
+  }
+
   return {
     element,
     get isOpen() {
@@ -112,36 +185,66 @@ export function createVoyage({ renderer, calm, isAwake, isDouble, pick }: Voyage
     get busy() {
       return stale || (islands?.busy ?? false);
     },
+    makeReady(road, at) {
+      const near = stock.ready(road, at);
+      if (!near) stock.makeReady(road, at, MAKING_MS);
+      else if (warming || near.some((isle) => !warmed.has(isle))) return makeWarm(near);
+      else layMore();
+      return false;
+    },
+    rest() {
+      // Else it would go on with what is no longer there.
+      warming = undefined;
+      stock.rest();
+    },
+    lookAt,
+    groundOf(land) {
+      const isIt = land === next?.land && pieces().get === next.get;
+      const all = isIt ? (ground ?? atOnce(next?.steps as Steps<Ground>)) : undefined;
+      [next, ground] = [undefined, undefined];
+      return all;
+    },
     open(shores, picked, glass) {
       if (islands) return;
       const { style } = document.documentElement;
       sky = style.getPropertyValue('--sky');
-      islands = createIslands(renderer, shores, { calm, onSky: (own) => style.setProperty('--sky', own) });
+      const onSky = (own: string) => {
+        ownSky = own;
+        style.setProperty('--sky', own);
+      };
+      islands = createIslands(renderer, shores, { calm, stock, onSky });
       islands.goTo(picked);
+      chosen = picked;
       fit(glass);
     },
     close() {
       if (!islands) return;
       islands.dispose();
-      document.documentElement.style.setProperty('--sky', sky);
-      [islands, finger, isDiving] = [undefined, undefined, false];
+      // The land one goes to may have told its own already.
+      const { style } = document.documentElement;
+      if (style.getPropertyValue('--sky') === ownSky) style.setProperty('--sky', sky);
+      [islands, finger] = [undefined, undefined];
     },
     fit,
     draw(now) {
+      const was = stale;
       stale = false;
-      islands?.draw(now);
+      islands?.draw(now, was);
+    },
+    drift(now) {
+      islands?.drift(now);
+      layMore();
     },
     show() {
       stale = false;
       islands?.show();
     },
     places: () => islands?.places() ?? [],
-    goTo: (index) => islands?.goTo(index),
-    dive(index, done) {
-      if (!islands || isDiving) return;
-      isDiving = true;
-      islands.dive(index, done);
+    goTo(index) {
+      chosen = index;
+      islands?.goTo(index);
     },
+    middle: () => islands?.middleOf(chosen),
   };
 }
 

@@ -1,7 +1,7 @@
 // The screens around a game, asked about every glass as the HUD is: the title, the islands, the end of a level, a wave
 // told in full and a step of the lesson. The islands are where the sea really puts them.
 import type { WebGLRenderer } from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { chartsOf, LEAST } from '../client/hud/charts.ts';
 import { type Ended, ending, type Isle, islands, scouting, tip } from '../client/hud/journey.ts';
 import { PLACE_JOURNEY, seaRoom } from '../client/hud/journey-where.ts';
@@ -9,6 +9,8 @@ import { PLACE_TITLE, title } from '../client/hud/title.ts';
 import { playing, type Seen, type Thing } from '../client/hud/what.ts';
 import { FONTS, type Glass, measureOf, type Placed, stand, standsUpright } from '../client/hud/where.ts';
 import { createIslands } from '../client/scene/islands.ts';
+import { createStock } from '../client/scene/isle.ts';
+import { standIns } from '../client/scene/pieces.ts';
 import { ended } from '../client/screens.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { JOURNEY_WORDS } from '../client/ui/journey-words.ts';
@@ -77,11 +79,15 @@ describe('the title', () => {
 });
 
 describe('the islands', () => {
-  const renderer = { render: () => {} } as unknown as WebGLRenderer;
+  const renderer = { render: () => {}, clearDepth: () => {} } as unknown as WebGLRenderer;
+  const pieces = standIns();
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) });
+  const stock = createStock({ pieces: () => pieces, isFine: () => true, changed: () => {} });
+  afterAll(() => void vi.unstubAllGlobals());
   const seaOf = (count: number) => {
     const levels = campaignOf(count, sketches());
-    const shores = levels.map(({ map, look }, i) => ({ map, season: look.season, isOpen: i < 5, lit: i % 3 }));
-    return { levels, sea: createIslands(renderer, shores, { calm: true, onSky: () => {} }) };
+    const shores = levels.map((land, i) => ({ land, isOpen: i < 5 }));
+    return { levels, sea: createIslands(renderer, shores, { calm: true, stock, onSky: () => {} }) };
   };
   for (const count of [1, 2, 16]) {
     const { levels, sea } = seaOf(count);
@@ -106,15 +112,13 @@ describe('the islands', () => {
         );
     it(`shows the names of ${count} where they are, and those of the neighbours`, () => {
       const wide = { width: 1280, height: 760, insets: none, measure: 1 };
-      // On a phone on its side the plate of the chosen one may lie on the name of the next.
       const low = { ...phone, width: 844, height: 390 };
-      for (const [glass, most] of [
-        [phone, 3],
-        [wide, 3],
-        [low, 2],
-      ] as const) {
-        const seen = ids(on(list('vi', glass, Math.min(1, count - 1), false), glass));
-        expect(seen).toEqual(expect.arrayContaining(levels.slice(0, most).map((_, i) => `isle-${i}`)));
+      for (const glass of [phone, wide, low]) {
+        const placed = on(list('vi', glass, Math.min(1, count - 1), false), glass);
+        expect(ids(placed)).toEqual(expect.arrayContaining(levels.slice(0, 3).map((_, i) => `isle-${i}`)));
+        // One whose name would lie over its land is there for the keys and the finger, but only upright.
+        const quiet = placed.filter(({ isQuiet }) => isQuiet).map(({ id }) => id);
+        expect(quiet).toEqual(glass === phone && count > 1 ? ['isle-0'] : []);
       }
     });
   }
