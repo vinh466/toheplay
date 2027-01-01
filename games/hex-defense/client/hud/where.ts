@@ -203,12 +203,15 @@ export const shapeOf = (w: number, h: number): Shape =>
 
 const TIMES: Readonly<Record<ValueOf<'size'>, number>> = { small: 0.85, auto: 1, large: 1.2 };
 
+/** The shorter side of a glass is never less than this in the HUD's own points: then six towers fit at a cell. */
+const LEAST_SHORT = 290;
+
 /** By the shorter side of a phone, a little larger on a tablet, by the height on a computer. */
 export function measureOf(width: number, height: number, isTouch: boolean, size: ValueOf<'size'>): number {
   const short = Math.min(width, height);
   const between = (least: number, value: number, most: number) => Math.min(most, Math.max(least, value));
   const own = !isTouch ? between(1, short / 760, 1.25) : short >= 720 ? 1.25 : between(1, short / 400, 1.6);
-  return Math.round(own * TIMES[size] * 100) / 100;
+  return Math.round(Math.min(own * TIMES[size], short / LEAST_SHORT) * 100) / 100;
 }
 
 /**
