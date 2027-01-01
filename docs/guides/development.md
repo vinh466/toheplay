@@ -152,7 +152,8 @@ too.
 
 - **`pnpm lab shots`** saves `.dev/shots/<width>x<height>-<light or dark>/<screen>.png` at 412 × 800, 360 × 640 and
   1280 × 800. Look at them: a test says that a button is there, a picture says that it looks right. The screens are one
-  list, `apps/play/e2e/screens.ts`; a new page, a new game or a new state worth seeing adds its lines there. A screen
+  list, `apps/play/e2e/screens.ts`; a new page or a new state worth seeing adds its lines there; every
+  game as it opens is in it by itself. A screen
   that does not open fails the command, and its picture shows what was there instead.
 - **`pnpm lab`** starts the same stack and stays up: the app, the entry page, every built game and the database, with a
   player signed in. It prints the addresses and writes them to `.dev/lab.json` with the player's browser state, so a
@@ -383,10 +384,14 @@ merge there and says what to try. `scripts/uat.ts` wraps `deploy/compose/uat.yam
 
 ### A new game
 
-A folder of `games/` with a `game.json` is a game, and the folder has the game's id as its name (`scripts/games.ts`).
-The hub, `uat`, the lab, conformance, the suites and CI find it by themselves. Three files cannot read the folder, the
-chart's two sets of values and `.env.example`: after adding a game or taking one away run `node scripts/games.ts
---write`, and commit what it wrote.
+[The recipe](recipes/a-new-game.md). A folder of `games/` with a `game.json` is a game, and the folder has the game's id
+as its name (`scripts/games.ts`). The hub, `uat`, the lab, conformance, the suites and CI find it by themselves. Three
+files cannot read the folder, the chart's two sets of values and `.env.example`: after taking a game away, or adding one
+by hand, run `node scripts/games.ts --write`.
+
+`pnpm new-game` copies `templates/game`, a whole small game that is checked as one: by its tests, and by conformance. Its
+build, its shell and its colours are not copies but imports (`@toheplay/game-kit/vite`, `@toheplay/game-ui/shell`,
+`@toheplay/game-ui/soft.css`), so what is made better there reaches every game.
 
 ## API
 

@@ -5,8 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { savesAt } from './conformance-plan.ts';
-import { gameOrigins, gamesIn, knownGames, writtenFiles } from './games.ts';
+import { gameOrigins, gamesIn, knownGames, savesAt, writtenFiles } from './games.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');

@@ -20,6 +20,20 @@ a time, never two on the same files.
 Cheap parallel workers (opencode, headless Claude) run through `pnpm crew`, with briefs, gates, a safety canary and a
 ledger the master learns from: [Crew](crew.md).
 
+## Who builds what
+
+Strong agents build the base and decide the architecture; weaker, cheaper ones extend it (the owner's words are in the
+packet [easy-to-extend](../plans/p3-mvp/packets/easy-to-extend.md)). So:
+
+- **The strong agent's:** rules of a game and their judge, the kit, the shell, the contract, scripts and checks, the
+  numbers of a new thing, and every recipe.
+- **The weaker agent's:** what a [recipe](recipes/) describes, inside the paths the recipe names. It gets the recipe and
+  a few sentences, no more. When something outside those paths is missing, it stops and says so.
+- **A weak agent's fault is first a question to the base.** What it did wrong, or needed long for, is taken away, or
+  found by a check that says how to mend it; a line in the recipe is the last resort.
+- **Its work is checked by machines, then read once.** Its report is not proof: a claim that matters is run again.
+- **Before a recipe is handed out,** a weak agent has tried it, in a worktree nobody merges; what it cost is in the log.
+
 ## Side by side
 
 When several workers build at once `[A]`:

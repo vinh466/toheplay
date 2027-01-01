@@ -2,7 +2,7 @@
 // due. Kept apart from scripts/conformance.ts, which runs when it is loaded. Tests: scripts/conformance-plan.test.ts.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gamesIn } from './games.ts';
+import { gamesIn, savesAt } from './games.ts';
 
 /**
  * What the self-test's answer depends on: the kit, what it checks against, and the game it breaks, with what that game
@@ -34,27 +34,6 @@ export function gamesToCheck(root: string, named: readonly string[]): string[] {
     if (!game.built) throw new Error(`games/${id} has no dist/game.json: build it first (pnpm build)`);
   }
   return [...wanted];
-}
-
-/**
- * The element the kit taps to make a game save, `toheplay.savesAt` of its package.json; a variant has its game's. The
- * kit taps it three times in a row, so it stays there and takes a touch whatever the first one did.
- */
-export function savesAt(root: string, folder: string): string | undefined {
-  const own = JSON.parse(readFileSync(join(root, folder, 'package.json'), 'utf8')) as {
-    toheplay?: { savesAt?: string };
-  };
-  const { capabilities } = JSON.parse(readFileSync(join(root, folder, 'game.json'), 'utf8')) as {
-    capabilities?: readonly string[];
-  };
-  const selector = own.toheplay?.savesAt;
-  if (!selector && capabilities?.includes('save')) {
-    throw new Error(
-      `${folder} saves, and nothing says how: give its package.json "toheplay": { "savesAt": "#<id>" }, an element ` +
-        'that makes it save when it is tapped, and can be tapped three times in a row',
-    );
-  }
-  return selector;
 }
 
 export interface Build {

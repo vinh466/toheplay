@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { type Git, gameBuilds, gamesToCheck, PARTS, readRequest, savesAt, selfTestReason } from './conformance-plan.ts';
+import { type Git, gameBuilds, gamesToCheck, PARTS, readRequest, selfTestReason } from './conformance-plan.ts';
+import { savesAt } from './games.ts';
 
 function repository(games: Readonly<Record<string, boolean>>): string {
   const root = mkdtempSync(join(tmpdir(), 'toheplay-plan-'));

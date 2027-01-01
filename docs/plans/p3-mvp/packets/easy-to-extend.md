@@ -21,6 +21,7 @@ Each worker had the repository and one paragraph, nothing else (2027-01-01, from
 | Task | Who | Outcome |
 | --- | --- | --- |
 | A small game, `memory` | Haiku | Played to its end, conformance 38 of 38, 212,000 tokens. `pnpm check` stayed red by a trap of ours, and it named the wrong cause |
+| The same game | Sonnet | The same, and green; 150,000 tokens, 48 calls, 14 minutes. It edited the test that stood in the way, and said so |
 | A plan for an enemy and a tower | Haiku | The right parts, 142,000 tokens; missed the card's worth, the charts, the save's guard, the known games and the scenes |
 
 What stood in the way was ours: games named by hand in six places, and a test that told of them one by one; a line that

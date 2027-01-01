@@ -60,6 +60,27 @@ export function gameOrigins(games: readonly ListedGame[], playersOrigin: string)
   return games.map(({ id }) => `${protocol}//${gameHost(id, host)}`).join(' ');
 }
 
+/**
+ * The element the kit taps to make a game save, `toheplay.savesAt` of its package.json; a variant has its game's. The
+ * kit taps it three times in a row, so it stays there and takes a touch whatever the first one did.
+ */
+export function savesAt(root: string, folder: string): string | undefined {
+  const own = JSON.parse(readFileSync(join(root, folder, 'package.json'), 'utf8')) as {
+    toheplay?: { savesAt?: string };
+  };
+  const { capabilities } = JSON.parse(readFileSync(join(root, folder, 'game.json'), 'utf8')) as {
+    capabilities?: readonly string[];
+  };
+  const selector = own.toheplay?.savesAt;
+  if (!selector && capabilities?.includes('save')) {
+    throw new Error(
+      `${folder} saves, and nothing says how: give its package.json "toheplay": { "savesAt": "#<id>" }, an element ` +
+        'that makes it save when it is tapped, and can be tapped three times in a row',
+    );
+  }
+  return selector;
+}
+
 /** A list of games in a file that cannot read the folder: what finds it, and how it reads for these games. */
 interface Written {
   readonly file: string;
