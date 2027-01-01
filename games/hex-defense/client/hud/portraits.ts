@@ -26,6 +26,8 @@ const SIDE = 192;
  * largest leaves room for its number beside it.
  */
 const seenBy = (size: number) => Math.max(1.42, 1.05 / (0.24 + size));
+/** So much smaller, for what it carries would hide its number. */
+const FARTHER: Partial<Record<EnemyKind, number>> = { brute: 1.2 };
 
 export interface Studio {
   /**
@@ -70,7 +72,7 @@ export function createStudio(renderer: WebGLRenderer): Studio {
     if (key in ENEMIES) {
       const { paint, size } = ENEMY_LOOKS[key as EnemyKind];
       const monster = pieces?.monsters[key as EnemyKind];
-      const look = { turn: 0.5, half: seenBy(size) };
+      const look = { turn: 0.5, half: seenBy(size) * (FARTHER[key as EnemyKind] ?? 1) };
       if (!monster) return { ...look, parts: [{ model: plain(paint), at: 0 }], material: materials.smooth };
       // As it begins a round of its walk: without a `pose` a shape is at the first moment.
       const moves = monster.moves();

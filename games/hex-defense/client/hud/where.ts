@@ -39,15 +39,11 @@ export interface Placed extends Thing {
   /** Where a sign points, in degrees from the right, clockwise. */
   readonly turn?: number;
   /**
-   * Those who come: the middle of the first, how far to the next, how many
-   * fit beside each other, and whether the wave's name is in their row.
+   * Those who come: the middle of each one's picture, and how high the wave's name stands if it is in their row.
    */
   readonly row?: {
-    readonly x: number;
-    readonly y: number;
-    readonly pitch: number;
-    readonly most: number;
-    readonly isBeside: boolean;
+    readonly at: readonly { readonly x: number; readonly y: number }[];
+    readonly name?: number;
     /** The line about the last wave, where there is room for it. */
     readonly past?: number;
   };
@@ -518,21 +514,26 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const coming = next.find(({ face }) => face.as === 'coming');
   if (coming?.face.as === 'coming' && button) {
     const { foes, title, past = '' } = coming.face;
-    const led = foes.some(({ leads }) => leads) ? WIDER : 0;
-    const pitch = Math.max(...foes.map(({ count }) => widthOf(`×${count}`, FONTS.foes))) + FOE / 2 + COUNT + led + 4;
-    const who = 10 + foes.length * pitch;
+    const wides = foes.map(
+      ({ count, leads }) => FOE / 2 + COUNT + (leads ? WIDER : 0) + widthOf(`×${count}`, FONTS.foes) + 4,
+    );
+    const who = 10 + wides.reduce((sum, each) => sum + each, 0);
     const told = past === '' ? 0 : widthOf(past, FONTS.about) + PAST.beside;
     // On its side it is as wide as what it tells, and for the line a little wider than its column. Not on a low glass
     // where the towers' numbers stand beside it.
     const beside = 18 + widthOf(title, FONTS.wave) + ABOUT.x + ABOUT.size / 2 + 2;
-    const column = Math.min(Math.max(PLATE, who + 8, beside + 10), dock.w);
+    // On a low glass all stand in one row, or the plate would reach the camera's.
+    const column = Math.min(Math.max(PLATE, who + 8, beside + 10), shape === 'low' ? PAST.most : dock.w);
     const isShared = shape === 'low' && of('meter').length > 0;
     const canWiden = told <= (isShared ? dock.w : Math.min(PAST.most, right - left));
     const wide = shape === 'upright' ? Math.min(430, dock.w) : Math.max(column, canWiden ? told : 0);
     const isRow = shape === 'upright' && who + buttonWide(button) + 20 <= wide;
     // Many of them: the button goes below, and the wave's name beside them, or the plate would hide too much.
     const isNamed = shape === 'upright' && !isRow && beside + who <= wide;
-    const most = Math.max(1, Math.floor((wide - 10) / pitch));
+    // Each as wide as it is where all stand in one row, otherwise one below the other.
+    const pitch = Math.max(...wides);
+    const isOne = who <= wide;
+    const most = isOne ? foes.length : Math.max(1, Math.floor((wide - 10) / pitch));
     const more = (Math.ceil(foes.length / most) - 1) * FOE;
     const tall = isRow ? Math.max(74, high + 24) : (isNamed ? 52 : 68) + more + high + 10;
     // It is worth its place only within what is kept free anyway.
@@ -542,13 +543,16 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     const x = shape === 'upright' ? (w - wide) / 2 : right - wide;
     const low = hasPast ? bottom - PAST.high : bottom;
     const y = low - tall + 2 * closer;
+    const first = { x: x + (isNamed ? beside : 10) + FOE / 2, y: y + (isNamed ? 28 : 45) - closer };
+    let along = 0;
     const row = {
       ...(hasPast && { past: low + 2 }),
-      x: x + (isNamed ? beside : 10) + FOE / 2,
-      y: y + (isNamed ? 28 : 45) - closer,
-      pitch,
-      most,
-      isBeside: isNamed,
+      ...(isNamed && { name: first.y }),
+      at: wides.map((each, i) => {
+        const at = { x: first.x + (isOne ? along : (i % most) * pitch), y: first.y + Math.floor(i / most) * FOE };
+        along += each;
+        return at;
+      }),
     };
     put(coming, { x, y, w: wide, h: bottom - y }, { row });
     const span = isRow ? buttonWide(button) : wide - 24;
@@ -564,14 +568,16 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     put(button, { x, y: bottom - high, w: wide, h: high });
   }
 
-  // The edges: the camera at the right, people and the small map at the left. What is next grows below them, never into
-  // them. On a low glass there is no room for one above the other, so the camera's stand two by two.
+  // The edges: the camera at the right, people and the small map at the left. What is next grows below them; only where
+  // it has more rows than that do they make room. On a low glass there is no room for one above the other, so the
+  // camera's stand two by two.
   const free = Math.max(shape === 'low' ? 0 : under, timeEnd + GAP);
   function stack(place: Place, end: number, from: number, isRight: boolean, isPaired: boolean): void {
     const list = of(place);
     const rows = Math.max(1, Math.floor((end - from) / pitch));
     const deep = isPaired ? Math.min(rows, 2) : rows;
-    const columns = isPaired ? Math.ceil(list.length / deep) : 1;
+    // Where there is no height for two, two stand side by side.
+    const columns = isPaired ? Math.ceil(list.length / deep) : isRight && rows < 2 ? 2 : 1;
     const shown = fold(list, deep * columns, pages.get(`${MORE}${place}`) ?? 0, copy.more);
     const used = Math.ceil(shown.length / columns);
     shown.forEach((thing, i) => {
@@ -582,10 +588,12 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     });
   }
   // Room for two at least, if need be from what is kept free for what is next and it does not use.
-  const nextFrom = Math.min(bottom, ...placed.filter(({ place }) => place === 'next').map(({ hit }) => hit.y)) - GAP;
-  const cameraEnd = Math.max(bottom - DOCK, Math.min(free + (shape === 'low' ? 1 : 2) * pitch, nextFrom));
+  const ahead = placed.filter(({ place }) => place === 'next').map(({ hit }) => hit);
+  const nextFrom = Math.min(bottom, ...ahead.map(({ y }) => y));
+  const usual = Math.min(bottom - DOCK, nextFrom);
+  const cameraEnd = Math.max(usual, Math.min(free + (shape === 'low' ? 1 : 2) * pitch, nextFrom - GAP));
   if (!isBeside) stack('camera', cameraEnd, free, true, shape === 'low');
-  const mapEnd = shape === 'upright' ? bottom - DOCK : bottom;
+  const mapEnd = shape === 'upright' ? usual : bottom;
   const peopleFrom = shape === 'wide' ? wavesEnd : isBetween ? Math.max(wavesEnd, under) : under;
   let peopleEnd = mapEnd;
   let map: Box | undefined;
@@ -594,7 +602,8 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
     const tall = Math.min(120, h * 0.3, mapEnd - peopleFrom);
     // Smaller than that it tells nothing.
     if (tall < 40) continue;
-    const wide = Math.min(108, w * 0.3, tall * ratio);
+    const beside = shape === 'upright' ? right : Math.min(right, ...ahead.map(({ x }) => x)) - GAP;
+    const wide = Math.min(108, w * 0.3, tall * ratio, beside - left);
     map = { x: left, y: mapEnd - wide / ratio, w: wide, h: wide / ratio };
     // Before it has come its corner is kept, so that nothing moves when it does.
     put(thing, map);

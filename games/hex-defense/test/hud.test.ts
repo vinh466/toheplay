@@ -46,6 +46,10 @@ const STATES: Readonly<Record<string, Seen>> = {
     coming: all.map((enemy) => ({ enemy, count: 24 })),
     view: near,
   },
+  'the last wave of a chapter, with a boss and all the rest': {
+    ...{ ...FIRST, wave: 9, waves: 10, view: near },
+    coming: [...all.map((enemy) => ({ enemy, count: 64 })), { enemy: 'boulder', count: 1 }],
+  },
   'a wave with a danger out of sight': {
     ...FIRST,
     phase: 'wave',
