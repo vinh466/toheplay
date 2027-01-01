@@ -49,6 +49,7 @@ beforeEach(() => {
   // What it asks for a moment after the first picture is for no test here.
   vi.useFakeTimers({ toFake: ['setTimeout'] });
   Object.assign(document, { addEventListener: () => {}, hidden: true });
+  vi.stubGlobal('window', { addEventListener: () => {} });
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   vi.stubGlobal(
     'ResizeObserver',
