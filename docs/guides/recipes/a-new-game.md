@@ -9,7 +9,7 @@ Write four lines, and ask whoever gave you the task when one cannot be told from
 
 - what the player does, in one sentence;
 - when a round is done, and that it can always be done;
-- what makes the next round a little harder, and where that stops;
+- what makes the next round a little harder, and where that stops; or that every round is alike;
 - what is kept when the player leaves: everything, after every move.
 
 Calm is the rule of the house: no countdown, no lives, no streaks, no coins, nothing that blames the player.
@@ -31,12 +31,13 @@ It wrote `games/<id>/`, the game's page and the lists that name every game. Noth
 | `rules/index.ts` | Your state, your moves, `init`, `apply`, `isWon`, `restore`. Plain data, no screen, no clock, no `Math.random`: luck comes from the seed. |
 | `test/rules.test.ts` | Your rules: every kind of move, a round played to its end, that every start can be won, a broken save refused. Before you draw anything: `pnpm --filter @toheplay/game-<id> test` |
 | `client/words.ts` | Every word, in both languages, Vietnamese first. Short; "bạn" or nobody. |
-| `client/play.ts` | Draws the state, turns touches into moves. Keep its shape: `build`, `draw`, `move`, `touch`, `won`. |
+| `client/play.ts` | Draws the state, turns touches into moves. Keep its shape: `build`, `draw`, `move`, `touch`, `won`. Things to touch are buttons, so Enter and Space work; on a board the arrow keys go from one to the next. |
+| `package.json` | `toheplay.savesAt`: the id of something that is there from the start, see 4. |
 | `client/style.css` | Only what is your game's. Colours are `var(--tohe-…)`, never your own; `--hue` turns them all. |
 | `scenes/almost.json` | A save one move before the end, so that the end is seen in one call. |
 | `client/cover.svg` | 1600 × 900, your game's own things, no words. |
 | `game.json` | `hook`: one line under the title, at most 60 characters. |
-| `docs/product/games/<id>.md` | Pitch, rules with their numbers, modes, size. |
+| `docs/product/games/<id>.md` | Pitch, rules with their numbers, modes, size. No `<…>` is left. |
 
 `client/main.ts`, `vite.config.ts` and `tsconfig.json` stay as they are. What the shell does for you is said at the
 types of `Shell` in `packages/game-ui/src/shell/index.ts`: menu, pause, sound, saves, "back", the card at the end.
@@ -57,10 +58,14 @@ types of `Shell` in `packages/game-ui/src/shell/index.ts`: menu, pause, sound, s
 
 ```sh
 pnpm agent dev "scene <id>/almost" see "tap <name>" "shot won"    # and play one whole round from its start
-pnpm lab shots <id>                                               # day and night, three sizes: open all six
+pnpm lab shots <id>                                               # the start and each scene, by day and night, three sizes
+pnpm exec biome check --write games/<id>                          # lays the files out as the repository does
 pnpm check                                                        # before you hand over; says what is wrong and where
 pnpm conformance <id>                                             # the game with a hub, in three browsers
 ```
+
+`tap` takes the name a screen reader says, or a part of it. Where a round hides something, `pnpm agent dev "keep peek"`
+writes the save to `scenes/peek.json`: read the answer there, and delete the file.
 
 ## 6. Your lane
 

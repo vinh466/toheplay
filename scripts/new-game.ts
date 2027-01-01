@@ -97,12 +97,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ...(values.hue === undefined ? {} : { hue: Number(values.hue) }),
     });
     console.log(`new-game: wrote ${wrote.join(', ')}`);
-    // Links the new package; every version it needs is there already.
-    const { status } = spawnSync('pnpm', ['install', '--offline'], {
-      cwd: root,
-      stdio: ['ignore', 'ignore', 'inherit'],
-    });
-    if (status !== 0) throw new Error('the files are there, but "pnpm install --offline" failed: run it and read why');
+    // Links the new package, every version it needs is there already; and builds what its tests stand on.
+    for (const args of [
+      ['install', '--offline'],
+      ['exec', 'turbo', 'run', 'build', '--filter=./packages/*'],
+    ]) {
+      const { status } = spawnSync('pnpm', args, { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+      if (status !== 0)
+        throw new Error(`the files are there, but "pnpm ${args.join(' ')}" failed: run it and read why`);
+    }
     console.log(`new-game: ${id} plays already. See it: pnpm dev, then pnpm agent dev open ${id} shot`);
     console.log('new-game: what to change, in which order: docs/guides/recipes/a-new-game.md');
   } catch (error) {
