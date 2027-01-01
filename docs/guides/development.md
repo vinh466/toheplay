@@ -128,6 +128,8 @@ before its merge. The tool makes itself a player of its own there, one for each 
 - "The hub began the game with … not with this scene": the machine was too busy. Give the step again.
 - A picture has one dot for each point of the page. To judge a tower or a monster go nearer as a player does: in Hex
   Defense `tap Lại gần` three times. The keys of the land (`+`, arrows, `0`) work once the land was tapped.
+- **Mist in the picture after a way between two screens:** it goes with the pictures drawn, not with the time told.
+  `run 1` once more, then `shot`.
 - After a whole wave Hex Defense takes this clock for a weak phone and turns to its simple picture. The kept scenes are
   set to the fine one; with a player of your own choose it in the settings before you judge the looks.
 - Two agents in one worktree share one page and one player, and each moves the other's game: give each a worktree. The

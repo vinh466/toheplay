@@ -9,12 +9,15 @@
 // - A newer version may add fields beside those of `Save`, and they too come back as they were: whole numbers, words,
 //   yes and no, and lists and records of these. What belongs to the game under way goes into the game, not beside it.
 // - A game that was dropped stays in the save, with what says which game it is, until something is done in a new one.
+// - A game that an older one would play by other rules than it began with has a version the older one does not know. It is
+//   dropped there and stays in the save, and only such a game has the new version.
 // - All of it is at most `MOST_SAVED` letters. Of a longer save, only what is known here is kept.
 import type { JsonValue } from '@toheplay/game-sdk';
 import { AIMS, type Aim, CALM, type FormId, formOf, type LastForm } from '../content/forms.ts';
 import { ENEMIES, type EnemyKind, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { timesOf } from '../rules/deeds.ts';
 import type { State } from '../rules/game.ts';
+import { isGrade } from '../rules/grade.ts';
 import { type Hex, hexKey } from '../rules/hex.ts';
 import { type Level, RULES } from '../rules/level.ts';
 import { formsFor, OPTION_IDS, type Options, optionsFor } from '../rules/options.ts';
@@ -34,6 +37,8 @@ export interface Save {
   /** A speed that only a newer game has. It is played at the usual one, and stays in the save until one is chosen. */
   readonly otherSpeed?: number | undefined;
   readonly settings: KeptSettings;
+  /** The strength that was chosen last (content/grades.ts), as it lay in the save: a newer game may have others. */
+  readonly grade?: string | undefined;
   readonly lamps: Lamps;
   readonly game: State | null;
   /** What a newer game added, by its name in the save. */
@@ -49,6 +54,7 @@ export interface Kept extends Save {
 
 type Raw = Record<string, unknown>;
 const isRecord = (value: unknown): value is Raw => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isName = (value: unknown): value is string => typeof value === 'string' && /^[a-z-]{1,20}$/.test(value);
 const whole = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 const isHex = (value: unknown): boolean =>
   isRecord(value) && Number.isSafeInteger(value.q) && Number.isSafeInteger(value.r);
@@ -105,6 +111,7 @@ export function isState(value: unknown, level: Level): value is State {
     value.gold.length === 1 &&
     value.gold.every(whole) &&
     areOptions(value.options, options) &&
+    (value.grade === undefined || isGrade(value.grade)) &&
     (options?.each !== 'once' || new Set(taken).size === taken.length) &&
     every(
       value.towers,
@@ -188,7 +195,10 @@ const MOST_LETTERS = 8000;
 /** The game's own share of what the hub takes (docs/product/games/hex-defense.md, budgets). */
 const MOST_SAVED = 16 * 1024;
 
-const OWN: readonly string[] = ['version', 'rules', 'speed', 'settings', 'lamps', 'hash', 'game'];
+/** The state of a game is the same in all: 2 had no lamps yet, and 4 is that of a game with a strength (`state.grade`). */
+const VERSIONS: readonly unknown[] = [2, 3, 4];
+
+const OWN: readonly string[] = ['version', 'rules', 'speed', 'settings', 'grade', 'lamps', 'hash', 'game'];
 /** As this save may hold: no number but whole ones, however deep it lies. */
 const isPlain = (value: unknown): boolean =>
   typeof value === 'number'
@@ -219,14 +229,13 @@ export function readSave(raw: unknown, levels: readonly Level[]): Kept {
   const own = {
     ...{ speed: speed ?? 1, settings, beside },
     ...(speed === undefined && Number.isFinite(raw.speed) && { otherSpeed: raw.speed as number }),
+    ...(isName(raw.grade) && { grade: raw.grade }),
   };
   const lamps = readLamps(raw.lamps);
   const old = isRecord(raw.game) ? raw.game : undefined;
   if (!old) return { ...own, lamps, game: null, dropped: false };
   const level = levels.find(({ id }) => id === old.level);
-  // The state of a game is the same in both; version 2 only had no lamps yet.
-  const isKnown = raw.version === 2 || raw.version === 3;
-  const same = isKnown && raw.rules === RULES && level !== undefined && raw.hash === level.hash;
+  const same = VERSIONS.includes(raw.version) && raw.rules === RULES && level !== undefined && raw.hash === level.hash;
   const game = same && isState(old, level) ? structuredClone(old) : null;
   // A keep that was held stays held, by whatever rules.
   const won =
@@ -236,6 +245,7 @@ export function readSave(raw: unknown, levels: readonly Level[]): Kept {
             options: isRecord(old.options) ? (old.options as unknown as Options) : undefined,
             phase: 'won',
             lives: old.lives,
+            grade: old.grade,
           },
           level,
         )
@@ -252,11 +262,14 @@ export function readSave(raw: unknown, levels: readonly Level[]): Kept {
 }
 
 export function writeSave(save: Save, levels: readonly Level[]): JsonValue {
-  const { speed, otherSpeed, settings, lamps, game, beside, stranded } = save;
+  const { speed, otherSpeed, settings, grade, lamps, game, beside, stranded } = save;
   const hash = game && levels.find(({ id }) => id === game.level)?.hash;
+  // A game of version 3 knows no strength: it would play this one on at "Vừa", and the lamp of "Khó" would come of that.
+  const version = game?.grade ? 4 : 3;
   return {
     ...beside,
-    ...{ version: 3, rules: RULES, speed: otherSpeed ?? speed, settings, lamps, hash: hash ?? null, game },
+    ...{ version, rules: RULES, speed: otherSpeed ?? speed, settings, lamps, hash: hash ?? null, game },
+    ...(grade !== undefined && { grade }),
     ...stranded,
   } as unknown as JsonValue;
 }

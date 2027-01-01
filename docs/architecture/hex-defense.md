@@ -127,14 +127,18 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **Gold is given out in one place** *(td-coop)*: when an enemy falls, from the damage each player did to it, in whole
   numbers; what does not divide goes to the one who struck last. A level names the way of sharing, so alone and together
   run the same code.
+- **How strong the enemies are is in the state,** with its number, from the start of a game (`rules/grade.ts`; the code
+  says grade, for `strength` is the level's own). So game, save and replay agree, and a later run of the lab changes no
+  game under way. At "Vừa" nothing is there, so such a game is the same byte for byte as before there was a choice.
 - **A fingerprint** of the state tells whether two copies are the same game. Every change of rules or numbers changes it
   on purpose, in the same commit.
 - **Versions.** `RULES` is a whole number, raised with every change of rules or numbers that changes a game. A save
   names it, and the hash of its level, so a changed level alone needs no new version. A game under way from other rules
   or from a changed level is dropped with one line on the title; the speed, the settings and the lamps won are kept
-  (save version 3). It stays in the save until something is done in a new game, so a phone with an older version of the
+  (save version 3, and 4 where the game under way has a strength, for an older game would play it on at "Vừa"). It stays in the save until something is done in a new game, so a phone with an older version of the
   game does not take it away; what a newer version adds beside comes back as it was (`client/save.ts`). A save that
-  cannot come from these rules is refused, such as a boss that did more than its kind can do.
+  cannot come from these rules is refused, such as a boss that did more than its kind can do. The strength chosen last is
+  in the save as a word; one that only a newer version knows is carried along and played as "Vừa".
 - **A game whose level is not here yet** stays in the save too, whatever is played meanwhile, and takes its place again
   once its level is here and nothing else is under way. Until then the game being played is not saved, only its lamps;
   a line says so.
@@ -503,6 +507,9 @@ file and everything into `test/balance.json`; `--try 'shell.armour=16'` plays wi
 - **What a form is worth** is asked by `tools/forms.ts`: how much more health the good player holds with that form alone
   than with none, over the levels and the lands; `--late` makes only the waves from the seventh on stronger, for a form
   comes when half the game is over.
+- **"Dễ" and "Khó" are searched for each level** (`bots/strength.ts`): the most health at which the weak bot wins 85 of
+  100, and what leaves the ordinary one 10 to 25. Where a half and one and a half do, the level's file says nothing. A
+  strength set by hand (`BY_HAND` in `test/bench.ts`) is not searched, `--write` or not.
 - **No bot is tied to a person.** The ordinary one was set so that it wins the first level, as it was in December 2026,
   96 times of 100: the owner had played it then and found it good ("chơi ngon nha", it plays well). Everything else a
   bot says is a comparison.

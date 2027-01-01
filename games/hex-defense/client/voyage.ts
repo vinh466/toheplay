@@ -2,6 +2,7 @@
 // meanwhile, and lets a finger, a wheel and the flow move over it. The land that was left waits as it is.
 import type { WebGLRenderer } from 'three';
 import { seaRoom } from './hud/journey-where.ts';
+import { ISLE } from './hud/what.ts';
 import { type Glass, standsUpright } from './hud/where.ts';
 import { createCamera } from './scene/camera.ts';
 import { type Ground, layGroundOf } from './scene/ground.ts';
@@ -49,6 +50,8 @@ export interface VoyageOf extends Pick<StockOf, 'pieces' | 'isFine'> {
   isAwake(): boolean;
   /** The finger that went down last did so twice. */
   isDouble(): boolean;
+  /** What holds the sea and, over it, the names of the islands: a finger that went down on a name may drag the sea too. */
+  readonly over: HTMLElement;
   /** An island was touched, or the sea came to rest at one. */
   pick(index: number): void;
   /** One will be on this land, or on the one that is there: who comes first may have a picture taken, one at a time. */
@@ -60,7 +63,8 @@ const TAP = 9;
 /** Its speed is that of the last moments. */
 const SPEED_MS = 90;
 
-export function createVoyage({ renderer, calm, pieces, isFine, isAwake, isDouble, pick, meet }: VoyageOf): Voyage {
+export function createVoyage(of: VoyageOf): Voyage {
+  const { renderer, calm, pieces, isFine, isAwake, isDouble, over, pick, meet } = of;
   const element = el('div', 'sea');
   let islands: Islands | undefined;
   let stale = false;
@@ -70,33 +74,44 @@ export function createVoyage({ renderer, calm, pieces, isFine, isAwake, isDouble
       stale = true;
     },
   });
-  let finger: { readonly id: number; readonly from: Spot; last: Spot; way: Spot[]; isDrag: boolean } | undefined;
+  let finger:
+    | { readonly id: number; readonly from: Spot; last: Spot; way: Spot[]; isDrag: boolean; readonly isOnName: boolean }
+    | undefined;
 
   const spotOf = ({ clientX, clientY, timeStamp }: MouseEvent): Spot => {
     const { left, top } = element.getBoundingClientRect();
     return { x: clientX - left, y: clientY - top, at: timeStamp };
   };
-  // Listened to on the sea's own element, which is there once for the whole page.
-  element.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || !isAwake() || finger) return;
-    element.setPointerCapture(event.pointerId);
+  // Listened to on what is there once for the whole page; a name comes and goes.
+  over.addEventListener('pointerdown', (event) => {
+    const { id } = event.target as HTMLElement;
+    const isOnName = id.startsWith(ISLE);
+    if (!(isOnName || event.target === element) || event.button !== 0 || !isAwake()) return;
+    // Another finger is there already.
+    if (finger && finger.id !== event.pointerId) return;
+    // A name is a button of its own until the finger drags.
+    if (!isOnName) element.setPointerCapture(event.pointerId);
     const from = spotOf(event);
-    finger = { id: event.pointerId, from, last: from, way: [from], isDrag: false };
+    finger = { id: event.pointerId, from, last: from, way: [from], isDrag: false, isOnName };
   });
-  element.addEventListener('pointermove', (event) => {
+  over.addEventListener('pointermove', (event) => {
     if (!finger || event.pointerId !== finger.id || !isAwake()) return;
     const at = spotOf(event);
-    finger.isDrag ||= Math.hypot(at.x - finger.from.x, at.y - finger.from.y) > TAP;
+    if (!finger.isDrag && Math.hypot(at.x - finger.from.x, at.y - finger.from.y) > TAP) {
+      finger.isDrag = true;
+      // From here on it is the sea's, and no press of the name comes of it.
+      element.setPointerCapture(event.pointerId);
+    }
     if (finger.isDrag) islands?.drag(at.x - finger.last.x, at.y - finger.last.y);
     finger.last = at;
     finger.way = [...finger.way.filter((spot) => at.at - spot.at < SPEED_MS), at];
   });
-  element.addEventListener('pointerup', (event) => {
+  over.addEventListener('pointerup', (event) => {
     if (!finger || event.pointerId !== finger.id) return;
-    const { isDrag, last, way } = finger;
+    const { isDrag, isOnName, last, way } = finger;
     finger = undefined;
     // The sea may have come under a finger that was still at the button that led here.
-    if (!islands || !isAwake() || (!isDrag && isDouble())) return;
+    if (!islands || !isAwake() || (!isDrag && (isOnName || isDouble()))) return;
     const first = way[0] ?? last;
     const long = Math.max(16, last.at - first.at);
     const index = isDrag
@@ -104,7 +119,7 @@ export function createVoyage({ renderer, calm, pieces, isFine, isAwake, isDouble
       : islands.under(last.x, last.y);
     if (index !== undefined) pick(index);
   });
-  element.addEventListener('pointercancel', () => {
+  over.addEventListener('pointercancel', () => {
     finger = undefined;
   });
   let turned = 0;

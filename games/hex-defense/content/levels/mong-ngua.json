@@ -8,6 +8,7 @@
     "name": { "vi": "Vịnh móng ngựa", "en": "Horseshoe bay" },
     "hint": { "vi": "Một con đường quanh cả vịnh.", "en": "One road around a bay." }
   },
+  "grades": { "hard": 123 },
   "play": {
     "land": [
       "                    ",

@@ -5,6 +5,7 @@ import type { Session } from '@toheplay/game-sdk';
 import { prefersReducedMotion } from '@toheplay/game-ui';
 import type { WebGLRenderer } from 'three';
 import { FIRST_LEVEL } from '../content/first.ts';
+import { gradeCalled } from '../content/grades.ts';
 import { isBoss } from '../content/units.ts';
 import type { Command, GameEvent } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
@@ -17,6 +18,7 @@ import { createFrames } from './frames.ts';
 import { createHearing } from './hearing.ts';
 import { createPresses } from './hud/double.ts';
 import { createHud } from './hud/hud.ts';
+import { ISLE } from './hud/what.ts';
 import { type Glass, measureOf, roomFor } from './hud/where.ts';
 import { createMenus, type Menus } from './menus.ts';
 import { createModels } from './models.ts';
@@ -41,8 +43,6 @@ const PLAYER = 0;
 const KEEP_EVERY_MS = 3000;
 /** What the first picture does not need is asked for this long after it. */
 const AFTER_FIRST_MS = 600;
-/** An island's name on the sea is a button with its place in the order. */
-const ISLE = 'isle-';
 /** The end of a level comes by itself, perhaps under a finger that was on its way: so long it takes no touch. */
 const LANDS_MS = 500;
 /** So long after the hammer the bells of a last form begin. */
@@ -98,7 +98,7 @@ export function startGame(given: GameOf): Roaming | undefined {
   let levels = given.levels ?? [given.first];
   let isAll = !all;
   const saved = readSave(session.lastSave, levels);
-  let { lamps, otherSpeed, stranded } = saved;
+  let { lamps, otherSpeed, stranded, grade } = saved;
   /**
    * The stranded game is on a level that has not come yet. It stays in the save whatever is played meanwhile, and takes
    * its place again once its level is here and nothing else is under way.
@@ -152,10 +152,17 @@ export function startGame(given: GameOf): Roaming | undefined {
     levels,
     isAll,
     isShort: isShort(),
+    grade: gradeCalled(grade),
   });
   const menus = createMenus({
     ...{ copy, session, settings, hud, play: enter, say: board.say, changed: render, adjusted: adjust },
     ...{ more: reach, settle },
+    choose: (id) => {
+      // A word that only a newer game knows is "Vừa" here, and stays until another is chosen.
+      if (id === gradeCalled(grade)) return;
+      grade = id;
+      keep();
+    },
     // Who comes for the first time is in the first level at once; everybody else is asked by the title.
     first: isFirstTime(saved) ? 'play' : 'title',
     now,
@@ -206,13 +213,15 @@ export function startGame(given: GameOf): Roaming | undefined {
       ground: voyage?.groundOf(on),
       ...{ renderer, level: on, me: PLAYER, state, pieces: models.pieces, calm, copy, settings, hud },
       ...{ isOnLand, give, changed: render, say: board.say, ring: hearing.play },
+      grade: () => gradeCalled(grade),
       all: () => showing.things(),
       isAwake: () => !paused,
       late: () => menus.late,
       isMissing: () => menus.isMissing,
     });
   const models = createModels({ pieces, later, came: dress });
-  let play = openPlay(level, saved.game ?? undefined);
+  // One in which nothing was done yet begins anew, by what was chosen since: its rules and its strength.
+  let play = openPlay(level, saved.game && isTouched(saved.game) ? saved.game : undefined);
   const showing: Showing = createShowing({
     ...{ me: PLAYER, copy, settings, menus, hud, board, counting, isReading, lesson, changed: render },
     play: () => play,
@@ -499,7 +508,7 @@ export function startGame(given: GameOf): Roaming | undefined {
 
   function keep(): void {
     kept = performance.now();
-    const own = { speed, otherSpeed, settings: settings.keep(), lamps, beside: saved.beside };
+    const own = { speed, otherSpeed, settings: settings.keep(), grade, lamps, beside: saved.beside };
     session.save(writeSave({ ...own, game: play.state, stranded }, levels)).then(
       () => {
         // While another game waits for its level, this one is not kept.

@@ -1,7 +1,7 @@
 // What must be true of everything the HUD puts on a glass, whoever asks: hud.test.ts for its lists, near.test.ts for what
 // stands at a chosen cell.
 
-import { KNOWN, SCOUT } from '../client/hud/journey-where.ts';
+import { GRADE, HARBOUR, KNOWN, SCOUT } from '../client/hud/journey-where.ts';
 import { ROW_PAD } from '../client/hud/settings-where.ts';
 import type { Foes } from '../client/hud/what.ts';
 import {
@@ -105,7 +105,7 @@ export function faults(placed: readonly Placed[], glass: Glass): string[] {
     const wide = parts.reduce((sum, [text, font]) => sum + widthOf(text, font), 0) + 6 * (parts.length - 1);
     if (wide > room) found.push(`${id}: "${parts.map(([text]) => text).join(' ')}" is too long`);
   };
-  for (const { id, face, lines = [], title = [], cells = [], split, box, parts = {} } of things) {
+  for (const { id, face, lines = [], title = [], about = [], cells = [], split, box, parts = {} } of things) {
     if (face.as === 'button') {
       const isLarge = face.line !== undefined;
       // The picture before the words, and the round ends.
@@ -120,6 +120,21 @@ export function faults(placed: readonly Placed[], glass: Glass): string[] {
       const room = (split ?? box.w) - 24 - sides;
       for (const line of title) runs(id, [[line, FONTS.title]], room);
       for (const line of lines) runs(id, [[line, FONTS.line]], room);
+      for (const line of about) runs(id, [[line, FONTS.about]], split === box.w ? box.w - 24 : room);
+      // Its words stand one under the other, and over what one presses.
+      if (face.as === 'harbour') {
+        const [from = 0, meant = 0] = [parts.line, parts.about];
+        const ends = from + title.length * HARBOUR.name + lines.length * HARBOUR.line;
+        if (from < 0 || (about.length > 0 && ends > meant + 0.01)) found.push(`${id}: its words lie on each other`);
+        const under = things.find((one) => one.id === 'sail')?.box.y ?? 0;
+        const end = box.y + (about.length > 0 ? meant + about.length * GRADE.line : ends);
+        if (end > (split === box.w ? under : box.y + box.h) + 0.01) found.push(`${id}: more words than room`);
+      }
+    }
+    if (face.as === 'grade') runs(id, [[face.text, FONTS.first]], box.w - 12);
+    if (face.as === 'shut') {
+      for (const line of lines) runs(id, [[line, FONTS.line]], box.w);
+      if (lines.length * HARBOUR.line > box.h) found.push(`${id}: more words than room`);
     }
     if (face.as === 'lamp') for (const line of lines) runs(id, [[line, FONTS.about]], box.w);
     // Those told of one by one: name and count, then their lines, within their column and above the next.

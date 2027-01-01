@@ -1,7 +1,9 @@
 // The screens: what can lie over the land, from the title to the end of a level. It says what is on each and what its
 // buttons do; while one is open, time stands. Where the way back leads is in back.ts, which island follows in campaign.ts.
 import type { Session } from '@toheplay/game-sdk';
+import { GRADES, type GradeId } from '../content/grades.ts';
 import type { State } from '../rules/game.ts';
+import { gradeIn } from '../rules/grade.ts';
 import type { Level } from '../rules/level.ts';
 import { isFree, OPTION_IDS } from '../rules/options.ts';
 import { frontier, islandsOf, isUnderWay, type Lamps, nextAfter, offerOf, waveAt } from './campaign.ts';
@@ -80,7 +82,11 @@ export interface MenusOf {
     readonly isAll: boolean;
     /** The title cannot offer yet what it should, for its level is still to come. */
     readonly isShort: boolean;
+    /** The strength of the next game: the one chosen last. */
+    readonly grade: GradeId;
   };
+  /** From now on games begin at this strength. */
+  choose(grade: GradeId): void;
   /** Asks for the levels that are still to come. Never fails: `now` tells whether they are here. */
   more(): Promise<void>;
   /** The land is left for the title or the islands: a game that waited for its level may take its place. */
@@ -106,7 +112,8 @@ export interface MenusOf {
 }
 
 export function createMenus(needs: MenusOf): Menus {
-  const { copy, session, settings, hud, now, sea, cross, play, learned, turned, adjusted, changed, say } = needs;
+  const { copy, session, settings, hud, now, sea, cross, choose, play, learned, turned, adjusted, changed, say } =
+    needs;
   const { locale } = copy;
   let screen = needs.first;
   let settingsFrom: Screen = 'pause';
@@ -121,6 +128,8 @@ export function createMenus(needs: MenusOf): Menus {
   let late: Late | undefined;
   /** The island whose plate is open. */
   let picked = 0;
+  /** On the island of the game under way another strength was chosen than this game has: so a new one is wanted. */
+  let isAnew = false;
   /** The rules of the next game lie over the settings. */
   let isRuling = false;
 
@@ -189,7 +198,7 @@ export function createMenus(needs: MenusOf): Menus {
     // The end of a game is told on the title if the page for it did not come.
     const isBare = next === 'end' && !late;
     screen = isBare ? 'title' : next;
-    [askedAt, trouble, isLooking] = [undefined, isBare ? ended() : undefined, false];
+    [askedAt, trouble, isLooking, isAnew] = [undefined, isBare ? ended() : undefined, false, false];
     wish++;
     if (screen === 'settings') settingsFrom = from;
     if (screen === 'title' || screen === 'islands') needs.settle();
@@ -240,6 +249,11 @@ export function createMenus(needs: MenusOf): Menus {
     isStill = false;
     turnTo('play');
   }
+  /** Goes on with the game under way: its strength is now the one played last, whatever was looked at meanwhile. */
+  function goOn(): void {
+    choose(gradeIn(now().state));
+    begin();
+  }
   /** What was built and won so far is worth a second touch, and a double tap is not one. */
   function sure(id: string, act: () => void): void {
     if (!isUnderWay(now().state)) act();
@@ -249,6 +263,10 @@ export function createMenus(needs: MenusOf): Menus {
       changed();
     } else if (performance.now() - askedAt > SURE_MS) act();
   }
+
+  /** What the strength of a game is called where it is told. "Vừa" goes without saying. */
+  const gradeNamed = (id: GradeId): string | undefined =>
+    id === 'middle' ? undefined : TITLE_WORDS[locale].grades[id];
 
   /** What a thing of the open screen says of itself. */
   const saidOf = (id: string): string => things('')?.find((thing) => thing.id === id)?.says ?? '';
@@ -263,16 +281,20 @@ export function createMenus(needs: MenusOf): Menus {
       return late.settings(settings, scope, copy, pace, late.rulesRow(level, settings, state, copy));
     if (late && screen === 'islands') {
       const isSure = askedAt !== undefined;
-      return late.sailing({ levels, lamps, level, state, picked, isSure, places: sea.places(), note: text }, copy);
+      const isle = { picked, isSure, grade: gradeHere(), rulesOf: settings.of };
+      return late.sailing({ levels, lamps, level, state, ...isle, places: sea.places(), note: text }, copy);
     }
     if (late && screen === 'end')
       return late.ended({ levels, isAll, level, state }, settings.get('meter') !== 'off', copy);
     if (screen === 'pause') {
       const isSure = askedAt !== undefined;
-      return pause({ wave: state.wave, waves, isMuted: session.muted, isSure, trouble }, copy);
+      const named = gradeNamed(gradeIn(state));
+      return pause({ wave: state.wave, waves, named, isMuted: session.muted, isSure, trouble }, copy);
     }
     const { does, level: land } = offerOf(levels, lamps, level, state);
-    return title({ does, land: land.text?.name[locale] ?? '', wave: waveAt(level, state), waves, note: text }, copy);
+    const named = gradeNamed(does === 'on' ? gradeIn(state) : now().grade);
+    const called = [land.text?.name[locale], named].filter(Boolean).join(' · ');
+    return title({ does, land: called, wave: waveAt(level, state), waves, note: text }, copy);
   }
 
   /** What the next wave brings, in full. */
@@ -282,16 +304,31 @@ export function createMenus(needs: MenusOf): Menus {
     const isle = now().levels[index];
     if (screen !== 'islands' || !isle) return;
     picked = index;
-    askedAt = undefined;
+    [askedAt, isAnew] = [undefined, false];
     sea.goTo(index);
     changed();
     say(saidOf('harbour'));
   }
+  /** The game under way is on the island one looks at. */
+  function isUnder(): boolean {
+    const { level, state, levels } = now();
+    return isUnderWay(state) && levels[picked] === level;
+  }
+  /** The strength that is lit on the plate: the game under way keeps its own, until another one is wanted there. */
+  const gradeHere = (): GradeId => (isUnder() && !isAnew ? gradeIn(now().state) : now().grade);
+  function grade(id: GradeId): void {
+    isAnew = isUnder() && id !== gradeIn(now().state);
+    askedAt = undefined;
+    choose(id);
+    changed();
+    // What the large button does may be another thing now.
+    say(saidOf('sail'));
+  }
   function sail(): void {
-    const { level, state, lamps, levels } = now();
+    const { state, lamps, levels } = now();
     const isle = levels[picked];
     if (!isle || !islandsOf(levels, lamps, state)[picked]?.isOpen) return;
-    if (isle === level && isUnderWay(state)) cross('down', begin);
+    if (isUnder() && gradeHere() === gradeIn(state)) cross('down', goOn);
     else sure('sail', () => cross('down', () => play(isle), isle));
   }
 
@@ -309,7 +346,11 @@ export function createMenus(needs: MenusOf): Menus {
       isStill = isUnderWay(now().state) || now().state.phase === 'ready';
       turnTo('play');
     },
-    again: () => sure('again', () => play(now().level)),
+    again: () =>
+      sure('again', () => {
+        choose(gradeIn(now().state));
+        play(now().level);
+      }),
     settings: () => void whenHere(hasLate, load, () => turnTo('settings'), copy.settings.missing),
     islands: () =>
       void whenHere(
@@ -362,10 +403,15 @@ export function createMenus(needs: MenusOf): Menus {
     go: () => {
       const { level, state, lamps, levels } = now();
       const offer = offerOf(levels, lamps, level, state);
-      if (offer.does === 'on') begin();
+      if (offer.does === 'on') goOn();
       else goOver(offer.level);
     },
-    next: () => goOver(nextOf() ?? now().level),
+    // Who won goes on as strong as they just played.
+    next: () => {
+      choose(gradeIn(now().state));
+      goOver(nextOf() ?? now().level);
+    },
+    ...Object.fromEntries(GRADES.map((id) => [`grade-${id}`, () => grade(id)])),
     sail,
     before: () => pick(picked - 1),
     after: () => pick(picked + 1),

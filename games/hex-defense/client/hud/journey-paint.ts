@@ -1,6 +1,7 @@
 // How the things of journey.ts look, drawn with the tools of the painter (paint.ts), which takes this in when it comes.
+import { mixed } from './brush.ts';
 import type { JourneyFace, Known } from './journey.ts';
-import { ENDING, HARBOUR, ISLE, KNOWN, LAMP, SCOUT } from './journey-where.ts';
+import { ENDING, GRADE, HARBOUR, ISLE, KNOWN, LAMP, SCOUT } from './journey-where.ts';
 import { type Faces, type Kit, middleOf, tileAt } from './paint.ts';
 import { FONTS } from './where.ts';
 
@@ -12,7 +13,7 @@ const WAIT_MS = 520;
 const LIGHTS_MS = 300;
 
 export function journeyFaces(kit: Kit): Faces<JourneyFace['as']> {
-  const { brush, motion, slab, portrait, plateIn, barIn } = kit;
+  const { brush, motion, slab, ring, portrait, plateIn, barIn } = kit;
   const plate = () => kit.skin.stuffs.plate;
 
   /** Who it is, how many, what it is good at and what stops it, from the upper left corner of its place. */
@@ -103,13 +104,10 @@ export function journeyFaces(kit: Kit): Faces<JourneyFace['as']> {
       brush.text(text, box.x + 34, y, FONTS.first, plate().ink);
     },
 
-    harbour(_, { box, title = [], lines = [], split = box.w }) {
+    harbour(_, { box, title = [], lines = [], about = [], split = box.w, parts = {} }) {
       slab(plateIn(box, 26), plate(), 8);
       const x = box.x + split / 2;
-      const words = title.length * HARBOUR.name + lines.length * HARBOUR.line;
-      // The button stands under the words, or beside them.
-      const under = split < box.w ? 0 : HARBOUR.button;
-      let y = box.y + Math.max(split < box.w ? 0 : HARBOUR.y, (box.h - under - words) / 2);
+      let y = box.y + (parts.line ?? 0);
       for (const line of title) {
         brush.text(line, x, y + HARBOUR.name / 2, FONTS.title, plate().ink, 'center');
         y += HARBOUR.name;
@@ -118,6 +116,38 @@ export function journeyFaces(kit: Kit): Faces<JourneyFace['as']> {
         brush.text(line, x, y + HARBOUR.line / 2, FONTS.line, kit.skin.soft, 'center');
         y += HARBOUR.line;
       }
+      about.forEach((line, i) => {
+        const at = box.y + (parts.about ?? 0) + (i + 0.5) * GRADE.line;
+        brush.text(line, x, at, FONTS.about, kit.skin.soft, 'center');
+      });
+    },
+
+    shut(_, { box, lines = [] }) {
+      const { x, y } = middleOf(box);
+      lines.forEach((line, i) => {
+        brush.text(line, x, y + (i - (lines.length - 1) / 2) * HARBOUR.line, FONTS.line, kit.skin.soft, 'center');
+      });
+    },
+
+    // All lie in one soft hollow, and a smooth stone lies on the chosen one. It glides to the next.
+    grade({ text, at, of, chosen }, { id, box }, touch) {
+      const { off, tile } = kit.skin.stuffs;
+      const stone = (place: number) =>
+        barIn({ x: box.x + place * box.w + 3, y: box.y + 3, w: box.w - 6, h: box.h - 6 });
+      const down = motion.spring(`${id}/down`, touch.isDown ? 1 : 0);
+      const over = motion.ease(`${id}/over`, touch.isOver && !touch.isDown && at !== chosen ? 1 : 0, 110, 0);
+      const on = motion.ease(`${id}/on`, at === chosen ? 1 : 0, 150);
+      // The first of them draws what is under all.
+      if (at === 0) {
+        slab(barIn({ ...box, w: box.w * of }), off, 0);
+        slab(stone(motion.ease('grade/at', chosen, 150)), tile, 3);
+      }
+      const size = motion.calm ? 1 : 1 - 0.06 * down + 0.04 * over;
+      brush.within({ size, about: middleOf(box) }, () => {
+        if (touch.isHeld) ring(stone(0));
+        const { x, y } = middleOf(box);
+        brush.text(text, x, y, FONTS.first, mixed(off.ink, tile.ink, on), 'center');
+      });
     },
 
     ending({ about }, { box, title = [], lines = [], split }) {

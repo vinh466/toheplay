@@ -103,6 +103,7 @@ export function createHands({ press, point, touched, lost }: HandsAsk): Hands {
         write(one, thing.says ?? '');
         // Not `disabled`: the keys stay on it, and a touch on it does not fall through to the land.
         if (thing.press) one.setAttribute('aria-disabled', String(thing.press === 'off'));
+        if (thing.isOn !== undefined) one.setAttribute('aria-pressed', String(thing.isOn));
         const { x, y, w, h } = thing.hit;
         const { style } = one;
         style.translate = `${x * measure}px ${y * measure}px`;

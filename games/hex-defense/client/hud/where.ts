@@ -55,6 +55,8 @@ export interface Placed extends Thing {
   readonly title?: readonly string[];
   /** Words broken into lines. */
   readonly lines?: readonly string[];
+  /** And others, which stand where `parts` says. */
+  readonly about?: readonly string[];
   /** What is at the chosen cell lies over it, so it steps back. */
   readonly isFaint?: boolean;
   /** It has no place of its own to be seen at: only who points at it or comes to it with the keys sees it. */

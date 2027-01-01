@@ -4,6 +4,7 @@
 import { formOf, statsOf } from '../content/forms.ts';
 import { rangeOf } from '../content/units.ts';
 import { type Foe, type GameEvent, healthOf, type State } from './game.ts';
+import type { Grade } from './grade.ts';
 import { UNIT } from './hex.ts';
 import type { Level } from './level.ts';
 import { type Stand, type Table, tableOf, waysOf } from './table.ts';
@@ -32,7 +33,7 @@ export interface Film {
 }
 
 /** None for a tower that reaches no road. */
-export function filmOf(level: Level, wave: number, stand: Stand): Film | undefined {
+export function filmOf(level: Level, wave: number, stand: Stand, grade?: Grade): Film | undefined {
   const { pierces, isAround } = stand.form ? formOf(stand.form) : {};
   const range = rangeOf(statsOf(stand));
   // As near to the tower as its road comes, for of a far reach most would be out of the picture.
@@ -42,7 +43,8 @@ export function filmOf(level: Level, wave: number, stand: Stand): Film | undefin
   if (!ways) return undefined;
   // One that goes through armour is seen to do so.
   const line: Line = pierces && !isAround ? 'armour' : 'crowd';
-  const open = () => tableOf(level, wave, [stand], ways, line, healthOf(level, wave, LINES[line].enemy));
+  const health = healthOf(level, wave, LINES[line].enemy, grade);
+  const open = () => tableOf(level, wave, [stand], ways, line, health);
   let table: Table = open();
   let rested = 0;
   let isHeld = false;

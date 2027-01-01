@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FORM_IDS, FORMS, type FormId } from '../content/forms.ts';
 import { levelById } from '../content/levels.ts';
 import { type Film, filmOf } from '../rules/film.ts';
-import { fingerprint, healthOf, newGame, type State, type Tower } from '../rules/game.ts';
+import { fingerprint, healthOf, newGame, type State, start, type Tower } from '../rules/game.ts';
 import { type Hex, lengthSquared } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { createTrials } from '../rules/trial.ts';
@@ -94,6 +94,19 @@ describe('the film of a last form', () => {
     expect(trials.filmOf(state, CELL, 'owl')).not.toBe(film);
     expect(fingerprint(state)).toBe(before);
     expect(trials.filmOf(newGame(LEVEL), CELL, 'rain'), 'no tower').toBeUndefined();
+  });
+
+  it('brings enemies as strong as the game has them, also when another game begins on the same land', () => {
+    const trials = createTrials(LEVEL);
+    const came = (['middle', 'hard', 'easy', 'middle'] as const).map((grade) => {
+      const state = start(LEVEL, { grade });
+      state.towers = [{ ...standWith('rain'), form: undefined, spent: 0, cooldown: 0 } as unknown as Tower];
+      const own = healthOf({ ...LEVEL, strength: (LEVEL.strength * (state.grade?.percent ?? 100)) / 100 }, 1, 'walker');
+      const health = trials.filmOf(state, CELL, 'rain')?.state.foes[0]?.health ?? 0;
+      expect(health, grade).toBe(own);
+      return health;
+    });
+    expect(new Set(came).size).toBe(3);
   });
 
   it('aims as the tower does: as its player said, or else as the form', () => {

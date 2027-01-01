@@ -2,6 +2,7 @@
 // same level and the same commands at the same steps give the same game on every engine; whole numbers only, no time, no randomness, no DOM. A player is an index from the start,
 // so two or three can share a map later with nothing here changed (ADR-0014, decision 7).
 import { AIMS, type Aim, CALM, type FormId, formOf, statsOf } from '../content/forms.ts';
+import type { GradeId } from '../content/grades.ts';
 import {
   ENEMIES,
   type EnemyKind,
@@ -15,6 +16,7 @@ import {
 } from '../content/units.ts';
 import { fall } from './blows.ts';
 import { act, paceOf } from './deeds.ts';
+import { type Grade, gradeFor } from './grade.ts';
 import { type Hex, hexKey, sameHex } from './hex.ts';
 import type { Level } from './level.ts';
 import { type GameMap, placeOf, roadOf } from './map.ts';
@@ -107,6 +109,8 @@ export type State = {
   fires?: Fire[];
   /** What this game allows beyond towers of three levels; none where the level says nothing of it. */
   readonly options?: Options;
+  /** How strong its enemies are, where that is not the level's own strength. */
+  readonly grade?: Grade;
   /** Who did what. Written here, never read; a machine that plays thousands of games does without. */
   readonly tally?: Tally;
 };
@@ -171,12 +175,16 @@ export type GameEvent =
 
 export const newGame = (level: Level, players = 1, isTallied = true): State => start(level, {}, players, isTallied);
 
+/** What whoever starts a game chooses for it: its strength, and what the map leaves open. */
+export type Chosen = Partial<Options> & { readonly grade?: GradeId };
+
 /**
  * A new game. What was chosen for it, where the level leaves that open, goes into its state here, once, and is never asked
  * again.
  */
-export function start(level: Level, chosen: Partial<Options>, players = 1, isTallied = true): State {
+export function start(level: Level, chosen: Chosen, players = 1, isTallied = true): State {
   const options = optionsFor(level.options, chosen);
+  const grade = gradeFor(level, chosen.grade);
   return {
     level: level.id,
     step: 0,
@@ -190,6 +198,7 @@ export function start(level: Level, chosen: Partial<Options>, players = 1, isTal
     foes: [],
     shots: [],
     ...(options && { options }),
+    ...(grade && { grade }),
     ...(isTallied && { tally: newTally() }),
   };
 }
@@ -292,13 +301,18 @@ export function step(level: Level, state: State): GameEvent[] {
 export const waveLength = (level: Level, wave: number): number =>
   Math.max(...(level.waves[wave - 1]?.groups ?? []).map((group) => group.after + (group.count - 1) * group.gap));
 
-/** An enemy's health in a wave, counted from 1. At least 1: without health it would be gone before anyone struck it. */
-export const healthOf = ({ waves, strength }: Level, wave: number, kind: EnemyKind): number =>
-  Math.max(1, Math.floor((ENEMIES[kind].health * (waves[wave - 1]?.health ?? 100) * strength) / 10_000));
+/**
+ * An enemy's health in a wave, counted from 1, in a game of this strength. At least 1: without health it would be gone
+ * before anyone struck it.
+ */
+export const healthOf = ({ waves, strength }: Level, wave: number, kind: EnemyKind, grade?: Grade): number => {
+  const percents = (waves[wave - 1]?.health ?? 100) * strength * (grade?.percent ?? 100);
+  return Math.max(1, Math.floor((ENEMIES[kind].health * percents) / 1_000_000));
+};
 
 /** One more enemy, as it begins: at its gate, or wherever on its road it comes out of another. */
 function join(level: Level, state: State, kind: EnemyKind, road: number, distance = 0): Foe {
-  const health = healthOf(level, state.wave, kind);
+  const health = healthOf(level, state.wave, kind, state.grade);
   const foe: Foe = { id: state.nextId, kind, road, maxHealth: health, health, distance, moved: 0, slow: 0 };
   state.foes.push(foe);
   state.nextId += 1;

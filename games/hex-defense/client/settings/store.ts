@@ -31,6 +31,8 @@ export interface Settings {
   choose(id: SettingId, value: string, scope: Scope): void;
   /** What this map has of its own, among it the rules that were chosen for its next game (rules/options.ts). */
   readonly here: Values;
+  /** The same of any map. */
+  of(map: string): Values;
   /** Chooses one of them; without a value the map's own holds again. */
   rule(id: string, value: string | undefined): void;
   /** Everything as it was at first, for every map and every device. */
@@ -104,6 +106,7 @@ export function createSettings(kept: KeptSettings, map: string, device: Device):
     get here() {
       return Object.fromEntries(here);
     },
+    of: (id) => Object.fromEntries(maps.get(id) ?? []),
     rule(id, value) {
       if (value === undefined) here.delete(id);
       else here.set(id, value);

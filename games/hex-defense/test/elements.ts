@@ -23,7 +23,7 @@ export function element(): HTMLElement {
     removeProperty: (name: string) => void delete style[name],
   };
   const own = Object.assign(new EventTarget(), {
-    ...{ style, children, hidden: false, setAttribute: () => {}, getContext: () => null },
+    ...{ id: '', style, children, hidden: false, setAttribute: () => {}, getContext: () => null },
     append: (...more: HTMLElement[]) => void children.push(...more),
     replaceChildren: (...all: HTMLElement[]) => void children.splice(0, children.length, ...all),
     animate(frames: Keyframe[], { duration, delay = 0 }: { duration: number; delay?: number }) {

@@ -139,8 +139,11 @@ describe('the way there', () => {
     const adjusted = vi.fn();
     const menus = createMenus({
       ...{ copy, session: { muted: false, setMuted: () => {} }, first: 'pause', settings: store, hud: { focus } },
-      now: () => ({ level: LEVEL, state, lamps: {}, pace: undefined, levels: [LEVEL], isAll: true, isShort: false }),
-      ...{ more: async () => {}, settle: () => {}, play: () => {}, say: () => {}, changed: () => {} },
+      now: () => ({
+        ...{ level: LEVEL, state, lamps: {}, pace: undefined, levels: [LEVEL] },
+        ...{ isAll: true, isShort: false, grade: 'middle' },
+      }),
+      ...{ more: async () => {}, settle: () => {}, choose: () => {}, play: () => {}, say: () => {}, changed: () => {} },
       sea: { places: () => [], goTo: () => {} },
       cross: (_way, act) => act(),
       ...{ learned: () => {}, turned: () => {}, adjusted },

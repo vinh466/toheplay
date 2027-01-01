@@ -15,6 +15,7 @@ import { ended } from '../client/screens.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { JOURNEY_WORDS } from '../client/ui/journey-words.ts';
 import { RULES_WORDS } from '../client/ui/rules-words.ts';
+import { LAMPS, lampsAt } from '../content/lamps.ts';
 import { FIRST_LEVEL } from '../content/levels.ts';
 import { ENEMIES, type EnemyKind } from '../content/units.ts';
 import { newGame } from '../rules/game.ts';
@@ -29,32 +30,41 @@ const { towers: TOWERS } = FIRST_LEVEL;
 const on = (list: readonly Thing[], glass: Glass, locale: 'vi' | 'en' = 'vi') =>
   stand(list, { glass, widthOf, copy: copyFor(locale), pages: new Map(), placers: [PLACE_TITLE, PLACE_JOURNEY] });
 
+function everyGlass(ask: (glass: Glass, locale: 'vi' | 'en', where: string) => void) {
+  for (const [width, height, isTouch, insets] of GLASSES)
+    for (const size of ['small', 'auto', 'large'] as const)
+      for (const locale of LANGUAGES) {
+        const where = `${width} × ${height}${insets === none ? '' : ' with a notch'}, ${size}, ${locale}`;
+        ask({ width, height, insets, measure: measureOf(width, height, isTouch, size) }, locale, where);
+      }
+}
 function everywhere(name: string, listFor: (locale: 'vi' | 'en', glass: Glass) => readonly Thing[], more = checked) {
   it(`${name}: nothing on another, nothing off the glass, everything large enough`, () => {
     const found: string[] = [];
-    for (const [width, height, isTouch, insets] of GLASSES)
-      for (const size of ['small', 'auto', 'large'] as const)
-        for (const locale of LANGUAGES) {
-          const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
-          const placed = on(listFor(locale, glass), glass, locale);
-          const where = `${width} × ${height}${insets === none ? '' : ' with a notch'}, ${size}, ${locale}`;
-          for (const fault of [...faults(placed, glass), ...more(placed)]) found.push(`${where}: ${fault}`);
-        }
+    everyGlass((glass, locale, where) => {
+      const placed = on(listFor(locale, glass), glass, locale);
+      for (const fault of [...faults(placed, glass), ...more(placed)]) found.push(`${where}: ${fault}`);
+    });
     expect(found).toEqual([]);
   });
 }
+const ON_HARBOUR = ['sail', 'before', 'after', 'shut', 'grade-easy', 'grade-middle', 'grade-hard'];
 /** What stands on a plate is within it. */
 function checked(placed: readonly Placed[]): string[] {
   const plate = placed.find(({ face }) => ['ending', 'harbour', 'scout'].includes(face.as));
   if (!plate) return [];
-  const own =
-    plate.face.as === 'scout' ? ['seen'] : plate.face.as === 'harbour' ? ['sail', 'before', 'after'] : undefined;
-  return placed
-    .filter(({ id, hit, place }) => {
-      if (id === plate.id || place === 'ground') return false;
-      return !own || own.includes(id) ? !inside(hit, plate.box) : !apart(hit, plate.box);
-    })
-    .map(({ id }) => `${id} is not where the plate is, or lies on it`);
+  const own = plate.face.as === 'scout' ? ['seen'] : plate.face.as === 'harbour' ? ON_HARBOUR : undefined;
+  // Who stands on it is drawn after it.
+  const under = placed.slice(0, placed.indexOf(plate)).filter(({ box }) => inside(box, plate.box));
+  return [
+    ...under.map(({ id }) => `${id} is drawn under the plate`),
+    ...placed
+      .filter(({ id, hit, place }) => {
+        if (id === plate.id || place === 'ground') return false;
+        return !own || own.includes(id) ? !inside(hit, plate.box) : !apart(hit, plate.box);
+      })
+      .map(({ id }) => `${id} is not where the plate is, or lies on it`),
+  ];
 }
 const ids = (placed: readonly Placed[]) => placed.map(({ id }) => id);
 const phone: Glass = { width: 360, height: 640, insets: none, measure: 1 };
@@ -91,25 +101,44 @@ describe('the islands', () => {
   };
   for (const count of [1, 2, 16]) {
     const { levels, sea } = seaOf(count);
-    const list = (locale: 'vi' | 'en', glass: Glass, picked: number, isAsked: boolean) => {
+    const list = (locale: 'vi' | 'en', glass: Glass, picked: number, isAsked: boolean, begun?: number) => {
       sea.resize(glass.width, glass.height, seaRoom(glass), glass.measure, standsUpright(glass.width, glass.height));
       sea.goTo(picked);
       const at = sea.places();
       const isles = levels.map(
         ({ text }, i): Isle => ({
           ...{ name: text?.name[locale], hint: text?.hint[locale] ?? '', isOpen: i < 5, at: at[i] },
-          lamps: i < 5 ? (['held', 'whole'] as const).slice(0, i % 3) : [],
+          lamps: i < 5 ? (['held', 'whole', 'hard'] as const).slice(0, i % 4) : [],
         }),
       );
-      const under = isAsked ? { index: (picked + 1) % count, wave: 3, waves: 8 } : undefined;
+      const index = begun ?? (isAsked ? (picked + 1) % count : undefined);
+      const under = index === undefined ? undefined : { index, wave: 3, waves: 8, grade: 'middle' as const };
       const note = isAsked ? copyFor(locale).saveFailed : '';
-      return islands({ isles, picked, under, isSure: isAsked, beyond: at[count], note }, copyFor(locale));
+      // The longest that is said of any strength.
+      const grade = 'hard';
+      return islands({ isles, picked, under, isSure: isAsked, grade, beyond: at[count], note }, copyFor(locale));
     };
     for (const picked of new Set([0, 1, 7, count - 1].filter((index) => index < count)))
       for (const isAsked of [false, true])
         everywhere(`${count} of them, at number ${picked + 1}${isAsked ? ', with a question' : ''}`, (locale, glass) =>
           list(locale, glass, picked, isAsked),
         );
+    it(`has one plate for all ${count}, so that what one presses stays under the finger`, () => {
+      const found: string[] = [];
+      everyGlass((glass, locale, where) => {
+        const spots = levels.flatMap((_, picked) =>
+          [false, true].map((isAsked) => {
+            const placed = on(list(locale, glass, picked, isAsked, Math.min(5, count - 1)), glass, locale);
+            const boxOf = (id: string) => placed.find((thing) => thing.id === id)?.hit;
+            const row = boxOf('grade-easy') ?? boxOf('shut');
+            const at = { ...row, w: undefined, h: undefined };
+            return JSON.stringify([...['harbour', 'before', 'after', 'sail'].map(boxOf), at]);
+          }),
+        );
+        if (new Set(spots).size > 1) found.push(where);
+      });
+      expect(found).toEqual([]);
+    });
     it(`shows the names of ${count} where they are, and those of the neighbours`, () => {
       const wide = { width: 1280, height: 760, insets: none, measure: 1 };
       const low = { ...phone, width: 844, height: 390 };
@@ -128,7 +157,7 @@ describe('the islands', () => {
       { name: 'Vịnh', hint: 'Một con đường.', lamps: ['held' as const], isOpen: true, at: { x: 0, y: 0 } },
     ];
     const list = islands(
-      { isles, picked: 0, under: undefined, isSure: false, beyond: undefined, note: '' },
+      { isles, picked: 0, under: undefined, isSure: false, grade: 'middle', beyond: undefined, note: '' },
       copyFor('vi'),
     );
     expect(list.find(({ id }) => id === 'harbour')?.says).toMatch(/Vịnh\. Một con đường\. \S/);
@@ -139,7 +168,7 @@ describe('the islands', () => {
       ...{ name, hint: 'x', lamps: [], isOpen: i === 0, at: { x: 0, y: 0 } },
     }));
     const list = islands(
-      { isles, picked: 1, under: undefined, isSure: false, beyond: undefined, note: '' },
+      { isles, picked: 1, under: undefined, isSure: false, grade: 'middle', beyond: undefined, note: '' },
       copyFor('vi'),
     );
     expect(list.find(({ id }) => id === 'harbour')?.says).toContain('Giữ được Đảo nhỏ thì mở.');
@@ -158,6 +187,7 @@ const rows = (count: number): Thing[] =>
   }));
 const LOST: Ended = {
   ...{ isWon: false, lives: 0, wave: 12, waves: 12, lamps: [], towers: TOWERS, isLast: true, next: undefined },
+  winnable: lampsAt('hard'),
   through: [
     { kind: 'shell', count: 12 },
     { kind: 'brute', count: 3 },
@@ -165,7 +195,8 @@ const LOST: Ended = {
   ],
 };
 const WON: Ended = {
-  ...{ isWon: true, lives: 20, wave: 12, waves: 12, lamps: ['held', 'whole'], through: [], towers: TOWERS },
+  ...{ isWon: true, lives: 20, wave: 12, waves: 12, lamps: LAMPS, through: [], towers: TOWERS },
+  winnable: lampsAt('hard'),
   ...{ isLast: false, next: { name: 'Sông và ba cầu', number: 6 } },
 };
 
@@ -182,6 +213,7 @@ const figures = (locale: 'vi' | 'en') => chartsOf(played(), copyFor(locale));
 describe('the end of a level', () => {
   for (const [name, ended] of Object.entries({
     won: WON,
+    'won, where there is no third lamp': { ...WON, lamps: ['held', 'whole'], winnable: lampsAt('easy') },
     'won, and it was the last': { ...WON, lamps: ['held'], isLast: true, next: undefined },
     'won by other rules than the map has': { ...WON, lamps: [], free: RULES_WORDS.en.now, next: undefined },
     lost: LOST,
@@ -253,7 +285,7 @@ describe('the end of a level', () => {
   });
 
   it('gives the lamps their words, lit or not, and leads on only when it was won', () => {
-    const list = ending({ ...WON, lamps: ['held'] }, copyFor('vi'));
+    const list = ending({ ...WON, lamps: ['held'], winnable: lampsAt('middle') }, copyFor('vi'));
     expect(list.filter(({ place }) => place === 'middle').map(({ says }) => says)).toEqual([
       'Giữ được thành: đèn sáng',
       'Không mất mạng nào: đèn chưa sáng',

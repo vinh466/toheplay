@@ -3,7 +3,8 @@
 // They compare levels and numbers. They do not say what is fun.
 import type { FormId } from '../content/forms.ts';
 import { isBoss, isShooter, isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
-import { type Command, command, newGame, type State, sellValue, step, type Tower } from '../rules/game.ts';
+import { type Command, command, type State, sellValue, start, step, type Tower } from '../rules/game.ts';
+import type { Grade } from '../rules/grade.ts';
 import { type Hex, hexKey, lengthSquared } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import type { MapOptions } from '../rules/options.ts';
@@ -78,8 +79,10 @@ export interface Rules {
   readonly lean?: Lean;
   /** Of these kinds it raises one tower to the end before others, and gives it a last form if it may. */
   readonly hurry?: Hurry;
-  /** How strong the enemies are, in place of what the level says. */
+  /** How strong the enemies are at "Vừa", in place of what the level says. */
   readonly strength?: number;
+  /** The game is played at this strength, with this number whatever the level says of it. */
+  readonly grade?: Grade;
   /** The enemies of so many waves at the start are as strong as the level says all the same. */
   readonly spared?: number;
   /** What the game allows, in place of what the level says. */
@@ -102,9 +105,15 @@ export function playerOf(level: Level) {
 }
 
 function play(field: Field, skill: Skill, draw: () => number, rules: Rules): Outcome {
-  const { only, lean, hurry = {}, tape, options, forms, by = 'never' } = rules;
-  const level = options ? { ...field.level, options } : field.level;
-  const state = newGame(level, 1, false);
+  const { only, lean, hurry = {}, tape, options, forms, by = 'never', grade } = rules;
+  const level: Level = {
+    ...field.level,
+    ...(options && { options }),
+    ...(grade && { grades: { [grade.id]: grade.percent } }),
+  };
+  const state = start(level, grade ? { grade: grade.id } : {}, 1, false);
+  // It sees how strong they are, as a player does who chose it.
+  const seen = grade ? fieldAt(field, (level.strength * grade.percent) / 100) : field;
   const former = formerOf(level, by, draw, forms);
   const taken: { form: FormId; wave: number }[] = [];
   const spent: Partial<Record<TowerKind, number>> = {};
@@ -130,7 +139,7 @@ function play(field: Field, skill: Skill, draw: () => number, rules: Rules): Out
         const purse = (state.gold[0] as number) * (1 - skill.idle);
         // Nothing it was waiting for is weighed again before it can pay for it.
         if (wish && wish.cost > purse) break;
-        const next = wish ?? choose(field, state, kinds, likes, hurry, skill, draw, former);
+        const next = wish ?? choose(seen, state, kinds, likes, hurry, skill, draw, former);
         wish = undefined;
         if (!next) break;
         if (next.cost > purse) {

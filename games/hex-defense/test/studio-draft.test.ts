@@ -107,17 +107,19 @@ describe('a document', () => {
     ]);
   });
 
-  it('keeps what a level is called for its players as it was read, and says nothing of it', () => {
+  it('keeps what a level is called, and how strong "Dễ" and "Khó" are on it, as it was read, and says nothing of it', () => {
     const text = { name: { vi: 'Hồ nhỏ', en: 'Little lake' }, hint: { vi: 'Đi vòng', en: 'Go around' } };
-    const file = { ...FILES[0], text };
+    const [first] = FILES;
+    if (!first) throw new Error('no level');
+    const file = { ...first, text, grades: { easy: 40, hard: 160 } };
     const { document, cells, tried } = opened(file);
     if (!cells) throw new Error('no cells');
     expect(strangersIn(document)).toEqual([]);
     expect(check(document).faults).toEqual([]);
-    expect(check(document).level?.text).toEqual(text);
+    expect(check(document).level).toMatchObject({ text, grades: file.grades });
     expect(JSON.stringify({ ...fileOf(document, cells, tried), hash: file.hash })).toBe(JSON.stringify(file));
     const edited = opened(unfinishedOf(withPlay(document, { gold: 1 }), cells, undefined));
-    expect(fileOf(edited.document, cells, undefined)).toHaveProperty('text', text);
+    expect(fileOf(edited.document, cells, undefined)).toMatchObject({ text, grades: file.grades });
     // One that is not whole is said like any wrong value.
     const half = opened({ ...file, text: { ...text, name: { vi: 'Hồ nhỏ' } } }).document;
     expect(check(half).faults.map((fault) => say(half, fault).text)[0]).toContain('“text.name');

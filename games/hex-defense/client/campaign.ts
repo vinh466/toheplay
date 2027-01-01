@@ -3,19 +3,26 @@
 //
 // The lamps lie in every player's save by the level's id. So a level may be put in anywhere or change its land, but its
 // id is never given another name, nor given to another level: its lamps would go out, and the island after it close.
-import { LAMPS, type Lamp } from '../content/lamps.ts';
+import { LAMPS, type Lamp, lampsAt } from '../content/lamps.ts';
 import type { State } from '../rules/game.ts';
+import { gradeIn } from '../rules/grade.ts';
 import type { Level } from '../rules/level.ts';
 import { isFree } from '../rules/options.ts';
 
 /** Each level's lamps by its id. A lamp that a newer game gave is carried along, and not shown. */
 export type Lamps = Readonly<Record<string, readonly string[]>>;
 
-type Ending = Pick<State, 'phase' | 'lives'> & { readonly options?: State['options'] | undefined };
+type Ending = Pick<State, 'phase' | 'lives'> & {
+  readonly options?: State['options'] | undefined;
+  readonly grade?: unknown;
+};
 
 /** What a game won: nothing before its end, nothing when it was lost, and nothing in free play. */
-export const lampsOf = ({ phase, lives, options }: Ending, level: Pick<Level, 'lives' | 'options'>): Lamp[] =>
-  phase !== 'won' || isFree(options, level.options) ? [] : lives >= level.lives ? ['held', 'whole'] : ['held'];
+export function lampsOf(ending: Ending, level: Pick<Level, 'lives' | 'options'>): Lamp[] {
+  const { phase, lives, options } = ending;
+  if (phase !== 'won' || isFree(options, level.options)) return [];
+  return lampsAt(gradeIn(ending)).filter((lamp) => lamp !== 'whole' || lives >= level.lives);
+}
 
 /** The lamps with those of one more game. None is ever taken away: the best game of a level stays. */
 export function withLamps(lamps: Lamps, id: string, won: readonly string[]): Lamps {
