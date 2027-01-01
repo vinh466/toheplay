@@ -11,14 +11,18 @@ const STEP = 'Đêm xuống.';
 
 function open() {
   const now = { step: undefined as string | undefined, trouble: undefined as string | undefined, noted: '' };
+  const view = { height: 700, view: {}, goal: {} };
+  /** Whether the land was being moved, each time a step looked for its place. */
+  const adrift: boolean[] = [];
   const play = {
     ...{ level: FIRST_LEVEL, state: { ...newGame(FIRST_LEVEL), wave: 2 } },
-    scene: { view: { height: 700 } },
+    scene: { view },
     seeing: {
       view: () => ({ isWhole: true, isNearest: false, hasHome: false, isSettled: true }),
       danger: () => undefined,
+      isUnsettled: false,
     },
-    ...{ acting: { isBook: false, chosen: undefined, things: () => [] }, small: { ratio: 1 } },
+    ...{ acting: { isBook: false, chosen: undefined, things: () => [], placed: () => {} } },
   };
   const showing = createShowing({
     ...{ me: 0, copy, play: () => play, speed: () => 1, isReading: () => false, changed: () => {} },
@@ -28,18 +32,24 @@ function open() {
         return now.trouble;
       },
     },
-    hud: { boxOf: () => undefined },
+    hud: { boxOf: () => undefined, near: () => {}, show: () => {}, draw: () => {} },
+    settings: { get: () => undefined },
     board: {
+      element: {},
       note: (line: string) => {
         now.noted = line;
       },
     },
     counting: { with: (things: readonly Thing[]) => things },
-    lesson: () =>
-      now.step && {
-        text: now.step,
-        thing: { id: 'tip', place: 'tip', face: { as: 'tip', text: now.step }, says: now.step },
-      },
+    lesson: (isAdrift: boolean) => {
+      adrift.push(isAdrift);
+      return (
+        now.step && {
+          text: now.step,
+          thing: { id: 'tip', place: 'tip', face: { as: 'tip', text: now.step }, says: now.step },
+        }
+      );
+    },
   } as unknown as ShowingOf);
   /** What one reads, and what is said aloud with it. */
   const read = () => {
@@ -47,7 +57,7 @@ function open() {
     const lines = showing.things().flatMap(({ face }) => (face.as === 'note' || face.as === 'tip' ? face.text : []));
     return [lines.join(' | '), now.noted];
   };
-  return { now, showing, read };
+  return { now, view, adrift, showing, read };
 }
 
 describe('a line and a step of the lesson', () => {
@@ -77,5 +87,26 @@ describe('a line and a step of the lesson', () => {
     showing.unsay(copy.saveFailed);
     now.trouble = 'Đang tải…';
     expect(read()).toEqual(['Đang tải…', 'Đang tải…']);
+  });
+
+  it('looks for its place among what it keeps off once the land rests, and not under the finger that moves it', () => {
+    const { now, view, adrift, showing } = open();
+    now.step = STEP;
+    const draw = (at: number) => {
+      adrift.length = 0;
+      showing.draw(at);
+      return [...adrift];
+    };
+    showing.tell();
+    const drag = () => {
+      view.view = view.goal = {};
+    };
+    drag();
+    expect(draw(1000)).toEqual([true]);
+    drag();
+    expect(draw(1016)).toEqual([true]);
+    expect(draw(1032), 'it may go on').toEqual([]);
+    expect(draw(1200)).toEqual([false]);
+    expect(draw(1400), 'nothing changes').toEqual([]);
   });
 });

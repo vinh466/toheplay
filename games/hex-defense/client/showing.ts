@@ -53,8 +53,11 @@ export interface ShowingOf {
   speed(): Speed;
   /** Time runs slower, for the player reads. */
   isReading(): boolean;
-  /** The step of the lesson that holds now, with its words: a level teaches as long as it was never won. */
-  lesson(): { readonly text: string; readonly thing: Thing } | undefined;
+  /**
+   * The step of the lesson that holds now, with its words: a level teaches as long as it was never won. `isAdrift`: the
+   * land is being moved.
+   */
+  lesson(isAdrift: boolean): { readonly text: string; readonly thing: Thing } | undefined;
   /** A line went by itself. */
   changed(): void;
 }
@@ -67,6 +70,8 @@ export function createShowing(needs: ShowingOf): Showing {
   let isMinor = false;
   /** A step of the lesson stands on the glass. */
   let isTaught = false;
+  /** The land went on since it was last looked at. Once it rests, a step of the lesson looks for its place again. */
+  let isAdrift = false;
   let isMarked = true;
   let found = 0;
   let foundFrom: LevelScene['view']['view'] | undefined;
@@ -74,7 +79,7 @@ export function createShowing(needs: ShowingOf): Showing {
   let placedFrom: LevelScene['view']['goal'] | undefined;
 
   /** Whoever plays on at once would never see a step that waits for the line before it. */
-  const taughtNow = () => ((message && !isMinor) || menus.trouble ? undefined : lesson());
+  const taughtNow = () => ((message && !isMinor) || menus.trouble ? undefined : lesson(isAdrift));
 
   function line(): string {
     if (message) return message;
@@ -138,13 +143,13 @@ export function createShowing(needs: ShowingOf): Showing {
     draw(now) {
       const { scene, seeing, acting } = play();
       const { view, goal } = scene.view;
-      const isSame = !isMarked && view === foundFrom && !seeing.isUnsettled;
+      const isSame = !isMarked && view === foundFrom && !seeing.isUnsettled && !isAdrift;
       // What stands around a chosen cell goes with the land. For the rest ten times a second is enough, and nothing at
       // all while nothing changes.
       // So does a step of the lesson, which stands at a cell of its own.
       const isMoved = (acting.chosen !== undefined || isTaught) && goal !== placedFrom;
       if (isMoved || (!isSame && now - found >= FIND_EVERY_MS)) {
-        [isMarked, found, foundFrom] = [false, now, view];
+        [isMarked, isAdrift, found, foundFrom] = [false, isMoved, now, view];
         tell();
       }
       hud.draw(now);

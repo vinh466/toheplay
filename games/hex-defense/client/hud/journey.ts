@@ -280,7 +280,7 @@ export function scouting(
 }
 
 /** One line of the lesson, at a place of the land or at another thing of the list. */
-export const tip = (text: string, where: Pick<Thing, 'at' | 'by'>): Thing => ({
+export const tip = (text: string, where: Pick<Thing, 'at' | 'by' | 'off'>): Thing => ({
   id: 'tip',
   place: 'tip',
   face: { as: 'tip', text },

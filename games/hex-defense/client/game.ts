@@ -259,7 +259,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     render();
   }
   /** A level teaches for as long as its keep was never held; a land that is only tried does not. */
-  function lesson(): ReturnType<Parameters<typeof createShowing>[0]['lesson']> {
+  function lesson(isAdrift: boolean): ReturnType<Parameters<typeof createShowing>[0]['lesson']> {
     const { late, isStill, isLooking } = menus;
     const { level: on, state, acting, seeing } = play;
     if (!late || first || isStill || isLooking || !levels.includes(on) || hasLamp(lamps, on.id, 'held'))
@@ -269,7 +269,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     const isAtOnce = device === 'mouse' || settings.get('touches') === 'one';
     const { hasSeenAll } = seeing;
     const learning = { levels, level: on, state, me: PLAYER, chosen: acting.chosen, hasSeenAll, around };
-    return late.taught(learning, isAtOnce, seeing.placeOf, copy);
+    return late.taught(learning, isAtOnce, seeing.placeOf, copy, seeing.keepAt(isAdrift));
   }
   /** Time runs slower while the player looks at a cell during a wave, if they want it so. */
   function isReading(): boolean {

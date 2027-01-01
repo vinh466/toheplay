@@ -308,8 +308,8 @@ export interface Kit {
   of(place: Place): Thing[];
   put(thing: Thing, box: Box, more?: Partial<Placed>): Box;
   hex(x: number, y: number, r: number): Box;
-  /** The nearest place to a wished one on which nothing else stands. */
-  clear(wish: Box, room: Box): Box;
+  /** The nearest place to a wished one on which nothing else stands, nor any of `also`. */
+  clear(wish: Box, room: Box, also?: readonly Box[]): Box;
   /** Takes away what stands in a place, on a glass that has no room for both. */
   drop(place: Place): void;
 }
@@ -386,12 +386,7 @@ function lay(things: readonly Thing[], { glass, widthOf, copy, pages, near, plac
   const kit: Kit = {
     ...{ w, h, shape, measure, left, right, top, bottom, finger, widthOf, placed, of, put, hex, pages },
     more: copy.more,
-    clear: (wish, room) =>
-      clear(
-        wish,
-        room,
-        placed.map(({ hit }) => hit),
-      ),
+    clear: (wish, room, also = []) => clear(wish, room, [...placed.map(({ hit }) => hit), ...also]),
     drop(place) {
       placed.splice(0, placed.length, ...placed.filter((thing) => thing.place !== place));
     },

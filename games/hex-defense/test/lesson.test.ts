@@ -172,4 +172,16 @@ describe('what is new with a level', () => {
     expect(at(false), 'and has been there').toBe(true);
     vi.unstubAllGlobals();
   });
+
+  it('keeps to where the keep was for as long as the land is being moved', () => {
+    vi.stubGlobal('document', { activeElement: null });
+    let x = 10;
+    const scene = { view: {}, blockAt: () => ({ x, top: 0, low: 0, half: 0 }) };
+    const seeing = createSeeing({ level: LEVEL, scene: () => scene as unknown as LevelScene, warn: () => undefined });
+    expect(seeing.keepAt(true).x, 'nobody has asked yet').toBe(10);
+    x = 20;
+    expect(seeing.keepAt(true).x).toBe(10);
+    expect(seeing.keepAt(false).x).toBe(20);
+    vi.unstubAllGlobals();
+  });
 });
