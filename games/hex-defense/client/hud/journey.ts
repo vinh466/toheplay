@@ -10,7 +10,7 @@ import { TITLE_WORDS } from '../ui/title-words.ts';
 import { natureOf } from './foes.ts';
 import type { Icon } from './icons.ts';
 import type { Tone } from './skins.ts';
-import { foesOf, nameOf, type Seen, type Thing } from './what.ts';
+import { foesOf, ISLE, nameOf, type Seen, type Thing } from './what.ts';
 
 /** Someone who comes, or who got through: the picture, how many, what it is good at and what stops it. */
 export interface Known {
@@ -20,6 +20,15 @@ export interface Known {
   readonly good: string;
   /** Empty for a boss and for those it calls: what stops them is for the player to find out. */
   readonly stops: string;
+}
+
+/** All that can stand on the plate of an island, whichever is chosen: the plate has one size for all of them. */
+export interface Ashore {
+  readonly names: readonly string[];
+  readonly hints: readonly string[];
+  readonly abouts: readonly string[];
+  /** Under the words of the large button. */
+  readonly lines: readonly string[];
 }
 
 /** How the things of these screens look (journey-paint.ts). */
@@ -38,7 +47,15 @@ export type JourneyFace =
     }
   | { readonly as: 'sum'; readonly text: string }
   /** The plate of the chosen island. `about`: what the chosen strength means; nothing where there is none to choose. */
-  | { readonly as: 'harbour'; readonly name: string; readonly hint: string; readonly about: string }
+  | {
+      readonly as: 'harbour';
+      readonly name: string;
+      readonly hint: string;
+      readonly about: string;
+      readonly ashore: Ashore;
+    }
+  /** On it, where the strengths would be: what opens an island that is closed. */
+  | { readonly as: 'shut'; readonly text: string }
   /** One of the strengths, side by side: which of how many, and the one that is chosen, both from 0. */
   | { readonly as: 'grade'; readonly text: string; readonly at: number; readonly of: number; readonly chosen: number }
   /** How it ended. */
@@ -74,6 +91,8 @@ export interface Isle {
   readonly hint: string;
   readonly lamps: readonly Lamp[];
   readonly isOpen: boolean;
+  /** A game at "Khó" there would be one by other rules than the map's, which gives no lamps. */
+  readonly isFree?: boolean;
   /** Where its name is on the glass, in the page's points; nothing where it is out of sight. */
   readonly at: Thing['at'];
 }
@@ -103,32 +122,44 @@ export function islands(sailing: Sailing, copy: Copy): Thing[] {
   const all = isles.length * LAMPS.length;
   const lampsOf = ({ lamps }: Isle) => (lamps.length > 0 ? lamps.map((lamp) => words.lamp[lamp]).join(', ') : '');
 
+  /** Of the game under way: where it is, and what one would leave. */
+  const lines = under
+    ? [words.wave(under.wave, under.waves), words.dropped(nameOf(under.index), under.wave, under.waves)]
+    : [];
+  const [wave = '', dropped = ''] = lines;
   let sail: Thing = button('sail', 'play', words.enter);
   if (!here.isOpen) sail = button('sail', 'lock', words.closed, { tone: 'off', isOff: true });
-  else if (under?.index === picked && under.grade === grade)
-    sail = button('sail', 'play', words.on, { line: words.wave(under.wave, under.waves) });
-  else if (under && isSure) {
-    const line = words.dropped(nameOf(under.index), under.wave, under.waves);
-    sail = button('sail', 'door', words.drop, { line, tone: 'away' });
-  } else if (here.lamps.length > 0) sail = button('sail', 'again', words.again);
+  else if (under?.index === picked && under.grade === grade) sail = button('sail', 'play', words.on, { line: wave });
+  else if (under && isSure) sail = button('sail', 'door', words.drop, { line: dropped, tone: 'away' });
+  else if (under?.index === picked) sail = button('sail', 'again', words.anew);
+  else if (here.lamps.length > 0) sail = button('sail', 'again', words.again);
 
-  const hint = here.isOpen ? here.hint : words.opens(nameOf(picked - 1));
-  const isHardLit = here.lamps.includes('hard');
+  const isMore = !here.isFree && !here.lamps.includes('hard');
   const names = TITLE_WORDS[copy.locale].grades;
   const grades = GRADES.map(
     (id, at): Thing => ({
       id: `grade-${id}`,
       place: 'grade',
       face: { as: 'grade', text: names[id], at, of: GRADES.length, chosen: GRADES.indexOf(grade) },
-      says: `${names[id]}. ${words.grade[id](isHardLit)}`,
+      says: `${names[id]}. ${words.grade[id](isMore)}`,
       press: 'on',
       isOn: id === grade,
     }),
   );
-  const told = [words.place(picked + 1, isles.length), nameOf(picked), hint, lampsOf(here)]
+  const opens = here.isOpen ? '' : words.opens(nameOf(picked - 1));
+  const hint = here.isOpen ? here.hint : '';
+  const strength = here.isOpen ? words.strength(names[grade]) : '';
+  const told = [words.place(picked + 1, isles.length), nameOf(picked), hint, opens, strength, lampsOf(here)]
     .filter(Boolean)
     .join('. ')
-    .replaceAll('.. ', '. ');
+    // Some are whole sentences already.
+    .replaceAll(/([.?])\. /g, '$1 ');
+  const ashore: Ashore = {
+    names: isles.map((_, i) => nameOf(i)),
+    hints: isles.map((isle) => isle.hint),
+    abouts: GRADES.map((id) => words.grade[id](true)),
+    lines,
+  };
   return [
     { id: 'sea', place: 'ground', face: { as: 'page' }, ratio: 1 },
     small('back', 'corner', 'back', copy.close),
@@ -141,13 +172,13 @@ export function islands(sailing: Sailing, copy: Copy): Thing[] {
       const lit = LAMPS.map((lamp) => lamps.includes(lamp));
       const says = `${name}. ${isOpen ? lampsOf(isle) : words.closed}`;
       const face: JourneyFace = { as: 'isle', name, isOpen, isPicked: i === picked, lamps: lit };
-      return [{ id: `isle-${i}`, place: 'isle', face, says, press: 'on', at }];
+      return [{ id: `${ISLE}${i}`, place: 'isle', face, says, press: 'on', at }];
     }),
     ...(beyond ? [{ id: 'soon', place: 'isle', face: SOON(words.soon), at: beyond } as const] : []),
     {
       id: 'harbour',
       place: 'head',
-      face: { as: 'harbour', name: nameOf(picked), hint, about: here.isOpen ? words.grade[grade](isHardLit) : '' },
+      face: { as: 'harbour', name: nameOf(picked), hint, about: here.isOpen ? words.grade[grade](isMore) : '', ashore },
       says: told,
     },
     ...(isles.length > 1
@@ -156,7 +187,7 @@ export function islands(sailing: Sailing, copy: Copy): Thing[] {
           small('after', 'corner', 'next', words.after, picked === isles.length - 1 ? 'off' : 'on'),
         ]
       : []),
-    ...(here.isOpen ? grades : []),
+    ...(here.isOpen ? grades : [{ id: 'shut', place: 'grade', face: { as: 'shut', text: opens } } as const]),
     sail,
   ];
 }

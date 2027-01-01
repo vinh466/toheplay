@@ -16,6 +16,8 @@ const vi = {
   enter: 'Vào đảo',
   on: 'Chơi tiếp',
   again: 'Chơi lại',
+  /** Where a game is under way, for one at another strength. */
+  anew: 'Ván mới',
   wave: (wave: number, waves: number) => `Đợt ${wave}/${waves}`,
   /** Another island has a game under way: it, and its wave, stand under the question. */
   drop: 'Bỏ ván dở?',
@@ -25,12 +27,14 @@ const vi = {
   soon: 'Sắp có thêm đảo',
   lamps: (lit: number, all: number) => `${lit} trên ${all} đèn`,
   lamp: { held: 'Giữ được thành', whole: 'Không mất mạng nào', hard: 'Giữ ở mức Khó' } satisfies Record<Lamp, string>,
-  /** What each strength means. `isLit`: the lamp of "Khó" burns here already, and no other is promised. */
+  /** The chosen strength, for who hears the plate. */
+  strength: (name: string) => `Mức ${name}`,
+  /** What each strength means. `isMore`: a keep held at "Khó" lights a lamp here that does not burn yet. */
   grade: {
     easy: (): string => 'Quái yếu, cứ thong thả mà xây.',
     middle: (): string => 'Quái vừa sức, chọn chỗ mà xây.',
-    hard: (isLit: boolean): string => `Quái khoẻ hơn nhiều.${isLit ? '' : ' Giữ được là thêm một đèn.'}`,
-  } satisfies Record<GradeId, (isLit: boolean) => string>,
+    hard: (isMore: boolean): string => `Quái khoẻ hơn nhiều.${isMore ? ' Giữ được là thêm một đèn.' : ''}`,
+  } satisfies Record<GradeId, (isMore: boolean) => string>,
   lit: 'đèn sáng',
   unlit: 'đèn chưa sáng',
   next: 'Đảo tiếp theo',
@@ -70,6 +74,7 @@ const en: JourneyWords = {
   enter: 'Go ashore',
   on: 'Go on',
   again: 'Play again',
+  anew: 'New game',
   wave: (wave, waves) => `Wave ${wave}/${waves}`,
   drop: 'Drop it?',
   dropped: (land, wave, waves) => `${land} · wave ${wave}/${waves}`,
@@ -78,10 +83,11 @@ const en: JourneyWords = {
   soon: 'More islands to come',
   lamps: (lit, all) => `${lit} of ${all} lamps`,
   lamp: { held: 'The keep held', whole: 'No life lost', hard: 'Held at Hard' },
+  strength: (name) => `Strength: ${name}`,
   grade: {
     easy: () => 'Gentle foes, so take your time.',
     middle: () => 'A fair match, so choose your spots.',
-    hard: (isLit) => `Much stronger foes.${isLit ? '' : ' Hold them for one more lamp.'}`,
+    hard: (isMore) => `Much stronger foes.${isMore ? ' Hold them for one more lamp.' : ''}`,
   },
   lit: 'lamp lit',
   unlit: 'lamp not lit',

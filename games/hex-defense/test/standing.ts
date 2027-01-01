@@ -132,6 +132,10 @@ export function faults(placed: readonly Placed[], glass: Glass): string[] {
       }
     }
     if (face.as === 'grade') runs(id, [[face.text, FONTS.first]], box.w - 12);
+    if (face.as === 'shut') {
+      for (const line of lines) runs(id, [[line, FONTS.line]], box.w);
+      if (lines.length * HARBOUR.line > box.h) found.push(`${id}: more words than room`);
+    }
     if (face.as === 'lamp') for (const line of lines) runs(id, [[line, FONTS.about]], box.w);
     // Those told of one by one: name and count, then their lines, within their column and above the next.
     const told = face.as === 'known' ? [face.who] : face.as === 'scout' ? face.foes : [];

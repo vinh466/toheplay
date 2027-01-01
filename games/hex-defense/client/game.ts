@@ -18,6 +18,7 @@ import { createFrames } from './frames.ts';
 import { createHearing } from './hearing.ts';
 import { createPresses } from './hud/double.ts';
 import { createHud } from './hud/hud.ts';
+import { ISLE } from './hud/what.ts';
 import { type Glass, measureOf, roomFor } from './hud/where.ts';
 import { createMenus, type Menus } from './menus.ts';
 import { createModels } from './models.ts';
@@ -42,8 +43,6 @@ const PLAYER = 0;
 const KEEP_EVERY_MS = 3000;
 /** What the first picture does not need is asked for this long after it. */
 const AFTER_FIRST_MS = 600;
-/** An island's name on the sea is a button with its place in the order. */
-const ISLE = 'isle-';
 /** The end of a level comes by itself, perhaps under a finger that was on its way: so long it takes no touch. */
 const LANDS_MS = 500;
 /** So long after the hammer the bells of a last form begin. */
@@ -159,7 +158,8 @@ export function startGame(given: GameOf): Roaming | undefined {
     ...{ copy, session, settings, hud, play: enter, say: board.say, changed: render, adjusted: adjust },
     ...{ more: reach, settle },
     choose: (id) => {
-      if (id === grade) return;
+      // A word that only a newer game knows is "Vừa" here, and stays until another is chosen.
+      if (id === gradeCalled(grade)) return;
       grade = id;
       keep();
     },
@@ -220,7 +220,8 @@ export function startGame(given: GameOf): Roaming | undefined {
       isMissing: () => menus.isMissing,
     });
   const models = createModels({ pieces, later, came: dress });
-  let play = openPlay(level, saved.game ?? undefined);
+  // One in which nothing was done yet begins anew, by what was chosen since: its rules and its strength.
+  let play = openPlay(level, saved.game && isTouched(saved.game) ? saved.game : undefined);
   const showing: Showing = createShowing({
     ...{ me: PLAYER, copy, settings, menus, hud, board, counting, isReading, lesson, changed: render },
     play: () => play,

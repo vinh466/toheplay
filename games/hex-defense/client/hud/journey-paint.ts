@@ -122,6 +122,13 @@ export function journeyFaces(kit: Kit): Faces<JourneyFace['as']> {
       });
     },
 
+    shut(_, { box, lines = [] }) {
+      const { x, y } = middleOf(box);
+      lines.forEach((line, i) => {
+        brush.text(line, x, y + (i - (lines.length - 1) / 2) * HARBOUR.line, FONTS.line, kit.skin.soft, 'center');
+      });
+    },
+
     // All lie in one soft hollow, and a smooth stone lies on the chosen one. It glides to the next.
     grade({ text, at, of, chosen }, { id, box }, touch) {
       const { off, tile } = kit.skin.stuffs;

@@ -17,7 +17,7 @@ const GLASS = { width: 390, height: 780, insets: { top: 0, right: 0, bottom: 0, 
 const SHORES = LEVELS.map((land) => ({ land, isOpen: true }));
 
 function embark() {
-  const page = { pieces: standIns() as Pieces, isFine: true, met: [] as unknown[] };
+  const page = { pieces: standIns() as Pieces, isFine: true, met: [] as unknown[], time: 0 };
   /** The suns of the islands in the last picture, and whether that draws their shadows again. */
   let suns: { readonly casts: boolean; readonly isAnew: boolean }[] = [];
   let drawn = 0;
@@ -34,8 +34,16 @@ function embark() {
         }
     },
   };
+  const [over, picked, captured] = [element(), [] as number[], [] as number[]];
   const voyage = createVoyage({
-    ...{ renderer, calm: true, isAwake: () => true, isDouble: () => false, pick: () => {} },
+    ...{
+      renderer,
+      calm: true,
+      isAwake: () => true,
+      isDouble: () => false,
+      over,
+      pick: (at: number) => picked.push(at),
+    },
     ...{ pieces: () => page.pieces, isFine: () => page.isFine },
     meet: (land: unknown) => void page.met.push(land),
   } as unknown as VoyageOf);
@@ -43,7 +51,20 @@ function embark() {
   const makeAll = () => {
     for (let i = 0; i < 60; i++) voyage.makeReady(LEVELS, 0);
   };
-  return { voyage, page, renderer, makeAll, suns: () => suns, drawn: () => drawn };
+  Object.assign(voyage.element, {
+    setPointerCapture: (id: number) => void captured.push(id),
+    getBoundingClientRect: () => ({ left: 0, top: 0 }),
+  });
+  /** A finger on the sea, or on what lies over it with this id. What it does comes to what holds both. */
+  const touch = (type: string, x: number, y: number, id?: string) => {
+    const event = new Event(`pointer${type}`);
+    const more = { pointerId: 7, button: 0, clientX: x, clientY: y, timeStamp: page.time };
+    for (const [name, value] of Object.entries({ ...more, target: id ? { id } : voyage.element }))
+      Object.defineProperty(event, name, { value });
+    page.time += 16;
+    over.dispatchEvent(event);
+  };
+  return { voyage, page, renderer, makeAll, suns: () => suns, drawn: () => drawn, touch, picked, captured };
 }
 
 describe('the sea between the islands', () => {
@@ -131,5 +152,43 @@ describe('the sea between the islands', () => {
     for (const { isAnew } of suns()) expect(isAnew).toBe(true);
     voyage.show();
     for (const { isAnew } of suns()) expect(isAnew).toBe(false);
+  });
+
+  it('goes with a finger that went down on the name of an island, once it drags', () => {
+    const { voyage, touch, picked, captured } = embark();
+    voyage.open(SHORES, 2, GLASS);
+    voyage.show();
+    const places = () => JSON.stringify(voyage.places());
+    const before = places();
+    touch('down', 200, 300, 'isle-2');
+    touch('move', 204, 303, 'isle-2');
+    touch('up', 204, 303, 'isle-2');
+    expect([picked, captured, places()], 'a tap is for the name itself').toEqual([[], [], before]);
+
+    touch('down', 200, 300, 'isle-2');
+    for (let y = 320; y < 620; y += 20) touch('move', 200, y, 'isle-2');
+    expect(captured, 'it is the sea that has it now').toEqual([7]);
+    voyage.show();
+    expect(places()).not.toBe(before);
+    touch('up', 200, 620);
+    expect(picked).toHaveLength(1);
+    expect(picked[0], 'where the sea came to rest, and not at the name').toBeGreaterThan(2);
+
+    for (const id of ['after', 'harbour', 'sail']) {
+      touch('down', 200, 300, id);
+      touch('move', 200, 500, id);
+      touch('up', 200, 500, id);
+    }
+    expect([picked.length, captured.length], 'what else lies over the sea keeps its finger').toEqual([1, 1]);
+  });
+
+  it('is at the island that was tapped', () => {
+    const { voyage, touch, picked, captured } = embark();
+    voyage.open(SHORES, 1, GLASS);
+    voyage.show();
+    const { x, y } = voyage.middle() as { x: number; y: number };
+    touch('down', x, y);
+    touch('up', x, y);
+    expect([picked, captured]).toEqual([[1], [7]]);
   });
 });

@@ -62,7 +62,7 @@ export function createWays(of: WaysOf): Ways {
   of.ground.parentElement?.append(veil.element);
   const voyage = createVoyage({
     ...{ renderer, calm, isFine: () => of.settings.get('picture') === 'fine', isDouble: of.isDouble, pick: menus.pick },
-    pieces: () => models.pieces,
+    ...{ pieces: () => models.pieces, over: hud.element },
     isAwake: () => of.isAwake() && !veil.isShut,
     meet(land) {
       const { level, state } = play();

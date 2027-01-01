@@ -30,21 +30,25 @@ const { towers: TOWERS } = FIRST_LEVEL;
 const on = (list: readonly Thing[], glass: Glass, locale: 'vi' | 'en' = 'vi') =>
   stand(list, { glass, widthOf, copy: copyFor(locale), pages: new Map(), placers: [PLACE_TITLE, PLACE_JOURNEY] });
 
+function everyGlass(ask: (glass: Glass, locale: 'vi' | 'en', where: string) => void) {
+  for (const [width, height, isTouch, insets] of GLASSES)
+    for (const size of ['small', 'auto', 'large'] as const)
+      for (const locale of LANGUAGES) {
+        const where = `${width} × ${height}${insets === none ? '' : ' with a notch'}, ${size}, ${locale}`;
+        ask({ width, height, insets, measure: measureOf(width, height, isTouch, size) }, locale, where);
+      }
+}
 function everywhere(name: string, listFor: (locale: 'vi' | 'en', glass: Glass) => readonly Thing[], more = checked) {
   it(`${name}: nothing on another, nothing off the glass, everything large enough`, () => {
     const found: string[] = [];
-    for (const [width, height, isTouch, insets] of GLASSES)
-      for (const size of ['small', 'auto', 'large'] as const)
-        for (const locale of LANGUAGES) {
-          const glass = { width, height, insets, measure: measureOf(width, height, isTouch, size) };
-          const placed = on(listFor(locale, glass), glass, locale);
-          const where = `${width} × ${height}${insets === none ? '' : ' with a notch'}, ${size}, ${locale}`;
-          for (const fault of [...faults(placed, glass), ...more(placed)]) found.push(`${where}: ${fault}`);
-        }
+    everyGlass((glass, locale, where) => {
+      const placed = on(listFor(locale, glass), glass, locale);
+      for (const fault of [...faults(placed, glass), ...more(placed)]) found.push(`${where}: ${fault}`);
+    });
     expect(found).toEqual([]);
   });
 }
-const ON_HARBOUR = ['sail', 'before', 'after', 'grade-easy', 'grade-middle', 'grade-hard'];
+const ON_HARBOUR = ['sail', 'before', 'after', 'shut', 'grade-easy', 'grade-middle', 'grade-hard'];
 /** What stands on a plate is within it. */
 function checked(placed: readonly Placed[]): string[] {
   const plate = placed.find(({ face }) => ['ending', 'harbour', 'scout'].includes(face.as));
@@ -97,7 +101,7 @@ describe('the islands', () => {
   };
   for (const count of [1, 2, 16]) {
     const { levels, sea } = seaOf(count);
-    const list = (locale: 'vi' | 'en', glass: Glass, picked: number, isAsked: boolean) => {
+    const list = (locale: 'vi' | 'en', glass: Glass, picked: number, isAsked: boolean, begun?: number) => {
       sea.resize(glass.width, glass.height, seaRoom(glass), glass.measure, standsUpright(glass.width, glass.height));
       sea.goTo(picked);
       const at = sea.places();
@@ -107,7 +111,8 @@ describe('the islands', () => {
           lamps: i < 5 ? (['held', 'whole', 'hard'] as const).slice(0, i % 4) : [],
         }),
       );
-      const under = isAsked ? { index: (picked + 1) % count, wave: 3, waves: 8, grade: 'middle' as const } : undefined;
+      const index = begun ?? (isAsked ? (picked + 1) % count : undefined);
+      const under = index === undefined ? undefined : { index, wave: 3, waves: 8, grade: 'middle' as const };
       const note = isAsked ? copyFor(locale).saveFailed : '';
       // The longest that is said of any strength.
       const grade = 'hard';
@@ -118,6 +123,22 @@ describe('the islands', () => {
         everywhere(`${count} of them, at number ${picked + 1}${isAsked ? ', with a question' : ''}`, (locale, glass) =>
           list(locale, glass, picked, isAsked),
         );
+    it(`has one plate for all ${count}, so that what one presses stays under the finger`, () => {
+      const found: string[] = [];
+      everyGlass((glass, locale, where) => {
+        const spots = levels.flatMap((_, picked) =>
+          [false, true].map((isAsked) => {
+            const placed = on(list(locale, glass, picked, isAsked, Math.min(5, count - 1)), glass, locale);
+            const boxOf = (id: string) => placed.find((thing) => thing.id === id)?.hit;
+            const row = boxOf('grade-easy') ?? boxOf('shut');
+            const at = { ...row, w: undefined, h: undefined };
+            return JSON.stringify([...['harbour', 'before', 'after', 'sail'].map(boxOf), at]);
+          }),
+        );
+        if (new Set(spots).size > 1) found.push(where);
+      });
+      expect(found).toEqual([]);
+    });
     it(`shows the names of ${count} where they are, and those of the neighbours`, () => {
       const wide = { width: 1280, height: 760, insets: none, measure: 1 };
       const low = { ...phone, width: 844, height: 390 };

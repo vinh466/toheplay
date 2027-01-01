@@ -7,7 +7,7 @@ import { gradeIn } from '../rules/grade.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { hourOf } from '../rules/light.ts';
-import { isFree } from '../rules/options.ts';
+import { isFree, optionsFor } from '../rules/options.ts';
 import { gotThrough } from '../rules/tally.ts';
 import { islandsOf, isUnderWay, type Lamps, lampsOf, nextAfter, waveAt } from './campaign.ts';
 import { leaderOf } from './hud/boss.ts';
@@ -37,18 +37,24 @@ export interface Sailed extends Way {
   readonly isSure: boolean;
   /** The strength that is chosen for this island. */
   readonly grade: GradeId;
+  /** What was chosen for the next game on a map (settings/store.ts). */
+  rulesOf(map: string): Readonly<Record<string, string>>;
   /** Where each name belongs on the glass, and where the sea goes on. */
   readonly places: readonly Thing['at'][];
   readonly note: string;
 }
 export function sailing(sailed: Sailed, copy: Copy): Thing[] {
-  const { levels, lamps, level, state, picked, isSure, grade, places, note } = sailed;
+  const { levels, lamps, level, state, picked, isSure, grade, rulesOf, places, note } = sailed;
   const { locale } = copy;
-  const isles = islandsOf(levels, lamps, state).map(({ level: { text }, isOpen, lamps: own }, i) => ({
-    ...{ name: text?.name[locale], hint: text?.hint[locale] ?? '', isOpen, lamps: own, at: places[i] },
-  }));
   const wave = { wave: waveAt(level, state), waves: level.waves.length, grade: gradeIn(state) };
   const under = isUnderWay(state) ? { index: levels.indexOf(level), ...wave } : undefined;
+  /** By whose rules one would play at "Khó" there: of the game that goes on, or as was chosen for the next one. */
+  const optionsOf = (on: Level) =>
+    under?.grade === 'hard' && on === level ? state.options : optionsFor(on.options, rulesOf(on.id));
+  const isles = islandsOf(levels, lamps, state).map(({ level: on, isOpen, lamps: own }, i) => ({
+    ...{ name: on.text?.name[locale], hint: on.text?.hint[locale] ?? '', isOpen, lamps: own, at: places[i] },
+    isFree: isFree(optionsOf(on), on.options),
+  }));
   return islands({ isles, picked, under, isSure, grade, beyond: places[isles.length], note }, copy);
 }
 

@@ -249,6 +249,11 @@ export function createMenus(needs: MenusOf): Menus {
     isStill = false;
     turnTo('play');
   }
+  /** Goes on with the game under way: its strength is now the one played last, whatever was looked at meanwhile. */
+  function goOn(): void {
+    choose(gradeIn(now().state));
+    begin();
+  }
   /** What was built and won so far is worth a second touch, and a double tap is not one. */
   function sure(id: string, act: () => void): void {
     if (!isUnderWay(now().state)) act();
@@ -276,7 +281,7 @@ export function createMenus(needs: MenusOf): Menus {
       return late.settings(settings, scope, copy, pace, late.rulesRow(level, settings, state, copy));
     if (late && screen === 'islands') {
       const isSure = askedAt !== undefined;
-      const isle = { picked, isSure, grade: gradeHere() };
+      const isle = { picked, isSure, grade: gradeHere(), rulesOf: settings.of };
       return late.sailing({ levels, lamps, level, state, ...isle, places: sea.places(), note: text }, copy);
     }
     if (late && screen === 'end')
@@ -323,7 +328,7 @@ export function createMenus(needs: MenusOf): Menus {
     const { state, lamps, levels } = now();
     const isle = levels[picked];
     if (!isle || !islandsOf(levels, lamps, state)[picked]?.isOpen) return;
-    if (isUnder() && gradeHere() === gradeIn(state)) cross('down', begin);
+    if (isUnder() && gradeHere() === gradeIn(state)) cross('down', goOn);
     else sure('sail', () => cross('down', () => play(isle), isle));
   }
 
@@ -398,7 +403,7 @@ export function createMenus(needs: MenusOf): Menus {
     go: () => {
       const { level, state, lamps, levels } = now();
       const offer = offerOf(levels, lamps, level, state);
-      if (offer.does === 'on') begin();
+      if (offer.does === 'on') goOn();
       else goOver(offer.level);
     },
     // Who won goes on as strong as they just played.

@@ -220,6 +220,9 @@ export interface Seen {
   readonly danger?: { readonly x: number; readonly y: number } | undefined;
 }
 
+/** The name of an island on the sea is a button with this before its place in the order. */
+export const ISLE = 'isle-';
+
 /** Enemies so near the keep, in cells of their road, are worth a sign. */
 const DANGER = 6 * UNIT;
 /** Enemies are about to reach the keep. */

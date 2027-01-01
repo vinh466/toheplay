@@ -302,7 +302,8 @@ async function byKeysAlone(page: Page): Promise<void> {
   await expect.poll(focused).toBe('coming');
 }
 
-/** The sea by a finger or a mouse: a drag leads to the next island, and a tap chooses the one under it. */
+/** The sea by a finger or a mouse: a drag leads to the next island, also one that begins on a name; a tap chooses the one
+ * under it; and what leads to the neighbours stays where it is, so one may tap there again and again. */
 async function overTheSea(page: Page, hand: Hand): Promise<void> {
   await press(page, 'islands');
   await has(page, 'harbour');
@@ -312,8 +313,12 @@ async function overTheSea(page: Page, hand: Hand): Promise<void> {
   const box = await page.locator('.sea').boundingBox();
   if (!box) throw new Error('no sea');
   const isUpright = box.height > box.width;
-  // Beside the names, which are buttons.
-  const from = { x: box.width * (isUpright ? 0.1 : 0.3), y: box.height * (isUpright ? 0.2 : 0.3) };
+  const middleOf = async (id: string) => {
+    const at = await page.locator(`#${id}`).boundingBox();
+    if (!at) throw new Error(`no ${id}`);
+    return { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+  };
+  const from = await middleOf('isle-11');
   // Upright the way goes up, so the sea is drawn down for what comes next; lying to the left for what was before.
   const ways = [0.05, 0.1, 0.16, 0.22].map((by) =>
     isUpright ? { x: from.x, y: from.y + by * box.height } : { x: from.x + by * box.width, y: from.y },
@@ -329,6 +334,29 @@ async function overTheSea(page: Page, hand: Hand): Promise<void> {
   if (!name) throw new Error('no name');
   await hand.tap(page, { x: name.x + name.width / 2, y: name.y - 50 });
   await expect.poll(picked).toMatch(/^Đảo 12 trên 16\. Hải cảng/);
+  // Beside the names the sea is drawn as it always was.
+  const beside = { x: box.width * (isUpright ? 0.1 : 0.3), y: box.height * (isUpright ? 0.2 : 0.3) };
+  await page.waitForTimeout(900);
+  const [dx, dy] = [(ways.at(-1)?.x ?? 0) - from.x, (ways.at(-1)?.y ?? 0) - from.y];
+  const steps = [0, 0.25, 0.5, 0.75, 1].map((part) => ({ x: beside.x + part * dx, y: beside.y + part * dy }));
+  await hand.drag(page, steps, () => page.waitForTimeout(150));
+  await expect.poll(picked).toMatch(isUpright ? /^Đảo 13 trên 16/ : /^Đảo 11 trên 16/);
+  // The name itself is a button still.
+  await page.waitForTimeout(900);
+  await hand.tap(page, await middleOf('isle-11'));
+  await expect.poll(picked).toMatch(/^Đảo 12 trên 16\. Hải cảng/);
+
+  // From here on the islands are closed.
+  const [before, after] = [await middleOf('before'), await middleOf('after')];
+  for (const at of [13, 14, 15, 16]) {
+    await hand.tap(page, after);
+    await expect.poll(picked).toContain(`Đảo ${at} trên 16`);
+  }
+  for (const at of [15, 14, 13, 12, 11]) {
+    await hand.tap(page, before);
+    await expect.poll(picked).toContain(`Đảo ${at} trên 16`);
+  }
+  expect([await middleOf('before'), await middleOf('after')]).toEqual([before, after]);
 }
 
 /** Two touches at one place with nothing between them, as a finger slips. Gives the id of what the second pressed. */
@@ -566,7 +594,7 @@ async function strandedOne(page: Page, hand: Hand): Promise<void> {
   expect(await kept(page)).toMatchObject({ best: NEWER.best, game: { wave: 0, towers: [{ kind: 'arrow' }] } });
 }
 const NEWER = {
-  ...{ version: 4, rules: RULES + 1, speed: 2, hash: 'a'.repeat(64), settings: { all: {}, maps: {} } },
+  ...{ version: 5, rules: RULES + 1, speed: 2, hash: 'a'.repeat(64), settings: { all: {}, maps: {} } },
   lamps: { first: ['held'] },
   game: { level: 'sky-islands', phase: 'wave', wave: 3, towers: [], clouds: 7 },
   best: { first: 17 },

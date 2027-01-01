@@ -35,7 +35,7 @@ export const ISLE = { name: 21, lamps: 15, apart: 15 } as const;
 
 /** Where the plate covers the near shore of an island, what one presses goes up so far from under it: farther up it would
  * be another's. By more than a little the name would lie over the land, so it is not seen there. */
-const CREEPS = 130;
+const CREEPS = 150;
 const LITTLE = 14;
 
 const apart = (a: Box, b: Box): boolean => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
@@ -210,56 +210,70 @@ function standIslands(kit: Kit, harbour: Thing): void {
   // row on a low glass, where the islands need the height.
   const [before, after] = [corner('before'), corner('after')];
   const [sail] = of('next');
-  const line = sail?.face.as === 'button' && sail.face.line ? sail.face.line : '';
-  const longest = sail?.face.as === 'button' ? 60 + widthOf(sail.face.text, FONTS.go) : 0;
-  const grades = of('grade');
-  const least = grades.length > 0 || line ? 240 : 190;
-  const deckWide = isRow ? Math.min(Math.max(least, longest), wide * 0.45) : wide - 2 * HARBOUR.x;
-  const under = line ? broken(line, deckWide - 60, FONTS.about, widthOf) : [];
-  const sailHigh = Math.max(56, finger) + 15 * Math.max(0, under.length - 1);
-  // The strengths stand over the button; what the chosen one means between the two, or in one row with the words.
-  const gradeHigh = grades.length > 0 ? Math.max(GRADE.high, finger) : 0;
-  const { about: meant } = harbour.face;
+  // It has one size for all islands, and so what one presses stays under the finger from one to the next: it reckons with
+  // the longest of all that can stand there, whichever is chosen.
+  const { name, hint, about, ashore } = harbour.face;
+  const deckWide = isRow ? Math.min(240, wide * 0.45) : wide - 2 * HARBOUR.x;
   const beside = isRow ? deckWide + GAP : 0;
   const inner = wide - 2 * HARBOUR.x - (before || after ? 4 * inward + 2 * GAP : 0) - beside;
-  const title = broken(harbour.face.name, inner, FONTS.title, widthOf);
-  const hint = balanced(harbour.face.hint, inner, FONTS.line, widthOf);
-  const meaning = balanced(meant, isRow ? inner : deckWide, FONTS.about, widthOf);
-  const sizes = (lines: readonly string[], about: readonly string[]) => {
-    const aboutHigh = about.length > 0 ? GRADE.over + about.length * GRADE.line : 0;
-    const deckHigh = grades.length > 0 ? gradeHigh + (isRow ? 0 : aboutHigh) + GRADE.under + sailHigh : sailHigh;
-    const words = title.length * HARBOUR.name + lines.length * HARBOUR.line + (isRow ? aboutHigh : 0);
+  const meant = isRow ? inner : deckWide;
+  /** So many lines the longest of them takes. */
+  const most = (texts: readonly string[], wide: number, font: Font) =>
+    Math.max(0, ...texts.map((text) => broken(text, wide, font, widthOf).length));
+  const sailHigh = Math.max(56, finger) + 15 * Math.max(0, most(ashore.lines, deckWide - 60, FONTS.about) - 1);
+  // The strengths stand over the button; what the chosen one means between the two, or in one row with the words.
+  const gradeHigh = Math.max(GRADE.high, finger);
+  const aboutOf = (count: number) => (count > 0 ? GRADE.over + count * GRADE.line : 0);
+  const called = most(ashore.names, inner, FONTS.title);
+  const sizes = (hints: number, abouts: number) => {
+    const deckHigh = gradeHigh + (isRow ? 0 : aboutOf(abouts)) + GRADE.under + sailHigh;
+    const words = called * HARBOUR.name + hints * HARBOUR.line + (isRow ? aboutOf(abouts) : 0);
     const headHigh = Math.max(words, 2 * TILE, isRow ? deckHigh : 0);
     const high = isRow ? headHigh + 2 * 10 : 2 * HARBOUR.y + headHigh + 10 + deckHigh;
-    // The sea keeps its room, and the corners and a note theirs.
-    const isGood = isRow ? words <= Math.max(deckHigh, 2 * TILE) : high + 2 * TILE + 60 <= bottom - top;
-    return { lines, about, words, headHigh, deckHigh, high, isGood };
+    // The sea keeps its room, and the corners and a note of three lines theirs.
+    const isGood = isRow ? words <= Math.max(deckHigh, 2 * TILE) : high + 2 * TILE + 74 <= bottom - top;
+    return { hints, abouts, headHigh, deckHigh, high, isGood };
   };
   // Where there is no room for all its words, the hint and then the meaning are only read aloud.
-  const ways = [sizes(hint, meaning), sizes([], meaning), sizes([], isRow ? [] : meaning)] as const;
-  const { lines, about, words, headHigh, deckHigh, high } = ways.find(({ isGood }) => isGood) ?? ways[2];
+  const [hints, abouts] = [most(ashore.hints, inner, FONTS.line), most(ashore.abouts, meant, FONTS.about)];
+  const ways = [sizes(hints, abouts), sizes(0, abouts), sizes(0, 0)] as const;
+  const size = ways.find(({ isGood }) => isGood) ?? ways[2];
+  const { headHigh, deckHigh, high } = size;
   const plate = { x: shape === 'wide' ? right - wide : (left + right - wide) / 2, y: bottom - high, w: wide, h: high };
   const { x, y } = plate;
   const middle = isRow ? y + high / 2 : y + HARBOUR.y + headHigh / 2;
   const deck = isRow
     ? { x: x + wide - 10 - deckWide, y: middle - deckHigh / 2 }
     : { x: x + HARBOUR.x, y: y + high - HARBOUR.y - deckHigh };
+  // The words of this one, in the middle of the room that they have.
+  const title = broken(name, inner, FONTS.title, widthOf);
+  const lines = size.hints > 0 ? balanced(hint, inner, FONTS.line, widthOf) : [];
+  const meaning = size.abouts > 0 ? balanced(about, meant, FONTS.about, widthOf) : [];
+  const words = title.length * HARBOUR.name + lines.length * HARBOUR.line + (isRow ? aboutOf(meaning.length) : 0);
   const from = middle - words / 2;
-  // The words have what the button leaves.
   put(harbour, plate, {
-    ...{ title, lines, about, split: wide - beside },
+    ...{ title, lines, about: meaning, split: wide - beside },
     parts: {
       line: from - y,
-      about: isRow ? from - y + words - about.length * GRADE.line : deck.y - y + gradeHigh + GRADE.over,
+      about: isRow
+        ? from - y + words - meaning.length * GRADE.line
+        : deck.y - y + gradeHigh + GRADE.over + ((size.abouts - meaning.length) * GRADE.line) / 2,
     },
   });
   if (before) put(before, hex(x + HARBOUR.x + inward - 2, middle, TILE));
   if (after) put(after, hex(x + wide - beside - HARBOUR.x - inward + 2, middle, TILE));
-  grades.forEach((grade, i) => {
-    const each = deckWide / grades.length;
-    put(grade, { x: deck.x + i * each, y: deck.y, w: each, h: gradeHigh });
+  of('grade').forEach((thing, i, row) => {
+    const { face } = thing;
+    const each = deckWide / row.length;
+    const opens = face.as === 'shut' ? balanced(face.text, deckWide, FONTS.line, widthOf) : undefined;
+    // What opens a closed one has the room of the meaning too.
+    const tall = gradeHigh + (opens && !isRow ? aboutOf(size.abouts) : 0);
+    put(thing, { x: deck.x + i * each, y: deck.y, w: each, h: tall }, { ...(opens && { lines: opens }) });
   });
-  if (sail) put(sail, { x: deck.x, y: deck.y + deckHigh - sailHigh, w: deckWide, h: sailHigh }, { lines: under });
+  if (sail?.face.as === 'button') {
+    const under = broken(sail.face.line ?? '', deckWide - 60, FONTS.about, widthOf);
+    put(sail, { x: deck.x, y: deck.y + deckHigh - sailHigh, w: deckWide, h: sailHigh }, { lines: under });
+  }
 
   // The names out on the sea, where there is room: the chosen one's first, which the plate has too.
   const free: Box = { x: left, y: top, w: right - left, h: bottom - top };
@@ -284,9 +298,15 @@ function standIslands(kit: Kit, harbour: Thing): void {
     const y = isOver && under < lowest + CREEPS ? Math.min(under, lowest) : under;
     const wish = { x, y: y - more, w: long, h: tall + 2 * more };
     const isFree = (box: Box) => inside(box, free) && taken.every((other) => apart(box, other));
-    // Under it, or over the sea beside it when the plate is in the way.
-    const box = isFree(wish) || !isPicked(thing) ? wish : kit.clear(wish, free);
-    if (!isFree(box)) continue;
+    // Under it, or over the sea beside it when the plate is in the way. One that the plate pushes up to another's name
+    // stands beside that.
+    const sides = y < under ? taken.flatMap((other) => [other.x - long, other.x + other.w]) : [];
+    const box = isPicked(thing)
+      ? [wish, kit.clear(wish, free)].find(isFree)
+      : [x, ...sides.toSorted((a, b) => Math.abs(a - x) - Math.abs(b - x))]
+          .map((left) => ({ ...wish, x: left }))
+          .find(isFree);
+    if (!box) continue;
     taken.push(box);
     names.set(thing, { box: { ...box, y: box.y + more, h: tall }, isQuiet: box.y + more < under - LITTLE });
   }

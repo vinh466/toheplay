@@ -1,12 +1,13 @@
 // "Dễ", "Vừa" and "Khó": how strong the enemies of a game are, from its start to its lamps (rules/grade.ts), and how one
 // chooses it on the plate of an island.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { playerOf } from '../bots/player.ts';
 import { gradesFor } from '../bots/strength.ts';
 import { type Lamps, lampsOf } from '../client/campaign.ts';
 import { createMenus } from '../client/menus.ts';
-import { readSave, writeSave } from '../client/save.ts';
+import { readSave, type Save, writeSave } from '../client/save.ts';
+import { ended } from '../client/screens.ts';
 import { createSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
 import { GRADES, type GradeId } from '../content/grades.ts';
@@ -14,7 +15,8 @@ import { LAMPS, lampsAt } from '../content/lamps.ts';
 import { FIRST_LEVEL, LEVELS } from '../content/levels.ts';
 import { type Command, command, fingerprint, healthOf, newGame, type State, start, step } from '../rules/game.ts';
 import { gradeIn } from '../rules/grade.ts';
-import { canonical, type Level, readLevel } from '../rules/level.ts';
+import { canonical, type Level, RULES, readLevel } from '../rules/level.ts';
+import type { Options } from '../rules/options.ts';
 import { createTrials } from '../rules/trial.ts';
 import { spots } from './bot.ts';
 import { ledBy } from './lands.ts';
@@ -22,6 +24,27 @@ import { ledBy } from './lands.ts';
 const LEVEL: Level = { ...FIRST_LEVEL, grades: { easy: 40, hard: 210 } };
 const again = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const wave = (level: Level, state: State) => command(level, state, { type: 'wave', player: 0 });
+/** What the game before the strengths did with a save (client/save.ts at e58f661). Written down once: it never changes. */
+function older(raw: Record<string, unknown>) {
+  const { version, rules, hash, speed, settings, lamps, game } = raw as Record<string, unknown> & { game: State };
+  const own = ['version', 'rules', 'speed', 'settings', 'lamps', 'hash', 'game'];
+  const beside = Object.fromEntries(Object.entries(raw).filter(([name]) => !own.includes(name)));
+  const level = LEVELS.find(({ id }) => id === game.level);
+  const isKnown = version === 2 || version === 3;
+  // Of the state it asked for all fields it knew, and never for others: a strength was played on without.
+  const goesOn = isKnown && rules === RULES && hash === level?.hash ? game : null;
+  const isMissed = ['ready', 'wave'].includes(game.phase) && (game.wave > 0 || game.towers.length > 0);
+  const stranded = goesOn === null && isMissed ? { version, rules, hash, game } : {};
+  return {
+    ...{ speed, settings, lamps, goesOn },
+    /** And what it wrote, as long as nothing was done in the new game that it began. */
+    writes: {
+      ...beside,
+      ...{ version: 3, rules: RULES, speed, settings, lamps, hash: goesOn && hash, game: goesOn },
+      ...stranded,
+    },
+  };
+}
 /** Who came first, as strong as they were when they did. */
 function firstOf(level: Level, grade: GradeId): number | undefined {
   const state = start(level, { grade });
@@ -195,6 +218,26 @@ describe('the strength in a save', () => {
       expect(readSave({ ...(writeSave(empty, LEVELS) as object), grade }, LEVELS).grade).toBeUndefined();
   });
 
+  it('keeps its game from an older one, which would play it on at "Vừa" and here give the lamp of "Khó" for that', () => {
+    const begun = (grade: GradeId) => ({ ...start(FIRST_LEVEL, { grade }), wave: 3, step: 900 });
+    const own = {
+      ...{ speed: 2, grade: 'easy', lamps: { first: ['held'] } },
+      settings: { all: { meter: 'off' }, maps: { first: { pace: 'calm' } } },
+    } as const satisfies Partial<Save>;
+    const { speed, settings, lamps } = own;
+    const saveOf = (grade: GradeId) =>
+      again(writeSave({ ...empty, ...own, game: begun(grade) }, LEVELS)) as Record<string, unknown>;
+    for (const grade of ['easy', 'hard'] as const) {
+      const there = older(saveOf(grade));
+      expect(there).toMatchObject({ goesOn: null, speed, settings, lamps });
+      // It comes back whole, with all else.
+      expect(there.writes).toEqual(saveOf(grade));
+      expect(readSave(there.writes, LEVELS)).toMatchObject({ ...own, game: begun(grade), dropped: false });
+    }
+    // One without a strength is the game there always was, and goes on there too.
+    expect(older(saveOf('middle')).goesOn).toEqual(begun('middle'));
+  });
+
   it('must be one a game can have begun with', () => {
     const save = (grade: unknown) => {
       const game = { ...won('middle'), phase: 'ready', wave: 2, grade };
@@ -220,19 +263,24 @@ describe('choosing on the plate of an island', () => {
     begun = undefined as GradeId | undefined,
     lamps = {} as Lamps,
     locale = 'vi' as 'vi' | 'en',
+    /** The rules of the game that is begun, and those chosen for the next ones, by map. */
+    options = undefined as Options | undefined,
+    maps = {} as Record<string, Record<string, string>>,
+    levels = LEVELS,
   }) {
-    const [level, other] = LEVELS as [Level, Level];
-    const seen = { level, grade, state: start(level, begun ? { grade: begun } : {}) };
+    const [level, other] = levels as [Level, Level];
+    const state: State = { ...start(level, begun ? { grade: begun } : {}), ...(options && { options }) };
+    const seen = { level, grade, state };
     if (begun) seen.state.wave = 3;
     const begins: string[] = [];
     const said: string[] = [];
     const menus = createMenus({
       ...{ copy: copyFor(locale), session: { muted: false, setMuted: () => {} }, first: 'title' },
-      settings: createSettings({ all: {}, maps: {} }, level.id, 'touch'),
+      settings: createSettings({ all: {}, maps }, level.id, 'touch'),
       hud: { focus: () => true },
-      now: () => ({ ...seen, lamps, pace: undefined, levels: LEVELS, isAll: true, isShort: false }),
+      now: () => ({ ...seen, lamps, pace: undefined, levels, isAll: true, isShort: false }),
       ...{ more: async () => {}, settle: () => {}, cross: (_way, act) => act() },
-      sea: { places: () => LEVELS.map(() => ({ x: 100, y: 100 })), goTo: () => {} },
+      sea: { places: () => levels.map(() => ({ x: 100, y: 100 })), goTo: () => {} },
       choose: (id) => {
         seen.grade = id;
       },
@@ -268,24 +316,66 @@ describe('choosing on the plate of an island', () => {
     expect(find('sail')?.says).toBe('Chơi tiếp. Đợt 4/10');
     press('grade-easy');
     expect(lit()).toEqual(['easy']);
-    expect(find('sail')?.says).toBe('Vào đảo');
+    expect(find('sail')?.says, 'on its own island').toBe('Ván mới');
     press('sail');
     expect(begins).toEqual([]);
     expect(find('sail')?.says).toMatch(/^Bỏ ván dở\?/);
     press('grade-middle');
-    expect(find('sail')?.says, 'another choice takes the question back').toBe('Vào đảo');
+    expect(find('sail')?.says, 'another choice takes the question back').toBe('Ván mới');
     press('grade-hard');
     expect(find('sail')?.says, 'its own again, and nothing is asked').toBe('Chơi tiếp. Đợt 4/10');
     press('sail');
     expect([menus.screen, begins]).toEqual(['play', []]);
   });
 
-  it('offers none where the island is closed', async () => {
-    const { press, find, lit } = await open({});
+  it('lets the game under way have its own again for whoever looked at another and went elsewhere', async () => {
+    for (const elsewhere of [
+      ['back', 'islands'],
+      ['after', 'before'],
+    ]) {
+      const { menus, lit, press, find } = await open({ grade: 'easy', begun: 'hard' });
+      press('grade-middle');
+      expect(lit()).toEqual(['middle']);
+      for (const id of elsewhere) press(id);
+      await vi.waitFor(() => expect(menus.screen).toBe('islands'));
+      expect([lit(), find('sail')?.says], String(elsewhere)).toEqual([['hard'], 'Chơi tiếp. Đợt 4/10']);
+    }
+  });
+
+  it('counts as chosen last what one goes on to play, not what one only looked at', async () => {
+    for (const ways of [['sail'], ['back', 'go']]) {
+      const { menus, seen, press, begins } = await open({ grade: 'easy', begun: 'hard' });
+      // Another one is asked for, and the question is not answered.
+      for (const id of ['grade-middle', 'sail', ...(ways.length > 1 ? [] : ['grade-hard'])]) press(id);
+      for (const id of ways) press(id);
+      expect([menus.screen, begins, seen.grade], String(ways)).toEqual(['play', [], 'hard']);
+    }
+    const { press, seen } = await open({ grade: 'easy', begun: 'hard' });
+    press('sail');
+    expect(seen.grade, 'nothing was looked at').toBe('hard');
+  });
+
+  it('offers none where the island is closed, and tells what opens it there', async () => {
+    const { press, find, lit } = await open({ grade: 'hard' });
+    expect(find('harbour')?.says).toContain('Mức Khó');
     press('after');
     expect(find('grade-hard')).toBeUndefined();
     expect(lit()).toEqual([]);
-    expect(find('harbour')?.face).toMatchObject({ about: '' });
+    expect(find('harbour')?.face).toMatchObject({ about: '', hint: '' });
+    expect(find('shut')?.face).toMatchObject({ text: 'Giữ được Đảo nhỏ thì mở.' });
+    expect(find('harbour')?.says).toBe('Đảo 2 trên 5. Hồ giữa làng. Giữ được Đảo nhỏ thì mở.');
+  });
+
+  it('is told of an open island to who only hears it', async () => {
+    for (const [locale, text] of [
+      ['vi', 'Đảo 1 trên 5. Đảo nhỏ. Bắt đầu từ đâu? Mức Khó. Giữ được thành'],
+      ['en', 'Island 1 of 5. Little island. Where to start? Strength: Hard. The keep held'],
+    ] as const) {
+      const { press, said } = await open({ locale, grade: 'hard', lamps: { first: ['held'] } });
+      press('before');
+      press('before');
+      expect(said.at(-1)).toBe(text);
+    }
   });
 
   it('goes on as strong as one just played, for the same land and for the next', async () => {
@@ -339,5 +429,47 @@ describe('choosing on the plate of an island', () => {
       press('before');
       expect(told()).toEqual([expect.objectContaining({ about: meaning }), `${name}. ${meaning}`]);
     }
+  });
+
+  it('promises it only for a game by the rules of the map', async () => {
+    const [level] = LEVELS as [Level];
+    const own = { ...level, options: { forms: 3, each: 'once', aims: true, open: ['forms'] } } as const satisfies Level;
+    const freely = { forms: 0, each: 'once', aims: true } as const;
+    const bare = { maps: { [own.id]: { forms: '0' } } };
+    const levels = [own, ...LEVELS.slice(1)];
+    const promises = async (given: Parameters<typeof open>[0]) => {
+      const { find, press } = await open({ levels, grade: 'hard', ...given });
+      const isPromised = find('grade-hard')?.says?.includes('thêm một đèn');
+      press('grade-hard');
+      const face = find('harbour')?.face;
+      expect(face?.as === 'harbour' && face.about.includes('thêm một đèn')).toBe(isPromised);
+      return isPromised;
+    };
+    expect(await promises({})).toBe(true);
+    expect(await promises(bare), 'the next game is a free one').toBe(false);
+    // The game under way goes on by its own, whatever was chosen for the next.
+    expect(await promises({ begun: 'hard', options: freely })).toBe(false);
+    expect(await promises({ begun: 'hard', options: { ...freely, forms: 3 }, ...bare })).toBe(true);
+    // At another strength it would be a new one.
+    expect(await promises({ begun: 'easy', options: freely })).toBe(true);
+    expect(await promises({ begun: 'easy', options: { ...freely, forms: 3 }, ...bare })).toBe(false);
+    // What was chosen for one map is nothing to another.
+    expect(await promises({ maps: { 'ho-giua-lang': { forms: '0' } } })).toBe(true);
+  });
+});
+
+describe('the end of a game', () => {
+  it('shows the lamps that could be won at its strength, lit or not', () => {
+    const shown = (grade: GradeId, lives: number) => {
+      const state: State = { ...start(FIRST_LEVEL, { grade }), phase: 'won', lives, wave: FIRST_LEVEL.waves.length };
+      return ended({ levels: LEVELS, isAll: true, level: FIRST_LEVEL, state }, false, copyFor('vi')).flatMap(
+        ({ id, face }) => (face.as === 'lamp' ? [`${id} ${face.isLit}`] : []),
+      );
+    };
+    const all = FIRST_LEVEL.lives;
+    expect(shown('hard', all)).toEqual(['lamp-held true', 'lamp-whole true', 'lamp-hard true']);
+    expect(shown('hard', all - 1)).toEqual(['lamp-held true', 'lamp-whole false', 'lamp-hard true']);
+    for (const grade of ['easy', 'middle'] as const)
+      expect(shown(grade, all - 1)).toEqual(['lamp-held true', 'lamp-whole false']);
   });
 });
