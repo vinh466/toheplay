@@ -9,8 +9,6 @@ name: delivery
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    # No image and no chart holds a document.
-    paths-ignore: ["docs/**", "*.md"]
   push:
     branches: [main]
     tags: ["v*"]
@@ -24,8 +22,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # No image and no chart holds a document, and a draft waits. Said by a job and not by `paths-ignore`, for a workflow
+  # that does not run never answers, and the rule on main would wait for it for ever.
+  needed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      is: ${{ steps.look.outputs.is }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request is checked out as its merge into the base, whose first parent is the base.
+          fetch-depth: 2
+      - id: look
+        run: |
+          is=true
+          if [ "$EVENT" = pull_request ]; then
+            changed="$(git diff --name-only HEAD^1 HEAD)"
+            if [ "$DRAFT" = true ] || ! grep -qvE '^docs/|^[^/]+\.md$' <<<"$changed"; then is=false; fi
+          fi
+          echo "is=$is" | tee -a "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft || false }}
+
   images:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: needed
+    if: needs.needed.outputs.is == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -72,7 +95,8 @@ jobs:
         run: node deploy/smoke.ts --no-build
 
   chart:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: needed
+    if: needs.needed.outputs.is == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -116,7 +140,8 @@ jobs:
   # The chart as a release packages it, and what a release would push, printed; nothing is pushed. On a tag it first
   # checks the tag against Chart.yaml and main, so a wrong tag fails before the cluster runs.
   publish-dry-run:
-    if: ${{ !github.event.pull_request.draft }}
+    needs: needed
+    if: needs.needed.outputs.is == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -250,3 +275,17 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish
         run: deploy/release.sh publish
+
+  # The one name the rule on main asks for, as `ci-green` in ci.yml.
+  delivery-green:
+    needs: [needed, images, chart, publish-dry-run, cluster]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "$RESULTS"
+          [ "$NEEDED" = success ] && ! grep -qE 'failure|cancelled' <<<"$RESULTS"
+        env:
+          NEEDED: ${{ needs.needed.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}

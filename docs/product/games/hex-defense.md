@@ -331,7 +331,7 @@ a camera that moves, each of three players moving their view to their own place,
   chooses.
 - **Always on the screen:** nearer, farther, the whole map, my land; with the whole map in sight only what still leads
   somewhere, so that nothing is covered `[A]`.
-- **By keys,** on the map: the arrows choose cells, from the middle of the screen on, and the view comes along; W A S D
+- **By keys,** whatever has the focus: the arrows choose cells, from the middle of the screen on, and the view comes along; W A S D
   move it, + and − zoom, 0 is the whole map, H is home, Esc lets go `[A]`.
 - **A small map** at the lower left, when the land is larger than the screen: roads, enemies, towers in their player's
   colour, the part on screen. A touch on it goes there. On a phone it gives way to the panel. With the buttons at the
@@ -615,7 +615,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture, by `gzip -9` | 220 kB gz | 211.0 | 211 |
+| Script before the first picture, by `gzip -9` | 220 kB gz | 212.2 | 212 |
 | Script beside and after it | – | 81: what reads the models 21, all screens after the first with the small map, a tower's panel, what it is worth and the ways between screens 32, damage and its figures 9, the last forms 6, for a level that has them, the sound 4, what moves the title 3, what shows a night 3, the levels after the first 3 | – |
 | Models | 500 kB gz | 233: land and towers 152, four monsters 58, two bosses 23, near and far; a level asks only for those it has; 407 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.33: all short sounds 0.26, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |
@@ -627,7 +627,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 | Triangles, 150 enemies, shadows included | 350,000 | 116,000 to 223,000 whole, 127,000 to 254,000 near; in the picture that draws the shadows again at most 291,000 whole and 335,000 near. With bosses in the crowd at most 338,000. But **439,000** on the largest at the width where near shapes begin | 103,000 to 295,000 |
 | Script time of a picture, CPU 6 times slower, 95% | 30 ms | with 40 towers firing at once 14 to 17 in the middle of 15 pictures, 26 to 31 the slowest. In the last wave of level 4, with its boss, 46 enemies and 14 towers on the whole land and the HUD, 23, as on level 3 with as many (24); **not counted:** a word new to the HUD sends its whole sheet of letters to the graphics card, 122 to 135 where that is done in software | 24 to 51, not tuned |
 | Pictures a second on the reference weak phone (Galaxy A55) | 60, never under 30 | 60 for 20 minutes, no slower when warm; without the HUD, sound and effects, which are still to come. Two gaps of seconds, [not from drawing](../../research/2026-12-30-a-hud-before-code.md#1-the-phone) `[A]` | – |
-| Save | 16 of 64 KiB | about 5 kB | – |
+| Save | 48 of 64 KiB | about 5 kB; 40 kB in the last wave of 2.4 with a tower on every free cell | – |
 | Cell one builds on, at the start, 360 px phone | 44 px | 44 | 54 |
 
 ## Not in this game

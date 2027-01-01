@@ -129,8 +129,9 @@ What each level asks and how it felt to play; the table of the lab; what was dro
 - **C3:** an island is open when the one before it is held, or any later one. Who had held 1.4 and not 2.3 goes on with 2.1,
   and 2.3 waits behind it, though it was open to them before; a game under way there goes on.
 - **The second reader found eight things.** The worst: a long save of 2.4's last wave was thrown away when the levels came
-  after the start, for it was longer than any before.
+  after the start, for it was longer than any before. All mended, but for the towers the good bot does not need (above)
+  and for the arrows, which who held 1.3 before is not told of.
 - **On the way:** five kinds on the wave's card ran under the camera's buttons; they stand in one row now.
 - **Cost, processor slowed six times:** 2.4's last wave with 96 enemies, Đá Tảng and five last forms: 40 draws of 60, 16 ms
   of script in the middle and 30 at the slowest. Near by, the one picture that draws the shadows again has 378,000
-  triangles, over the 350,000 wished. First script 212.0 kB of 220.
+  triangles, over the 350,000 wished. First script 212.2 kB of 220.

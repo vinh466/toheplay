@@ -831,3 +831,5 @@ Append-only. Newest last.
 - **2027-01-01. The owner asked to reach `uat` from other machines by Tailscale.** By the machine's bare name it cannot
   work: each game needs a name of its own, and browsers ask for HTTPS off this machine. Proposed again is Q-074's
   option 2, a name under our domain; it waits for the owner's word and a key that may change DNS.
+- **2027-01-01. `main` takes nothing that is not green.** Until now GitHub asked only for a pull request; a red one could
+  be merged. With weaker agents to come the owner had the rule switched on: `ci-green` and `delivery-green`.
