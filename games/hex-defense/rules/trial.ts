@@ -4,7 +4,7 @@
 // bend of the road, armour, and what frost does for its neighbours all count, and no number of a tower is written twice.
 // It says what a tower does here, not which one is best for a whole game.
 import { type FormId, formOf, statsOf } from '../content/forms.ts';
-import { lightOf, rangeOf, type TowerKind } from '../content/units.ts';
+import { ENEMIES, lightOf, rangeOf, type Shooter, type TowerKind } from '../content/units.ts';
 import { type Film, filmOf } from './film.ts';
 import { healthOf, type State, towerAt } from './game.ts';
 import { type Hex, lengthSquared, UNIT } from './hex.ts';
@@ -21,8 +21,14 @@ const partFrom = (tower: Stand): number => {
 };
 /** No line takes so long; it only stops what could never end. */
 const MOST_STEPS = 6000;
+/** For how many steps what these shoot goes on working in those who have left their reach. */
+const lingering = (towers: readonly Stand[]): number =>
+  Math.max(0, ...towers.map((tower) => (statsOf(tower) as Partial<Shooter>).poison?.lasts ?? 0));
 
-/** What a line loses on its way past these towers. Who falls stands up again at once: a blow counts for what it took. */
+/**
+ * What a line loses on its way past these towers. Who falls stands up again at once, as somebody else: a blow counts for
+ * what it took, and poison is gone with the one it was in.
+ */
 function lost(
   level: Level,
   wave: number,
@@ -39,7 +45,10 @@ function lost(
     const { walked } = table.next();
     for (const foe of walked) {
       sum += (healths.get(foe.id) ?? health) - Math.max(0, foe.health);
-      if (foe.health <= 0) foe.health = health;
+      if (foe.health <= 0) {
+        foe.health = health;
+        delete foe.poison;
+      }
       healths.set(foe.id, foe.health);
     }
     table.keep(walked);
@@ -97,6 +106,8 @@ export function createTrials(level: Level): Trials {
       const range = rangeOf(statsOf(mine));
       // A form may reach farther than any tower without one, or its shot may fly on.
       const ways = waysOf(level, hex, range, Math.max(WATCHED, range, (form && formOf(form).line) ?? 0));
+      // With and without this tower they are watched to the same place, or its neighbours' work would be told as its own.
+      const lingers = lingering([...others, mine]);
       const past = (towers: readonly Stand[], line: Line, on: readonly Stretch[], health: number) => {
         const key = JSON.stringify([line, on, towers]);
         const known = kept.get(key);
@@ -107,10 +118,12 @@ export function createTrials(level: Level): Trials {
       };
       const count = (line: Line) => {
         if (!ways) return 0;
-        const health = healthOf(level, wave, LINES[line].enemy);
+        const { enemy } = LINES[line];
+        const health = healthOf(level, wave, enemy);
+        const watched = ways.map((way) => ({ ...way, to: way.to + lingers * ENEMIES[enemy].speed }));
         // Where a gate has several roads nobody knows which one the first of a line takes: each as often as another.
         const gains = ways.map((_, i) => {
-          const on = [...ways.slice(i), ...ways.slice(0, i)];
+          const on = [...watched.slice(i), ...watched.slice(0, i)];
           return past([...others, mine], line, on, health) - past(others, line, on, health);
         });
         return (

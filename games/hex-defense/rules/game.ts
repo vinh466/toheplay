@@ -60,6 +60,8 @@ export type Foe = {
   still?: number;
   /** How much more every blow hurts it while it wears this ice, in percent. */
   brittle?: number;
+  /** What a dart left in it; only while it works. */
+  poison?: Venom;
 };
 
 export type Shot = {
@@ -77,6 +79,12 @@ export type Shot = {
   readonly lands: number;
   /** The form of the tower that shot it. */
   readonly form?: FormId;
+};
+
+/** The poison in an enemy: whose it is, and of which level of that tower. */
+export type Venom = Pick<Shot, 'kind' | 'level' | 'player' | 'from' | 'fired'> & {
+  /** The step in which it works for the last time. */
+  readonly until: number;
 };
 
 /** What a shot left burning on the road. */
@@ -162,6 +170,8 @@ export type GameEvent =
       readonly form?: FormId;
       /** No shot struck it: it stands in a fire. */
       readonly isFire?: true;
+      /** Nor did one now: the poison works that is in it. */
+      readonly isPoison?: true;
     }
   | { readonly type: 'kill'; readonly id: number; readonly kind: EnemyKind; readonly at: Hex }
   | { readonly type: 'leak'; readonly kind: EnemyKind }

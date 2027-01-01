@@ -166,4 +166,21 @@ export const RECIPES: Readonly<Record<EffectName, Recipe>> = {
   nightfall: { layers: bells(0.67, [3 / 2, 1], 0.5), lasts: 2 },
   won: { layers: bells(1, [1, 5 / 4, 3 / 2, 2], 0.17), lasts: 1.5 },
   lost: { layers: bells(0.8, [1, 5 / 6, 2 / 3], 0.34), lasts: 2.2 },
+  // A puff through a hollow reed, and a drop that falls on something soft.
+  'shot-poison': {
+    layers: [
+      { file: rpg('cloth_#'), rate: 1.9 },
+      { file: impact('soft_medium'), rate: 1.9, gain: 0.5 },
+    ],
+    lasts: 0.22,
+    takes: 3,
+  },
+  'lands-poison': {
+    layers: [
+      { file: impact('soft_medium'), rate: 1.5 },
+      { file: impact('soft_medium'), rate: 2.1, gain: 0.6, at: 0.07 },
+    ],
+    lasts: 0.24,
+    takes: 3,
+  },
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import known from './known.json' with { type: 'json' };
-import { changedByRules, type Known, playKnown, WITH_FORMS } from './known.ts';
+import { changedByRules, type Known, playKnown, WITH_POISON } from './known.ts';
 
 describe('the known games', () => {
   const now = playKnown();
@@ -21,10 +21,10 @@ describe('the known games', () => {
     expect(changedByRules({ rules: 2, levels: {} }, file('a', 1)), 'a new level').toEqual([]);
   });
 
-  it('ask for none when only last forms changed, until a level of the game opens them', () => {
-    const { id } = WITH_FORMS;
-    const file = (forms: number): Known => ({ rules: 2, levels: { [id]: { hash: 'a', games: { forms } } } });
-    expect(changedByRules(file(1), file(2), false)).toEqual([]);
-    expect(changedByRules(file(1), file(2), true)).toEqual([`${id}, forms`]);
+  it('ask for none when only what no level of the game has yet is played in another way', () => {
+    const { id } = WITH_POISON;
+    const file = (poison: number): Known => ({ rules: 2, levels: { [id]: { hash: 'a', games: { poison } } } });
+    expect(changedByRules(file(1), file(2), [id])).toEqual([]);
+    expect(changedByRules(file(1), file(2), [])).toEqual([`${id}, poison`]);
   });
 });

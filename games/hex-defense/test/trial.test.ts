@@ -172,7 +172,7 @@ describe('what a tower is worth at a cell', () => {
     spots(LEVEL.map)
       .slice(0, 30)
       .forEach(({ q, r }, i) => {
-        command(LEVEL, crowded, { type: 'build', player: 0, kind: KINDS[i % 3] as TowerKind, q, r });
+        command(LEVEL, crowded, { type: 'build', player: 0, kind: KINDS[i % KINDS.length] as TowerKind, q, r });
       });
     const wave = () => {
       const state = structuredClone(crowded);
@@ -187,7 +187,7 @@ describe('what a tower is worth at a cell', () => {
       const state = rich(level);
       const cells = spots(level.map);
       cells.slice(0, 40).forEach(({ q, r }, i) => {
-        command(level, state, { type: 'build', player: 0, kind: KINDS[i % 3] as TowerKind, q, r });
+        command(level, state, { type: 'build', player: 0, kind: KINDS[i % KINDS.length] as TowerKind, q, r });
       });
       const once = (cell: Hex) => timeOf(() => createTrials(level).worthOf(state, cell, 'cannon', 0)) / timeOf(wave);
       const times = cells.slice(40, 52).map((cell) => {

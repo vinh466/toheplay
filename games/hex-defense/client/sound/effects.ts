@@ -57,6 +57,8 @@ const HEARD: Readonly<Record<EffectName, Pick<Recording, 'gain' | 'most' | 'ever
   nightfall: { gain: 0.45, most: 1 },
   won: { gain: 0.7, most: 1 },
   lost: { gain: 0.7, most: 1 },
+  'shot-poison': { gain: 0.3, everyMs: 90 },
+  'lands-poison': { gain: 0.22, everyMs: 90 },
 };
 export const EFFECT_NAMES = Object.keys(HEARD) as EffectName[];
 

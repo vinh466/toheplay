@@ -32,11 +32,11 @@ export type Work = {
   /** As in `Deeds`; only for a tower that holds. */
   held?: number;
   added?: number;
-  /** It was built while a shot of the one before it on this cell was in the air: shots from before are not its own. */
+  /** It was built while a shot of the one before it on this cell was in the air or still at work: that is not its own. */
   since?: number;
 };
 
-/** Whose a blow is: a shot's, or a fire's that a shot left. */
+/** Whose a blow is: a shot's, or of what a shot left: a fire's or a poison's. */
 export type Whose = Pick<Shot, 'kind' | 'player' | 'from' | 'fired'>;
 
 /** Whose ice an enemy wears: the kind, the player, and the tower's cell unless it was sold. */
@@ -83,11 +83,12 @@ export function noteWave(state: State): void {
   for (const work of Object.values(tally.towers)) work.wave = 0;
 }
 
-export function noteBuilt({ tally, shots, fires = [], step }: State, cell: Hex): void {
+export function noteBuilt({ tally, shots, fires = [], foes, step }: State, cell: Hex): void {
   if (!tally) return;
   const work: Work = { wave: 0, all: 0, felled: 0 };
-  // What the tower that stood here before has in the air, or burning on the road, is not this one's work.
-  if ([...shots, ...fires].some(({ from }) => sameHex(from, cell))) work.since = step;
+  // What the tower that stood here before has in the air, burning on the road or working in an enemy is not its work.
+  const left = [...shots, ...fires, ...foes.flatMap(({ poison }) => poison ?? [])];
+  if (left.some(({ from }) => sameHex(from, cell))) work.since = step;
   tally.towers[hexKey(cell)] = work;
 }
 

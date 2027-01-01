@@ -5,6 +5,12 @@ import type { Locale } from '@toheplay/game-sdk';
 import type { Lamp } from '../../content/lamps.ts';
 import { LIGHT } from '../../content/units.ts';
 
+/** Two that do it together come first, and count as one among those of whom any will do. */
+const anyOf = (towers: readonly string[], isPair: boolean, and: string, or: string): string => {
+  const first = isPair ? 2 : 1;
+  return [towers.slice(0, first).join(and), ...towers.slice(first)].join(or);
+};
+
 const vi = {
   /** A land without a name: one that is only tried. */
   land: (number: number) => `Đảo ${number}`,
@@ -41,7 +47,7 @@ const vi = {
     runs: (harm: number) => `Giáp dày, mất nửa máu là chạy. Lọt là mất ${harm} mạng`,
   },
   stops: (towers: readonly string[], isPair: boolean) =>
-    towers.length === 0 ? 'Tháp nào cũng chặn được' : `Sợ ${towers.join(isPair ? ' đi với ' : ' hoặc ')}`,
+    towers.length === 0 ? 'Tháp nào cũng chặn được' : `Sợ ${anyOf(towers, isPair, ' đi với ', ' hoặc ')}`,
   close: 'Đóng',
   lesson: {
     grass: 'Chạm một ô cỏ để xây tháp.',
@@ -86,7 +92,7 @@ const en: JourneyWords = {
     runs: (harm) => `Thick armour, runs once half hurt. Costs ${harm} lives`,
   },
   stops: (towers, isPair) =>
-    towers.length === 0 ? 'Any tower stops them' : `Stopped by ${towers.join(isPair ? ' with ' : ' or ')}`,
+    towers.length === 0 ? 'Any tower stops them' : `Stopped by ${anyOf(towers, isPair, ' with ', ' or ')}`,
   close: 'Close',
   lesson: {
     grass: 'Tap a grass cell to build a tower.',

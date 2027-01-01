@@ -18,6 +18,8 @@ export const TOWER_LOOKS: Readonly<Record<ShooterKind, ShooterLook> & Record<Lig
   arrow,
   cannon,
   frost,
+  // Until it has its own.
+  poison: frost,
   lamp,
 };
 export const ENEMY_LOOKS: Readonly<Record<EnemyKind, EnemyLook>> = {

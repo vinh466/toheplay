@@ -30,6 +30,12 @@ const RANKS: Readonly<Record<Aim, (place: Place, from: Hex) => number>> = {
 
 /** Whether frost would change how this one walks. */
 const holds = (foe: Foe): boolean => foe.slow === 0 && ENEMIES[foe.kind].hold > 0;
+/** In whom there is poison, or soon will be: of two towers that loaded together one would else waste its dart. */
+const poisonedIn = ({ foes, shots }: State): Set<number> =>
+  new Set([
+    ...foes.filter(({ poison }) => poison).map(({ id }) => id),
+    ...shots.filter((shot) => (statsOf(shot) as Shooter).poison).map(({ target }) => target),
+  ]);
 
 /** Every tower that has rested takes one of those in its reach, or several, and shoots. */
 export function shoot(map: GameMap, state: State, events: GameEvent[]): void {
@@ -45,6 +51,8 @@ export function shoot(map: GameMap, state: State, events: GameEvent[]): void {
       left: roadOf(map, foe).length - foe.distance,
     }),
   );
+  /** Asked for when a tower is ready that poisons, and kept for the others of this step. */
+  let poisoned: Set<number> | undefined;
   for (const tower of state.towers) {
     if (tower.cooldown > 0) {
       tower.cooldown -= 1;
@@ -57,14 +65,16 @@ export function shoot(map: GameMap, state: State, events: GameEvent[]): void {
     const middle = { q: tower.q * UNIT, r: tower.r * UNIT };
     const rankOf = RANKS[aimOf(tower)];
     const taken: Place[] = [];
+    if (stats.poison) poisoned ??= poisonedIn(state);
     for (let n = 0; n < targets; n++) {
       let best: Place | undefined;
       let bestRank = 0;
       let bestFresh = false;
       for (const place of places) {
         if (!isNear(place.at, middle, stats.range) || (n > 0 && taken.includes(place))) continue;
-        // Frost first takes those who still walk at full speed and that it can hold, whatever its aim.
-        const fresh = stats.slow > 0 && holds(place.foe);
+        // Whatever its aim, frost first takes those who still walk at full speed and that it can hold, and poison those
+        // in whom there is none.
+        const fresh = stats.poison ? !poisoned?.has(place.foe.id) : stats.slow > 0 && holds(place.foe);
         const rank = rankOf(place, middle);
         if (best) {
           if (fresh !== bestFresh ? bestFresh : rank > bestRank) continue;
@@ -86,6 +96,7 @@ export function shoot(map: GameMap, state: State, events: GameEvent[]): void {
         ...(form && { form }),
       });
     for (const { foe, at } of taken) {
+      if (stats.poison) poisoned?.add(foe.id);
       if (!parts) send(foe.id, isAround ? middle : at);
       // What would come down before the gate or in the keep is lost.
       for (let i = 0; parts && i < parts.count; i++) {

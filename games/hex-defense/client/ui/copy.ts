@@ -21,11 +21,15 @@ const vi = {
   waveOn: (wave: number) => `Đợt ${wave} đang tới. Vẫn xây thêm được.`,
   speed: 'Tốc độ',
   pickCell: 'Chạm một ô cỏ để xây tháp.',
-  towers: { arrow: 'Cung', cannon: 'Pháo', frost: 'Băng', lamp: 'Đèn' } satisfies Record<TowerKind, string>,
+  towers: { arrow: 'Cung', cannon: 'Pháo', frost: 'Băng', poison: 'Độc', lamp: 'Đèn' } satisfies Record<
+    TowerKind,
+    string
+  >,
   about: {
     arrow: 'Bắn nhanh, từng con một.',
     cannon: 'Bắn chậm, trúng cả nhóm, đau hơn khi quái bị băng.',
     frost: 'Làm chậm cả nhóm, trừ quái chạy nhanh.',
+    poison: 'Làm một con mất máu dần, giáp không đỡ được.',
     lamp: 'Soi đường ban đêm, để tháp khác đánh đủ sức.',
   } satisfies Record<TowerKind, string>,
   level: (name: string, level: number) => `${name}, cấp ${level}`,
@@ -128,11 +132,12 @@ const en: Copy = {
   waveOn: (wave) => `Wave ${wave} is coming. You can still build.`,
   speed: 'Speed',
   pickCell: 'Tap a grass cell to build a tower.',
-  towers: { arrow: 'Bow', cannon: 'Cannon', frost: 'Frost', lamp: 'Lamp' },
+  towers: { arrow: 'Bow', cannon: 'Cannon', frost: 'Frost', poison: 'Poison', lamp: 'Lamp' },
   about: {
     arrow: 'Fast, one at a time.',
     cannon: 'Slow, hits a group, harder in frost.',
     frost: 'Slows a group, but not runners.',
+    poison: 'One enemy loses health, armour or not.',
     lamp: 'Lights the road, so others hit hard by night.',
   },
   level: (name, level) => `${name}, level ${level}`,

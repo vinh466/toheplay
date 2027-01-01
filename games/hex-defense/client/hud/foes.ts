@@ -19,8 +19,9 @@ export interface Nature {
   /** Lives it costs. */
   readonly harm: number;
   /**
-   * Towers that stop it well: one of them, all of them together (`isPair`: the first holds it, the second strikes it on
-   * ice), or none by name, for any will do. Of a boss and of those it calls it is not told: to find out is the level's question.
+   * Towers that stop it well: one of them, or none by name, for any will do. `isPair`: the first two do it together, for
+   * the first holds it and the second strikes it on ice; or else one of those that follow. Of a boss and of those it
+   * calls it is not told: to find out is the level's question.
    */
   readonly stops: readonly TowerKind[] | undefined;
   readonly isPair: boolean;
@@ -39,14 +40,15 @@ const middleSpeed = Object.values(ENEMIES)
   .sort((a, b) => a - b)
   .find((_, i, { length }) => i === length >> 1) as number;
 
-/** Its armour takes more than half of a hit: the test of the rules themselves (`isBlunted` in rules/game.ts). */
-const isBlunt = (enemy: EnemyKind, { damage }: Shooter) => 2 * ENEMIES[enemy].armour > damage;
+/** Its armour takes more than half of a hit: the test of the rules themselves (`isBlunted` in rules/blows.ts). */
+const isBlunt = (enemy: EnemyKind, { damage, poison }: Shooter) => !poison && 2 * ENEMIES[enemy].armour > damage;
 /** Some tower's hits come to little. */
 const isArmoured = (enemy: EnemyKind) => KINDS.some((kind) => isBlunt(enemy, highest(kind)));
 /** Who is there only because another calls. */
 const CALLED = new Set(Object.values(ENEMIES).map(({ deed }) => deed?.does === 'calls' && deed.kind));
-/** Who runs on is out of the hit by the time it falls. */
-const isLate = (enemy: EnemyKind, { splash, flight }: Shooter) => splash > 0 && ENEMIES[enemy].speed * flight > splash;
+/** Who runs on is out of the hit by the time it falls, or out of reach long before the poison has done its work. */
+const isLate = (enemy: EnemyKind, { splash, flight, poison, range }: Shooter) =>
+  poison ? ENEMIES[enemy].speed * poison.lasts > 2 * range : splash > 0 && ENEMIES[enemy].speed * flight > splash;
 /** It is built to slow, and this one cannot be slowed. */
 const isIdle = (enemy: EnemyKind, { slow }: Shooter) => slow > 0 && ENEMIES[enemy].hold === 0;
 
@@ -83,11 +85,14 @@ export function natureOf(enemy: EnemyKind, open: readonly TowerKind[] = KINDS): 
   };
   if (good.length < KINDS.length) return { trait, harm, stops: here(good), isPair: false };
   if (!isLarge) return { trait, harm, stops: [], isPair: false };
-  // Nothing fails, and yet one of a kind is not enough: what holds it, and what strikes harder what is held.
+  // Nothing fails, and yet one of a kind is not enough: what holds it, and what strikes harder what is held; or what
+  // works in it all the long time it walks.
   const holder = good.find((kind) => highest(kind).slow > 0);
   const striker = good.find((kind) => highest(kind).onIce > 100);
-  const pair = here([holder, striker].filter((kind) => kind !== undefined));
-  return { trait, harm, stops: pair, isPair: pair.length === 2 };
+  const stops = here(
+    [holder, striker, ...good.filter((kind) => highest(kind).poison)].filter((kind) => kind !== undefined),
+  );
+  return { trait, harm, stops, isPair: [holder, striker].every((kind) => kind && stops.includes(kind)) };
 }
 
 /** Of those who got through the ones that cost most lives, the worst first. */

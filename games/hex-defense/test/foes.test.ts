@@ -15,8 +15,10 @@ const bosses = [...page.matchAll(/^\| \*\*([^*]+)\*\* \| ([^|]+) \| ([^|]+) \| (
 );
 const ALL = Object.keys(ENEMIES) as EnemyKind[];
 const called = new Set(ALL.map((kind) => calledBy(kind)?.kind));
-/** The page's names of the towers there are; poison is still to come. A lamp stops nobody by itself. */
-const NAMES: Readonly<Record<string, TowerKind>> = { bows: 'arrow', cannons: 'cannon', frost: 'frost' };
+/** The page's names of the towers there are. A lamp stops nobody by itself. */
+const NAMES: Readonly<Record<string, TowerKind>> = {
+  ...{ bows: 'arrow', cannons: 'cannon', frost: 'frost', poison: 'poison' },
+};
 const rows = [...page.matchAll(/^\| (\w+) \| ([^|]+) \| ([^|]+) \| MVP \|$/gm)].map(
   ([, name = '', does = '', asks = '']) => ({
     kind: name.toLowerCase() as EnemyKind,
@@ -66,6 +68,29 @@ describe('what stops an enemy', () => {
         // Nothing of the land does: then the land asks for what it does not have, and that is said.
         else expect(stops).toEqual(all);
       }
+  });
+});
+
+describe('the line that says what stops it', () => {
+  const lineOf = (kind: EnemyKind, open: readonly TowerKind[], locale: 'vi' | 'en' = 'vi') => {
+    const { stops = [], isPair } = natureOf(kind, open);
+    return JOURNEY_WORDS[locale].stops(
+      stops.map((tower) => copyFor(locale).towers[tower]),
+      isPair,
+    );
+  };
+
+  it('tells two that do it together from others of whom any will do', () => {
+    const before: TowerKind[] = ['arrow', 'cannon', 'frost'];
+    const all: TowerKind[] = [...before, 'poison'];
+    expect(lineOf('brute', before)).toBe('Sợ Băng đi với Pháo');
+    expect(lineOf('brute', all)).toBe('Sợ Băng đi với Pháo hoặc Độc');
+    expect(lineOf('brute', ['frost', 'poison'])).toBe('Sợ Băng hoặc Độc');
+    expect(lineOf('brute', all, 'en')).toBe('Stopped by Frost with Cannon or Poison');
+    expect(lineOf('shell', before)).toBe('Sợ Pháo');
+    expect(lineOf('shell', all)).toBe('Sợ Pháo hoặc Độc');
+    for (const open of [before, all]) expect(lineOf('runner', open)).toBe('Sợ Cung');
+    expect(lineOf('walker', all)).toBe('Tháp nào cũng chặn được');
   });
 });
 
