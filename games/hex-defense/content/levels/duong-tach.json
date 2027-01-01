@@ -8,6 +8,7 @@
     "name": { "vi": "Đường tách đôi", "en": "The road that splits" },
     "hint": { "vi": "Chỗ thắt, hay cả hai nhánh?", "en": "The neck, or both arms?" }
   },
+  "grades": { "easy": 45 },
   "play": {
     "land": [
       "                    ",

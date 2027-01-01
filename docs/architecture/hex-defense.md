@@ -76,7 +76,10 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 | `campaign.ts` | Which levels are open, and what was won in each |
 | `later.ts` | The levels after the first, when they come |
 | `back.ts` | The way out: what "back" closes in each state |
-| `voyage.ts` | The sea between the islands under a finger |
+| `ways.ts` | One way between all screens: which one is gone, what is made for the next meanwhile, when the title lives |
+| `veil.ts` | The cloud between two pictures; `cloud.ts` paints it |
+| `voyage.ts` | The sea between the islands under a finger, and the ground of the land one looks at, laid ahead |
+| `living.ts` | The title's day: what drifts, passes and falls, its light and its season |
 | `lesson.ts` | Which line helps now |
 | `models.ts` | The models a level needs |
 
@@ -124,14 +127,18 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
 - **Gold is given out in one place** *(td-coop)*: when an enemy falls, from the damage each player did to it, in whole
   numbers; what does not divide goes to the one who struck last. A level names the way of sharing, so alone and together
   run the same code.
+- **How strong the enemies are is in the state,** with its number, from the start of a game (`rules/grade.ts`; the code
+  says grade, for `strength` is the level's own). So game, save and replay agree, and a later run of the lab changes no
+  game under way. At "Vừa" nothing is there, so such a game is the same byte for byte as before there was a choice.
 - **A fingerprint** of the state tells whether two copies are the same game. Every change of rules or numbers changes it
   on purpose, in the same commit.
 - **Versions.** `RULES` is a whole number, raised with every change of rules or numbers that changes a game. A save
   names it, and the hash of its level, so a changed level alone needs no new version. A game under way from other rules
   or from a changed level is dropped with one line on the title; the speed, the settings and the lamps won are kept
-  (save version 3). It stays in the save until something is done in a new game, so a phone with an older version of the
+  (save version 3, and 4 where the game under way has a strength, for an older game would play it on at "Vừa"). It stays in the save until something is done in a new game, so a phone with an older version of the
   game does not take it away; what a newer version adds beside comes back as it was (`client/save.ts`). A save that
-  cannot come from these rules is refused, such as a boss that did more than its kind can do.
+  cannot come from these rules is refused, such as a boss that did more than its kind can do. The strength chosen last is
+  in the save as a word; one that only a newer version knows is carried along and played as "Vừa".
 - **A game whose level is not here yet** stays in the save too, whatever is played meanwhile, and takes its place again
   once its level is here and nothing else is under way. Until then the game being played is not saved, only its lamps;
   a line says so.
@@ -223,9 +230,32 @@ reaches a phone is a page of its own: [packs and the Studio](packs-and-studio.md
   built, changed or sold, a block rises or sinks, the screen has a new size, or the view leaves that part or is much
   smaller than it. They are always those of the far shapes. The sun stands still, so a new hour needs none. Enemies, and
   the part of a tower that turns, throw none; enemies have a soft disc instead. The islets around the land lie outside
-  that part: they are scenery, and side by side nobody sees the difference.
+  that part: they are scenery, and side by side nobody sees the difference. They lie at its right only, for the title has
+  its words over, under or at the left of the land; a test asks every level on every glass but a square one.
 - **Who is off the screen is not drawn,** neither enemies nor a tower's head and lamplight. A tower's foot is, for its
   shadow must be there when the view arrives.
+- **The islands are the lands themselves** (`scene/isle.ts`), each a scene of its own at its real size, with its season,
+  its own light and the hour most of its waves have. One picture is the open sea (`scene/open-sea.ts`) and then each
+  island in sight, drawn over it with the one camera moved to where that island sees it. So a new level needs no picture
+  and costs nothing until one comes near it: only three at each side of the middle are made. They are made in slices
+  while the title stands, and what the graphics card holds of them goes when the sea closes.
+- **One way between all screens** (`ways.ts`): the old picture goes nearer or farther, a cloud closes over it, the next
+  is put there, the cloud opens. The browser moves the cloud by itself, with `transform` and `opacity` alone, so this
+  thread may build meanwhile. The cloud changes the picture when it hides all, and opens with the first picture after
+  that. If the next is not built 400 ms after it has closed, it lights its lamps and says that one waits; the drawing of
+  that first picture does not count. From the title to its land there is no cloud: it is the same scene, and the view
+  comes down.
+- **What comes next is made ahead:** the ground of the land one looks at is laid in slices (`scene/ground.ts`) and
+  given up when one looks at another; its shaders are made and used once off the glass (`scene/warm.ts`). A new land is
+  made before the old one goes, so the programs they share stay.
+- **The title lives in a file of its own** (`living.ts`), asked for after the first picture and never by who wants no
+  motion. One clock moves it, at most 30 times a second; the land is drawn anew only while its light turns, at most 15
+  times. Spring and the morning's light are of the title alone. Who plays gets the level's own hour and season back:
+  softly from the title, at once under a cloud, which also ends a soft way already begun.
+- **The page around the picture** has the colour of the land's sky, and that of the sea while the islands are open
+  (`--land-sky`, `--sea-sky`), so neither has to know what the other told last.
+- **Shadows are kept from picture to picture,** so the islands draw theirs again only when the player chose another
+  quality or the graphics card lost what it held; then their shaders are made ahead once more too.
 - **Left out, with the reason:** glow over the whole screen (18 draws for one ball); `BatchedMesh` for now (it counts
   best, but Firefox lacks the call it needs, and Three.js then draws piece by piece).
 - **One look for each tower and enemy,** a file each in `scene/towers/` and `scene/enemies/`: for a tower what stands
@@ -303,7 +333,8 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
 - **The first picture waits for little script.** What a land at rest does not show, and the game can do without if it
   does not come, is a file of its own, asked for after it: all other screens and their words, the sound. Acting on a
   cell is not such a thing. Parts of Three.js's shaders that no material of the game takes in are left out of the build
-  (`vite.config.ts`), 11 kB; `test/shaders.test.ts` looks into the shader of each material the game makes, and the
+  (`vite.config.ts`), 11 kB, and so is what it brings for headsets and for light from pictures, 11 kB;
+  `test/shaders.test.ts` looks into the shader of each material the game makes, and the
   build fails if Three.js names a part otherwise.
 - **The levels after the first are one file of their own,** asked for at once beside the models; nobody waits for it, and
   a new level adds nothing to the first script. The first is in it (`content/first.ts`), so a first-time player needs no
@@ -349,8 +380,9 @@ page](../product/games/hex-defense.md#camera). It holds no picture, so it is tes
   finger meanwhile was not meant.
 - **Real buttons lie under what is drawn,** without colour. A touch is seen for 80 ms at least. Without WebGL for the
   layer, or when the phone takes it away, they show themselves (`.plain`), and the game goes on.
-- **Loaded after the first picture:** one file, `client/late.ts`: the settings, the islands, the end of a level, the
-  coming wave in full, the lesson. Without it the title, the land and the pause still work, and whoever asks for more is
+- **Loaded after the first picture:** one file, `client/late.ts`: the settings, the islands, the ways between
+  screens, the end of a level, the coming wave in full, the lesson. Without it the title, the land and the pause still
+  work, and whoever asks for more is
   told. **Loaded beside the first picture:** what reads the models (`scene/reader.ts`), for the game can begin with
   plain shapes.
 - **What shows a night is a late file too** (`scene/lighting.ts` with `scene/night.ts`): it paints the light and writes
@@ -442,6 +474,7 @@ fewer pixels; then smaller lands.
 | Models | Each source has its credit and its fingerprint; baking again gives the same file (`test/models.test.ts`) | every commit |
 | The cost of a picture | `tools/measure.ts`, run by `pnpm conformance` | every pull request |
 | The parts of the page | The borders, a look for each level, room for the fullest picture (`test/borders.test.ts`, `test/scene.test.ts`) | every commit |
+| The ways between screens | Which may begin while another is under way, for whom a land was made, what of the title stays, what who only hears it is told (`test/ways.test.ts`, `test/voyage.test.ts`, `test/veil.test.ts`, `test/living.test.ts`); in a real page also by who presses while a cloud opens (`test/travelling.ts`, run by `pnpm conformance`) | every commit; every pull request |
 | A level or a HUD that is left leaves nothing | Ten times in Chromium and WebKit, counted at WebGL (`test/leaving.ts`, run by `test/engines.ts`) | every pull request |
 | Balance | [The lab](#the-lab): each level by three kinds of bot at three strengths, against the targets of the game's page | by hand after a change of `content` or `rules` |
 | What the lab wrote down | It is of these rules and meets the targets; the first level is won as often as it says; what a bot expects of a tower is what the tower does (`test/bots.test.ts`) | every commit |
@@ -474,6 +507,9 @@ file and everything into `test/balance.json`; `--try 'shell.armour=16'` plays wi
 - **What a form is worth** is asked by `tools/forms.ts`: how much more health the good player holds with that form alone
   than with none, over the levels and the lands; `--late` makes only the waves from the seventh on stronger, for a form
   comes when half the game is over.
+- **"Dễ" and "Khó" are searched for each level** (`bots/strength.ts`): the most health at which the weak bot wins 85 of
+  100, and what leaves the ordinary one 10 to 25. Where a half and one and a half do, the level's file says nothing. A
+  strength set by hand (`BY_HAND` in `test/bench.ts`) is not searched, `--write` or not.
 - **No bot is tied to a person.** The ordinary one was set so that it wins the first level, as it was in December 2026,
   96 times of 100: the owner had played it then and found it good ("chơi ngon nha", it plays well). Everything else a
   bot says is a comparison.

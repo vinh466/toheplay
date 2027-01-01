@@ -33,6 +33,8 @@ export interface Studio {
    * nothing for a tower, and a plain shape for an enemy.
    */
   of(key: string): HTMLCanvasElement | undefined;
+  /** Takes it now, unless it was taken; true if it did. */
+  take(key: string): boolean;
   /** The models to take towers from. */
   dress(pieces: Pieces): void;
   /** What was taken is lost. */
@@ -121,16 +123,19 @@ export function createStudio(renderer: WebGLRenderer): Studio {
     return picture;
   }
 
+  function of(key: string): HTMLCanvasElement | undefined {
+    const known = pictures.get(key);
+    if (known) return known;
+    const sitter = sitterOf(key);
+    if (!sitter) return undefined;
+    const picture = take(sitter);
+    pictures.set(key, picture);
+    return picture;
+  }
+
   return {
-    of(key) {
-      const known = pictures.get(key);
-      if (known) return known;
-      const sitter = sitterOf(key);
-      if (!sitter) return undefined;
-      const picture = take(sitter);
-      pictures.set(key, picture);
-      return picture;
-    },
+    of,
+    take: (key) => !pictures.has(key) && of(key) !== undefined,
     dress(next) {
       pieces = next;
       pictures.clear();

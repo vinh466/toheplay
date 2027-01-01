@@ -144,7 +144,10 @@ describe('the borders', () => {
       'client/hud/near.ts': [],
       'client/hud/foes.ts': ['../../content/units.ts'],
       'client/hud/title.ts': ['../ui/title-words.ts', './where.ts'],
-      'client/hud/journey.ts': ['../../content/lamps.ts', '../ui/journey-words.ts', './foes.ts', './what.ts'],
+      'client/hud/journey.ts': [
+        ...['../../content/grades.ts', '../../content/lamps.ts', '../ui/journey-words.ts', '../ui/title-words.ts'],
+        ...['./foes.ts', './what.ts'],
+      ],
       'client/hud/journey-where.ts': ['./where.ts'],
     };
     const pure = sources.filter(({ path }) => path in needs);

@@ -20,7 +20,12 @@ export interface Try {
   /** Of 100 games, how many the ordinary player should win at "Vừa". */
   readonly wish: number;
   readonly level: Level;
+  /** Its strength was set by hand: the lab measures it as it is. */
+  readonly isByHand?: boolean;
 }
+
+/** Why each of them is: docs/product/games/hex-defense.md, Balance. */
+const BY_HAND: readonly string[] = ['duong-tach'];
 
 /** Land, waves, wish, and who closes it. Each chapter begins easier than the last one ended. */
 const CAMPAIGN: readonly (readonly [place: string, land: string, waves: number, wish: number, boss?: EnemyKind])[] = [
@@ -90,7 +95,7 @@ export function tries(): Try[] {
     if (!Number.isInteger(wish)) throw new Error(`${level.id}: how often should an ordinary player win (draft.wish)?`);
     const place = level.id === FIRST_LEVEL.id ? '1.1' : CAMPAIGN.find(([, land]) => land === level.id)?.[0];
     if (!place) throw new Error(`${level.id} has no place in the campaign`);
-    return { id: level.id, place, wish, level };
+    return { id: level.id, place, wish, level, ...(BY_HAND.includes(level.id) && { isByHand: true }) };
   });
   return [...own, ...bench().filter(({ id }) => !own.some((one) => one.id === id))];
 }
@@ -114,10 +119,11 @@ const closedBy = (all: readonly Wave[], boss: EnemyKind): Wave[] =>
  * a level is called changes nothing in it.
  */
 export function playedWith(): string {
-  const levels = tries().map(({ level: { hash: _hash, strength: _strength, text: _text, ...level }, ...rest }) => ({
-    ...rest,
-    level,
-  }));
+  const levels = tries().map(({ level: whole, isByHand: _isByHand, ...rest }) => {
+    // Nor does what it found itself.
+    const { hash: _hash, strength: _strength, grades: _grades, text: _text, ...level } = whole;
+    return { ...rest, level };
+  });
   // The last forms, and how each player chooses one, only count where a level allows any; and a tower where one may
   // build it.
   const forms = levels.some(({ level }) => level.options) ? { FORMS, CHOOSES } : {};

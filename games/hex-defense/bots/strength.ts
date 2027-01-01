@@ -1,5 +1,6 @@
 // How strong a level's enemies must be for a player to win as often as wished: found, not guessed. The more health they
 // have the fewer games are won, so halving the range finds it.
+import { HEALTH } from '../content/grades.ts';
 import type { Level } from '../rules/level.ts';
 import type { Outcome } from './player.ts';
 
@@ -55,6 +56,30 @@ export const strengthFor = (
   play: (strength: number, games: number) => Promise<readonly Outcome[]>,
   wish: number,
 ): Promise<number> => findStrength(async (strength) => wonOf(await play(strength, GAMES)), wish / 100, WITHIN);
+
+/** How often the weak player must win at "Dễ", and the ordinary one at "Khó" at least and at most; parts of a whole. */
+export const EASY_WINS = 0.85;
+export const HARD_WINS = { least: 0.1, most: 0.25 } as const;
+/** Where the search stops looking: below a quarter a level is no game any more, above three times it is another one. */
+const EASIEST = 25;
+const HARDEST = 300;
+
+/**
+ * How strong "Dễ" and "Khó" are on a level, in percent of its strength: as everywhere (content/grades.ts) where that does
+ * what it shall, and otherwise what does. `weak` and `ordinary` play at a percent, the same games each time.
+ */
+export async function gradesFor(weak: Rate, ordinary: Rate): Promise<Readonly<Record<keyof typeof HEALTH, number>>> {
+  const findEasy = async () =>
+    (await weak(HEALTH.easy)) >= EASY_WINS ? HEALTH.easy : findStrength(weak, EASY_WINS, 0, EASIEST, HEALTH.easy);
+  const findHard = async () => {
+    const { least, most } = HARD_WINS;
+    const wins = await ordinary(HEALTH.hard);
+    // Otherwise as strong as the middle of the two still allows: nearer to an end, luck alone would leave them.
+    return wins >= least && wins <= most ? HEALTH.hard : findStrength(ordinary, (least + most) / 2, 0, 100, HARDEST);
+  };
+  const [easy, hard] = await Promise.all([findEasy(), findHard()]);
+  return { easy, hard };
+}
 
 /** A whole number about as many times larger than one as it is smaller than the other. */
 function between(low: number, high: number): number {

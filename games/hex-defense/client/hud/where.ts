@@ -55,8 +55,12 @@ export interface Placed extends Thing {
   readonly title?: readonly string[];
   /** Words broken into lines. */
   readonly lines?: readonly string[];
+  /** And others, which stand where `parts` says. */
+  readonly about?: readonly string[];
   /** What is at the chosen cell lies over it, so it steps back. */
   readonly isFaint?: boolean;
+  /** It has no place of its own to be seen at: only who points at it or comes to it with the keys sees it. */
+  readonly isQuiet?: boolean;
   /** How far down in the panel each of its parts begins. What there is no room for is not in it. */
   readonly parts?: Readonly<Partial<Record<Part, number>>>;
   /** Where the tail of a tip points to; a tip without room beside what it speaks of has none. */
@@ -197,7 +201,8 @@ export type Shape = 'upright' | 'wide' | 'low';
 const LOW_GLASS = 480;
 /** The glass stands, or is so nearly square that things are laid out as if it did. The sea is told so too. */
 export const standsUpright = (w: number, h: number): boolean => w <= h * 1.15;
-const shapeOf = (w: number, h: number): Shape => (standsUpright(w, h) ? 'upright' : h < LOW_GLASS ? 'low' : 'wide');
+export const shapeOf = (w: number, h: number): Shape =>
+  standsUpright(w, h) ? 'upright' : h < LOW_GLASS ? 'low' : 'wide';
 
 const TIMES: Readonly<Record<ValueOf<'size'>, number>> = { small: 0.85, auto: 1, large: 1.2 };
 

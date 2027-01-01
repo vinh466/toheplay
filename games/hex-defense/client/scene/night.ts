@@ -16,23 +16,25 @@ uniform float litTurn;
 vec2 litAt(vec2 spot) {
   vec4 seen = texture2D(litMap, (spot - litArea.xy) * litArea.zw);
   vec2 now = mix(seen.ga, seen.rb, litTurn);
-  return vec2(smoothstep(0.15, 0.85, now.x), now.y);
+  return vec2(smoothstep(0.0, 1.0, now.x), now.y);
 }
 `;
 
 /**
  * How the night looks, for what is lit so much and so warm. The dark is moonlight: blue, deep and never black; and snow
  * gives back so much of the moon that it would look lit, so what is bright loses more. Lamplight brings back the colours
- * of the day (`own`), only dimmer, and lays gold on them near the lamp. A little of its glow hangs in the air too, so
- * what is dark by itself is seen in it. `falls` is how much light falls on the face, so hills and trees keep their shape
- * in both. What glows by itself, an enemy's eyes too, is not dimmed; eyes even stand out.
+ * of the day (`own`), only dimmer, and turns them to amber, more so near the lamp, for by a flame no grass is as green as
+ * by day; and it lays gold on them there. A little of its glow hangs in the air too, so what is dark by itself is seen in it. `falls` is
+ * how much light falls on the face, so hills and trees keep their shape in both. What glows by itself, an enemy's eyes
+ * too, is not dimmed; eyes even stand out.
  */
 const BY_NIGHT = `uniform sampler2D byDay;
 vec3 byNight(vec3 colour, vec3 own, float falls, vec2 seen) {
   float grey = dot(colour, vec3(0.3, 0.59, 0.11));
   vec3 inDark = mix(vec3(grey), colour, 0.55) * vec3(0.7, 0.78, 1.28) / (1.0 + 1.8 * grey);
   vec3 gold = mix(vec3(0.94, 0.98, 0.95), vec3(1.42, 0.98, 0.52), seen.y * sqrt(seen.y));
-  vec3 inLight = own * falls * gold * mix(0.44, 1.4, seen.y) + vec3(0.02, 0.014, 0.008);
+  vec3 warm = mix(own, dot(own, vec3(0.3, 0.59, 0.11)) * vec3(1.42, 0.88, 0.46), mix(0.2, 0.62, seen.y));
+  vec3 inLight = warm * falls * gold * mix(0.48, 1.4, seen.y) + vec3(0.02, 0.014, 0.008);
   return mix(colour, mix(inDark, inLight, seen.x), dark);
 }
 `;

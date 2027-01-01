@@ -78,8 +78,8 @@ export function createTrials(level: Level): Trials {
       const wave = waveAhead(level, state);
       const { kind, level: towerLevel, aim } = tower;
       const stand: Stand = { q: hex.q, r: hex.r, kind, level: towerLevel, player: 0, form, ...(aim && { aim }) };
-      const of = JSON.stringify([wave, stand]);
-      if (shown?.of !== of) shown = { of, film: filmOf(level, wave, stand) };
+      const of = JSON.stringify([wave, stand, state.grade]);
+      if (shown?.of !== of) shown = { of, film: filmOf(level, wave, stand, state.grade) };
       return shown.film;
     },
     worthOf(state, hex, kind, towerLevel, form) {
@@ -109,7 +109,7 @@ export function createTrials(level: Level): Trials {
       // With and without this tower they are watched to the same place, or its neighbours' work would be told as its own.
       const lingers = lingering([...others, mine]);
       const past = (towers: readonly Stand[], line: Line, on: readonly Stretch[], health: number) => {
-        const key = JSON.stringify([line, on, towers]);
+        const key = JSON.stringify([line, on, towers, health]);
         const known = kept.get(key);
         if (known !== undefined) return known;
         const loss = lost(level, wave, towers, on, line, health);
@@ -119,7 +119,7 @@ export function createTrials(level: Level): Trials {
       const count = (line: Line) => {
         if (!ways) return 0;
         const { enemy } = LINES[line];
-        const health = healthOf(level, wave, enemy);
+        const health = healthOf(level, wave, enemy, state.grade);
         const watched = ways.map((way) => ({ ...way, to: way.to + lingers * ENEMIES[enemy].speed }));
         // Where a gate has several roads nobody knows which one the first of a line takes: each as often as another.
         const gains = ways.map((_, i) => {

@@ -1,16 +1,19 @@
 // How the things of journey.ts look, drawn with the tools of the painter (paint.ts), which takes this in when it comes.
+import { mixed } from './brush.ts';
 import type { JourneyFace, Known } from './journey.ts';
-import { ENDING, HARBOUR, KNOWN, LAMP, SCOUT } from './journey-where.ts';
+import { ENDING, GRADE, HARBOUR, ISLE, KNOWN, LAMP, SCOUT } from './journey-where.ts';
 import { type Faces, type Kit, middleOf, tileAt } from './paint.ts';
-import { BEADS } from './skins.ts';
 import { FONTS } from './where.ts';
 
+/** What is written on the sea is white over this, and a lit lamp goes from the one to the other. */
+const SEA_INK = '#0b2140';
+const FLAME = ['#fff0c4', '#ffb545'] as const;
 /** A lamp waits for the one before it, then lights. */
 const WAIT_MS = 520;
 const LIGHTS_MS = 300;
 
 export function journeyFaces(kit: Kit): Faces<JourneyFace['as']> {
-  const { brush, motion, slab, pressed, portrait, plateIn, barIn } = kit;
+  const { brush, motion, slab, ring, portrait, plateIn, barIn } = kit;
   const plate = () => kit.skin.stuffs.plate;
 
   /** Who it is, how many, what it is good at and what stops it, from the upper left corner of its place. */
@@ -62,25 +65,34 @@ export function journeyFaces(kit: Kit): Faces<JourneyFace['as']> {
       });
     },
 
+    // Written on the sea itself, with a dark breath behind it, for mist or land may lie there.
     isle({ name, lamps, isOpen, isPicked }, thing, touch) {
-      const { box } = thing;
-      const y = box.y + box.h / 2;
-      if (isPicked) {
-        const around = barIn(box);
-        const lit = { ...around, w: around.w + 3.5, h: around.h + 3.5, round: around.round + 3.5 };
-        brush.shape(lit, { face: BEADS.ring[0], low: BEADS.ring[1] });
-      }
-      pressed(thing, barIn(box), isOpen ? 'tile' : 'off', touch, { high: 5, gives: 0.06 }, (ink) => {
-        brush.text(name, box.x + 14, y, FONTS.first, ink);
-        const from = box.x + 14 + brush.widthOf(name, FONTS.first) + 14;
+      const { id, box, isQuiet } = thing;
+      const { x } = middleOf(box);
+      const font = isPicked ? FONTS.card : FONTS.first;
+      const [high, low] = [box.y + ISLE.name / 2, box.y + ISLE.name + ISLE.lamps / 2];
+      const over = motion.ease(`${id}/over`, touch.isOver || touch.isHeld ? 1 : 0, 110, 0);
+      const down = motion.spring(`${id}/down`, touch.isDown ? 1 : 0);
+      const size = motion.calm ? 1 : 1 + 0.05 * over - 0.05 * down;
+      const seen = isQuiet ? over : 0.88 + 0.12 * (isPicked ? 1 : over);
+      brush.within({ size, about: middleOf(box), alpha: seen }, () => {
+        const long = brush.widthOf(name, font);
+        const behind = { x, y: high + 1, w: long / 2, h: ISLE.name / 2 - 3, round: ISLE.name / 2 - 3 };
+        brush.shadow(behind, SEA_INK, 0.62, 13, 0);
+        if (touch.isHeld) brush.outline({ ...behind, w: long / 2 + 7, h: ISLE.name / 2 + 1, round: 11 }, '#ffffff', 2);
+        brush.text(name, x, high + 1.2, font, SEA_INK, 'center');
+        brush.text(name, x, high, font, '#ffffff', 'center');
         if (!isOpen) {
-          brush.icon('lock', from, y, 15, ink);
+          brush.icon('lock', x, low, 13, '#ffffff');
           return;
         }
         lamps.forEach((isLit, i) => {
-          // Lit it is a flame, else a small stone: not by colour alone.
-          if (isLit) brush.icon('lamp', from + i * 17, y, 18, kit.skin.gold);
-          else brush.shape(tileAt(from + i * 17, y, 4), { face: ink, alpha: 0.5 });
+          const at = { x: x + (i - (lamps.length - 1) / 2) * ISLE.apart, y: low, w: 4, h: 4, round: 4 };
+          if (isLit) {
+            // A small light with its glow; one that is not lit is an empty ring: not by colour alone.
+            brush.shadow(at, FLAME[1], 0.95, 9, 0);
+            brush.shape(at, { face: FLAME[0], low: FLAME[1] });
+          } else brush.outline({ ...at, w: 3.4, h: 3.4, round: 3.4 }, '#e4eef8', 1.4);
         });
       });
     },
@@ -92,11 +104,10 @@ export function journeyFaces(kit: Kit): Faces<JourneyFace['as']> {
       brush.text(text, box.x + 34, y, FONTS.first, plate().ink);
     },
 
-    harbour(_, { box, title = [], lines = [] }) {
+    harbour(_, { box, title = [], lines = [], about = [], split = box.w, parts = {} }) {
       slab(plateIn(box, 26), plate(), 8);
-      const { x } = middleOf(box);
-      const words = title.length * HARBOUR.name + lines.length * HARBOUR.line;
-      let y = box.y + HARBOUR.y + Math.max(0, (box.h - 2 * HARBOUR.y - 66 - words) / 2);
+      const x = box.x + split / 2;
+      let y = box.y + (parts.line ?? 0);
       for (const line of title) {
         brush.text(line, x, y + HARBOUR.name / 2, FONTS.title, plate().ink, 'center');
         y += HARBOUR.name;
@@ -105,6 +116,38 @@ export function journeyFaces(kit: Kit): Faces<JourneyFace['as']> {
         brush.text(line, x, y + HARBOUR.line / 2, FONTS.line, kit.skin.soft, 'center');
         y += HARBOUR.line;
       }
+      about.forEach((line, i) => {
+        const at = box.y + (parts.about ?? 0) + (i + 0.5) * GRADE.line;
+        brush.text(line, x, at, FONTS.about, kit.skin.soft, 'center');
+      });
+    },
+
+    shut(_, { box, lines = [] }) {
+      const { x, y } = middleOf(box);
+      lines.forEach((line, i) => {
+        brush.text(line, x, y + (i - (lines.length - 1) / 2) * HARBOUR.line, FONTS.line, kit.skin.soft, 'center');
+      });
+    },
+
+    // All lie in one soft hollow, and a smooth stone lies on the chosen one. It glides to the next.
+    grade({ text, at, of, chosen }, { id, box }, touch) {
+      const { off, tile } = kit.skin.stuffs;
+      const stone = (place: number) =>
+        barIn({ x: box.x + place * box.w + 3, y: box.y + 3, w: box.w - 6, h: box.h - 6 });
+      const down = motion.spring(`${id}/down`, touch.isDown ? 1 : 0);
+      const over = motion.ease(`${id}/over`, touch.isOver && !touch.isDown && at !== chosen ? 1 : 0, 110, 0);
+      const on = motion.ease(`${id}/on`, at === chosen ? 1 : 0, 150);
+      // The first of them draws what is under all.
+      if (at === 0) {
+        slab(barIn({ ...box, w: box.w * of }), off, 0);
+        slab(stone(motion.ease('grade/at', chosen, 150)), tile, 3);
+      }
+      const size = motion.calm ? 1 : 1 - 0.06 * down + 0.04 * over;
+      brush.within({ size, about: middleOf(box) }, () => {
+        if (touch.isHeld) ring(stone(0));
+        const { x, y } = middleOf(box);
+        brush.text(text, x, y, FONTS.first, mixed(off.ink, tile.ink, on), 'center');
+      });
     },
 
     ending({ about }, { box, title = [], lines = [], split }) {

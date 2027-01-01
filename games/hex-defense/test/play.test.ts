@@ -4,6 +4,7 @@ import { createPlay, type PlayOf } from '../client/play.ts';
 import { standIns } from '../client/scene/pieces.ts';
 import { createSettings } from '../client/settings/store.ts';
 import { copyFor } from '../client/ui/copy.ts';
+import type { GradeId } from '../content/grades.ts';
 import { FIRST_LEVEL, LEVELS, levelById } from '../content/levels.ts';
 import { newGame, type State, start } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
@@ -25,6 +26,7 @@ const open = (level: Level) =>
   createPlay({
     ...{ level, me: 0, state: newGame(level), pieces: standIns(), calm: true, isAwake: () => true },
     ...{ settings: { get: () => 'fine' }, isOnLand: () => false, changed: () => {}, late: () => undefined },
+    grade: () => 'middle',
   } as unknown as PlayOf);
 
 describe('what shows a night', () => {
@@ -50,11 +52,13 @@ describe('what shows a night', () => {
 
 describe('the rules that were chosen for a map', () => {
   const LEVEL = levelById('duong-tach') as Level;
+  let grade: GradeId = 'middle';
   const openWith = (kept: Record<string, string> = {}, state?: State) => {
     const settings = createSettings({ all: {}, maps: { [LEVEL.id]: kept } }, LEVEL.id, 'touch');
     const play = createPlay({
       ...{ level: LEVEL, me: 0, state, pieces: standIns(), calm: true, isAwake: () => true, settings },
       ...{ isOnLand: () => false, changed: () => {}, late: () => undefined, copy: copyFor('vi') },
+      grade: () => grade,
     } as unknown as PlayOf);
     return { play, settings };
   };
@@ -71,6 +75,18 @@ describe('the rules that were chosen for a map', () => {
     expect(play.state.towers).toHaveLength(1);
     play.restart();
     expect(play.state.options).toEqual({ forms: 2, each: 'any', aims: false });
+  });
+
+  it('go with the strength that was chosen: of the next game, and never of the one under way', () => {
+    const { play } = openWith();
+    expect(play.state).not.toHaveProperty('grade');
+    play.give(build);
+    grade = 'hard';
+    play.heed();
+    expect(play.state).not.toHaveProperty('grade');
+    play.restart();
+    expect(play.state.grade).toEqual({ id: 'hard', percent: LEVEL.grades?.hard ?? 150 });
+    grade = 'middle';
   });
 
   it('hold at once in a game in which nothing was done yet', () => {

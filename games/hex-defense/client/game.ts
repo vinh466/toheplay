@@ -5,18 +5,20 @@ import type { Session } from '@toheplay/game-sdk';
 import { prefersReducedMotion } from '@toheplay/game-ui';
 import type { WebGLRenderer } from 'three';
 import { FIRST_LEVEL } from '../content/first.ts';
+import { gradeCalled } from '../content/grades.ts';
 import { isBoss } from '../content/units.ts';
 import type { Command, GameEvent } from '../rules/game.ts';
 import type { Hex } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { stepOut } from './back.ts';
-import { frontier, hasLamp, isFirstTime, islandsOf, isTouched, isUnderWay, lampsOf, withLamps } from './campaign.ts';
+import { frontier, hasLamp, isFirstTime, isTouched, isUnderWay, lampsOf, withLamps } from './campaign.ts';
 import { MAX_FRAME_MS, READING_PACE } from './clock.ts';
 import { createCounting } from './counting.ts';
 import { createFrames } from './frames.ts';
 import { createHearing } from './hearing.ts';
 import { createPresses } from './hud/double.ts';
 import { createHud } from './hud/hud.ts';
+import { ISLE } from './hud/what.ts';
 import { type Glass, measureOf, roomFor } from './hud/where.ts';
 import { createMenus, type Menus } from './menus.ts';
 import { createModels } from './models.ts';
@@ -32,15 +34,15 @@ import { createShowing, type Showing } from './showing.ts';
 import { createBoard, NEARER } from './ui/board.ts';
 import { copyFor } from './ui/copy.ts';
 import { el } from './ui/dom.ts';
+import type { Veil } from './veil.ts';
 import type { Voyage } from './voyage.ts';
+import type { Ways } from './ways.ts';
 
 const PLAYER = 0;
 /** During a wave the game is kept this often too, so a phone that dies loses seconds. */
 const KEEP_EVERY_MS = 3000;
 /** What the first picture does not need is asked for this long after it. */
 const AFTER_FIRST_MS = 600;
-/** An island's name on the sea is a button with its place in the order. */
-const ISLE = 'isle-';
 /** The end of a level comes by itself, perhaps under a finger that was on its way: so long it takes no touch. */
 const LANDS_MS = 500;
 /** So long after the hammer the bells of a last form begin. */
@@ -96,7 +98,7 @@ export function startGame(given: GameOf): Roaming | undefined {
   let levels = given.levels ?? [given.first];
   let isAll = !all;
   const saved = readSave(session.lastSave, levels);
-  let { lamps, otherSpeed, stranded } = saved;
+  let { lamps, otherSpeed, stranded, grade } = saved;
   /**
    * The stranded game is on a level that has not come yet. It stays in the save whatever is played meanwhile, and takes
    * its place again once its level is here and nothing else is under way.
@@ -142,23 +144,49 @@ export function startGame(given: GameOf): Roaming | undefined {
     },
     lost: () => (isOnLand() ? renderer.domElement.focus() : menus.hold()),
   });
+  const now = () => ({
+    level: play.level,
+    state: play.state,
+    lamps,
+    pace: pace.last,
+    levels,
+    isAll,
+    isShort: isShort(),
+    grade: gradeCalled(grade),
+  });
   const menus = createMenus({
     ...{ copy, session, settings, hud, play: enter, say: board.say, changed: render, adjusted: adjust },
     ...{ more: reach, settle },
+    choose: (id) => {
+      // A word that only a newer game knows is "Vừa" here, and stays until another is chosen.
+      if (id === gradeCalled(grade)) return;
+      grade = id;
+      keep();
+    },
     // Who comes for the first time is in the first level at once; everybody else is asked by the title.
     first: isFirstTime(saved) ? 'play' : 'title',
-    now: () => ({ level: play.level, state: play.state, lamps, pace: pace.last, levels, isAll, isShort: isShort() }),
+    now,
     sea: {
       places: () => voyage?.places() ?? [],
-      goTo: (index) => voyage?.goTo(index),
-      dive: (i, done) => voyage?.dive(i, done),
+      goTo: (index) => {
+        voyage?.goTo(index);
+        ways?.heed();
+      },
     },
-    learned: ({ PLACES, lateFaces, createVoyage }) => {
+    cross: (way, act, to) => (ways ? ways.cross(way, act, to) : act()),
+    learned: ({ PLACES, lateFaces, createWays }) => {
       const { isDouble } = downs;
-      voyage = createVoyage({ renderer, calm, isAwake: () => !paused, isDouble, pick: menus.pick });
+      ways = createWays({
+        ...{ renderer, calm, isDouble, hud, menus, models, settings, now, make, ground: board.element },
+        isAwake: () => !paused,
+        late: (isLate, here) => (isLate ? board.say(copy.loading) : board.sayInstead(here, copy.loading)),
+        play: () => play,
+      });
+      ({ voyage, veil } = ways);
       adoptMap();
       hud.adopt('sea', voyage.element);
       hud.learn(PLACES, lateFaces);
+      ways.heed();
       // There is more at a chosen cell now, and it needs room.
       play.acting.arrange();
       // The lesson was waiting for it.
@@ -174,20 +202,26 @@ export function startGame(given: GameOf): Roaming | undefined {
       reveal(hex);
     },
   });
+  /** The sea between the islands comes after the first picture. */
+  let voyage: Voyage | undefined;
+  /** And so does the cloud between two pictures. */
+  let veil: Veil | undefined;
+  let ways: Ways | undefined;
   const openPlay = (on: Level, state?: Play['state']): Play =>
     createPlay({
       opened: counting.join,
+      ground: voyage?.groundOf(on),
       ...{ renderer, level: on, me: PLAYER, state, pieces: models.pieces, calm, copy, settings, hud },
       ...{ isOnLand, give, changed: render, say: board.say, ring: hearing.play },
+      grade: () => gradeCalled(grade),
       all: () => showing.things(),
       isAwake: () => !paused,
       late: () => menus.late,
       isMissing: () => menus.isMissing,
     });
   const models = createModels({ pieces, later, came: dress });
-  let play = openPlay(level, saved.game ?? undefined);
-  /** The sea between the islands comes after the first picture. */
-  let voyage: Voyage | undefined;
+  // One in which nothing was done yet begins anew, by what was chosen since: its rules and its strength.
+  let play = openPlay(level, saved.game && isTouched(saved.game) ? saved.game : undefined);
   const showing: Showing = createShowing({
     ...{ me: PLAYER, copy, settings, menus, hud, board, counting, isReading, lesson, changed: render },
     play: () => play,
@@ -206,20 +240,15 @@ export function startGame(given: GameOf): Roaming | undefined {
   function isOnLand(): boolean {
     return menus.screen === 'play';
   }
-  /** The land is left for a screen, or a screen for the land. Between the islands the sea has the picture. */
+  /** The land is left for a screen, or a screen for the land. */
   function turned(from: Menus['screen']): void {
-    if (from === 'islands') voyage?.close();
     if (from === 'play') {
       showing.passOn();
       keep();
     }
-    if (menus.screen === 'islands') {
-      const isles = islandsOf(levels, lamps, play.state);
-      const shores = isles.map(({ level: { map, look }, isOpen, lamps: { length: lit } }) => ({
-        ...{ map, season: look.season, isOpen, lit },
-      }));
-      voyage?.open(shores, menus.picked, glass);
-    }
+    ways?.turned(from, glass);
+    // The title saw the land from high above, and one comes down from there.
+    if (isOnLand() && from === 'title') play.scene.view.goHome();
     if (!isOnLand()) board.letGo();
     else if (from !== 'play') play.acting.arrange();
     // Who goes on with a game hears who is on the road. After a pause one knows it.
@@ -272,7 +301,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     },
   };
   function press(id: string, isByHand: boolean): void {
-    if (paused || performance.now() - endedAt < LANDS_MS) return;
+    if (paused || veil?.isClosing || performance.now() - endedAt < LANDS_MS) return;
     if (id.startsWith('act-')) {
       play.acting.act(id, isByHand && downs.isDouble());
       return;
@@ -293,7 +322,7 @@ export function startGame(given: GameOf): Roaming | undefined {
       true,
     );
   document.addEventListener('keydown', ({ key, repeat, ctrlKey, metaKey, altKey }) => {
-    if (paused) return;
+    if (paused || veil?.isClosing) return;
     if (key === 'Escape') {
       if (menus.screen === 'pause') menus.begin();
       else if (!isOnLand()) {
@@ -375,13 +404,20 @@ export function startGame(given: GameOf): Roaming | undefined {
   /** Another land in the place of this one, with the game that was left on it, or a new one. */
   function open(next: Level, state?: Play['state']): void {
     board.letGo();
+    // Before the last one goes: they share what the graphics card made of our shaders.
+    const following = ways?.take(state ? undefined : next) ?? make(next, state);
     play.dispose();
-    settings.turnTo(next.id);
     menus.renew();
-    play = openPlay(next, state);
+    play = following;
     adoptMap();
     models.need(next);
     heed();
+    showTitle();
+  }
+
+  function make(next: Level, state?: Play['state']): Play {
+    settings.turnTo(next.id);
+    return openPlay(next, state);
   }
 
   // The levels that come after the first picture.
@@ -426,10 +462,13 @@ export function startGame(given: GameOf): Roaming | undefined {
   }
   /** One step out for the way back of the device; false when the next one is out of the game. */
   function goBack(): boolean {
+    // Who wants out does not wait for a way that has just begun.
+    veil?.finish();
     const { screen, settingsFrom, isLooking } = menus;
     const next = stepOut({ screen, settingsFrom, isOpen: isLooking || play.acting.chosen !== undefined });
     if (next === 'leave') return false;
-    if (next !== 'close') menus.turnTo(next);
+    if (screen === 'islands') menus.presses.back?.();
+    else if (next !== 'close') menus.turnTo(next);
     else {
       // Also while the hub has the game stand still, when nothing can be chosen.
       menus.lookAway();
@@ -469,7 +508,7 @@ export function startGame(given: GameOf): Roaming | undefined {
 
   function keep(): void {
     kept = performance.now();
-    const own = { speed, otherSpeed, settings: settings.keep(), lamps, beside: saved.beside };
+    const own = { speed, otherSpeed, settings: settings.keep(), grade, lamps, beside: saved.beside };
     session.save(writeSave({ ...own, game: play.state, stranded }, levels)).then(
       () => {
         // While another game waits for its level, this one is not kept.
@@ -529,18 +568,24 @@ export function startGame(given: GameOf): Roaming | undefined {
   // Pictures, one after another.
 
   const frames = createFrames((now, elapsed) => {
+    veil?.step(now);
+    if (veil?.isShut) {
+      if (!veil.isLeaving) showing.draw(now);
+      return;
+    }
     if (voyage?.isOpen) {
       // Their names go with the islands.
       if (voyage.busy || stale) {
         stale = false;
         voyage.draw(now);
         showing.tell();
-      }
+      } else voyage.drift(now);
       showing.draw(now);
       return;
     }
+    if (ways?.step(elapsed)) stale = true;
     play.scene.view.step(Math.min(elapsed, MAX_FRAME_MS));
-    const isRunning = isOnLand() && !menus.isStill;
+    const isRunning = isOnLand() && !menus.isStill && !veil?.isOn;
     const moving = play.state.phase === 'wave' && isRunning;
     if (moving) pace.saw(elapsed);
     const rate = !isRunning ? 0 : isReading() ? speed * READING_PACE : speed;
@@ -553,6 +598,10 @@ export function startGame(given: GameOf): Roaming | undefined {
     play.draw(now);
   });
 
+  /** The title has all of its land, whatever the glass. */
+  function showTitle(): void {
+    if (menus.screen === 'title') play.scene.view.showTitle(true);
+  }
   /** Everything takes the size of the glass, and is drawn at once: a canvas is emptied by a new size and would blink. */
   function size(): void {
     const { clientWidth: width, clientHeight: height } = board.element;
@@ -560,12 +609,18 @@ export function startGame(given: GameOf): Roaming | undefined {
     glass = { width, height, insets: session.insets, measure };
     hud.resize(glass);
     play.fit(width, height, roomFor(glass), measure);
+    showTitle();
     voyage?.fit(glass);
     drawNow();
   }
   /** Also while the hub has the game stand still, when no picture follows. */
   function drawNow(): void {
     showing.mark();
+    // Nobody sees it, and it is drawn when the cloud opens.
+    if (veil?.isShut) {
+      stale = true;
+      return;
+    }
     if (voyage?.isOpen) voyage.show();
     else play.draw(0, true);
     showing.tell();
@@ -593,6 +648,7 @@ export function startGame(given: GameOf): Roaming | undefined {
   const hush = () => hearing.hush(paused || document.hidden);
   // Registered before any await, so no pause is missed (Game Contract §11).
   session.onPause(() => {
+    veil?.finish();
     paused = true;
     menus.forget();
     board.letGo();

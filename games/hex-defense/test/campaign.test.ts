@@ -90,7 +90,7 @@ describe('the islands', () => {
   });
 
   it('show no lamp that only a newer game knows', () => {
-    expect(islandsOf(ONE, { first: ['held', 'hard'] })[0]?.lamps).toEqual(['held']);
+    expect(islandsOf(ONE, { first: ['held', 'gold', 'hard'] })[0]?.lamps).toEqual(['held', 'hard']);
   });
 
   it('go on at the first that was not held, and end after the last', () => {

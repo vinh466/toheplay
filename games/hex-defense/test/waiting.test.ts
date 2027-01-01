@@ -31,20 +31,26 @@ function open(first: Screen, sea = { ...nothing }) {
   const level = levels[0] as (typeof levels)[number];
   const turns: Screen[] = [];
   const focused: string[] = [];
+  const ways: string[] = [];
   const menus = createMenus({
     ...{ copy: copyFor('vi'), session: { muted: false, setMuted: () => {} }, first },
     settings: createSettings({ all: {}, maps: {} }, level.id, 'touch'),
     hud: { focus: (id) => focused.push(id) > 0 },
     now: () => ({
       ...{ level, state: newGame(level), lamps: {}, pace: undefined },
-      ...{ levels: sea.isHere ? levels : [level], isAll: sea.isHere, isShort: sea.isShort },
+      ...{ levels: sea.isHere ? levels : [level], isAll: sea.isHere, isShort: sea.isShort, grade: 'middle' },
     }),
+    choose: () => {},
     more: async () => {
       sea.asked += 1;
       await sea.comes;
     },
     settle: () => {},
-    sea: { places: () => [], goTo: () => {}, dive: () => {} },
+    sea: { places: () => [], goTo: () => {} },
+    cross: (way, act) => {
+      ways.push(way);
+      act();
+    },
     turned: () => turns.push(menus.screen),
     ...{ play: () => {}, say: () => {}, learned: () => {}, adjusted: () => {}, changed: () => {} },
   });
@@ -54,7 +60,7 @@ function open(first: Screen, sea = { ...nothing }) {
     await menus.load();
     await new Promise((resolve) => setTimeout(resolve));
   };
-  return { menus, turns, focused, comes };
+  return { menus, turns, focused, ways, comes };
 }
 
 describe('the screens while what they need is on its way', () => {
@@ -89,6 +95,18 @@ describe('the screens while what they need is on its way', () => {
     menus.presses.settings?.();
     await comes();
     expect(turns).toEqual(['settings']);
+  });
+
+  it('lead to the islands and back through the cloud, and nowhere else', async () => {
+    const { menus, turns, ways, comes } = open('title');
+    menus.presses.settings?.();
+    await comes();
+    menus.presses.back?.();
+    menus.presses.islands?.();
+    await vi.waitFor(() => expect(menus.screen).toBe('islands'));
+    menus.presses.back?.();
+    expect(turns).toEqual(['settings', 'title', 'islands', 'title']);
+    expect(ways).toEqual(['up', 'down']);
   });
 
   it('tell who comes, but not to who chose a cell meanwhile', async () => {

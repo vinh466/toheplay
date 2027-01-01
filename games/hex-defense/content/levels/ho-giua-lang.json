@@ -8,6 +8,7 @@
     "name": { "vi": "Hồ giữa làng", "en": "Lake in the village" },
     "hint": { "vi": "Bờ hồ, hay phía trong khúc quanh?", "en": "The shore, or inside the turn?" }
   },
+  "grades": { "hard": 136 },
   "play": {
     "land": [
       "                 ",

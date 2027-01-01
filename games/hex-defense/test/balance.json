@@ -7,12 +7,17 @@
       "place": "1.1",
       "wish": 95,
       "strength": 49,
+      "grades": {
+        "easy": 48,
+        "hard": 204
+      },
       "wins": {
-        "weakAtEasy": 79,
+        "weakAtEasy": 85,
         "weak": 44,
         "ordinary": 98,
-        "ordinaryAtHard": 70,
-        "good": 100
+        "ordinaryAtHard": 18,
+        "good": 100,
+        "goodAtHard": 100
       },
       "clean": 43,
       "toBoss": 0,
@@ -44,12 +49,17 @@
       "place": "1.2",
       "wish": 90,
       "strength": 82,
+      "grades": {
+        "easy": 50,
+        "hard": 136
+      },
       "wins": {
         "weakAtEasy": 94,
         "weak": 2,
         "ordinary": 93,
-        "ordinaryAtHard": 2,
-        "good": 100
+        "ordinaryAtHard": 21,
+        "good": 100,
+        "goodAtHard": 100
       },
       "clean": 17,
       "toBoss": 0,
@@ -81,12 +91,17 @@
       "place": "1.3",
       "wish": 85,
       "strength": 71,
+      "grades": {
+        "easy": 32,
+        "hard": 150
+      },
       "wins": {
-        "weakAtEasy": 78,
+        "weakAtEasy": 87,
         "weak": 8,
         "ordinary": 79,
-        "ordinaryAtHard": 20,
-        "good": 100
+        "ordinaryAtHard": 19,
+        "good": 100,
+        "goodAtHard": 96
       },
       "clean": 33,
       "toBoss": 0,
@@ -122,12 +137,17 @@
       "place": "1.4",
       "wish": 75,
       "strength": 84,
+      "grades": {
+        "easy": 50,
+        "hard": 123
+      },
       "wins": {
         "weakAtEasy": 86,
         "weak": 6,
         "ordinary": 72,
-        "ordinaryAtHard": 0,
-        "good": 100
+        "ordinaryAtHard": 19,
+        "good": 100,
+        "goodAtHard": 100
       },
       "clean": 4,
       "toBoss": 43,
@@ -159,12 +179,17 @@
       "place": "2.3",
       "wish": 70,
       "strength": 40,
+      "grades": {
+        "easy": 45,
+        "hard": 150
+      },
       "wins": {
-        "weakAtEasy": 81,
+        "weakAtEasy": 85,
         "weak": 30,
         "ordinary": 77,
-        "ordinaryAtHard": 14,
-        "good": 100
+        "ordinaryAtHard": 15,
+        "good": 100,
+        "goodAtHard": 100
       },
       "clean": 8,
       "toBoss": 0,
@@ -201,12 +226,17 @@
       "place": "1.1",
       "wish": 95,
       "strength": 50,
+      "grades": {
+        "easy": 50,
+        "hard": 199
+      },
       "wins": {
         "weakAtEasy": 87,
         "weak": 58,
         "ordinary": 94,
-        "ordinaryAtHard": 60,
-        "good": 100
+        "ordinaryAtHard": 18,
+        "good": 100,
+        "goodAtHard": 94
       },
       "clean": 59,
       "toBoss": 0,
@@ -238,12 +268,17 @@
       "place": "2.1",
       "wish": 85,
       "strength": 43,
+      "grades": {
+        "easy": 49,
+        "hard": 150
+      },
       "wins": {
-        "weakAtEasy": 83,
+        "weakAtEasy": 86,
         "weak": 54,
         "ordinary": 92,
-        "ordinaryAtHard": 22,
-        "good": 100
+        "ordinaryAtHard": 19,
+        "good": 100,
+        "goodAtHard": 92
       },
       "clean": 7,
       "toBoss": 0,
@@ -275,12 +310,17 @@
       "place": "2.2",
       "wish": 78,
       "strength": 36,
+      "grades": {
+        "easy": 25,
+        "hard": 150
+      },
       "wins": {
-        "weakAtEasy": 63,
+        "weakAtEasy": 82,
         "weak": 2,
         "ordinary": 79,
         "ordinaryAtHard": 16,
-        "good": 100
+        "good": 100,
+        "goodAtHard": 94
       },
       "clean": 54,
       "toBoss": 0,
@@ -312,12 +352,17 @@
       "place": "2.4",
       "wish": 60,
       "strength": 51,
+      "grades": {
+        "easy": 39,
+        "hard": 131
+      },
       "wins": {
-        "weakAtEasy": 73,
+        "weakAtEasy": 86,
         "weak": 18,
         "ordinary": 62,
-        "ordinaryAtHard": 8,
-        "good": 100
+        "ordinaryAtHard": 19,
+        "good": 100,
+        "goodAtHard": 100
       },
       "clean": 18,
       "toBoss": 45,
@@ -349,12 +394,17 @@
       "place": "3.1",
       "wish": 76,
       "strength": 42,
+      "grades": {
+        "easy": 34,
+        "hard": 150
+      },
       "wins": {
-        "weakAtEasy": 77,
+        "weakAtEasy": 85,
         "weak": 8,
         "ordinary": 78,
-        "ordinaryAtHard": 18,
-        "good": 100
+        "ordinaryAtHard": 20,
+        "good": 100,
+        "goodAtHard": 77
       },
       "clean": 36,
       "toBoss": 0,
@@ -386,12 +436,17 @@
       "place": "3.2",
       "wish": 68,
       "strength": 26,
+      "grades": {
+        "easy": 25,
+        "hard": 150
+      },
       "wins": {
-        "weakAtEasy": 52,
+        "weakAtEasy": 65,
         "weak": 4,
         "ordinary": 70,
-        "ordinaryAtHard": 8,
-        "good": 66
+        "ordinaryAtHard": 10,
+        "good": 66,
+        "goodAtHard": 25
       },
       "clean": 30,
       "toBoss": 0,
@@ -425,12 +480,17 @@
       "place": "3.3",
       "wish": 60,
       "strength": 59,
+      "grades": {
+        "easy": 26,
+        "hard": 133
+      },
       "wins": {
-        "weakAtEasy": 73,
+        "weakAtEasy": 85,
         "weak": 6,
         "ordinary": 58,
-        "ordinaryAtHard": 6,
-        "good": 100
+        "ordinaryAtHard": 19,
+        "good": 100,
+        "goodAtHard": 100
       },
       "clean": 2,
       "toBoss": 0,
@@ -462,12 +522,17 @@
       "place": "3.4",
       "wish": 50,
       "strength": 35,
+      "grades": {
+        "easy": 25,
+        "hard": 118
+      },
       "wins": {
-        "weakAtEasy": 58,
+        "weakAtEasy": 75,
         "weak": 0,
         "ordinary": 58,
-        "ordinaryAtHard": 2,
-        "good": 96
+        "ordinaryAtHard": 21,
+        "good": 96,
+        "goodAtHard": 99
       },
       "clean": 9,
       "toBoss": 0,
@@ -499,12 +564,17 @@
       "place": "4.1",
       "wish": 65,
       "strength": 57,
+      "grades": {
+        "easy": 35,
+        "hard": 132
+      },
       "wins": {
-        "weakAtEasy": 76,
+        "weakAtEasy": 86,
         "weak": 8,
         "ordinary": 67,
-        "ordinaryAtHard": 4,
-        "good": 100
+        "ordinaryAtHard": 19,
+        "good": 100,
+        "goodAtHard": 100
       },
       "clean": 7,
       "toBoss": 0,
@@ -536,12 +606,17 @@
       "place": "4.2",
       "wish": 56,
       "strength": 68,
+      "grades": {
+        "easy": 25,
+        "hard": 127
+      },
       "wins": {
-        "weakAtEasy": 58,
+        "weakAtEasy": 85,
         "weak": 0,
         "ordinary": 54,
-        "ordinaryAtHard": 6,
-        "good": 100
+        "ordinaryAtHard": 19,
+        "good": 100,
+        "goodAtHard": 96
       },
       "clean": 22,
       "toBoss": 0,
@@ -573,12 +648,17 @@
       "place": "4.3",
       "wish": 48,
       "strength": 69,
+      "grades": {
+        "easy": 25,
+        "hard": 117
+      },
       "wins": {
-        "weakAtEasy": 57,
+        "weakAtEasy": 82,
         "weak": 0,
         "ordinary": 51,
-        "ordinaryAtHard": 2,
-        "good": 100
+        "ordinaryAtHard": 20,
+        "good": 100,
+        "goodAtHard": 93
       },
       "clean": 0,
       "toBoss": 0,
@@ -610,12 +690,17 @@
       "place": "4.4",
       "wish": 40,
       "strength": 68,
+      "grades": {
+        "easy": 25,
+        "hard": 121
+      },
       "wins": {
-        "weakAtEasy": 43,
+        "weakAtEasy": 81,
         "weak": 0,
         "ordinary": 40,
-        "ordinaryAtHard": 0,
-        "good": 100
+        "ordinaryAtHard": 20,
+        "good": 100,
+        "goodAtHard": 100
       },
       "clean": 25,
       "toBoss": 0,

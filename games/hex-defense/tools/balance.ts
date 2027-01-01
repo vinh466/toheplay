@@ -1,8 +1,8 @@
 // The lab of the balance: `pnpm --filter @toheplay/game-hex-defense balance`. It finds how strong the enemies of each
 // level must be, lets the three players play it, and says which targets are missed.
 //
-//   --write                      writes what it found: the strength into the game's own levels, all of it into
-//                                test/balance.json; then seal and write down the known games
+//   --write                      writes what it found: the strength, "Dễ" and "Khó" into the game's own levels, all of
+//                                it into test/balance.json; then seal and write down the known games
 //   --try 'shell.armour=16,…'    the same with other numbers, for this run only
 //   --only first,nga-ba          these levels only
 //   --open poison                these towers may be built too, though no such land has them yet, for this run only
@@ -14,8 +14,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Crew } from '../bots/crew.ts';
 import { type Learnt, learn } from '../bots/practice.ts';
-import { findStrength, strengthFor, wonOf } from '../bots/strength.ts';
-import { EASY, HARD, type Measure, TARGETS } from '../bots/targets.ts';
+import { findStrength, gradesFor, strengthFor, wonOf } from '../bots/strength.ts';
+import { type Measure, TARGETS } from '../bots/targets.ts';
+import { HEALTH } from '../content/grades.ts';
 import { isShooterKind, TOWERS, type TowerKind } from '../content/units.ts';
 import { RULES } from '../rules/level.ts';
 import { playedWith, type Try, withTowers } from '../test/bench.ts';
@@ -32,11 +33,15 @@ const option = (name: string): string | undefined => {
 };
 const percent = (part: number): number => Math.round(100 * part);
 
-async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise<Measure> {
+async function measure({ play }: Crew, { id, place, wish, level, isByHand }: Try): Promise<Measure> {
   const kinds = level.towers;
-  const strength = await strengthFor((at, games) => play(id, at, 'ordinary', games), wish);
-  const easy = Math.round(strength * EASY);
-  const hard = Math.round(strength * HARD);
+  const strength = isByHand ? level.strength : await strengthFor((at, games) => play(id, at, 'ordinary', games), wish);
+  const at = (id: keyof typeof HEALTH) => (percent: number) => ({ grade: { id, percent } });
+  const grades = await gradesFor(
+    async (percent) => wonOf(await play(id, strength, 'weak', GAMES, at('easy')(percent))),
+    async (percent) => wonOf(await play(id, strength, 'ordinary', GAMES, at('hard')(percent))),
+  );
+  const [easy, hard] = [at('easy')(grades.easy), at('hard')(grades.hard)];
 
   /**
    * How strong the enemies may be for the good player with these kinds. It practises where it wins every other game as it
@@ -58,19 +63,20 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
   const [ordinary, weak, weakAtEasy, ordinaryAtHard, alone, lacking, aloneAtHard, all, less] = await Promise.all([
     play(id, strength, 'ordinary', GAMES),
     play(id, strength, 'weak', FEW),
-    play(id, easy, 'weak', GAMES),
-    play(id, hard, 'ordinary', FEW),
+    play(id, strength, 'weak', GAMES, easy),
+    play(id, strength, 'ordinary', GAMES, hard),
     byKind(async (kind) => percent(wonOf(await play(id, strength, 'ordinary', FEW, { only: [kind] })))),
     // What lights has a target of its own for this (targets.ts).
     byKind(async (kind) =>
       percent(wonOf(await play(id, strength, 'ordinary', isShooterKind(kind) ? FEW : GAMES, { only: but(kind) }))),
     ),
-    byKind(async (kind) => percent(wonOf(await play(id, hard, 'good', 20, { only: [kind] })))),
+    byKind(async (kind) => percent(wonOf(await play(id, strength, 'good', 20, { ...hard, only: [kind] })))),
     good(kinds),
     byKind(async (kind) => await good(but(kind))),
   ]);
   // Whoever wins every time has played this level at this strength before, too.
   const known = await learn(level, kinds, (one) => play(id, strength, 'good', 6, one));
+  const knownAtHard = await learn(level, kinds, (one) => play(id, strength, 'good', 6, { ...one, ...hard }));
   const won = ordinary.filter((game) => game.won);
   const lost = ordinary.filter((game) => !game.won);
   return {
@@ -78,12 +84,14 @@ async function measure({ play }: Crew, { id, place, wish, level }: Try): Promise
     place,
     wish,
     strength,
+    grades,
     wins: {
       weakAtEasy: percent(wonOf(weakAtEasy)),
       weak: percent(wonOf(weak)),
       ordinary: percent(wonOf(ordinary)),
       ordinaryAtHard: percent(wonOf(ordinaryAtHard)),
       good: percent(wonOf(await play(id, strength, 'good', GAMES, known))),
+      goodAtHard: percent(wonOf(await play(id, strength, 'good', GAMES, { ...knownAtHard, ...hard }))),
     },
     clean: percent(won.filter(({ livesLost }) => livesLost === 0).length / Math.max(1, won.length)),
     toBoss: percent(lost.filter(({ isBossThrough }) => isBossThrough).length / Math.max(1, lost.length)),
@@ -101,8 +109,9 @@ function print(all: readonly Measure[]): void {
   const every = [...new Set(all.flatMap(({ alone }) => Object.keys(alone)))] as TowerKind[];
   const kinds = every.join(' / ');
   const by = (record: Measure['alone']): string => every.map((kind) => record[kind] ?? '-').join(' / ');
-  const names = ['', 'Level', 'Health', 'Weak at "Dễ"', 'Weak / ordinary / good', 'Ordinary at "Khó"'];
+  const names = ['', 'Level', 'Health', '"Dễ" / "Khó"', 'Weak at "Dễ"', 'Weak / ordinary / good'];
   names.push(
+    'Ordinary / good at "Khó"',
     'Without a loss',
     'Lost to a boss',
     `Ordinary with one: ${kinds}`,
@@ -113,10 +122,15 @@ function print(all: readonly Measure[]): void {
   );
   console.log(row(names));
   console.log(row(names.map(() => '---')));
-  for (const { place, id, strength, wins, clean, toBoss, alone, lacking, aloneAtHard, without, minutes } of all) {
+  for (const one of all) {
+    const { wins, grades } = one;
     const who = `${wins.weak} / ${wins.ordinary} / ${wins.good}`;
-    const cells = [place, id, strength, wins.weakAtEasy, who, wins.ordinaryAtHard, clean, toBoss];
-    console.log(row([...cells, by(alone), by(lacking), by(aloneAtHard), by(without), minutes]));
+    const atHard = `${wins.ordinaryAtHard} / ${wins.goodAtHard}`;
+    const cells = [one.place, one.id, one.strength, `${grades.easy} / ${grades.hard}`, wins.weakAtEasy, who, atHard];
+    const { alone, lacking, aloneAtHard, without } = one;
+    console.log(
+      row([...cells, one.clean, one.toBoss, by(alone), by(lacking), by(aloneAtHard), by(without), one.minutes]),
+    );
   }
 }
 
@@ -151,10 +165,17 @@ for (const { name, missed } of TARGETS) {
 console.log(`\n${Math.round((performance.now() - started) / 1000)} s`);
 
 if (write) {
-  for (const { id, strength } of found) {
+  for (const { id, strength, grades } of found) {
     const file = fileURLToPath(new URL(`../content/levels/${id}.json`, import.meta.url));
     if (!existsSync(file)) continue;
-    writeFileSync(file, readFileSync(file, 'utf8').replace(/("strength"\s*:\s*)\d+/, `$1${strength}`));
+    const own = (Object.keys(HEALTH) as (keyof typeof HEALTH)[])
+      .filter((grade) => grades[grade] !== HEALTH[grade])
+      .map((grade) => `"${grade}": ${grades[grade]}`);
+    const text = readFileSync(file, 'utf8')
+      .replace(/("strength"\s*:\s*)\d+/, `$1${strength}`)
+      .replace(/^ {2}"grades": .*\n/m, '')
+      .replace(/^ {2}"play": /m, `${own.length > 0 ? `  "grades": { ${own.join(', ')} },\n` : ''}$&`);
+    writeFileSync(file, text);
   }
   writeFileSync(
     fileURLToPath(new URL('../test/balance.json', import.meta.url)),

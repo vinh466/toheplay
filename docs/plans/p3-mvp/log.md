@@ -810,3 +810,15 @@ Append-only. Newest last.
   ([`td-forms`](packets/td-forms.md#as-built-the-second-half-2027-01-01)), with a fifth level that brings them, Đường
   tách đôi. Which level brings them was the master's choice after the lab (F7), `[A]`; the owner may change it. Its
   waves are its own from the sixth on, for with the trial's bows alone won nearly every game that all kinds won.
+- **2027-01-01. One soft world** ([`td-soft`](packets/td-soft.md)): the islands are the lands themselves seen from afar,
+  each at its own hour; the title goes through evening, night, morning and the year; mist covers what is built between
+  two screens. The warmer evening and the amber of the lamps hold in play too. Joined with the last forms the first
+  script is 209 of 220 kB. How long the mist covers all is not known on a phone: here, without a graphics card, up to
+  0.75 s.
+- **2027-01-01. `uat` is at #88,** with the soft world and the hub's three pictures of the game as it is now; the master
+  walked through it there. An agent's pictures had shown mist that stood still: its held clock did not hold what the
+  browser moves by itself. Both go together now (`apps/play/dev/player`). Three strengths (`td-content` A) begin, beside
+  poison (B).
+- **2027-01-01. Three strengths stand** (`td-content` A): chosen on the island's plate, found for each level by the lab,
+  with a third lamp at "Khó". On the five levels the weak bot wins 85 to 94 of 100 at "Dễ", the ordinary one 15 to 21 at
+  "Khó" and the good one 96 to 100. Cannons alone still win 40 on 2.3 at "Khó"; more health does not mend that.
