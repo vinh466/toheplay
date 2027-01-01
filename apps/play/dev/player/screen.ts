@@ -112,7 +112,22 @@ export class Screen {
 
   /** Lets so much time go by, as fast as the machine draws it. */
   async pass(ms: number): Promise<void> {
-    for (let gone = 0; gone < ms; gone += STEP_MS) await this.page.clock.fastForward(Math.min(STEP_MS, ms - gone));
+    for (let gone = 0; gone < ms; gone += STEP_MS) {
+      const step = Math.min(STEP_MS, ms - gone);
+      await this.page.clock.fastForward(step);
+      await this.moveOn(step);
+    }
+  }
+
+  /** What the browser moves by itself, styles and animations, has a clock of its own that is not held: it goes along. */
+  private async moveOn(ms: number): Promise<void> {
+    const frames = [this.page.mainFrame(), this.game].filter((frame) => frame !== undefined);
+    const move = (by: number): void => {
+      for (const one of document.getAnimations())
+        if (one.playState === 'running') one.currentTime = Number(one.currentTime ?? 0) + by;
+    };
+    // A page that is just going has nothing left to move.
+    await Promise.all(frames.map((frame) => frame.evaluate(move, ms).catch(() => undefined)));
   }
 
   /**
