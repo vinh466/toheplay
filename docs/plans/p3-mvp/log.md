@@ -815,3 +815,7 @@ Append-only. Newest last.
   two screens. The warmer evening and the amber of the lamps hold in play too. Joined with the last forms the first
   script is 209 of 220 kB. How long the mist covers all is not known on a phone: here, without a graphics card, up to
   0.75 s.
+- **2027-01-01. `uat` is at #88,** with the soft world and the hub's three pictures of the game as it is now; the master
+  walked through it there. An agent's pictures had shown mist that stood still: its held clock did not hold what the
+  browser moves by itself. Both go together now (`apps/play/dev/player`). Three strengths (`td-content` A) begin, beside
+  poison (B).
