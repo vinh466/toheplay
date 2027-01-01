@@ -849,4 +849,5 @@ Append-only. Newest last.
   island, the last for 109,000 tokens in 37 minutes. It was red at hand-over by one miss that was the lab's own rounding;
   with that mended the same files are green. None of the trials is kept: the stop for content holds until the owner has
   played.
-- **2027-01-01. `uat` is at #95.** The master opened it there and played a wave.
+- **2027-01-01. `uat` is at #95.** The master opened it there and let three last waves run for some seconds; no
+  level was played through.
