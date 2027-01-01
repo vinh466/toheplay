@@ -4,7 +4,7 @@
 //   --hours    day, dusk or night, from the first wave on; 'dusk,night:3' changes to night with the fourth wave
 //
 // It plays at once: the land as it is drawn, its name from the game's page, the waves and the strength of the bench
-// (test/bench.ts), and the towers of the level before it. It stands at its place in the campaign. What is left to do is
+// (test/bench.ts), the towers of the level before it, and lamps where it has a night. It stands at its place in the campaign. What is left to do is
 // what makes it a level of its own: its waves (docs/guides/recipes/a-new-island.md).
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -48,6 +48,10 @@ const placeOf = (id: string) => tries().find((each) => each.id === id)?.place ??
 const at = order.filter((id) => placeOf(id) < one.place).length;
 // What one may build and choose stays from level to level.
 const before = LEVELS[at - 1];
+const open = before?.towers ?? one.level.towers;
+// By night one must be able to build a light.
+const isDark = hours.some(({ hour }) => hour === 'night');
+const towers = isDark && !open.includes('lamp') ? [...open, 'lamp'] : open;
 const level = {
   ...{ format: 'thu-thanh/level', version: 1, rules: RULES, id: land, hash: '', text: textOf(land) },
   play: {
@@ -56,7 +60,7 @@ const level = {
     strength,
     gold: one.level.gold,
     lives: one.level.lives,
-    towers: before?.towers ?? one.level.towers,
+    towers,
     look: { season, hours },
     ...(before?.options && { options: before.options }),
   },
