@@ -123,6 +123,17 @@ describe('the islands', () => {
     });
   }
 
+  it('is spoken in whole sentences, also where the hint of an island is one', () => {
+    const isles = [
+      { name: 'Vịnh', hint: 'Một con đường.', lamps: ['held' as const], isOpen: true, at: { x: 0, y: 0 } },
+    ];
+    const list = islands(
+      { isles, picked: 0, under: undefined, isSure: false, beyond: undefined, note: '' },
+      copyFor('vi'),
+    );
+    expect(list.find(({ id }) => id === 'harbour')?.says).toMatch(/Vịnh\. Một con đường\. \S/);
+  });
+
   it('tells what opens an island that is closed, and does not let one in', () => {
     const isles = ['Đảo nhỏ', 'Hồ giữa làng'].map((name, i) => ({
       ...{ name, hint: 'x', lamps: [], isOpen: i === 0, at: { x: 0, y: 0 } },
