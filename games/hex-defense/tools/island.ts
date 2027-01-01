@@ -29,6 +29,13 @@ const { values, positionals } = parseArgs({
 });
 const waiting = tries().filter(({ id }) => existsSync(pathOf(`test/sketches/${id}.json`)) && textOf(id));
 const [land = ''] = positionals;
+if (!land) {
+  console.log(
+    'island: these lands wait, each at its place in the campaign (docs/product/games/hex-defense.md, Levels):',
+  );
+  for (const { id, place } of waiting) console.log(`  ${place} ${id}: ${textOf(id)?.name.vi}`);
+  process.exit();
+}
 const one =
   waiting.find(({ id }) => id === land) ??
   fail(`no land "${land}" waits; these do: ${waiting.map(({ id }) => id).join(', ')}`);

@@ -1,0 +1,22 @@
+{
+  "version": 3,
+  "rules": 6,
+  "speed": 1,
+  "settings": { "all": { "picture.touch": "fine", "picture.mouse": "fine" }, "maps": {} },
+  "lamps": { "first": ["held"] },
+  "hash": "76d3d27c9edd3a971cfe30ccc00bf7863ae88df5fe101cbc91fdfde1f88e9ed5",
+  "game": {
+    "level": "ho-giua-lang",
+    "step": 0,
+    "phase": "ready",
+    "lives": 20,
+    "gold": [200],
+    "wave": 0,
+    "waveStep": 0,
+    "nextId": 1,
+    "towers": [],
+    "foes": [],
+    "shots": [],
+    "tally": { "waves": [], "towers": {}, "ice": {} }
+  }
+}

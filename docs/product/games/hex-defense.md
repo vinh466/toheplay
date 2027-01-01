@@ -242,9 +242,9 @@ order are `[A]`.
 | 2.2 | Sông và ba cầu | which bridge first | day, early autumn | three gates, each with its kind; poison |
 | 2.3 | Đường tách đôi | the neck, or both arms | day, autumn | a road that splits; last forms |
 | 2.4 | Hẻm núi | which cell sees three bends | dusk, late autumn | *Đá Tảng*; all five kinds at once |
-| 3.1 | Quần đảo | early on many islands, or late on one | night | ghosts |
-| 3.2 | Bốn cửa | which side do I leave thin | night | enemies from all around |
-| 3.3 | Cầu dài | hardly any room, on one long road | night | islets and bridges |
+| 3.1 | Quần đảo | early on many islands, or late on one | night, autumn | ghosts |
+| 3.2 | Bốn cửa | which side do I leave thin | night, autumn | enemies from all around |
+| 3.3 | Cầu dài | hardly any room, on one long road | night, late autumn | islets and bridges |
 | 3.4 | Hải cảng | the shore, or the hill | night, autumn | *Dạ Chúa* |
 | 4.1 | Rừng rậm | 53 free cells: which | dusk, snow | each cell counts |
 | 4.2 | Thung lũng dài | where along the road | dusk to night, snow | night falls in the middle |
@@ -252,7 +252,8 @@ order are `[A]`.
 | 4.4 | Ngôi sao | five gates, one swirl around the keep | night, snow | everything; *Mẹ Nhầy*, then *Vua Gai* |
 
 A level opens when the one before is won. Towers come with their level and stay; none is bought. Chapters 1 and 2 are in
-the game. Where a level comes in before one that somebody has won already, it is open to them, and what they won stays.
+the game; the lands of 3 and 4 are drawn, and [a recipe](../../guides/recipes/a-new-island.md) makes levels of them.
+Where a level comes in before one that somebody has won already, it is open to them, and what they won stays.
 
 - **Before a wave, light arrows show its gates** `[A]`, where a land has more than one, and the wave's card names them.
 - **A level says its one new thing once** `[A]`, where one sees it and when it helps: the gates (1.3), a land larger than
@@ -292,7 +293,7 @@ none by luck, none that a friend pays for.
 A level goes in when bots of three kinds, weak, ordinary and good, say `[A]`. A machine looks for the enemies' health
 that gives the ordinary one its share of wins.
 
-| | Target | Now, on the eight levels and on nine trial lands by day |
+| | Target | On 1 January 2027, on the eight levels and on nine trial lands by day (today: `test/balance.json`) |
 | --- | --- | --- |
 | The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one; give or take 10 | 98 to 40 |
 | The weak bot at "Dễ" | 85 and more, but for the last chapter | 85 to 94 on the eight levels, with 30 to 50% of the health. Of the lands **3.2 and 3.4 miss it** with 65 and 75 at a quarter of the health, the least that is tried |

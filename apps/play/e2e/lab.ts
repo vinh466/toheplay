@@ -11,7 +11,8 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { type Browser, type BrowserContext, chromium } from '@playwright/test';
+import type { Browser, BrowserContext } from '@playwright/test';
+import { openBrowser } from '../dev/player/browser.ts';
 import { CHROMIUM_ARGS, publishStack } from './harness.ts';
 import { type Screen, screens, type Tools } from './screens.ts';
 import { repoRoot, type Stack, startStack } from './stack.ts';
@@ -185,7 +186,7 @@ let browser: Browser | undefined;
 try {
   // Asked to stop while the stack was starting: nothing more to do.
   if (asked === undefined) {
-    browser = await chromium.launch({ args: CHROMIUM_ARGS, handleSIGINT: false, handleSIGTERM: false });
+    browser = (await openBrowser(CHROMIUM_ARGS)).browser;
     if (command === 'shots') {
       const why = await Promise.race([takeShots(stack, backend, browser, names), stop]);
       if (why !== true) process.exitCode = 1;

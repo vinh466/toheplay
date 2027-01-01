@@ -1,0 +1,177 @@
+{
+  "version": 3,
+  "rules": 6,
+  "speed": 1,
+  "settings": { "all": { "picture.touch": "fine", "picture.mouse": "fine" }, "maps": {} },
+  "lamps": {
+    "first": ["held"],
+    "ho-giua-lang": ["held"],
+    "nga-ba": ["held"],
+    "mong-ngua": ["held"],
+    "doi-bac-thang": ["held"]
+  },
+  "hash": "20bcbd5d3aee8f021f0c79308bbba107ebcb1a045acb1042201d87e8beaedf25",
+  "game": {
+    "level": "song-cau",
+    "step": 7312,
+    "phase": "wave",
+    "lives": 17,
+    "gold": [9],
+    "wave": 10,
+    "waveStep": 7272,
+    "nextId": 199,
+    "towers": [
+      { "q": 3, "r": 18, "kind": "arrow", "player": 0, "level": 2, "spent": 220, "cooldown": 0 },
+      { "q": 2, "r": 19, "kind": "arrow", "player": 0, "level": 0, "spent": 50, "cooldown": 0 },
+      { "q": 2, "r": 8, "kind": "poison", "player": 0, "level": 0, "spent": 80, "cooldown": 0 },
+      { "q": 5, "r": 15, "kind": "arrow", "player": 0, "level": 0, "spent": 50, "cooldown": 0 },
+      { "q": 4, "r": 15, "kind": "cannon", "player": 0, "level": 2, "spent": 350, "cooldown": 0 },
+      { "q": 3, "r": 17, "kind": "frost", "player": 0, "level": 0, "spent": 70, "cooldown": 0 },
+      { "q": 14, "r": 14, "kind": "poison", "player": 0, "level": 0, "spent": 80, "cooldown": 0 },
+      { "q": 14, "r": 15, "kind": "arrow", "player": 0, "level": 2, "spent": 220, "cooldown": 0 },
+      { "q": 2, "r": 7, "kind": "poison", "player": 0, "level": 0, "spent": 80, "cooldown": 0 },
+      { "q": 6, "r": 15, "kind": "frost", "player": 0, "level": 2, "spent": 250, "cooldown": 0 },
+      { "q": -2, "r": 15, "kind": "poison", "player": 0, "level": 0, "spent": 80, "cooldown": 0 },
+      { "q": 6, "r": 13, "kind": "cannon", "player": 0, "level": 1, "spent": 190, "cooldown": 0 },
+      { "q": 18, "r": 5, "kind": "arrow", "player": 0, "level": 1, "spent": 110, "cooldown": 0 },
+      { "q": 15, "r": 14, "kind": "arrow", "player": 0, "level": 2, "spent": 220, "cooldown": 0 },
+      { "q": 0, "r": 12, "kind": "poison", "player": 0, "level": 0, "spent": 80, "cooldown": 0 },
+      { "q": 13, "r": 15, "kind": "frost", "player": 0, "level": 0, "spent": 70, "cooldown": 0 }
+    ],
+    "foes": [
+      {
+        "id": 191,
+        "kind": "walker",
+        "road": 1,
+        "maxHealth": 99,
+        "health": 99,
+        "distance": 1600,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 192,
+        "kind": "walker",
+        "road": 1,
+        "maxHealth": 99,
+        "health": 99,
+        "distance": 1400,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 193,
+        "kind": "walker",
+        "road": 1,
+        "maxHealth": 99,
+        "health": 99,
+        "distance": 1200,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 194,
+        "kind": "walker",
+        "road": 1,
+        "maxHealth": 99,
+        "health": 99,
+        "distance": 1000,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 195,
+        "kind": "walker",
+        "road": 1,
+        "maxHealth": 99,
+        "health": 99,
+        "distance": 800,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 196,
+        "kind": "walker",
+        "road": 1,
+        "maxHealth": 99,
+        "health": 99,
+        "distance": 600,
+        "moved": 40,
+        "slow": 0
+      },
+      {
+        "id": 197,
+        "kind": "walker",
+        "road": 1,
+        "maxHealth": 99,
+        "health": 99,
+        "distance": 400,
+        "moved": 40,
+        "slow": 0
+      },
+      { "id": 198, "kind": "walker", "road": 1, "maxHealth": 99, "health": 99, "distance": 200, "moved": 40, "slow": 0 }
+    ],
+    "shots": [],
+    "tally": {
+      "waves": [
+        { "through": {}, "players": [{ "dealt": { "arrow": 280 }, "felled": 10, "held": 0, "added": 0 }] },
+        {
+          "through": {},
+          "players": [{ "dealt": { "arrow": 408, "cannon": 88 }, "felled": 16, "held": 0, "added": 0 }]
+        },
+        { "through": {}, "players": [{ "dealt": { "poison": 456 }, "felled": 6, "held": 0, "added": 0 }] },
+        {
+          "through": {},
+          "players": [{ "dealt": { "arrow": 312, "cannon": 752 }, "felled": 28, "held": 0, "added": 0 }]
+        },
+        {
+          "through": {},
+          "players": [{ "dealt": { "arrow": 710, "poison": 302 }, "felled": 12, "held": 0, "added": 0 }]
+        },
+        {
+          "through": {},
+          "players": [{ "dealt": { "poison": 830, "arrow": 532, "cannon": 706 }, "felled": 28, "held": 0, "added": 0 }]
+        },
+        {
+          "through": {},
+          "players": [{ "dealt": { "arrow": 1318, "poison": 260 }, "felled": 13, "held": 0, "added": 0 }]
+        },
+        {
+          "through": {},
+          "players": [
+            {
+              "dealt": { "poison": 1296, "frost": 1546, "arrow": 153, "cannon": 1613 },
+              "felled": 54,
+              "held": 1657,
+              "added": 279
+            }
+          ]
+        },
+        {
+          "through": { "shell": 3 },
+          "players": [{ "dealt": { "arrow": 2009, "poison": 2502 }, "felled": 20, "held": 0, "added": 0 }]
+        },
+        { "through": {}, "players": [{ "dealt": {}, "felled": 0, "held": 0, "added": 0 }] }
+      ],
+      "towers": {
+        "3,18": { "wave": 0, "all": 971, "felled": 32 },
+        "2,19": { "wave": 0, "all": 133, "felled": 1 },
+        "2,8": { "wave": 0, "all": 2726, "felled": 6 },
+        "5,15": { "wave": 0, "all": 900, "felled": 39 },
+        "4,15": { "wave": 0, "all": 2628, "felled": 36 },
+        "3,17": { "wave": 0, "all": 0, "felled": 0 },
+        "14,14": { "wave": 0, "all": 782, "felled": 2 },
+        "14,15": { "wave": 0, "all": 2888, "felled": 27 },
+        "2,7": { "wave": 0, "all": 1150, "felled": 0 },
+        "6,15": { "wave": 0, "all": 1546, "felled": 17, "held": 1657, "added": 279 },
+        "-2,15": { "wave": 0, "all": 988, "felled": 17 },
+        "6,13": { "wave": 0, "all": 531, "felled": 6 },
+        "18,5": { "wave": 0, "all": 492, "felled": 0 },
+        "15,14": { "wave": 0, "all": 338, "felled": 4 },
+        "0,12": { "wave": 0, "all": 0, "felled": 0 },
+        "13,15": { "wave": 0, "all": 0, "felled": 0 }
+      },
+      "ice": {}
+    }
+  }
+}

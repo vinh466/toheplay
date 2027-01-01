@@ -1,9 +1,9 @@
 // How a player moves over a land: what the fingers, the wheel, the keys and the buttons do with the view. No picture is
 // needed; that it is all wired to a real page is in looking.ts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PLACE_TITLE, title } from '../client/hud/title.ts';
+import { PLACE_TITLE, title, wordsOfTitle } from '../client/hud/title.ts';
 import { isPressed } from '../client/hud/what.ts';
-import { measureOf, roomFor, stand } from '../client/hud/where.ts';
+import { type Box, measureOf, roomFor, shapeOf, stand } from '../client/hud/where.ts';
 import { boundsOf } from '../client/scene/camera.ts';
 import { withIslets } from '../client/scene/land.ts';
 import { surfaceAt, toWorld } from '../client/scene/place.ts';
@@ -340,7 +340,7 @@ describe('the view', () => {
 
   // The lands that are to come as well.
   it.each(LANDS)(
-    'has open sea under the words and buttons of the title on $name, but on a square window',
+    'stands between the words of the title upright, and has open sea under them, but on a square window: $name',
     ({ map }) => {
       const copy = copyFor('vi');
       const words = title({ does: 'play', land: 'Ngã ba đêm', wave: 0, waves: 8, note: '' }, copy);
@@ -350,7 +350,24 @@ describe('the view', () => {
         const placed = stand(words, { glass, widthOf, copy, pages: new Map(), placers: [PLACE_TITLE] });
         const { scene } = sceneOn(map);
         scene.resize(width, height, roomFor(glass), glass.measure);
-        scene.view.showTitle(true);
+        scene.view.showTitle(true, wordsOfTitle(glass));
+        const { measure } = glass;
+        const boxes = placed.map(({ id, box: { x, y, w, h } }) => ({
+          id,
+          box: { x: x * measure, y: y * measure, w: w * measure, h: h * measure } satisfies Box,
+        }));
+        const boxOf = (id: string, side: 'top' | 'bottom'): number => {
+          const box = boxes.find((one) => one.id === id)?.box;
+          return box ? box.y + (side === 'top' ? 0 : box.h) : Number.NaN;
+        };
+        if (shapeOf(width / measure, height / measure) === 'upright') {
+          const ys = map.cells.map((cell) => {
+            const { x, z } = toWorld(cell.q, cell.r);
+            return scene.onScreen(x, z, surfaceAt(map, cell)).y;
+          });
+          expect(Math.min(...ys), `under the name on ${width} × ${height}`).toBeGreaterThan(boxOf('title', 'bottom'));
+          expect(Math.max(...ys), `over the button on ${width} × ${height}`).toBeLessThan(boxOf('go', 'top'));
+        }
         for (const { q, r } of islets) {
           const { x, z } = toWorld(q, r);
           // All of it: its shore, and the tree on it.
@@ -359,7 +376,7 @@ describe('the view', () => {
           const [xs, ys] = [spots.map((at) => at.x), spots.map((at) => at.y)];
           const [left, top] = [Math.min(...xs) - 6, Math.min(...ys) - 6];
           const islet = { x: left, y: top, w: Math.max(...xs) + 6 - left, h: Math.max(...ys) + 6 - top };
-          const under = placed.find(({ box }) => !apart(box, islet));
+          const under = boxes.find(({ box }) => !apart(box, islet));
           expect(under?.id, `an islet at ${q},${r} on ${width} × ${height}`).toBeUndefined();
         }
       }

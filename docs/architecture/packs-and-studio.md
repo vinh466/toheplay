@@ -139,7 +139,9 @@ of `games/hex-defense`, not packages: only this game uses them. Loading a file n
   an id of at most 40 characters and never a path, and refuses when somebody changed the file since it was opened. A new
   level goes to the end of the order. When the strength is not what the search found for this very level, the Studio says
   so and writes it all the same. A person commits it.
-- **After a new level** `node tools/balance.ts --write` has to run once; the tests say so until then.
+- **After a new level** `node tools/balance.ts --write` has to run once, and plays that level alone; the tests say so until
+  then. `node tools/island.ts <land>` makes a level of a land that waits in `test/sketches/`
+  ([recipe](../guides/recipes/a-new-island.md)).
 - **Its name first:** the id belongs to the content, so renaming a level voids what was played.
 - **A stroke is one undo.**
 - **The draft is kept in the browser** as one works, for each port alone, so all branches on a machine share it. A level

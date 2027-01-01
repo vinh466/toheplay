@@ -28,22 +28,24 @@ async function canDraw(browser: Browser): Promise<boolean> {
   }
 }
 
-/** Chromium with Mesa where the machine has it, else as it comes. */
-export async function openBrowser(): Promise<{ browser: Browser; draws: 'Mesa' | 'SwiftShader' }> {
+/** Chromium with Mesa where the machine has it, else as it comes; `flags`: what else it is told. */
+export async function openBrowser(
+  flags: readonly string[] = [],
+): Promise<{ browser: Browser; draws: 'Mesa' | 'SwiftShader' }> {
   const signals = { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false };
-  const fast = await chromium.launch({ ...signals, args: MESA }).catch(() => undefined);
+  const fast = await chromium.launch({ ...signals, args: [...MESA, ...flags] }).catch(() => undefined);
   if (fast && (await canDraw(fast).catch(() => false))) return { browser: fast, draws: 'Mesa' };
   await fast?.close();
-  return { browser: await chromium.launch(signals), draws: 'SwiftShader' };
+  return { browser: await chromium.launch({ ...signals, args: [...flags] }), draws: 'SwiftShader' };
 }
 
-/** A browser of its own for a player: its cookies and what the hub keeps on the device. */
-export async function openDevice(browser: Browser, state?: State): Promise<BrowserContext> {
-  const context = await browser.newContext({ ...PHONE, ...(state && { storageState: state }) });
-  // What the hub and a game say to each other (Game Contract §5), heard in the game's frame: the hub's `init`, with the
-  // save it gives, and the game's `ready`, over the port that came with it. So time is held only once a game runs,
-  // whatever the game is, and a scene that was not given is noticed.
-  await context.addInitScript(() => {
+/**
+ * What the hub and a game say to each other (Game Contract §5), heard in the game's frame: the hub's `init`, with the
+ * save it gives, and the game's `ready`, over the port that came with it. So time is held only once a game runs,
+ * whatever the game is, and a scene that was not given is noticed.
+ */
+export async function hearGame(at: Pick<BrowserContext, 'addInitScript'>): Promise<void> {
+  await at.addInitScript(() => {
     const isOf = (message: unknown, type: string): message is { save?: unknown } =>
       typeof message === 'object' &&
       message !== null &&
@@ -59,5 +61,11 @@ export async function openDevice(browser: Browser, state?: State): Promise<Brows
       send.apply(this, args);
     } as MessagePort['postMessage'];
   });
+}
+
+/** A browser of its own for a player: its cookies and what the hub keeps on the device. */
+export async function openDevice(browser: Browser, state?: State): Promise<BrowserContext> {
+  const context = await browser.newContext({ ...PHONE, ...(state && { storageState: state }) });
+  await hearGame(context);
   return context;
 }

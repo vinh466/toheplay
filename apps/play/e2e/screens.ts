@@ -1,10 +1,13 @@
 // Every screen of the app, for `pnpm lab shots` (packet local-loop, L2). This is the one list: a new page or a new state
-// worth seeing adds its lines here; every game as it opens is there by itself, under its id. A screen opens itself from any page, waits until it is ready to be
-// looked at, and changes nothing another screen depends on: each run of the list has a browser context of its own.
+// worth seeing adds its lines here. Every game as it opens is there by itself, under its id, and so is each of its
+// scenes, as `<id>-<scene>`. A screen opens itself from any page, waits until it is ready to be looked at, and changes
+// nothing another screen depends on: each run of the list has a browser context of its own.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { gameFolders, savesAt } from '../../../scripts/games.ts';
+import { hearGame } from '../dev/player/browser.ts';
+import { whyNotGiven } from '../dev/player/scenes.ts';
 import { repoRoot } from './stack.ts';
 import { type Backend, deleteDeviceRecord, deviceProfile, expect, seedSave, url } from './support.ts';
 
@@ -49,6 +52,7 @@ const scenes: readonly Screen[] = gameFolders(repoRoot).flatMap((id) => {
       sceneOf: id,
       as: 'player',
       open: async (page, { backend }) => {
+        await hearGame(page);
         await page.goto(url(''));
         const profile = await expect
           .poll(() => deviceProfile(page))
@@ -59,7 +63,18 @@ const scenes: readonly Screen[] = gameFolders(repoRoot).flatMap((id) => {
         await backend.query('delete from tohe_saves.saves where profile_id = $1 and game_id = $2', [profile.id, id]);
         await seedSave(backend, profile.id, id, save);
         await deleteDeviceRecord(page, profile.id, id);
-        await openGame(page, id, savesAt(repoRoot, join('games', id)) ?? 'body > *');
+        await page.goto(url(id));
+        // Not at the element that makes it save: a game may greet who comes back with its title.
+        const inGame = page.frameLocator('iframe.game-frame').locator('html');
+        const heard = () =>
+          inGame.evaluate(() => {
+            const { toheGiven, toheIsReady } = globalThis as { toheGiven?: { save: unknown }; toheIsReady?: boolean };
+            return { given: toheGiven?.save, isReady: toheIsReady === true };
+          });
+        await expect.poll(async () => (await heard()).isReady, { timeout: 60_000 }).toBe(true);
+        const { given } = await heard();
+        const missed = whyNotGiven(given, save);
+        if (missed) throw new Error(missed);
       },
     }),
   );

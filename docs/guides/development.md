@@ -112,8 +112,10 @@ Then it says that something has no end, most likely a loop in your change; the b
 anew. Give your shell more time than that for a long `run`.
 
 **Scenes.** Hex Defense has `dao-moi` (an untouched island), `giua-dot` (the middle of a wave), `dem-den` (a night with
-lamps) and `trum-toi` (a boss about to come). A change of its rules makes them useless, and `scene` then fails and says
-so; they are made anew by `node apps/play/dev/scenes/make.ts hex-defense`. To look at a moment nobody kept, play to it
+lamps) and `trum-toi` (a boss about to come), and every island after the first as `<id>` (untouched) and `<id>-dot-cuoi`
+(its last wave). A change of its rules makes them useless, and `scene` then fails and says so; they are made anew by
+`node apps/play/dev/scenes/make.ts hex-defense`, those of one island with its id after that. `pnpm lab shots
+<game>-<scene>` pictures one in three sizes, by day and night. To look at a moment nobody kept, play to it
 and `keep` it.
 
 **A person** opens the printed link and is signed in. Their page loads again by itself after each change and shows an

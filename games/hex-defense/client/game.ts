@@ -18,6 +18,7 @@ import { createFrames } from './frames.ts';
 import { createHearing } from './hearing.ts';
 import { createPresses } from './hud/double.ts';
 import { createHud } from './hud/hud.ts';
+import { wordsOfTitle } from './hud/title.ts';
 import { ISLE } from './hud/what.ts';
 import { type Glass, measureOf, roomFor } from './hud/where.ts';
 import { createMenus, type Menus } from './menus.ts';
@@ -605,7 +606,7 @@ export function startGame(given: GameOf): Roaming | undefined {
 
   /** The title has all of its land, whatever the glass. */
   function showTitle(): void {
-    if (menus.screen === 'title') play.scene.view.showTitle(true);
+    if (menus.screen === 'title') play.scene.view.showTitle(true, wordsOfTitle(glass));
   }
   /** Everything takes the size of the glass, and is drawn at once: a canvas is emptied by a new size and would blink. */
   function size(): void {

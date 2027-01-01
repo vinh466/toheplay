@@ -89,8 +89,11 @@ export interface Rig {
   open(isNew: boolean): void;
   goHome(): void;
   showWhole(): void;
-  /** The whole land for the title, whose words stand on the other side than what one has in a game. */
-  showTitle(isAtOnce: boolean): void;
+  /**
+   * The whole land for the title, whose words stand on the other side than what one has in a game; upright, `words` is
+   * what they take over the land and under it.
+   */
+  showTitle(isAtOnce: boolean, words?: Pick<Room, 'top' | 'bottom'>): void;
   /** Flies just so far that a place is well on the screen, and near enough. */
   reveal(x: number, z: number, height: number): void;
   /**
@@ -118,6 +121,8 @@ interface Flight {
   gone: number;
 }
 
+const NOT_BEYOND = { x: 0, z: 0, cell: 0 } as const satisfies View;
+
 export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions): Rig {
   const camera = createCamera();
   const ray = new Raycaster();
@@ -133,8 +138,11 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
   let speed = { x: 0, z: 0 };
   let driven = { x: 0, z: 0 };
   let tapped = true;
-  /** How far beyond what is allowed the view may go, on the ground: for what stands around a chosen cell. */
-  let beyond = { x: 0, z: 0 };
+  /**
+   * How far beyond what is allowed the view may go: on the ground, for what stands around a chosen cell, and how much
+   * smaller a cell may be than when the whole land is seen, for the title.
+   */
+  let beyond: View = NOT_BEYOND;
   const scout = createCamera();
 
   const fingers = new Map<number, { x: number; y: number }>();
@@ -150,7 +158,7 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
 
   /** The same view, or the nearest to it that is allowed. */
   function within({ x, z, cell: wish }: View): View {
-    const cell = MathUtils.clamp(wish, whole.cell, Math.max(NEAREST * unit, whole.cell));
+    const cell = MathUtils.clamp(wish, whole.cell - beyond.cell, Math.max(NEAREST * unit, whole.cell));
     // All of it is in the middle. The nearer, the farther beyond the land's edge one may look: at last, till the edge is
     // half way from the middle of the screen to its side.
     const near = 1 - whole.cell / cell;
@@ -167,12 +175,24 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
   }
 
   /** How far a view is beyond what is allowed without `beyond`. */
-  function excess(of: View): { x: number; z: number } {
+  function excess(of: View): View {
     const kept = beyond;
-    beyond = { x: 0, z: 0 };
+    beyond = NOT_BEYOND;
     const held = within(of);
     beyond = kept;
-    return { x: Math.abs(of.x - held.x), z: Math.abs(of.z - held.z) };
+    return { x: Math.abs(of.x - held.x), z: Math.abs(of.z - held.z), cell: Math.max(0, held.cell - of.cell) };
+  }
+
+  /** As far as where it goes and where it is ask for; there, only as far as it still is (`step`). */
+  function goBeyond(to: View, go: () => void): void {
+    const [there, here] = [excess(to), excess(view)];
+    beyond = {
+      x: Math.max(there.x, here.x),
+      z: Math.max(there.z, here.z),
+      cell: Math.max(there.cell, here.cell),
+    };
+    go();
+    if (!flight) beyond = there;
   }
 
   function place(next: View): void {
@@ -396,7 +416,7 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     open(isNew) {
       stop();
       dropFingers();
-      beyond = { x: 0, z: 0 };
+      beyond = NOT_BEYOND;
       const goal = homeView();
       if (isNew && !calm && goal !== whole) {
         place(whole);
@@ -405,10 +425,18 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     },
     goHome: () => fly(homeView()),
     showWhole: () => fly(whole),
-    showTitle(isAtOnce) {
-      beyond.x = ((room.right - room.left) * SQRT3) / whole.cell;
-      const go = isAtOnce ? this.set : fly;
-      go({ ...whole, x: whole.x - beyond.x });
+    showTitle(isAtOnce, words) {
+      let to = whole;
+      if (words) {
+        // Between what is over the land and what is under it, and no nearer than in a game.
+        const own = wholeView(bounds, free.width, Math.max(1, height - words.top - words.bottom));
+        const cell = Math.min(own.cell, whole.cell);
+        const lower = (words.top - words.bottom - (room.top - room.bottom)) / 2;
+        to = { ...own, cell, z: own.z - (lower * SQRT3) / cell / Math.sin(TILT) };
+      }
+      const aside = ((room.right - room.left) * SQRT3) / to.cell;
+      to = { ...to, x: to.x - aside };
+      goBeyond(to, () => (isAtOnce ? this.set(to) : fly(to)));
     },
     reveal(x, z, above) {
       const to = flight?.to ?? view;
@@ -428,7 +456,7 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
     },
     arrange(ask) {
       const start = flight?.to ?? view;
-      beyond = { x: 0, z: 0 };
+      beyond = NOT_BEYOND;
       let to = within(start);
       // The lean of the view makes a move on the screen not quite the same everywhere, so it is asked again from there.
       for (let i = 0; ask && i < 5; i++) {
@@ -439,11 +467,7 @@ export function createRig(bounds: Bounds, { home, calm, heightAt }: RigOptions):
         const ground = SQRT3 / to.cell;
         to = { ...to, x: to.x - x * ground, z: to.z - (y * ground) / Math.sin(TILT) };
       }
-      // As far as where it goes and where it is ask for; there, only as far as it still is (`step`).
-      const [there, here] = [excess(to), excess(view)];
-      beyond = { x: Math.max(there.x, here.x), z: Math.max(there.z, here.z) };
-      fly(to, 0, true);
-      if (!flight) beyond = there;
+      goBeyond(to, () => fly(to, 0, true));
     },
     letGo() {
       dropFingers();

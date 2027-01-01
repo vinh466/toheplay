@@ -73,22 +73,31 @@ const levelWith = (isIt: (level: Level) => boolean): Level => {
   return found;
 };
 
-/** An island of the second chapter that nobody has touched, with those before it held. */
-const untouched = (id: string) => () => saveOf(newGame(levelWith((level) => level.id === id)));
-
 const hasPoison = ({ towers }: Level): boolean => towers.includes('poison');
 
 const canRun = (kind: EnemyKind): boolean => ENEMIES[kind].deed?.does === 'runs';
 
+/** Of every island but the first: nobody has touched it, `<id>`, and its last wave at its fullest, `<id>-dot-cuoi`. */
+const ofEach: readonly (readonly [string, () => unknown])[] = LEVELS.slice(1).flatMap((level) => [
+  [level.id, () => saveOf(newGame(level))],
+  [
+    `${level.id}-dot-cuoi`,
+    () =>
+      saveOf(
+        playedTo(
+          level,
+          ({ wave, foes, shots }) => wave === level.waves.length && foes.length >= 10 && shots.length > 0,
+        ),
+      ),
+  ],
+]);
+
 /** Each scene by its name. */
 export const MOMENTS: Readonly<Record<string, () => unknown>> = {
+  ...Object.fromEntries(ofEach),
+
   /** An island nobody has touched: no tower, no wave. */
   'dao-moi': () => saveOf(newGame(levelWith(() => true))),
-
-  /** The three lands that are larger than a phone: a spiral up a hill, three bridges, and a gorge. */
-  'doi-bac-thang': untouched('doi-bac-thang'),
-  'song-cau': untouched('song-cau'),
-  'hem-nui': untouched('hem-nui'),
 
   /** The fifth wave of the first island, with a crowd on the road and towers that shoot. */
   'giua-dot': () =>

@@ -137,7 +137,7 @@ export const FONTS = {
   letter: { size: 34, isBold: true },
 } as const satisfies Readonly<Record<string, Font>>;
 
-const EDGE = 8;
+export const EDGE = 8;
 export const GAP = 6;
 /** A tile of the map as a button: from its middle to a corner. Its width is nine tenths of its height. */
 export const TILE = 25.5;

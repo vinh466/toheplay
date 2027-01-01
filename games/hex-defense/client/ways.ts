@@ -4,6 +4,7 @@ import type { WebGLRenderer } from 'three';
 import type { Level } from '../rules/level.ts';
 import { islandsOf, isUnderWay, nextAfter, offerOf } from './campaign.ts';
 import type { Hud } from './hud/hud.ts';
+import { wordsOfTitle } from './hud/title.ts';
 import type { Glass } from './hud/where.ts';
 import type { Living } from './living.ts';
 import type { Menus, MenusOf } from './menus.ts';
@@ -121,7 +122,7 @@ export function createWays(of: WaysOf): Ways {
       }
       if (screen === 'play') voyage.rest();
       const { view } = play().scene;
-      if (screen === 'title' && from !== 'settings') view.showTitle(from === 'islands');
+      if (screen === 'title' && from !== 'settings') view.showTitle(from === 'islands', wordsOfTitle(glass));
       // A new land is seen from high above first, and so is one that lay behind the title.
       const isAbove = isFromAbove || !isUnderWay(state);
       if (screen === 'play' && (from === 'islands' || from === 'end') && isAbove) view.goHome();
