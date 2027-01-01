@@ -2,13 +2,17 @@
 // and seen of it is left out; the screens, the play and the save are the real ones.
 import type { JsonValue, Session } from '@toheplay/game-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isTouched } from '../client/campaign.ts';
 import { startGame } from '../client/game.ts';
 import { readSave, type Save, writeSave } from '../client/save.ts';
 import { standIns } from '../client/scene/pieces.ts';
+import { LAMPS } from '../content/lamps.ts';
 import { FIRST_LEVEL, LEVELS, levelById } from '../content/levels.ts';
-import { command, type State, start } from '../rules/game.ts';
+import { TOWERS, type TowerKind } from '../content/units.ts';
+import { command, type State, start, step } from '../rules/game.ts';
 import type { Level } from '../rules/level.ts';
-import type { Options } from '../rules/options.ts';
+import { formsFor, type Options } from '../rules/options.ts';
+import { spots } from './bot.ts';
 import { element, withoutBrowser } from './elements.ts';
 
 const { page, still } = vi.hoisted(() => {
@@ -21,7 +25,7 @@ vi.mock('../client/scene/scene.ts', async () => {
   const { element } = await import('./elements.ts');
   return {
     createRenderer: () => still({ domElement: element() }),
-    createScene: () => still({ view: still(), loadForms: async () => false }),
+    createScene: () => still({ view: still(), loadForms: async () => false, loadLight: async () => false }),
   };
 });
 vi.mock('../client/hud/hud.ts', async () => {
@@ -69,7 +73,7 @@ interface Saved {
   readonly grade?: string;
 }
 /** Starts it with a save, as the hub gives one back. */
-function begin(lastSave?: unknown) {
+function begin(lastSave?: unknown, more: object = { levels: LEVELS }) {
   let saved = lastSave;
   const session = {
     ...{ lastSave, locale: 'vi', muted: true, insets: { top: 0, right: 0, bottom: 0, left: 0 } },
@@ -77,7 +81,8 @@ function begin(lastSave?: unknown) {
       saved = JSON.parse(JSON.stringify(next));
     },
   };
-  startGame({ session: still(session) as unknown as Session, root: element(), pieces: standIns(), levels: LEVELS });
+  const basics = { session: still(session) as unknown as Session, root: element(), pieces: standIns() };
+  startGame({ ...basics, ...more } as Parameters<typeof startGame>[0]);
   return {
     press: page.press,
     says: (id: string) => page.things.find((thing) => thing.id === id)?.says,
@@ -138,6 +143,53 @@ describe('the rules of the next game', () => {
     press('speed');
     expect(saved().game).toEqual(start(LEVEL, { ...own, grade: 'easy' }));
   });
+});
+
+/** The longest save of a level: of a game played with what it pays, or with the dearest tower on every free cell. */
+function longest(level: Level, isFilled: boolean): { readonly save: JsonValue; readonly game: State } {
+  const game = start(level, { ...(level.options && { forms: 2 }) });
+  const places = spots(level.map);
+  // It goes on to its end.
+  game.lives = 9999;
+  const build = (isRich: boolean) => {
+    for (const [i, at] of places.entries()) {
+      const kind = level.towers[i % level.towers.length] as TowerKind;
+      if (isRich) game.gold = [100_000];
+      if (!command(level, game, { type: 'build', player: 0, ...at, kind }) || !isRich) continue;
+      for (const _ of TOWERS[kind]) command(level, game, { type: 'upgrade', player: 0, ...at });
+      const [form] = formsFor(kind, game.options);
+      if (form) command(level, game, { type: 'form', player: 0, ...at, form });
+      command(level, game, { type: 'aim', player: 0, ...at, aim: 'strongest' });
+    }
+  };
+  if (isFilled) build(true);
+  const lamps = Object.fromEntries(LEVELS.map(({ id }) => [id, LAMPS]));
+  let most = '';
+  while (game.phase === 'ready' || game.phase === 'wave') {
+    if (game.phase === 'ready') {
+      if (!isFilled) build(false);
+      command(level, game, { type: 'wave', player: 0 });
+    }
+    step(level, game);
+    if (game.step % 100 !== 0 || !isTouched(game)) continue;
+    const text = JSON.stringify(savedWith({ game, lamps }));
+    if (text.length > most.length) most = text;
+  }
+  const save = JSON.parse(most);
+  return { save, game: save.game };
+}
+
+describe('a game on a level that comes after the start', () => {
+  for (const level of LEVELS)
+    for (const isFilled of [false, true])
+      it(`goes on however long its save is: ${level.id}, ${isFilled ? 'a tower on every free cell' : 'played'}`, async () => {
+        const { save, game } = longest(level, isFilled);
+        const { press, says, saved } = begin(save, { levels: [FIRST_LEVEL], all: async () => LEVELS });
+        await vi.waitFor(() => expect(says('go')).toMatch(/^Chơi tiếp\. /));
+        press('go');
+        press('pause');
+        expect(saved().game).toEqual(game);
+      });
 });
 
 describe('how one builds', () => {

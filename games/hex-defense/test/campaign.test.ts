@@ -360,7 +360,7 @@ describe('a save of a version to come', () => {
     expect(at({ share: 0.5, deep: { of: [1, { by: 1e300 }] }, best: 7 })).toMatchObject({ best: 7 });
     expect(Object.keys(at({ share: 0.5, deep: { of: [1, { by: 1e300 }] } }))).toHaveLength(7);
     // Far too much for this game's share: then only what is known here is kept, and that is whole.
-    const much = at({ log: 'x'.repeat(17_000) });
+    const much = at({ log: 'x'.repeat(50_000) });
     expect(much).toMatchObject({ version: 3, game: null, speed: 4, settings: later.settings, lamps: later.lamps });
     expect(much).not.toHaveProperty('log');
   });
