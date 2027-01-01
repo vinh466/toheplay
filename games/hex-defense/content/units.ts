@@ -1,7 +1,7 @@
 // Every number of the game that is a matter of taste, but for a level's own (levels/): towers and enemies. Whole
-// numbers only. Times are in steps (20 a second), distances in 1024ths of a cell. A new tower or enemy is a new line
-// here and a look in client/scene/looks.ts. A changed number is a changed game: raise RULES (rules/level.ts), and let
-// the lab try it (tools/balance.ts).
+// numbers only. Times are in steps (20 a second), distances in 1024ths of a cell. A new tower or enemy has a recipe
+// (docs/guides/recipes/). A changed number is a changed game: raise RULES (rules/level.ts), and let the lab try it
+// (tools/balance.ts).
 import { UNIT } from '../rules/hex.ts';
 
 export const STEPS_PER_SECOND = 20;
@@ -95,7 +95,7 @@ export const LIGHT = {
   keep: cells(2),
 } as const satisfies Readonly<Record<string, number>>;
 
-/** What an enemy does besides walking (rules/deeds.ts). A new deed is a line here and a function there. */
+/** What an enemy does besides walking. A new deed is a line here; what it has to answer is asked by rules/deeds.ts. */
 export type Deed =
   /**
    * Each time one of `parts` equal parts of its health is lost, the last when it falls, `count` of another kind come out
@@ -122,7 +122,6 @@ export interface Enemy {
   readonly gold: number;
   /** Lives lost when it reaches the keep. */
   readonly harm: number;
-  /** Who has one is a boss: it is named a wave ahead, and its health is told for all to see. */
   readonly deed?: Deed;
 }
 
@@ -144,7 +143,9 @@ export const ENEMIES: Readonly<Record<EnemyKind, Enemy>> = {
     deed: { does: 'runs', below: 50, pace: 200 },
   },
 };
-export const isBoss = (kind: EnemyKind): boolean => ENEMIES[kind].deed !== undefined;
+/** Who is named a wave ahead, leads it in, and has its health told for all to see. */
+const BOSSES: readonly EnemyKind[] = ['mother', 'boulder'];
+export const isBoss = (kind: EnemyKind): boolean => BOSSES.includes(kind);
 
 /** What selling gives back, in percent of everything spent on the tower. */
 export const SELL_PERCENT = 70;

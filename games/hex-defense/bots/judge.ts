@@ -15,7 +15,7 @@ import {
   type TowerKind,
   type TowerLevel,
 } from '../content/units.ts';
-import { calledBy } from '../rules/deeds.ts';
+import { calledBy, speedOf } from '../rules/deeds.ts';
 import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { inTheDark, isNight } from '../rules/light.ts';
@@ -159,12 +159,6 @@ const lineOf = (kind: EnemyKind): Line => {
   const { health, armour } = ENEMIES[kind];
   return health >= ENEMIES.brute.health ? 'large' : armour > ENEMIES.brute.armour ? 'armour' : 'crowd';
 };
-
-/** How fast one of a kind walks its road, over all: who runs at the end of it walks about half of it before. */
-function speedOf(kind: EnemyKind): number {
-  const { speed, deed } = ENEMIES[kind];
-  return deed?.does === 'runs' ? (2 * speed * deed.pace) / (100 + deed.pace) : speed;
-}
 
 /**
  * How much of the circle of a hit is full of enemies, in its half widths: 2 in the middle of a column, 1 at its head,

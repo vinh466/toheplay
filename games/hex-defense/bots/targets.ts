@@ -154,3 +154,33 @@ export const TARGETS: readonly Target[] = [
     missed: each(({ minutes }) => (minutes < 5 || minutes > 20) && `${minutes}`),
   },
 ];
+
+/**
+ * What is missed and left for now; why is in the plan's log of 2026-12-30 (td-balance). Written down here by whoever
+ * answers for the balance, with the reason, and never by the one whose level misses it.
+ */
+export const KNOWN_MISSES: Readonly<Record<string, readonly string[]>> = {
+  'the good player always wins (98 of 100)': ['3.2 bon-cua: 66', '3.4 hai-cang: 96'],
+  'the weak player wins 85 at "Dễ", but for the last chapter': ['3.2 bon-cua: 65', '3.4 hai-cang: 75'],
+  'the good player wins at least 60 of 100 at "Khó"': ['3.2 bon-cua: 25'],
+  'good wins at least as often as ordinary, and ordinary as weak': ['3.2 bon-cua: 66, 70, 4'],
+  // The waves of the first level with last forms are for a third time what bows alone hold in fewer than half of the games;
+  // now frost alone does in more, and cannons alone hold it at "Khó", which comes with the level's neighbours.
+  'from the second level on, one kind alone wins at most half as often for the ordinary player as all do': [
+    '2.3 duong-tach: frost 46',
+  ],
+  // More health does not mend it: cannons alone win none only at 200 percent, and there the ordinary player wins none either.
+  'from the second level on, one kind alone never wins at "Khó"': ['2.3 duong-tach: cannon 40, frost 20'],
+  'a game takes 5 to 20 minutes': ['1.1 dao-nho: 4.1', '3.2 bon-cua: 4.9'],
+};
+
+/** What these levels miss: what is new, what we know of, and what is listed as known and is missed no more. */
+export function missesOf(all: readonly Measure[]): { fresh: string[]; known: string[]; gone: string[] } {
+  const missed = TARGETS.flatMap(({ name, missed }) => missed(all).map((line) => `${line} (${name})`));
+  const listed = Object.entries(KNOWN_MISSES).flatMap(([name, lines]) => lines.map((line) => `${line} (${name})`));
+  return {
+    fresh: missed.filter((line) => !listed.includes(line)),
+    known: missed.filter((line) => listed.includes(line)),
+    gone: listed.filter((line) => !missed.includes(line)),
+  };
+}

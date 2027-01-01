@@ -11,6 +11,8 @@ import type { Level } from '../rules/level.ts';
 export const copy = copyFor('vi');
 /** The first land with all there is to build: one more than fits above a block. */
 export const FULL: Level = { ...FIRST_LEVEL, towers: Object.keys(TOWERS) as TowerKind[] };
+/** As many as the page promises room for, some of them twice while there are fewer kinds. */
+export const SIX: Level = { ...FULL, towers: [...FULL.towers, ...FULL.towers].slice(0, 6) };
 export const trials = { worthOf: () => ({ crowd: 7.4, armour: 1.6, large: 0.4 }) };
 export const free = (level: Level) => level.map.cells.filter(({ ground }) => ground === 'grass');
 /** With a tower of the middle level on a cell, or none. */

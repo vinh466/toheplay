@@ -839,3 +839,9 @@ Append-only. Newest last.
   and Sonnet each made the same small game from one paragraph. Both finished; what stood in their way was ours.
 - **2027-01-01. A new game is one command** (`pnpm new-game`): the template is a game that conformance checks, its shell and
   its colours are imports, and no file outside its folder names it by hand.
+- **2027-01-01. An island, an enemy and a tower have a page to follow** ([`easy-to-extend`](packets/easy-to-extend.md)).
+  Sonnet added an enemy for 63,000 tokens in 4 minutes and a tower for 81,000 in 10, both green at the first hand-over
+  and inside their lane; neither is kept, for the stop holds. An island took it 126,000 and an hour, and three targets
+  were still missed: that one is not cheap yet. What misled it is mended; whether it is enough, a next trial shows.
+- **2027-01-01. A new miss of the balance is found by `pnpm check`,** no longer by CI alone. What is known and left stands
+  beside the targets (`bots/targets.ts`), and only who answers for the balance writes there.

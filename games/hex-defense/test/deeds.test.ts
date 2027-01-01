@@ -206,7 +206,7 @@ describe('a save', () => {
       const { state, boss } = struck(levelWith(kind), 1000);
       const saved = (done: number) => ({ ...state, foes: [{ ...boss, done }] });
       const most = timesOf(kind);
-      expect(most > 0, kind).toBe(isBoss(kind));
+      expect(most > 0, kind).toBe(ENEMIES[kind].deed !== undefined);
       expect(isState(saved(most), levelWith(kind)), kind).toBe(true);
       expect(isState(saved(most + 1), levelWith(kind)), kind).toBe(false);
     }

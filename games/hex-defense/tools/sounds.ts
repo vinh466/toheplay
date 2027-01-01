@@ -27,7 +27,8 @@ const rpg = (name: string): string => `kenney-rpg/${name}.ogg`;
 const bells = (rate: number, notes: readonly number[], apart: number): readonly Layer[] =>
   notes.map((note, i) => ({ file: 'kenney-impact/impact_bell_heavy_001.ogg', rate: rate * note, at: i * apart }));
 
-export const RECIPES: Readonly<Record<EffectName, Recipe>> = {
+/** Who has none here sounds like another (`like` in effects.ts). */
+export const RECIPES: Readonly<Partial<Record<EffectName, Recipe>>> = {
   // A string lets go, and something light is away.
   'shot-arrow': {
     layers: [

@@ -1,10 +1,11 @@
-// A moment of a game, drawn by the game's own scene without its HUD: for pictures.ts, in a browser.
+// A moment of a game, drawn by the game's own scene without its HUD: for pictures.ts and look.ts, in a browser.
 import { readPieces } from '../client/scene/reader.ts';
 import { createRenderer, createScene } from '../client/scene/scene.ts';
 import type { FormId } from '../content/forms.ts';
 import { LEVELS } from '../content/levels.ts';
 import type { TowerKind } from '../content/units.ts';
 import { command, newGame, step } from '../rules/game.ts';
+import type { Hour, Level, Wave } from '../rules/level.ts';
 import { everyMonster } from '../test/everyone.ts';
 
 /** So many of the last steps are drawn, for a picture begins with towers that look nowhere. */
@@ -25,12 +26,20 @@ export interface Moment {
   readonly x: number;
   readonly z: number;
   readonly cell: number;
+  /** Night, if nothing is said. */
+  readonly hour?: Hour;
+  /** Who comes in place of the level's own wave. */
+  readonly comes?: Wave;
+  /** Without what a small picture loses. */
+  readonly isExact?: boolean;
 }
 
 /** The picture, in base 64, and its kind. */
 export async function paint(moment: Moment, models: string): Promise<string> {
-  const level = LEVELS.find(({ id }) => id === moment.level);
-  if (!level) throw new Error(`no level ${moment.level}`);
+  const found = LEVELS.find(({ id }) => id === moment.level);
+  if (!found) throw new Error(`no level ${moment.level}`);
+  const { comes } = moment;
+  const level: Level = comes ? { ...found, waves: found.waves.map(() => comes) } : found;
   const { width, height, x, z, cell } = moment;
   const land = await readPieces(Uint8Array.from(atob(models), (letter) => letter.charCodeAt(0)).buffer);
   const pieces = { ...land, monsters: await everyMonster() };
@@ -40,7 +49,7 @@ export async function paint(moment: Moment, models: string): Promise<string> {
   state.lives = 1000;
   const renderer = createRenderer();
   const scene = createScene(renderer, { map: level.map, season: level.look.season, pieces, onSky: () => {} });
-  scene.setHour('night');
+  scene.setHour(moment.hour ?? 'night');
   await Promise.all([scene.loadLight(), scene.loadForms()]);
   scene.resize(width, height);
   scene.view.set({ x, z, cell });
@@ -63,6 +72,6 @@ export async function paint(moment: Moment, models: string): Promise<string> {
   // A bar over each head says how hurt it is; that is for who plays.
   for (const foe of state.foes) foe.health = foe.maxHealth;
   scene.draw(state, 0.5, now + LONG / 2, undefined);
-  const picture = renderer.domElement.toDataURL('image/webp', 0.86);
+  const picture = renderer.domElement.toDataURL(moment.isExact ? 'image/png' : 'image/webp', 0.86);
   return picture.split(',')[1] as string;
 }

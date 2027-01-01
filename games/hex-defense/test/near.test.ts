@@ -15,7 +15,7 @@ import type { State } from '../rules/game.ts';
 import { type Hex, hexKey, lengthSquared, UNIT } from '../rules/hex.ts';
 import type { Level } from '../rules/level.ts';
 import { roadPoint } from '../rules/map.ts';
-import { copy, FULL, free, lookingAt, stateOf } from './cell.ts';
+import { copy, FULL, free, lookingAt, SIX, stateOf } from './cell.ts';
 import { pieces, sceneOn } from './drawing.ts';
 import { levelOn } from './lands.ts';
 import { sketches } from './sketches.ts';
@@ -296,7 +296,7 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
       }
   });
 
-  it('fits on small and low glasses too, in every size', () => {
+  it('fits on small and low glasses too, in every size, with six towers to choose from', () => {
     const glasses = [
       [320, 568, true],
       [360, 640, true],
@@ -310,11 +310,11 @@ describe('what stands at a chosen cell', { timeout: 60_000 }, () => {
       for (const size of SETTINGS.size.options)
         for (const way of WAYS) {
           const glass = glassOf(width, height, isTouch, size);
-          const { choose } = chooser(FULL, glass, way);
-          free(FULL).forEach((cell, i) => {
+          const { choose } = chooser(SIX, glass, way);
+          free(SIX).forEach((cell, i) => {
             if (i % 4 !== 0) return;
             for (const isBuilt of [false, true]) {
-              const { own, block } = choose(stateOf(FULL, cell, isBuilt), cell, i);
+              const { own, block } = choose(stateOf(SIX, cell, isBuilt), cell, i);
               const faults = wrong(own(isBuilt ? 'act-raise' : 'act-cannon'), glass, block, way);
               if (faults.length > 0)
                 found.push(`${width} × ${height} ${size} ${way} ${hexKey(cell)} ${isBuilt}: ${faults.join(', ')}`);

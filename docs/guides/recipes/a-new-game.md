@@ -49,8 +49,8 @@ types of `Shell` in `packages/game-ui/src/shell/index.ts`: menu, pause, sound, s
 - **Something waits** (two cards turn back after a second): stop it in `pause`, go on in `resume`, and let a save taken
   in between open well.
 - **`readonly` lists in the state** do not fit `shell.save`: leave `readonly` out of `State`.
-- **A picture drawn in code:** put SVG into `innerHTML` or a file. `createElementNS` needs an address with `http:`, and no
-  game may hold one.
+- **A picture drawn in code:** put SVG into `innerHTML` or a file. `createElementNS` needs an address with `http:`, and
+  no game may hold one.
 - **A dog-eared look:** things to touch are 44 px at least, round or softly cornered, with no edges drawn; what comes
   and goes does it softly (`shell.turn`, a transition), and not at all for who asked for less motion.
 
@@ -69,9 +69,17 @@ writes the save to `scenes/peek.json`: read the answer there, and delete the fil
 
 ## 6. Your lane
 
-You change `games/<id>/` and `docs/product/games/<id>.md`; `pnpm new-game` and `pnpm install` wrote the rest. If you need
-a change in `packages/`, `apps/`, `scripts/` or another game, or a test there fails: stop, and say what is missing. Never
-change a check so that it passes.
+`pnpm lane a-new-game <id>` says whether you left it. You write in your game's folder and on its page; `pnpm new-game`
+and `pnpm install` wrote the rest. If you need more, or a test elsewhere fails: stop, and say what is missing.
+
+```lane
+games/<id>/**
+docs/product/games/<id>.md
+pnpm-lock.yaml
+.env.example
+deploy/helm/toheplay/ci/values.yaml
+deploy/cluster/values.yaml
+```
 
 Hand over in at most fifteen lines: what the game is; the last lines of the two checks; the pictures' paths; what you
 decided by yourself; what you did not check.

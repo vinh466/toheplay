@@ -35,7 +35,6 @@ import {
   TOWERS,
   type TowerKind,
 } from '../content/units.ts';
-import { calledBy } from '../rules/deeds.ts';
 import { type Foe, type GameEvent, newGame, type State } from '../rules/game.ts';
 import { type Hex, hexKey, UNIT } from '../rules/hex.ts';
 import { MAX_CELLS } from '../rules/land.ts';
@@ -71,17 +70,6 @@ function actorsOn(map: GameMap, { plain = false, calm = false } = {}) {
 }
 
 describe('the looks', () => {
-  it('are one for each enemy, but that who is called looks like who calls', () => {
-    const kinds = Object.keys(ENEMIES) as EnemyKind[];
-    const fileOf = (kind: EnemyKind) => ENEMY_LOOKS[kind].file.href;
-    const alike = kinds.flatMap((one, i) =>
-      kinds.slice(i + 1).flatMap((other) => (fileOf(one) === fileOf(other) ? [[one, other] as const] : [])),
-    );
-    expect(alike.length).toBeGreaterThan(0);
-    for (const [one, other] of alike)
-      expect([calledBy(one)?.kind, calledBy(other)?.kind], `${one}, ${other}`).toContain(calledBy(one) ? other : one);
-  });
-
   it('are one for each level of a tower', () => {
     for (const kind of KINDS) expect(TOWER_LOOKS[kind].forms, kind).toHaveLength(TOWERS[kind].length);
   });

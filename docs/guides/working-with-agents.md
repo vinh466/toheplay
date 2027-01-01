@@ -34,6 +34,23 @@ packet [easy-to-extend](../plans/p3-mvp/packets/easy-to-extend.md)). So:
 - **Its work is checked by machines, then read once.** Its report is not proof: a claim that matters is run again.
 - **Before a recipe is handed out,** a weak agent has tried it, in a worktree nobody merges; what it cost is in the log.
 
+## Handing out a recipe
+
+1. **The spec has the thing, in numbers.** If not, that is the first step, and the strong agent's.
+2. **A worktree of its own,** from `main`. It has no `.env` and nobody else's files:
+
+   ```sh
+   git worktree add .claude/worktrees/<name> -b <name> origin/main
+   cd .claude/worktrees/<name> && pnpm install --offline
+   ```
+
+3. **One sentence, to an agent started there** (`opencode`, or `claude --model sonnet`): "Build the enemy Hopper for Hex
+   Defense. Begin with AGENTS.md. Commit nothing, and hand over as the recipe says." It needs a shell, for a recipe is
+   mostly commands; the workers of `pnpm crew` have none, and are for reading and for plain edits.
+4. **Then, in this order:** `pnpm lane <recipe> <name>` (nothing outside), `pnpm check` (green), the pictures it names
+   (somebody looks), one reading of the change. What is wrong twice becomes a test.
+5. **A draft pull request,** ready when that is done. `main` takes nothing that is not green.
+
 ## Side by side
 
 When several workers build at once `[A]`:

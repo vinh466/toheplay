@@ -18,6 +18,8 @@ export interface Recording {
   readonly takes: readonly [Take, ...Take[]];
   /** How loud, against the others; 1 as recorded. */
   readonly gain?: number;
+  /** How fast, against what was recorded: 2 is an octave higher. So one recording can be two sounds. Default: 1. */
+  readonly rate?: number;
   /** How many of it at the same time. Default: 3. */
   readonly most?: number;
   /** The shortest time between two of it, in milliseconds. Default: 40, for two at once are only one that is louder. */

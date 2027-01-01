@@ -157,7 +157,7 @@ export function createSound<Name extends string = never, LoopName extends string
         from,
         lasts,
         gain: gain * (recording.gain ?? 1),
-        rate,
+        rate: rate * (recording.rate ?? 1),
         isKept: recording.isKept,
       });
     },

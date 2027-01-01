@@ -149,24 +149,30 @@
   },
   {
     "folder": "quaternius-monsters",
-    "name": "Ultimate Monsters, six of them",
+    "name": "Ultimate Monsters, nine of them",
     "author": "Quaternius",
     "page": "https://quaternius.com/packs/ultimatemonsters.html",
     "licence": "CC0-1.0",
     "read": "2026-12-30",
     "files": {
+      "alien.glb": "9eb262825e32ce95207243890a980ff4722e6fd6c443ef62aac520e3bc996310",
       "blue-demon.glb": "6a8e743deba6f43f0f9b1e702016b04ddba1d3bf73b7101d2c86d64ae526f87c",
       "dino.glb": "19b9a3841ebfd7595da9cd595b74e231da29730fe8030a2d17a021bc26b563ef",
+      "ghost.glb": "4ed7656e2155d47b7d5fe08f31a7e764d79255f477d90040e4472552d7d5ac68",
       "green-blob.glb": "31c46edd6306e4ab21bec4608b41003baa74f430f27d357b90c9b6401d88a584",
       "green-spiky-blob.glb": "ad5e8b1cdf8c0d328b4b44537d3da8fa98119a9a99fb6163e2f325dbb8bbecc1",
+      "mushnub.glb": "04614a9d0db2a00d17cd85f4ef9c54e19cd3692530c0724b46809aa928e161e9",
       "pink-slime.glb": "34bb111a7931bb957f992e127d71fac321aaeea1bdcc7da56fa5aba55c83d783",
       "yeti-blob.glb": "20aaa4fc5fc3b9fe30b6109f88061f2d6f49e03b26a51ebee08f50bd1c26caaf"
     },
     "stated": {
+      "alien.glb": "https://poly.pizza/m/sUTLXji0aL",
       "blue-demon.glb": "https://poly.pizza/m/S7jYW6Amye",
       "dino.glb": "https://poly.pizza/m/wuerCFCWNR",
+      "ghost.glb": "https://poly.pizza/m/Iip30bDHmu",
       "green-blob.glb": "https://poly.pizza/m/y4kJh8EeYS",
       "green-spiky-blob.glb": "https://poly.pizza/m/IoWG5F9WUc",
+      "mushnub.glb": "https://poly.pizza/m/LWKmS30Xxl",
       "pink-slime.glb": "https://poly.pizza/m/AyP8sQmDLh",
       "yeti-blob.glb": "https://poly.pizza/m/S1E7idPFhe"
     }
