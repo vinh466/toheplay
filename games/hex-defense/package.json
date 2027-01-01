@@ -15,6 +15,7 @@
     "balance": "node tools/balance.ts",
     "bake": "node tools/bake-all.ts",
     "list": "node tools/list.ts",
+    "island": "node tools/island.ts",
     "studio": "node tools/studio.ts",
     "engines": "node test/engines.ts && node test/looking.ts && node test/studio.ts && node tools/measure.ts",
     "engines:same-and-cost": "node test/engines.ts && node tools/measure.ts",

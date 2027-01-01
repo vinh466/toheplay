@@ -345,12 +345,12 @@ describe('the view', () => {
       const copy = copyFor('vi');
       const words = title({ does: 'play', land: 'Ngã ba đêm', wave: 0, waves: 8, note: '' }, copy);
       const islets = withIslets(map).cells.filter((cell) => !map.byKey.has(hexKey(cell)));
-          for (const [width, height, isTouch, insets] of GLASSES.filter(([w, h]) => w !== h)) {
+      for (const [width, height, isTouch, insets] of GLASSES.filter(([w, h]) => w !== h)) {
         const glass = { width, height, insets, measure: measureOf(width, height, isTouch, 'auto') };
         const placed = stand(words, { glass, widthOf, copy, pages: new Map(), placers: [PLACE_TITLE] });
         const { scene } = sceneOn(map);
-      scene.resize(width, height, roomFor(glass), glass.measure);
-      scene.view.showTitle(true);
+        scene.resize(width, height, roomFor(glass), glass.measure);
+        scene.view.showTitle(true);
         for (const { q, r } of islets) {
           const { x, z } = toWorld(q, r);
           // All of it: its shore, and the tree on it.

@@ -51,6 +51,14 @@ const NAMES: readonly (readonly [land: string, vi: string, en: string, hint: str
   ['ngoi-sao', 'Ngôi sao', 'The star', 'Năm cửa, một vòng xoáy quanh thành.', 'Five gates, one swirl.'],
 ];
 
+/** What a land to come is called on the game's page, and its one question. */
+export function textOf(land: string): LevelText | undefined {
+  const named = NAMES.find(([id]) => id === land);
+  if (!named) return undefined;
+  const [, vi, en, hint, hintEn] = named;
+  return { name: { vi, en }, hint: { vi: hint, en: hintEn } };
+}
+
 type Drawing = { readonly name: string; readonly map: Cells };
 
 /** The same level with somebody at the head of its first wave: for walks that are to meet a boss soon. */
