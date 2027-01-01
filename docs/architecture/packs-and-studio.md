@@ -35,9 +35,10 @@ Parts not in the code name the packet that brings them, in *italics*.
 | `format`, `version` | `thu-thanh/level`, and the version of this form | everyone, first |
 | `rules` | The version of the rules it was made for | game, server |
 | `id` | Its name in a list and in a save | everyone |
-| `hash` | SHA-256 of the whole file but this, `text` and `draft`, written in one fixed way | everyone |
+| `hash` | SHA-256 of the whole file but this, `text`, `grades` and `draft`, written in one fixed way | everyone |
 | `play` | What a game is made of, below | rules, scene |
 | `text` | Name and hint, Vietnamese and English | panels |
+| `grades` | If given, `easy` and `hard`: the enemies' health at "Dễ" and "Khó", in percent of the level's. A game carries its number with it, so another one changes no hash | rules |
 | `draft` | [The sketch](#a-sketch), if there is one. Only for editing; a build leaves it out, so no phone loads it | tool, Studio |
 
 | In `play` | How it is written |

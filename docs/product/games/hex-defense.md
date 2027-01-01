@@ -81,8 +81,12 @@ MVP, unless a line says otherwise.
   map allows it.
 - **Money** comes from each enemy that falls and from each wave cleared. There is no interest and no other currency.
 - **Lives:** 20. A level is won after its last wave, lost at 0.
-- **Three strengths** `[A]`: "Dễ", "Vừa" and "Khó" give the enemies 0.5, 1 and 1.5 times the level's health. Any of them
-  opens the next level.
+- **Three strengths** `[A]`: "Dễ", "Vừa" and "Khó", chosen on the island's plate before the start, each with one line on
+  what it means. "Vừa" at first, then what was chosen or played last; a game under way keeps its own. They give the
+  enemies half, all and one and a half of the level's health, or what [the lab](#balance) finds for that level. Any of
+  them opens the next level.
+- **Three lamps for a level:** the keep held; no life lost; held at "Khó". Where a game cannot win the third, its end does
+  not speak of it.
 - **Aim:** each tower takes the enemy nearest to the keep; frost first takes one that is not slowed yet and that it can
   hold. A player may choose the aim of a tower where the map allows it
   ([Q-054](../../questions.md#q-054-may-a-player-say-whom-a-tower-aims-at)) `[A]`: among nearest the
@@ -282,7 +286,8 @@ that gives the ordinary one its share of wins.
 | | Target | Now, on the five levels, the third with night and lamps, the fourth with a boss, the fifth with last forms, and on twelve trial lands by day, the gorge with a boss |
 | --- | --- | --- |
 | The ordinary bot at "Vừa" | from 95 of 100 on 1.1 down to 40 on 4.4, each chapter easier at first than the end of the last one; give or take 10 | 98 to 40 |
-| The weak bot at "Dễ", half the enemies' health | 85 and more, but for the last chapter | **not met:** 86 to 94 on three lands, 73 to 83 on eight, 43 to 63 on six, most of them where enemies come by two to four roads |
+| The weak bot at "Dễ" | 85 and more, but for the last chapter | 85 to 94 on the five levels, with 32 to 50% of the health. Of the lands **2.2, 3.2 and 3.4 miss it** with 82, 65 and 75 at a quarter of the health, the least that is tried |
+| The ordinary bot at "Khó" | 10 to 25, and the good one at least 60 | 15 to 21 and 96 to 100 on the five levels, with 123 to 204% of the health; on the lands 10 to 21, the good one 77 and more, but for **3.2: 25** |
 | The good bot at "Vừa" | always | 100, but for 3.4: 96 and 3.2: **66** |
 | One kind of tower, from 1.2 on | for the ordinary bot at most half as many wins as with all; for the good one none at "Khó" | at most half, but for **2.3, where frost alone wins 46 against 77**; at "Khó" none, but on 2.3 cannons alone 40 and frost alone 20 |
 | Every kind of tower | without it the good bot holds a tenth less, and the ordinary one wins a tenth less often | without bows 32% less, without cannons 34%, without frost 29%; the ordinary one keeps 12, 39 and 55 of 100 wins. **Lamps on 1.3:** without them the ordinary one wins 65 instead of 79, the good one holds 12% less. **Cannons on 1.4:** without them 44 instead of 72, with bows alone 2; the good one with bows alone 17 |
@@ -293,10 +298,9 @@ that gives the ordinary one its share of wins.
 **A boss costs lives, not the game** `[A]`: of 300 games of the ordinary bot she got through in 45 on 1.4 and 8 of those
 were still won; Đá Tảng in 85 on his gorge, 34 of them won.
 
-**"Khó" is not balanced yet** `[A]`: nothing in the game lets one choose a strength so far. In the lab, at one and a
-half times the health, the ordinary bot wins 20 of 100 on 1.3, 14 on 2.3, 2 on 1.2 and none on 1.4, where the good one
-wins 38 of 50. Fourteen small changes to 1.4 did not bring it near 15 without breaking another target. The packet that brings the
-choice (`td-content`) looks at it again, perhaps with less than 1.5.
+**What "Khó" does not reach** `[A]`: on 2.3 cannons alone still win 40 of 100 for the good bot, and frost alone 20. More
+health does not mend it: cannons alone win none only at twice the level's health, where the ordinary bot wins none
+either. It needs other waves.
 
 Bots compare; people decide. A level is done when someone has lost it once and wanted to try again. If last forms come,
 every level's number is found again with them.
@@ -598,7 +602,7 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture, by `gzip -9` | 220 kB gz | 209.0 | 209 |
+| Script before the first picture, by `gzip -9` | 220 kB gz | 209.7 | 210 |
 | Script beside and after it | – | 81: what reads the models 21, all screens after the first with the small map, a tower's panel, what it is worth and the ways between screens 32, damage and its figures 9, the last forms 6, for a level that has them, the sound 4, what moves the title 3, what shows a night 3, the levels after the first 3 | – |
 | Models | 500 kB gz | 233: land and towers 152, four monsters 58, two bosses 23, near and far; a level asks only for those it has; 407 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.33: all short sounds 0.26, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |

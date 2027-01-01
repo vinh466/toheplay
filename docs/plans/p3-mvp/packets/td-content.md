@@ -65,3 +65,17 @@ lab in [the architecture](../../../architecture/hex-defense.md#the-lab); the rep
 ## Report
 
 What each level asks and how it felt to play; the table of the lab; what was dropped; the look around.
+
+## As built: part A, three strengths (2027-01-01)
+
+- **What a player meets:** three words in one soft hollow on the island's plate, a stone that glides to the chosen one,
+  and a line on what it means. The title and the pause name "Dễ" or "Khó" beside the level. Another strength on the
+  island of the game under way asks before that game is given up.
+- **A2 is done otherwise:** the state holds the strength itself with its number, not a changed `strength` of the level.
+  At "Vừa" it holds nothing. The rules keep their version, and no level's hash changed.
+- **A3 and A4:** each of the five levels now meets both wishes; "Dễ" goes from 32 to 50% of the health, "Khó" from 123 to
+  204%. 1.4, which fourteen changes had not brought near, needed 123% and nothing else.
+- **Missed:** one kind of tower at "Khó" on 2.3, and "Dễ" on three trial lands
+  ([Balance](../../../product/games/hex-defense.md#balance)). 2.2 is one of them: to look at in part C.
+- **Cost:** 0.7 kB of the first script, 209.7 of 220.
+- **Not tried:** a real phone, a screen reader by ear.

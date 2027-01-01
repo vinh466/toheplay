@@ -819,3 +819,6 @@ Append-only. Newest last.
   walked through it there. An agent's pictures had shown mist that stood still: its held clock did not hold what the
   browser moves by itself. Both go together now (`apps/play/dev/player`). Three strengths (`td-content` A) begin, beside
   poison (B).
+- **2027-01-01. Three strengths stand** (`td-content` A): chosen on the island's plate, found for each level by the lab,
+  with a third lamp at "Khó". On the five levels the weak bot wins 85 to 94 of 100 at "Dễ", the ordinary one 15 to 21 at
+  "Khó" and the good one 96 to 100. Cannons alone still win 40 on 2.3 at "Khó"; more health does not mend that.
