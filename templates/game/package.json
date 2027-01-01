@@ -1,0 +1,26 @@
+{
+  "name": "@toheplay/game-template",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "toheplay": {
+    "savesAt": "#lamp-0"
+  },
+  "scripts": {
+    "build": "vite build && tohe-game-sw dist",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toheplay/game-sdk": "workspace:*",
+    "@toheplay/game-ui": "workspace:*",
+    "@toheplay/rules": "workspace:*"
+  },
+  "devDependencies": {
+    "@toheplay/game-kit": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

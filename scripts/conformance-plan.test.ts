@@ -60,9 +60,9 @@ test('a game that saves and does not say how is told what to write; one that doe
   const root = repository({ one: true });
   t.after(() => rmSync(root, { recursive: true }));
   writeFileSync(join(root, 'games/one/package.json'), '{}');
-  assert.throws(() => savesAt(root, 'one'), /games\/one saves, and nothing says how: give its package\.json/);
+  assert.throws(() => savesAt(root, 'games/one'), /games\/one saves, and nothing says how: give its package\.json/);
   writeFileSync(join(root, 'games/one/game.json'), JSON.stringify({ id: 'one', capabilities: [] }));
-  assert.equal(savesAt(root, 'one'), undefined);
+  assert.equal(savesAt(root, 'games/one'), undefined);
 });
 
 test('the self-test runs in CI, when something it depends on changed, and when git cannot tell', () => {

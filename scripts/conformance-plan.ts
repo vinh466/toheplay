@@ -40,17 +40,17 @@ export function gamesToCheck(root: string, named: readonly string[]): string[] {
  * The element the kit taps to make a game save, `toheplay.savesAt` of its package.json; a variant has its game's. The
  * kit taps it three times in a row, so it stays there and takes a touch whatever the first one did.
  */
-export function savesAt(root: string, id: string): string | undefined {
-  const own = JSON.parse(readFileSync(join(root, 'games', id, 'package.json'), 'utf8')) as {
+export function savesAt(root: string, folder: string): string | undefined {
+  const own = JSON.parse(readFileSync(join(root, folder, 'package.json'), 'utf8')) as {
     toheplay?: { savesAt?: string };
   };
-  const { capabilities } = JSON.parse(readFileSync(join(root, 'games', id, 'game.json'), 'utf8')) as {
+  const { capabilities } = JSON.parse(readFileSync(join(root, folder, 'game.json'), 'utf8')) as {
     capabilities?: readonly string[];
   };
   const selector = own.toheplay?.savesAt;
   if (!selector && capabilities?.includes('save')) {
     throw new Error(
-      `games/${id} saves, and nothing says how: give its package.json "toheplay": { "savesAt": "#<id>" }, an element ` +
+      `${folder} saves, and nothing says how: give its package.json "toheplay": { "savesAt": "#<id>" }, an element ` +
         'that makes it save when it is tapped, and can be tapped three times in a row',
     );
   }
@@ -71,7 +71,7 @@ export interface Build {
 export function gameBuilds(root: string, id: string): Build[] {
   const variants = join('games', id, 'variants');
   const names = existsSync(join(root, variants)) ? readdirSync(join(root, variants)).sort() : [];
-  const selector = savesAt(root, id);
+  const selector = savesAt(root, join('games', id));
   return [
     { id, dist: join('games', id, 'dist'), savesAt: selector },
     ...names.map((name) => {
@@ -81,6 +81,16 @@ export function gameBuilds(root: string, id: string): Build[] {
       return { id: (JSON.parse(readFileSync(manifest, 'utf8')) as { id: string }).id, dist, savesAt: selector };
     }),
   ];
+}
+
+/** What `pnpm new-game` copies (scripts/new-game.ts): checked as a game, so that a new one begins green. */
+export const TEMPLATE = 'templates/game';
+
+export function templateBuild(root: string): Build {
+  const dist = join(TEMPLATE, 'dist');
+  if (!existsSync(join(root, dist, 'game.json')))
+    throw new Error(`${dist} has no game.json: build it first (pnpm build)`);
+  return { id: 'template', dist, savesAt: savesAt(root, TEMPLATE) };
 }
 
 /** What `pnpm conformance` runs, in this order. */

@@ -15,11 +15,17 @@
       "types": "./dist/canvas/index.d.ts",
       "default": "./dist/canvas/index.js"
     },
-    "./hud.css": "./hud.css"
+    "./shell": {
+      "types": "./dist/shell/index.d.ts",
+      "default": "./dist/shell/index.js"
+    },
+    "./hud.css": "./hud.css",
+    "./soft.css": "./soft.css"
   },
   "files": [
     "dist",
-    "hud.css"
+    "hud.css",
+    "soft.css"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -27,7 +33,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@toheplay/rules": "workspace:*"
+    "@toheplay/game-sdk": "workspace:*",
+    "@toheplay/rules": "workspace:*",
+    "@toheplay/ui": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

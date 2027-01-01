@@ -73,7 +73,7 @@ test('what is written for more games is one host a line, and nothing else of the
 test('every game that saves says what to tap', () => {
   const silent = gamesIn(root).flatMap(({ id }) => {
     try {
-      savesAt(root, id);
+      savesAt(root, join('games', id));
       return [];
     } catch (error) {
       return [(error as Error).message];

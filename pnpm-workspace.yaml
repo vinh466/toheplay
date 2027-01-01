@@ -3,6 +3,7 @@ packages:
   - packages/*
   - games/*
   - tools/*
+  - templates/*
 
 allowBuilds:
   cpu-features: false

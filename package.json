@@ -22,6 +22,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "build": "turbo run build",
+    "new-game": "node scripts/new-game.ts",
     "dev": "turbo run build --filter='./packages/*' --output-logs=errors-only && node apps/play/dev/main.ts",
     "agent": "node apps/play/dev/agent.ts",
     "check": "node scripts/check.ts",
