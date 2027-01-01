@@ -22,9 +22,15 @@ const plain: TowerForm = {
   lampAt: 1,
 };
 
+/**
+ * What falls around it: half as strong as from a lamp, and cooler. By night a lit ground means that one strikes there with
+ * full force, and here it means nothing.
+ */
+const FAINT = new Color('#a6f096').multiplyScalar(0.5);
+
 export const poison: ShooterLook = {
   forms: [plain, plain, plain],
-  lamp: VENOM,
+  lamp: FAINT,
   kick: { back: 0, dip: 0.12 },
   shot: { shape: 'ball', size: 1, colour: VENOM, from: 1.6, arc: 0.5, halo: 1.3, burst: VENOM, chips: 5 },
   number: new Color('#d3f58a'),

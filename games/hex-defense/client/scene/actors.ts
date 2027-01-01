@@ -115,6 +115,9 @@ export function roomOn(map: GameMap): Readonly<Record<'towers' | 'foes' | 'shots
   return { towers, foes: MAX_WAVE, shots: 2 * towers, puffs: 2 * towers + MAX_WAVE };
 }
 
+/** Volleys, snow and bubbles are made of the same shapes as shots (workings.ts). Past it the rest is left out. */
+const MORE_SHOTS = 600;
+
 /** What the view adds to a picture. */
 export interface Eye {
   /** What a last form would do, while one looks at it, and what turns on the pale tower. */
@@ -208,8 +211,8 @@ export function createActors(
   const wayEdge = crowd(arrow(RIM), materials.flat, longest);
   const way = crowd(arrow(), materials.flat, longest);
   const shots: Record<ShotLook['shape'], Crowd> = {
-    ball: crowd(new SphereGeometry(0.13, 8, 6), materials.flat, room.shots),
-    bolt: crowd(new BoxGeometry(0.05, 0.05, 0.55), materials.flat, room.shots),
+    ball: crowd(new SphereGeometry(0.13, 8, 6), materials.flat, room.shots + MORE_SHOTS),
+    bolt: crowd(new BoxGeometry(0.05, 0.05, 0.55), materials.flat, room.shots + MORE_SHOTS),
   };
   // A light that runs over the ground: nobody is hidden by it.
   const puffs = crowd(wave(), materials.glowing, room.puffs);
@@ -440,7 +443,7 @@ export function createActors(
     setSimple: sparks.setFew,
     learn(file) {
       workings ??= file.createWorkings({
-        ...{ ...materials, map, at, dim, calm, pieces, most: room.foes },
+        ...{ ...materials, map, at, dim, calm, pieces, shots, most: room.foes },
         ...{ show, own: (one) => owned.push(one) },
         crowdOf: crowd,
         shotOf: (form) => file.FORM_LOOKS[form].shot,
