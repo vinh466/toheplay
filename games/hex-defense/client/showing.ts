@@ -72,6 +72,8 @@ export function createShowing(needs: ShowingOf): Showing {
   let isMinor = false;
   /** A step of the lesson stands on the glass. */
   let isTaught = false;
+  /** The line that `things` put on the glass last. */
+  let said = '';
   /** The land went on since it was last looked at. Once it rests, a step of the lesson looks for its place again. */
   let isAdrift = false;
   let isMarked = true;
@@ -96,9 +98,11 @@ export function createShowing(needs: ShowingOf): Showing {
 
   function things(): readonly Thing[] {
     const over = menus.things(message);
+    said = message;
     if (over) return over;
     const taught = taughtNow();
     isTaught = taught !== undefined;
+    said = taught?.text ?? line();
     const { level, state, scene, seeing, acting, small, smallRatio } = play();
     const { waves, look } = level;
     const { wave, phase, lives, gold } = state;
@@ -106,7 +110,7 @@ export function createShowing(needs: ShowingOf): Showing {
       {
         ...{ lives, wave, phase, speed: speed(), gold: gold[me] ?? 0, waves: waves.length },
         ...{ isBook: acting.isBook, isStill: menus.isStill, isLooking: menus.isLooking },
-        note: taught ? '' : line(),
+        note: taught ? '' : said,
         hourOf: (n) => hourOf(look, n),
         coming: waves[wave]?.groups ?? [],
         leaderOf: (n) => leaderOf(level, n),
@@ -131,6 +135,8 @@ export function createShowing(needs: ShowingOf): Showing {
     const block = acting.chosen && !isOver ? scene.blockAt(acting.chosen, acting.forms()) : undefined;
     hud.near(block, settings.get('where'));
     hud.show(things(), isOver);
+    // Seeing all of the land can end a step of the lesson, and nothing else tells who only hears it.
+    board.note(said);
     acting.placed();
     small?.show(state, scene.view);
   }

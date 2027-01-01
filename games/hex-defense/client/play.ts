@@ -130,6 +130,7 @@ export function createPlay({ renderer, level, pieces, ground, calm, isAwake, ...
     page.late()?.createSmallMap(map, look.season, {
       ...{ left: left - SMALL_EDGE, top: top - SMALL_EDGE, wide, high },
       place: ({ q, r }) => toWorld(q, r),
+      leads: (now) => leadsOf(level, now),
       go: (place, isFirst) => {
         if (!isAwake()) return;
         if (isFirst) scene.view.fly(place);
