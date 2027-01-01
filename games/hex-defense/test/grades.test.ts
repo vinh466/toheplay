@@ -317,9 +317,13 @@ describe('choosing on the plate of an island', () => {
           .join(' ') ?? '';
       expect(told.includes('· Khó')).toBe(begun === 'hard');
     }
-    const { menus, find } = await open({ grade: 'easy' });
+    const { seen, menus, find } = await open({ grade: 'easy' });
     menus.turnTo('title');
     expect(find('go')?.says).toBe('Chơi. Đảo nhỏ · Dễ');
+    // Before the first wave too: there is no wave to tell it with.
+    Object.assign(seen.state, { wave: 0, grade: { id: 'hard', percent: 150 } });
+    menus.turnTo('pause');
+    expect(find('title')?.says).toBe('Tạm dừng. Khó. ');
   });
 
   it('promises the third lamp only where it does not burn yet', async () => {

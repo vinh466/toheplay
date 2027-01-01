@@ -259,8 +259,9 @@ export function createMenus(needs: MenusOf): Menus {
     } else if (performance.now() - askedAt > SURE_MS) act();
   }
 
-  /** The strength of a game, after what it is told with. "Vừa" goes without saying. */
-  const gradeNamed = (id: GradeId): string => (id === 'middle' ? '' : ` · ${TITLE_WORDS[locale].grades[id]}`);
+  /** What the strength of a game is called where it is told. "Vừa" goes without saying. */
+  const gradeNamed = (id: GradeId): string | undefined =>
+    id === 'middle' ? undefined : TITLE_WORDS[locale].grades[id];
 
   /** What a thing of the open screen says of itself. */
   const saidOf = (id: string): string => things('')?.find((thing) => thing.id === id)?.says ?? '';
@@ -287,7 +288,7 @@ export function createMenus(needs: MenusOf): Menus {
     }
     const { does, level: land } = offerOf(levels, lamps, level, state);
     const named = gradeNamed(does === 'on' ? gradeIn(state) : now().grade);
-    const called = `${land.text?.name[locale] ?? ''}${named}`;
+    const called = [land.text?.name[locale], named].filter(Boolean).join(' · ');
     return title({ does, land: called, wave: waveAt(level, state), waves, note: text }, copy);
   }
 

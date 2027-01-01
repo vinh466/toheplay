@@ -342,8 +342,8 @@ export function playing(now: Seen, copy: Copy): Thing[] {
 export interface Resting {
   readonly wave: number;
   readonly waves: number;
-  /** The strength of the game, as it follows the wave; nothing where it goes without saying. */
-  readonly named?: string;
+  /** The strength of the game; none where it goes without saying. */
+  readonly named?: string | undefined;
   readonly isMuted: boolean;
   /** The player asked for a new game, and was asked back whether this one may go. */
   readonly isSure: boolean;
@@ -351,9 +351,10 @@ export interface Resting {
   readonly trouble?: string | undefined;
 }
 
-export function pause({ wave, waves, named = '', isMuted, isSure, trouble }: Resting, copy: Copy): Thing[] {
+export function pause({ wave, waves, named, isMuted, isSure, trouble }: Resting, copy: Copy): Thing[] {
   const words = copy.pause;
-  const at = wave > 0 ? `${copy.waveOf(wave, waves)}${named}. ` : '';
+  const told = [wave > 0 && copy.waveOf(wave, waves), named].filter(Boolean).join(' · ');
+  const at = told && `${told}. `;
   const cell = (id: string, icon: Icon, name: string, tone: Tone = 'tile'): Thing => ({
     id,
     place: 'around',
