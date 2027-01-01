@@ -598,8 +598,8 @@ of 54 px on the longest road; and the trials of 2026-12-28 with free models on m
 
 | | Target | Today | Tried |
 | --- | --- | --- | --- |
-| Script before the first picture, by `gzip -9` | 220 kB gz | 207.5 | 209 |
-| Script beside and after it | – | 67: what reads the models 21, all screens after the first with the small map, what a tower is worth and the ways between screens 27, what moves the title 3, damage and its figures 8, the sound 4, what shows a night 3, the levels after the first 2 | – |
+| Script before the first picture, by `gzip -9` | 220 kB gz | 209.0 | 209 |
+| Script beside and after it | – | 81: what reads the models 21, all screens after the first with the small map, a tower's panel, what it is worth and the ways between screens 32, damage and its figures 9, the last forms 6, for a level that has them, the sound 4, what moves the title 3, what shows a night 3, the levels after the first 3 | – |
 | Models | 500 kB gz | 233: land and towers 152, four monsters 58, two bosses 23, near and far; a level asks only for those it has; 407 from a server that does not pack them, as ours | 360 for land and towers, near and far; 121 for five monsters and three bosses |
 | Sound | 1.5 MB | 1.33: all short sounds 0.26, for everybody; three loops of music 1.07, only for who turns the music on, one at a time | – |
 | Fonts | 70 kB | 46 | 67 |

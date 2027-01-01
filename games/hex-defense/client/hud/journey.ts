@@ -104,7 +104,10 @@ export function islands({ isles, picked, under, isSure, beyond, note }: Sailing,
   } else if (here.lamps.length > 0) sail = button('sail', 'again', words.again);
 
   const hint = here.isOpen ? here.hint : words.opens(nameOf(picked - 1));
-  const told = [words.place(picked + 1, isles.length), nameOf(picked), hint, lampsOf(here)].filter(Boolean).join('. ');
+  const told = [words.place(picked + 1, isles.length), nameOf(picked), hint, lampsOf(here)]
+    .filter(Boolean)
+    .map((part) => part.replace(/\.$/, ''))
+    .join('. ');
   return [
     { id: 'sea', place: 'ground', face: { as: 'page' }, ratio: 1 },
     small('back', 'corner', 'back', copy.close),
