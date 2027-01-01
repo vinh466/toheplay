@@ -82,3 +82,25 @@ What each level asks and how it felt to play; the table of the lab; what was dro
   ([Balance](../../../product/games/hex-defense.md#balance)). 2.2 is one of them: to look at in part C.
 - **Cost:** 0.8 kB of the first script, 209.8 of 220.
 - **Not tried:** a real phone, a screen reader by ear.
+
+## As built: part B, poison (2027-01-01)
+
+- **What it is:** a toadstool with a plum cap and lime spots, higher and with one more young one at its foot for each
+  level; known in grey at 44 px. Who is poisoned is paler and has two bubbles at the sides, never over the health bar.
+  By night its light is half that of the other towers, for it is no lamp. Its figures are smaller and duller than those
+  of a blow.
+- **B1:** it does not add up. Measured on 2.2 and 2.4 both ways: added up it was worth no more to many towers together,
+  and more to poison alone.
+- **One rule more than the packet asked** `[A]`: runners are not caught, as frost does not hold them. Without it poison
+  alone won 92 to 100 of 100 on the trial's 2.4; with it, none.
+- **B2, measured with two settings of the judge:** poison alone wins none. On 2.2 each other tower is still needed (without
+  it the good bot holds .51 to .78) and poison is wanted (.92; a tenth less was wished). **Missed on the trial's 2.4:**
+  cannon with frost, and poison, are two ways of equal worth, so each alone is enough there. Less reach or a higher price
+  did not mend it; the waves of the real level have to part them (part C).
+- **The second reader found eight things,** all mended. The worst: darts at enemies just before the keep never worked, so
+  a raise could make a tower worse; a broken save would have thrown instead of being refused; eight faults left the tests
+  green.
+- **What today's levels have of it:** nothing. Known games end as before, and the lab's record came out the same.
+- **Cost:** 1.2 kB of the first script, 211.0 of 220. Draws in the fullest picture 62 with every kind at once, 58 with the
+  enemies the busiest lands really have; limit 60.
+- **Not tried:** a real phone, the sounds by ear, script time after the join.
