@@ -1,8 +1,8 @@
 # Recipe: a new tower for Hex Defense
 
 A tower that shoots and differs by its numbers and its look. You write five short pieces; the types and the tests name
-each place that waits for one. Paths are from `games/hex-defense/`; a command in `code` stands for
-`pnpm --filter @toheplay/game-hex-defense <command>`.
+each place that waits for one. Paths are from `games/hex-defense/`. `look` stands for `pnpm --filter
+@toheplay/game-hex-defense look`; `pnpm check` and `pnpm lane` run at the root.
 
 ## 1. Before you begin
 
@@ -18,15 +18,16 @@ name in both languages. **Stop and say so** when
 ## 2. Numbers first
 
 1. `content/units.ts`: its name in `ShooterKind`, its three rows in `TOWERS`. A second is 20 steps: `wait` and `flight`
-   are in steps.
-2. `pnpm check`. It fails, and that is your list: `looks.ts`, `effects.ts` and `copy.ts`, each with the line. Every
-   error is yours.
+   are in steps. No game that is there changes by it, so `RULES` stays as it is.
+2. `pnpm check`. It fails, and that is your list: types name `looks.ts`, `effects.ts` and `copy.ts`, each with the line,
+   and some tests fail until the last step is done. Every error is yours.
 
 ## 3. What it looks like
 
 1. `client/scene/towers/<kind>.ts`: begin with a copy of the tower that is nearest to yours (`arrow.ts` turns to where
    it aims, `poison.ts` does not), and its line in `client/scene/looks.ts`. It stands on the stone foot of all
-   (`foot(to)`), and is built of the plain shapes in `client/scene/shapes.ts`. Its **outline** must be unlike the others'.
+   (`foot(to)`), and is built of the plain shapes in `client/scene/shapes.ts`. Its **outline** must be unlike the
+   others'.
 2. Each level is a little more than the one before: higher, or with one part more. `top` is its height; a test says when
    that is wrong.
 3. `chart` are two colours, for a light plate and a dark one. A test says when somebody who sees few colours would take
@@ -35,8 +36,8 @@ name in both languages. **Stop and say so** when
 
 ## 4. What it sounds like, and what is said of it
 
-1. `client/sound/effects.ts`: `shot-<kind>` and `lands-<kind>`, each `like` a sound that is there, at a `rate` of its own:
-   0.8 is heavier, 1.25 lighter. Make no recording.
+1. `client/sound/effects.ts`: `shot-<kind>` and `lands-<kind>`, each `like` a sound that is there, at a `rate` of its
+   own: 0.8 is heavier, 1.25 lighter. Make no recording.
 2. `client/ui/copy.ts`, in Vietnamese and in English: its name, one word, and one line about what it does, as short as
    those beside it: on a small phone there is no room for more.
 
@@ -56,8 +57,8 @@ is worth its price, the lab says then.
 
 ## 6. Your lane, and handing over
 
-`pnpm lane a-new-tower <kind>` says whether you left it. In these files only what is about your tower is yours. If a test fails
-that is not about it: stop, and say which.
+`pnpm lane a-new-tower <kind>` says whether you left it. In these files only what is about your tower is yours. If a
+test fails that is not about it: stop, and say which.
 
 ```lane
 docs/product/games/hex-defense.md
