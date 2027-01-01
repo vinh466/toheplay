@@ -28,7 +28,8 @@ Its row in [Enemies](../../product/games/hex-defense.md#enemies) must say, in nu
    brute 0.58), and its line in `client/scene/looks.ts`.
 3. `bake` makes its model. It stops at a part without a paint, and says which.
 4. `look <kind>` takes two pictures in a few seconds, by day and by night, between a walker and a brute. Open them: is
-   it told apart from both? `stride` a picture does not show: about 1.7 for who hops, 3.5 for who strides.
+   it told apart from both, and as large as `size` says? Arms that stand out count as its width: then raise `reach`, 1.1
+   for a ball, up to 1.6. `stride` a picture does not show: about 1.7 for who hops, 3.5 for who strides.
 
 ## 4. What is said of it
 
