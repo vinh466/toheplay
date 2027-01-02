@@ -7,7 +7,7 @@ import { clearHostCookie, createRouter } from '../../platform/http.ts';
 import { CODE_INPUT_MAX_LENGTH, normaliseCode } from './codes.ts';
 import type { IdentityContext, Limited } from './context.ts';
 import { getMe } from './devices.ts';
-import { checkUsername } from './invites.ts';
+import { checkUsername, createInvite } from './invites.ts';
 import { AVATARS } from './names.ts';
 import { deleteMe } from './profiles.ts';
 import {
@@ -38,6 +38,20 @@ const Username = z.string().max(USERNAME_INPUT_MAX_LENGTH).openapi({
 const Avatar = z.enum(AVATARS).openapi('Avatar');
 
 const Profile = z.object({ profileId: z.uuid(), username: z.string(), avatar: z.string() }).openapi('Profile');
+
+// Written out: an `extend` becomes an `allOf`, which the client's generator does not read.
+const Me = z
+  .object({
+    profileId: z.uuid(),
+    username: z.string(),
+    avatar: z.string(),
+    canInvite: z.boolean().openapi({ description: 'Whether this player may make invites (ADR-0022).' }),
+  })
+  .openapi('Me');
+
+const Invite = z
+  .object({ code: z.string(), expiresAt: z.iso.datetime() })
+  .openapi('Invite', { description: 'For one new person. The code is shown this once; only its MAC is stored.' });
 
 const SignInStarted = z
   .object({ url: z.url() })
@@ -155,8 +169,24 @@ const me = createRoute({
   tags: ['identity'],
   summary: "This device's profile.",
   responses: {
-    200: json(Profile, 'The profile this device holds.'),
+    200: json(Me, 'The profile this device holds.'),
     404: json(ErrorBody, '`not_found`: no valid device cookie, or the profile is gone.'),
+  },
+});
+
+const inviteRoute = createRoute({
+  method: 'post',
+  path: '/identity/invites',
+  tags: ['identity'],
+  summary: 'Make an invite for one new person, by a player the owner let invite (ADR-0022).',
+  request: body(Empty),
+  responses: {
+    201: json(Invite, 'Made.'),
+    403: json(ErrorBody, '`not_allowed`: this player may not invite; or `forbidden`, as on every POST.'),
+    404: json(ErrorBody, '`not_found`: no valid device cookie.'),
+    413: tooLarge,
+    429: tryLater,
+    503: unavailable,
   },
 });
 
@@ -248,6 +278,21 @@ export function identityRoutes(ctx: IdentityContext): OpenAPIHono {
       const profile = await getMe(ctx, c);
       if (profile === undefined) return c.json({ error: 'not_found' }, 404);
       return c.json(profile, 200);
+    })
+    .openapi(inviteRoute, async (c) => {
+      const outcome = await createInvite(ctx, c);
+      switch (outcome.kind) {
+        case 'created':
+          return c.json({ code: outcome.invite.code, expiresAt: outcome.invite.expiresAt.toISOString() }, 201);
+        case 'not_allowed':
+          return c.json({ error: outcome.kind }, 403);
+        case 'not_found':
+          return c.json({ error: outcome.kind }, 404);
+        case 'limited':
+          return c.json(limited(c, outcome), 429);
+        case 'unavailable':
+          return c.json({ error: 'unavailable' }, 503);
+      }
     })
     .openapi(deleteMeRoute, async (c) => {
       const username = parseUsername(c.req.valid('json').username);

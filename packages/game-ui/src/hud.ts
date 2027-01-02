@@ -28,7 +28,7 @@ const UNITS: readonly (readonly [size: number, unit: string])[] = [
  * (`812 345`), then in its own unit with up to two decimals (`12,48M`; a point in English). Digits are cut, never
  * rounded up, so it never shows more than the score is. The shortest form when nothing fits. From v1's kit.
  */
-export function formatCompact(value: number, maxChars: number, locale: 'vi' | 'en' = 'vi'): string {
+export function formatCompact(value: number, maxChars: number, locale: 'vi' | 'en' = 'en'): string {
   const full = formatScore(value);
   const own = UNITS.find(([size]) => value >= size);
   if (full.length <= maxChars || !own) return full;

@@ -38,7 +38,7 @@ Its row in [Enemies](../../product/games/hex-defense.md#enemies) must say, in nu
 
 ## 4. What is said of it
 
-`client/ui/copy.ts`: its name in Vietnamese and in English, one or two words, for a child, without threat. What stops it
+`client/ui/copy.ts`: its name in English and in Vietnamese, one or two words, for a child, without threat. What stops it
 is worked out from the numbers, and a test holds it against the page. If they do not agree, the row on the page is at
 odds with its own numbers: stop, and say it.
 

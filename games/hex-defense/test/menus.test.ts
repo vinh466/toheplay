@@ -24,7 +24,7 @@ function open(first: Screen) {
   /** What the buttons said each time they were told anew. */
   const drawn: string[][] = [];
   const menus = createMenus({
-    ...{ copy: copyFor('vi'), session: { muted: false, setMuted: () => {} }, first },
+    ...{ copy: copyFor('vi'), session: { muted: false, setMuted: () => {}, setLocale: () => {} }, first },
     settings: createSettings({ all: {}, maps: {} }, level.id, 'touch'),
     hud: { focus: () => true },
     now: () => ({

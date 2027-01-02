@@ -50,7 +50,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const hubWindow = options.hubWindow ?? window;
   const iframe = document.createElement('iframe');
   iframe.setAttribute('sandbox', GAME_SANDBOX);
-  iframe.setAttribute('title', game.title.vi);
+  iframe.setAttribute('title', game.title.en);
   iframe.dataset.game = game.id;
   iframe.className = 'game-frame';
   iframe.src = gameDocumentUrl(game, gameOrigin, hubOrigin);

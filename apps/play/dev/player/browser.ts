@@ -14,7 +14,7 @@ export const PHONE = {
   deviceScaleFactor: 1,
   isMobile: true,
   hasTouch: true,
-  locale: 'vi-VN',
+  locale: 'en-GB',
 } as const satisfies BrowserContextOptions;
 
 export type State = Exclude<BrowserContextOptions['storageState'], string | undefined>;

@@ -53,9 +53,9 @@ test('a game left in one way of playing waits there, through a reload and on ano
     await page.waitForTimeout(1_200);
   };
   const openWays = async () => {
-    await button('Tuỳ chọn').click();
-    await button('Kiểu chơi').click();
-    await expect(game.getByRole('dialog', { name: 'Kiểu chơi' })).toBeVisible();
+    await button('Options').click();
+    await button('Way of playing').click();
+    await expect(game.getByRole('dialog', { name: 'Way of playing' })).toBeVisible();
   };
 
   await page.goto(url(ID));
@@ -64,18 +64,18 @@ test('a game left in one way of playing waits there, through a reload and on ano
   const classic = (await kept())?.games.classic;
 
   await openWays();
-  await button('Chọn màn').click();
-  await button(/^Chặng 1, màn 1,/).click();
-  await expect(game.getByText('3 sao trong 20 nước, 2 sao trong 30 nước.')).toBeVisible();
-  await button('Chơi màn này').click();
-  await expect(game.getByRole('img', { name: /Mục tiêu: làm ra khối 256/ })).toBeVisible();
+  await button('Choose a level').click();
+  await button(/^Chapter 1, level 1,/).click();
+  await expect(game.getByText('3 stars within 20 taps, 2 stars within 30.')).toBeVisible();
+  await button('Play this level').click();
+  await expect(game.getByRole('img', { name: /Goal: make a 256/ })).toBeVisible();
   await move('journey');
   const journey = (await kept())?.games.journey;
   expect(journey?.level).toBe('c1-1');
 
   await openWays();
-  await button('Chơi hôm nay').click();
-  await expect(game.getByText('Nước 0/120')).toBeVisible();
+  await button("Play today's board").click();
+  await expect(game.getByText('Tap 0/120')).toBeVisible();
   await move('daily');
 
   // The three games are still there, each as it was left.
@@ -84,7 +84,7 @@ test('a game left in one way of playing waits there, through a reload and on ano
 
   // The game opens in the way it was left.
   await page.reload();
-  await expect(game.getByText('Nước 1/120')).toBeVisible();
+  await expect(game.getByText('Tap 1/120')).toBeVisible();
   expect((await kept())?.games).toEqual(all?.games);
 
   await expect
@@ -104,7 +104,7 @@ test('a game left in one way of playing waits there, through a reload and on ano
     const second = await other.newPage();
     await signInAs(second, profile.subject);
     await second.goto(url(ID));
-    await expect(second.frameLocator('iframe.game-frame').getByText('Nước 1/120')).toBeVisible();
+    await expect(second.frameLocator('iframe.game-frame').getByText('Tap 1/120')).toBeVisible();
     expect((await kept(second))?.games).toEqual(all?.games);
   } finally {
     await other.close();
@@ -124,27 +124,27 @@ test('a finished level says its stars, leads on, and takes no more moves', async
   await seedSave(backend, profile.id, ID, levelNearlyDone());
   await page.goto(url(ID));
   const game = page.frameLocator('iframe.game-frame');
-  await expect(game.getByText('Nước 18/20')).toBeVisible();
+  await expect(game.getByText('Tap 18/20')).toBeVisible();
   await lastTap(page);
 
-  const card = game.getByRole('dialog', { name: 'Xong chặng 1, màn 1!' });
+  const card = game.getByRole('dialog', { name: 'Chapter 1, level 1 done!' });
   await expect(card).toBeVisible();
-  await expect(card.getByRole('img', { name: '3 sao' })).toBeVisible();
+  await expect(card.getByRole('img', { name: '3 stars' })).toBeVisible();
   const kept = async () =>
     (await deviceRecord(page, profile.id, ID))?.data as Kept & { levels: Record<string, number> };
   expect((await kept()).levels).toEqual({ 'c1-1': 3, 'c1-2': 2 });
   expect((await kept()).games.journey).toBeNull();
 
   // The ways of playing go back to the card, which cannot be dismissed.
-  await card.getByRole('button', { name: 'Đổi kiểu chơi' }).click();
+  await card.getByRole('button', { name: 'Play another way' }).click();
   await page.keyboard.press('Escape');
   await expect(card).toBeVisible();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(card).toBeVisible();
 
-  await card.getByRole('button', { name: 'Màn tiếp theo' }).click();
-  await expect(game.getByText('Nước 0/30')).toBeVisible();
+  await card.getByRole('button', { name: 'Next level' }).click();
+  await expect(game.getByText('Tap 0/30')).toBeVisible();
   await expect.poll(async () => (await kept()).games.journey?.level).toBe('c1-2');
   await expect(game.locator('#board')).toBeFocused();
 });
@@ -155,11 +155,11 @@ test('a day is stamped after its last tap', async ({ page, backend }) => {
   await seedSave(backend, profile.id, ID, dailyNearlyDone(day));
   await page.goto(url(ID));
   const game = page.frameLocator('iframe.game-frame');
-  await expect(game.getByText('Nước 119/120')).toBeVisible();
+  await expect(game.getByText('Tap 119/120')).toBeVisible();
   await lastTap(page);
 
-  const card = game.getByRole('dialog', { name: 'Đã đóng dấu!' });
-  await expect(card.getByRole('img', { name: '2 sao' })).toBeVisible();
+  const card = game.getByRole('dialog', { name: 'Stamped!' });
+  await expect(card.getByRole('img', { name: '2 stars' })).toBeVisible();
   const kept = (await deviceRecord(page, profile.id, ID))?.data as { days: Record<string, number> };
   expect(kept.days).toEqual({ [day]: 2 });
 });

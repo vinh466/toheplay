@@ -37,16 +37,16 @@ test("the entry page and the hub load under the players' host's policy with no v
   const entry = await page.goto(`${origin}/`);
   expect(entry?.status()).toBe(200);
   expect(await entry?.headerValue('content-security-policy')).toBe(policy);
-  await expect(page.getByRole('link', { name: 'Vào chơi' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
   // The site's stylesheet is a file of its own, which style-src 'self' lets in: its button is styled.
   const styled = `rgb(${hexToRgb(TOKENS.light.brand).join(', ')})`;
-  await expect(page.getByRole('link', { name: 'Vào chơi' })).toHaveCSS('background-color', styled);
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCSS('background-color', styled);
 
   const hub = await page.goto(`${origin}/play/`);
   expect(hub?.status()).toBe(200);
   expect(await hub?.headerValue('content-security-policy')).toBe(policy);
   // No profile on this device: the hub's script ran and shows the entry flow.
-  await expect(page.getByRole('heading', { name: 'Vào Tò He' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tò He' })).toBeVisible();
   // The hub's worker registers under worker-src 'self'.
   await expect
     .poll(() => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration('/play/'))?.active)))

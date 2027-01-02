@@ -1,14 +1,11 @@
 ---
-// `/`: the entry page for invited players (packet K6b, C2). It handles no code: invite links land on
-// `/play/join`, which the hub serves. [A] Placeholder copy; the owner approves it in the pull request.
+// `/`: the door (ADR-0022). It says nothing of what is behind it, and handles no code: invite links land in the hub.
 import Page from '../layouts/Page.astro';
 ---
 
-<Page description="Tò He: những trò chơi nhỏ cho bạn bè được mời, chơi ngay trên trình duyệt.">
+<Page description="Tò He">
   <main>
     <h1>Tò He</h1>
-    <p>Những trò chơi nhỏ cho một nhóm bạn, chơi ngay trên trình duyệt điện thoại.</p>
-    <p>Chỉ dành cho người được mời. Không quảng cáo, không theo dõi.</p>
-    <p><a class="tohe-button tohe-primary" href="/play/">Vào chơi</a></p>
+    <p><a class="tohe-button tohe-primary" href="/play/">Sign in</a></p>
   </main>
 </Page>

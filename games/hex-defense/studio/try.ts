@@ -37,6 +37,7 @@ function sessionOf(): Session {
       muted = is;
       hear({ theme: 'light', muted, insets });
     },
+    setLocale: () => {},
     leave: () => tell({ type: 'leave' }),
     onBack: () => () => {},
     save: (data) => {

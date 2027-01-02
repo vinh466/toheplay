@@ -5,7 +5,7 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Transaction } from 'kysely';
 import { readHostCookie, setHostCookie } from '../../platform/http.ts';
-import type { IdentityContext, ProfileView } from './context.ts';
+import type { IdentityContext, MeView } from './context.ts';
 import { DAY_MS } from './context.ts';
 import { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE_SECONDS, newCredential, tokenHash } from './credential.ts';
 import type { IdentityTables } from './db.ts';
@@ -95,17 +95,22 @@ export async function resolveProfile(ctx: IdentityContext, c: Context, profileId
 }
 
 // getMe (§4.2 step 3): the device's profile, with the same bookkeeping; undefined without a valid device.
-export async function getMe(ctx: IdentityContext, c: Context): Promise<ProfileView | undefined> {
+export async function getMe(ctx: IdentityContext, c: Context): Promise<MeView | undefined> {
   const device = await authenticate(ctx, c);
   if (device === undefined) return undefined;
   const profile = await ctx.db
     .selectFrom('profiles')
-    .select(['id', 'username', 'avatar'])
+    .select(['id', 'username', 'avatar', 'can_invite'])
     .where('id', '=', device.profileId)
     .executeTakeFirst();
   if (profile === undefined) return undefined;
   await touchProfile(ctx, profile.id);
-  return { profileId: profile.id, username: profile.username, avatar: profile.avatar };
+  return {
+    profileId: profile.id,
+    username: profile.username,
+    avatar: profile.avatar,
+    canInvite: profile.can_invite,
+  };
 }
 
 // A device credential issued inside a transaction; the cookie is set only after it commits (setDeviceCookie).

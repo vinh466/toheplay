@@ -7,6 +7,7 @@
 // | redeemDevice   | `redeem:dev:<device id>`     | 10 / 600 s `[A]`  |
 // | usernameCheck  | `username_check:<invite id>` | 30 / 600 s `[A]`  |
 // | savePush       | `save_push:<profile id>`     | 60 / 600 s `[A]` (packet K11, V6) |
+// | inviteCreate   | `invite_create:<profile id>` | 20 / 1 day `[A]` (ADR-0022) |
 //
 // The table is created by identity's migration, so the limiters run with `tableCreated: true` and create nothing on
 // start. When the store cannot be reached, the caller answers 503 (fail closed).
@@ -29,6 +30,8 @@ export const USERNAME_CHECK_POINTS = 30;
 export const USERNAME_CHECK_WINDOW_SECONDS = 600;
 export const SAVE_PUSH_POINTS = 60;
 export const SAVE_PUSH_WINDOW_SECONDS = 600;
+export const INVITE_CREATE_POINTS = 20;
+export const INVITE_CREATE_WINDOW_SECONDS = 86_400;
 // Every key of the two redemption buckets starts with this; `limits reset` (§4.6) deletes them by it.
 export const REDEEM_KEY_PREFIX = 'redeem:';
 export const REDEEM_GLOBAL_KEY = 'global';
@@ -55,6 +58,8 @@ export interface IdentityLimiters {
   readonly usernameCheck: Limiter;
   // Keyed by the profile id; consumed by the `saves` module through IdentityModule.limitSavePush.
   readonly savePush: Limiter;
+  // Keyed by the profile id of who invites.
+  readonly inviteCreate: Limiter;
 }
 
 // The library calls `client.query({ text, values, name? })` and reads `rows` (and `rowCount` on delete). This adapter
@@ -116,5 +121,6 @@ export function createIdentityLimiters(db: Database): IdentityLimiters {
     redeemGlobal: createLimiter(db, 'redeem', REDEEM_GLOBAL_POINTS, REDEEM_WINDOW_SECONDS, false),
     redeemDevice: createLimiter(db, 'redeem:dev', REDEEM_DEVICE_POINTS, REDEEM_WINDOW_SECONDS, false),
     usernameCheck: createLimiter(db, 'username_check', USERNAME_CHECK_POINTS, USERNAME_CHECK_WINDOW_SECONDS, false),
+    inviteCreate: createLimiter(db, 'invite_create', INVITE_CREATE_POINTS, INVITE_CREATE_WINDOW_SECONDS, false),
   };
 }

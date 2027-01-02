@@ -4,13 +4,14 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { needsEntry } from '../sync/entry.ts';
 import { Waiting } from './delayed.tsx';
 import { ProfileContext, useWatchedProfile } from './use-profile.ts';
+import { gameAt } from './wanted-game.ts';
 
 export function Layout() {
   const state = useWatchedProfile();
   const { pathname } = useLocation();
-  if (state.loading) return <Waiting text="Đang tải…" />;
+  if (state.loading) return <Waiting text="Loading…" />;
   if (needsEntry(state.profile) && pathname !== '/join' && pathname !== '/auth') {
-    return <Navigate to="/join" replace />;
+    return <Navigate to="/join" replace state={{ game: gameAt(pathname) }} />;
   }
   return (
     <ProfileContext.Provider value={state}>

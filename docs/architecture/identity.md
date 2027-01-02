@@ -157,6 +157,7 @@ the system clock (§4.1).
 | `username` | `text` NOT NULL UNIQUE | §2.2, CHECK on the pattern **(K8b)** |
 | `avatar` | `text` NOT NULL | A key from the closed set `avatar-1` … `avatar-8` (K8 I5) `[A]`; random when the client sends none **(K8)** |
 | `account_mac`, `account_key_id` | `bytea` NOT NULL UNIQUE, `smallint` NOT NULL | The bound account (§3) **(M1)** |
+| `can_invite` | `boolean` NOT NULL, default `false` | Whether the player may make invites in the hub (§4.7); only the owner's command sets it [ADR-0022] |
 | `created_at`, `last_used_at` | `timestamptz` NOT NULL | `last_used_at` updated at most once per 24 h **(K8)** |
 
 - Index: `(last_used_at)` for retention.
@@ -169,7 +170,7 @@ the system clock (§4.1).
 | --- | --- | --- |
 | `id` | `uuid` PK | Shown to the owner to list and revoke; not a secret |
 | `code_mac`, `key_id` | `bytea` NOT NULL UNIQUE, `smallint` NOT NULL | §3 |
-| `label` | `text` NULL | The owner's note, at most 64 characters, shown only by the owner's commands `[A]` |
+| `label` | `text` NULL | The owner's note, at most 64 characters, shown only by the owner's commands `[A]`; `hub: <username>` for an invite made in the hub (§4.7) |
 | `created_at`, `expires_at` | `timestamptz` NOT NULL | `expires_at` = `created_at` + 7 days `[A]` [ADR-0009 §4] |
 | `consumed_at`, `consumed_profile_id` | `timestamptz`, `uuid` NULL | Set together when a sign-in creates a profile with it; no FK, so a deleted profile leaves a bare value |
 | `revoked_at` | `timestamptz` NULL | Set by the owner (§4.6) |
@@ -235,9 +236,9 @@ document. Every state change is a `POST` (§5.3). Every refusal is `{error: "<co
 strips dashes and spaces, then checks the length (20) before any database read. A wrong length is
 `400 {error: "invalid_request"}`, which reveals nothing and takes no rate point.
 
-**Links** `[A]`: an invite is delivered as `https://<players' host>/play/join#invite=<code>`. The code sits in the
-fragment, which the browser never sends to a server, so it reaches no edge or API log and no `Referer`. It can also be
-typed on `/play/join`. The site (`/`) never handles a code. The hub removes the fragment at once
+**Links** `[A]`: an invite is delivered as `https://<players' host>/play/join#invite=<code>`, or as
+`/play/<game id>#invite=<code>` to end in that game [ADR-0022]. The code sits in the
+fragment, which the browser never sends to a server, so it reaches no edge or API log and no `Referer`. The site (`/`) never handles a code. The hub removes the fragment at once
 (`history.replaceState`), and `/play` sets `Referrer-Policy: no-referrer` as a second layer (TH-39).
 
 ### 4.1 Sign in and enter
@@ -252,7 +253,7 @@ provider's discovery document on the first sign-in and keeps it; when the provid
 
 **On the hub, before the provider** (packet `identity-oidc`):
 
-1. With an invite (from the link or typed), the player picks a username: **check a username**
+1. With an invite (from the link), the player picks a username: **check a username**
    `checkUsername {code, username}` → `200 {available: boolean}`. It spends the redemption buckets like a sign-in with
    an invite (step 6), and gives the points back when the code is live. A dead code answers
    `400 {error: "invalid_or_expired"}`. Limit: `username_check:<invite id>` (§6). It reserves nothing. Only someone
@@ -308,7 +309,7 @@ as the hub received it (at most 2048 characters); the hub strips it from its add
 8. A lost answer is not replayed: the provider's code is spent, and the hub starts a new sign-in, which finds the
    account bound (step 5) [ADR-0012 §5].
 9. **On the hub** (`/play/auth`): the query goes to the finish whatever it holds, so a cancelled sign-in
-   (`?error=access_denied`) answers `sign_in_failed` like any other; `no_profile` asks for an invite; `username_taken`
+   (`?error=access_denied`) answers `sign_in_failed` like any other; `no_profile` says "This page is not available" and no more [ADR-0022]; `username_taken`
    offers the username screen again with the invite kept, and the next try goes through the provider again (its code
    is spent) `[A]`.
 
@@ -320,7 +321,7 @@ as the hub received it (at most 2048 characters); the hub strips it from its add
    "not_found"}` [v1 L401].
 2. The resolver is also the request's proof of use: it updates `devices.last_seen_at` and `profiles.last_used_at` at
    most once per 24 h and, when it updates the device, sets the cookie again with a fresh Max-Age (§5.2).
-3. **Me** `getMe {}` → `200 {profileId, username, avatar}` for the device's profile, with the same bookkeeping; `404
+3. **Me** `getMe {}` → `200 {profileId, username, avatar, canInvite}` for the device's profile, with the same bookkeeping; `404
    {error: "not_found"}` without a valid device. The hub calls it to learn whether this device still holds its
    profile.
 
@@ -374,10 +375,19 @@ naming what it did, never a code.
 | `invite create [--label <text>]` | Makes an invite code; prints its id, the link, and the expiry. The code is shown only here, once |
 | `invite list` | Lists the codes not yet consumed, revoked or expired: id, label, created, expires |
 | `invite revoke <id>` | Sets `revoked_at` on a live code |
+| `invite allow <username>`, `invite deny <username>` | Gives the player the right to make invites in the hub (§4.7), or takes it back; invites already made stay live |
 | `signout <username>` | For a lost or stolen device `[A]`: deletes every device holding the profile. The person signs in again on the devices they still have **(M1** drops the link codes it also deleted) |
 | `limits reset` | Deletes the rows of the redemption buckets (`redeem:%`), to let invited players in during an attack on the global bucket (§6) `[A]` |
 
 ADR-0012 §5 removed `recover`: a person who lost their devices signs in with their account.
+
+### 4.7 Invite from the hub
+
+`createInvite {profileId}` → `201 {code, expiresAt}` [ADR-0022]. The resolver of §4.2 comes first (`404`). Then, in this
+order: `403 {error: "not_allowed"}` when the profile's `can_invite` is off; one point of `invite_create:<profile id>` (§6),
+`429` when none is left; then the invite, the same row as the command's. The code is answered once and never logged. The
+hub makes the link of it (`/play/invite`); `canInvite` of `getMe` tells it whether to offer that, and the server asks
+again all the same.
 
 ## 5. Device credential and cookies
 
@@ -455,6 +465,7 @@ buckets are global, plus one per device for a request that carries a valid devic
 | Redemptions, all requests **(K8b)** | `redeem:global` | 30 / 600 s `[A]`. One point taken by every sign-in that uses an invite (§4.1 step 7) and every `checkUsername`, before the code is looked up; given back when the code is live | Every invite sign-in and check answers `429 {error: "try_later", retryAfter}` without checking the code, until the window ends |
 | Redemptions, one device **(K8b)** | `redeem:dev:<device id>` | 10 / 600 s `[A]`, only when the request has a valid device; taken before the global point, given back the same way | `429` for that device, without spending a global point |
 | Username checks per invite **(K8b)** | `username_check:<invite id>` | 30 / 600 s `[A]`; `checkUsername` and each `username_taken` | `429` |
+| Invites made in the hub | `invite_create:<profile id>` | 20 / 86 400 s `[A]`; each `createInvite` of a player who may (§4.7) | `429 {error: "try_later", retryAfter}` |
 | Save pushes **(K8)** | `save_push:<profile id>` | 60 / 600 s `[A]` ([K11](../plans/m0-walking-skeleton/packets/k11-save-sync.md) V6); used by `saves` through `IdentityModule.limitSavePush` ([save sync](contracts/save-sync.md)) | `429 {error: "try_later", retryAfter}` with `Retry-After` |
 
 - **Take first, give back on success.** A point is consumed before the code is looked up. The consume is one atomic

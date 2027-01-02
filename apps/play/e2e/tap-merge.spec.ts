@@ -84,28 +84,28 @@ test('from the shelf, offline and back, with the save synced', async ({ page, co
   test.slow();
   await join(page, backend);
   await page.goto(url(''));
-  await page.getByRole('link', { name: /Chạm Ghép/ }).click();
+  await page.getByRole('link', { name: /Tap Merge/ }).click();
   await expect(page).toHaveURL(url(ID));
   const game = frame(page);
   await expect(game.locator('#board')).toBeVisible();
   // A new player learns from the board: no menu first.
-  await expect(game.getByText('Chạm một khối có khối giống nó ở cạnh.')).toBeVisible();
+  await expect(game.getByText('Tap a block that touches one like it.')).toBeVisible();
   await expect.poll(() => moves(page)).toBe(0);
 
   await playByKeys(page);
   await settled(page);
   await playByKeys(page);
   await settled(page);
-  await expect(game.getByRole('img', { name: /Mục tiêu: ghép ra khối 4K/ })).toBeVisible();
+  await expect(game.getByRole('img', { name: /Goal: make a 4K/ })).toBeVisible();
   await expectSynced(page, backend);
 
   await context.setOffline(true);
   await playByKeys(page);
   await settled(page);
-  await game.getByRole('button', { name: 'Tuỳ chọn' }).click();
-  await game.getByRole('button', { name: 'Màu khối' }).click();
+  await game.getByRole('button', { name: 'Options' }).click();
+  await game.getByRole('button', { name: 'Block colours' }).click();
   await game.getByText('Neon').click();
-  await game.getByRole('button', { name: 'Xong' }).click();
+  await game.getByRole('button', { name: 'Done' }).click();
   await expect.poll(async () => (await kept(page))?.palette).toBe('neon');
   const offline = await kept(page);
   expect(offline?.games.classic.moves).toBe(3);
@@ -140,13 +140,13 @@ test('a finger merges a block, and a new game asks first', async ({ page, backen
   await expect.poll(() => moves(page)).toBe(1);
   await settled(page);
 
-  await game.getByRole('button', { name: 'Tuỳ chọn' }).click();
-  await game.getByRole('button', { name: 'Ván mới' }).click();
-  await expect(game.getByRole('dialog', { name: 'Bỏ ván này?' })).toBeVisible();
-  await game.getByRole('button', { name: 'Quay lại' }).click();
+  await game.getByRole('button', { name: 'Options' }).click();
+  await game.getByRole('button', { name: 'New game' }).click();
+  await expect(game.getByRole('dialog', { name: 'Leave this game?' })).toBeVisible();
+  await game.getByRole('button', { name: 'Back' }).click();
   expect(await moves(page)).toBe(1);
-  await game.getByRole('button', { name: 'Tuỳ chọn' }).click();
-  await game.getByRole('button', { name: 'Ván mới' }).click();
-  await game.getByRole('button', { name: 'Chơi ván mới' }).click();
+  await game.getByRole('button', { name: 'Options' }).click();
+  await game.getByRole('button', { name: 'New game' }).click();
+  await game.getByRole('button', { name: 'Start a new game' }).click();
   await expect.poll(() => moves(page)).toBe(0);
 });

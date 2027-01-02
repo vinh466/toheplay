@@ -1,5 +1,5 @@
 // The install card on the shelf (look §6, REQ-PLAY-007): one of three, chosen once on load; the install card can come
-// later, when the browser offers its prompt. Its buttons are quiet: on the shelf, brand is for Chơi (look §7, item 4).
+// later, when the browser offers its prompt. Its buttons are quiet: on the shelf, brand is for Play (look §7, item 4).
 // Copy: docs/architecture/look.md §6.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -10,8 +10,8 @@ import {
   installPrompt,
 } from '../install.ts';
 
-const TITLE = 'Cài Tò He';
-const LINE = 'Mở thẳng từ màn hình chính, như một app.';
+const TITLE = 'Install Tò He';
+const LINE = 'Opens from your home screen, like an app.';
 const COPIED_MS = 2_000;
 
 export function InstallCard() {
@@ -35,10 +35,10 @@ export function InstallCard() {
           <p>{LINE}</p>
           <div className="install-actions">
             <button type="button" onClick={() => void installPrompt.use()}>
-              Cài về máy
+              Install
             </button>
             <button type="button" onClick={close}>
-              Để sau
+              Not now
             </button>
           </div>
         </section>
@@ -58,24 +58,24 @@ function IphoneCard({ close }: { close: () => void }) {
       <p>{LINE}</p>
       <div className="install-actions">
         <button type="button" onClick={() => sheet.current?.showModal()}>
-          Xem cách cài
+          Show me how
         </button>
         <button type="button" onClick={close}>
-          Để sau
+          Not now
         </button>
       </div>
       <dialog ref={sheet} className="sheet" aria-labelledby="install-steps-title">
         <h2 id="install-steps-title">{TITLE}</h2>
         <ol>
           <li>
-            Bấm nút “Chia sẻ” của Safari: ô vuông có mũi tên chỉ lên, ở thanh dưới hoặc thanh trên tuỳ máy. Chưa thấy
-            thì bấm ⋯ trước.
+            Tap Safari’s “Share” button: a square with an arrow pointing up, in the bottom or the top bar. If you do not
+            see it, tap ⋯ first.
           </li>
-          <li>Chọn “Thêm vào Màn hình chính”. Kéo danh sách xuống nếu chưa thấy.</li>
-          <li>Bật “Mở dưới dạng ứng dụng web”, rồi bấm “Thêm”.</li>
+          <li>Choose “Add to Home Screen”. Scroll the list down if you do not see it.</li>
+          <li>Turn on “Open as Web App”, then tap “Add”.</li>
         </ol>
         <p className="sheet-note">
-          App trên màn hình chính không thấy những gì đã chơi bên Safari. Mở app rồi đăng nhập Google một lần nữa.
+          The app on your home screen does not see what you played in Safari. Open it and sign in with Google once more.
         </p>
         <button
           type="button"
@@ -85,7 +85,7 @@ function IphoneCard({ close }: { close: () => void }) {
             close();
           }}
         >
-          Đã hiểu
+          Got it
         </button>
       </dialog>
     </section>
@@ -94,7 +94,7 @@ function IphoneCard({ close }: { close: () => void }) {
 
 /**
  * The in-app card alone, for `/play/join` (Q-030): a player who opens an invite inside Zalo or Facebook sees it before
- * signing in, since Google may refuse an embedded browser. `link` is what **Chép link** copies.
+ * signing in, since Google may refuse an embedded browser. `link` is what **Copy link** copies.
  */
 export function InAppNotice({ link }: { link: string }) {
   const [facts] = useState(browserFacts);
@@ -118,11 +118,11 @@ function InAppCard({ link = location.href }: { link?: string }) {
   };
   return (
     <section className="install" aria-labelledby="install-title">
-      <h2 id="install-title">Mở bằng trình duyệt</h2>
-      <p>Bấm ⋯ ở góc trên, chọn mở bằng trình duyệt. Hoặc chép link rồi dán vào Chrome hay Safari.</p>
+      <h2 id="install-title">Open in a browser</h2>
+      <p>Tap ⋯ at the top and choose to open in a browser. Or copy the link and paste it into Chrome or Safari.</p>
       <div className="install-actions">
         <button type="button" onClick={() => void copy()} aria-live="polite">
-          {copied ? 'Đã chép' : 'Chép link'}
+          {copied ? 'Copied' : 'Copy link'}
         </button>
       </div>
     </section>

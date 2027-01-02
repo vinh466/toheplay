@@ -121,6 +121,7 @@ const session: Session = {
     hub.muted = muted;
     hub.tell();
   },
+  setLocale: () => {},
   leave: () => {
     hub.left += 1;
   },

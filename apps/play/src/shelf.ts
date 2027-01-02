@@ -5,7 +5,7 @@ import type { SaveRecord } from './store/types.ts';
 /** The letter on a tile without a picture: the title's first character, upper case. */
 export function tileLetter(title: string): string {
   const first = [...title.trim()][0] ?? '';
-  return first.toLocaleUpperCase('vi');
+  return first.toLocaleUpperCase('en');
 }
 
 /** A picture's URL, in the game's folder on its own origin, or `undefined` when the game has none. */
@@ -29,12 +29,12 @@ export function shelve(games: readonly HubGame[], records: readonly Pick<SaveRec
 
 const DAY_MS = 86_400_000;
 
-/** "Chơi hôm nay", "Chơi hôm qua", then the number of days, by the device's calendar. */
+/** "Played today", "Played yesterday", then the number of days, by the device's calendar. */
 export function playedLine(playedAt: number, now: number): string {
   const midnight = (time: number) => new Date(time).setHours(0, 0, 0, 0);
   // Rounded: a day with a clock change is not 24 hours long.
   const days = Math.max(0, Math.round((midnight(now) - midnight(playedAt)) / DAY_MS));
-  if (days === 0) return 'Chơi hôm nay';
-  if (days === 1) return 'Chơi hôm qua';
-  return `Chơi ${days} ngày trước`;
+  if (days === 0) return 'Played today';
+  if (days === 1) return 'Played yesterday';
+  return `Played ${days} days ago`;
 }

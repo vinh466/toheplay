@@ -2,8 +2,8 @@
 // throwaway PostgreSQL. The real code grant against the mock provider is sign-in-provider.int.test.ts.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { formatCode, newCode } from '../src/modules/identity/codes.ts';
+import { INVITE_LIFETIME_MS } from '../src/modules/identity/invites.ts';
 import { USERNAME_CHECK_POINTS } from '../src/modules/identity/limiter.ts';
-import { INVITE_LIFETIME_MS } from '../src/modules/identity/owner.ts';
 import {
   call,
   count,

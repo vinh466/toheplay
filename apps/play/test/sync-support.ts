@@ -145,7 +145,11 @@ export class FakeServer implements SyncApi, EntryApi {
     const scripted = this.script.me.shift();
     if (scripted) return scripted();
     if (!this.held) return fail(404, 'not_found');
-    return { ok: true, status: 200, body: { profileId: this.held, username: 'mai', avatar: 'avatar-1' } } as const;
+    return {
+      ok: true,
+      status: 200,
+      body: { profileId: this.held, username: 'mai', avatar: 'avatar-1', canInvite: false },
+    } as const;
   }
 
   async startSignIn() {

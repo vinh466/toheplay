@@ -374,7 +374,7 @@ export async function openHub(page: Page, servers: Servers, config: Partial<HubC
     saveBytes: 65536,
     seed: 2654435769,
     save: null,
-    locale: 'vi',
+    locale: 'en',
     muted: false,
     theme: 'light',
     insets: null,

@@ -21,9 +21,9 @@ One line each: tier, where the detail lives, source.
 
 MVP · [identity §4.1](../../architecture/identity.md#41-sign-in-and-enter) · ADR-0009 §4, ADR-0012 §2
 
-### REQ-IDENTITY-002: Invite codes are issued by the owner, single use, expire after 7 days, and travel in the URL fragment
+### REQ-IDENTITY-002: Invite codes are issued by the owner and by players the owner allows, single use, expire after 7 days, and travel in the URL fragment
 
-MVP · [identity §3.3](../../architecture/identity.md#33-invite_codes-k8b) · ADR-0009 §4
+MVP · [identity §3.3](../../architecture/identity.md#33-invite_codes-k8b) · ADR-0009 §4, ADR-0022
 
 ### REQ-IDENTITY-003: One person has one profile and one username, unique and not renamed at MVP
 
@@ -49,7 +49,7 @@ MVP · [identity §4.5](../../architecture/identity.md#45-delete-a-profile-reten
 
 MVP · [identity §6](../../architecture/identity.md#6-rate-limits) · ADR-0009 §4
 
-### REQ-IDENTITY-009: The owner manages invites, a profile's sign-out and the limits by command
+### REQ-IDENTITY-009: The owner manages invites, who may invite, a profile's sign-out and the limits by command
 
 MVP · [identity §4.6](../../architecture/identity.md#46-owner-commands-k8b) · ADR-0009 §4
 
@@ -64,3 +64,11 @@ MVP · [identity §4.1](../../architecture/identity.md#41-sign-in-and-enter) · 
 ### REQ-IDENTITY-012: A player can sign a device out
 
 MVP · [identity §4.3](../../architecture/identity.md#43-sign-out) · ADR-0012 §6
+
+### REQ-IDENTITY-013: A player the owner allows makes an invite in the hub, to the shelf or to one game
+
+MVP · [identity §4.7](../../architecture/identity.md#47-invite-from-the-hub) · ADR-0022
+
+### REQ-IDENTITY-014: Someone without an account sees only the name and the sign-in, and is told no more after it
+
+MVP · [Play hub: entering](../../architecture/play.md#entering) · ADR-0022

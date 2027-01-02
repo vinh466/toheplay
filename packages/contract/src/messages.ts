@@ -10,7 +10,7 @@ import { DEFAULT_SAVE_BYTES, MAX_SAVE_BYTES, PROTOCOL_VERSION } from './constant
 import { gameIdSchema, gameVersionSchema } from './manifest.ts';
 import { saveDataSchema } from './save-data.ts';
 
-/** The locales a game is told to use. */
+/** The locales a game is told to use. English is the first one; Vietnamese is the player's choice (ADR-0023). */
 export const LOCALES = ['vi', 'en'] as const;
 export type Locale = (typeof LOCALES)[number];
 
@@ -49,6 +49,7 @@ const saveFields = (saveBytes: number) => ({
 });
 const leaveFields = { tohe: marker, type: z.literal('leave') };
 const soundFields = { tohe: marker, type: z.literal('sound'), muted: z.boolean() };
+const languageFields = { tohe: marker, type: z.literal('language'), locale: z.enum(LOCALES) };
 const backedFields = { tohe: marker, type: z.literal('backed'), requestId, stay: z.boolean() };
 const initFields = {
   tohe: marker,
@@ -89,6 +90,7 @@ export function saveMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
 
 export const leaveMessageSchema = z.object(leaveFields);
 export const soundMessageSchema = z.object(soundFields);
+export const languageMessageSchema = z.object(languageFields);
 export const backedMessageSchema = z.object(backedFields);
 
 /** What the hub reads from a game whose save budget is `saveBytes`. */
@@ -99,6 +101,7 @@ export function createGameMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) 
     saveMessageSchema(saveBytes),
     leaveMessageSchema,
     soundMessageSchema,
+    languageMessageSchema,
     backedMessageSchema,
   ]);
 }
@@ -136,6 +139,7 @@ export function exactGameMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
     z.strictObject(saveFields(saveBytes)),
     z.strictObject(leaveFields),
     z.strictObject(soundFields),
+    z.strictObject(languageFields),
     z.strictObject(backedFields),
   ]);
 }
@@ -165,6 +169,7 @@ export type ReadyMessage = z.output<typeof readyMessageSchema>;
 export type SaveMessage = z.output<ReturnType<typeof saveMessageSchema>>;
 export type LeaveMessage = z.output<typeof leaveMessageSchema>;
 export type SoundMessage = z.output<typeof soundMessageSchema>;
+export type LanguageMessage = z.output<typeof languageMessageSchema>;
 export type BackedMessage = z.output<typeof backedMessageSchema>;
 /** A message a game sends. */
 export type GameMessage = z.output<ReturnType<typeof exactGameMessageSchema>>;

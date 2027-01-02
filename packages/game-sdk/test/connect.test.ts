@@ -431,6 +431,15 @@ describe('a game that holds the whole screen (ADR-0018)', () => {
     expect(session.insets).toEqual(sideways);
   });
 
+  it('tells the hub the language the player chose, and nothing when it is the one in use (ADR-0023)', async () => {
+    const { hub, session } = await connected();
+    session.setLocale(session.locale);
+    const other = session.locale === 'en' ? 'vi' : 'en';
+    session.setLocale(other);
+    await hub.send(settings);
+    expect(sent(hub)).toEqual([{ tohe: true, type: 'language', locale: other }]);
+  });
+
   it('has zeros from a hub that sends none', async () => {
     const { session } = await connected();
     expect(session.insets).toEqual(none);

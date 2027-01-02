@@ -98,6 +98,8 @@ describe('settings (ADR-0013)', () => {
         return () => listeners.delete(listener);
       },
       setMuted: (muted) => change({ ...value, muted }),
+      locale: () => 'en',
+      setLocale: () => {},
     };
     const change = (next: GameSettings) => {
       value = next;
@@ -117,6 +119,33 @@ describe('settings (ADR-0013)', () => {
     expect(frame.received[1]).toEqual({ tohe: true, type: 'settings', theme: 'dark', muted: false });
     s.controller.dispose();
     expect(listeners.size).toBe(0);
+  });
+});
+
+describe('the language (ADR-0023)', () => {
+  it('opens the game again in the language chosen in it, without counting a restart or saying one', async () => {
+    let locale: 'vi' | 'en' = 'en';
+    const settings: SettingsSource = {
+      current: () => ({ theme: 'light', muted: false }),
+      onChange: () => () => {},
+      setMuted: () => {},
+      locale: () => locale,
+      setLocale: (next) => {
+        locale = next;
+      },
+    };
+    const s = setup({ settings });
+    void s.controller.start();
+    const first = await s.handshake();
+    expect(first.init).toMatchObject({ locale: 'en' });
+    first.send({ tohe: true, type: 'language', locale: 'en' });
+    first.send({ tohe: true, type: 'language', locale: 'vi' });
+    await eventually(() => s.frames.length === 2);
+    const second = await s.handshake();
+    expect(second.init).toMatchObject({ locale: 'vi' });
+    expect(s.controller.restartCount).toBe(0);
+    expect(s.controller.getView()).toMatchObject({ kind: 'playing', restarted: false });
+    s.controller.dispose();
   });
 });
 

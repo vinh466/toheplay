@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { pino } from 'pino';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { OwnerCommandError } from '../src/modules/identity/index.ts';
-import { INVITE_LIFETIME_MS } from '../src/modules/identity/owner.ts';
+import { INVITE_LIFETIME_MS } from '../src/modules/identity/invites.ts';
 import {
   checkUsername,
   count,

@@ -33,11 +33,16 @@ export function createMenu(parent: HTMLElement, session: Session, options: MenuO
     options.onAgain();
   });
   again.id = 'again';
+  const language = button(words.language, () => session.setLocale(session.locale === 'en' ? 'vi' : 'en'));
+  language.id = 'language';
+  language.lang = session.locale === 'en' ? 'vi' : 'en';
   const leave = button(words.leave, () => session.leave());
   leave.id = 'leave';
   // The padding is the inner box's, so a click on the dialog itself is a click beside the sheet.
   const how = el('ul', 'tohe-how', ...options.how.map((line) => el('li', '', line)));
-  sheet.append(el('div', 'tohe-sheet-body', title, how, button(words.goOn, close, 'main'), again, sound, leave));
+  sheet.append(
+    el('div', 'tohe-sheet-body', title, how, button(words.goOn, close, 'main'), again, sound, language, leave),
+  );
   sheet.addEventListener('click', (event) => {
     if (event.target === sheet) close();
   });

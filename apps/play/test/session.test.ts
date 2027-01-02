@@ -87,7 +87,7 @@ describe('the handshake', () => {
       protocol: 1,
       seed: 7,
       save: { taps: 4 },
-      locale: 'vi',
+      locale: 'en',
       muted: false,
       theme: 'light',
     });

@@ -74,6 +74,17 @@ describe('the page settings (ADR-0013)', () => {
     expect(settings.current().muted).toBe(true);
   });
 
+  it('keeps the language on the device: English until the player chooses Vietnamese (ADR-0023)', () => {
+    for (const storage of ['kept', 'refused'] as const) {
+      const settings = pageSettings(stubWindow(storage === 'refused' ? { storage } : {}).win);
+      expect(settings.locale()).toBe('en');
+      settings.setLocale('vi');
+      expect(settings.locale()).toBe('vi');
+      settings.setLocale('en');
+      expect(settings.locale()).toBe('en');
+    }
+  });
+
   it('holds the sound setting for the page when storage is refused', () => {
     const settings = pageSettings(stubWindow({ storage: 'refused' }).win);
     expect(settings.current().muted).toBe(false);

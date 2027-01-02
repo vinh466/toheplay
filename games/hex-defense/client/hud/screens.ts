@@ -42,6 +42,7 @@ export function settings(
       const line = store.isOwn(id) ? words.own : about;
       return row(`set-${id}`, name, id === 'picture' && pace ? words.pace(pace) : line, value);
     }),
+    row('language', words.language, words.languageLine, words.languageName),
     row('scope', words.scope, words.scopeLine, scope === 'map' ? words.map : words.all),
     row('reset', words.back, words.reach, words.do, !store.changed),
   ];

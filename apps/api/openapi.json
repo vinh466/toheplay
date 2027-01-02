@@ -147,7 +147,7 @@
         },
         "required": ["code", "username"]
       },
-      "Profile": {
+      "Me": {
         "type": "object",
         "properties": {
           "profileId": {
@@ -159,9 +159,27 @@
           },
           "avatar": {
             "type": "string"
+          },
+          "canInvite": {
+            "type": "boolean",
+            "description": "Whether this player may make invites (ADR-0022)."
           }
         },
-        "required": ["profileId", "username", "avatar"]
+        "required": ["profileId", "username", "avatar", "canInvite"]
+      },
+      "Invite": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["code", "expiresAt"],
+        "description": "For one new person. The code is shown this once; only its MAC is stored."
       },
       "DeleteMe": {
         "type": "object",
@@ -627,13 +645,91 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Profile"
+                  "$ref": "#/components/schemas/Me"
                 }
               }
             }
           },
           "404": {
             "description": "`not_found`: no valid device cookie, or the profile is gone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identity/invites": {
+      "post": {
+        "tags": ["identity"],
+        "summary": "Make an invite for one new person, by a player the owner let invite (ADR-0022).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Made.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invite"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`not_allowed`: this player may not invite; or `forbidden`, as on every POST.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no valid device cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`too_large`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A rate limit (identity §6); Retry-After is set. The code was not checked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TryLater"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`unavailable`: the rate-limit store or the database cannot answer.",
             "content": {
               "application/json": {
                 "schema": {

@@ -5,7 +5,8 @@
 //   pnpm uat up        start what is there
 //   pnpm uat down      stop it and remove the containers; accounts and saves stay
 //   pnpm uat reset     remove every account and save; asks first
-//   pnpm uat invite    make an invite for a new player; `--label <text>`, or `list`, `revoke <id>`
+//   pnpm uat invite    make an invite for a new player; `--label <text>`, or `list`, `revoke <id>`;
+//                      `allow <username>` lets a player invite from the hub, `deny <username>` takes it back
 //   pnpm uat status    which commit runs, how it does, and what main has more
 //   pnpm uat logs      follow the logs; a service's name for one: api, web, games, db, idp, edge
 //
@@ -280,7 +281,7 @@ async function reset(): Promise<void> {
 
 function invite(args: readonly string[]): number {
   if (!stack.isUp()) throw new Error(`uat is down: ${place.command} up`);
-  const command = args[0] === 'list' || args[0] === 'revoke' ? args : ['create', ...args];
+  const command = ['list', 'revoke', 'allow', 'deny'].includes(args[0] ?? '') ? args : ['create', ...args];
   return stack.attach('exec', 'api', 'node', 'dist/identity-cli.js', 'invite', ...command);
 }
 

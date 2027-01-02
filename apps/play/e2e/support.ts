@@ -260,12 +260,16 @@ export function newSubject(): string {
 
 /**
  * What the person does at the mock provider (ADR-0012 §8): types the account's name on its login form and submits;
- * the provider sends the browser back to /play/auth, and the hub lands on the game list.
+ * the provider sends the browser back to /play/auth, and the hub lands on the shelf, or where `lands` says.
  */
-export async function loginAtProvider(page: Page, subject: string): Promise<void> {
+export async function loginAtProvider(
+  page: Page,
+  subject: string,
+  lands: RegExp | string = /\/play\/?$/,
+): Promise<void> {
   await page.locator('input[name="username"]').fill(subject);
   await page.locator('input[type="submit"]').click();
-  await expect(page).toHaveURL(/\/play\/?$/);
+  await expect(page).toHaveURL(lands);
 }
 
 export interface Joined {
@@ -283,9 +287,9 @@ export interface Joined {
 export async function join(page: Page, backend: Backend, username = newUsername()): Promise<Joined> {
   const invite = await backend.owner.createInvite({ label: 'e2e' });
   await page.goto(url(`join#invite=${invite.code.replaceAll('-', '')}`));
-  await page.getByLabel('Tên', { exact: true }).fill(username);
-  await expect(page.getByText('Tên này dùng được.')).toBeVisible();
-  await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(username);
+  await expect(page.getByText('This name is free.')).toBeVisible();
+  await page.getByRole('button', { name: 'Continue with Google' }).click();
   const subject = newSubject();
   await loginAtProvider(page, subject);
   const profile = await deviceProfile(page);
@@ -294,8 +298,8 @@ export async function join(page: Page, backend: Backend, username = newUsername(
 }
 
 /** Signs this browser in with an account that holds a profile: `/play/join`, the button, the provider's login. */
-export async function signInAs(page: Page, subject: string): Promise<void> {
+export async function signInAs(page: Page, subject: string, lands?: string): Promise<void> {
   await page.goto(url('join'));
-  await page.getByRole('button', { name: 'Đăng nhập với Google' }).click();
-  await loginAtProvider(page, subject);
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
+  await loginAtProvider(page, subject, lands);
 }

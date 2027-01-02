@@ -49,6 +49,13 @@ body,
   overflow-wrap: anywhere;
 }
 
+.shelf-head nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
 .wordmark {
   flex: none;
   margin: 0;
@@ -253,7 +260,7 @@ body,
   background: var(--tohe-soft);
 }
 
-.install-actions button {
+.install .install-actions button {
   background: var(--tohe-page);
 }
 
@@ -414,6 +421,38 @@ body,
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* The door: what somebody without a profile sees (ADR-0022). */
+.door .form + .form {
+  margin-top: 0.75rem;
+}
+
+/* One of several: a whole row is the target. */
+.choices {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  padding: 0;
+  font-weight: 700;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--tohe-target);
+}
+
+.choices input {
+  min-height: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--tohe-brand);
 }
 
 /* Forms: joining and the profile. */

@@ -33,10 +33,10 @@ describe('the shelf (look §5)', () => {
 
   it('counts days by the calendar, not by hours', () => {
     const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
-    expect(playedLine(at(28, 1), at(28, 23))).toBe('Chơi hôm nay');
-    expect(playedLine(at(27, 23), at(28, 1))).toBe('Chơi hôm qua');
-    expect(playedLine(at(20, 12), at(28, 9))).toBe('Chơi 8 ngày trước');
+    expect(playedLine(at(28, 1), at(28, 23))).toBe('Played today');
+    expect(playedLine(at(27, 23), at(28, 1))).toBe('Played yesterday');
+    expect(playedLine(at(20, 12), at(28, 9))).toBe('Played 8 days ago');
     // A device whose clock went back never shows a day to come.
-    expect(playedLine(at(28, 12), at(27, 12))).toBe('Chơi hôm nay');
+    expect(playedLine(at(28, 12), at(27, 12))).toBe('Played today');
   });
 });

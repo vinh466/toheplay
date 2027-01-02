@@ -26,7 +26,7 @@ const answer = async (page: Page, stay: boolean) =>
 async function open(page: Page, id: string, title: string, from: 'shelf' | 'address') {
   if (from === 'shelf') {
     await page.goto(url(''));
-    await page.getByRole('link', { name: `Chơi ${title}` }).click();
+    await page.getByRole('link', { name: `Play ${title}` }).click();
   } else await page.goto(url(id));
   await expect(page.locator('iframe.game-frame')).toBeVisible();
   await expect(hubBar(page)).toHaveCount(0);
@@ -48,7 +48,7 @@ test.beforeEach(async ({ page, backend }) => {
 });
 
 test('fills the window once it is ready, at every size; a game with the bar starts below it', async ({ page }) => {
-  await open(page, 'hello-whole', 'Trọn màn hình', 'address');
+  await open(page, 'hello-whole', 'The whole screen', 'address');
   for (const [width, height] of [
     [360, 640],
     [640, 1186],
@@ -89,7 +89,7 @@ test('leaving right after a save stores it first, and the way back from the shel
 
 for (const from of ['shelf', 'address'] as const) {
   test(`"back" stays when the game used it, and leaves when it did not: opened from the ${from}`, async ({ page }) => {
-    await open(page, 'hello-whole', 'Trọn màn hình', from);
+    await open(page, 'hello-whole', 'The whole screen', from);
     const menu = game(page).locator('#menu');
     // The menu opens, closes by hand, and opens again: every "back" is heard.
     for (let i = 0; i < 2; i++) {
@@ -105,7 +105,7 @@ for (const from of ['shelf', 'address'] as const) {
   });
 
   test(`two times "back" in a row never lead past the shelf: opened from the ${from}`, async ({ page }) => {
-    await open(page, 'hello-whole', 'Trọn màn hình', from);
+    await open(page, 'hello-whole', 'The whole screen', from);
     await page.evaluate(async () => {
       history.back();
       await new Promise((wake) => setTimeout(wake, 60));
@@ -128,8 +128,8 @@ test('a game that does not answer gets the hub\'s bar over it, and the next "bac
   expect(after).toBeGreaterThanOrEqual(BACK_TIMEOUT_MS);
   // The packet asks for 1.2 s on a quiet machine; the timer itself is tested to the millisecond in controller.test.ts.
   expect(after).toBeLessThan(BACK_TIMEOUT_MS * 2);
-  await expect(page.getByRole('alert')).toHaveText('Trò chơi không trả lời.');
-  await expect(page.getByRole('link', { name: 'Trò chơi', exact: true })).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveText('The game does not answer.');
+  await expect(page.getByRole('link', { name: 'Games', exact: true })).toBeFocused();
   // The game keeps its size under the bar.
   const size = page.viewportSize();
   expect(await page.locator('iframe.game-frame').boundingBox()).toEqual({ x: 0, y: 0, ...size });
@@ -146,7 +146,7 @@ test('a game that does not answer gets the hub\'s bar over it, and the next "bac
 test("the hub's bar over a silent game leads to the shelf too, with no game behind it", async ({ page }) => {
   await open(page, 'quiet', 'Fixture: quiet', 'shelf');
   await back(page);
-  await page.getByRole('link', { name: 'Trò chơi', exact: true }).click();
+  await page.getByRole('link', { name: 'Games', exact: true }).click();
   await expect(page).toHaveURL(url(''));
   await page.goBack();
   await expect(page).toHaveURL(url(''));
@@ -156,7 +156,7 @@ test("the hub's bar over a silent game leads to the shelf too, with no game behi
 // The game's own entry in the history remembers the frame it had; going back to it must not touch the new one.
 for (const how of ['restarted on a newer save', 'loaded again'] as const) {
   test(`"back" is the game's in a game that was ${how}`, async ({ page }) => {
-    await open(page, 'hello-whole', 'Trọn màn hình', 'shelf');
+    await open(page, 'hello-whole', 'The whole screen', 'shelf');
     const tap = game(page).locator('#tap');
     await tap.click();
     // The tap is kept on the device; before that a page loaded again would not know of it.
@@ -175,7 +175,7 @@ for (const how of ['restarted on a newer save', 'loaded again'] as const) {
     await back(page);
     await expect(game(page).locator('#menu')).toBeVisible();
     await page.waitForTimeout(500);
-    await expect(page.getByText('Trò chơi đã dừng.')).toHaveCount(0);
+    await expect(page.getByText('The game has stopped.')).toHaveCount(0);
     await expect(game(page).locator('#menu')).toBeVisible();
     await back(page);
     await expect(page).toHaveURL(url(''));
@@ -183,14 +183,14 @@ for (const how of ['restarted on a newer save', 'loaded again'] as const) {
 }
 
 test('the sound switched inside the game holds at the hub, for the next game too', async ({ page }) => {
-  await open(page, 'hello-whole', 'Trọn màn hình', 'address');
+  await open(page, 'hello-whole', 'The whole screen', 'address');
   await game(page).locator('#break').click();
   await game(page).locator('#sound').click();
-  await expect(game(page).locator('#sound')).toHaveText('Bật tiếng');
+  await expect(game(page).locator('#sound')).toHaveText('Sound on');
   await game(page).locator('#leave').click();
   await expect(page).toHaveURL(url(''));
   await page.goto(url('hello'));
-  await expect(page.getByRole('button', { name: 'Bật tiếng' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sound on' })).toBeVisible();
 });
 
 test('the game hears what the notch takes, and again when the phone is turned', async ({ page, browserName }) => {
@@ -199,7 +199,7 @@ test('the game hears what the notch takes, and again when the phone is turned', 
   const notch = (insets: { top: number; right: number; bottom: number; left: number }) =>
     cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
   await notch({ top: 47, right: 0, bottom: 34, left: 0 });
-  await open(page, 'hello-whole', 'Trọn màn hình', 'address');
+  await open(page, 'hello-whole', 'The whole screen', 'address');
   const padding = () =>
     game(page)
       .locator('body')

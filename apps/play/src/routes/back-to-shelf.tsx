@@ -1,5 +1,5 @@
-// "‹ Trò chơi": the one label for going back to the shelf, everywhere (look §5). The "‹" is drawn, not read, so the
-// link's name is "Trò chơi".
+// "‹ Games": the one label for going back to the shelf, everywhere (look §5). The "‹" is drawn, not read, so the
+// link's name is "Games".
 import type { MouseEvent } from 'react';
 import { Link } from 'react-router';
 
@@ -12,7 +12,7 @@ export function BackToShelf({ onLeave }: { onLeave?: (() => void) | undefined })
   };
   return (
     <Link className="tohe-button" to="/" onClick={click}>
-      <span aria-hidden="true">‹</span> Trò chơi
+      <span aria-hidden="true">‹</span> Games
     </Link>
   );
 }

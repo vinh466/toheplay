@@ -17,5 +17,5 @@ export function wrongWayQuery(orientation: Orientation): string | undefined {
 
 /** The line over the game while it is held the wrong way (look §5, the master's `[A]`, v1's words for portrait). */
 export function turnLine(orientation: Exclude<Orientation, 'any'>): string {
-  return orientation === 'portrait' ? 'Xoay dọc máy để chơi.' : 'Xoay ngang máy để chơi.';
+  return orientation === 'portrait' ? 'Turn your phone upright to play.' : 'Turn your phone sideways to play.';
 }

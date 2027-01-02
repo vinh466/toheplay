@@ -113,7 +113,7 @@ function Player({ game }: { game: HubGame }) {
 
   const view = useSyncExternalStore(controller?.subscribe ?? noController, controller?.getView ?? (() => starting));
 
-  // The turn line only over a game that runs or starts: an error view and its Thử lại stay.
+  // The turn line only over a game that runs or starts: an error view and its Try again stay.
   const turnTo =
     turned && game.orientation !== 'any' && (view.kind === 'playing' || view.kind === 'starting')
       ? game.orientation
@@ -134,14 +134,14 @@ function Player({ game }: { game: HubGame }) {
         <header className={silent ? 'bar bar-over' : 'bar'} ref={bar}>
           {/* As for "back": the game's entry in the history becomes the shelf's. */}
           <BackToShelf onLeave={whole && controller ? () => void controller.leave() : undefined} />
-          <h1 className="bar-title">{game.title.vi}</h1>
+          <h1 className="bar-title">{game.title.en}</h1>
           {silent ? (
             <p className="visually-hidden" role="alert">
-              Trò chơi không trả lời.
+              The game does not answer.
             </p>
           ) : null}
           <button type="button" onClick={() => source.setMuted(!sound.muted)}>
-            {sound.muted ? 'Bật tiếng' : 'Tắt tiếng'}
+            {sound.muted ? 'Sound on' : 'Sound off'}
           </button>
         </header>
       )}
@@ -155,26 +155,31 @@ function Player({ game }: { game: HubGame }) {
 function Overlay({ view, retry }: { view: PlayView; retry: () => void }) {
   switch (view.kind) {
     case 'starting':
-      return <Waiting text="Đang mở…" />;
+      return <Waiting text="Opening…" />;
     case 'playing':
       if (view.restarted) {
         return (
           <p className="notice" role="status">
-            Đã lấy bản lưu mới nhất.
+            Your newest save is here.
           </p>
         );
       }
-      return view.ready ? null : <Waiting text="Đang mở…" />;
+      return view.ready ? null : <Waiting text="Opening…" />;
     case 'other-tab':
-      return <Message text="Trò này đang mở ở thẻ khác." />;
+      return <Message text="This game is open in another tab." />;
     case 'stopped':
-      return <Message text="Trò chơi đã dừng." retry={retry} />;
+      return <Message text="The game has stopped." retry={retry} />;
     case 'handshake-failed':
       return (
-        <Message text={view.offline ? 'Trò này cần mạng để mở lần đầu.' : 'Chưa mở được trò này.'} retry={retry} />
+        <Message
+          text={
+            view.offline ? 'You need to be online to open this game for the first time.' : 'This game did not open.'
+          }
+          retry={retry}
+        />
       );
     case 'failed':
-      return <Message text="Trò này vừa gặp lỗi." retry={retry} />;
+      return <Message text="Something went wrong in this game." retry={retry} />;
   }
 }
 
@@ -184,7 +189,7 @@ function Message({ text, retry }: { text: string; retry?: () => void }) {
       <p>{text}</p>
       {retry ? (
         <button type="button" className="tohe-primary" onClick={retry}>
-          Thử lại
+          Try again
         </button>
       ) : null}
     </div>

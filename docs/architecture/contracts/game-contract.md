@@ -189,6 +189,7 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 | `save` | `requestId` (string, 1–64 characters, unique among the game's pending saves), `data` (§8) | After `ready`, whenever the game saves |
 | `leave` | none | After `ready`, when the player leaves from inside the game. The hub stores the last save, ends the session and shows the shelf. Any game may send it (ADR-0018) |
 | `sound` | `muted` (boolean) | After `ready`, when the player switches the sound inside the game. The hub keeps it, for every game, and answers with `settings` when that changed something. Any game may send it (ADR-0018) |
+| `language` | `locale` (`vi` or `en`) | After `ready`, when the player chooses a language inside the game. The hub keeps it, for every game, and opens the game again with that `locale`, from the last save. The locale in use is ignored. Any game may send it (ADR-0023) |
 | `backed` | `requestId` (from the `back`), `stay` (boolean) | Once per `back`, within a second. `stay: true`: the game used it, to close something or to show its pause; `false`: the hub goes to the shelf |
 
 ```json game-to-hub
@@ -212,6 +213,10 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 ```
 
 ```json game-to-hub
+{ "tohe": true, "type": "language", "locale": "vi" }
+```
+
+```json game-to-hub
 { "tohe": true, "type": "backed", "requestId": "1", "stay": true }
 ```
 
@@ -219,7 +224,7 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 
 | `type` | Fields | When |
 | --- | --- | --- |
-| `init` | `protocol` (`1`), `seed` (integer 0 to 2³²−1), `save` (the last save of this game, or `null` for none; §8), `locale` (`vi` or `en`), `muted` (boolean), `theme` (`light` or `dark`, the hub's theme now; ADR-0013), and to a game with `screen: "whole"` `insets` (below) | Once, in answer to the first valid `hello`, posted to the game's window with a `MessagePort` transferred (§6.2). An `init` that carries no port is ignored |
+| `init` | `protocol` (`1`), `seed` (integer 0 to 2³²−1), `save` (the last save of this game, or `null` for none; §8), `locale` (`vi` or `en`; `en` until the player chooses, ADR-0023), `muted` (boolean), `theme` (`light` or `dark`, the hub's theme now; ADR-0013), and to a game with `screen: "whole"` `insets` (below) | Once, in answer to the first valid `hello`, posted to the game's window with a `MessagePort` transferred (§6.2). An `init` that carries no port is ignored |
 | `saved` | `requestId` (from the `save`), `ok`; when `ok` is `false`, `error` (§7) | Once per `save`, on the port |
 | `pause` | none | After `ready`, whenever the hub needs the game to stop. The game stops until `resume` |
 | `resume` | none | After a `pause`. The game may go on |
@@ -532,6 +537,7 @@ never throws. Adding a code keeps the protocol number (§10).
   `back`, and the optional `insets` of `init` and `settings`. An older hub ignores the first three and has its bar; it
   never sends `back`, and an older game is never asked, since it has no `screen`.
 - ADR-0019 added, inside protocol 1, the optional manifest field `onDemand`. The hub does nothing with it.
+- ADR-0023 added, inside protocol 1, the message `language`. An older hub ignores it, so the game stays as it is.
 
 ## 11. A game must and must not (protocol 1)
 
@@ -549,6 +555,8 @@ From v1 PRD §10.2, only what protocol 1 covers. Contrast, layout and the shell 
 - take all its randomness from the `seed`;
 - stop on `pause`, and go on only on `resume`;
 - respect `muted`, and follow it when `settings` changes it;
+- have every word in both languages, take the one of `init.locale`, and offer the other (`session.setLocale()`) where its
+  settings are (ADR-0023);
 - follow the theme: start in `init.theme` (the SDK's `session.theme`) and follow each `settings`, without a restart
   (ADR-0013). `settings` may come at any time after `ready`, paused or not; a game that subscribes with
   `onSettings` after another `await` reads `session.theme` and `session.muted` first, since a change sent right after

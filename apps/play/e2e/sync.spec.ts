@@ -154,7 +154,7 @@ test('(6) signing out from /play/me sends the device to /play/join; signing in a
   expect(Number(before[0]?.n)).toBe(1);
 
   await page.goto(url('me'));
-  await page.getByRole('button', { name: 'Đăng xuất' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(url('join'));
   expect(await deviceProfile(page)).toBeUndefined();
   const after = await backend.query<{ n: string }>(
@@ -166,7 +166,8 @@ test('(6) signing out from /play/me sends the device to /play/join; signing in a
   await page.goto(url('hello'));
   await expect(page).toHaveURL(url('join'));
 
-  await signInAs(page, profile.subject);
+  // It was hello that was asked for, so there the sign-in ends (ADR-0022).
+  await signInAs(page, profile.subject, url('hello'));
   expect(await deviceProfile(page)).toMatchObject({ id: profile.id, server: 'created' });
   await openHello(page);
   await expect(tapButton(page)).toHaveText('1');
@@ -226,8 +227,8 @@ test.describe('with the API cut by page.route', () => {
     await context.setOffline(false);
 
     await page.goto(url('join'));
-    await expect(page.getByText('1 bản lưu chưa gửi lên', { exact: false })).toBeVisible();
-    await page.getByRole('button', { name: 'Đăng nhập với Google' }).click();
+    await expect(page.getByText('Saves not sent yet, 1 of them', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign in with Google' }).click();
     await loginAtProvider(page, profileA.subject);
     expect(await deviceProfile(page)).toMatchObject({ id: profileA.id, username: usernameA, server: 'created' });
     expect(await setAsideSaves(page, profileC.id, 'hello')).toMatchObject([
@@ -251,10 +252,10 @@ test.describe('with the API cut by page.route', () => {
       await held;
       await route.continue();
     });
-    await page.getByRole('button', { name: 'Đăng nhập với Google' }).click();
+    await page.getByRole('button', { name: 'Sign in with Google' }).click();
     await page.locator('input[name="username"]').fill(profile.subject);
     await page.locator('input[type="submit"]').click();
-    await expect(page.getByText('Đang đăng nhập…')).toBeVisible();
+    await expect(page.getByText('Signing in…')).toBeVisible();
     expect(page.url()).toBe(url('auth'));
     expect(await page.evaluate(() => location.search)).toBe('');
     release();

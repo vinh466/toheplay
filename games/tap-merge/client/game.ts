@@ -416,6 +416,8 @@ export function startGame(session: Session, root: HTMLElement): void {
         },
         { label: copy.colours, icon: 'palette', value: copy.palettes[save.palette], onClick: openColours },
         { label: copy.howTo, icon: 'question', onClick: openHowTo },
+        // The hub opens the game again in the other language, from the last save.
+        { label: copy.otherLanguage, onClick: () => session.setLocale(locale === 'en' ? 'vi' : 'en') },
         { label: copy.newGame, icon: 'arrow-counter-clockwise', onClick: askRestart },
       ],
     });

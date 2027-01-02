@@ -25,6 +25,11 @@ export interface ProfileView {
   readonly avatar: string;
 }
 
+// What the device's own profile says of itself: also whether it may let new people in (ADR-0022).
+export interface MeView extends ProfileView {
+  readonly canInvite: boolean;
+}
+
 export type Limited = { readonly kind: 'limited'; readonly retryAfterSeconds: number };
 export type Unavailable = { readonly kind: 'unavailable' };
 

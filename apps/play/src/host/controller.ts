@@ -110,7 +110,7 @@ export class PlayController {
     }
   }
 
-  /** "Thử lại": a new session in a new frame, after the error views. */
+  /** "Try again": a new session in a new frame, after the error views. */
   retry(): void {
     if (this.disposed || this.view.kind === 'starting' || this.view.kind === 'other-tab') return;
     this.restarts = [];
@@ -183,6 +183,7 @@ export class PlayController {
       beforeInit: this.options.beforeInit,
       hidden: () => this.options.visibility.hidden(),
       ...(this.options.settings ? { settings: () => (this.options.settings as SettingsSource).current() } : {}),
+      ...(this.options.settings ? { locale: () => (this.options.settings as SettingsSource).locale() } : {}),
       onEvent: (event) => this.onSessionEvent(session, event),
       ...(this.options.seed ? { seed: this.options.seed } : {}),
     });
@@ -229,6 +230,10 @@ export class PlayController {
       case 'sound':
         this.options.settings?.setMuted(event.muted);
         return;
+      case 'language':
+        this.options.settings?.setLocale(event.locale);
+        void this.openAgain(session);
+        return;
       case 'backed':
         if (!event.stay) void this.leave();
         else this.showSilent(false);
@@ -267,6 +272,19 @@ export class PlayController {
     if (this.disposed || session !== this.session) return;
     try {
       await this.holdLockAndPlay(true);
+    } catch {
+      this.show({ kind: 'failed' });
+    }
+  }
+
+  /** The game in another language: a new frame from the last save, which is no fault and is not counted as one. */
+  private async openAgain(session: GameSession): Promise<void> {
+    if (this.restarted.has(session)) return;
+    this.restarted.add(session);
+    await session.end();
+    if (this.disposed || session !== this.session) return;
+    try {
+      await this.holdLockAndPlay(false);
     } catch {
       this.show({ kind: 'failed' });
     }

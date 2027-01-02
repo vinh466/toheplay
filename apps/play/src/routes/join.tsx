@@ -1,11 +1,12 @@
 // `/play/join`: the entry flow (packet identity-oidc, O6; identity §4.1, §4.4). Signing in with the provider puts the
-// account's profile on the device; an account's first sign-in carries an invite (from a link or typed) and a username.
+// account's profile on the device; an account's first sign-in carries an invite, from a link, and a username. Without an
+// invite there is one button and not a word of what is behind it (ADR-0022).
 // A device holding another profile is told what a switch does. Inside an in-app browser, the card to open the link in a
 // browser comes first (Q-030). Copy: docs/architecture/look.md §5, §6.
 import { type FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useLocation } from 'react-router';
 import {
   type EntryOutcome,
-  readTypedCode,
   type SwitchWarning,
   startSignIn,
   switchWarning,
@@ -16,11 +17,12 @@ import {
 } from '../sync/entry.ts';
 import { api, entryOptions } from '../sync/runtime.ts';
 import { BackToShelf } from './back-to-shelf.tsx';
-import { type EntryCode, entryCode, offerEntryCode } from './entry-code.ts';
+import { type EntryCode, entryCode } from './entry-code.ts';
 import { InAppNotice } from './install-card.tsx';
 import { useProfile } from './use-profile.ts';
+import { keepWanted, wantedIn } from './wanted-game.ts';
 
-export const DEAD_CODE = 'Mã mời này không dùng được. Hãy xin mã mới.';
+export const DEAD_CODE = 'This invite link no longer works. Ask for a new one.';
 
 /** What the entry screens say for an outcome that is not `joined`. */
 export function outcomeText(outcome: EntryOutcome): string {
@@ -28,24 +30,28 @@ export function outcomeText(outcome: EntryOutcome): string {
     case 'joined':
       return '';
     case 'no-profile':
-      return 'Tài khoản này chưa có hồ sơ trên Tò He. Lần đầu vào cần mã mời.';
+      return 'This page is not available.';
     case 'sign-in-failed':
-      return 'Đăng nhập chưa xong. Hãy thử lại.';
+      return 'The sign-in did not finish. Try again.';
     case 'username-taken':
-      return 'Tên này đã có người dùng. Hãy chọn tên khác.';
+      return 'Someone has this name. Choose another.';
     case 'invalid-code':
       return DEAD_CODE;
     case 'malformed':
-      return 'Mã hoặc tên chưa đúng dạng.';
+      return 'The invite link or the name is not valid.';
     case 'try-later':
-      return `Thử nhiều quá. Hãy đợi ${outcome.retryAfter} giây rồi thử lại.`;
+      return `Too many tries. Wait ${outcome.retryAfter} seconds, then try again.`;
     case 'offline':
-      return 'Cần có mạng để đăng nhập. Hãy thử lại sau.';
+      return 'You need to be online to sign in. Try again later.';
   }
 }
 
 /** Starts a sign-in and leaves for the provider; answers the outcome when it could not start. */
-async function goSignIn(invite?: { code: string; username: string }): Promise<EntryOutcome | undefined> {
+async function goSignIn(
+  wanted: string | undefined,
+  invite?: { code: string; username: string },
+): Promise<EntryOutcome | undefined> {
+  keepWanted(wanted);
   const started = await startSignIn(entryOptions(), invite);
   if (started.kind === 'redirect') {
     location.assign(started.url);
@@ -57,6 +63,7 @@ async function goSignIn(invite?: { code: string; username: string }): Promise<En
 export function Join() {
   const fromLink = useSyncExternalStore(entryCode.subscribe, entryCode.get);
   const profile = useProfile();
+  const wanted = wantedIn(useLocation().state);
   const [warning, setWarning] = useState<SwitchWarning | undefined | 'loading'>('loading');
   useEffect(() => {
     let live = true;
@@ -67,18 +74,18 @@ export function Join() {
   }, []);
   if (profile.loading || warning === 'loading') return null;
   return (
-    <main className="page">
-      <h1>Vào Tò He</h1>
+    <main className="page door">
+      <h1>{fromLink === undefined ? 'Tò He' : 'You are invited to Tò He'}</h1>
       {/* The invite left the address as the page started: the copied link carries it again. */}
       <InAppNotice
-        link={
-          fromLink === undefined
-            ? `${location.origin}/play/join`
-            : `${location.origin}/play/join#invite=${encodeURIComponent(fromLink.code)}`
-        }
+        link={`${location.origin}/play/${wanted ?? 'join'}${fromLink === undefined ? '' : `#invite=${encodeURIComponent(fromLink.code)}`}`}
       />
       {warning ? <SwitchLine warning={warning} /> : null}
-      {fromLink === undefined ? <SignIn /> : <InviteFlow key={fromLink.code} invite={fromLink} />}
+      {fromLink === undefined ? (
+        <SignIn wanted={wanted} />
+      ) : (
+        <InviteFlow key={fromLink.code} invite={fromLink} wanted={wanted} />
+      )}
       {profile.profile?.server === 'created' ? (
         <p>
           <BackToShelf />
@@ -89,70 +96,50 @@ export function Join() {
 }
 
 function SwitchLine({ warning }: { warning: SwitchWarning }) {
-  const name = warning.username ?? 'hiện tại';
+  const name = warning.username ?? 'now on it';
   return (
     <p className="hint">
-      Máy này đang giữ hồ sơ “{name}”. Đăng nhập tài khoản khác thì hồ sơ này rời máy. Muốn quay lại, đăng nhập lại bằng
-      tài khoản đó. {warning.unsynced} bản lưu chưa gửi lên sẽ nằm riêng trên máy này.
+      This device holds the profile “{name}”. If you sign in with another account, it leaves this device; sign in with
+      its account again to get it back. Saves not sent yet, {warning.unsynced} of them, stay apart on this device.
     </p>
   );
 }
 
-/** No invite: sign in with an account that has a profile, or type an invite for a first visit. */
-function SignIn() {
+/** One button: for an account that has a profile. `quiet` beside the way in of an invite. */
+function SignIn({ wanted, quiet = false }: { wanted: string | undefined; quiet?: boolean }) {
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
-  const [value, setValue] = useState('');
-  const [codeError, setCodeError] = useState('');
 
   const signIn = async () => {
     if (sending) return;
     setSending(true);
     setError('');
-    const outcome = await goSignIn();
+    const outcome = await goSignIn(wanted);
     if (outcome) {
       setSending(false);
       setError(outcomeText(outcome));
     }
   };
-  const typed = (event: FormEvent) => {
-    event.preventDefault();
-    const code = readTypedCode(value);
-    if (code) offerEntryCode({ code });
-    else setCodeError('Mã chưa đúng dạng.');
-  };
 
   return (
-    <>
-      <div className="form">
-        <button type="button" className="tohe-primary" disabled={sending} onClick={() => void signIn()}>
-          Đăng nhập với Google
-        </button>
-        <p className="hint" role="alert">
-          {error}
-        </p>
-      </div>
-      <form className="form" onSubmit={typed}>
-        <label htmlFor="code">Lần đầu vào? Nhập mã mời</label>
-        <input
-          id="code"
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-        />
-        <p className="hint" role="alert">
-          {codeError}
-        </p>
-        <button type="submit">Tiếp tục</button>
-      </form>
-    </>
+    <div className="form">
+      <button
+        type="button"
+        className={quiet ? undefined : 'tohe-primary'}
+        disabled={sending}
+        onClick={() => void signIn()}
+      >
+        {quiet ? 'I already have an account' : 'Sign in with Google'}
+      </button>
+      <p className="hint" role="alert">
+        {error}
+      </p>
+    </div>
   );
 }
 
 /** An invite: choose a username, then sign in with the provider, which binds the new profile to the account. */
-function InviteFlow({ invite }: { invite: EntryCode }) {
+function InviteFlow({ invite, wanted }: { invite: EntryCode; wanted: string | undefined }) {
   const checker = useMemo(() => new UsernameChecker(api), []);
   const [username, setUsername] = useState(invite.username ?? '');
   const [check, setCheck] = useState<UsernameCheck | 'checking' | undefined>();
@@ -182,9 +169,12 @@ function InviteFlow({ invite }: { invite: EntryCode }) {
 
   if (check === 'invalid-code' || outcome?.kind === 'invalid-code') {
     return (
-      <p className="hint" role="alert">
-        {DEAD_CODE}
-      </p>
+      <>
+        <p className="hint" role="alert">
+          {DEAD_CODE}
+        </p>
+        <SignIn wanted={wanted} quiet />
+      </>
     );
   }
 
@@ -193,7 +183,7 @@ function InviteFlow({ invite }: { invite: EntryCode }) {
     if (sending) return;
     setSending(true);
     setOutcome(undefined);
-    const result = await goSignIn({ code: invite.code, username });
+    const result = await goSignIn(wanted, { code: invite.code, username });
     if (result) {
       setSending(false);
       setOutcome(result);
@@ -203,38 +193,41 @@ function InviteFlow({ invite }: { invite: EntryCode }) {
   const hint = outcome
     ? outcomeText(outcome)
     : check === 'malformed'
-      ? 'Tên gồm 3 đến 20 ký tự: chữ không dấu, số, dấu _ và dấu chấm.'
+      ? '3 to 20 characters: letters without accents, numbers, _ and dots.'
       : check === 'taken'
-        ? 'Tên này đã có người dùng.'
+        ? 'Someone has this name.'
         : check === 'available'
-          ? 'Tên này dùng được.'
+          ? 'This name is free.'
           : '';
 
   return (
-    <form className="form" onSubmit={(event) => void submit(event)}>
-      <label htmlFor="username">Tên</label>
-      <input
-        id="username"
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        maxLength={20}
-        value={username}
-        onChange={(event) => {
-          setUsername(event.target.value);
-          setOutcome(undefined);
-        }}
-      />
-      <p className="hint" role="status">
-        {hint}
-      </p>
-      <button
-        type="submit"
-        className="tohe-primary"
-        disabled={sending || check === 'taken' || !USERNAME_PATTERN.test(username.trim())}
-      >
-        Tiếp tục với Google
-      </button>
-    </form>
+    <>
+      <form className="form" onSubmit={(event) => void submit(event)}>
+        <label htmlFor="username">Name</label>
+        <input
+          id="username"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={20}
+          value={username}
+          onChange={(event) => {
+            setUsername(event.target.value);
+            setOutcome(undefined);
+          }}
+        />
+        <p className="hint" role="status">
+          {hint}
+        </p>
+        <button
+          type="submit"
+          className="tohe-primary"
+          disabled={sending || check === 'taken' || !USERNAME_PATTERN.test(username.trim())}
+        >
+          Continue with Google
+        </button>
+      </form>
+      <SignIn wanted={wanted} quiet />
+    </>
   );
 }

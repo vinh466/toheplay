@@ -65,7 +65,7 @@ export interface Menus {
 
 export interface MenusOf {
   readonly copy: Copy;
-  readonly session: Pick<Session, 'muted' | 'setMuted'>;
+  readonly session: Pick<Session, 'muted' | 'setMuted' | 'setLocale'>;
   readonly settings: Settings;
   readonly hud: Pick<Hud, 'focus'>;
   /** What the player sees first. */
@@ -367,6 +367,7 @@ export function createMenus(needs: MenusOf): Menus {
       askedAt = undefined;
       session.setMuted(!session.muted);
     },
+    language: () => session.setLocale(locale === 'en' ? 'vi' : 'en'),
     scope: () => {
       scope = scope === 'all' ? 'map' : 'all';
       changed();

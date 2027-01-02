@@ -4,7 +4,7 @@ import { BackToShelf } from './back-to-shelf.tsx';
 export function NotFound() {
   return (
     <main className="page">
-      <h1>Không có trang này.</h1>
+      <h1>There is no such page.</h1>
       <p>
         <BackToShelf />
       </p>

@@ -90,11 +90,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expectReadable(page, 'the game screen');
 
       await page.goto(url('me'));
-      await expect(page.getByRole('button', { name: 'Đăng xuất' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
       await expectReadable(page, 'the profile');
 
       await page.goto(url('nope'));
-      await expect(page.getByRole('heading', { name: 'Không có trang này.' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'There is no such page.' })).toBeVisible();
       await expectReadable(page, 'not found');
     });
   });
@@ -190,11 +190,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test('the steps to install, and the button that closes them, are readable', async ({ page, backend }) => {
       await join(page, backend);
       await page.goto(url(''));
-      await page.getByRole('button', { name: 'Xem cách cài' }).click();
-      await expect(page.getByRole('button', { name: 'Đã hiểu' })).toBeVisible();
+      await page.getByRole('button', { name: 'Show me how' }).click();
+      await expect(page.getByRole('button', { name: 'Got it' })).toBeVisible();
       await expectReadable(page, 'the steps to install');
-      await page.getByRole('button', { name: 'Đã hiểu' }).click();
-      await expect(page.getByRole('heading', { name: 'Cài Tò He' })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Got it' }).click();
+      await expect(page.getByRole('heading', { name: 'Install Tò He' })).toHaveCount(0);
     });
   });
 }
@@ -207,12 +207,12 @@ test.describe('inside Zalo (Q-030)', () => {
 
   test('an invite opens on the in-app card, whose link still carries the invite', async ({ page, browserName }) => {
     await page.goto(url('join#invite=ABCD2345'));
-    await expect(page.getByRole('heading', { name: 'Mở bằng trình duyệt' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Open in a browser' })).toBeVisible();
     await expect(page).toHaveURL(url('join'));
     test.skip(browserName !== 'chromium', 'the clipboard is read only where Playwright can grant it');
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.getByRole('button', { name: 'Chép link' }).click();
-    await expect(page.getByRole('button', { name: 'Đã chép' })).toBeVisible();
+    await page.getByRole('button', { name: 'Copy link' }).click();
+    await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/play\/join#invite=ABCD2345$/);
   });
 });

@@ -22,13 +22,13 @@ export type { ResolvedProfile } from './devices.ts';
 export { PROFILE_DELETED, type ProfileDeletedEvent } from './events.ts';
 // The pattern of a profile id (a UUIDv4, §3.2), for other modules' OpenAPI path parameters.
 export { UUID_V4_PATTERN as PROFILE_ID_PATTERN } from './ids.ts';
+export type { CreatedInvite } from './invites.ts';
 export type { LimitOutcome } from './limiter.ts';
 export { SAVE_PUSH_POINTS, SAVE_PUSH_WINDOW_SECONDS } from './limiter.ts';
 export { identityMigrations } from './migrations/index.ts';
 export type { OidcProvider, ProvenAccount, SignInChecks } from './oidc.ts';
 export { SignInError } from './oidc.ts';
 export {
-  type CreatedInvite,
   createOwnerCommands,
   type LiveInvite,
   OwnerCommandError,

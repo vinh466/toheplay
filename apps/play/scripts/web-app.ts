@@ -50,7 +50,7 @@ export function webAppManifest(base: string): Record<string, unknown> {
     id: base,
     name: 'Tò He',
     short_name: 'Tò He',
-    lang: 'vi',
+    lang: 'en',
     // `/play/`, not `/play`: a start URL outside the scope makes browsers drop the scope (O9, as built).
     start_url: base,
     scope: base,

@@ -62,7 +62,7 @@ and where to stop. When your task is one of these, go there and skip the read or
   word for word.
 - An owner decision made in chat is written down in the same change that acts on it.
 - An ADR is needed for anything expensive to reverse; see ADR-0001 for the threshold.
-- English for docs, code and commits; Vietnamese for player-facing copy.
+- English for docs, code, commits and player-facing copy. A game has every word in Vietnamese too (ADR-0023).
 - Every PR has a `Docs:` line.
 - To see and play what you change, use `pnpm dev` and `pnpm agent`: [the agent's
   loop](docs/guides/development.md#the-agents-loop). Run `pnpm check` before every commit (Node 26); CI runs everything

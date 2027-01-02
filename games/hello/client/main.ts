@@ -92,7 +92,7 @@ function play(session: Session): void {
 }
 
 connect({ manifest }).then(play, (error: unknown) => {
-  const text = copy.vi;
+  const text = copy.en;
   const code = error instanceof GameSdkError ? error.code : undefined;
   status.textContent = code === 'no-hub' ? text.noHub : code === 'handshake-timeout' ? text.timeout : text.broken;
 });
