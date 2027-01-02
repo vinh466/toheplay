@@ -33,7 +33,7 @@ function open(first: Screen, sea = { ...nothing }) {
   const focused: string[] = [];
   const ways: string[] = [];
   const menus = createMenus({
-    ...{ copy: copyFor('vi'), session: { muted: false, setMuted: () => {} }, first },
+    ...{ copy: copyFor('vi'), session: { muted: false, setMuted: () => {}, setLocale: () => {} }, first },
     settings: createSettings({ all: {}, maps: {} }, level.id, 'touch'),
     hud: { focus: (id) => focused.push(id) > 0 },
     now: () => ({

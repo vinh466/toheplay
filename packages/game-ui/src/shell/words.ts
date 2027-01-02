@@ -7,6 +7,8 @@ interface ShellWords {
   readonly again: string;
   readonly mute: string;
   readonly unmute: string;
+  /** The other language, in its own words. */
+  readonly language: string;
   readonly leave: string;
   readonly notSaved: string;
   readonly noHub: string;
@@ -21,6 +23,7 @@ export const SHELL_WORDS: Readonly<Record<Locale, ShellWords>> = {
     again: 'Chơi lại từ đầu',
     mute: 'Tắt tiếng',
     unmute: 'Bật tiếng',
+    language: 'English',
     leave: 'Rời trò chơi',
     notSaved: 'Chưa lưu được. Lượt sau sẽ lưu lại.',
     noHub: 'Hãy mở trò chơi này từ Tò He.',
@@ -33,6 +36,7 @@ export const SHELL_WORDS: Readonly<Record<Locale, ShellWords>> = {
     again: 'Start over',
     mute: 'Sound off',
     unmute: 'Sound on',
+    language: 'Tiếng Việt',
     leave: 'Leave the game',
     notSaved: 'Not saved yet. The next move tries again.',
     noHub: 'Open this game from Tò He.',

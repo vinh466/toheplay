@@ -37,7 +37,7 @@ const SETTLE_MS = 500;
 
 /** Lets a new player in through the hub's own entry flow and returns the browser state that is signed in. */
 async function signIn(browser: Browser, backend: Backend, username: string): Promise<State> {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'vi-VN' });
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB' });
   try {
     await joinNewPlayer(await context.newPage(), backend, username);
     return await context.storageState({ indexedDB: true });
@@ -70,7 +70,7 @@ async function shoot(
       isMobile: phone,
       hasTouch: phone,
       colorScheme: theme,
-      locale: 'vi-VN',
+      locale: 'en-GB',
       ignoreHTTPSErrors: true,
       ...(as === 'player' ? { storageState } : {}),
     });

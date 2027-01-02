@@ -11,7 +11,8 @@ sources:
 
 # Glossary
 
-The terms players and docs use. Code and docs use the English term; player-facing copy uses the Vietnamese one.
+The terms players and docs use. Code, docs and player-facing copy use the English term; the Vietnamese one is for a
+game switched to Vietnamese (ADR-0023).
 Vietnamese terms with no source are the master's `[A]`, 2026-12-14, until the copy is written.
 
 | English | Tiếng Việt | Meaning | Source |

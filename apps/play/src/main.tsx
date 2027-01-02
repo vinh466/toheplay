@@ -6,6 +6,7 @@ import { captureInstallPrompt } from './install.ts';
 import { Auth } from './routes/auth.tsx';
 import { captureEntryCode, captureSignInRedirect } from './routes/entry-code.ts';
 import { GameList } from './routes/game-list.tsx';
+import { Invite } from './routes/invite.tsx';
 import { Join } from './routes/join.tsx';
 import { Layout } from './routes/layout.tsx';
 import { Me } from './routes/me.tsx';
@@ -29,10 +30,11 @@ const router = createBrowserRouter(
       element: <Layout />,
       children: [
         { index: true, element: <GameList /> },
-        // `join`, `auth` and `me` are not game ids: a game id is lower-case kebab-case, and no game may take these.
+        // `join`, `auth`, `me` and `invite` are not game ids: a game id is lower-case kebab-case, and no game may take these.
         { path: 'join', element: <Join /> },
         { path: 'auth', element: <Auth /> },
         { path: 'me', element: <Me /> },
+        { path: 'invite', element: <Invite /> },
         { path: ':gameId', element: <PlayRoute /> },
         { path: '*', element: <NotFound /> },
       ],

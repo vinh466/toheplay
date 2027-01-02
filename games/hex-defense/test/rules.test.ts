@@ -138,7 +138,13 @@ describe('the way there', () => {
     /** The page keeps the save then, and tells the game. */
     const adjusted = vi.fn();
     const menus = createMenus({
-      ...{ copy, session: { muted: false, setMuted: () => {} }, first: 'pause', settings: store, hud: { focus } },
+      ...{
+        copy,
+        session: { muted: false, setMuted: () => {}, setLocale: () => {} },
+        first: 'pause',
+        settings: store,
+        hud: { focus },
+      },
       now: () => ({
         ...{ level: LEVEL, state, lamps: {}, pace: undefined, levels: [LEVEL] },
         ...{ isAll: true, isShort: false, grade: 'middle' },

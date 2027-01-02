@@ -275,7 +275,7 @@ describe('choosing on the plate of an island', () => {
     const begins: string[] = [];
     const said: string[] = [];
     const menus = createMenus({
-      ...{ copy: copyFor(locale), session: { muted: false, setMuted: () => {} }, first: 'title' },
+      ...{ copy: copyFor(locale), session: { muted: false, setMuted: () => {}, setLocale: () => {} }, first: 'title' },
       settings: createSettings({ all: {}, maps }, level.id, 'touch'),
       hud: { focus: () => true },
       now: () => ({ ...seen, lamps, pace: undefined, levels, isAll: true, isShort: false }),

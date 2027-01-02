@@ -283,9 +283,9 @@ export interface Joined {
 export async function join(page: Page, backend: Backend, username = newUsername()): Promise<Joined> {
   const invite = await backend.owner.createInvite({ label: 'e2e' });
   await page.goto(url(`join#invite=${invite.code.replaceAll('-', '')}`));
-  await page.getByLabel('Tên', { exact: true }).fill(username);
-  await expect(page.getByText('Tên này dùng được.')).toBeVisible();
-  await page.getByRole('button', { name: 'Tiếp tục với Google' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(username);
+  await expect(page.getByText('This name is free.')).toBeVisible();
+  await page.getByRole('button', { name: 'Continue with Google' }).click();
   const subject = newSubject();
   await loginAtProvider(page, subject);
   const profile = await deviceProfile(page);
@@ -296,6 +296,6 @@ export async function join(page: Page, backend: Backend, username = newUsername(
 /** Signs this browser in with an account that holds a profile: `/play/join`, the button, the provider's login. */
 export async function signInAs(page: Page, subject: string): Promise<void> {
   await page.goto(url('join'));
-  await page.getByRole('button', { name: 'Đăng nhập với Google' }).click();
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
   await loginAtProvider(page, subject);
 }

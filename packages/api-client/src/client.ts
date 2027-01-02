@@ -52,6 +52,7 @@ export interface ApiClient {
   getMe(): Promise<Result<'GET /api/identity/me'>>;
   deleteMe(body: Schemas['DeleteMe']): Promise<Result<'POST /api/identity/me/delete'>>;
   signOut(): Promise<Result<'POST /api/identity/me/sign-out'>>;
+  createInvite(): Promise<Result<'POST /api/identity/invites'>>;
   listSaves(profileId: string): Promise<Result<'GET /api/saves/{profileId}'>>;
   getSave(profileId: string, gameId: string): Promise<Result<'GET /api/saves/{profileId}/{gameId}'>>;
   /**
@@ -160,6 +161,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     getMe: () => call('GET', '/api/identity/me', undefined),
     deleteMe: (body) => call('POST', '/api/identity/me/delete', json(body)),
     signOut: () => call('POST', '/api/identity/me/sign-out', json({} satisfies Schemas['Empty'])),
+    createInvite: () => call('POST', '/api/identity/invites', json({} satisfies Schemas['Empty'])),
     listSaves: (profileId) => call('GET', `/api/saves/${segment(profileId)}`, undefined),
     getSave: (profileId, gameId) => call('GET', `/api/saves/${segment(profileId)}/${segment(gameId)}`, undefined),
     pushSave: (profileId, gameId, body, callOptions) =>

@@ -67,8 +67,8 @@ export function startGame(options: ShellOptions): void {
   connect({ manifest: options.manifest }).then(
     (session) => open(session, options),
     (error: unknown) => {
-      // No session, so no locale: the players' language.
-      const words = SHELL_WORDS.vi;
+      // No session, so no locale: the first language.
+      const words = SHELL_WORDS.en;
       const code = error instanceof GameSdkError ? error.code : undefined;
       const text = code === 'no-hub' ? words.noHub : code === 'handshake-timeout' ? words.timeout : words.broken;
       const line = el('p', 'tohe-failed', text);

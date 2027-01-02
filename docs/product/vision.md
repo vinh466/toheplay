@@ -8,6 +8,7 @@ sources:
   - docs/decisions/0009-private-app-for-friends.md
   - docs/decisions/0012-sign-in-with-google.md
   - docs/decisions/0014-a-frame-for-many-games.md
+  - docs/decisions/0023-english-first-vietnamese-in-the-game.md
   - archive/v1/tohe-PRD.md
   - docs/questions.md
 ---
@@ -48,7 +49,8 @@ v1 (its PRD and code) is an input to compare against, not a default to copy.
 - **Family is a later layer**, not the front (v1 PRD §3, §21.1–2; Q-001). For now there is one profile per person
   and no child profiles; a family layer needs a new ADR (ADR-0009).
 - **Every game declares its own age** (Q-001).
-- **Languages:** Vietnamese is the face, English is the support (v1 PRD §3).
+- **Languages:** English is the first; in a game the player may switch to Vietnamese
+  ([ADR-0023](../decisions/0023-english-first-vietnamese-in-the-game.md)).
 - **What a 16+ player needs** (v1 PRD §3):
   - after a one-time entry (the owner's invite code, a username and a Google sign-in), play in seconds without
     signing in again, and see what a game is before starting it;

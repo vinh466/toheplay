@@ -1,19 +1,16 @@
 // The owner's commands (identity spec §4.6; packet K8b, B4). The logic lives here; src/identity-cli.ts only parses
 // arguments, prints, and refuses to make a code unless stdout is a terminal. Each command logs one line naming what it
 // did, never a code.
-import { randomUUID } from 'node:crypto';
 import { type Clock, systemClock } from '../../platform/clock.ts';
 import type { Database } from '../../platform/db.ts';
 import type { Logger } from '../../platform/logger.ts';
-import { codeKeys, codeMac, formatCode, newCode } from './codes.ts';
-import { DAY_MS } from './context.ts';
+import { codeKeys } from './codes.ts';
 import { identityDb } from './db.ts';
 import { isUuidV4 } from './ids.ts';
+import { type CreatedInvite, insertInvite } from './invites.ts';
 import { LIMITER_TABLE, REDEEM_KEY_PREFIX } from './limiter.ts';
 import { parseUsername } from './usernames.ts';
 
-// An invite lives 7 days `[A]` [ADR-0009 §4].
-export const INVITE_LIFETIME_MS = 7 * DAY_MS;
 export const INVITE_LABEL_MAX_LENGTH = 64;
 
 export interface OwnerCommandsDependencies {
@@ -22,13 +19,6 @@ export interface OwnerCommandsDependencies {
   // TOHE_IDENTITY_CODE_KEY, decoded.
   readonly codeKey: Buffer;
   readonly clock?: Clock;
-}
-
-export interface CreatedInvite {
-  readonly id: string;
-  // As a person reads it, four groups of 5. Shown once; only its MAC is stored.
-  readonly code: string;
-  readonly expiresAt: Date;
 }
 
 export interface LiveInvite {
@@ -54,6 +44,9 @@ export interface OwnerCommands {
   listInvites(): Promise<LiveInvite[]>;
   // `invite revoke <id>`: false when no live code has that id.
   revokeInvite(id: string): Promise<boolean>;
+  // `invite allow <username>` and `invite deny <username>`: whether that player may make invites in the hub (ADR-0022);
+  // false when no profile has that username.
+  setCanInvite(username: string, canInvite: boolean): Promise<boolean>;
   // `signout <username>`: every device holding the profile, in one transaction; undefined when no profile has that
   // username. The person signs in again (§4.6).
   signout(username: string): Promise<SignedOut | undefined>;
@@ -79,23 +72,9 @@ export function createOwnerCommands(deps: OwnerCommandsDependencies): OwnerComma
       if (label !== null && label.length > INVITE_LABEL_MAX_LENGTH) {
         throw new OwnerCommandError(`a label has at most ${INVITE_LABEL_MAX_LENGTH} characters`);
       }
-      const code = newCode('invite');
-      const id = randomUUID();
-      const now = clock();
-      const expiresAt = new Date(now.getTime() + INVITE_LIFETIME_MS);
-      await db
-        .insertInto('invite_codes')
-        .values({
-          id,
-          code_mac: codeMac(keys.current, 'invite', code),
-          key_id: keys.current.id,
-          label,
-          created_at: now,
-          expires_at: expiresAt,
-        })
-        .execute();
-      logger.info({ inviteId: id, expiresAt }, 'identity: invite created');
-      return { id, code: formatCode(code), expiresAt };
+      const invite = await insertInvite(db, keys, clock(), label);
+      logger.info({ inviteId: invite.id, expiresAt: invite.expiresAt }, 'identity: invite created');
+      return invite;
     },
 
     async listInvites() {
@@ -132,6 +111,19 @@ export function createOwnerCommands(deps: OwnerCommandsDependencies): OwnerComma
         .executeTakeFirst();
       logger.info({ inviteId: id, revoked: revoked !== undefined }, 'identity: invite revoke');
       return revoked !== undefined;
+    },
+
+    async setCanInvite(username, canInvite) {
+      const parsed = parseUsername(username);
+      if (parsed === undefined) return false;
+      const changed = await db
+        .updateTable('profiles')
+        .set({ can_invite: canInvite })
+        .where('username', '=', parsed)
+        .returning(['id'])
+        .executeTakeFirst();
+      if (changed !== undefined) logger.info({ profileId: changed.id, canInvite }, 'identity: who may invite');
+      return changed !== undefined;
     },
 
     async signout(username) {

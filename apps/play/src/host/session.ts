@@ -17,6 +17,7 @@ import {
   type ExactInitMessage,
   HANDSHAKE_TIMEOUT_MS,
   type JsonValue,
+  type Locale,
   PROTOCOL_VERSION,
   readGameMessage,
   type SaveErrorCode,
@@ -48,6 +49,8 @@ export type SessionEvent =
   | { readonly type: 'leave' }
   /** The player switched the sound inside the game. */
   | { readonly type: 'sound'; readonly muted: boolean }
+  /** The player chose a language inside the game (ADR-0023). */
+  | { readonly type: 'language'; readonly locale: Locale }
   /** The game answered "back", in time or late. `stay`: it used it itself. */
   | { readonly type: 'backed'; readonly stay: boolean }
   /** The game did not answer "back" within `BACK_TIMEOUT_MS`. */
@@ -63,6 +66,8 @@ export interface SessionOptions {
   readonly hidden: () => boolean;
   /** The settings now (ADR-0013). Default: light, sound on. */
   readonly settings?: () => GameSettings;
+  /** The language now (ADR-0023). Default: English. */
+  readonly locale?: () => Locale;
   readonly onEvent: (event: SessionEvent) => void;
   /** A 32-bit unsigned integer per session (§9). Default: `crypto.getRandomValues`. */
   readonly seed?: () => number;
@@ -235,11 +240,15 @@ export class GameSession {
       protocol: PROTOCOL_VERSION,
       seed: (this.options.seed ?? randomSeed)(),
       save,
-      locale: 'vi',
+      locale: this.locale(),
       ...settings,
     };
     frame.postInit(init, channel.port2);
     this.stops.push(store.watch(profileId, game.id, (state) => this.onWatched(state)));
+  }
+
+  private locale(): Locale {
+    return this.options.locale?.() ?? 'en';
   }
 
   private onPortMessage(data: unknown): void {
@@ -273,6 +282,9 @@ export class GameSession {
         return;
       case 'sound':
         this.emit({ type: 'sound', muted: message.muted });
+        return;
+      case 'language':
+        if (message.locale !== this.locale()) this.emit({ type: 'language', locale: message.locale });
         return;
       case 'backed':
         if (message.requestId !== this.openBack) return;

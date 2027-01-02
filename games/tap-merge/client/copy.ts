@@ -26,6 +26,8 @@ const vi = {
   stuck: 'Không còn khối nào ghép được. Xáo trộn đi.',
 
   options: 'Tuỳ chọn',
+  /** The other language, in its own words. */
+  otherLanguage: 'English',
   resume: 'Chơi tiếp',
   mode: 'Kiểu chơi',
   changeMode: 'Đổi kiểu chơi',
@@ -150,6 +152,7 @@ const en: Copy = {
   stuck: 'No block can merge. Shuffle them.',
 
   options: 'Options',
+  otherLanguage: 'Tiếng Việt',
   resume: 'Keep playing',
   mode: 'Way of playing',
   changeMode: 'Play another way',

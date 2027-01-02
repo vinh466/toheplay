@@ -5,6 +5,7 @@
 //   invite create [--label <text>]    make an invite code; prints its id, link and expiry, once
 //   invite list                       the invites not yet consumed, revoked or expired
 //   invite revoke <id>                revoke a live invite
+//   invite allow <username>           let that player make invites in the hub; `invite deny <username>` takes it back
 //   signout <username>                delete every device holding the profile; the person signs in again
 //   limits reset                      empty the redemption buckets (redeem:%)
 //
@@ -22,6 +23,8 @@ const USAGE = `usage: identity <command>
   invite create [--label <text>]
   invite list
   invite revoke <id>
+  invite allow <username>
+  invite deny <username>
   signout <username>
   limits reset`;
 
@@ -29,6 +32,7 @@ type Command =
   | { readonly name: 'invite create'; readonly label: string | undefined }
   | { readonly name: 'invite list' }
   | { readonly name: 'invite revoke'; readonly id: string }
+  | { readonly name: 'invite allow' | 'invite deny'; readonly username: string }
   | { readonly name: 'signout'; readonly username: string }
   | { readonly name: 'limits reset' };
 
@@ -45,6 +49,9 @@ function parse(args: readonly string[]): Command | undefined {
   if (first === 'invite' && second === 'list' && rest.length === 0) return { name: 'invite list' };
   if (first === 'invite' && second === 'revoke' && rest.length === 1 && rest[0] !== undefined) {
     return { name: 'invite revoke', id: rest[0] };
+  }
+  if (first === 'invite' && (second === 'allow' || second === 'deny') && rest.length === 1 && rest[0] !== undefined) {
+    return { name: `invite ${second}`, username: rest[0] };
   }
   if (first === 'signout' && second !== undefined && rest.length === 0) {
     return { name: 'signout', username: second };
@@ -83,6 +90,16 @@ async function run(command: Command, commands: OwnerCommands, config: OwnerCliCo
       const revoked = await commands.revokeInvite(command.id);
       print(revoked ? `revoked ${command.id}` : `no live invite ${command.id}`);
       return revoked ? 0 : 1;
+    }
+    case 'invite allow':
+    case 'invite deny': {
+      const may = command.name === 'invite allow';
+      if (!(await commands.setCanInvite(command.username, may))) {
+        print('no profile has that username');
+        return 1;
+      }
+      print(may ? `${command.username} may invite` : `${command.username} may not invite`);
+      return 0;
     }
     case 'signout': {
       const signedOut = await commands.signout(command.username);

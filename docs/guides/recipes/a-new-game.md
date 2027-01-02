@@ -30,7 +30,7 @@ It wrote `games/<id>/`, the game's page and the lists that name every game. Noth
 | --- | --- |
 | `rules/index.ts` | Your state, your moves, `init`, `apply`, `isWon`, `restore`. Plain data, no screen, no clock, no `Math.random`: luck comes from the seed. |
 | `test/rules.test.ts` | Your rules: every kind of move, a round played to its end, that every start can be won, a broken save refused. Before you draw anything: `pnpm --filter @toheplay/game-<id> test` |
-| `client/words.ts` | Every word, in both languages, Vietnamese first. Short; "bạn" or nobody. |
+| `client/words.ts` | Every word, in both languages, English first. Short; in Vietnamese "bạn" or nobody. |
 | `client/play.ts` | Draws the state, turns touches into moves. Keep its shape: `build`, `draw`, `move`, `touch`, `won`. Things to touch are buttons, so Enter and Space work; on a board the arrow keys go from one to the next. |
 | `package.json` | `toheplay.savesAt`: the id of something that is there from the start, see 4. |
 | `client/style.css` | Only what is your game's. Colours are `var(--tohe-…)`, never your own; `--hue` turns them all. |

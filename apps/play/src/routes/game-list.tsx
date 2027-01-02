@@ -19,19 +19,24 @@ export function GameList() {
     <main className="shelf">
       <header className="shelf-head">
         <h1 className="wordmark">Tò He</h1>
-        <Link className="tohe-button" to="/me">
-          {profile?.username ?? 'Hồ sơ'}
-        </Link>
+        <nav aria-label="Tò He">
+          <Link className="tohe-button" to="/invite">
+            Invite
+          </Link>
+          <Link className="tohe-button" to="/me">
+            {profile?.username ?? 'Profile'}
+          </Link>
+        </nav>
       </header>
       {first ? <Stage key={first.game.id} shelved={first} /> : null}
       {/* Its place is kept while the device is read, so nothing below it jumps. */}
       {!shelved && games.length > 0 ? <div className="stage-hero" /> : null}
       <div className="shelf-rest">
         <InstallCard />
-        {games.length === 0 ? <p>Chưa có trò nào.</p> : null}
+        {games.length === 0 ? <p>No games yet.</p> : null}
         {others.length > 0 ? (
           <section aria-labelledby="others">
-            <h2 id="others">Trò khác</h2>
+            <h2 id="others">More games</h2>
             <ul className="tiles">
               {others.map(({ game }) => (
                 <li key={game.id}>
@@ -78,10 +83,10 @@ function useShelved(profileId: string | undefined): Shelved[] | undefined {
 }
 
 function Stage({ shelved: { game, playedAt } }: { shelved: Shelved }) {
-  const title = game.title.vi;
+  const title = game.title.en;
   const origin = gameOrigin(game.id);
   const again = playedAt !== undefined;
-  const line = again ? playedLine(playedAt, Date.now()) : game.hook?.vi;
+  const line = again ? playedLine(playedAt, Date.now()) : game.hook?.en;
   return (
     <section className="stage-hero" aria-labelledby="stage-title">
       <HeroPicture
@@ -93,8 +98,8 @@ function Stage({ shelved: { game, playedAt } }: { shelved: Shelved }) {
           <Logo src={pictureUrl(game, game.logo, origin)} title={title} />
         </h2>
         {line ? <p>{line}</p> : null}
-        <Link className="stage-play" to={`/${game.id}`} aria-label={`${again ? 'Chơi tiếp' : 'Chơi'} ${title}`}>
-          {again ? 'Chơi tiếp' : 'Chơi'}
+        <Link className="stage-play" to={`/${game.id}`} aria-label={`${again ? 'Continue' : 'Play'} ${title}`}>
+          {again ? 'Continue' : 'Play'}
         </Link>
       </div>
     </section>
@@ -120,10 +125,10 @@ function Logo({ src, title }: { src: string | undefined; title: string }) {
 
 function Tile({ game }: { game: HubGame }) {
   const [failed, setFailed] = useState(false);
-  const title = game.title.vi;
+  const title = game.title.en;
   const src = pictureUrl(game, game.poster ?? game.cover, gameOrigin(game.id));
   return (
-    <Link className="tile" to={`/${game.id}`} aria-label={`Chơi ${title}`}>
+    <Link className="tile" to={`/${game.id}`} aria-label={`Play ${title}`}>
       <span className="tile-picture">
         {src && !failed ? (
           <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />

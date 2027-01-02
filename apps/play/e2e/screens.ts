@@ -88,7 +88,7 @@ export const screens: readonly Screen[] = [
     as: 'guest',
     open: async (page, { play }) => {
       await page.goto(`${play}/`);
-      await expect(page.getByRole('link', { name: 'Vào chơi' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
     },
   },
   {
@@ -96,7 +96,7 @@ export const screens: readonly Screen[] = [
     as: 'guest',
     open: async (page) => {
       await page.goto(url('join'));
-      await expect(page.getByRole('button', { name: 'Đăng nhập với Google' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
     },
   },
   {
@@ -105,8 +105,8 @@ export const screens: readonly Screen[] = [
     open: async (page, { backend }) => {
       const invite = await backend.owner.createInvite({ label: 'lab' });
       await page.goto(url(`join#invite=${invite.code.replaceAll('-', '')}`));
-      await page.getByLabel('Tên', { exact: true }).fill('nguoimoi');
-      await expect(page.getByText('Tên này dùng được.')).toBeVisible();
+      await page.getByLabel('Name', { exact: true }).fill('nguoimoi');
+      await expect(page.getByText('This name is free.')).toBeVisible();
     },
   },
   {
@@ -125,7 +125,7 @@ export const screens: readonly Screen[] = [
       const game = await openGame(page, 'tap-merge', '#board');
       await game.locator('#board').press('Enter');
       await page.goto(url(''));
-      await expect(page.getByRole('link', { name: 'Chơi tiếp Chạm Ghép' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Continue Tap Merge' })).toBeVisible();
     },
   },
   {
@@ -133,7 +133,7 @@ export const screens: readonly Screen[] = [
     as: 'player',
     open: async (page) => {
       await page.goto(url('me'));
-      await expect(page.getByRole('button', { name: 'Đăng xuất' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     },
   },
   {
@@ -141,7 +141,7 @@ export const screens: readonly Screen[] = [
     as: 'player',
     open: async (page) => {
       await page.goto(url('khong/co'));
-      await expect(page.getByRole('heading', { name: 'Không có trang này.' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'There is no such page.' })).toBeVisible();
     },
   },
   {
@@ -155,11 +155,11 @@ export const screens: readonly Screen[] = [
   },
   ...(
     [
-      ['tap-merge-ways', ['Kiểu chơi']],
-      ['tap-merge-levels', ['Kiểu chơi', 'Chọn màn']],
-      ['tap-merge-level', ['Kiểu chơi', 'Chọn màn', /^Chặng 1, màn 3,/]],
-      ['tap-merge-calendar', ['Kiểu chơi', 'Lịch']],
-      ['tap-merge-notebook', ['Sổ Tay Khối']],
+      ['tap-merge-ways', ['Way of playing']],
+      ['tap-merge-levels', ['Way of playing', 'Choose a level']],
+      ['tap-merge-level', ['Way of playing', 'Choose a level', /^Chapter 1, level 3,/]],
+      ['tap-merge-calendar', ['Way of playing', 'Calendar']],
+      ['tap-merge-notebook', ['Block notebook']],
     ] as const
   ).map(
     ([name, path]): Screen => ({
@@ -179,7 +179,7 @@ export const screens: readonly Screen[] = [
     open: async (page) => {
       const game = await openGame(page, 'tap-merge', '#board');
       await game.locator('#options').click();
-      await game.getByRole('button', { name: 'Màu khối' }).click();
+      await game.getByRole('button', { name: 'Block colours' }).click();
       await expect(game.getByRole('radio')).toHaveCount(5);
     },
   },
@@ -194,8 +194,8 @@ export const screens: readonly Screen[] = [
   },
   ...(
     [
-      ['pause', ['Tạm dừng'], 'Rời game'],
-      ['settings', ['Tạm dừng', 'Cài đặt'], 'Áp dụng cho: Mọi map'],
+      ['pause', ['Pause'], 'Leave'],
+      ['settings', ['Pause', 'Settings'], 'Holds for: Every map'],
     ] as const
   ).map(
     ([name, path, last]): Screen => ({

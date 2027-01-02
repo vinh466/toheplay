@@ -103,6 +103,11 @@ export interface Session {
    */
   setMuted(muted: boolean): void;
   /**
+   * The player chose a language inside the game. The hub keeps it for every game and opens this one again in it, from
+   * the last save: save first what is not saved yet. Nothing changes in this session.
+   */
+  setLocale(locale: Locale): void;
+  /**
    * The player leaves: the hub stores the last save and shows the shelf. Saves sent before are stored first. A hub
    * before ADR-0018 ignores it, and has its own bar with the way out.
    */
@@ -330,6 +335,9 @@ export function connect(options: ConnectOptions): Promise<Session> {
           if (muted === settings.muted) return;
           send({ tohe: true, type: 'sound', muted });
           follow({ ...settings, muted });
+        },
+        setLocale: (locale) => {
+          if (locale !== message.locale) send({ tohe: true, type: 'language', locale });
         },
         leave: () => send({ tohe: true, type: 'leave' }),
         onBack: (callback) => {

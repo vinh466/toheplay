@@ -1,7 +1,7 @@
 // The settings a game follows during play (ADR-0013): the theme, from the device, and whether sound is off, from the
 // top bar's button or the game's own (ADR-0018); for a game that holds the whole screen also what the notch takes of it.
 // The hub sends them in `init`, and in `settings` whenever one changes after `ready`.
-import type { Insets, Theme } from '@toheplay/contract';
+import type { Insets, Locale, Theme } from '@toheplay/contract';
 import type { InsetsSource } from './insets.ts';
 
 export interface GameSettings {
@@ -17,6 +17,10 @@ export interface SettingsSource {
   onChange(listener: () => void): () => void;
   /** Keeps the sound setting, for every game. */
   setMuted(muted: boolean): void;
+  /** The language games are opened in (ADR-0023); a running game does not follow it, it is opened again. */
+  locale(): Locale;
+  /** Keeps the language, for every game. */
+  setLocale(locale: Locale): void;
 }
 
 export const sameSettings = (a: GameSettings, b: GameSettings): boolean =>
@@ -32,6 +36,8 @@ export const fixedSettings = (settings: GameSettings = { theme: 'light', muted: 
   current: () => settings,
   onChange: () => () => {},
   setMuted: () => {},
+  locale: () => 'en',
+  setLocale: () => {},
 });
 
 /** The settings of a game that holds the whole screen: the page's, and the insets. */
@@ -44,10 +50,14 @@ export const withInsets = (source: SettingsSource, insets: InsetsSource): Settin
     };
   },
   setMuted: (muted) => source.setMuted(muted),
+  locale: () => source.locale(),
+  setLocale: (locale) => source.setLocale(locale),
 });
 
 /** The `localStorage` key of the sound setting, per device. */
 export const MUTED_KEY = 'toheplay.muted';
+/** The `localStorage` key of the language, per device. Without it: English. */
+export const LOCALE_KEY = 'toheplay.locale';
 
 /**
  * The page's settings: the theme follows `prefers-color-scheme` (the look §3), and `muted` is kept in `localStorage`.
@@ -63,6 +73,9 @@ export function pageSettings(win: Window = window): SettingsSource {
       return false;
     }
   };
+  // Read at each opening of a game, so another tab's choice holds without being told. The page's own is kept beside it
+  // for a browser that refuses storage.
+  let chosen: Locale = 'en';
   let settings: GameSettings = { theme: media.matches ? 'dark' : 'light', muted: readMuted() };
   const update = (next: GameSettings) => {
     if (sameSettings(next, settings)) return;
@@ -90,6 +103,21 @@ export function pageSettings(win: Window = window): SettingsSource {
         // Storage refused: the setting holds for this page only.
       }
       update({ ...settings, muted });
+    },
+    locale() {
+      try {
+        return win.localStorage.getItem(LOCALE_KEY) === 'vi' ? 'vi' : 'en';
+      } catch {
+        return chosen;
+      }
+    },
+    setLocale(locale) {
+      chosen = locale;
+      try {
+        win.localStorage.setItem(LOCALE_KEY, locale);
+      } catch {
+        // Storage refused: the language holds for this page only.
+      }
     },
   };
 }

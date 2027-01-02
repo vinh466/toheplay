@@ -58,20 +58,24 @@ what is.
 
 | Path | Shows |
 | --- | --- |
-| `/play/` | The shelf: the last game played across the first screen with **Chơi tiếp**, a link to `/play/me` with the username, the install card, and a tile per other game |
-| `/play/<id>` | The game: a top bar ("‹ Trò chơi" back to `/play/`, the game's title, the sound switch) and the frame filling the rest; a game with `screen: "whole"` has all of it while it runs (below) |
-| `/play/join` | The entry flow: sign in with Google, and an invite with a username the first time (see [Sync, Entering](#entering)) |
-| `/play/auth` | The provider's way back: finishes the sign-in, then the game list (see [Sync, Entering](#entering)) |
+| `/play/` | The shelf: the last game played across the first screen with **Continue**, a link to `/play/me` with the username, **Invite**, the install card, and a tile per other game |
+| `/play/<id>` | The game: a top bar ("‹ Games" back to `/play/`, the game's title, the sound switch) and the frame filling the rest; a game with `screen: "whole"` has all of it while it runs (below) |
+| `/play/invite` | A link for a friend, to the shelf or to one game: with an invite from a player who may make them (`canInvite`), for friends with an account from everyone else |
+| `/play/join` | The entry flow: the name and the button to sign in; with an invite, a username first (see [Sync, Entering](#entering)) |
+| `/play/auth` | The provider's way back: finishes the sign-in, then the game the link named, or the shelf (see [Sync, Entering](#entering)) |
 | `/play/me` | The profile: the username, signing this device out, and deleting the profile |
-| anything else, or an unknown id | "Không có trang này." with "‹ Trò chơi" back to `/play/` |
+| anything else, or an unknown id | "There is no such page." with "‹ Games" back to `/play/` |
 
 **The gate** ([save sync §7](contracts/save-sync.md#7-client-rules-the-play-app-k5), rule 3): until the device
 holds its profile on the server (`meta.profile.server` is `created`), every path shows `/play/join`, and no game
-starts; `/play/auth` alone is let through, so the provider's redirect can finish. `join`, `auth` and `me`, like the
+starts; `/play/auth` alone is let through, so the provider's redirect can finish. A link to a game
+(`/play/<id>`, with or without `#invite=<code>`) is not lost on the way: the gate hands its id to `/play/join`, and it waits in
+`sessionStorage` for the way back from the provider (`src/routes/wanted-game.ts`); only an id the build knows is kept.
+`join`, `auth`, `invite` and `me`, like the
 build's folders `assets` and `icons`, are not available as game ids: the build
 fails on a game that takes one (`RESERVED_GAME_IDS`, `scripts/hub-games.ts`).
 
-Copy is Vietnamese only, `lang="vi"`. The look, the shelf, the top bar, the install card and the final copy
+Copy is English only, `lang="en"` ([ADR-0023](../decisions/0023-english-first-vietnamese-in-the-game.md)). The look, the shelf, the top bar, the install card and the final copy
 are specified in [The look](look.md); the colours, the font and the shared styles come from `packages/ui`. The router's
 basename is `/play/`, so a link to the shelf is `/play/`, inside the hub worker's scope.
 
@@ -98,20 +102,24 @@ A session runs from `init` until its frame is removed (`src/host/session.ts`):
 2. It takes the first window `hello` that passes the frame's check and names the game's id and version. It waits
    for `beforeInit`, or 2.5 s (`PULL_BEFORE_INIT_MS`), whichever is first.
 3. It reads the record, remembers its `version` (0 when there is none), and sends `init`: a seed from
-   `crypto.getRandomValues`, the record's data or `null`, `locale: "vi"`, and the settings now, `muted` and `theme`.
+   `crypto.getRandomValues`, the record's data or `null`, the `locale` kept on the device, and the settings now, `muted` and `theme`.
    From then on every message, both ways, goes over the port; later window messages from the frame are ignored.
 4. On `ready` the clock stops. A setting that changed since `init` is sent right after it, then a page hidden at that
    moment gets `pause`.
 
 **Settings** ([ADR-0013](../decisions/0013-theme-settings-orientation.md); `src/host/settings.ts`). The theme follows
-the device (`prefers-color-scheme`), as the hub's own colours do; the sound switch in the top bar ("Tắt tiếng" /
-"Bật tiếng") sets `muted`, kept per device in `localStorage` (`toheplay.muted`) and shared with other tabs. After
+the device (`prefers-color-scheme`), as the hub's own colours do; the sound switch in the top bar ("Sound off" /
+"Sound on") sets `muted`, kept per device in `localStorage` (`toheplay.muted`) and shared with other tabs. After
 `ready`, each change goes to the game as `settings`, never a repeat. A game's own switch (`sound`) sets the same
 `muted`.
 
+**Language** (ADR-0023). `locale` is `en` until a game sends `language`; the choice is kept per device in `localStorage`
+(`toheplay.locale`), for every game. The hub ends the session as a restart does, and opens the game again in a new frame,
+without a notice and without counting it.
+
 **Orientation** (ADR-0013; `src/host/orientation.ts`). The hub never locks the screen. A game that declares
 `portrait` or `landscape`, on a phone held the other way (a coarse pointer and a short side under 500 px `[A]`), is
-covered with "Xoay dọc máy để chơi." or "Xoay ngang máy để chơi." and paused, as a hidden page is; turned back, it
+covered with "Turn your phone upright to play." or "Turn your phone sideways to play." and paused, as a hidden page is; turned back, it
 resumes.
 
 **The whole screen** ([ADR-0018](../decisions/0018-a-game-may-hold-the-whole-screen.md)). A game with
@@ -125,14 +133,14 @@ until `ready`, and whenever the hub itself speaks.
   the spare entry and puts the shelf in the game's place, so the way back from the shelf is not the game.
 - A browser may pass over a spare entry that was made without a touch since the last one. "Back" then leaves without
   asking, and nothing is lost. What a phone does is not tried yet `[A]`.
-- **No answer within a second:** the bar slides in over the game and takes the keyboard; "Trò chơi không trả lời." is
+- **No answer within a second:** the bar slides in over the game and takes the keyboard; "The game does not answer." is
   said to a screen reader. It goes when the answer comes after all.
 - **Leaving**, by the game's `leave` or by "back", waits until the saves sent before it are stored, 2 s at most
   (`LEAVE_WAIT_MS`) `[A]`; a save that takes longer is still stored.
 - **The insets** (`src/host/insets.ts`) come from CSS, which alone knows `env(safe-area-inset-*)`: one unseen box
   per side, as high as its value, and a `ResizeObserver` on them.
 
-Without `ready` within 10 s the hub closes the port and shows an error with "Thử lại". Offline, it says the game
+Without `ready` within 10 s the hub closes the port and shows an error with "Try again". Offline, it says the game
 needs the network to open the first time.
 
 **What a game reaches.** Only its own save, and its own storage on its own origin. Messages carry no game id: the
@@ -164,17 +172,17 @@ device's profile changes its id or is removed.
 
 The restart (`src/host/controller.ts`) is one function, idempotent per session: it ends the session, waits for the
 saves it accepted, and starts the game in a new frame with a new `init` carrying the record's current save, with one
-notice, "Đã lấy bản lưu mới nhất.", for 4 s (`NOTICE_MS`). A hidden page never restarts; it restarts when it is visible again. Each session
+notice, "Your newest save is here.", for 4 s (`NOTICE_MS`). A hidden page never restarts; it restarts when it is visible again. Each session
 ended this way counts once; a fourth restart within a minute shows the error view.
 
-A second `load` of the frame (the game navigated itself) ends the session and shows "Trò chơi đã dừng." with
-"Thử lại".
+A second `load` of the frame (the game navigated itself) ends the session and shows "The game has stopped." with
+"Try again".
 
 ### One session per game across tabs
 
 Before it creates the frame, the hub asks for the Web Lock `tohe-session:<profileId>:<gameId>` and holds it until the
 player leaves the route, across restarts; on leaving, it releases the lock once the session's accepted saves are
-stored. While another tab holds it, the page says "Trò này đang mở ở một thẻ khác."
+stored. While another tab holds it, the page says "This game is open in another tab."
 and waits in the lock's queue; the game starts by itself when the lock is granted. Without `navigator.locks` the hub
 runs unlocked, and rule 2 still guards the record.
 
@@ -337,18 +345,17 @@ revision (rule 9). A `404` on a fetch means nothing to take.
 `/play/join` and `/play/auth` ([identity §4.1, §4.4](identity.md#41-sign-in-and-enter); ADR-0012;
 `src/sync/entry.ts`, `src/routes/join.tsx`, `src/routes/auth.tsx`):
 
-- **Signing in.** "Đăng nhập với Google" posts `/api/identity/sign-in/start` and sends the browser to the provider's
+- **Signing in.** "Sign in with Google" posts `/api/identity/sign-in/start` and sends the browser to the provider's
   URL it answers. The provider sends it back to `/play/auth?code=…&state=…`; `main.tsx` takes that query and removes
   it with `history.replaceState` before the router starts (TH-39), and the screen posts it to
   `/api/identity/sign-in/finish` once per page load. No page of the hub sends a `Referer`
   (`<meta name="referrer" content="no-referrer">`).
-- **An invite** comes from a link (`#invite=<code>`, read and removed at once) or is typed (20 Crockford characters
-  after normalisation). It asks for a username, checked 500 ms after the last key `[A]`; after an `invalid_or_expired`
-  the screen stops checking that code. "Tiếp tục với Google" keeps the invite and the username in the tab's
+- **An invite** comes from a link (`#invite=<code>`, read and removed at once). It asks for a username, checked 500 ms after the last key `[A]`; after an `invalid_or_expired`
+  the screen stops checking that code. "Continue with Google" keeps the invite and the username in the tab's
   `sessionStorage` `[A]` for the provider's round trip; the finish reads them once and removes them, and sends them
   only then. Without an invite the start drops any kept one. The server makes the profile's id.
 - **The finish** runs alone, under `tohe-sync` exclusive, from the request to the profile it writes, so no request of
-  the old profile is in flight meanwhile. It is never retried: the provider's code is single use, so "Thử lại" starts
+  the old profile is in flight meanwhile. It is never retried: the provider's code is single use, so "Try again" starts
   a new sign-in from `/play/join`, with the invite and the username offered again (a new username after
   `username_taken`).
 - **A switch** (ADR-0009 §7): on a device holding a profile, `/play/join` says that signing in with another account
@@ -356,9 +363,10 @@ revision (rule 9). A `404` on a fetch means nothing to take.
   are not synced. On success, one transaction sets that profile's unpushed saves aside (`switched-profile`, the cap of 3
   applies), deletes its records and writes the new `meta.profile`; the watcher restarts a running game, and the pull
   fetches the new profile's saves.
-- Outcomes: the game list; "this account has no profile, an invite is needed the first time" (`no_profile`); the
-  sign-in did not finish (`sign_in_failed`); a taken username; "Mã mời này không dùng được. Hãy xin mã mới."; a
-  malformed code or username; a `429` with its wait; anything else, "the network is needed". Copy is placeholder `[A]`.
+- Outcomes: the game the link named, or the shelf; "This page is not available" and another account to try (`no_profile`,
+  ADR-0022); the
+  sign-in did not finish (`sign_in_failed`); a taken username; "This invite link no longer works. Ask for a new one."; a
+  malformed code or username; a `429` with its wait; anything else, "the network is needed".
 
 `/play/me` signs this device out (`POST /api/identity/me/sign-out`, [identity §4.3](identity.md#43-sign-out)): the
 server deletes the device first, so without the network the device stays signed in; then one transaction sets the

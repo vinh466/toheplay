@@ -24,6 +24,7 @@ export interface ProfilesTable {
   avatar: string;
   account_mac: Buffer;
   account_key_id: number;
+  can_invite: Generated<boolean>;
   created_at: Timestamp;
   last_used_at: Timestamp;
 }

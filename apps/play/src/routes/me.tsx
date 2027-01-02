@@ -38,7 +38,7 @@ export function Me() {
     // Signed out: the gate shows /play/join once the profile is gone from the device.
     if (outcome.kind === 'offline') {
       setSigningOut(false);
-      setSignOutError('Cần có mạng để đăng xuất.');
+      setSignOutError('You need to be online to sign out.');
     }
   };
 
@@ -54,31 +54,31 @@ export function Me() {
       await deviceStore().transaction((tx) => forgetProfile(tx, profile.id));
       return;
     }
-    setDeleteError(answer.status === 400 ? 'Tên không khớp.' : 'Cần có mạng để xoá hồ sơ.');
+    setDeleteError(answer.status === 400 ? 'That is not the name.' : 'You need to be online to delete your profile.');
   };
 
   return (
     <main className="page">
-      <h1>{profile.username ?? 'Hồ sơ'}</h1>
+      <h1>{profile.username ?? 'Profile'}</h1>
 
       <section>
-        <h2>Đăng xuất</h2>
+        <h2>Sign out</h2>
         <p>
-          Máy này sẽ thôi giữ hồ sơ. Muốn quay lại, đăng nhập lại bằng Google.
-          {unsynced > 0 ? ` ${unsynced} bản lưu chưa gửi lên sẽ nằm riêng trên máy này.` : ''}
+          Your profile leaves this device. Sign in with Google to get it back.
+          {unsynced > 0 ? ` Saves not sent yet, ${unsynced} of them, stay apart on this device.` : ''}
         </p>
         <p className="hint" role="alert">
           {signOutError}
         </p>
         <button type="button" disabled={signingOut} onClick={() => void leave()}>
-          Đăng xuất
+          Sign out
         </button>
       </section>
 
       <section className="danger">
-        <h2>Xoá hồ sơ</h2>
+        <h2>Delete profile</h2>
         <form className="form" onSubmit={(event) => void remove(event)}>
-          <label htmlFor="confirm-username">Gõ tên để xoá hồ sơ và mọi bản lưu</label>
+          <label htmlFor="confirm-username">Type your name to delete your profile and every save</label>
           <input
             id="confirm-username"
             autoComplete="off"
@@ -90,7 +90,7 @@ export function Me() {
             {deleteError}
           </p>
           <button type="submit" disabled={deleting || typed.trim() === ''}>
-            Xoá hồ sơ
+            Delete profile
           </button>
         </form>
       </section>

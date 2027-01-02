@@ -38,7 +38,7 @@ name in both languages. **Stop and say so** when
 
 1. `client/sound/effects.ts`: `shot-<kind>` and `lands-<kind>`, each `like` a sound that is there, at a `rate` of its
    own: 0.8 is heavier, 1.25 lighter. Make no recording.
-2. `client/ui/copy.ts`, in Vietnamese and in English: its name, a single word; and one line about what it does, as short
+2. `client/ui/copy.ts`, in English and in Vietnamese: its name, a single word; and one line about what it does, as short
    as those beside it, for a small phone has no room for more.
 
 On the page its row becomes `MVP`, its English word in brackets behind the name. Where your tower stops an enemy too, a

@@ -34,6 +34,7 @@ export const FINISH_PATH = '/api/identity/sign-in/finish';
 export const CHECK_PATH = '/api/identity/usernames/check';
 export const ME_PATH = '/api/identity/me';
 export const DELETE_ME_PATH = '/api/identity/me/delete';
+export const INVITES_PATH = '/api/identity/invites';
 export const SIGN_OUT_PATH = '/api/identity/me/sign-out';
 
 export interface Harness {

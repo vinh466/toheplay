@@ -17,6 +17,9 @@ export interface SettingsWords {
   readonly all: string;
   readonly map: string;
   readonly own: string;
+  readonly language: string;
+  readonly languageLine: string;
+  readonly languageName: string;
   readonly back: string;
   readonly reach: string;
   readonly do: string;
@@ -31,6 +34,9 @@ export const SETTINGS_WORDS: Readonly<Record<Locale, SettingsWords>> = {
     all: 'Mọi map',
     map: 'Map này',
     own: 'Chỉ cho map này.',
+    language: 'Ngôn ngữ',
+    languageLine: 'Language. Mọi trò chơi.',
+    languageName: 'Tiếng Việt',
     back: 'Về như cũ',
     reach: 'Mọi map, cả điện thoại và máy tính.',
     do: 'Đặt lại',
@@ -94,6 +100,9 @@ export const SETTINGS_WORDS: Readonly<Record<Locale, SettingsWords>> = {
     all: 'Every map',
     map: 'This map',
     own: 'For this map only.',
+    language: 'Language',
+    languageLine: 'Ngôn ngữ. Every game.',
+    languageName: 'English',
     back: 'Back as it was',
     reach: 'Every map, phones and computers.',
     do: 'Reset',

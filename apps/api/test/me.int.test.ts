@@ -36,7 +36,7 @@ describe('me.int', () => {
     const me = await getMe(h.app, player.cookie);
     expect(me).toMatchObject({ status: 200, body: { profileId: player.profileId, username: player.username } });
     expect((me.body as { avatar: string }).avatar).toMatch(/^avatar-[1-8]$/);
-    expect(Object.keys(me.body as object).sort()).toEqual(['avatar', 'profileId', 'username']);
+    expect(Object.keys(me.body as object).sort()).toEqual(['avatar', 'canInvite', 'profileId', 'username']);
     const second = (await signIn(h.app, player.subject)).setDevice;
     expect(await devicesOf(h.db, player.profileId)).toHaveLength(2);
 

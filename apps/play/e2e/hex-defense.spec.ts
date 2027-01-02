@@ -18,7 +18,7 @@ interface Kept {
   } | null;
 }
 
-const horn = (wave: number) => `Thổi tù và, bắt đầu đợt ${wave}`;
+const horn = (wave: number) => `Blow the horn, start wave ${wave}`;
 
 const frame = (page: Page) => page.frameLocator('iframe.game-frame');
 
@@ -87,18 +87,18 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
   // One builds elsewhere next, so its buttons are gone; back on the same cell are those of the tower.
   await expect(game.getByRole('button', { name: /^Cung/ })).toBeHidden();
   await board.press('ArrowRight');
-  await expect(game.locator('#card')).toContainText('Cung, cấp 1');
-  await game.getByRole('button', { name: /^Nâng, 60 vàng/ }).click();
+  await expect(game.locator('#card')).toContainText('Bow, level 1');
+  await game.getByRole('button', { name: /^Raise, 60 gold/ }).click();
   await expect.poll(() => towers(page)).toEqual(['arrow 1']);
   expect((await kept(page))?.game?.gold).toEqual([40]);
 
   await context.setOffline(true);
   await game.getByRole('button', { name: horn(1) }).click();
-  await expect(game.getByText('Đợt 1 đang tới.')).toBeVisible();
+  await expect(game.getByText('Wave 1 is coming.')).toBeVisible();
   // Or all of the wave would come at the time for reading.
-  await expect(game.getByRole('button', { name: /^Nâng/ }), 'who calls a wave has done reading').toBeHidden();
-  await game.getByRole('button', { name: 'Tốc độ 1×' }).click();
-  await game.getByRole('button', { name: 'Tốc độ 2×' }).click();
+  await expect(game.getByRole('button', { name: /^Raise/ }), 'who calls a wave has done reading').toBeHidden();
+  await game.getByRole('button', { name: 'Speed 1×' }).click();
+  await game.getByRole('button', { name: 'Speed 2×' }).click();
   await expect(game.getByRole('button', { name: horn(2) })).toBeVisible({ timeout: 60_000 });
   await expect.poll(async () => (await kept(page))?.game?.phase).toBe('ready');
   const offline = await kept(page);
@@ -119,7 +119,7 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
 
   // Coming back finds the title, and one touch from there the same map, ready for the next wave.
   await page.reload();
-  const goOn = game.getByRole('button', { name: /^Chơi tiếp\. Đảo nhỏ/ });
+  const goOn = game.getByRole('button', { name: /^Go on\. Little island/ });
   await expect(goOn).toBeVisible();
   await goOn.click();
   await expect(game.getByRole('button', { name: horn(2) })).toBeVisible();
@@ -141,15 +141,15 @@ test('a finger chooses a cell, builds and sells, and lets go of the cell with a 
   if (!box) throw new Error('the map has no box');
   // The map fills its canvas from the middle; below the middle road lies grass.
   await board.click({ position: { x: box.width / 2, y: box.height * 0.62 } });
-  const cannon = game.getByRole('button', { name: /^Pháo/ });
+  const cannon = game.getByRole('button', { name: /^Cannon/ });
   await expect(cannon).toBeEnabled();
   await cannon.click();
   await expect.poll(() => towers(page)).toEqual(['cannon 0']);
   await board.click({ position: { x: box.width / 2, y: box.height * 0.62 } });
-  await expect(game.getByRole('button', { name: /^Nâng, .*Còn thiếu/ }), 'not enough gold').toBeVisible();
+  await expect(game.getByRole('button', { name: /^Raise, .*gold short/ }), 'not enough gold').toBeVisible();
   // Selling asks, and two touches at once are one that slipped.
-  await game.getByRole('button', { name: /^Bán, được lại/ }).click();
-  const sure = game.getByRole('button', { name: /^Bán thật\?/ });
+  await game.getByRole('button', { name: /^Sell, gives/ }).click();
+  const sure = game.getByRole('button', { name: /^Really sell\?/ });
   await expect(sure).toBeVisible();
   expect(await towers(page)).toEqual(['cannon 0']);
   await page.waitForTimeout(600);
@@ -170,10 +170,10 @@ test.describe('on a phone', () => {
     const game = frame(page);
     const board = game.locator('#board');
     const small = game.locator('.small');
-    const call = game.getByText('Chạm một ô cỏ để xây tháp.');
+    const call = game.getByText('Tap a grass cell to build a tower.');
     await expect(call).toBeVisible();
     await expect(small, 'all of the first level is on the screen').toBeHidden();
-    await game.getByRole('button', { name: 'Lại gần' }).tap();
+    await game.getByRole('button', { name: 'Nearer' }).tap();
     await expect(small).toBeVisible();
 
     const box = await board.boundingBox();
@@ -191,14 +191,14 @@ test.describe('on a phone', () => {
     await expect.poll(look, 'the land went along').not.toBe(before);
     await expect(call, 'and nothing was chosen').toBeVisible();
 
-    await game.getByRole('button', { name: 'Cả bản đồ' }).tap();
+    await game.getByRole('button', { name: 'The whole map' }).tap();
     await expect(small).toBeHidden();
     // Back at once to a game that goes on.
     await board.tap({ position: { x: box.width / 2, y: box.height * 0.62 } });
     // With a finger the first touch shows what it would be, the second builds it.
-    const cannon = game.getByRole('button', { name: /^Pháo/ });
+    const cannon = game.getByRole('button', { name: /^Cannon/ });
     await cannon.tap();
-    await expect(game.locator('#card')).toContainText('Chạm lần nữa để xây');
+    await expect(game.locator('#card')).toContainText('Tap again to build');
     expect((await towers(page)) ?? []).toEqual([]);
     await cannon.tap();
     await expect.poll(() => towers(page)).toEqual(['cannon 0']);
@@ -248,8 +248,8 @@ test.describe('the models', () => {
     await game.getByRole('button', { name: /^Cung/ }).click();
     await expect.poll(() => towers(page)).toEqual(['arrow 0']);
     await game.getByRole('button', { name: horn(1) }).click();
-    await game.getByRole('button', { name: 'Tốc độ 1×' }).click();
-    await game.getByRole('button', { name: 'Tốc độ 2×' }).click();
+    await game.getByRole('button', { name: 'Speed 1×' }).click();
+    await game.getByRole('button', { name: 'Speed 2×' }).click();
     await expect(game.getByRole('button', { name: horn(2) })).toBeVisible({ timeout: 60_000 });
     expect(asked).toBeGreaterThan(0);
   });
@@ -272,7 +272,7 @@ test.describe('the models', () => {
     await board.press('ArrowRight');
     // Between waves the picture stands still once the block is up and the buttons that lead nowhere are gone, so another
     // picture is other shapes.
-    await expect(frame(page).getByLabel('Cả bản đồ', { exact: true })).toBeHidden();
+    await expect(frame(page).getByLabel('The whole map', { exact: true })).toBeHidden();
     let plain = await board.screenshot();
     const isStill = async () => {
       const before = plain;
@@ -283,7 +283,7 @@ test.describe('the models', () => {
     late.resolve();
     await expect.poll(async () => (await board.screenshot()).equals(plain), looking).toBe(false);
     expect(await towers(page)).toEqual(['arrow 0']);
-    await expect(frame(page).locator('#card'), 'and the cell is still chosen').toContainText('Cung, cấp 1');
+    await expect(frame(page).locator('#card'), 'and the cell is still chosen').toContainText('Bow, level 1');
   });
 });
 
@@ -299,12 +299,12 @@ test('a game from before the rules changed is gone, with a line that says so, an
   await seedSave(backend, profile.id, ID, { version: 1, speed: 2, game });
   await page.goto(url(ID));
   const hub = frame(page);
-  await expect(hub.getByText('Luật chơi vừa đổi nên ván cũ không chơi tiếp được.')).toBeVisible();
-  await hub.getByRole('button', { name: /^Chơi\. Đảo nhỏ/ }).click();
-  await expect(hub.getByRole('button', { name: 'Tốc độ 2×' })).toBeVisible();
+  await expect(hub.getByText('The rules have changed, so your last game cannot go on.')).toBeVisible();
+  await hub.getByRole('button', { name: /^Play\. Little island/ }).click();
+  await expect(hub.getByRole('button', { name: 'Speed 2×' })).toBeVisible();
   await hub.getByRole('button', { name: horn(1) }).click();
-  await expect(hub.getByText('Đợt 1 đang tới.')).toBeVisible();
-  await expect(hub.getByText('Luật chơi vừa đổi')).toHaveCount(0);
+  await expect(hub.getByText('Wave 1 is coming.')).toBeVisible();
+  await expect(hub.getByText('The rules have changed')).toHaveCount(0);
 });
 
 test('the game holds the whole screen, "back" rests it, and the player leaves from there', async ({
@@ -323,23 +323,23 @@ test('the game holds the whole screen, "back" rests it, and the player leaves fr
   const box = await page.locator('iframe.game-frame').boundingBox();
   expect(box, 'nothing of the hub is beside it').toEqual({ x: 0, y: 0, ...page.viewportSize() });
   await back();
-  await expect(game.getByRole('button', { name: 'Tiếp tục' })).toBeVisible();
+  await expect(game.getByRole('button', { name: 'Go on' })).toBeVisible();
   await back();
   await expect(page).toHaveURL(url(''));
   await expect(page.locator('iframe.game-frame')).toHaveCount(0);
 
   await enter();
-  await game.getByRole('button', { name: 'Tạm dừng' }).click();
-  await game.getByRole('button', { name: 'Rời game' }).click();
+  await game.getByRole('button', { name: 'Pause' }).click();
+  await game.getByRole('button', { name: 'Leave' }).click();
   await expect(page).toHaveURL(url(''));
 
   // From the islands to the title, and out: the title is where one leaves.
   await enter();
-  await game.getByRole('button', { name: 'Tạm dừng' }).click();
-  await game.getByRole('button', { name: 'Các đảo' }).click();
-  await expect(game.getByRole('button', { name: /^Vào đảo|^Chơi tiếp/ })).toBeVisible();
+  await game.getByRole('button', { name: 'Pause' }).click();
+  await game.getByRole('button', { name: 'Islands' }).click();
+  await expect(game.getByRole('button', { name: /^Go ashore|^Go on/ })).toBeVisible();
   await back();
-  await expect(game.getByRole('button', { name: /^Chơi\. Đảo nhỏ/ })).toBeVisible();
+  await expect(game.getByRole('button', { name: /^Play\. Little island/ })).toBeVisible();
   await back();
   await expect(page).toHaveURL(url(''));
   await expect(page.locator('iframe.game-frame')).toHaveCount(0);
@@ -365,7 +365,7 @@ test.describe('the settings', () => {
         await join(page, backend);
         await page.goto(url(ID));
         const game = frame(page);
-        const sheet = game.getByRole('dialog', { name: 'Cài đặt' });
+        const sheet = game.getByRole('dialog', { name: 'Settings' });
         const row = (name: string) => game.getByRole('button', { name });
         const press = async (target: Locator) => {
           if (by === 'touch') await target.tap();
@@ -376,8 +376,8 @@ test.describe('the settings', () => {
         const sharpness = () =>
           game.locator('#board').evaluate((it) => (it as HTMLCanvasElement).width / it.clientWidth);
         const open = async () => {
-          await press(row('Tạm dừng'));
-          await press(row('Cài đặt'));
+          await press(row('Pause'));
+          await press(row('Settings'));
           await expect(sheet).toBeVisible();
         };
         await open();
@@ -394,33 +394,33 @@ test.describe('the settings', () => {
           expect(small, `${await one.getAttribute('id')} is large enough`).toBeGreaterThanOrEqual(43.9);
         }
 
-        await press(row('Đọc thì giặc chậm: Có'));
+        await press(row('Slower as you read: Yes'));
         await expect.poll(async () => (await settings(page))?.all).toEqual({ reading: 'same' });
-        await press(row('Tông màu: Sữa'));
-        await press(row('Áp dụng cho: Mọi map'));
-        await press(row('Hình: Đẹp'));
-        await expect(row('Hình: Nhẹ. Chỉ cho map này.')).toBeVisible();
+        await press(row('Colours: Milk'));
+        await press(row('Holds for: Every map'));
+        await press(row('Picture: Fine'));
+        await expect(row('Picture: Simple. For this map only.')).toBeVisible();
         const picture = by === 'touch' ? 'picture.touch' : 'picture.mouse';
         const set = { all: { reading: 'same', palette: 'night' }, maps: { first: { [picture]: 'simple' } } };
         await expect.poll(() => settings(page)).toEqual(set);
         await page.keyboard.press('Escape');
-        await expect(row('Rời game')).toBeVisible();
-        await press(row('Tiếp tục'));
+        await expect(row('Leave')).toBeVisible();
+        await press(row('Go on'));
         await expect(row(horn(1))).toBeVisible();
 
         await page.reload();
         await open();
-        await expect(row('Đọc thì giặc chậm: Không')).toBeVisible();
-        await expect(row('Tông màu: Kính đêm')).toBeVisible();
-        await expect(row('Hình: Nhẹ. Chỉ cho map này.')).toBeVisible();
+        await expect(row('Slower as you read: No')).toBeVisible();
+        await expect(row('Colours: Night glass')).toBeVisible();
+        await expect(row('Picture: Simple. For this map only.')).toBeVisible();
         if (dots === 2) expect(await sharpness()).toBeCloseTo(1.5, 1);
-        await press(row('Về như cũ: Đặt lại'));
-        await expect(row('Đọc thì giặc chậm: Có')).toBeVisible();
-        await expect(row('Tông màu: Sữa')).toBeVisible();
-        await expect(row('Hình: Đẹp')).toBeVisible();
+        await press(row('Back as it was: Reset'));
+        await expect(row('Slower as you read: Yes')).toBeVisible();
+        await expect(row('Colours: Milk')).toBeVisible();
+        await expect(row('Picture: Fine')).toBeVisible();
         await expect.poll(() => settings(page)).toEqual({ all: {}, maps: {} });
         if (dots === 2) expect(await sharpness()).toBeCloseTo(2, 1);
-        await press(row('Đóng'));
+        await press(row('Close'));
         await expect(sheet).toBeHidden();
       });
     });
@@ -435,7 +435,7 @@ test.describe('the settings', () => {
       await page.goto(url(ID));
       const game = frame(page);
       const board = game.locator('#board');
-      const note = game.getByText('Đang xem nên giặc đi chậm lại');
+      const note = game.getByText('Enemies slow down while you look');
       const step = async () => (await kept(page))?.game?.step ?? 0;
       /** How far the game goes from one time it is kept to the next: every three seconds of a wave. */
       const stretch = async () => {
@@ -456,7 +456,7 @@ test.describe('the settings', () => {
       const slow = await stretch();
 
       // The cell stays chosen meanwhile.
-      for (const name of ['Tạm dừng', 'Cài đặt', 'Đọc thì giặc chậm: Có', 'Đóng', 'Tiếp tục'])
+      for (const name of ['Pause', 'Settings', 'Slower as you read: Yes', 'Close', 'Go on'])
         await game.getByRole('button', { name }).click();
       await expect(game.getByRole('button', { name: /^Cung/ })).toBeVisible();
       await expect(note).toBeHidden();

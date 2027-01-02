@@ -37,10 +37,15 @@ export interface Schemas {
   readonly HealthUnavailable: {
     readonly status: 'unavailable';
   };
-  readonly Profile: {
+  readonly Invite: {
+    readonly code: string;
+    readonly expiresAt: string;
+  };
+  readonly Me: {
     readonly profileId: string;
     readonly username: string;
     readonly avatar: string;
+    readonly canInvite: boolean;
   };
   readonly PushSave: {
     readonly baseRevision: number | null;
@@ -102,9 +107,20 @@ export interface Operations {
       readonly 503: Schemas['HealthUnavailable'];
     };
   };
+  readonly 'POST /api/identity/invites': {
+    readonly body: Schemas['Empty'];
+    readonly responses: {
+      readonly 201: Schemas['Invite'];
+      readonly 403: Schemas['Error'];
+      readonly 404: Schemas['Error'];
+      readonly 413: Schemas['Error'];
+      readonly 429: Schemas['TryLater'];
+      readonly 503: Schemas['Error'];
+    };
+  };
   readonly 'GET /api/identity/me': {
     readonly responses: {
-      readonly 200: Schemas['Profile'];
+      readonly 200: Schemas['Me'];
       readonly 404: Schemas['Error'];
     };
   };

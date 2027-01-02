@@ -53,9 +53,10 @@ MVP · [Play hub: offline](../../architecture/play.md#offline) (updates) · v1 P
 
 MVP `[A]` · [The look](../../architecture/look.md) · v1 PRD §5.8, §21.9
 
-### REQ-PLAY-010: Player-facing copy is Vietnamese
+### REQ-PLAY-010: Player-facing copy is English; every game can be switched to Vietnamese from inside it
 
-MVP · [AGENTS.md](../../../AGENTS.md) · v1 PRD §5.7; English is NEXT
+MVP · [Play hub: a session](../../architecture/play.md#a-session) ·
+[ADR-0023](../../decisions/0023-english-first-vietnamese-in-the-game.md) (owner, 2027-01-02)
 
 ### REQ-PLAY-011: The hub reports each game's errors and frame times, first party, and the player can see the last batch
 

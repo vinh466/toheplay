@@ -49,7 +49,7 @@ describe('the examples in the contract doc', () => {
     for (const example of examples) expect(exactGameMessageSchema().safeParse(example).error).toBeUndefined();
     for (const example of examples) expect(gameMessageSchema.safeParse(example).error).toBeUndefined();
     const types = new Set(examples.map((e) => (e as { type: string }).type));
-    expect([...types].sort()).toEqual(['backed', 'hello', 'leave', 'ready', 'save', 'sound']);
+    expect([...types].sort()).toEqual(['backed', 'hello', 'language', 'leave', 'ready', 'save', 'sound']);
   });
 
   it('shows every hub message type, and every one is exact', () => {
@@ -180,6 +180,7 @@ describe('message schemas', () => {
     ['a save of null', { tohe: true, type: 'save', requestId: '1', data: null }],
     ['a save that is not JSON', { tohe: true, type: 'save', requestId: '1', data: { f: () => 1 } }],
     ['a sound without muted', { tohe: true, type: 'sound' }],
+    ['a language we do not have', { tohe: true, type: 'language', locale: 'fr' }],
     ['a backed without stay', { tohe: true, type: 'backed', requestId: '1' }],
     ['a backed without a request id', { tohe: true, type: 'backed', stay: true }],
     ['a hub message', init],

@@ -48,8 +48,8 @@ function start(first: Pieces | undefined): void {
       });
     },
     (error: unknown) => {
-      // No session, so no locale: the players' language.
-      const copy = copyFor('vi');
+      // No session, so no locale: the first language.
+      const copy = copyFor('en');
       const code = error instanceof GameSdkError ? error.code : undefined;
       const message = code === 'no-hub' ? copy.noHub : code === 'handshake-timeout' ? copy.timeout : copy.broken;
       const line = document.createElement('p');

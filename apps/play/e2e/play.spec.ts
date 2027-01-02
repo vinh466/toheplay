@@ -132,8 +132,8 @@ test('a game that navigates its own frame: the new document changes nothing, and
   page,
 }) => {
   await page.goto(url('wanderer'));
-  await expect(page.getByText('Trò chơi đã dừng.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Thử lại' })).toBeVisible();
+  await expect(page.getByText('The game has stopped.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   await expect(page.locator('iframe.game-frame')).toHaveCount(0);
   await page.waitForTimeout(500);
   expect(await record(page, 'wanderer')).toMatchObject({ data: { step: 1 }, version: 1 });
@@ -153,10 +153,10 @@ test('a hello that names another version never gets init, and the hub shows the 
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
   await page.clock.fastForward(HANDSHAKE_TIMEOUT_MS - 6_000);
   expect(await fixture(frame, (state) => state.inits.length)).toBe(0);
-  await expect(page.getByText('Chưa mở được trò này.')).toBeHidden();
+  await expect(page.getByText('This game did not open.')).toBeHidden();
   await page.clock.fastForward(7_000);
-  await expect(page.getByText('Chưa mở được trò này.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Thử lại' })).toBeVisible();
+  await expect(page.getByText('This game did not open.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
 
 test('a hidden page gets pause, and resume when it is visible again', async ({ page }) => {
@@ -209,7 +209,7 @@ test('a stale session (rules 2 and 10): its save is set aside, and the game rest
   await expect.poll(() => first.isDetached()).toBe(true);
   const second = await gameFrame(page, 'saver');
   await expect.poll(() => fixture(second, (state) => state.inits.map((i) => i.save))).toEqual([{ n: 100 }]);
-  await expect(page.getByText('Đã lấy bản lưu mới nhất.')).toBeVisible();
+  await expect(page.getByText('Your newest save is here.')).toBeVisible();
   await second.evaluate(() => Object.assign(window, { marker: 1 }));
   await page.waitForTimeout(1_000);
   expect(second.isDetached()).toBe(false);
@@ -225,57 +225,57 @@ test('two tabs: the second waits with the other-tab line, and starts by itself w
   await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
   const second = await context.newPage();
   await second.goto(url('hello'));
-  await expect(second.getByText('Trò này đang mở ở thẻ khác.')).toBeVisible();
+  await expect(second.getByText('This game is open in another tab.')).toBeVisible();
   await expect(second.locator('iframe.game-frame')).toHaveCount(0);
   await page.close();
   await expect(second.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
-  await expect(second.getByText('Trò này đang mở ở thẻ khác.')).toBeHidden();
+  await expect(second.getByText('This game is open in another tab.')).toBeHidden();
 });
 
 test('/play/nope shows the not-found view, with the way back to the shelf', async ({ page }) => {
   await page.goto(url('nope'));
-  await expect(page.getByRole('heading', { name: 'Không có trang này.' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Trò chơi', exact: true })).toHaveAttribute('href', '/play/');
+  await expect(page.getByRole('heading', { name: 'There is no such page.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Games', exact: true })).toHaveAttribute('href', '/play/');
 });
 
-test('the shelf has a card with Chơi for each game, and the back button returns to it (look §5)', async ({ page }) => {
+test('the shelf has a card with Play for each game, and the back button returns to it (look §5)', async ({ page }) => {
   await page.goto(url(''));
   await expect(page.getByRole('heading', { name: 'Tò He', level: 1 })).toBeVisible();
-  for (const title of ['Xin chào', 'Fixture: saver', 'Fixture: wanderer']) {
-    await expect(page.getByRole('link', { name: `Chơi ${title}` })).toBeVisible();
+  for (const title of ['Hello', 'Fixture: saver', 'Fixture: wanderer']) {
+    await expect(page.getByRole('link', { name: `Play ${title}` })).toBeVisible();
   }
-  await expect(page.getByRole('link', { name: 'Trò chơi', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Games', exact: true })).toHaveCount(0);
   // Pictures come from each game's own origin (ADR-0013). For someone new a game with a poster takes the stage.
   await expect(page.locator(`img[src="${gameOrigin('hello')}/${helloVersion}/cover.svg"]`)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Hex Defense', level: 2 })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Chơi Xin chào' }).click();
+  await page.getByRole('link', { name: 'Play Hello' }).click();
   await expect(page).toHaveURL(url('hello'));
   await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
-  const back = page.getByRole('link', { name: 'Trò chơi', exact: true });
+  const back = page.getByRole('link', { name: 'Games', exact: true });
   await expect(back).toHaveAttribute('href', '/play/');
   await back.click();
   await expect(page).toHaveURL(url(''));
   await expect(page.locator('iframe.game-frame')).toHaveCount(0);
 });
 
-test('the game just played takes the stage, and Chơi tiếp goes on with it (look §5)', async ({ page }) => {
+test('the game just played takes the stage, and Continue goes on with it (look §5)', async ({ page }) => {
   await page.goto(url('hello'));
   const tap = page.frameLocator('iframe.game-frame').locator('#tap');
   await tap.click();
   await expect(tap).toContainText('1');
-  await page.getByRole('link', { name: 'Trò chơi', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Xin chào', level: 2 })).toBeVisible();
-  await expect(page.getByText('Chơi hôm nay')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Chơi Xin chào' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Chơi tiếp Xin chào' }).click();
+  await page.getByRole('link', { name: 'Games', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Hello', level: 2 })).toBeVisible();
+  await expect(page.getByText('Played today')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Play Hello' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Continue Hello' }).click();
   await expect(tap).toContainText('1');
 });
 
 test('on a phone held sideways the stage leaves the way to the profile, and its button, in reach', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 360 });
   await page.goto(url(''));
-  await expect(page.getByRole('link', { name: 'Chơi Hex Defense' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('link', { name: 'Play Hex Defense' })).toBeInViewport({ ratio: 1 });
   await page.locator('.shelf-head a').click();
   await expect(page).toHaveURL(url('me'));
 });
@@ -283,14 +283,14 @@ test('on a phone held sideways the stage leaves the way to the profile, and its 
 test('the sound switch reaches the game during play, and holds on this device (ADR-0013)', async ({ page }) => {
   await page.goto(url('hello'));
   await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
-  await page.getByRole('button', { name: 'Tắt tiếng' }).click();
-  await expect(page.getByRole('button', { name: 'Bật tiếng' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sound off' }).click();
+  await expect(page.getByRole('button', { name: 'Sound on' })).toBeVisible();
   const frame = await gameFrame(page, 'hello');
   await expect
     .poll(() => frame.evaluate(() => (globalThis as unknown as { __portLog: { type: unknown }[] }).__portLog))
     .toContainEqual(expect.objectContaining({ type: 'settings' }));
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Bật tiếng' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sound on' })).toBeVisible();
 });
 
 test("the game's frame has the game's own origin, and messages from another frame or origin are ignored", async ({
@@ -329,7 +329,7 @@ test("the game's frame has the game's own origin, and messages from another fram
   await page.waitForTimeout(500);
   expect(await record(page, 'hello')).toMatchObject({ data: { taps: 1 }, version: 1 });
   await expect(page.locator('iframe.game-frame')).toHaveCount(1);
-  await expect(page.getByText('Đã lấy bản lưu mới nhất.')).toBeHidden();
+  await expect(page.getByText('Your newest save is here.')).toBeHidden();
   expect(frame.isDetached()).toBe(false);
 
   // One game's origin serves none of another game's files (ADR-0008, decision 2).
@@ -378,12 +378,12 @@ test.describe('on a phone (ADR-0013)', () => {
     page,
   }) => {
     await page.goto(url('hello'));
-    await expect(page.getByText('Xoay dọc máy để chơi.')).toBeVisible();
+    await expect(page.getByText('Turn your phone upright to play.')).toBeVisible();
     const frame = await gameFrame(page, 'hello');
     const portLog = () => frame.evaluate(() => (globalThis as unknown as { __portLog: { type: unknown }[] }).__portLog);
     await expect.poll(async () => (await portLog()).map((m) => m.type)).toContain('pause');
     await page.setViewportSize({ width: 400, height: 800 });
-    await expect(page.getByText('Xoay dọc máy để chơi.')).toBeHidden();
+    await expect(page.getByText('Turn your phone upright to play.')).toBeHidden();
     await expect.poll(async () => (await portLog()).map((m) => m.type)).toContain('resume');
     await expect(page.frameLocator('iframe.game-frame').locator('#tap')).toBeEnabled();
   });

@@ -1,4 +1,4 @@
-// Every word of the game, in the players' two languages. Vietnamese comes first; a missing one is a type error.
+// Every word of the game, in both languages. English is the one players see first; a missing one is a type error.
 import type { Shell } from '@toheplay/game-ui/shell';
 
 type Locale = Shell['locale'];

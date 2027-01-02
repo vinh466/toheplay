@@ -352,7 +352,7 @@ This one is the owner's and the agents' to play on; an agent brings each merge t
 | `pnpm uat update` | Fetch `main`, build its three images, migrate, swap them in, prove the pages. It ends with the address and what is new. | 1 to 2 min; away for 4 s |
 | `pnpm uat up`, `down` | Start what is there; remove the containers. Accounts and saves stay. | 6 to 16 s, 4 s |
 | `pnpm uat status` | The commit that runs, how each service does, and what `main` has more. | seconds |
-| `pnpm uat invite` | An invite for a new player, `--label <text>` for a note; also `list` and `revoke <id>`. | seconds |
+| `pnpm uat invite` | An invite for a new player, `--label <text>` for a note; also `list`, `revoke <id>`, `allow <username>` and `deny <username>`. | seconds |
 | `pnpm uat logs` | Follow the logs; a service's name for one. | |
 | `pnpm uat reset` | Remove every account and save, with keys and images. It asks for the project's name first. | 5 s |
 
@@ -487,6 +487,7 @@ connection.
 | `invite create [--label <text>]` | Makes an invite code (7 days); prints its id, its link and its expiry. The code is shown only here, once |
 | `invite list` | The invites not yet consumed, revoked or expired |
 | `invite revoke <id>` | Revokes a live invite |
+| `invite allow <username>`, `invite deny <username>` | Who may make invites in the hub, under **Invite** |
 | `signout <username>` | Removes every device holding the profile, as for a lost phone; the person comes back by signing in with their Google account |
 | `limits reset` | Empties the redemption buckets, to let invited players in while someone floods wrong codes |
 

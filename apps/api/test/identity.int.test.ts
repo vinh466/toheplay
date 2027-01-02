@@ -284,7 +284,11 @@ describe('identity migration 2026-12-13-001-private-identity', () => {
 
       await sql`delete from tohe_identity.devices`.execute(db);
       const applied = await runMigrations(db, [identityMigrations], silentLogger);
-      expect(applied.map((m) => m.migration)).toEqual(['2026-12-13-001-private-identity', '2026-12-19-001-sign-in']);
+      expect(applied.map((m) => m.migration)).toEqual([
+        '2026-12-13-001-private-identity',
+        '2026-12-19-001-sign-in',
+        '2027-01-02-001-can-invite',
+      ]);
       expect(await runMigrations(db, [identityMigrations], silentLogger)).toEqual([]);
       const { rows } = await sql<{ key: string }>`select key from tohe_identity.rate_limits order by key`.execute(db);
       expect(rows.map((row) => row.key)).toEqual(['save_push:y']);
@@ -301,7 +305,11 @@ describe('identity migration 2026-12-19-001-sign-in', () => {
     url.pathname = '/k8b_rows';
     const db = createDb(url.toString(), silentLogger, MIGRATE_DB_POOL);
     try {
-      const { '2026-12-19-001-sign-in': _, ...k8b } = identityMigrations.migrations;
+      const {
+        '2026-12-19-001-sign-in': _,
+        '2027-01-02-001-can-invite': _later,
+        ...k8b
+      } = identityMigrations.migrations;
       expect(await runMigrations(db, [{ ...identityMigrations, migrations: k8b }], silentLogger)).toHaveLength(2);
       await sql`
         insert into tohe_identity.profiles (id, username, avatar, created_at, last_used_at)
@@ -317,7 +325,7 @@ describe('identity migration 2026-12-19-001-sign-in', () => {
 
       await sql`delete from tohe_identity.profiles`.execute(db);
       const applied = await runMigrations(db, [identityMigrations], silentLogger);
-      expect(applied.map((m) => m.migration)).toEqual(['2026-12-19-001-sign-in']);
+      expect(applied.map((m) => m.migration)).toEqual(['2026-12-19-001-sign-in', '2027-01-02-001-can-invite']);
       const { rows: tables } = await sql<{ name: string | null }>`
         select to_regclass('tohe_identity.link_codes')::text as name`.execute(db);
       expect(tables[0]?.name).toBeNull();

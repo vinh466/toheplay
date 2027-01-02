@@ -85,7 +85,7 @@ export function createDoor({ host, work, headers, enter, invite }: DoorOptions):
     const { build, error } = work.hub.standing;
     const told = `<script src="/__dev/told.js" data-build="${build}"></script>`;
     // Never built yet: an empty page that shows why, and loads again once it is mended.
-    const page = body?.toString('utf8') ?? `<!doctype html><html lang="vi"><head></head><body></body></html>`;
+    const page = body?.toString('utf8') ?? `<!doctype html><html lang="en"><head></head><body></body></html>`;
     const status = body || !error ? 200 : 500;
     return response
       .writeHead(status, { ...own, ...UNKEPT, 'Content-Type': 'text/html; charset=utf-8', [BUILD_HEADER]: build })

@@ -856,3 +856,10 @@ Append-only. Newest last.
 - **2027-01-02. `uat` goes on the internet at the main domain** ([ADR-0021](../../decisions/0021-uat-at-the-main-domain.md),
   packet [`uat-public`](packets/uat-public.md)), with prod's Google client and Infisical's prod. Built, and tried under a
   project of its own; it opens when the owner has given the keys and the DNS records.
+- **2027-01-02. Nothing is public, and a friend comes in by a link** (owner;
+  [ADR-0022](../../decisions/0022-a-door-for-who-is-invited.md)). Pages for everyone were drawn and turned down the same day.
+  Signed out one sees the name and a button; a player the owner allows makes invites in the hub; a link to a game ends in it.
+- **2027-01-02. English first** (owner; [ADR-0023](../../decisions/0023-english-first-vietnamese-in-the-game.md)): the hub and
+  the site in English, every game with a switch to Vietnamese. Chạm Ghép's name as a picture now says Tap Merge.
+- **2027-01-02. Next, asked for by the owner:** each game with its own loading and main menu, which Chạm Ghép does not have
+  yet, and an invite from inside a game.

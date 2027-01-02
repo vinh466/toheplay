@@ -9,9 +9,10 @@ import type { Database } from '../src/platform/db.ts';
 import { testSettings } from './support/settings.ts';
 import { silentLogger } from './support/silent-logger.ts';
 
-// The M0 flows of identity §4.1 to §4.5 (packet K8b, B2).
+// The M0 flows of identity §4.1 to §4.5 (packet K8b, B2) and §4.7.
 const IDENTITY_ROUTES = [
   'GET /api/identity/me',
+  'POST /api/identity/invites',
   'POST /api/identity/me/delete',
   'POST /api/identity/me/sign-out',
   'POST /api/identity/sign-in/finish',
