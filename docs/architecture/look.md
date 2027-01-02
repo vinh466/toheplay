@@ -187,9 +187,10 @@ already passes §1. "‹ Games" is the one label for going back to the shelf, ev
 
 ### Inviting, `/play/invite`
 
-"Invite a friend", what the link opens ("All games" or one game), **Make a link**; then the link with **Send** (where the device
-can share) and **Copy link**, and one line about who it is for: "For one new person, within 7 days. Make another link for the next
-one." or "Only for friends who already have an account."
+"Invite a friend", what the link opens ("All games" or one game), "New people it lets in" with a number from 1 to 20 for who may let
+people in (ADR-0025), **Make a link**; then the link with **Send** (where the device can share) and **Copy link**, and one line about
+who it is for: "For 5 new people, within 7 days. Friends with an account can use it too." ("For one new person, …") or "Only for
+friends who already have an account."
 
 **Over a game that asked for it** (ADR-0024): a sheet "Invite a friend to {game}" with the same button, link and lines, and **Back to
 the game**.

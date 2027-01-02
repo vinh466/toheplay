@@ -176,10 +176,24 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "uses": {
+            "type": "integer"
           }
         },
-        "required": ["code", "expiresAt"],
-        "description": "For one new person. The code is shown this once; only its MAC is stored."
+        "required": ["code", "expiresAt", "uses"],
+        "description": "For `uses` new people. The code is shown this once; only its MAC is stored."
+      },
+      "NewInvite": {
+        "type": "object",
+        "properties": {
+          "uses": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "How many new people it lets in (ADR-0025); without it, one."
+          }
+        }
       },
       "DeleteMe": {
         "type": "object",
@@ -666,13 +680,13 @@
     "/api/identity/invites": {
       "post": {
         "tags": ["identity"],
-        "summary": "Make an invite for one new person, by a player the owner let invite (ADR-0022).",
+        "summary": "Make an invite for one or more new people, by a player the owner let invite (ADR-0022, ADR-0025).",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Empty"
+                "$ref": "#/components/schemas/NewInvite"
               }
             }
           }
@@ -684,6 +698,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Invite"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

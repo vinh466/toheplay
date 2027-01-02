@@ -83,6 +83,40 @@ test('a player makes an invite to one game, a friend comes in by it and lands th
   }
 });
 
+test('one link lets in as many new people as its maker chose, and no more', async ({ page, backend, browser }) => {
+  const host = await join(page, backend);
+  await backend.owner.setCanInvite(host.username, true);
+  await page.goto(url('invite'));
+  const people = page.getByLabel('New people it lets in');
+  await expect(people).toHaveValue('1');
+  // The browser itself refuses a number the server would.
+  await people.fill('21');
+  await page.getByRole('button', { name: 'Make a link' }).click();
+  await expect(people).toBeVisible();
+  await people.fill('2');
+  await page.getByRole('button', { name: 'Make a link' }).click();
+  await expect(page.getByText('For 2 new people, within 7 days.', { exact: false })).toBeVisible();
+  const link = await page.getByLabel('Invite link').inputValue();
+
+  for (const isIn of [true, true, false]) {
+    const friend = await browser.newContext({ ignoreHTTPSErrors: true });
+    try {
+      const joining = await friend.newPage();
+      await joining.goto(link);
+      await joining.getByLabel('Name', { exact: true }).fill(newUsername());
+      if (isIn) {
+        await expect(joining.getByText('This name is free.')).toBeVisible();
+        await joining.getByRole('button', { name: 'Continue with Google' }).click();
+        await loginAtProvider(joining, newSubject());
+      } else {
+        await expect(joining.getByText('This invite link no longer works.', { exact: false })).toBeVisible();
+      }
+    } finally {
+      await friend.close();
+    }
+  }
+});
+
 test('a player invites a friend from inside each game, and is back in it after', async ({ page, backend }) => {
   const host = await join(page, backend);
   await backend.owner.setCanInvite(host.username, true);

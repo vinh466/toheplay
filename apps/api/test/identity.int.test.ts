@@ -288,6 +288,7 @@ describe('identity migration 2026-12-13-001-private-identity', () => {
         '2026-12-13-001-private-identity',
         '2026-12-19-001-sign-in',
         '2027-01-02-001-can-invite',
+        '2027-01-02-002-invite-uses',
       ]);
       expect(await runMigrations(db, [identityMigrations], silentLogger)).toEqual([]);
       const { rows } = await sql<{ key: string }>`select key from tohe_identity.rate_limits order by key`.execute(db);
@@ -308,6 +309,7 @@ describe('identity migration 2026-12-19-001-sign-in', () => {
       const {
         '2026-12-19-001-sign-in': _,
         '2027-01-02-001-can-invite': _later,
+        '2027-01-02-002-invite-uses': _latest,
         ...k8b
       } = identityMigrations.migrations;
       expect(await runMigrations(db, [{ ...identityMigrations, migrations: k8b }], silentLogger)).toHaveLength(2);
@@ -325,7 +327,11 @@ describe('identity migration 2026-12-19-001-sign-in', () => {
 
       await sql`delete from tohe_identity.profiles`.execute(db);
       const applied = await runMigrations(db, [identityMigrations], silentLogger);
-      expect(applied.map((m) => m.migration)).toEqual(['2026-12-19-001-sign-in', '2027-01-02-001-can-invite']);
+      expect(applied.map((m) => m.migration)).toEqual([
+        '2026-12-19-001-sign-in',
+        '2027-01-02-001-can-invite',
+        '2027-01-02-002-invite-uses',
+      ]);
       const { rows: tables } = await sql<{ name: string | null }>`
         select to_regclass('tohe_identity.link_codes')::text as name`.execute(db);
       expect(tables[0]?.name).toBeNull();

@@ -24,7 +24,7 @@ afterAll(async () => {
   await h?.stop();
 });
 
-const invite = (cookie: string | undefined) => call(h.app, 'POST', INVITES_PATH, {}, { cookie });
+const invite = (cookie: string | undefined, body: object = {}) => call(h.app, 'POST', INVITES_PATH, body, { cookie });
 
 describe('invites.int', () => {
   it('only a player the owner let invite makes one, and it lets one new person in', async () => {
@@ -52,6 +52,42 @@ describe('invites.int', () => {
     expect(await h.owner.setCanInvite(player.username, false)).toBe(true);
     expect(await invite(player.cookie)).toMatchObject({ status: 403 });
     expect(await h.owner.setCanInvite('nobody_here', true)).toBe(false);
+  });
+
+  it('lets in as many new people as it was made for, and never one more, also when they come at once', async () => {
+    const player = await newPlayer(h);
+    await h.owner.setCanInvite(player.username, true);
+    for (const uses of [0, 21, 2.5, 'many', null])
+      expect(await invite(player.cookie, { uses }), String(uses)).toMatchObject({
+        status: 400,
+        body: { error: 'invalid_request' },
+      });
+    const made = await invite(player.cookie, { uses: 3 });
+    expect(made).toMatchObject({ status: 201, body: { uses: 3 } });
+    const { code } = made.body as { code: string };
+    const join = (username = newUsername()) => signIn(h.app, newSubject(), { invite: { code, username } });
+    const mine = async () => (await h.owner.listInvites()).find(({ label }) => label === `hub: ${player.username}`);
+
+    expect((await join()).status).toBe(201);
+    expect(await mine()).toMatchObject({ uses: 1, maxUses: 3 });
+    // A name that is taken uses nothing up, nor does someone who has an account.
+    expect((await join(player.username)).status).toBe(409);
+    expect((await signIn(h.app, player.subject, { invite: { code, username: newUsername() } })).status).toBe(200);
+    expect(await mine()).toMatchObject({ uses: 1, maxUses: 3 });
+
+    const profiles = await count(h.db, 'profiles');
+    const rush = await Promise.all([1, 2, 3, 4].map(() => join()));
+    expect(rush.map(({ status }) => status).sort()).toEqual([201, 201, 400, 400]);
+    expect(await count(h.db, 'profiles')).toBe(profiles + 2);
+    expect(await mine()).toBeUndefined();
+  });
+
+  it('can be revoked when only some of its people came', async () => {
+    const shared = await h.owner.createInvite({ uses: 2 });
+    const join = () => signIn(h.app, newSubject(), { invite: { code: shared.code, username: newUsername() } });
+    expect((await join()).status).toBe(201);
+    expect(await h.owner.revokeInvite(shared.id)).toBe(true);
+    expect(await join()).toMatchObject({ status: 400, body: { error: 'invalid_or_expired' } });
   });
 
   it('a stranger who signs in without an invite is refused, and nothing of them is kept', async () => {

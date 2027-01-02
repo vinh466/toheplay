@@ -7,7 +7,7 @@ import type { Logger } from '../../platform/logger.ts';
 import { codeKeys } from './codes.ts';
 import { identityDb } from './db.ts';
 import { isUuidV4 } from './ids.ts';
-import { type CreatedInvite, insertInvite } from './invites.ts';
+import { type CreatedInvite, INVITE_MAX_USES, insertInvite } from './invites.ts';
 import { LIMITER_TABLE, REDEEM_KEY_PREFIX } from './limiter.ts';
 import { parseUsername } from './usernames.ts';
 
@@ -26,6 +26,9 @@ export interface LiveInvite {
   readonly label: string | null;
   readonly createdAt: Date;
   readonly expiresAt: Date;
+  // How many new people came in by it, and how many may.
+  readonly uses: number;
+  readonly maxUses: number;
 }
 
 export interface SignedOut {
@@ -38,9 +41,12 @@ export class OwnerCommandError extends Error {
 }
 
 export interface OwnerCommands {
-  // `invite create [--label <text>]`.
-  createInvite(options?: { readonly label?: string | undefined }): Promise<CreatedInvite>;
-  // `invite list`: the codes not yet consumed, revoked or expired, oldest first.
+  // `invite create [--label <text>] [--uses <n>]`: for one new person unless `uses` says more.
+  createInvite(options?: {
+    readonly label?: string | undefined;
+    readonly uses?: number | undefined;
+  }): Promise<CreatedInvite>;
+  // `invite list`: the codes not yet used up, revoked or expired, oldest first.
   listInvites(): Promise<LiveInvite[]>;
   // `invite revoke <id>`: false when no live code has that id.
   revokeInvite(id: string): Promise<boolean>;
@@ -72,8 +78,12 @@ export function createOwnerCommands(deps: OwnerCommandsDependencies): OwnerComma
       if (label !== null && label.length > INVITE_LABEL_MAX_LENGTH) {
         throw new OwnerCommandError(`a label has at most ${INVITE_LABEL_MAX_LENGTH} characters`);
       }
-      const invite = await insertInvite(db, keys, clock(), label);
-      logger.info({ inviteId: invite.id, expiresAt: invite.expiresAt }, 'identity: invite created');
+      const uses = options.uses ?? 1;
+      if (!Number.isInteger(uses) || uses < 1 || uses > INVITE_MAX_USES) {
+        throw new OwnerCommandError(`an invite lets in 1 to ${INVITE_MAX_USES} new people`);
+      }
+      const invite = await insertInvite(db, keys, clock(), label, uses);
+      logger.info({ inviteId: invite.id, expiresAt: invite.expiresAt, uses }, 'identity: invite created');
       return invite;
     },
 
@@ -81,7 +91,7 @@ export function createOwnerCommands(deps: OwnerCommandsDependencies): OwnerComma
       const now = clock();
       const rows = await db
         .selectFrom('invite_codes')
-        .select(['id', 'label', 'created_at', 'expires_at'])
+        .select(['id', 'label', 'created_at', 'expires_at', 'uses', 'max_uses'])
         .where('consumed_at', 'is', null)
         .where('revoked_at', 'is', null)
         .where('expires_at', '>', now)
@@ -94,6 +104,8 @@ export function createOwnerCommands(deps: OwnerCommandsDependencies): OwnerComma
         label: row.label,
         createdAt: row.created_at,
         expiresAt: row.expires_at,
+        uses: row.uses,
+        maxUses: row.max_uses,
       }));
     },
 

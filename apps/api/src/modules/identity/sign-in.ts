@@ -4,7 +4,7 @@
 // with it; `signOut` deletes the request's device.
 import { randomUUID } from 'node:crypto';
 import type { Context } from 'hono';
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
 import { clearHostCookie, isDeadlock, readHostCookie, setHostCookie } from '../../platform/http.ts';
 import { accountMac, liveAccountMacs, liveMacs } from './codes.ts';
@@ -203,10 +203,15 @@ async function createWithInvite(
     try {
       settled = await ctx.db.transaction().execute(async (tx): Promise<Created> => {
         const now = ctx.clock();
-        // Step 7.1: of two concurrent sign-ins with one code, exactly one gets the row.
+        // Step 7.1: one use of the invite. Concurrent sign-ins with one code wait for each other here, so it never lets in
+        // more people than it may; the last one uses it up.
         const consumed = await tx
           .updateTable('invite_codes')
-          .set({ consumed_at: now, consumed_profile_id: profileId })
+          .set({
+            uses: sql`uses + 1`,
+            consumed_at: sql`case when uses + 1 >= max_uses then ${now}::timestamptz end`,
+            consumed_profile_id: sql`case when uses + 1 >= max_uses then ${profileId}::uuid end`,
+          })
           .where('code_mac', 'in', codeMacs)
           .where('consumed_at', 'is', null)
           .where('revoked_at', 'is', null)

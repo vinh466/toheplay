@@ -86,11 +86,13 @@ describe('owner-cli.int', () => {
     const plain = await h.owner.createInvite();
     remember(plain.code);
     await expect(h.owner.createInvite({ label: 'x'.repeat(65) })).rejects.toThrow(OwnerCommandError);
+    for (const uses of [0, 21, 1.5, Number.NaN])
+      await expect(h.owner.createInvite({ uses })).rejects.toThrow(OwnerCommandError);
     const listed = await h.owner.listInvites();
     expect(listed).toEqual(
       expect.arrayContaining([
-        { id: labelled.id, label: 'dev', createdAt: h.now(), expiresAt: labelled.expiresAt },
-        { id: plain.id, label: null, createdAt: h.now(), expiresAt: plain.expiresAt },
+        { id: labelled.id, label: 'dev', createdAt: h.now(), expiresAt: labelled.expiresAt, uses: 0, maxUses: 1 },
+        { id: plain.id, label: null, createdAt: h.now(), expiresAt: plain.expiresAt, uses: 0, maxUses: 1 },
       ]),
     );
     expect(await h.owner.revokeInvite(labelled.id)).toBe(true);
@@ -139,6 +141,7 @@ describe('owner-cli.int', () => {
     for (const args of [
       ['invite', 'create', '--label', 'dev'],
       ['invite', 'create'],
+      ['invite', 'create', '--uses', '5', '--label', 'dev'],
     ]) {
       const refused = await runCli(args);
       expect(refused.code, args.join(' ')).toBe(1);
@@ -151,6 +154,7 @@ describe('owner-cli.int', () => {
     expect(list.stdout).not.toMatch(/[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}/);
     expect((await runCli(['limits', 'reset'])).code).toBe(0);
     expect((await runCli(['nonsense'])).code).toBe(1);
+    expect((await runCli(['invite', 'create', '--uses'])).stderr).not.toMatch(/terminal/);
     expect((await runCli(['invite', 'revoke', 'not-a-uuid'])).code).toBe(1);
     // recover is gone (ADR-0012 §5).
     expect((await runCli(['recover', other.username])).code).toBe(1);

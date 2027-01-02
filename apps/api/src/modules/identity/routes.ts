@@ -7,7 +7,7 @@ import { clearHostCookie, createRouter } from '../../platform/http.ts';
 import { CODE_INPUT_MAX_LENGTH, normaliseCode } from './codes.ts';
 import type { IdentityContext, Limited } from './context.ts';
 import { getMe } from './devices.ts';
-import { checkUsername, createInvite } from './invites.ts';
+import { checkUsername, createInvite, INVITE_MAX_USES } from './invites.ts';
 import { AVATARS } from './names.ts';
 import { deleteMe } from './profiles.ts';
 import {
@@ -50,8 +50,19 @@ const Me = z
   .openapi('Me');
 
 const Invite = z
-  .object({ code: z.string(), expiresAt: z.iso.datetime() })
-  .openapi('Invite', { description: 'For one new person. The code is shown this once; only its MAC is stored.' });
+  .object({ code: z.string(), expiresAt: z.iso.datetime(), uses: z.int() })
+  .openapi('Invite', { description: 'For `uses` new people. The code is shown this once; only its MAC is stored.' });
+
+const NewInvite = z
+  .object({
+    uses: z
+      .int()
+      .min(1)
+      .max(INVITE_MAX_USES)
+      .optional()
+      .openapi({ description: 'How many new people it lets in (ADR-0025); without it, one.' }),
+  })
+  .openapi('NewInvite');
 
 const SignInStarted = z
   .object({ url: z.url() })
@@ -178,10 +189,11 @@ const inviteRoute = createRoute({
   method: 'post',
   path: '/identity/invites',
   tags: ['identity'],
-  summary: 'Make an invite for one new person, by a player the owner let invite (ADR-0022).',
-  request: body(Empty),
+  summary: 'Make an invite for one or more new people, by a player the owner let invite (ADR-0022, ADR-0025).',
+  request: body(NewInvite),
   responses: {
     201: json(Invite, 'Made.'),
+    400: json(ErrorBody, '`invalid_request`.'),
     403: json(ErrorBody, '`not_allowed`: this player may not invite; or `forbidden`, as on every POST.'),
     404: json(ErrorBody, '`not_found`: no valid device cookie.'),
     413: tooLarge,
@@ -280,10 +292,17 @@ export function identityRoutes(ctx: IdentityContext): OpenAPIHono {
       return c.json(profile, 200);
     })
     .openapi(inviteRoute, async (c) => {
-      const outcome = await createInvite(ctx, c);
+      const outcome = await createInvite(ctx, c, c.req.valid('json').uses ?? 1);
       switch (outcome.kind) {
         case 'created':
-          return c.json({ code: outcome.invite.code, expiresAt: outcome.invite.expiresAt.toISOString() }, 201);
+          return c.json(
+            {
+              code: outcome.invite.code,
+              expiresAt: outcome.invite.expiresAt.toISOString(),
+              uses: outcome.invite.uses,
+            },
+            201,
+          );
         case 'not_allowed':
           return c.json({ error: outcome.kind }, 403);
         case 'not_found':

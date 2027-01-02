@@ -465,6 +465,18 @@ body,
   gap: 0.75rem;
 }
 
+/* A number beside its name. */
+.count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.count input {
+  width: 5rem;
+}
+
 .hint {
   margin: 0;
   min-height: 1.5em;
