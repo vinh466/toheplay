@@ -63,7 +63,7 @@ export function Invite() {
   return (
     <main className="page">
       <h1>Invite a friend</h1>
-      <fieldset className="choices">
+      <fieldset className="choices" disabled={making}>
         <legend>The link opens</legend>
         {[{ id: '', title: 'All games' }, ...games.map((game) => ({ id: game.id, title: game.title.en }))].map(
           ({ id, title }) => (
@@ -133,7 +133,12 @@ function Made({ link, letsIn, again }: { link: string; letsIn: boolean; again: (
             Send
           </button>
         ) : null}
-        <button type="button" onClick={() => void copy()} aria-live="polite">
+        <button
+          type="button"
+          className={'share' in navigator ? undefined : 'tohe-primary'}
+          onClick={() => void copy()}
+          aria-live="polite"
+        >
           {copied ? 'Copied' : 'Copy link'}
         </button>
         <button type="button" onClick={again}>

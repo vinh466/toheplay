@@ -129,7 +129,7 @@ test('a finished level says its stars, leads on, and takes no more moves', async
 
   const card = game.getByRole('dialog', { name: 'Chapter 1, level 1 done!' });
   await expect(card).toBeVisible();
-  await expect(card.getByRole('img', { name: '3 sao' })).toBeVisible();
+  await expect(card.getByRole('img', { name: '3 stars' })).toBeVisible();
   const kept = async () =>
     (await deviceRecord(page, profile.id, ID))?.data as Kept & { levels: Record<string, number> };
   expect((await kept()).levels).toEqual({ 'c1-1': 3, 'c1-2': 2 });
@@ -159,7 +159,7 @@ test('a day is stamped after its last tap', async ({ page, backend }) => {
   await lastTap(page);
 
   const card = game.getByRole('dialog', { name: 'Stamped!' });
-  await expect(card.getByRole('img', { name: '2 sao' })).toBeVisible();
+  await expect(card.getByRole('img', { name: '2 stars' })).toBeVisible();
   const kept = (await deviceRecord(page, profile.id, ID))?.data as { days: Record<string, number> };
   expect(kept.days).toEqual({ [day]: 2 });
 });

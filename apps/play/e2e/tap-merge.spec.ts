@@ -105,7 +105,7 @@ test('from the shelf, offline and back, with the save synced', async ({ page, co
   await game.getByRole('button', { name: 'Options' }).click();
   await game.getByRole('button', { name: 'Block colours' }).click();
   await game.getByText('Neon').click();
-  await game.getByRole('button', { name: 'Xong' }).click();
+  await game.getByRole('button', { name: 'Done' }).click();
   await expect.poll(async () => (await kept(page))?.palette).toBe('neon');
   const offline = await kept(page);
   expect(offline?.games.classic.moves).toBe(3);

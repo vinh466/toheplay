@@ -276,7 +276,7 @@ test('on a phone held sideways the stage leaves the way to the profile, and its 
   await page.setViewportSize({ width: 800, height: 360 });
   await page.goto(url(''));
   await expect(page.getByRole('link', { name: 'Play Hex Defense' })).toBeInViewport({ ratio: 1 });
-  await page.locator('.shelf-head a').click();
+  await page.locator('.shelf-head a').last().click();
   await expect(page).toHaveURL(url('me'));
 });
 

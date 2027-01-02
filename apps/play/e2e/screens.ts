@@ -137,6 +137,15 @@ export const screens: readonly Screen[] = [
     },
   },
   {
+    name: 'invite',
+    as: 'player',
+    open: async (page) => {
+      await page.goto(url('invite'));
+      await page.getByRole('button', { name: 'Make a link' }).click();
+      await expect(page.getByLabel('Invite link')).toBeVisible();
+    },
+  },
+  {
     name: 'not-found',
     as: 'player',
     open: async (page) => {
@@ -195,7 +204,7 @@ export const screens: readonly Screen[] = [
   ...(
     [
       ['pause', ['Pause'], 'Leave'],
-      ['settings', ['Pause', 'Settings'], 'Holds for: Every map'],
+      ['settings', ['Pause', 'Settings'], 'Language: English'],
     ] as const
   ).map(
     ([name, path, last]): Screen => ({

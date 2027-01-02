@@ -82,10 +82,10 @@ test('from the shelf, a tower and a wave, offline and back, with the save synced
 
   // The keys: from the gate, the first grass cell to the right.
   await board.press('ArrowRight');
-  await game.getByRole('button', { name: /^Cung/ }).click();
+  await game.getByRole('button', { name: /^Bow/ }).click();
   await expect.poll(() => towers(page)).toEqual(['arrow 0']);
   // One builds elsewhere next, so its buttons are gone; back on the same cell are those of the tower.
-  await expect(game.getByRole('button', { name: /^Cung/ })).toBeHidden();
+  await expect(game.getByRole('button', { name: /^Bow/ })).toBeHidden();
   await board.press('ArrowRight');
   await expect(game.locator('#card')).toContainText('Bow, level 1');
   await game.getByRole('button', { name: /^Raise, 60 gold/ }).click();
@@ -219,11 +219,11 @@ test.describe('what counts the damage', () => {
     await page.goto(url(ID));
     const game = frame(page);
     await game.locator('#board').press('ArrowRight');
-    await game.getByRole('button', { name: /^Cung/ }).click();
+    await game.getByRole('button', { name: /^Bow/ }).click();
     await expect.poll(() => towers(page)).toEqual(['arrow 0']);
     await expect.poll(() => asked).toBe(1);
     await game.getByRole('button', { name: horn(1) }).click();
-    await expect(game.locator('#meter')).toHaveText(/^Tháp của bạn đánh \d+ mỗi giây/);
+    await expect(game.locator('#meter')).toHaveText(/^Your towers deal \d+ a second/);
     expect(asked).toBe(2);
   });
 });
@@ -245,7 +245,7 @@ test.describe('the models', () => {
     await page.goto(url(ID));
     const game = frame(page);
     await game.locator('#board').press('ArrowRight');
-    await game.getByRole('button', { name: /^Cung/ }).click();
+    await game.getByRole('button', { name: /^Bow/ }).click();
     await expect.poll(() => towers(page)).toEqual(['arrow 0']);
     await game.getByRole('button', { name: horn(1) }).click();
     await game.getByRole('button', { name: 'Speed 1×' }).click();
@@ -267,7 +267,7 @@ test.describe('the models', () => {
     await page.goto(url(ID));
     const board = frame(page).locator('#board');
     await board.press('ArrowRight');
-    await frame(page).getByRole('button', { name: /^Cung/ }).click();
+    await frame(page).getByRole('button', { name: /^Bow/ }).click();
     await expect.poll(() => towers(page)).toEqual(['arrow 0']);
     await board.press('ArrowRight');
     // Between waves the picture stands still once the block is up and the buttons that lead nowhere are gone, so another
@@ -372,6 +372,12 @@ test.describe('the settings', () => {
           else if (by === 'mouse') await target.click();
           else await target.press('Enter');
         };
+        /** A row of the sheet: on a low glass the last ones stand behind the row that turns to them. */
+        const turnedTo = async (name: string) => {
+          if ((await row(name).count()) === 0) await press(row('More'));
+          await expect(row(name)).toBeVisible();
+          return row(name);
+        };
         /** Dots of the picture for each point of the screen. */
         const sharpness = () =>
           game.locator('#board').evaluate((it) => (it as HTMLCanvasElement).width / it.clientWidth);
@@ -394,12 +400,12 @@ test.describe('the settings', () => {
           expect(small, `${await one.getAttribute('id')} is large enough`).toBeGreaterThanOrEqual(43.9);
         }
 
-        await press(row('Slower as you read: Yes'));
+        await press(await turnedTo('Slower as you read: Yes'));
         await expect.poll(async () => (await settings(page))?.all).toEqual({ reading: 'same' });
-        await press(row('Colours: Milk'));
-        await press(row('Holds for: Every map'));
-        await press(row('Picture: Fine'));
-        await expect(row('Picture: Simple. For this map only.')).toBeVisible();
+        await press(await turnedTo('Colours: Milk'));
+        await press(await turnedTo('Holds for: Every map'));
+        await press(await turnedTo('Picture: Fine'));
+        await turnedTo('Picture: Simple. For this map only.');
         const picture = by === 'touch' ? 'picture.touch' : 'picture.mouse';
         const set = { all: { reading: 'same', palette: 'night' }, maps: { first: { [picture]: 'simple' } } };
         await expect.poll(() => settings(page)).toEqual(set);
@@ -410,14 +416,14 @@ test.describe('the settings', () => {
 
         await page.reload();
         await open();
-        await expect(row('Slower as you read: No')).toBeVisible();
-        await expect(row('Colours: Night glass')).toBeVisible();
-        await expect(row('Picture: Simple. For this map only.')).toBeVisible();
+        await turnedTo('Slower as you read: No');
+        await turnedTo('Colours: Night glass');
+        await turnedTo('Picture: Simple. For this map only.');
         if (dots === 2) expect(await sharpness()).toBeCloseTo(1.5, 1);
-        await press(row('Back as it was: Reset'));
-        await expect(row('Slower as you read: Yes')).toBeVisible();
-        await expect(row('Colours: Milk')).toBeVisible();
-        await expect(row('Picture: Fine')).toBeVisible();
+        await press(await turnedTo('Back as it was: Reset'));
+        await turnedTo('Slower as you read: Yes');
+        await turnedTo('Colours: Milk');
+        await turnedTo('Picture: Fine');
         await expect.poll(() => settings(page)).toEqual({ all: {}, maps: {} });
         if (dots === 2) expect(await sharpness()).toBeCloseTo(2, 1);
         await press(row('Close'));
@@ -458,7 +464,7 @@ test.describe('the settings', () => {
       // The cell stays chosen meanwhile.
       for (const name of ['Pause', 'Settings', 'Slower as you read: Yes', 'Close', 'Go on'])
         await game.getByRole('button', { name }).click();
-      await expect(game.getByRole('button', { name: /^Cung/ })).toBeVisible();
+      await expect(game.getByRole('button', { name: /^Bow/ })).toBeVisible();
       await expect(note).toBeHidden();
       // A fifth, by the clock; how fast this machine draws is the same for both.
       expect(await stretch()).toBeGreaterThan(slow * 2);

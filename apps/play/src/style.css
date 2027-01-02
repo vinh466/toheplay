@@ -260,7 +260,7 @@ body,
   background: var(--tohe-soft);
 }
 
-.install-actions button {
+.install .install-actions button {
   background: var(--tohe-page);
 }
 
@@ -423,14 +423,9 @@ body,
   white-space: nowrap;
 }
 
-/* The door: what somebody without a profile sees, in the middle of an empty page (ADR-0022). */
-.door {
-  box-sizing: border-box;
-  max-width: 24rem;
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+/* The door: what somebody without a profile sees (ADR-0022). */
+.door .form + .form {
+  margin-top: 0.75rem;
 }
 
 /* One of several: a whole row is the target. */

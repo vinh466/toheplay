@@ -166,7 +166,8 @@ test('(6) signing out from /play/me sends the device to /play/join; signing in a
   await page.goto(url('hello'));
   await expect(page).toHaveURL(url('join'));
 
-  await signInAs(page, profile.subject);
+  // It was hello that was asked for, so there the sign-in ends (ADR-0022).
+  await signInAs(page, profile.subject, url('hello'));
   expect(await deviceProfile(page)).toMatchObject({ id: profile.id, server: 'created' });
   await openHello(page);
   await expect(tapButton(page)).toHaveText('1');
