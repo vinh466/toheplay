@@ -1,4 +1,4 @@
-// Chạm Ghép's own colours (client/look.css): its text keeps its contrast in both themes, and the dark values, written
+// Tap Merge's own colours (client/look.css): its text keeps its contrast in both themes, and the dark values, written
 // twice (for the device and for the hub's theme), stay equal.
 import { readFileSync } from 'node:fs';
 import { contrastRatio, LARGE, TEXT } from '@toheplay/ui/contrast';
@@ -31,7 +31,7 @@ const PAIRS = [
   ['line-ink', 'surface', LARGE],
 ] as const;
 
-describe('the look of Chạm Ghép', () => {
+describe('the look of Tap Merge', () => {
   it('writes the same dark colours for the device and for the hub', () => {
     expect(Object.keys(colours(device)).length).toBeGreaterThan(10);
     expect(colours(forced)).toEqual(colours(device));

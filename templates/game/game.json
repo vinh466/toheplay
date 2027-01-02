@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "protocol": 1,
   "entry": "index.html",
-  "title": { "vi": "Thắp đèn", "en": "Lamps" },
+  "title": { "vi": "Lamps", "en": "Lamps" },
   "hook": { "vi": "Chạm cho đến khi mọi đèn đều sáng.", "en": "Touch until every lamp is lit." },
   "cover": "cover.svg",
   "orientation": "portrait",

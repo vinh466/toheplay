@@ -1,12 +1,12 @@
 ---
 id: GAME-<game-id>
-title: <Vietnamese name> / <English name>
+title: <Name>
 status: draft
 date: YYYY-MM-DD
 sources: []
 ---
 
-# <Vietnamese name> / <English name>
+# <Name>
 
 - **Game id:** `<game-id>`
 - **Ages:** <n>+

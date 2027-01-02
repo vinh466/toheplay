@@ -15,7 +15,7 @@ import type { HubGame } from '../hub-game.ts';
 import { deviceStore } from '../store/device.ts';
 import { beforeInit } from '../sync/runtime.ts';
 import { BackToShelf } from './back-to-shelf.tsx';
-import { Waiting } from './delayed.tsx';
+import { Delayed, Waiting } from './delayed.tsx';
 import { NotFound } from './not-found.tsx';
 
 export function PlayRoute() {
@@ -24,6 +24,9 @@ export function PlayRoute() {
   if (!game) return <NotFound />;
   return <Player key={game.id} game={game} />;
 }
+
+/** How long a game that holds the whole screen may open before the hub shows its bar, with the way out, and a word `[A]`. */
+const SLOW_MS = 3_000;
 
 const starting: PlayView = { kind: 'starting' };
 const noController = () => () => {};
@@ -121,6 +124,8 @@ function Player({ game }: { game: HubGame }) {
   const runs = view.kind === 'playing' && view.ready && !turnTo;
   const silent = whole && runs && view.silent;
   const holds = whole && runs && !view.silent;
+  /** Its own loading is what the player sees then, not the hub's. */
+  const opens = whole && !turnTo && (view.kind === 'starting' || (view.kind === 'playing' && !view.ready));
 
   // The keyboard follows who holds the screen: the game, or the hub's bar over a silent one.
   useEffect(() => {
@@ -128,34 +133,41 @@ function Player({ game }: { game: HubGame }) {
     else if (holds) stage.current?.querySelector('iframe')?.focus();
   }, [silent, holds]);
 
+  const header = (
+    <header className={silent ? 'bar bar-over' : 'bar'} ref={bar}>
+      {/* As for "back": the game's entry in the history becomes the shelf's. */}
+      <BackToShelf onLeave={whole && controller ? () => void controller.leave() : undefined} />
+      <h1 className="bar-title">{game.title.en}</h1>
+      {silent ? (
+        <p className="visually-hidden" role="alert">
+          The game does not answer.
+        </p>
+      ) : null}
+      <button type="button" onClick={() => source.setMuted(!sound.muted)}>
+        {sound.muted ? 'Sound on' : 'Sound off'}
+      </button>
+    </header>
+  );
+
   return (
     <div className={whole ? 'player player-whole' : 'player'}>
-      {holds ? null : (
-        <header className={silent ? 'bar bar-over' : 'bar'} ref={bar}>
-          {/* As for "back": the game's entry in the history becomes the shelf's. */}
-          <BackToShelf onLeave={whole && controller ? () => void controller.leave() : undefined} />
-          <h1 className="bar-title">{game.title.en}</h1>
-          {silent ? (
-            <p className="visually-hidden" role="alert">
-              The game does not answer.
-            </p>
-          ) : null}
-          <button type="button" onClick={() => source.setMuted(!sound.muted)}>
-            {sound.muted ? 'Sound on' : 'Sound off'}
-          </button>
-        </header>
-      )}
+      {holds ? null : opens ? <Delayed ms={SLOW_MS}>{header}</Delayed> : header}
       <div className="stage" ref={stage}>
-        {turnTo ? <Message text={turnLine(turnTo)} /> : <Overlay view={view} retry={() => controller?.retry()} />}
+        {turnTo ? (
+          <Message text={turnLine(turnTo)} />
+        ) : (
+          <Overlay view={view} {...(whole ? { ms: SLOW_MS } : {})} retry={() => controller?.retry()} />
+        )}
       </div>
     </div>
   );
 }
 
-function Overlay({ view, retry }: { view: PlayView; retry: () => void }) {
+function Overlay({ view, ms, retry }: { view: PlayView; ms?: number; retry: () => void }) {
+  const waiting = <Waiting text="Opening…" {...(ms === undefined ? {} : { ms })} />;
   switch (view.kind) {
     case 'starting':
-      return <Waiting text="Opening…" />;
+      return waiting;
     case 'playing':
       if (view.restarted) {
         return (
@@ -164,7 +176,7 @@ function Overlay({ view, retry }: { view: PlayView; retry: () => void }) {
           </p>
         );
       }
-      return view.ready ? null : <Waiting text="Opening…" />;
+      return view.ready ? null : waiting;
     case 'other-tab':
       return <Message text="This game is open in another tab." />;
     case 'stopped':

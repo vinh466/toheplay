@@ -17,7 +17,7 @@ Calm is the rule of the house: no countdown, no lives, no streaks, no coins, not
 ## 2. Begin
 
 ```sh
-pnpm new-game <id> --vi "<Tên>" --en "<Name>"
+pnpm new-game <id> --name "<Name>"
 pnpm dev                                          # stays; in the background
 pnpm agent dev "open <id>" "shot start"           # a game called Lamps plays already
 ```

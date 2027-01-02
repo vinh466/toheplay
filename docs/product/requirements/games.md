@@ -20,7 +20,7 @@ the game that needs it. `[A]`: the master's call, 2026-12-14.
 
 LATER `[A]` · game spec written with its port · v1 PRD §18; Q-007, changed by the owner, 2026-12-27
 
-### REQ-GAMES-002: Chạm Ghép (`tap-merge`) plays on the Game Contract
+### REQ-GAMES-002: Tap Merge (`tap-merge`) plays on the Game Contract
 
 MVP · game spec written with its port · v1 PRD §18; Q-007; owner, 2026-12-14 and 2026-12-27
 
@@ -174,3 +174,13 @@ endless, and a difficulty that asks for skill and for helping one another
 ([Q-047](../../questions.md#q-047-how-long-and-how-hard-is-a-game-with-friends)); one weak player may lose the game for
 all · [ADR-0015](../../decisions/0015-rooms-that-only-order.md) ·
 [ADR-0014](../../decisions/0014-a-frame-for-many-games.md), decision 7 · owner, 2026-12-28
+
+### REQ-GAMES-032: A game's name is English, the same in both languages
+
+MVP · [Game Contract §3](../../architecture/contracts/game-contract.md) (`title`) · owner, 2027-01-02: "tên game sẽ cố định tiếng
+anh luôn, phần ngôn ngữ game tiêng việt chỉ là optinal chỉ bật khi user bật thôi"
+
+### REQ-GAMES-033: A game brings its own loading and its own main menu; the hub only opens it
+
+MVP · [Play hub: the whole screen](../../architecture/play.md#a-session) · owner, 2027-01-02: "giờ game sẽ phải tự xây main menu,
+hub mở game là loading -> mainmenu"

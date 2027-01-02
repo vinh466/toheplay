@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "toheplay": {
-    "savesAt": "#board"
+    "savesAt": "#play:visible, #board:visible"
   },
   "scripts": {
     "build": "vite build && tohe-game-sw dist",

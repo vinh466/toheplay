@@ -1,6 +1,6 @@
 ---
 id: GAME-tap-merge
-title: Chạm Ghép / Tap Merge
+title: Tap Merge
 status: draft
 date: 2026-12-28
 sources:
@@ -10,13 +10,13 @@ sources:
   - docs/architecture/contracts/game-contract.md
 ---
 
-# Chạm Ghép / Tap Merge
+# Tap Merge
 
 - **Game id:** `tap-merge`
 - **Ages:** 6+ `[A]`
 - **Themes:** both
 
-The port of v1's Chạm Ghép 0.9.1 (`games/tap-merge/SPEC.md` in `vinh466/tohe-play`, archived). The owner approved its
+The port of v1's Tap Merge (then Chạm Ghép) 0.9.1 (`games/tap-merge/SPEC.md` in `vinh466/tohe-play`, archived). The owner approved its
 rules in chat, 2026-10-14 to 2026-11-08; the rules, their constants, the levels and the feel are v1's. This page says
 what the game does here.
 
@@ -39,7 +39,7 @@ The rules are `games/tap-merge/rules`: pure, seeded, no clock.
   board, each scoring the largest block's value, and it never comes again.
 - **New blocks** come from the state's generator: exponents from the floor up, 3 to 6 different values, small ones more
   often.
-- **Xáo trộn:** a game starts with one shuffle and earns one for each new largest block, 3 at most. It works only when no
+- **Shuffle:** a game starts with one shuffle and earns one for each new largest block, 3 at most. It works only when no
   block can merge, so nobody spends it by accident, and always leaves a move.
 - **The end:** no block can merge and no shuffle is left. Every game ends; v1 simulated a median of about 2,800 taps for a
   player who taps anything that merges, and about 11 million points.
@@ -49,15 +49,15 @@ The rules are `games/tap-merge/rules`: pure, seeded, no clock.
 Three, all solo and offline, on the same rules. Each keeps its own game under way: changing mode, closing the game or
 opening it on another device loses none of them. No ranked play and no boards (NEXT, ADR-0002).
 
-- **Vô Tận:** endless, for the best score. Where a new player starts.
-- **Hành Trình:** 24 short levels in 3 chapters of 8. A level gives a board and a block to make. It ends when the block
+- **Endless:** endless, for the best score. Where a new player starts.
+- **Journey:** 24 short levels in 3 chapters of 8. A level gives a board and a block to make. It ends when the block
   is made: 1 star, 2 or 3 when it took few enough taps. A chapter opens once 6 levels of the one before are done. The
   best stars of a level are kept. A test finishes every level with three stars on these rules.
-- **Mỗi Ngày:** one board for each day, the same for everybody, by the player's own date, and 120 taps. The largest block
+- **Daily:** one board for each day, the same for everybody, by the player's own date, and 120 taps. The largest block
   gives the stars: 1K, 2K, 4K. A day with a star is stamped in a calendar of four weeks once its 120 taps are spent. Days are counted, never in a row, and a missed one
   takes nothing away (REQ-GAMES-010); the same day can be played again, and its best result stays.
 
-## Sổ Tay Khối
+## Block notebook
 
 A notebook of what the player has made, in every mode: 20 cards, one for each block from 2 to 1M, with a name, a line
 about it, the day it was first on the board and how many times it was made; and 11 badges, each with how to earn it. Recognition only: no
@@ -65,18 +65,21 @@ coins, no timer, nothing expires (vision, principle 3).
 
 ## Screens
 
-- **The board first.** The game opens on its board, with no title screen `[A]`: a game under way goes on, else a new one
-  starts. The hub's bar is the way back.
+- **The main menu first** (owner, 2027-01-02: "hub mở game là loading -> mainmenu"). The game holds the whole screen
+  (ADR-0018). Its picture and name stand there while it loads; then the buttons come: **Play**, or **Keep playing** when a game is
+  under way, with the way of playing beside it; **Way of playing**, **Block notebook**, **Options** and **Leave the game**.
+- **Back** closes a sheet, then goes from the board to the menu, then to the hub's shelf.
 - **The first moves teach.** A new player sees a hand on the biggest group and one line, then a second line after the
   first move. After two moves the goal takes their place, for good.
-- **The HUD:** the score, **Xáo trộn** with how many are left ("Chạm để xáo!" when no block can merge), and the best. A
-  score that would not fit is shortened, `12,34M`, never rounded up.
-- **The goal line**, lit when one more new largest block reaches the goal. Vô Tận: "Mục tiêu [4K] tạm biệt [2]". A level:
-  its block, "Nước 12/20" and the stars still possible. Mỗi Ngày: "Nước 34/120" and the block of the next star.
-- **Tuỳ chọn:** Chơi tiếp, Kiểu chơi, Sổ Tay Khối, Màu khối, Cách chơi, and a new start, which asks first when a move was
-  made. The levels, the calendar and the notebook open from there, as sheets over the board `[A]`.
-- **The end card:** the result, new cards and badges, then the next thing to play: **Chơi ván nữa**, **Màn tiếp theo**
-  or **Chơi lại**; and **Đổi kiểu chơi**.
+- **The HUD:** the score, **Shuffle** with how many are left ("Tap to shuffle!" when no block can merge), and the best. A
+  score that would not fit is shortened, `12.34M`, never rounded up.
+- **The goal line**, lit when one more new largest block reaches the goal. Endless: "Goal [4K] goodbye [2]". A level:
+  its block, "Tap 12/20" and the stars still possible. Daily: "Tap 34/120" and the block of the next star.
+- **Options over the board:** Keep playing, Way of playing, Block colours, How to play, the sound, New game, which asks first when a
+  move was made, and Main menu. **In the menu:** the colours, How to play, the sound and the language (ADR-0023). The levels and the
+  calendar open from Way of playing. All are sheets `[A]`.
+- **The end card:** the result, new cards and badges, then the next thing to play: **Play again**, **Next level**
+  or **Play this level again**; then **Play another way** and **Main menu**.
 - **Without a touch screen:** the arrow keys choose a block and Enter merges it. What the board announces is also said to
   screen readers; the board itself is a canvas they cannot read.
 
@@ -89,16 +92,16 @@ and vibration follow the hub's sound switch.
 | --- | --- |
 | A finger on a group | The blocks lift, with a ring, and a light tick; a block alone sinks |
 | A merge | The group is pulled in like a ripple, the block swells, "+points", a note that climbs with the value |
-| 6 or more taken in | "Gom 7!" and a combo sound; from 9, brighter, with a small shake |
-| A new largest block | From 64 on, or when it earns a shuffle: "Khối mới: 128!", "+1 lượt xáo"; from 512 a small shake |
-| A milestone | "Tạm biệt khối 2!" with its points; the retired blocks pop one after another; a medium shake |
-| The best is passed | "Vượt kỷ lục!", a fanfare, confetti; once a game |
+| 6 or more taken in | "7 at once!" and a combo sound; from 9, brighter, with a small shake |
+| A new largest block | From 64 on, or when it earns a shuffle: "New block: 128!", "+1 shuffle"; from 512 a small shake |
+| A milestone | "Goodbye 2!" with its points; the retired blocks pop one after another; a medium shake |
+| The best is passed | "New best!", a fanfare, confetti; once a game |
 | The end | The board dims; confetti when it is a record |
 
 ## Block colours
 
-The player's choice, kept in the save, the same in light and dark: **Hoàng hôn** (the default, gradual), **Tương phản
-mạnh**, **Kẹo pastel**, **Neon**, and **Dễ phân biệt**, built on the Okabe–Ito palette for red–green colour blindness.
+The player's choice, kept in the save, the same in light and dark: **Sunset** (the default, gradual), **High
+contrast**, **Pastel candy**, **Neon**, and **Easy to tell apart**, built on the Okabe–Ito palette for red–green colour blindness.
 From 64K the colours come round again with a gold ring. Every number keeps 4.5:1 on its block, and in every preset but
 the first, two numbers in a row are clearly different colours (`games/tap-merge/test/palette.test.ts`).
 

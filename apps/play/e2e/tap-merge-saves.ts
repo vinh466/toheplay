@@ -1,4 +1,4 @@
-// Saves of Chạm Ghép one tap before something ends (packet tap-merge-modes): what the tests of its end cards and the
+// Saves of Tap Merge one tap before something ends (packet tap-merge-modes): what the tests of its end cards and the
 // pictures of them start from. Written out, since this suite reads no game's source.
 
 /** A board on which only the bottom row merges: five equal blocks. Exponents, row by row from the bottom. */

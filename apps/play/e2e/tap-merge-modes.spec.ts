@@ -1,4 +1,4 @@
-// Chạm Ghép's three ways of playing (packet tap-merge-modes): a game left in one is still there after the others, after a
+// Tap Merge's three ways of playing (packet tap-merge-modes): a game left in one is still there after the others, after a
 // reload, and on another device.
 import type { Page } from '@playwright/test';
 import { PUSH_SPACING_MS } from '../src/sync/numbers.ts';
@@ -59,6 +59,7 @@ test('a game left in one way of playing waits there, through a reload and on ano
   };
 
   await page.goto(url(ID));
+  await game.locator('#play').click();
   await expect.poll(async () => (await kept())?.last).toBe('classic');
   await move('classic');
   const classic = (await kept())?.games.classic;
@@ -84,6 +85,7 @@ test('a game left in one way of playing waits there, through a reload and on ano
 
   // The game opens in the way it was left.
   await page.reload();
+  await game.getByRole('button', { name: /^Keep playing\s*Daily/ }).click();
   await expect(game.getByText('Tap 1/120')).toBeVisible();
   expect((await kept())?.games).toEqual(all?.games);
 
@@ -104,6 +106,7 @@ test('a game left in one way of playing waits there, through a reload and on ano
     const second = await other.newPage();
     await signInAs(second, profile.subject);
     await second.goto(url(ID));
+    await second.frameLocator('iframe.game-frame').locator('#play').click();
     await expect(second.frameLocator('iframe.game-frame').getByText('Tap 1/120')).toBeVisible();
     expect((await kept(second))?.games).toEqual(all?.games);
   } finally {
@@ -124,6 +127,7 @@ test('a finished level says its stars, leads on, and takes no more moves', async
   await seedSave(backend, profile.id, ID, levelNearlyDone());
   await page.goto(url(ID));
   const game = page.frameLocator('iframe.game-frame');
+  await game.locator('#play').click();
   await expect(game.getByText('Tap 18/20')).toBeVisible();
   await lastTap(page);
 
@@ -155,6 +159,7 @@ test('a day is stamped after its last tap', async ({ page, backend }) => {
   await seedSave(backend, profile.id, ID, dailyNearlyDone(day));
   await page.goto(url(ID));
   const game = page.frameLocator('iframe.game-frame');
+  await game.locator('#play').click();
   await expect(game.getByText('Tap 119/120')).toBeVisible();
   await lastTap(page);
 

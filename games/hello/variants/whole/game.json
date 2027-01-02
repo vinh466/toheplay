@@ -3,7 +3,7 @@
   "version": "0.5.0",
   "protocol": 1,
   "entry": "index.html",
-  "title": { "vi": "Trọn màn hình", "en": "The whole screen" },
+  "title": { "vi": "The whole screen", "en": "The whole screen" },
   "screen": "whole",
   "capabilities": ["save"]
 }
