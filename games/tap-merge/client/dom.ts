@@ -22,6 +22,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 
 export interface ButtonOptions {
   readonly label: string;
+  readonly id?: string;
   readonly icon?: IconName;
   /** A second line, such as the value the button changes. */
   readonly value?: string;
@@ -30,9 +31,10 @@ export interface ButtonOptions {
   onClick(): void;
 }
 
-export function button({ label, icon: name, value, primary, onClick }: ButtonOptions): HTMLButtonElement {
+export function button({ label, id, icon: name, value, primary, onClick }: ButtonOptions): HTMLButtonElement {
   const element = el('button', primary ? 'tohe-primary' : '');
   element.type = 'button';
+  if (id) element.id = id;
   if (name) element.append(icon(name));
   element.append(el('span', '', label));
   if (value) element.append(el('span', 'button-value', value));

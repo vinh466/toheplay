@@ -1,4 +1,4 @@
-// Chạm Ghép's entry: connects to the hub, then starts the game. Spec: docs/product/games/tap-merge.md.
+// Tap Merge's entry: connects to the hub, then starts the game. Spec: docs/product/games/tap-merge.md.
 import { connect, GameSdkError } from '@toheplay/game-sdk';
 import '@toheplay/ui/fonts.css';
 import './look.css';
@@ -7,15 +7,18 @@ import './style.css';
 import manifest from '../game.json' with { type: 'json' };
 import { copyFor } from './copy.ts';
 import { startGame } from './game.ts';
+import { createMenu } from './menu.ts';
 
 const root = document.querySelector<HTMLElement>('#game');
 if (!root) throw new Error('#game is missing from index.html');
 
+// On the page before anything is waited for: the game's own loading screen.
+const menu = createMenu(document.body, manifest.title.en);
+
 connect({ manifest }).then(
   (session) => {
     document.documentElement.lang = session.locale;
-    document.title = manifest.title[session.locale];
-    startGame(session, root);
+    startGame(session, root, menu);
   },
   (error: unknown) => {
     // No session, so no locale: the first language.
@@ -26,6 +29,7 @@ connect({ manifest }).then(
     line.className = 'failed';
     line.setAttribute('role', 'alert');
     line.textContent = message;
+    menu.close();
     root.replaceChildren(line);
   },
 );

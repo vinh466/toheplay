@@ -29,6 +29,8 @@ async function open(page: Page, id: string, title: string, from: 'shelf' | 'addr
     await page.getByRole('link', { name: `Play ${title}` }).click();
   } else await page.goto(url(id));
   await expect(page.locator('iframe.game-frame')).toBeVisible();
+  // The bar is away while it opens too: once it is ready, the hub keeps its spare entry for "back" (src/host/back.ts).
+  await expect.poll(() => page.evaluate(() => history.state?.toheSpare)).toBe(true);
   await expect(hubBar(page)).toHaveCount(0);
 }
 

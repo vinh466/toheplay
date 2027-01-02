@@ -13,9 +13,9 @@ export function Delayed({ ms = LOADING_DELAY_MS, children }: { ms?: number; chil
 }
 
 /** A centred line while something loads. */
-export function Waiting({ text }: { text: string }) {
+export function Waiting({ text, ms }: { text: string; ms?: number }) {
   return (
-    <Delayed>
+    <Delayed {...(ms === undefined ? {} : { ms })}>
       <p className="waiting" role="status">
         {text}
       </p>

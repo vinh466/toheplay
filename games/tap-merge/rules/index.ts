@@ -1,4 +1,4 @@
-// The rules of Chạm Ghép, from v1's src/logic.ts (vinh466/tohe-play, 3193b16) on @toheplay/rules' generator, which is
+// The rules of Tap Merge, from v1's src/logic.ts (vinh466/tohe-play, 3193b16) on @toheplay/rules' generator, which is
 // the same Mulberry32: a v1 seed gives the same game. Pure: no DOM, time or randomness of its own; the PRNG's state is
 // in the game's, so a saved game resumes exactly and a seed with a list of moves replays exactly. `tap` and `shuffle`
 // return the new state and what happened, in order; the board animates those events and never decides a rule itself.

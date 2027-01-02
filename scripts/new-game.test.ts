@@ -9,7 +9,7 @@ import { gamesIn, writtenFiles } from './games.ts';
 import { hueOf, newGame } from './new-game.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const GAME = { id: 'light-up', vi: 'Thắp <sáng>', en: 'Light "up"', today: '2027-01-01' };
+const GAME = { id: 'light-up', name: 'Light <"up">', today: '2027-01-01' };
 
 /** As much of the repository as a new game touches. */
 function repository(t: { after(done: () => void): void }): string {
@@ -39,7 +39,7 @@ test('a new game is the template under its own name, and every list has it', (t)
   );
   for (const [file, text] of writtenFiles(copy)) assert.equal(readFileSync(join(copy, file), 'utf8'), text, file);
   const manifest = JSON.parse(readFileSync(join(copy, 'games/light-up/game.json'), 'utf8'));
-  assert.deepEqual([manifest.id, manifest.title], ['light-up', { vi: GAME.vi, en: GAME.en }]);
+  assert.deepEqual([manifest.id, manifest.title], ['light-up', { vi: GAME.name, en: GAME.name }]);
   const left = readdirSync(join(copy, 'games/light-up'), { recursive: true, withFileTypes: true })
     .filter((file) => file.isFile())
     .map((file) => join(file.parentPath, file.name))
@@ -54,7 +54,7 @@ test('what cannot be a game is refused, and writes nothing', (t) => {
   for (const id of ['', 'Light', '2048', 'a--b', '../out', 'x'.repeat(33)])
     assert.throws(() => newGame(copy, { ...GAME, id }), /is no id/);
   assert.throws(() => newGame(copy, { ...GAME, id: 'hello' }), /games\/hello is there already/);
-  assert.throws(() => newGame(copy, { ...GAME, en: ' ' }), /a name in both languages/);
+  assert.throws(() => newGame(copy, { ...GAME, name: ' ' }), /has a name/);
   assert.throws(() => newGame(copy, { ...GAME, hue: 400 }), /--hue/);
   assert.equal(readdirSync(copy, { recursive: true }).length, before);
 });

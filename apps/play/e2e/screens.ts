@@ -122,8 +122,8 @@ export const screens: readonly Screen[] = [
     name: 'shelf-played',
     as: 'player',
     open: async (page) => {
-      const game = await openGame(page, 'tap-merge', '#board');
-      await game.locator('#board').press('Enter');
+      const game = await openGame(page, 'tap-merge', '#play');
+      await game.locator('#play').click();
       await page.goto(url(''));
       await expect(page.getByRole('link', { name: 'Continue Tap Merge' })).toBeVisible();
     },
@@ -154,10 +154,20 @@ export const screens: readonly Screen[] = [
     },
   },
   {
+    name: 'tap-merge-board',
+    as: 'player',
+    open: async (page) => {
+      const game = await openGame(page, 'tap-merge', '#play');
+      await game.locator('#play').click();
+      await expect(game.locator('#board')).toBeVisible();
+    },
+  },
+  {
     name: 'tap-merge-options',
     as: 'player',
     open: async (page) => {
-      const game = await openGame(page, 'tap-merge', '#board');
+      const game = await openGame(page, 'tap-merge', '#play');
+      await game.locator('#play').click();
       await game.locator('#options').click();
       await expect(game.getByRole('dialog')).toBeVisible();
     },
@@ -175,8 +185,7 @@ export const screens: readonly Screen[] = [
       name,
       as: 'player',
       open: async (page) => {
-        const game = await openGame(page, 'tap-merge', '#board');
-        await game.locator('#options').click();
+        const game = await openGame(page, 'tap-merge', '#play');
         for (const step of path) await game.getByRole('button', { name: step }).click();
         await expect(game.getByRole('dialog')).toBeVisible();
       },
@@ -186,8 +195,8 @@ export const screens: readonly Screen[] = [
     name: 'tap-merge-colours',
     as: 'player',
     open: async (page) => {
-      const game = await openGame(page, 'tap-merge', '#board');
-      await game.locator('#options').click();
+      const game = await openGame(page, 'tap-merge', '#play');
+      await game.getByRole('button', { name: 'Options' }).click();
       await game.getByRole('button', { name: 'Block colours' }).click();
       await expect(game.getByRole('radio')).toHaveCount(5);
     },
@@ -198,7 +207,7 @@ export const screens: readonly Screen[] = [
     open: async (page) => {
       const game = await openGame(page, 'hex-defense', '#board');
       await game.locator('#board').press('ArrowRight');
-      await expect(game.getByRole('button', { name: /^Cung/ })).toBeVisible();
+      await expect(game.getByRole('button', { name: /^Bow/ })).toBeVisible();
     },
   },
   ...(

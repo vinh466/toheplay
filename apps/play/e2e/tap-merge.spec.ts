@@ -1,4 +1,4 @@
-// Chạm Ghép on the hub (packet tap-merge): from the shelf to the board, moves by finger and by keys, on without a
+// Tap Merge on the hub (packet tap-merge): from the shelf to the board, moves by finger and by keys, on without a
 // network, and back with the save on the server. The board is a canvas, so the test reads the game from its save.
 import type { Page } from '@playwright/test';
 import { PUSH_SPACING_MS } from '../src/sync/numbers.ts';
@@ -87,8 +87,10 @@ test('from the shelf, offline and back, with the save synced', async ({ page, co
   await page.getByRole('link', { name: /Tap Merge/ }).click();
   await expect(page).toHaveURL(url(ID));
   const game = frame(page);
-  await expect(game.locator('#board')).toBeVisible();
-  // A new player learns from the board: no menu first.
+  // Its own first screen, without the hub's bar.
+  await expect(page.locator('header.bar')).toHaveCount(0);
+  await expect(game.getByRole('heading', { name: 'Tap Merge' })).toBeVisible();
+  await game.getByRole('button', { name: /^Play/ }).click();
   await expect(game.getByText('Tap a block that touches one like it.')).toBeVisible();
   await expect.poll(() => moves(page)).toBe(0);
 
@@ -115,6 +117,7 @@ test('from the shelf, offline and back, with the save synced', async ({ page, co
 
   // Coming back finds the same board, colours included.
   await page.reload();
+  await game.getByRole('button', { name: /^Keep playing/ }).click();
   await expect(game.locator('#board')).toBeVisible();
   await expect(game.locator('.tohe-stat-value').first()).toBeVisible();
   await settled(page);
@@ -126,6 +129,7 @@ test('a finger merges a block, and a new game asks first', async ({ page, backen
   await page.goto(url(ID));
   const game = frame(page);
   const board = game.locator('#board');
+  await game.locator('#play').click();
   await expect(board).toBeVisible();
   await expect.poll(() => moves(page)).toBe(0);
   const before = (await kept(page)) as Kept;
@@ -149,4 +153,36 @@ test('a finger merges a block, and a new game asks first', async ({ page, backen
   await game.getByRole('button', { name: 'New game' }).click();
   await game.getByRole('button', { name: 'Start a new game' }).click();
   await expect.poll(() => moves(page)).toBe(0);
+});
+
+test('"back" goes from a sheet to the board, the menu and the shelf; sound and language are in its options', async ({
+  page,
+  backend,
+}) => {
+  await join(page, backend);
+  await page.goto(url(''));
+  await page.getByRole('link', { name: /Tap Merge/ }).click();
+  const game = frame(page);
+  const back = () => page.evaluate(() => history.back());
+  await game.getByRole('button', { name: 'Options' }).click();
+  await game.getByRole('button', { name: 'Sound off' }).click();
+  await expect(game.getByRole('button', { name: 'Sound on' })).toBeVisible();
+  await expect(game.getByRole('button', { name: 'Tiếng Việt' })).toBeVisible();
+  await back();
+  await expect(game.getByRole('dialog')).toHaveCount(0);
+
+  await game.locator('#play').click();
+  await game.getByRole('button', { name: 'Options' }).click();
+  await back();
+  await expect(game.getByRole('dialog')).toHaveCount(0);
+  await expect(game.locator('#board')).toBeVisible();
+  await back();
+  await expect(game.locator('#play')).toBeFocused();
+  await expect(game.locator('#board')).toBeHidden();
+  await back();
+  await expect(page).toHaveURL(url(''));
+
+  await page.getByRole('link', { name: 'Continue Tap Merge' }).click();
+  await game.getByRole('button', { name: 'Leave the game' }).click();
+  await expect(page).toHaveURL(url(''));
 });

@@ -861,5 +861,6 @@ Append-only. Newest last.
   Signed out one sees the name and a button; a player the owner allows makes invites in the hub; a link to a game ends in it.
 - **2027-01-02. English first** (owner; [ADR-0023](../../decisions/0023-english-first-vietnamese-in-the-game.md)): the hub and
   the site in English, every game with a switch to Vietnamese. Chạm Ghép's name as a picture now says Tap Merge.
-- **2027-01-02. Next, asked for by the owner:** each game with its own loading and main menu, which Chạm Ghép does not have
-  yet, and an invite from inside a game.
+- **2027-01-02. Tap Merge has a main menu and holds the whole screen** (0.15.0), and the hub shows nothing of its own while such a
+  game opens. Every game's name is English in both languages; `pnpm new-game` takes one `--name`.
+- **2027-01-02. Next, asked for by the owner:** an invite from inside a game.

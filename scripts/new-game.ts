@@ -1,4 +1,4 @@
-// pnpm new-game <id> --vi "<Vietnamese name>" --en "<English name>" [--hue 0-360]
+// pnpm new-game <id> --name "<English name>" [--hue 0-360]
 //
 // Begins a game: a copy of templates/game, which is a whole small game that saves, pauses and speaks both languages,
 // under the new name. It writes the folder, the game's page under docs/, and the three files that cannot read the folder
@@ -12,8 +12,8 @@ import { writtenFiles } from './games.ts';
 
 export interface NewGame {
   readonly id: string;
-  readonly vi: string;
-  readonly en: string;
+  /** In English, and the same in Vietnamese (REQ-GAMES-032). */
+  readonly name: string;
   /** The one number the game's colours follow (packages/game-ui/soft.css). */
   readonly hue?: number;
   /** Today, `YYYY-MM-DD`, for its page. */
@@ -32,13 +32,13 @@ export const hueOf = (id: string): number =>
 const escapeXml = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
 /** Writes the game's files; the paths it wrote, from the root. */
-export function newGame(root: string, { id, vi, en, hue = hueOf(id), today }: NewGame): string[] {
+export function newGame(root: string, { id, name, hue = hueOf(id), today }: NewGame): string[] {
   const folder = join('games', id);
   if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id) || id.length > 32) {
     throw new Error(`"${id}" is no id: small letters, numbers and single dashes, a letter first, 32 at most`);
   }
   if (existsSync(join(root, folder))) throw new Error(`${folder} is there already`);
-  if (!vi.trim() || !en.trim()) throw new Error('a game has a name in both languages: --vi "…" --en "…"');
+  if (!name.trim()) throw new Error('a game has a name: --name "…"');
   if (!Number.isInteger(hue) || hue < 0 || hue > 360) throw new Error(`--hue is a whole number from 0 to 360`);
   cpSync(join(root, 'templates/game'), join(root, folder), {
     recursive: true,
@@ -57,20 +57,16 @@ export function newGame(root: string, { id, vi, en, hue = hueOf(id), today }: Ne
   };
   change('package.json', /"@toheplay\/game-template"/, `"@toheplay/game-${id}"`);
   change('game.json', /"id": "template"/, `"id": "${id}"`);
-  change('game.json', /"title": \{.*\}/, `"title": { "vi": ${JSON.stringify(vi)}, "en": ${JSON.stringify(en)} }`);
+  change('game.json', /"title": \{.*\}/, `"title": { "vi": ${JSON.stringify(name)}, "en": ${JSON.stringify(name)} }`);
   change('client/style.css', /--hue: \d+;/, `--hue: ${hue};`);
   change('client/cover.svg', /--hue: \d+;/, `--hue: ${hue};`);
-  change('client/cover.svg', /<title>.*<\/title>/, `<title>${escapeXml(vi)}</title>`);
+  change('client/cover.svg', /<title>.*<\/title>/, `<title>${escapeXml(name)}</title>`);
 
   const page = join('docs/product/games', `${id}.md`);
   const blank = readFileSync(join(root, 'docs/templates/game.md'), 'utf8');
   writeFileSync(
     join(root, page),
-    blank
-      .replaceAll('<game-id>', id)
-      .replaceAll('<Vietnamese name>', vi)
-      .replaceAll('<English name>', en)
-      .replace('YYYY-MM-DD', today),
+    blank.replaceAll('<game-id>', id).replaceAll('<Name>', name).replace('YYYY-MM-DD', today),
   );
   const lists = [...writtenFiles(root)].filter(([file, text]) => {
     if (readFileSync(join(root, file), 'utf8') === text) return false;
@@ -85,14 +81,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const { values, positionals } = parseArgs({
       allowPositionals: true,
-      options: { vi: { type: 'string' }, en: { type: 'string' }, hue: { type: 'string' } },
+      options: { name: { type: 'string' }, hue: { type: 'string' } },
     });
     const [id, ...more] = positionals;
-    if (!id || more.length > 0) throw new Error('usage: pnpm new-game <id> --vi "<tên>" --en "<name>" [--hue 0-360]');
+    if (!id || more.length > 0) throw new Error('usage: pnpm new-game <id> --name "<name>" [--hue 0-360]');
     const wrote = newGame(root, {
       id,
-      vi: values.vi ?? '',
-      en: values.en ?? '',
+      name: values.name ?? '',
       today: new Date().toLocaleDateString('sv'),
       ...(values.hue === undefined ? {} : { hue: Number(values.hue) }),
     });

@@ -1,7 +1,7 @@
-// Chạm Ghép on the page: the HUD, the goal line, the board and the sheets, around the game under way. The rules decide
+// Tap Merge on the page: the HUD, the goal line, the board and the sheets, around the game under way. The rules decide
 // (rules/), progress.ts says what a move earns, the board draws (board.ts), and this file passes moves between them and
-// keeps the save. The game opens on its board: the game left under way, or Vô Tận. A new player learns from
-// two lines and a hand (packets tap-merge and tap-merge-modes).
+// keeps the save. The game opens on its main menu (menu.ts); behind it waits the game left under way, or Endless. A new
+// player learns from two lines and a hand (packets tap-merge and tap-merge-modes).
 import type { Session, Theme } from '@toheplay/game-sdk';
 import { applyTheme, bump, createHaptics, createHud, createSound, formatCompact, formatScore } from '@toheplay/game-ui';
 import { effectsRandom } from '@toheplay/game-ui/canvas';
@@ -30,6 +30,7 @@ import { copyFor } from './copy.ts';
 import { type ButtonOptions, closeSheet, el, miniBlock, openSheet, sheetOpen } from './dom.ts';
 import { blockLabel } from './format.ts';
 import { icon } from './icons.ts';
+import type { Menu } from './menu.ts';
 import { PALETTE_IDS, type PaletteId } from './palette.ts';
 import { advance, begin, gameUnderWay, opened, type Progress } from './progress.ts';
 import { readSave, type Save } from './save.ts';
@@ -41,8 +42,12 @@ const SCORE_CHARS = 9;
 const LESSONS = 2;
 const NOTE_MS = 2_600;
 
-export function startGame(session: Session, root: HTMLElement): void {
+const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
+export function startGame(session: Session, root: HTMLElement, menu: Menu): void {
   const { locale } = session;
+  // Beside the board and the menu: what is inert behind a menu would take its sheets with it.
+  const sheets = document.body;
   const copy = copyFor(locale);
   const sound = createSound({ muted: session.muted });
   const haptics = createHaptics({ enabled: !session.muted });
@@ -205,7 +210,7 @@ export function startGame(session: Session, root: HTMLElement): void {
   /** Plays one move: the rules answer at once and the save goes out, then the board shows what happened. */
   async function move(play: () => TapResult | ReturnType<typeof shuffle>, cell?: Cell): Promise<void> {
     // A finished game takes no more moves, whatever became of its end card.
-    if (moving || paused || ended || sheetOpen(root)) return;
+    if (moving || paused || menu.isOpen || ended || sheetOpen(sheets)) return;
     const result = play();
     if (!result.ok) {
       if (result.reason === 'no_match' && cell) board.reject(cell);
@@ -252,7 +257,7 @@ export function startGame(session: Session, root: HTMLElement): void {
 
   /** Puts a game on the board: at the start, for a new one, and when the way of playing changes. */
   function show(next: State): void {
-    closeSheet(root);
+    closeSheet(sheets);
     state = next;
     moving = false;
     ended = null;
@@ -275,6 +280,7 @@ export function startGame(session: Session, root: HTMLElement): void {
   /** Another game after a sheet: its buttons are gone, so the focus goes to the board. */
   function change(next: State): void {
     show(next);
+    toBoard();
     canvas.focus({ preventScroll: true });
   }
 
@@ -290,9 +296,68 @@ export function startGame(session: Session, root: HTMLElement): void {
     // Already on the board: only the sheet goes away.
     if (waiting !== state) change(waiting ?? fresh());
     else {
-      closeSheet(root);
-      canvas.focus({ preventScroll: true });
+      closeSheet(sheets);
+      toBoard();
     }
+  }
+
+  // ------------------------------------------------------------------ the main menu
+
+  /** The board stands still while the hub says so or the menu is over it. */
+  function settle(): void {
+    root.inert = menu.isOpen;
+    if (paused || menu.isOpen) board.stop();
+    else board.start();
+  }
+
+  function toBoard(): void {
+    menu.close();
+    settle();
+    canvas.focus({ preventScroll: true });
+  }
+
+  function toMenu(): void {
+    closeSheet(sheets);
+    const isUnderWay = !ended && state.moves > 0;
+    menu.open([
+      {
+        id: 'play',
+        label: isUnderWay ? copy.resume : copy.play,
+        value: copy.modes[state.mode],
+        primary: true,
+        // A finished game has nothing to go on with: the next one of its kind begins.
+        onClick: () => {
+          if (paused) return;
+          if (ended) return play(state.mode);
+          // Entering is kept too: on another device the shelf then has it as the last game played.
+          keep(save);
+          toBoard();
+        },
+      },
+      { label: copy.mode, icon: 'trophy', onClick: () => openModes(screens) },
+      {
+        label: copy.notebook,
+        icon: 'cards',
+        value: `${Object.keys(save.cards).length}/${CARDS.length}`,
+        onClick: () => openNotebook(screens),
+      },
+      { label: copy.options, icon: 'gear-six', onClick: openMenuOptions },
+      { label: copy.leave, onClick: () => session.leave() },
+    ]);
+    settle();
+  }
+
+  /** What the phone's "back" does: out of a sheet, from the board to the menu, from the menu to the shelf. */
+  function back(): boolean {
+    const hadSheet = sheetOpen(sheets);
+    if (hadSheet && (menu.isOpen || !ended)) {
+      closeSheet(sheets);
+      if (!menu.isOpen) canvas.focus({ preventScroll: true });
+      return true;
+    }
+    if (menu.isOpen) return false;
+    toMenu();
+    return true;
   }
 
   /** The same way of playing from its start: another board of Vô Tận, the same level, the same day. */
@@ -304,7 +369,7 @@ export function startGame(session: Session, root: HTMLElement): void {
   // ------------------------------------------------------------------ the sheets
 
   const screens: Screens = {
-    root,
+    root: sheets,
     copy,
     locale,
     theme: () => theme,
@@ -312,7 +377,11 @@ export function startGame(session: Session, root: HTMLElement): void {
     now: () => new Date(),
     play,
     playLevel: (level) => change(newLevelGame(level)),
-    back: () => (ended ? ended() : canvas.focus({ preventScroll: true })),
+    back: () => {
+      if (menu.isOpen) return;
+      if (ended) ended();
+      else canvas.focus({ preventScroll: true });
+    },
   };
 
   function end(before: State, { stars }: Progress): void {
@@ -342,11 +411,15 @@ export function startGame(session: Session, root: HTMLElement): void {
       ...newBadges.map((id) => el('p', 'result-badge', icon('star'), copy.newBadge(badgeTitle(id)))),
     ];
     ended = () =>
-      openSheet(root, {
+      openSheet(sheets, {
         title,
         dismissable: false,
         content: [...content, line(copy.largest, miniBlock(state.top, theme, save.palette)), ...found],
-        actions: [...actions, { label: copy.changeMode, onClick: () => openModes(screens) }],
+        actions: [
+          ...actions,
+          { label: copy.changeMode, onClick: () => openModes(screens) },
+          { label: copy.mainMenu, onClick: toMenu },
+        ],
       });
     ended();
 
@@ -403,25 +476,43 @@ export function startGame(session: Session, root: HTMLElement): void {
   }
 
   function openOptions(): void {
-    openSheet(root, {
+    openSheet(sheets, {
       title: copy.options,
       actions: [
         { label: copy.resume, primary: true, onClick: () => canvas.focus({ preventScroll: true }) },
         { label: copy.mode, icon: 'trophy', value: copy.modes[state.mode], onClick: () => openModes(screens) },
-        {
-          label: copy.notebook,
-          icon: 'cards',
-          value: `${Object.keys(save.cards).length}/${CARDS.length}`,
-          onClick: () => openNotebook(screens),
-        },
         { label: copy.colours, icon: 'palette', value: copy.palettes[save.palette], onClick: openColours },
-        { label: copy.howTo, icon: 'question', onClick: openHowTo },
-        // The hub opens the game again in the other language, from the last save.
-        { label: copy.otherLanguage, onClick: () => session.setLocale(locale === 'en' ? 'vi' : 'en') },
+        { label: copy.howTo, icon: 'question', onClick: () => openHowTo(copy.resume) },
+        soundSwitch(openOptions),
         { label: copy.newGame, icon: 'arrow-counter-clockwise', onClick: askRestart },
+        { label: copy.mainMenu, onClick: toMenu },
       ],
     });
   }
+
+  /** The options of the main menu: what holds for every game, and no game under way. */
+  function openMenuOptions(): void {
+    openSheet(sheets, {
+      title: copy.options,
+      actions: [
+        { label: copy.colours, icon: 'palette', value: copy.palettes[save.palette], onClick: openColours },
+        { label: copy.howTo, icon: 'question', onClick: () => openHowTo(copy.back) },
+        soundSwitch(openMenuOptions),
+        // The hub opens the game again in the other language, from the last save.
+        { label: copy.otherLanguage, onClick: () => session.setLocale(locale === 'en' ? 'vi' : 'en') },
+        { label: copy.back, onClick: () => {} },
+      ],
+    });
+  }
+
+  /** The sheet comes back with the switch turned. */
+  const soundSwitch = (reopen: () => void): ButtonOptions => ({
+    label: session.muted ? copy.soundOn : copy.soundOff,
+    onClick: () => {
+      session.setMuted(!session.muted);
+      reopen();
+    },
+  });
 
   function openColours(): void {
     const choices = PALETTE_IDS.map((id) => {
@@ -434,7 +525,7 @@ export function startGame(session: Session, root: HTMLElement): void {
       samples.setAttribute('aria-hidden', 'true');
       return el('label', 'choice', input, el('span', 'choice-name', copy.palettes[id]), samples);
     });
-    openSheet(root, {
+    openSheet(sheets, {
       title: copy.colours,
       content: [el('div', 'choices', ...choices)],
       actions: [{ label: copy.done, primary: true, onClick: () => {} }],
@@ -448,11 +539,11 @@ export function startGame(session: Session, root: HTMLElement): void {
     showGoal();
   }
 
-  function openHowTo(): void {
-    openSheet(root, {
+  function openHowTo(close: string): void {
+    openSheet(sheets, {
       title: copy.howTo,
       content: [el('ol', 'steps', ...copy.howToSteps.map((step) => el('li', '', step)))],
-      actions: [{ label: copy.resume, primary: true, onClick: () => {} }],
+      actions: [{ label: close, primary: true, onClick: () => {} }],
     });
   }
 
@@ -461,7 +552,7 @@ export function startGame(session: Session, root: HTMLElement): void {
       restart();
       return;
     }
-    openSheet(root, {
+    openSheet(sheets, {
       title: copy.restartTitle,
       content: [el('p', '', copy.restartBody)],
       actions: [
@@ -486,7 +577,7 @@ export function startGame(session: Session, root: HTMLElement): void {
   };
   window.addEventListener('keydown', (event) => {
     // A sheet has its own keys, and a key with a modifier is the browser's.
-    if (paused || sheetOpen(root) || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (paused || menu.isOpen || sheetOpen(sheets) || event.altKey || event.ctrlKey || event.metaKey) return;
     const step = STEPS[event.key];
     if (step) {
       // The focus stays on a button after a sheet: the arrows bring it back to the board.
@@ -503,13 +594,19 @@ export function startGame(session: Session, root: HTMLElement): void {
 
   session.onPause(() => {
     paused = true;
-    board.stop();
+    settle();
   });
   session.onResume(() => {
     paused = false;
-    board.start();
+    settle();
   });
+  session.onBack(back);
+  const clearOfTheNotch = () => {
+    for (const side of SIDES) document.body.style.setProperty(`--${side}`, `${session.insets[side]}px`);
+  };
+  clearOfTheNotch();
   session.onSettings((settings) => {
+    clearOfTheNotch();
     sound.setMuted(settings.muted);
     haptics.setEnabled(!settings.muted);
     if (settings.theme === theme) return;
@@ -521,7 +618,7 @@ export function startGame(session: Session, root: HTMLElement): void {
 
   // Kept at once: the board the player sees first is already theirs, and coming back finds the same one.
   show(state);
-  board.start();
+  toMenu();
 }
 
 /** A block that merges, for the hand: the biggest bunch on the board, so the first tap feels good. */

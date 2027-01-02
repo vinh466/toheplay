@@ -90,14 +90,14 @@ test('a game switched to Vietnamese goes on from its save, and the next game is 
   const { id } = await join(page, backend);
   await page.goto(url('tap-merge'));
   const game = frame(page);
-  await expect(game.getByRole('button', { name: 'Options' })).toBeVisible();
-  await game.locator('#board').press('Enter');
   const grid = async () => JSON.stringify((await deviceRecord(page, id, 'tap-merge'))?.data);
   await expect.poll(grid).toContain('grid');
   const before = await grid();
   await game.getByRole('button', { name: 'Options' }).click();
   await game.getByRole('button', { name: 'Tiếng Việt' }).click();
   await expect(game.getByRole('button', { name: 'Tuỳ chọn' })).toBeVisible();
+  // A game's name is English in both languages.
+  await expect(game.getByRole('heading', { name: 'Tap Merge' })).toBeVisible();
   expect(await grid()).toBe(before);
   await expect(page.getByText('Your newest save is here.')).toHaveCount(0);
 

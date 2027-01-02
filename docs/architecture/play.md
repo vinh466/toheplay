@@ -123,8 +123,9 @@ covered with "Turn your phone upright to play." or "Turn your phone sideways to 
 resumes.
 
 **The whole screen** ([ADR-0018](../decisions/0018-a-game-may-hold-the-whole-screen.md)). A game with
-`screen: "whole"` has a frame as large as the window from the start, so its size never changes; the top bar lies over it
-until `ready`, and whenever the hub itself speaks.
+`screen: "whole"` has a frame as large as the window from the start, so its size never changes. While it opens, the
+player sees the game's own loading; only after 3 s (`SLOW_MS`) `[A]` does the hub show its top bar, with the way out, and
+"Opening…". The bar is there too whenever the hub itself speaks.
 
 - **"Back"** (`src/host/back.ts`) reaches the hub only while going back stays on the page, so the hub keeps one spare
   entry in the history from `ready` on. A "back" uses it up; it is put back at once, and the game is asked. So the next
