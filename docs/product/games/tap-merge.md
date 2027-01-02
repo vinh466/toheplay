@@ -67,7 +67,7 @@ coins, no timer, nothing expires (vision, principle 3).
 
 - **The main menu first** (owner, 2027-01-02: "hub mở game là loading -> mainmenu"). The game holds the whole screen
   (ADR-0018). Its picture and name stand there while it loads; then the buttons come: **Play**, or **Keep playing** when a game is
-  under way, with the way of playing beside it; **Way of playing**, **Block notebook**, **Options** and **Leave the game**.
+  under way, with the way of playing beside it; **Way of playing**, **Block notebook**, **Options**, **Invite a friend** (ADR-0024) and **Leave the game**.
 - **Back** closes a sheet, then goes from the board to the menu, then to the hub's shelf.
 - **The first moves teach.** A new player sees a hand on the biggest group and one line, then a second line after the
   first move. After two moves the goal takes their place, for good.

@@ -191,6 +191,9 @@ already passes §1. "‹ Games" is the one label for going back to the shelf, ev
 can share) and **Copy link**, and one line about who it is for: "For one new person, within 7 days. Make another link for the next
 one." or "Only for friends who already have an account."
 
+**Over a game that asked for it** (ADR-0024): a sheet "Invite a friend to {game}" with the same button, link and lines, and **Back to
+the game**.
+
 ### The profile, `/play/me`
 
 The name, **Sign out** and **Delete profile**, each with one line about what it does to this device and to saves not sent yet.

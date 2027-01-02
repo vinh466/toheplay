@@ -404,5 +404,6 @@ export function pause({ wave, waves, named, isMuted, isSure, trouble }: Resting,
     cell('leave', 'door', words.leave),
     cell('sound', isMuted ? 'mute' : 'sound', isMuted ? words.muted : words.loud),
     cell('islands', 'islands', words.islands),
+    cell('invite', 'friend', words.invite),
   ];
 }

@@ -16,6 +16,7 @@ import { deviceStore } from '../store/device.ts';
 import { beforeInit } from '../sync/runtime.ts';
 import { BackToShelf } from './back-to-shelf.tsx';
 import { Delayed, Waiting } from './delayed.tsx';
+import { InviteSheet } from './invite.tsx';
 import { NotFound } from './not-found.tsx';
 
 export function PlayRoute() {
@@ -159,6 +160,9 @@ function Player({ game }: { game: HubGame }) {
           <Overlay view={view} {...(whole ? { ms: SLOW_MS } : {})} retry={() => controller?.retry()} />
         )}
       </div>
+      {view.kind === 'playing' && view.inviting ? (
+        <InviteSheet game={game} close={() => controller?.closeInvite()} />
+      ) : null}
     </div>
   );
 }

@@ -83,6 +83,39 @@ test('a player makes an invite to one game, a friend comes in by it and lands th
   }
 });
 
+test('a player invites a friend from inside each game, and is back in it after', async ({ page, backend }) => {
+  const host = await join(page, backend);
+  await backend.owner.setCanInvite(host.username, true);
+  const game = frame(page);
+  const sheet = page.getByRole('dialog');
+
+  await page.goto(url('tap-merge'));
+  await game.getByRole('button', { name: 'Invite a friend' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Invite a friend to Tap Merge' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Make a link' }).click();
+  await expect(sheet.getByText('For one new person, within 7 days.', { exact: false })).toBeVisible();
+  expect(await sheet.getByLabel('Invite link').inputValue()).toMatch(/\/play\/tap-merge#invite=[0-9A-Z]{20}$/);
+  await sheet.getByRole('button', { name: 'Back to the game' }).click();
+  await expect(sheet).toHaveCount(0);
+  await game.locator('#play').click();
+  await expect(game.locator('#board')).toBeVisible();
+
+  await page.goto(url('hex-defense'));
+  await game.getByRole('button', { name: 'Pause' }).click({ timeout: 20_000 });
+  await game.getByRole('button', { name: 'Invite', exact: true }).click();
+  await expect(sheet.getByRole('heading', { name: 'Invite a friend to Hex Defense' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  // "Back" closes the sheet, and the game stays where it was.
+  await game.getByRole('button', { name: 'Invite', exact: true }).click();
+  await expect(sheet).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(url('hex-defense'));
+  await game.getByRole('button', { name: 'Go on' }).click();
+  await expect(game.getByRole('button', { name: 'Pause' })).toBeVisible();
+});
+
 test('a game switched to Vietnamese goes on from its save, and the next game is in Vietnamese too', async ({
   page,
   backend,

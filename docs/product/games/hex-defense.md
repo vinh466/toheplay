@@ -420,7 +420,8 @@ design](../../research/2026-12-30-a-hud-of-its-own.md) is accepted
 - **The title lives:** its view drifts, clouds pass, and in 90 seconds day turns to dusk, to a night with lamps and to a
   clear morning. Each night ends in the next season of the year, from the level's own; a level of the evening is in its
   night after a quarter of a minute. With reduced motion it stands still at its level's hour.
-- **The pause is a honeycomb** around "Tiếp tục" (go on): new game, settings, leave, sound. A touch outside clears it,
+- **The pause is a honeycomb** around "Tiếp tục" (go on): new game, settings, leave, sound, islands and "Mời bạn" (invite,
+  ADR-0024), which the title has too. A touch outside clears it,
   and one can look and build while time stands. A new game asks once more first: "Bỏ ván này?" (drop this game?) `[A]`.
 - **Held upright or sideways** `[A]`: every place has its spot for both, so the game no longer asks for one of them.
 - **A line that says a wave is over** goes after six seconds `[A]`.

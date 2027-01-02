@@ -49,7 +49,7 @@ describe('the examples in the contract doc', () => {
     for (const example of examples) expect(exactGameMessageSchema().safeParse(example).error).toBeUndefined();
     for (const example of examples) expect(gameMessageSchema.safeParse(example).error).toBeUndefined();
     const types = new Set(examples.map((e) => (e as { type: string }).type));
-    expect([...types].sort()).toEqual(['backed', 'hello', 'language', 'leave', 'ready', 'save', 'sound']);
+    expect([...types].sort()).toEqual(['backed', 'hello', 'invite', 'language', 'leave', 'ready', 'save', 'sound']);
   });
 
   it('shows every hub message type, and every one is exact', () => {

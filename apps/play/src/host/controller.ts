@@ -24,9 +24,16 @@ export type PlayView =
   | { readonly kind: 'other-tab' }
   /**
    * The frame is shown. `restarted`: the game was restarted on a changed save (H6), for `NOTICE_MS`. `silent`: it did not
-   * answer "back", so the hub shows its bar until it does (ADR-0018).
+   * answer "back", so the hub shows its bar until it does (ADR-0018). `inviting`: the hub's sheet with an invite is over
+   * the game, which is paused (ADR-0024).
    */
-  | { readonly kind: 'playing'; readonly ready: boolean; readonly restarted: boolean; readonly silent: boolean }
+  | {
+      readonly kind: 'playing';
+      readonly ready: boolean;
+      readonly restarted: boolean;
+      readonly silent: boolean;
+      readonly inviting: boolean;
+    }
   /** The game navigated its own frame; the session ended (H6). */
   | { readonly kind: 'stopped' }
   /** No `ready` within 10 s (H8). */
@@ -128,9 +135,20 @@ export class PlayController {
    */
   back(): void {
     const { view } = this;
-    const runs = view.kind === 'playing' && view.ready && !view.silent && !this.options.visibility.hidden();
+    if (view.kind === 'playing' && view.inviting) {
+      this.closeInvite();
+      return;
+    }
+    const runs = view.kind === 'playing' && view.ready && !view.silent && !this.hidden();
     if (runs && this.session?.askBack()) return;
     void this.leave();
+  }
+
+  /** The sheet with the invite is closed: the game goes on. */
+  closeInvite(): void {
+    if (this.view.kind !== 'playing' || !this.view.inviting) return;
+    this.show({ ...this.view, inviting: false });
+    this.onVisibility();
   }
 
   /** The player left the route: ends the session and releases the lock. */
@@ -181,7 +199,7 @@ export class PlayController {
       store: this.options.store,
       frame: this.options.createFrame(),
       beforeInit: this.options.beforeInit,
-      hidden: () => this.options.visibility.hidden(),
+      hidden: () => this.hidden(),
       ...(this.options.settings ? { settings: () => (this.options.settings as SettingsSource).current() } : {}),
       ...(this.options.settings ? { locale: () => (this.options.settings as SettingsSource).locale() } : {}),
       onEvent: (event) => this.onSessionEvent(session, event),
@@ -190,7 +208,7 @@ export class PlayController {
     this.session = session;
     this.restartWhenVisible = undefined;
     clearTimeout(this.noticeTimer);
-    this.show({ kind: 'playing', ready: false, restarted, silent: false });
+    this.show({ kind: 'playing', ready: false, restarted, silent: false, inviting: false });
     session.start();
   }
 
@@ -234,6 +252,11 @@ export class PlayController {
         this.options.settings?.setLocale(event.locale);
         void this.openAgain(session);
         return;
+      case 'invite':
+        if (this.view.kind !== 'playing' || this.hidden()) return;
+        this.show({ ...this.view, inviting: true });
+        this.onVisibility();
+        return;
       case 'backed':
         if (!event.stay) void this.leave();
         else this.showSilent(false);
@@ -252,7 +275,7 @@ export class PlayController {
   private requestRestart(session: GameSession): void {
     if (this.restarted.has(session)) return;
     this.restarted.add(session);
-    if (this.options.visibility.hidden()) {
+    if (this.hidden()) {
       this.restartWhenVisible = session;
       return;
     }
@@ -290,9 +313,14 @@ export class PlayController {
     }
   }
 
+  /** Whether the game is out of the player's hands: the page is hidden, or the hub's own sheet is over the game. */
+  private hidden(): boolean {
+    return this.options.visibility.hidden() || (this.view.kind === 'playing' && this.view.inviting);
+  }
+
   private onVisibility(): void {
     if (this.disposed) return;
-    const hidden = this.options.visibility.hidden();
+    const hidden = this.hidden();
     const session = this.session;
     if (!session) return;
     if (!hidden && this.restartWhenVisible === session) {

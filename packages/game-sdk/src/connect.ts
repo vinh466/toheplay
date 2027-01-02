@@ -108,6 +108,11 @@ export interface Session {
    */
   setLocale(locale: Locale): void;
   /**
+   * The player wants to invite a friend to this game (ADR-0024). The hub pauses the game, shows its own sheet with the
+   * link over it, and resumes it after; the game never sees the link. An older hub ignores it.
+   */
+  invite(): void;
+  /**
    * The player leaves: the hub stores the last save and shows the shelf. Saves sent before are stored first. A hub
    * before ADR-0018 ignores it, and has its own bar with the way out.
    */
@@ -339,6 +344,7 @@ export function connect(options: ConnectOptions): Promise<Session> {
         setLocale: (locale) => {
           if (locale !== message.locale) send({ tohe: true, type: 'language', locale });
         },
+        invite: () => send({ tohe: true, type: 'invite' }),
         leave: () => send({ tohe: true, type: 'leave' }),
         onBack: (callback) => {
           backListeners.add(callback);

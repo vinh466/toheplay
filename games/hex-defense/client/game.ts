@@ -300,6 +300,7 @@ export function startGame(given: GameOf): Roaming | undefined {
     },
     wave: () => give({ type: 'wave', player: PLAYER }),
     close: () => void play.acting.stepBack(),
+    invite: () => session.invite(),
     leave: () => {
       keep();
       session.leave();

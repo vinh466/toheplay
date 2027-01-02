@@ -113,6 +113,9 @@ the device (`prefers-color-scheme`), as the hub's own colours do; the sound swit
 `ready`, each change goes to the game as `settings`, never a repeat. A game's own switch (`sound`) sets the same
 `muted`.
 
+**An invite** ([ADR-0024](../decisions/0024-an-invite-from-inside-a-game.md)). On `invite` the controller pauses the game and the
+route shows `InviteSheet` over it, with a link to that game; closing it or "back" resumes the game. A restart waits until then.
+
 **Language** (ADR-0023). `locale` is `en` until a game sends `language`; the choice is kept per device in `localStorage`
 (`toheplay.locale`), for every game. The hub ends the session as a restart does, and opens the game again in a new frame,
 without a notice and without counting it.

@@ -1,8 +1,9 @@
 // `/play/invite`: a link for a friend (ADR-0022), to the shelf or straight into one game. From a player the owner let
 // invite, it also lets one new person in; from anybody else it opens for those who have an account. Copy:
 // docs/architecture/look.md §5.
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { games } from '../config.ts';
+import type { HubGame } from '../hub-game.ts';
 import { api } from '../sync/runtime.ts';
 import { BackToShelf } from './back-to-shelf.tsx';
 import { inviteLink } from './invite-link.ts';
@@ -28,20 +29,19 @@ function useCanInvite(): { readonly canInvite: boolean | undefined; readonly off
   return answer;
 }
 
-export function Invite() {
+/** Makes links: with an invite from a player who may, for friends with an account from everyone else. */
+function useLinks() {
   const { canInvite, offline } = useCanInvite();
-  const [to, setTo] = useState('');
   const [link, setLink] = useState<string>();
   const [making, setMaking] = useState(false);
   const [error, setError] = useState('');
 
-  const choose = (id: string) => {
-    setTo(id);
+  const clear = () => {
     setLink(undefined);
     setError('');
   };
 
-  const make = async () => {
+  const make = async (to: string) => {
     if (making || canInvite === undefined) return;
     setError('');
     if (!canInvite) {
@@ -60,41 +60,88 @@ export function Invite() {
       );
   };
 
+  return { canInvite, offline, link, making, error, clear, make };
+}
+
+export function Invite() {
+  const links = useLinks();
+  const [to, setTo] = useState('');
   return (
     <main className="page">
       <h1>Invite a friend</h1>
-      <fieldset className="choices" disabled={making}>
+      <fieldset className="choices" disabled={links.making}>
         <legend>The link opens</legend>
         {[{ id: '', title: 'All games' }, ...games.map((game) => ({ id: game.id, title: game.title.en }))].map(
           ({ id, title }) => (
             <label key={id}>
-              <input type="radio" name="to" value={id} checked={to === id} onChange={() => choose(id)} />
+              <input
+                type="radio"
+                name="to"
+                value={id}
+                checked={to === id}
+                onChange={() => {
+                  setTo(id);
+                  links.clear();
+                }}
+              />
               {title}
             </label>
           ),
         )}
       </fieldset>
-      {link === undefined ? (
-        <div className="form">
-          <button
-            type="button"
-            className="tohe-primary"
-            disabled={making || canInvite === undefined}
-            onClick={() => void make()}
-          >
-            Make a link
-          </button>
-          <p className="hint" role="alert">
-            {offline ? 'You need to be online to make a link.' : error}
-          </p>
-        </div>
-      ) : (
-        <Made link={link} letsIn={canInvite === true} again={() => choose(to)} />
-      )}
+      <LinkMaker links={links} to={to} />
       <p>
         <BackToShelf />
       </p>
     </main>
+  );
+}
+
+/** The same over a game that asked for it (ADR-0024): a link to that game. The game is paused under it. */
+export function InviteSheet({ game, close }: { game: HubGame; close: () => void }) {
+  const links = useLinks();
+  const sheet = useRef<HTMLDialogElement>(null);
+  // Closed before it is taken away, so the keyboard goes back to the game.
+  useLayoutEffect(() => {
+    const dialog = sheet.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={sheet}
+      className="sheet"
+      aria-labelledby="invite-title"
+      onClose={(event) => {
+        if (!event.currentTarget.open) close();
+      }}
+    >
+      <h2 id="invite-title">Invite a friend to {game.title.en}</h2>
+      <LinkMaker links={links} to={game.id} />
+      <button type="button" onClick={close}>
+        Back to the game
+      </button>
+    </dialog>
+  );
+}
+
+function LinkMaker({ links, to }: { links: ReturnType<typeof useLinks>; to: string }) {
+  const { canInvite, offline, link, making, error, clear, make } = links;
+  if (link !== undefined) return <Made link={link} letsIn={canInvite === true} again={clear} />;
+  return (
+    <div className="form">
+      <button
+        type="button"
+        className="tohe-primary"
+        disabled={making || canInvite === undefined}
+        onClick={() => void make(to)}
+      >
+        Make a link
+      </button>
+      <p className="hint" role="alert">
+        {offline ? 'You need to be online to make a link.' : error}
+      </p>
+    </div>
   );
 }
 

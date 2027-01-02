@@ -154,6 +154,16 @@ export const screens: readonly Screen[] = [
     },
   },
   {
+    name: 'tap-merge-invite',
+    as: 'player',
+    open: async (page) => {
+      const game = await openGame(page, 'tap-merge', '#play');
+      await game.getByRole('button', { name: 'Invite a friend' }).click();
+      await page.getByRole('button', { name: 'Make a link' }).click();
+      await expect(page.getByLabel('Invite link')).toBeVisible();
+    },
+  },
+  {
     name: 'tap-merge-board',
     as: 'player',
     open: async (page) => {
@@ -199,6 +209,17 @@ export const screens: readonly Screen[] = [
       await game.getByRole('button', { name: 'Options' }).click();
       await game.getByRole('button', { name: 'Block colours' }).click();
       await expect(game.getByRole('radio')).toHaveCount(5);
+    },
+  },
+  {
+    name: 'hex-defense-title',
+    as: 'player',
+    open: async (page) => {
+      const game = await openGame(page, 'hex-defense', '#pause');
+      await game.locator('#pause').click();
+      await game.locator('#islands').click();
+      await game.locator('#back').click({ timeout: 15_000 });
+      await expect(game.locator('#go')).toBeVisible({ timeout: 15_000 });
     },
   },
   {

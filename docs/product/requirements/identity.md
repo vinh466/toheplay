@@ -72,3 +72,7 @@ MVP · [identity §4.7](../../architecture/identity.md#47-invite-from-the-hub) �
 ### REQ-IDENTITY-014: Someone without an account sees only the name and the sign-in, and is told no more after it
 
 MVP · [Play hub: entering](../../architecture/play.md#entering) · ADR-0022
+
+### REQ-IDENTITY-015: A player invites a friend from inside a game, to that game, without leaving it
+
+MVP · [Play hub: a session](../../architecture/play.md#a-session) · ADR-0024

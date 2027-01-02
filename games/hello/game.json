@@ -1,6 +1,6 @@
 {
   "id": "hello",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "protocol": 1,
   "entry": "index.html",
   "title": { "vi": "Hello", "en": "Hello" },

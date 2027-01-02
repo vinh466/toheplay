@@ -149,6 +149,46 @@ describe('the language (ADR-0023)', () => {
   });
 });
 
+describe('an invite from inside the game (ADR-0024)', () => {
+  const invite = { tohe: true, type: 'invite' };
+  const types = (frame: { received: unknown[] }) => frame.received.map((message) => (message as { type: string }).type);
+
+  it('pauses the game under the sheet, and "back" closes the sheet, not the game', async () => {
+    const s = setup();
+    void s.controller.start();
+    const frame = await s.handshake();
+    frame.send(invite);
+    frame.send(invite);
+    await eventually(() => frame.received.length === 1);
+    expect(types(frame)).toEqual(['pause']);
+    expect(s.controller.getView()).toMatchObject({ inviting: true });
+    s.controller.back();
+    await eventually(() => frame.received.length === 2);
+    expect(types(frame)).toEqual(['pause', 'resume']);
+    expect(s.controller.getView()).toMatchObject({ kind: 'playing', inviting: false });
+    s.controller.dispose();
+  });
+
+  it('keeps the game paused when the page comes back with the sheet open, and lets a restart wait for it', async () => {
+    const s = setup();
+    void s.controller.start();
+    const frame = await s.handshake();
+    frame.send(invite);
+    await eventually(() => frame.received.length === 1);
+    s.visibility.set(true);
+    s.visibility.set(false);
+    s.store.putRecord(pulled(await profileId(s.store), 1));
+    await settle();
+    expect(types(frame)).toEqual(['pause']);
+    expect(s.frames.length).toBe(1);
+    s.controller.closeInvite();
+    await eventually(() => s.frames.length === 2);
+    await s.handshake();
+    expect(s.controller.getView()).toMatchObject({ kind: 'playing', restarted: true, inviting: false });
+    s.controller.dispose();
+  });
+});
+
 describe('the restart (rule 10, H6)', () => {
   it('restarts the game in a new frame whose init carries the record, and counts it once', async () => {
     const s = setup();
@@ -161,7 +201,13 @@ describe('the restart (rule 10, H6)', () => {
     const second = await s.handshake();
     expect(second.init?.save).toEqual({ taps: 100 });
     expect(s.controller.restartCount).toBe(1);
-    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: true, silent: false });
+    expect(s.controller.getView()).toEqual({
+      kind: 'playing',
+      ready: true,
+      restarted: true,
+      silent: false,
+      inviting: false,
+    });
   });
 
   it(`clears the restarted notice after ${NOTICE_MS} ms (look §5)`, async () => {
@@ -173,11 +219,23 @@ describe('the restart (rule 10, H6)', () => {
     s.store.putRecord(pulled(await profileId(s.store), 1));
     await eventually(() => s.frames.length === 2);
     await s.handshake();
-    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: true, silent: false });
+    expect(s.controller.getView()).toEqual({
+      kind: 'playing',
+      ready: true,
+      restarted: true,
+      silent: false,
+      inviting: false,
+    });
     vi.advanceTimersByTime(NOTICE_MS - 1);
     expect(s.controller.getView()).toMatchObject({ restarted: true });
     vi.advanceTimersByTime(1);
-    expect(s.controller.getView()).toEqual({ kind: 'playing', ready: true, restarted: false, silent: false });
+    expect(s.controller.getView()).toEqual({
+      kind: 'playing',
+      ready: true,
+      restarted: false,
+      silent: false,
+      inviting: false,
+    });
   });
 
   it('ends a session once when both the watcher and a set-aside save ask for a restart', async () => {

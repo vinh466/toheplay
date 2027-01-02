@@ -9,6 +9,7 @@ interface ShellWords {
   readonly unmute: string;
   /** The other language, in its own words. */
   readonly language: string;
+  readonly invite: string;
   readonly leave: string;
   readonly notSaved: string;
   readonly noHub: string;
@@ -24,6 +25,7 @@ export const SHELL_WORDS: Readonly<Record<Locale, ShellWords>> = {
     mute: 'Tắt tiếng',
     unmute: 'Bật tiếng',
     language: 'English',
+    invite: 'Mời bạn',
     leave: 'Rời trò chơi',
     notSaved: 'Chưa lưu được. Lượt sau sẽ lưu lại.',
     noHub: 'Hãy mở trò chơi này từ Tò He.',
@@ -37,6 +39,7 @@ export const SHELL_WORDS: Readonly<Record<Locale, ShellWords>> = {
     mute: 'Sound off',
     unmute: 'Sound on',
     language: 'Tiếng Việt',
+    invite: 'Invite a friend',
     leave: 'Leave the game',
     notSaved: 'Not saved yet. The next move tries again.',
     noHub: 'Open this game from Tò He.',

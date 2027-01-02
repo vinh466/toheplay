@@ -122,6 +122,7 @@ const session: Session = {
     hub.tell();
   },
   setLocale: () => {},
+  invite: () => {},
   leave: () => {
     hub.left += 1;
   },

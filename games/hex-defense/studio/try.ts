@@ -38,6 +38,7 @@ function sessionOf(): Session {
       hear({ theme: 'light', muted, insets });
     },
     setLocale: () => {},
+    invite: () => {},
     leave: () => tell({ type: 'leave' }),
     onBack: () => () => {},
     save: (data) => {
