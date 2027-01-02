@@ -11,11 +11,16 @@ import { giveBack, limitOrUnavailable, takeRedemptionPoints } from './redemption
 // An invite lives 7 days `[A]` [ADR-0009 §4].
 export const INVITE_LIFETIME_MS = 7 * DAY_MS;
 
+// How many new people one invite may let in at most `[A]` [ADR-0025].
+export const INVITE_MAX_USES = 20;
+
 export interface CreatedInvite {
   readonly id: string;
   // As a person reads it, four groups of 5. Shown once; only its MAC is stored.
   readonly code: string;
   readonly expiresAt: Date;
+  // How many new people it lets in.
+  readonly uses: number;
 }
 
 export async function insertInvite(
@@ -23,6 +28,7 @@ export async function insertInvite(
   keys: CodeKeys,
   now: Date,
   label: string | null,
+  uses: number,
 ): Promise<CreatedInvite> {
   const code = newCode('invite');
   const id = randomUUID();
@@ -36,9 +42,10 @@ export async function insertInvite(
       label,
       created_at: now,
       expires_at: expiresAt,
+      max_uses: uses,
     })
     .execute();
-  return { id, code: formatCode(code), expiresAt };
+  return { id, code: formatCode(code), expiresAt, uses };
 }
 
 export type CreateInviteOutcome =
@@ -48,9 +55,9 @@ export type CreateInviteOutcome =
   | Limited
   | Unavailable;
 
-// createInvite (§4.7): one invite for one new person, for a profile the owner let invite. Its label names who made it,
+// createInvite (§4.7): one invite for `uses` new people, by a profile the owner let invite. Its label names who made it,
 // so `invite list` tells it from the owner's own.
-export async function createInvite(ctx: IdentityContext, c: Context): Promise<CreateInviteOutcome> {
+export async function createInvite(ctx: IdentityContext, c: Context, uses: number): Promise<CreateInviteOutcome> {
   const device = await authenticate(ctx, c);
   if (device === undefined) return { kind: 'not_found' };
   const profile = await ctx.db
@@ -62,9 +69,9 @@ export async function createInvite(ctx: IdentityContext, c: Context): Promise<Cr
   if (!profile.can_invite) return { kind: 'not_allowed' };
   const limit = await limitOrUnavailable(ctx, ctx.limiters.inviteCreate, profile.id, 'an invite');
   if (limit !== undefined) return limit;
-  const invite = await insertInvite(ctx.db, ctx.codeKeys, ctx.clock(), `hub: ${profile.username}`);
+  const invite = await insertInvite(ctx.db, ctx.codeKeys, ctx.clock(), `hub: ${profile.username}`, uses);
   ctx.logger.info(
-    { inviteId: invite.id, profileId: profile.id, expiresAt: invite.expiresAt },
+    { inviteId: invite.id, profileId: profile.id, expiresAt: invite.expiresAt, uses },
     'identity: invite created',
   );
   return { kind: 'created', invite };

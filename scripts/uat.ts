@@ -5,7 +5,7 @@
 //   pnpm uat up        start what is there
 //   pnpm uat down      stop it and remove the containers; accounts and saves stay
 //   pnpm uat reset     remove every account and save; asks first
-//   pnpm uat invite    make an invite for a new player; `--label <text>`, or `list`, `revoke <id>`;
+//   pnpm uat invite    make an invite for a new player; `--label <text>`, `--uses <n>`, or `list`, `revoke <id>`;
 //                      `allow <username>` lets a player invite from the hub, `deny <username>` takes it back
 //   pnpm uat status    which commit runs, how it does, and what main has more
 //   pnpm uat logs      follow the logs; a service's name for one: api, web, games, db, idp, edge

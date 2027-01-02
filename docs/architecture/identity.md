@@ -70,7 +70,7 @@ the tagged rule they serve.
 | **Account** **(M1)** | An account at the provider (Google at MVP), known to us only as a MAC of its issuer and subject (§3) | Bound to at most one profile; a profile has exactly one [ADR-0012 §3] |
 | **Provider** **(M1)** | The one OpenID Connect provider the API is configured with | Required: the API does not start without it [ADR-0012 §1] |
 | **Device** **(K8)** | One browser or installed app, known by a random credential in a cookie (§5.2) | Holds exactly one profile [ADR-0009 §3]. Deleted after 90 days unseen [v1 L392]. Stores no user agent, IP or fingerprint [v1 L709] |
-| **Invite code** **(K8b)** | A single-use code that lets one new person in | Issued only by the owner; 7 days `[A]` [ADR-0009 §4] |
+| **Invite code** **(K8b)** | A code that lets in one new person, or as many as it was made for | Issued by the owner and by players the owner allows [ADR-0022]; 1 to 20 uses, 7 days `[A]` [ADR-0009 §4, ADR-0025] |
 | **Owner** | The person who runs Tò He | Acts through commands with database access (§4.6), a console later `[A]`. Staff and Studio identities: Q-016 |
 
 - A profile may be held by several devices at once: a person's phone and laptop `[A]`. Signing in on a device adds
@@ -172,10 +172,11 @@ the system clock (§4.1).
 | `code_mac`, `key_id` | `bytea` NOT NULL UNIQUE, `smallint` NOT NULL | §3 |
 | `label` | `text` NULL | The owner's note, at most 64 characters, shown only by the owner's commands `[A]`; `hub: <username>` for an invite made in the hub (§4.7) |
 | `created_at`, `expires_at` | `timestamptz` NOT NULL | `expires_at` = `created_at` + 7 days `[A]` [ADR-0009 §4] |
-| `consumed_at`, `consumed_profile_id` | `timestamptz`, `uuid` NULL | Set together when a sign-in creates a profile with it; no FK, so a deleted profile leaves a bare value |
+| `max_uses`, `uses` | `integer` NOT NULL, default 1 and 0 | How many new people it lets in, and how many came; `uses` is never more than `max_uses` [ADR-0025] |
+| `consumed_at`, `consumed_profile_id` | `timestamptz`, `uuid` NULL | Set together when it is used up, by the sign-in that creates the last profile with it; no FK, so a deleted profile leaves a bare value |
 | `revoked_at` | `timestamptz` NULL | Set by the owner (§4.6) |
 
-- Retention: deleted 30 days after it expired, was consumed or was revoked `[A]`.
+- Retention: deleted 30 days after it expired, was used up or was revoked `[A]`.
 
 ### 3.4 Sign-in state (M1)
 
@@ -292,11 +293,11 @@ as the hub received it (at most 2048 characters); the hub strips it from its add
    redemption bucket when it carries a valid device cookie, then one from the global bucket (§6). Either one empty →
    `429 {error: "try_later", retryAfter}`, without checking the code. A request that then finds a live code gives its
    points back. Then, in one transaction:
-   1. Consume the code atomically: `UPDATE invite_codes SET consumed_at = now(), consumed_profile_id = $profileId
-      WHERE code_mac = ANY($macs) AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING
-      id`, with `$profileId` a new `crypto.randomUUID()`. Of two concurrent sign-ins with one code, exactly one gets
-      the row. No row → roll back, keep the points → `400 {error: "invalid_or_expired"}`, the same for a wrong,
-      expired, consumed or revoked code.
+   1. Take one use of the code atomically: `UPDATE invite_codes SET uses = uses + 1`, with `consumed_at = now()` and
+      `consumed_profile_id = $profileId` when that was the last one [ADR-0025], `WHERE code_mac = ANY($macs) AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > now() RETURNING
+      id`, with `$profileId` a new `crypto.randomUUID()`. Concurrent sign-ins with one code wait for each
+      other, and no more get the row than it has uses. No row → roll back, keep the points → `400 {error: "invalid_or_expired"}`, the same for a wrong,
+      expired, used up or revoked code.
    2. If `$profileId` is in `retired_ids` → draw another and retry the transaction once `[A]`.
    3. Insert the profile with the account. A unique clash on `username` → roll back, the code stays live, one point
       of `username_check:<invite id>` → `409 {error: "username_taken"}`. A unique clash on `account_mac` (the same
@@ -372,8 +373,8 @@ naming what it did, never a code.
 
 | Command | Does |
 | --- | --- |
-| `invite create [--label <text>]` | Makes an invite code; prints its id, the link, and the expiry. The code is shown only here, once |
-| `invite list` | Lists the codes not yet consumed, revoked or expired: id, label, created, expires |
+| `invite create [--label <text>] [--uses <n>]` | Makes an invite code for one new person, or for `n`, 20 at most; prints its id, the link, and the expiry. The code is shown only here, once |
+| `invite list` | Lists the codes not yet used up, revoked or expired: id, created, expires, how many came of how many, label |
 | `invite revoke <id>` | Sets `revoked_at` on a live code |
 | `invite allow <username>`, `invite deny <username>` | Gives the player the right to make invites in the hub (§4.7), or takes it back; invites already made stay live |
 | `signout <username>` | For a lost or stolen device `[A]`: deletes every device holding the profile. The person signs in again on the devices they still have **(M1** drops the link codes it also deleted) |
@@ -383,7 +384,7 @@ ADR-0012 §5 removed `recover`: a person who lost their devices signs in with th
 
 ### 4.7 Invite from the hub
 
-`createInvite {profileId}` → `201 {code, expiresAt}` [ADR-0022]. The resolver of §4.2 comes first (`404`). Then, in this
+`createInvite {uses?}` → `201 {code, expiresAt, uses}` [ADR-0022, ADR-0025]; `uses` is 1 to 20, and 1 when it is left out. The resolver of §4.2 comes first (`404`). Then, in this
 order: `403 {error: "not_allowed"}` when the profile's `can_invite` is off; one point of `invite_create:<profile id>` (§6),
 `429` when none is left; then the invite, the same row as the command's. The code is answered once and never logged. The
 hub makes the link of it (`/play/invite`, or its sheet over a game, ADR-0024); `canInvite` of `getMe` tells it whether to offer that, and the server asks
@@ -505,7 +506,7 @@ the code key and the client secret; A6 the owner's commands; A7 account bindings
 | TH-22 | Denial of service | A1 | Flooding profile and device rows | Only an invite creates a profile; a device row exists only with a profile; starting a sign-in writes nothing; 90-day retention (§3) | T-13 |
 | TH-24 | Elevation of privilege | A1 | Access that outlives a deletion or a sign-out | Devices deleted with their profile in one transaction; sign-out deletes the device row; the deletion event makes other modules drop the data (§3.7, §4.3, §4.5) | T-06, T-34, T-36 |
 | TH-33 | Spoofing | A2 | A dev-only relaxation that leaks into production | The same cookie rules everywhere (§5.2); an `http://` provider only when the players' host is loopback, checked at start (§4.1) | T-12, T-40 |
-| TH-34 | Spoofing | A1, A3 | Guessing invite codes, with no IP limits | 100-bit codes, single use, short expiry; the global and per-device buckets, checked before the code; an invite also needs a real account (§6) | T-14, T-18 |
+| TH-34 | Spoofing | A1, A3 | Guessing invite codes, with no IP limits | 100-bit codes, few uses, short expiry; the global and per-device buckets, checked before the code; an invite also needs a real account (§6) | T-14, T-18 |
 | TH-35 | Information disclosure | A4 | An invited person learns which usernames exist | Accepted (ADR-0009). Only with a live invite code, within its bucket; no listing (§7) | T-15 |
 | TH-36 | Denial of service | A3 | An attacker keeps the global bucket empty: no new person can enter | Accepted (§6). Players with a profile sign in and play on; `limits reset` buys a window | T-18, T-35 |
 | TH-37 | Spoofing, denial of service | A2 | A game's origin under the players' domain (ADR-0008) tosses cookies at the players' host, or evicts `__Host-tohe_dev` from the jar `[A]` | The API reads only `__Host-` cookies (§5.2), which no game can set or replace; an evicted device signs in again. The conformance kit fails a game that writes a cookie; only reviewed first-party games are served (Q-010) | T-19 |
@@ -538,7 +539,7 @@ the code key and the client secret; A6 the owner's commands; A7 account bindings
 | 6.3.2 | 1 | No default accounts | Design: profiles come only from invite codes; the owner has no profile by default |
 | 6.3.3 | 2 | MFA, or a combination of single factors | Partial: delegated to the provider's own factors (§2.3) |
 | 6.3.4 | 2 | No undocumented pathways; consistent strength | Design §2.3; Test T-92 |
-| 6.4.1 | 1 | Initial secrets random and short-lived | Partial: invite codes are random and single use, but live 7 days `[A]` so a friend has time to open them (§3.3) |
+| 6.4.1 | 1 | Initial secrets random and short-lived | Partial: invite codes are random and hold for a set number of people, 1 unless more was asked for, but live 7 days `[A]` so a friend has time to open them (§3.3) |
 | 6.4.2 | 1 | No hints or secret questions | Design: none exist |
 | 6.5.1 | 2 | Lookup secrets usable once | Design §4.1; Test T-14 |
 | 6.5.2 | 2 | Low-entropy lookup secrets hashed | Design §3: codes stored as keyed MACs |

@@ -39,6 +39,8 @@ export interface InviteCodesTable {
   consumed_at: Timestamp | null;
   consumed_profile_id: string | null;
   revoked_at: Timestamp | null;
+  max_uses: Generated<number>;
+  uses: Generated<number>;
 }
 
 export interface RetiredIdsTable {

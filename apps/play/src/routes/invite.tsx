@@ -1,5 +1,5 @@
 // `/play/invite`: a link for a friend (ADR-0022), to the shelf or straight into one game. From a player the owner let
-// invite, it also lets one new person in; from anybody else it opens for those who have an account. Copy:
+// invite, it also lets new people in, as many as they choose (ADR-0025); from anybody else it opens for those who have an account. Copy:
 // docs/architecture/look.md §5.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { games } from '../config.ts';
@@ -9,6 +9,8 @@ import { BackToShelf } from './back-to-shelf.tsx';
 import { inviteLink } from './invite-link.ts';
 
 const COPIED_MS = 2_000;
+/** How many new people one link may let in at most; the server holds to it (identity §4.7). */
+const MAX_USES = 20;
 
 /** Whether this player may let new people in; `undefined` until the server has said so, or while it cannot be asked. */
 function useCanInvite(): { readonly canInvite: boolean | undefined; readonly offline: boolean } {
@@ -33,6 +35,7 @@ function useCanInvite(): { readonly canInvite: boolean | undefined; readonly off
 function useLinks() {
   const { canInvite, offline } = useCanInvite();
   const [link, setLink] = useState<string>();
+  const [uses, setUses] = useState(1);
   const [making, setMaking] = useState(false);
   const [error, setError] = useState('');
 
@@ -49,7 +52,7 @@ function useLinks() {
       return;
     }
     setMaking(true);
-    const made = await api.createInvite();
+    const made = await api.createInvite({ uses });
     setMaking(false);
     if (made.ok) setLink(inviteLink(location.origin, to, made.body.code));
     else
@@ -60,7 +63,7 @@ function useLinks() {
       );
   };
 
-  return { canInvite, offline, link, making, error, clear, make };
+  return { canInvite, offline, link, making, error, clear, make, uses, setUses };
 }
 
 export function Invite() {
@@ -126,26 +129,42 @@ export function InviteSheet({ game, close }: { game: HubGame; close: () => void 
 }
 
 function LinkMaker({ links, to }: { links: ReturnType<typeof useLinks>; to: string }) {
-  const { canInvite, offline, link, making, error, clear, make } = links;
-  if (link !== undefined) return <Made link={link} letsIn={canInvite === true} again={clear} />;
+  const { canInvite, offline, link, making, error, clear, make, uses, setUses } = links;
+  if (link !== undefined) return <Made link={link} letsIn={canInvite === true ? uses : 0} again={clear} />;
   return (
-    <div className="form">
-      <button
-        type="button"
-        className="tohe-primary"
-        disabled={making || canInvite === undefined}
-        onClick={() => void make(to)}
-      >
+    <form
+      className="form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void make(to);
+      }}
+    >
+      {canInvite ? (
+        <label className="count">
+          New people it lets in
+          <input
+            type="number"
+            inputMode="numeric"
+            required
+            min={1}
+            max={MAX_USES}
+            value={Number.isNaN(uses) ? '' : uses}
+            disabled={making}
+            onChange={(event) => setUses(event.target.valueAsNumber)}
+          />
+        </label>
+      ) : null}
+      <button type="submit" className="tohe-primary" disabled={making || canInvite === undefined}>
         Make a link
       </button>
       <p className="hint" role="alert">
         {offline ? 'You need to be online to make a link.' : error}
       </p>
-    </div>
+    </form>
   );
 }
 
-function Made({ link, letsIn, again }: { link: string; letsIn: boolean; again: () => void }) {
+function Made({ link, letsIn, again }: { link: string; letsIn: number; again: () => void }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -165,9 +184,9 @@ function Made({ link, letsIn, again }: { link: string; letsIn: boolean; again: (
       <label htmlFor="link">Invite link</label>
       <input id="link" readOnly value={link} onFocus={(event) => event.target.select()} />
       <p>
-        {letsIn
-          ? 'For one new person, within 7 days. Make another link for the next one.'
-          : 'Only for friends who already have an account.'}
+        {letsIn === 0
+          ? 'Only for friends who already have an account.'
+          : `For ${letsIn === 1 ? 'one new person' : `${letsIn} new people`}, within 7 days. Friends with an account can use it too.`}
       </p>
       <div className="install-actions">
         {'share' in navigator ? (

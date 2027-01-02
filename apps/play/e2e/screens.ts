@@ -146,6 +146,17 @@ export const screens: readonly Screen[] = [
     },
   },
   {
+    name: 'invite-new-people',
+    as: 'player',
+    open: async (page, { backend }) => {
+      await page.goto(url('invite'));
+      await backend.owner.setCanInvite((await deviceProfile(page))?.username ?? '', true);
+      await page.reload();
+      await page.getByLabel('New people it lets in').fill('5');
+      await expect(page.getByRole('button', { name: 'Make a link' })).toBeEnabled();
+    },
+  },
+  {
     name: 'not-found',
     as: 'player',
     open: async (page) => {

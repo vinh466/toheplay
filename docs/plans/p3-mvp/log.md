@@ -865,3 +865,5 @@ Append-only. Newest last.
   game opens. Every game's name is English in both languages; `pnpm new-game` takes one `--name`.
 - **2027-01-02. An invite from inside a game** (owner; [ADR-0024](../../decisions/0024-an-invite-from-inside-a-game.md)): Tap Merge,
   Hex Defense and the shell of `game-ui` ask, the hub shows its sheet over the paused game.
+- **2027-01-02. One invite for several people** (owner; [ADR-0025](../../decisions/0025-an-invite-for-more-than-one.md)): who makes the
+  link says how many new people it lets in, 1 to 20.

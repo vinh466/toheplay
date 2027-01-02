@@ -21,9 +21,9 @@ One line each: tier, where the detail lives, source.
 
 MVP · [identity §4.1](../../architecture/identity.md#41-sign-in-and-enter) · ADR-0009 §4, ADR-0012 §2
 
-### REQ-IDENTITY-002: Invite codes are issued by the owner and by players the owner allows, single use, expire after 7 days, and travel in the URL fragment
+### REQ-IDENTITY-002: Invite codes are issued by the owner and by players the owner allows, let in as many new people as was chosen (1 to 20), expire after 7 days, and travel in the URL fragment
 
-MVP · [identity §3.3](../../architecture/identity.md#33-invite_codes-k8b) · ADR-0009 §4, ADR-0022
+MVP · [identity §3.3](../../architecture/identity.md#33-invite_codes-k8b) · ADR-0009 §4, ADR-0022, ADR-0025
 
 ### REQ-IDENTITY-003: One person has one profile and one username, unique and not renamed at MVP
 

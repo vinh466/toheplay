@@ -40,12 +40,16 @@ export interface Schemas {
   readonly Invite: {
     readonly code: string;
     readonly expiresAt: string;
+    readonly uses: number;
   };
   readonly Me: {
     readonly profileId: string;
     readonly username: string;
     readonly avatar: string;
     readonly canInvite: boolean;
+  };
+  readonly NewInvite: {
+    readonly uses?: number;
   };
   readonly PushSave: {
     readonly baseRevision: number | null;
@@ -108,9 +112,10 @@ export interface Operations {
     };
   };
   readonly 'POST /api/identity/invites': {
-    readonly body: Schemas['Empty'];
+    readonly body: Schemas['NewInvite'];
     readonly responses: {
       readonly 201: Schemas['Invite'];
+      readonly 400: Schemas['Error'];
       readonly 403: Schemas['Error'];
       readonly 404: Schemas['Error'];
       readonly 413: Schemas['Error'];

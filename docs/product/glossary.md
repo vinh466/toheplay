@@ -23,7 +23,7 @@ Vietnamese terms with no source are the master's `[A]`, 2026-12-14, until the co
 | profile | hồ sơ `[A]` | The one identity of a person, keyed by a UUID | [identity §2.1](../architecture/identity.md#21-actors-and-objects) |
 | username | tên người dùng `[A]` | The name a person picks once; friends see it | ADR-0009 §2 |
 | device | thiết bị | A browser that holds one profile at a time | ADR-0009 §3 |
-| invite code | mã mời `[A]` | The owner's single-use code that lets one person in | ADR-0009 §4 |
+| invite code | mã mời `[A]` | A code, made by the owner or a player the owner allows, that lets in one new person or as many as it was made for | ADR-0009 §4, ADR-0022, ADR-0025 |
 | account | tài khoản Google `[A]` | The Google account a profile is bound to; one account, one profile | ADR-0012 |
 | sign in | đăng nhập `[A]` | Signing in with the profile's Google account puts the profile on a device | ADR-0012 |
 | sign out | đăng xuất `[A]` | A device leaves its profile | ADR-0012 |
