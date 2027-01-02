@@ -386,7 +386,7 @@ ADR-0012 §5 removed `recover`: a person who lost their devices signs in with th
 `createInvite {profileId}` → `201 {code, expiresAt}` [ADR-0022]. The resolver of §4.2 comes first (`404`). Then, in this
 order: `403 {error: "not_allowed"}` when the profile's `can_invite` is off; one point of `invite_create:<profile id>` (§6),
 `429` when none is left; then the invite, the same row as the command's. The code is answered once and never logged. The
-hub makes the link of it (`/play/invite`); `canInvite` of `getMe` tells it whether to offer that, and the server asks
+hub makes the link of it (`/play/invite`, or its sheet over a game, ADR-0024); `canInvite` of `getMe` tells it whether to offer that, and the server asks
 again all the same.
 
 ## 5. Device credential and cookies

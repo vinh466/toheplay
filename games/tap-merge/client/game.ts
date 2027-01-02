@@ -342,6 +342,7 @@ export function startGame(session: Session, root: HTMLElement, menu: Menu): void
         onClick: () => openNotebook(screens),
       },
       { label: copy.options, icon: 'gear-six', onClick: openMenuOptions },
+      { label: copy.invite, onClick: () => session.invite() },
       { label: copy.leave, onClick: () => session.leave() },
     ]);
     settle();

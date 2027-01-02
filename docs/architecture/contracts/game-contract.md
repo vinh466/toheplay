@@ -190,6 +190,7 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 | `leave` | none | After `ready`, when the player leaves from inside the game. The hub stores the last save, ends the session and shows the shelf. Any game may send it (ADR-0018) |
 | `sound` | `muted` (boolean) | After `ready`, when the player switches the sound inside the game. The hub keeps it, for every game, and answers with `settings` when that changed something. Any game may send it (ADR-0018) |
 | `language` | `locale` (`vi` or `en`) | After `ready`, when the player chooses a language inside the game. The hub keeps it, for every game, and opens the game again with that `locale`, from the last save. The locale in use is ignored. Any game may send it (ADR-0023) |
+| `invite` | none | After `ready`, when the player wants to invite a friend. The hub sends `pause`, shows its own sheet with a link to this game, and sends `resume` when it is closed. Any game may send it (ADR-0024) |
 | `backed` | `requestId` (from the `back`), `stay` (boolean) | Once per `back`, within a second. `stay: true`: the game used it, to close something or to show its pause; `false`: the hub goes to the shelf |
 
 ```json game-to-hub
@@ -214,6 +215,10 @@ The hub refuses a game whose manifest does not parse, and a call to a capability
 
 ```json game-to-hub
 { "tohe": true, "type": "language", "locale": "vi" }
+```
+
+```json game-to-hub
+{ "tohe": true, "type": "invite" }
 ```
 
 ```json game-to-hub
@@ -538,6 +543,7 @@ never throws. Adding a code keeps the protocol number (§10).
   never sends `back`, and an older game is never asked, since it has no `screen`.
 - ADR-0019 added, inside protocol 1, the optional manifest field `onDemand`. The hub does nothing with it.
 - ADR-0023 added, inside protocol 1, the message `language`. An older hub ignores it, so the game stays as it is.
+- ADR-0024 added, inside protocol 1, the message `invite`. An older hub ignores it.
 
 ## 11. A game must and must not (protocol 1)
 

@@ -303,6 +303,10 @@ body,
   padding-left: 1.25rem;
 }
 
+.sheet .form + button {
+  margin-top: 0.75rem;
+}
+
 .sheet-note {
   color: var(--tohe-ink-soft);
 }

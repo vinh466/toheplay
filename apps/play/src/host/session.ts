@@ -51,6 +51,8 @@ export type SessionEvent =
   | { readonly type: 'sound'; readonly muted: boolean }
   /** The player chose a language inside the game (ADR-0023). */
   | { readonly type: 'language'; readonly locale: Locale }
+  /** The player wants to invite a friend to this game (ADR-0024). */
+  | { readonly type: 'invite' }
   /** The game answered "back", in time or late. `stay`: it used it itself. */
   | { readonly type: 'backed'; readonly stay: boolean }
   /** The game did not answer "back" within `BACK_TIMEOUT_MS`. */
@@ -285,6 +287,9 @@ export class GameSession {
         return;
       case 'language':
         if (message.locale !== this.locale()) this.emit({ type: 'language', locale: message.locale });
+        return;
+      case 'invite':
+        this.emit({ type: 'invite' });
         return;
       case 'backed':
         if (message.requestId !== this.openBack) return;

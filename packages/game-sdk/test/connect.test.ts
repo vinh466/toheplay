@@ -440,6 +440,13 @@ describe('a game that holds the whole screen (ADR-0018)', () => {
     expect(sent(hub)).toEqual([{ tohe: true, type: 'language', locale: other }]);
   });
 
+  it('asks the hub to invite a friend (ADR-0024)', async () => {
+    const { hub, session } = await connected();
+    session.invite();
+    await hub.send(settings);
+    expect(sent(hub)).toEqual([{ tohe: true, type: 'invite' }]);
+  });
+
   it('has zeros from a hub that sends none', async () => {
     const { session } = await connected();
     expect(session.insets).toEqual(none);

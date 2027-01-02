@@ -41,6 +41,7 @@ export function title({ does, land, wave, waves, note }: Titled, copy: Copy): Th
     },
     tile('islands', 'islands', words.islands),
     tile('settings', 'gear', copy.settings.title),
+    tile('invite', 'friend', copy.pause.invite),
     tile('leave', 'door', copy.pause.leave),
   ];
 }
@@ -95,7 +96,9 @@ function whole(kit: Kit): boolean {
   const { rows } = name.face;
   const letterFor = (room: number) => letterIn(room, rows, isLow ? 25 : 33);
   const radius = radiusOf(finger, isLow ? 37 : 40);
-  const pitch = 2 * radius * WIDE + 9;
+  const tiles = of('around');
+  // Closer together on a glass too narrow for all of them.
+  const pitch = Math.min(2 * radius * WIDE + 9, spaceW / tiles.length);
   const [go] = of('next');
   const button = go?.face.as === 'button' ? go.face : undefined;
   // A long name of a land goes on in a second line.
@@ -113,14 +116,14 @@ function whole(kit: Kit): boolean {
   const column = highOf(letterFor(wide), rows) + GAP + noteHigh(told(wide)) + below;
   const isTwo = !isUpright && column > spaceH;
   // Its middle, and how wide the name's side is.
-  const own = isTwo ? spaceW - Math.max(goWide, 3 * pitch) - 2 * GAP : wide;
+  const own = isTwo ? spaceW - Math.max(goWide, tiles.length * pitch) - 2 * GAP : wide;
   const [letter, lines] = [letterFor(own), told(own)];
   const nameHigh = highOf(letter, rows);
   const all = isTwo ? nameHigh + GAP + noteHigh(lines) : column;
   // As far to the left as its widest part lets it, for the keep is in the middle of the land.
   const noteWide = lines.length > 0 ? Math.max(...lines.map((line) => widthOf(line, FONTS.note))) + 28 : 0;
   const nameWide = 2 * WIDE * 1.03 * letter * longestOf(rows);
-  const widest = isTwo ? own : Math.max(nameWide, noteWide, goWide, 3 * pitch);
+  const widest = isTwo ? own : Math.max(nameWide, noteWide, goWide, tiles.length * pitch);
   const middle = isUpright ? (left + right) / 2 : left + widest / 2 + (shape === 'wide' ? 40 : isTwo ? 0 : 12);
   const standing = upright(top, bottom, all, below);
   const from = isUpright ? standing.name : top + Math.max(0, (spaceH - all) / 2);
@@ -130,12 +133,11 @@ function whole(kit: Kit): boolean {
     put(note, box, { lines });
   }
 
-  const at = isTwo ? right - Math.max(goWide, 3 * pitch) / 2 : middle;
+  const at = isTwo ? right - Math.max(goWide, tiles.length * pitch) / 2 : middle;
   let goFrom = from + all - below;
   if (isUpright) goFrom = standing.go;
   else if (isTwo) goFrom = top + Math.max(0, (spaceH - below) / 2);
   if (go) put(go, { x: at - goWide / 2, y: goFrom, w: goWide, h: high }, { lines: where });
-  const tiles = of('around');
   tiles.forEach((tile, i) => {
     const x = at + (i - (tiles.length - 1) / 2) * pitch;
     const { face } = tile;

@@ -863,4 +863,5 @@ Append-only. Newest last.
   the site in English, every game with a switch to Vietnamese. Chạm Ghép's name as a picture now says Tap Merge.
 - **2027-01-02. Tap Merge has a main menu and holds the whole screen** (0.15.0), and the hub shows nothing of its own while such a
   game opens. Every game's name is English in both languages; `pnpm new-game` takes one `--name`.
-- **2027-01-02. Next, asked for by the owner:** an invite from inside a game.
+- **2027-01-02. An invite from inside a game** (owner; [ADR-0024](../../decisions/0024-an-invite-from-inside-a-game.md)): Tap Merge,
+  Hex Defense and the shell of `game-ui` ask, the hub shows its sheet over the paused game.

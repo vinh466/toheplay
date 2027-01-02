@@ -50,6 +50,7 @@ const saveFields = (saveBytes: number) => ({
 const leaveFields = { tohe: marker, type: z.literal('leave') };
 const soundFields = { tohe: marker, type: z.literal('sound'), muted: z.boolean() };
 const languageFields = { tohe: marker, type: z.literal('language'), locale: z.enum(LOCALES) };
+const inviteFields = { tohe: marker, type: z.literal('invite') };
 const backedFields = { tohe: marker, type: z.literal('backed'), requestId, stay: z.boolean() };
 const initFields = {
   tohe: marker,
@@ -91,6 +92,7 @@ export function saveMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
 export const leaveMessageSchema = z.object(leaveFields);
 export const soundMessageSchema = z.object(soundFields);
 export const languageMessageSchema = z.object(languageFields);
+export const inviteMessageSchema = z.object(inviteFields);
 export const backedMessageSchema = z.object(backedFields);
 
 /** What the hub reads from a game whose save budget is `saveBytes`. */
@@ -102,6 +104,7 @@ export function createGameMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) 
     leaveMessageSchema,
     soundMessageSchema,
     languageMessageSchema,
+    inviteMessageSchema,
     backedMessageSchema,
   ]);
 }
@@ -140,6 +143,7 @@ export function exactGameMessageSchema(saveBytes: number = DEFAULT_SAVE_BYTES) {
     z.strictObject(leaveFields),
     z.strictObject(soundFields),
     z.strictObject(languageFields),
+    z.strictObject(inviteFields),
     z.strictObject(backedFields),
   ]);
 }
@@ -170,6 +174,7 @@ export type SaveMessage = z.output<ReturnType<typeof saveMessageSchema>>;
 export type LeaveMessage = z.output<typeof leaveMessageSchema>;
 export type SoundMessage = z.output<typeof soundMessageSchema>;
 export type LanguageMessage = z.output<typeof languageMessageSchema>;
+export type InviteMessage = z.output<typeof inviteMessageSchema>;
 export type BackedMessage = z.output<typeof backedMessageSchema>;
 /** A message a game sends. */
 export type GameMessage = z.output<ReturnType<typeof exactGameMessageSchema>>;
